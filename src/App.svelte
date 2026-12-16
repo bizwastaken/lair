@@ -12,6 +12,7 @@
   import GraphScreen from './lib/components/GraphScreen.svelte';
   import SettingsScreen from './lib/components/SettingsScreen.svelte';
   import CommandPalette from './lib/components/CommandPalette.svelte';
+  import TemplateGallery from './lib/components/TemplateGallery.svelte';
   import Icon from './lib/components/Icon.svelte';
   import TableScreen from './modules/vtt/TableScreen.svelte';
   import TimelineScreen from './lib/calendar-ui/TimelineScreen.svelte';
@@ -100,6 +101,9 @@
 
   {#if app.paletteOpen}
     <CommandPalette />
+  {/if}
+  {#if app.gallery}
+    <TemplateGallery />
   {/if}
 {/if}
 

@@ -2,7 +2,12 @@
   // Markdown body editor with [[link]] suggestions and a "/" block menu.
   import { app } from '../store.svelte';
 
-  let { value = $bindable(''), oninput }: { value?: string; oninput?: () => void } = $props();
+  let {
+    value = $bindable(''),
+    oninput,
+    placeholder = 'Write freely. Type [[ to link a page, or / at the start of a line for blocks.',
+    compact = false,
+  }: { value?: string; oninput?: () => void; placeholder?: string; compact?: boolean } = $props();
 
   let ta: HTMLTextAreaElement | undefined = $state();
   let menu = $state<null | { kind: 'link' | 'slash'; query: string; start: number; x: number; y: number }>(null);
@@ -127,12 +132,12 @@
   });
 </script>
 
-<div class="body-editor">
+<div class="body-editor" class:compact>
   <textarea
     bind:this={ta}
     bind:value
     spellcheck="true"
-    placeholder="Write freely. Type [[ to link a page, or / at the start of a line for blocks."
+    {placeholder}
     oninput={() => (detect(), oninput?.())}
     onkeydown={onKey}
     onclick={detect}
@@ -173,6 +178,14 @@
   }
   textarea::placeholder {
     color: var(--ink-4);
+  }
+  .compact textarea {
+    min-height: 0;
+    padding: 2px 0 6px;
+  }
+  .compact textarea::placeholder {
+    font-style: italic;
+    color: var(--ink-3);
   }
   .menu {
     position: absolute;

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { fmtLong, parseDate } from '../calendar';
   import { app } from '../store.svelte';
   import { api } from '../api';
@@ -9,6 +10,7 @@
   import Icon from './Icon.svelte';
   import LinkInput from './LinkInput.svelte';
   import BodyEditor from './BodyEditor.svelte';
+  import GuidedEditor from './GuidedEditor.svelte';
   import Relations from './Relations.svelte';
   import PropInput from '../props/PropInput.svelte';
   import AddProperty from '../props/AddProperty.svelte';
@@ -104,6 +106,20 @@
   }
 
   const fields = $derived(page ? allFields(page, type) : []);
+
+  // Guided writing is on for pages made from a guided template.
+  let guided = $state(false);
+  $effect(() => {
+    if (editing) guided = untrack(() => page?.body.includes('%%?') ?? false);
+  });
+  let tplName = $state<string | null>(null);
+  let tplKeep = $state(false);
+  async function saveAsTemplate() {
+    if (!page || !tplName?.trim()) return;
+    await flush();
+    await app.saveTemplate($state.snapshot(page) as Page, tplName.trim(), tplKeep);
+    tplName = null;
+  }
 
   async function addProperty(f: Field, toType: boolean) {
     if (!page) return;
@@ -201,7 +217,17 @@
     <div class="columns">
       <div class="main">
         {#if editing}
-          <BodyEditor bind:value={page.body} oninput={touch} />
+          {#if /^#{1,3}\s/m.test(page.body)}
+            <div class="mode seg">
+              <button class:on={guided} onclick={() => (guided = true)}>Guided</button>
+              <button class:on={!guided} onclick={() => (guided = false)}>Markdown</button>
+            </div>
+          {/if}
+          {#if guided}
+            <GuidedEditor bind:value={page.body} oninput={touch} />
+          {:else}
+            <BodyEditor bind:value={page.body} oninput={touch} />
+          {/if}
         {:else if page.body.trim()}
           <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
           <div class="prose" onclick={onProseClick}>{@html html}</div>
@@ -230,6 +256,18 @@
               </div>
             {/each}
             <AddProperty {type} taken={new Set(fields.map((f) => f.key))} onadd={addProperty} />
+          </section>
+          <section class="panel glass">
+            {#if tplName === null}
+              <button class="btn small ghost" onclick={() => (tplName = page!.title)}><Icon name="layers" size={13} /> Save as template</button>
+            {:else}
+              <label class="field"><span class="field-label">Template name</span><input class="input" bind:value={tplName} /></label>
+              <label class="keep"><input type="checkbox" bind:checked={tplKeep} /> Keep what I've written (otherwise just headings and prompts)</label>
+              <div class="row">
+                <button class="btn small ghost" onclick={() => (tplName = null)}>Cancel</button>
+                <button class="btn small primary" onclick={saveAsTemplate}>Save template</button>
+              </div>
+            {/if}
           </section>
           <section class="panel glass danger-zone">
             {#if confirmDelete}
@@ -429,6 +467,31 @@
   .field {
     display: block;
     margin-bottom: 10px;
+  }
+  .mode {
+    display: inline-flex;
+    margin-bottom: 10px;
+    background: rgba(0, 0, 0, 0.25);
+    border-radius: 9px;
+    padding: 3px;
+  }
+  .mode button {
+    padding: 3px 11px;
+    border-radius: 7px;
+    font-size: 12px;
+    color: var(--ink-3);
+  }
+  .mode button.on {
+    background: rgba(255, 255, 255, 0.1);
+    color: var(--ink);
+  }
+  .keep {
+    display: flex;
+    gap: 7px;
+    align-items: flex-start;
+    font-size: 12px;
+    color: var(--ink-2);
+    margin-bottom: 8px;
   }
   .rm {
     display: inline-flex;

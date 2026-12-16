@@ -4,6 +4,7 @@
 import { api, type DeviceConfig } from './api';
 import type { Page, PageSummary, PageType, Settings } from './types';
 import { PARTY_FIELDS, STARTER_TYPES } from './seed';
+import { joinSections, splitSections, templatesFor, type Template } from './templates';
 import { DEFAULT_CALENDAR, fmtIso, parseDate, type Calendar, type GDate } from './calendar';
 
 export type View =
@@ -26,6 +27,8 @@ class AppState {
   view = $state<View>({ name: 'home' });
   history = $state<View[]>([]);
   paletteOpen = $state(false);
+  /** Template gallery, optionally filtered to one type. */
+  gallery = $state<null | { typeId: string | null }>(null);
   toast = $state<{ text: string; kind: 'info' | 'error' } | null>(null);
 
   typeById = $derived(new Map(this.types.map((t) => [t.id, t])));
@@ -43,6 +46,34 @@ class AppState {
       .map((p) => ({ page: p, start: parseDate(p.date), end: parseDate(p.end) }))
       .filter((d): d is { page: PageSummary; start: GDate; end: GDate | null } => !!d.start),
   );
+
+  customTemplates = $derived<Template[]>(((this.settings.templates as Template[]) ?? []).map((t) => ({ ...t, custom: true })));
+
+  templatesFor(typeId: string | null) {
+    return templatesFor(typeId, this.customTemplates);
+  }
+
+  openGallery(typeId: string | null = null) {
+    this.paletteOpen = false;
+    this.gallery = { typeId };
+  }
+
+  createFrom(t: Template) {
+    return this.newPage(t.typeId, '', { subtype: t.subtype ?? '', body: t.body });
+  }
+
+  /** Save a page's body as a reusable template. Prompts are kept; written text is dropped. */
+  async saveTemplate(page: Page, name: string, keepText: boolean) {
+    const body = keepText ? page.body : joinSections(splitSections(page.body).map((s) => ({ ...s, content: '' })));
+    const t: Template = { id: `mine-${Date.now().toString(36)}`, name, typeId: page.type_id, subtype: page.subtype || undefined, description: `Saved from ${page.title}.`, body };
+    const list = ((this.settings.templates as Template[]) ?? []).concat(t);
+    await this.setSetting('templates', list);
+    this.notify(`Saved “${name}” to your templates.`);
+  }
+
+  async deleteTemplate(id: string) {
+    await this.setSetting('templates', ((this.settings.templates as Template[]) ?? []).filter((t) => t.id !== id));
+  }
 
   setToday(d: GDate) {
     return this.setSetting('today', fmtIso(d));

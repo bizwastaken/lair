@@ -48,6 +48,8 @@
     }
     const nav: [string, string, () => void][] = [
       ['Home', 'house', () => app.go({ name: 'home' })],
+      ['Templates', 'layers', () => app.openGallery()],
+      ['Timeline', 'chart-gantt', () => app.go({ name: 'timeline' })],
       ['Relationship graph', 'network', () => app.go({ name: 'graph' })],
       ['Table (VTT)', 'swords', () => app.go({ name: 'table' })],
       ['World settings', 'settings', () => app.go({ name: 'settings' })],

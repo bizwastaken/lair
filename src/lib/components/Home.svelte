@@ -139,7 +139,7 @@
             <div class="banner-content">
               <h1>{app.settings.name}</h1>
               <div class="banner-actions">
-                <button class="btn" onclick={() => (app.paletteOpen = true)}><Icon name="plus" size={14} /> Create</button>
+                <button class="btn" onclick={() => app.openGallery()}><Icon name="plus" size={14} /> Create</button>
                 <button class="btn" onclick={() => app.go({ name: 'graph' })}><Icon name="network" size={14} /> Graph</button>
                 <button class="btn" onclick={() => app.go({ name: 'table' })}><Icon name="swords" size={14} /> Table</button>
                 <button class="btn icon" title="Change banner" onclick={setBanner}><Icon name="image" size={14} /></button>

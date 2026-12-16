@@ -49,6 +49,7 @@
           <button class:on={mode === 'cards'} onclick={() => (mode = 'cards')}>Cards</button>
           <button class:on={mode === 'table'} onclick={() => (mode = 'table')}>Table</button>
         </div>
+        <button class="btn" onclick={() => app.openGallery(type.id)}><Icon name="layers" size={14} /> Templates</button>
         <button class="btn primary" onclick={() => app.newPage(type.id, '', { subtype: sub })}>
           <Icon name="plus" size={14} /> New {sub || type.name}
         </button>
