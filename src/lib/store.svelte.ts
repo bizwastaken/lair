@@ -86,6 +86,11 @@ class AppState {
     if (ch && !ch.fields.some((f) => f.key === 'player')) {
       await api.saveType({ ...ch, fields: [...ch.fields, ...PARTY_FIELDS] });
       types = await api.listTypes();
+    } else if (ch && ch.fields.some((f) => f.key === 'player' && !f.subtypes)) {
+      // Party fields only show on party members.
+      const party = new Set(PARTY_FIELDS.map((f) => f.key));
+      await api.saveType({ ...ch, fields: ch.fields.map((f) => (party.has(f.key) && !f.subtypes ? { ...f, subtypes: ['Party member'] } : f)) });
+      types = await api.listTypes();
     }
     // Events learned to be periods (an end date) after v0.1.
     const ev = types.find((t) => t.id === 'event');

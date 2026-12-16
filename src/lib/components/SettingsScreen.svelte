@@ -5,6 +5,7 @@
   import { GENRES } from '../seed';
   import type { Field, FieldKind, PageType } from '../types';
   import Icon, { TYPE_ICONS } from './Icon.svelte';
+  import { KIND_INFO } from '../props/fields';
   import CalendarEditor from '../calendar-ui/CalendarEditor.svelte';
   import { fmtLong } from '../calendar';
 
@@ -24,10 +25,7 @@
 
   // ----- types editor -----
   let editingType = $state<PageType | null>(null);
-  const KINDS: [FieldKind, string][] = [
-    ['text', 'Text'], ['longtext', 'Long text'], ['number', 'Number'], ['select', 'Choice'], ['link', 'Link'],
-    ['links', 'Links'], ['list', 'List'], ['date', 'Real date'], ['gamedate', 'In-world date'],
-  ];
+  const KINDS: [FieldKind, string][] = KIND_INFO.map((k) => [k.kind, k.label]);
 
   function editType(t?: PageType) {
     editingType = t
@@ -155,6 +153,11 @@
               </select>
               {#if f.kind === 'select'}
                 <input class="input" value={(f.options ?? []).join(', ')} placeholder="Choices, comma separated" onchange={(e) => (f.options = e.currentTarget.value.split(',').map((s) => s.trim()).filter(Boolean))} />
+              {:else if f.kind === 'link' || f.kind === 'links'}
+                <select class="input" bind:value={f.ref}>
+                  <option value={undefined}>Any page</option>
+                  {#each app.types as t (t.id)}<option value={t.id}>{t.plural}</option>{/each}
+                </select>
               {:else}<span></span>{/if}
               <button class="btn icon" title="Remove" onclick={() => editingType!.fields.splice(i, 1)}><Icon name="x" size={14} /></button>
             </div>

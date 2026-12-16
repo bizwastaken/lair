@@ -3,7 +3,12 @@
   import { app } from '../store.svelte';
   import { asLink, linkTitle } from '../links';
 
-  let { value = $bindable(), placeholder = '', onchange }: { value?: string; placeholder?: string; onchange?: () => void } = $props();
+  let {
+    value = $bindable(),
+    placeholder = '',
+    typeId = '',
+    onchange,
+  }: { value?: string; placeholder?: string; typeId?: string; onchange?: () => void } = $props();
 
   let text = $state(linkTitle(value ?? ''));
   let open = $state(false);
@@ -15,7 +20,9 @@
 
   const matches = $derived(
     text.trim()
-      ? app.pages.filter((p) => p.title.toLowerCase().includes(text.trim().toLowerCase())).slice(0, 6)
+      ? app.pages
+          .filter((p) => (!typeId || p.type_id === typeId) && p.title.toLowerCase().includes(text.trim().toLowerCase()))
+          .slice(0, 6)
       : [],
   );
 

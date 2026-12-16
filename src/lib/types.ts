@@ -1,12 +1,16 @@
 // Shared data shapes. These mirror the Rust structs in src-tauri/src/db.rs.
 
-export type FieldKind = 'text' | 'longtext' | 'number' | 'select' | 'link' | 'links' | 'list' | 'date' | 'gamedate';
+export type FieldKind = 'text' | 'longtext' | 'number' | 'checkbox' | 'select' | 'link' | 'links' | 'list' | 'date' | 'gamedate';
 
 export interface Field {
   key: string;
   label: string;
   kind: FieldKind;
   options?: string[];
+  /** For link/links: only suggest pages of this type. */
+  ref?: string;
+  /** Only shown on pages with one of these subtypes (or when it has a value). */
+  subtypes?: string[];
 }
 
 export interface PageType {

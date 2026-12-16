@@ -1,5 +1,4 @@
 <script lang="ts">
-  import GameDateInput from '../calendar-ui/GameDateInput.svelte';
   import { fmtLong, parseDate } from '../calendar';
   import { app } from '../store.svelte';
   import { api } from '../api';
@@ -11,6 +10,10 @@
   import LinkInput from './LinkInput.svelte';
   import BodyEditor from './BodyEditor.svelte';
   import Relations from './Relations.svelte';
+  import PropInput from '../props/PropInput.svelte';
+  import AddProperty from '../props/AddProperty.svelte';
+  import { allFields, hasValue, pageFields } from '../props/fields';
+  import type { Field } from '../types';
 
   let { id, edit = false }: { id: string; edit?: boolean } = $props();
 
@@ -100,14 +103,24 @@
     return v == null ? '' : linkTitle(String(v));
   }
 
-  function listValue(key: string): string {
-    const v = page?.props[key];
-    return Array.isArray(v) ? v.join(', ') : ((v as string) ?? '');
-  }
-  function setList(key: string, s: string, links = false) {
+  const fields = $derived(page ? allFields(page, type) : []);
+
+  async function addProperty(f: Field, toType: boolean) {
     if (!page) return;
-    const parts = s.split(',').map((x) => x.trim()).filter(Boolean);
-    page.props[key] = links ? parts.map((x) => `[[${linkTitle(x)}]]`) : parts;
+    if (toType && type) {
+      await api.saveType({ ...$state.snapshot(type), fields: [...type.fields, f] });
+      await app.refresh();
+    } else {
+      page.props._fields = [...pageFields(page), f];
+    }
+    if (page.props[f.key] === undefined) page.props[f.key] = f.kind === 'links' || f.kind === 'list' ? [] : f.kind === 'checkbox' ? false : '';
+    touch();
+  }
+
+  function removeProperty(key: string) {
+    if (!page) return;
+    page.props._fields = pageFields(page).filter((f) => f.key !== key);
+    delete page.props[key];
     touch();
   }
 
@@ -140,7 +153,7 @@
 <svelte:window onkeydown={onKey} />
 
 {#if page}
-  {@const filled = (type?.fields ?? []).filter((f) => propText(page!.props[f.key]))}
+  {@const filled = fields.filter((f) => hasValue(page!.props[f.key]))}
   <article class="page fade-in" class:editing>
     <div class="hero" class:has-banner={!!page.banner} style:--c={type?.color}>
       {#if page.banner}
@@ -205,33 +218,18 @@
               <span class="field-label">Inside</span>
               <LinkInput bind:value={parentLink} onchange={setParent} placeholder="Parent page (optional)" />
             </label>
-            {#each type?.fields ?? [] as f (f.key)}
-              <label class="field">
-                <span class="field-label">{f.label}</span>
-                {#if f.kind === 'select'}
-                  <select class="input" bind:value={page.props[f.key]} onchange={touch}>
-                    <option value="">—</option>
-                    {#each f.options ?? [] as o}<option>{o}</option>{/each}
-                  </select>
-                {:else if f.kind === 'link'}
-                  <LinkInput bind:value={page.props[f.key] as string} onchange={touch} placeholder="Link a page" />
-                {:else if f.kind === 'links'}
-                  <input class="input" value={listValue(f.key).replace(/\[\[|\]\]/g, '')} onchange={(e) => setList(f.key, e.currentTarget.value, true)} placeholder="Comma separated" />
-                {:else if f.kind === 'list'}
-                  <input class="input" value={listValue(f.key)} onchange={(e) => setList(f.key, e.currentTarget.value)} placeholder="Comma separated" />
-                {:else if f.kind === 'longtext'}
-                  <textarea class="input" rows="3" bind:value={page.props[f.key]} oninput={touch}></textarea>
-                {:else if f.kind === 'number'}
-                  <input class="input" type="number" bind:value={page.props[f.key]} oninput={touch} />
-                {:else if f.kind === 'date'}
-                  <input class="input" type="date" bind:value={page.props[f.key]} oninput={touch} />
-                {:else if f.kind === 'gamedate'}
-                  <GameDateInput bind:value={page.props[f.key]} oninput={touch} />
-                {:else}
-                  <input class="input" bind:value={page.props[f.key]} oninput={touch} />
-                {/if}
-              </label>
+            {#each fields as f (f.key)}
+              <div class="field">
+                <span class="field-label">
+                  {f.label}
+                  {#if f.origin !== 'type'}
+                    <button class="rm" title="Remove this property" onclick={() => removeProperty(f.key)}><Icon name="x" size={11} /></button>
+                  {/if}
+                </span>
+                <PropInput field={f} bind:value={page.props[f.key]} onchange={touch} />
+              </div>
             {/each}
+            <AddProperty {type} taken={new Set(fields.map((f) => f.key))} onadd={addProperty} />
           </section>
           <section class="panel glass danger-zone">
             {#if confirmDelete}
@@ -266,6 +264,8 @@
                       {/each}
                     {:else if f.kind === 'gamedate' && parseDate(v)}
                       {fmtLong(app.calendar, parseDate(v)!)}
+                    {:else if f.kind === 'checkbox'}
+                      {v === true || v === 'true' ? 'Yes' : 'No'}
                     {:else}
                       {propText(v)}
                     {/if}
@@ -430,14 +430,21 @@
     display: block;
     margin-bottom: 10px;
   }
+  .rm {
+    display: inline-flex;
+    color: var(--ink-4);
+    padding: 1px;
+    margin-left: 4px;
+    vertical-align: middle;
+  }
+  .rm:hover {
+    color: var(--danger);
+  }
   .field-label {
     display: block;
     font-size: 12px;
     color: var(--ink-3);
     margin-bottom: 4px;
-  }
-  select.input option {
-    background: #1b1f1b;
   }
   .infobox {
     display: flex;

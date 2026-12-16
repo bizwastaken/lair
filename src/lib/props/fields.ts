@@ -1,0 +1,65 @@
+// Page properties: the type's fields, fields added to just this page (kept in
+// props._fields), and any other keys (usually imported Obsidian frontmatter),
+// shown with a kind guessed from their value.
+
+import type { Field, FieldKind, Page, PageType } from '../types';
+
+/** Keys Lair keeps for itself and never shows as properties. */
+const HIDDEN = new Set(['_fields', 'obsidian_path', 'summary', 'title', 'type', 'kind', 'cssclasses', 'cssclass', 'banner', 'art', 'image', 'cover', 'icon', 'parent']);
+
+export const KIND_INFO: { kind: FieldKind; label: string; icon: string; ref?: boolean }[] = [
+  { kind: 'text', label: 'Text', icon: 'file-text' },
+  { kind: 'longtext', label: 'Long text', icon: 'scroll-text' },
+  { kind: 'number', label: 'Number', icon: 'dices' },
+  { kind: 'checkbox', label: 'Checkbox', icon: 'check' },
+  { kind: 'select', label: 'Choice', icon: 'chevron-down' },
+  { kind: 'list', label: 'List', icon: 'layers' },
+  { kind: 'gamedate', label: 'In-world date', icon: 'calendar-days' },
+  { kind: 'date', label: 'Real date', icon: 'hourglass' },
+  { kind: 'link', label: 'Reference', icon: 'link', ref: true },
+  { kind: 'links', label: 'References', icon: 'network', ref: true },
+];
+
+export const keyFor = (label: string) =>
+  label.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'property';
+
+const prettify = (key: string) => key.replace(/[-_]+/g, ' ').replace(/^\w/, (c) => c.toUpperCase());
+
+export function guessKind(v: unknown): FieldKind {
+  if (typeof v === 'boolean') return 'checkbox';
+  if (typeof v === 'number') return 'number';
+  if (Array.isArray(v)) return v.length && v.every((x) => /^\[\[.*\]\]$/.test(String(x).trim())) ? 'links' : 'list';
+  const s = String(v ?? '');
+  if (/^\[\[.*\]\]$/.test(s.trim())) return 'link';
+  if (/^-?\d{1,5}-\d{1,2}-\d{1,2}$/.test(s.trim())) return 'gamedate';
+  return s.length > 80 || s.includes('\n') ? 'longtext' : 'text';
+}
+
+export function pageFields(page: Page): Field[] {
+  const f = page.props._fields;
+  return Array.isArray(f) ? (f as Field[]) : [];
+}
+
+/** Every property to show on a page, in order: type fields, page fields, other keys. */
+export function allFields(page: Page, type: PageType | undefined): (Field & { origin: 'type' | 'page' | 'extra' })[] {
+  const out: (Field & { origin: 'type' | 'page' | 'extra' })[] = [];
+  const seen = new Set<string>();
+  for (const f of type?.fields ?? []) {
+    seen.add(f.key);
+    if (f.subtypes?.length && !f.subtypes.includes(page.subtype) && !hasValue(page.props[f.key])) continue;
+    out.push({ ...f, origin: 'type' });
+  }
+  for (const f of pageFields(page)) if (!seen.has(f.key)) (out.push({ ...f, origin: 'page' }), seen.add(f.key));
+  for (const [k, v] of Object.entries(page.props)) {
+    if (seen.has(k) || HIDDEN.has(k) || k.startsWith('_') || v == null || v === '' || (Array.isArray(v) && !v.length)) continue;
+    if (typeof v === 'object' && !Array.isArray(v)) continue;
+    out.push({ key: k, label: prettify(k), kind: guessKind(v), origin: 'extra' });
+  }
+  return out;
+}
+
+export function hasValue(v: unknown) {
+  if (Array.isArray(v)) return v.length > 0;
+  if (typeof v === 'boolean') return true;
+  return v != null && String(v).trim() !== '';
+}

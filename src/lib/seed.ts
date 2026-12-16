@@ -5,7 +5,7 @@
 import type { PageType } from './types';
 
 /** Party card stats, shown on Home for Party members. */
-export const PARTY_FIELDS: PageType['fields'] = [
+export const PARTY_FIELDS: PageType['fields'] = ([
   { key: 'player', label: 'Player', kind: 'text' },
   { key: 'ac', label: 'AC', kind: 'number' },
   { key: 'hp', label: 'HP', kind: 'number' },
@@ -15,7 +15,7 @@ export const PARTY_FIELDS: PageType['fields'] = [
   { key: 'pp', label: 'Passive Perception', kind: 'number' },
   { key: 'pins', label: 'Passive Insight', kind: 'number' },
   { key: 'pinv', label: 'Passive Investigation', kind: 'number' },
-];
+] as PageType['fields']).map((f) => ({ ...f, subtypes: ['Party member'] }));
 
 const t = (p: Omit<PageType, 'id' | 'sort'> & { id: string }, sort: number): PageType => ({ ...p, sort });
 
@@ -32,8 +32,8 @@ export const STARTER_TYPES: PageType[] = [
         { key: 'status', label: 'Status', kind: 'select', options: ['Alive', 'Dead', 'Missing', 'Unknown'] },
         { key: 'attitude', label: 'Attitude', kind: 'select', options: ['Friendly', 'Neutral', 'Hostile'] },
         { key: 'role', label: 'Role', kind: 'text' },
-        { key: 'location', label: 'Where', kind: 'link' },
-        { key: 'faction', label: 'Faction', kind: 'link' },
+        { key: 'location', label: 'Where', kind: 'link', ref: 'location' },
+        { key: 'faction', label: 'Faction', kind: 'link', ref: 'faction' },
         { key: 'ancestry', label: 'Ancestry', kind: 'text' },
         { key: 'pronouns', label: 'Pronouns', kind: 'text' },
         { key: 'age', label: 'Age', kind: 'text' },
@@ -55,8 +55,8 @@ export const STARTER_TYPES: PageType[] = [
       color: '#7fae8a',
       subtypes: ['Region', 'Settlement', 'District', 'Landmark', 'Dungeon', 'Shop'],
       fields: [
-        { key: 'region', label: 'Region', kind: 'link' },
-        { key: 'faction', label: 'Controlled by', kind: 'link' },
+        { key: 'region', label: 'Region', kind: 'link', ref: 'location' },
+        { key: 'faction', label: 'Controlled by', kind: 'link', ref: 'faction' },
         { key: 'status', label: 'Status', kind: 'select', options: ['Unvisited', 'Visited', 'Destroyed'] },
       ],
       body_template: '## At a Glance\n\n- \n\n## Points of Interest\n\n- \n\n## People\n\n- \n',
@@ -72,8 +72,8 @@ export const STARTER_TYPES: PageType[] = [
       color: '#b77b6d',
       subtypes: ['Guild', 'Order', 'Cult', 'Crew', 'Government', 'Family'],
       fields: [
-        { key: 'leader', label: 'Leader', kind: 'link' },
-        { key: 'base', label: 'Base', kind: 'link' },
+        { key: 'leader', label: 'Leader', kind: 'link', ref: 'character' },
+        { key: 'base', label: 'Base', kind: 'link', ref: 'location' },
         { key: 'attitude', label: 'Attitude', kind: 'select', options: ['Friendly', 'Neutral', 'Hostile'] },
       ],
       body_template: '## Goals\n\n- \n\n## Members\n\n- \n',
@@ -90,8 +90,8 @@ export const STARTER_TYPES: PageType[] = [
       subtypes: ['Main', 'Side', 'Personal'],
       fields: [
         { key: 'status', label: 'Status', kind: 'select', options: ['Active', 'On hold', 'Done', 'Failed'] },
-        { key: 'giver', label: 'Given by', kind: 'link' },
-        { key: 'location', label: 'Where', kind: 'link' },
+        { key: 'giver', label: 'Given by', kind: 'link', ref: 'character' },
+        { key: 'location', label: 'Where', kind: 'link', ref: 'location' },
       ],
       body_template: '## Goal\n\n\n\n## Leads\n\n- \n',
     },
@@ -109,7 +109,7 @@ export const STARTER_TYPES: PageType[] = [
         { key: 'date', label: 'Date', kind: 'date' },
         { key: 'fc-date', label: 'In-world date', kind: 'gamedate' },
         { key: 'status', label: 'Status', kind: 'select', options: ['Planned', 'Played'] },
-        { key: 'quests', label: 'Quests', kind: 'links' },
+        { key: 'quests', label: 'Quests', kind: 'links', ref: 'quest' },
       ],
       body_template:
         '## Party Review\n\n- \n\n## Strong Start\n\n\n\n## Scenes\n\n### Major Scenes\n\n#### \n\n### Minor Scenes\n\n#### \n\n## Secrets and Clues\n\n- [ ] \n',
@@ -127,7 +127,7 @@ export const STARTER_TYPES: PageType[] = [
       fields: [
         { key: 'rarity', label: 'Rarity', kind: 'select', options: ['Common', 'Uncommon', 'Rare', 'Very rare', 'Legendary', 'Artifact'] },
         { key: 'attunement', label: 'Attunement', kind: 'select', options: ['No', 'Yes'] },
-        { key: 'owner', label: 'Owner', kind: 'link' },
+        { key: 'owner', label: 'Owner', kind: 'link', ref: 'character' },
       ],
       body_template: '## Description\n\n\n\n## Properties\n\n- \n',
     },
@@ -143,7 +143,7 @@ export const STARTER_TYPES: PageType[] = [
       subtypes: ['Beast', 'Spirit', 'Monstrosity', 'Undead', 'Humanoid'],
       fields: [
         { key: 'cr', label: 'CR', kind: 'text' },
-        { key: 'habitat', label: 'Habitat', kind: 'link' },
+        { key: 'habitat', label: 'Habitat', kind: 'link', ref: 'location' },
       ],
       body_template: '## Appearance\n\n\n\n## Behaviour\n\n\n',
     },
@@ -160,7 +160,7 @@ export const STARTER_TYPES: PageType[] = [
       fields: [
         { key: 'fc-date', label: 'In-world date', kind: 'gamedate' },
         { key: 'fc-end', label: 'Ends (for periods)', kind: 'gamedate' },
-        { key: 'location', label: 'Where', kind: 'link' },
+        { key: 'location', label: 'Where', kind: 'link', ref: 'location' },
       ],
       body_template: '## What Happened\n\n\n',
     },
