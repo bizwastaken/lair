@@ -30,7 +30,13 @@ src/lib/store.svelte.ts    App state (app.pages, app.types, app.view...) and nav
 src/lib/types.ts           Shared types; mirror the Rust structs
 src/lib/seed.ts            Starter types/templates (match the owner's Obsidian templates)
 src/lib/markdown.ts        Markdown + [[wikilinks]] + callouts + secrets
-src/lib/components/        Screens and widgets
+src/lib/calendar.ts        In-world calendar math (Calendarium-compatible); setting `calendar`, today in `today`
+src/lib/calendar-ui/       Month grid, timeline screen, calendar editor, in-world date input
+src/lib/props/             Page properties: type fields + per-page fields (props._fields) + extra frontmatter keys
+src/lib/templates.ts       Guided templates; prompts are `%%? question %%` lines under headings
+src/lib/dashboard.ts       Home widget grid (setting `dashboard`)
+src/lib/widgets/           Home widgets
+src/lib/components/        Screens and shared components
 src/modules/vtt/           The VTT module (see docs/VTT.md)
 ```
 
@@ -43,13 +49,14 @@ src/modules/vtt/           The VTT module (see docs/VTT.md)
 - **Styling:** use the CSS variables and primitives in `src/app.css` (`.glass`, `.chip`, `.btn`, `.input`, `.label`, `--ink-*`, `--accent`, `--font-display`). Headings use the serif. Keep motion subtle.
 - **Icons:** add Lucide icons to the map in `src/lib/components/Icon.svelte`, then use `<Icon name="..." />`.
 - **Content:** don't invent campaign lore in seeds or examples. Use structure only.
+- **In-world dates** are `YYYY-MM-DD` strings with 1-based months (Calendarium `fc-date`). Periods add `fc-end`. Use `app.calendar` and the helpers in `calendar.ts`; never assume Gregorian months.
 - **Before you push:** run `npm run check`, `cargo test` (in `src-tauri/`) and `npm run build`. All must pass.
 
 ## Roadmap (from the spec)
 
 1. Foundation: done (shell, look, onboarding, home, world folders).
-2. Wiki: done (types, templates, pages, links, backlinks, relations, search, graph). Next: Obsidian vault import, Markdown export.
+2. Wiki: done (types, guided templates + gallery, pages, add property, links, backlinks, relations, search, graph, split view, Obsidian import). Next: Markdown export.
 3. Table tools: DM Sidekick roll tables, statblocks, creature pane, initiative tracker, rules glossary (5e SRD), soundbar.
-4. Sessions: session desk, party cards, Session Zero and Wrap-up, Lantern Calendar (in-world dates like `1989-10-10`).
-5. Visual: canvas board, timeline, maps with pins.
+4. Sessions: party cards and calendar done (Lantern Calendar imported from Calendarium). Next: session desk, Session Zero and Wrap-up.
+5. Visual: timeline done (line + Years/Months/Days). Next: canvas board, maps with pins.
 6. VTT: see docs/VTT.md.

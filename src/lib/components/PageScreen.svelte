@@ -17,7 +17,7 @@
   import { allFields, hasValue, pageFields } from '../props/fields';
   import type { Field } from '../types';
 
-  let { id, edit = false }: { id: string; edit?: boolean } = $props();
+  let { id, edit = false, secondary = false }: { id: string; edit?: boolean; secondary?: boolean } = $props();
 
   let page = $state<Page | null>(null);
   let editing = $state(false);
@@ -96,7 +96,9 @@
     const a = (e.target as HTMLElement).closest('a.wikilink') as HTMLAnchorElement | null;
     if (a) {
       e.preventDefault();
-      app.openTitle(a.dataset.title ?? '');
+      const target = app.pageByTitle.get((a.dataset.title ?? '').toLowerCase());
+      if (target && (e.ctrlKey || e.metaKey || e.shiftKey)) app.openSplit(target.id);
+      else app.openTitle(a.dataset.title ?? '');
     }
   }
 
@@ -154,7 +156,17 @@
     touch();
   }
 
+  /** Open the page you were on before (or the latest other page) beside this one. */
+  function openBeside() {
+    if (app.split) return void (app.split = null);
+    const prev = [...app.history].reverse().find((v) => v.name === 'page' && v.id !== id);
+    const other = prev && prev.name === 'page' ? prev.id : app.recent.find((p) => p.id !== id)?.id;
+    if (other) app.openSplit(other);
+    else app.notify('Ctrl click a page in the sidebar to open it beside this one.');
+  }
+
   function onKey(e: KeyboardEvent) {
+    if (secondary) return;
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'e') {
       e.preventDefault();
       toggleEdit();
@@ -205,6 +217,12 @@
           {#if page.banner}
             <button class="btn icon" title="Remove banner" onclick={() => ((page!.banner = ''), touch())}><Icon name="x" size={14} /></button>
           {/if}
+        {/if}
+        {#if secondary}
+          <button class="btn icon" title="Open here in the main view" onclick={() => (app.go({ name: 'page', id: page!.id }), (app.split = null))}><Icon name="arrow-left" size={14} /></button>
+          <button class="btn icon" title="Close split view" onclick={() => (app.split = null)}><Icon name="x" size={14} /></button>
+        {:else}
+          <button class="btn icon" title="Split view: open another page beside this one" onclick={openBeside}><Icon name="columns-2" size={14} /></button>
         {/if}
         <button class="btn icon" class:on={page.pinned} title={page.pinned ? 'Unpin' : 'Pin to sidebar'} onclick={togglePin}><Icon name="pin" size={14} /></button>
         <button class="btn" class:primary={editing} onclick={toggleEdit} title="Ctrl+E">
@@ -338,6 +356,16 @@
     max-width: 1180px;
     margin: 0 auto;
     padding: 0 40px 60px;
+    container-type: inline-size;
+  }
+  @container (max-width: 860px) {
+    .columns {
+      grid-template-columns: minmax(0, 1fr) !important;
+      gap: 18px !important;
+    }
+    .hero {
+      flex-wrap: wrap;
+    }
   }
   .hero {
     position: relative;

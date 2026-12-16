@@ -34,6 +34,23 @@
     { view: 'table', icon: 'swords', label: 'Table' },
   ] as const;
 
+  // Split view: a second page on the right, resizable, width kept per device.
+  const showSplit = $derived(!!app.split && !['graph', 'table', 'timeline', 'settings'].includes(app.view.name) && !(app.view.name === 'page' && app.view.id === app.split));
+  let splitW = $state(Number(localStorage.getItem('lair-split-w')) || 620);
+  function startResize(e: PointerEvent) {
+    e.preventDefault();
+    const startX = e.clientX;
+    const startW = splitW;
+    const move = (ev: PointerEvent) => (splitW = Math.max(380, Math.min(window.innerWidth - 700, startW - (ev.clientX - startX))));
+    const up = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      localStorage.setItem('lair-split-w', String(splitW));
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+  }
+
   function onKey(e: KeyboardEvent) {
     const mod = e.ctrlKey || e.metaKey;
     if (mod && e.key.toLowerCase() === 'k') {
@@ -73,6 +90,7 @@
       <Sidebar />
     </div>
 
+    <div class="work" class:split={showSplit} style:--split-w={`${splitW}px`}>
     <main class="main" class:full={app.view.name === 'graph' || app.view.name === 'table'}>
       {#if app.history.length && app.view.name !== 'graph' && app.view.name !== 'table'}
         <button class="back-btn" title="Back (Alt+Left)" onclick={() => app.back()}><Icon name="arrow-left" size={16} /></button>
@@ -97,6 +115,16 @@
         <SettingsScreen tab={app.view.tab} />
       {/if}
     </main>
+    {#if showSplit}
+      <!-- svelte-ignore a11y_no_static_element_interactions -->
+      <div class="divider" onpointerdown={startResize} title="Drag to resize"></div>
+      <aside class="split-pane">
+        {#key app.split}
+          <PageScreen id={app.split!} secondary />
+        {/key}
+      </aside>
+    {/if}
+    </div>
   </div>
 
   {#if app.paletteOpen}
@@ -173,6 +201,31 @@
   }
   .side-wrap > :global(*) {
     flex: 1;
+  }
+  .work {
+    min-width: 0;
+    min-height: 0;
+    height: 100%;
+    grid-template-rows: minmax(0, 1fr);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .work.split {
+    grid-template-columns: minmax(0, 1fr) 6px var(--split-w);
+  }
+  .divider {
+    cursor: col-resize;
+    background: var(--line);
+    transition: background 0.15s;
+  }
+  .divider:hover {
+    background: var(--accent-soft);
+  }
+  .split-pane {
+    min-width: 0;
+    overflow-y: auto;
+    padding-top: 14px;
+    background: rgba(0, 0, 0, 0.12);
   }
   .main {
     position: relative;

@@ -27,6 +27,8 @@ class AppState {
   view = $state<View>({ name: 'home' });
   history = $state<View[]>([]);
   paletteOpen = $state(false);
+  /** Page open in the right-hand split pane, if any. */
+  split = $state<string | null>(null);
   /** Template gallery, optionally filtered to one type. */
   gallery = $state<null | { typeId: string | null }>(null);
   toast = $state<{ text: string; kind: 'info' | 'error' } | null>(null);
@@ -103,6 +105,7 @@ class AppState {
 
   async closeWorld() {
     await api.closeWorld();
+    this.split = null;
     this.worldPath = null;
     this.types = [];
     this.pages = [];
@@ -157,6 +160,16 @@ class AppState {
     this.paletteOpen = false;
   }
 
+  openSplit(id: string) {
+    this.split = id;
+  }
+
+  /** Ctrl/Cmd or Shift click opens a page in the split pane instead. */
+  openPage(id: string, e?: MouseEvent) {
+    if (e && (e.ctrlKey || e.metaKey || e.shiftKey)) this.openSplit(id);
+    else this.go({ name: 'page', id });
+  }
+
   back() {
     const prev = this.history.at(-1);
     if (!prev) return;
@@ -187,6 +200,7 @@ class AppState {
 
   async deletePage(id: string) {
     await api.deletePage(id);
+    if (this.split === id) this.split = null;
     await this.refresh();
     this.view = { name: 'home' };
   }
