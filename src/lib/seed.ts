@@ -156,9 +156,10 @@ export const STARTER_TYPES: PageType[] = [
       plural: 'Events',
       icon: 'hourglass',
       color: '#c97f9a',
-      subtypes: ['Battle', 'Festival', 'Disaster', 'Discovery'],
+      subtypes: ['Battle', 'Festival', 'Disaster', 'Discovery', 'Era', 'Reign', 'War'],
       fields: [
         { key: 'fc-date', label: 'In-world date', kind: 'gamedate' },
+        { key: 'fc-end', label: 'Ends (for periods)', kind: 'gamedate' },
         { key: 'location', label: 'Where', kind: 'link' },
       ],
       body_template: '## What Happened\n\n\n',

@@ -93,6 +93,9 @@ pub struct PageSummary {
     pub summary: String,
     pub pinned: bool,
     pub updated: i64,
+    /// In-world date (`fc-date`) and end date (`fc-end`, for periods), "" when unset.
+    pub date: String,
+    pub end: String,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -302,7 +305,7 @@ impl Db {
     pub fn list_pages(&self) -> Result<Vec<PageSummary>> {
         let mut st = self
             .conn
-            .prepare("SELECT id, type_id, title, subtype, parent_id, icon, banner, summary, pinned, updated FROM pages ORDER BY title COLLATE NOCASE")
+            .prepare("SELECT id, type_id, title, subtype, parent_id, icon, banner, summary, pinned, updated, COALESCE(CAST(json_extract(props, '$.\"fc-date\"') AS TEXT), ''), COALESCE(CAST(json_extract(props, '$.\"fc-end\"') AS TEXT), '') FROM pages ORDER BY title COLLATE NOCASE")
             .map_err(e)?;
         let rows = st
             .query_map([], |r| {
@@ -317,6 +320,8 @@ impl Db {
                     summary: r.get(7)?,
                     pinned: r.get::<_, i64>(8)? != 0,
                     updated: r.get(9)?,
+                    date: r.get(10)?,
+                    end: r.get(11)?,
                 })
             })
             .map_err(e)?;

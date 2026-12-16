@@ -4,12 +4,14 @@
 import { api, type DeviceConfig } from './api';
 import type { Page, PageSummary, PageType, Settings } from './types';
 import { PARTY_FIELDS, STARTER_TYPES } from './seed';
+import { DEFAULT_CALENDAR, fmtIso, parseDate, type Calendar, type GDate } from './calendar';
 
 export type View =
   | { name: 'home' }
   | { name: 'page'; id: string; edit?: boolean }
   | { name: 'type'; id: string }
   | { name: 'graph' }
+  | { name: 'timeline' }
   | { name: 'table' }
   | { name: 'settings'; tab?: string };
 
@@ -31,6 +33,20 @@ class AppState {
   pageByTitle = $derived(new Map(this.pages.map((p) => [p.title.toLowerCase(), p])));
   recent = $derived([...this.pages].sort((a, b) => b.updated - a.updated).slice(0, 8));
   pinned = $derived(this.pages.filter((p) => p.pinned));
+  /** The world's in-world calendar (imported from Calendarium or edited in Settings). */
+  calendar = $derived<Calendar>({ ...DEFAULT_CALENDAR, ...((this.settings.calendar as Partial<Calendar>) ?? {}) });
+  /** The in-world "today". */
+  today = $derived<GDate>(parseDate(this.settings.today) ?? { year: 1, month: 0, day: 1 });
+  /** Pages with an in-world date, for the calendar and timeline. */
+  dated = $derived(
+    this.pages
+      .map((p) => ({ page: p, start: parseDate(p.date), end: parseDate(p.end) }))
+      .filter((d): d is { page: PageSummary; start: GDate; end: GDate | null } => !!d.start),
+  );
+
+  setToday(d: GDate) {
+    return this.setSetting('today', fmtIso(d));
+  }
 
   async init() {
     this.device = await api.deviceConfig();
@@ -69,6 +85,15 @@ class AppState {
     const ch = types.find((t) => t.id === 'character');
     if (ch && !ch.fields.some((f) => f.key === 'player')) {
       await api.saveType({ ...ch, fields: [...ch.fields, ...PARTY_FIELDS] });
+      types = await api.listTypes();
+    }
+    // Events learned to be periods (an end date) after v0.1.
+    const ev = types.find((t) => t.id === 'event');
+    if (ev && !ev.fields.some((f) => f.key === 'fc-end')) {
+      const fields = [...ev.fields];
+      const at = fields.findIndex((f) => f.key === 'fc-date') + 1;
+      fields.splice(at, 0, { key: 'fc-end', label: 'Ends (for periods)', kind: 'gamedate' });
+      await api.saveType({ ...ev, fields });
       types = await api.listTypes();
     }
     this.types = types;

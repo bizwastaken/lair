@@ -1,4 +1,6 @@
 <script lang="ts">
+  import GameDateInput from '../calendar-ui/GameDateInput.svelte';
+  import { fmtLong, parseDate } from '../calendar';
   import { app } from '../store.svelte';
   import { api } from '../api';
   import { render } from '../markdown';
@@ -224,7 +226,7 @@
                 {:else if f.kind === 'date'}
                   <input class="input" type="date" bind:value={page.props[f.key]} oninput={touch} />
                 {:else if f.kind === 'gamedate'}
-                  <input class="input" bind:value={page.props[f.key]} oninput={touch} placeholder="1989-10-10" pattern="\d{'{'}1,5{'}'}-\d{'{'}2{'}'}-\d{'{'}2{'}'}" />
+                  <GameDateInput bind:value={page.props[f.key]} oninput={touch} />
                 {:else}
                   <input class="input" bind:value={page.props[f.key]} oninput={touch} />
                 {/if}
@@ -262,6 +264,8 @@
                         {@const t = linkTitle(String(item))}
                         <button class="wikilink" class:unresolved={!app.pageByTitle.has(t.toLowerCase())} onclick={() => app.openTitle(t)}>{t}</button>
                       {/each}
+                    {:else if f.kind === 'gamedate' && parseDate(v)}
+                      {fmtLong(app.calendar, parseDate(v)!)}
                     {:else}
                       {propText(v)}
                     {/if}

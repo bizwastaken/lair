@@ -30,7 +30,8 @@ const uid = () => crypto.randomUUID();
 
 function summary(p: Page): PageSummary {
   const { id, type_id, title, subtype, parent_id, icon, banner, summary, pinned, updated } = p;
-  return { id, type_id, title, subtype, parent_id, icon, banner, summary, pinned, updated };
+  const str = (v: unknown) => (v == null ? '' : String(v));
+  return { id, type_id, title, subtype, parent_id, icon, banner, summary, pinned, updated, date: str(p.props['fc-date']), end: str(p.props['fc-end']) };
 }
 
 const byTitle = (a: { title: string }, b: { title: string }) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' });

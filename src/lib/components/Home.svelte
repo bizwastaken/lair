@@ -9,6 +9,7 @@
   import TimerWidget from '../widgets/TimerWidget.svelte';
   import TravelWidget from '../widgets/TravelWidget.svelte';
   import RollWidget from '../widgets/RollWidget.svelte';
+  import CalendarWidget from '../widgets/CalendarWidget.svelte';
 
   let layout = $state<Widget[]>(compact((app.settings.dashboard as Widget[] | undefined) ?? defaultLayout()));
   let arranging = $state(false);
@@ -155,6 +156,8 @@
             <div class="content">
               {#if w.kind === 'party'}
                 <PartyWidget />
+              {:else if w.kind === 'calendar'}
+                <CalendarWidget />
               {:else if w.kind === 'timer'}
                 <TimerWidget />
               {:else if w.kind === 'travel'}

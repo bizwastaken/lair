@@ -172,6 +172,23 @@ h4,
   width: 32px;
   padding: 0;
 }
+.btn.small {
+  height: 26px;
+  padding: 0 10px;
+  font-size: 12px;
+  gap: 5px;
+}
+.btn.small.icon {
+  width: 26px;
+  padding: 0;
+}
+.btn.ghost {
+  background: transparent;
+  border-color: transparent;
+}
+.btn.ghost:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
 .btn:disabled {
   opacity: 0.45;
   pointer-events: none;

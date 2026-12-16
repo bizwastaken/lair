@@ -4,6 +4,10 @@
   import CalendarDays from '@lucide/svelte/icons/calendar-days';
   import Castle from '@lucide/svelte/icons/castle';
   import Check from '@lucide/svelte/icons/check';
+  import ChevronLeft from '@lucide/svelte/icons/chevron-left';
+  import ChartGantt from '@lucide/svelte/icons/chart-gantt';
+  import Moon from '@lucide/svelte/icons/moon';
+  import Columns2 from '@lucide/svelte/icons/columns-2';
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import Dices from '@lucide/svelte/icons/dices';
@@ -38,7 +42,7 @@
 
   export const ICONS = {
     'arrow-left': ArrowLeft, 'book-open': BookOpen, 'calendar-days': CalendarDays, castle: Castle, check: Check,
-    'chevron-down': ChevronDown, 'chevron-right': ChevronRight, dices: Dices, eye: Eye, 'eye-off': EyeOff,
+    'chevron-down': ChevronDown, 'chevron-left': ChevronLeft, 'chart-gantt': ChartGantt, moon: Moon, 'columns-2': Columns2, 'chevron-right': ChevronRight, dices: Dices, eye: Eye, 'eye-off': EyeOff,
     feather: Feather, 'file-text': FileText, folder: Folder, gem: Gem, hourglass: Hourglass, house: House, image: ImageIcon,
     layers: Layers, 'layout-dashboard': LayoutDashboard, link: Link, map: MapIcon, 'map-pin': MapPin, network: Network, 'paw-print': PawPrint,
     pencil: Pencil, pin: Pin, plus: Plus, 'scroll-text': ScrollText, search: Search, settings: Settings,

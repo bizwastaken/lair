@@ -22,6 +22,8 @@ export interface LibraryFile {
 }
 
 export interface ImportReport {
+  /** True when the vault's Calendarium calendar became the world calendar. */
+  calendar: boolean;
   imported: number;
   updated: number;
   skipped: number;

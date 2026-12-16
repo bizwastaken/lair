@@ -5,6 +5,8 @@
   import { GENRES } from '../seed';
   import type { Field, FieldKind, PageType } from '../types';
   import Icon, { TYPE_ICONS } from './Icon.svelte';
+  import CalendarEditor from '../calendar-ui/CalendarEditor.svelte';
+  import { fmtLong } from '../calendar';
 
   let { tab = 'world' }: { tab?: string } = $props();
   let current = $state('world');
@@ -15,6 +17,7 @@
   const TABS = [
     ['world', 'World', 'castle'],
     ['types', 'Types & templates', 'layers'],
+    ['calendar', 'Calendar', 'calendar-days'],
     ['look', 'Look', 'sparkles'],
     ['device', 'This computer', 'folder'],
   ] as const;
@@ -70,6 +73,7 @@
     report = null;
     try {
       report = await api.importObsidian(vault);
+      app.settings = await api.getSettings();
       await app.refresh();
     } catch (e) {
       app.notify(String(e), 'error');
@@ -115,9 +119,12 @@
           <p class="report">
             Imported {report.imported} new and updated {report.updated} pages{report.images ? `, copied ${report.images} images` : ''}.
             {Object.entries(report.by_type).map(([t, n]) => `${n} ${app.typeById.get(t)?.plural ?? t}`).join(' · ')}
+            {#if report.calendar}<br />Your Calendarium calendar came across too ({app.calendar.name}, today is {fmtLong(app.calendar, app.today)}).{/if}
           </p>
         {/if}
       </div>
+    {:else if current === 'calendar'}
+      <CalendarEditor />
     {:else if current === 'types'}
       {#if editingType}
         <h2>{editingType.id ? `Edit ${editingType.name}` : 'New type'}</h2>

@@ -32,6 +32,9 @@ export interface PageSummary {
   summary: string;
   pinned: boolean;
   updated: number;
+  /** In-world date (fc-date) and end date (fc-end) as YYYY-MM-DD, '' when unset. */
+  date?: string;
+  end?: string;
 }
 
 export interface Page extends PageSummary {

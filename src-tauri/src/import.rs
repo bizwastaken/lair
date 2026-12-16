@@ -17,6 +17,8 @@ use walkdir::WalkDir;
 
 #[derive(Serialize, Default, Debug)]
 pub struct ImportReport {
+    /// True when a Calendarium calendar was found and saved as the world's calendar.
+    pub calendar: bool,
     pub imported: usize,
     pub updated: usize,
     pub skipped: usize,
@@ -99,6 +101,69 @@ fn first_link_target(v: &Value) -> Option<String> {
         _ => return None,
     };
     EMBED_LINK.captures(&s).map(|c| c[1].trim().to_string()).or_else(|| Some(s.trim().to_string())).filter(|s| !s.is_empty())
+}
+
+/// Convert Calendarium's default calendar into Lair's calendar format, plus its current date as "YYYY-MM-DD".
+pub fn convert_calendarium(data: &Value) -> Option<(Value, String)> {
+    let cals = data.get("calendars")?.as_array()?;
+    let default_id = data.get("defaultCalendar").and_then(|v| v.as_str());
+    let cal = cals
+        .iter()
+        .find(|c| default_id.is_some() && c.get("id").and_then(|v| v.as_str()) == default_id)
+        .or_else(|| cals.first())?;
+    let st = cal.get("static")?;
+    let names = |key: &str| -> Vec<Value> {
+        st.get(key)
+            .and_then(|v| v.as_array())
+            .map(|a| a.iter().filter_map(|w| w.get("name").cloned()).collect())
+            .unwrap_or_default()
+    };
+    let months: Vec<Value> = st
+        .get("months")?
+        .as_array()?
+        .iter()
+        .filter(|m| m.get("type").and_then(|t| t.as_str()).unwrap_or("month") == "month")
+        .map(|m| serde_json::json!({ "name": m.get("name").cloned().unwrap_or_default(), "length": m.get("length").and_then(|l| l.as_i64()).unwrap_or(30) }))
+        .collect();
+    let moons: Vec<Value> = st
+        .get("moons")
+        .and_then(|v| v.as_array())
+        .map(|a| {
+            a.iter()
+                .map(|m| serde_json::json!({ "name": m.get("name").cloned().unwrap_or_default(), "cycle": m.get("cycle").and_then(|c| c.as_f64()).unwrap_or(30.0), "offset": m.get("offset").and_then(|c| c.as_f64()).unwrap_or(0.0) }))
+                .collect()
+        })
+        .unwrap_or_default();
+    let eras: Vec<Value> = st
+        .get("eras")
+        .and_then(|v| v.as_array())
+        .map(|a| {
+            a.iter()
+                .map(|e| {
+                    let starting = e.get("isStartingEra").and_then(|b| b.as_bool()).unwrap_or(false);
+                    let start = if starting { -1_000_000_000 } else { e.pointer("/date/year").and_then(|y| y.as_i64()).unwrap_or(1) };
+                    serde_json::json!({ "name": e.get("name").cloned().unwrap_or_default(), "format": e.get("format").cloned().unwrap_or(Value::String("{{year}}".into())), "start": start })
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    let calendar = serde_json::json!({
+        "name": cal.get("name").cloned().unwrap_or(Value::String("Calendar".into())),
+        "weekdays": names("weekdays"),
+        "months": months,
+        "moons": moons,
+        "eras": eras,
+        "firstWeekDay": st.get("firstWeekDay").and_then(|v| v.as_i64()).unwrap_or(0),
+        "overflow": st.get("overflow").and_then(|v| v.as_bool()).unwrap_or(true),
+    });
+    let cur = cal.get("current")?;
+    let today = format!(
+        "{}-{:02}-{:02}",
+        cur.get("year").and_then(|v| v.as_i64()).unwrap_or(1),
+        cur.get("month").and_then(|v| v.as_i64()).unwrap_or(0) + 1,
+        cur.get("day").and_then(|v| v.as_i64()).unwrap_or(1)
+    );
+    Some((calendar, today))
 }
 
 /// Import every note under `vault` into `db`. Pages with the same title and type are updated, not duplicated.
@@ -223,6 +288,18 @@ pub fn import_vault(db: &mut Db, vault: &Path, world_dir: &Path) -> Result<Impor
         }
     }
 
+    // Calendarium's calendar and current date become the world's calendar.
+    let cal_path = vault.join(".obsidian").join("plugins").join("calendarium").join("data.json");
+    if let Some((calendar, today)) = std::fs::read_to_string(&cal_path)
+        .ok()
+        .and_then(|s| serde_json::from_str::<Value>(&s).ok())
+        .and_then(|v| convert_calendarium(&v))
+    {
+        db.set_setting("calendar", &calendar)?;
+        db.set_setting("today", &Value::String(today))?;
+        report.calendar = true;
+    }
+
     // Nest pages under a page named like their folder (Obojima NPCs are filed by region and place).
     let by_title: HashMap<String, String> = db.list_pages()?.into_iter().map(|p| (p.title.to_lowercase(), p.id)).collect();
     for (id, folder) in folders {
@@ -278,9 +355,35 @@ mod tests {
         assert_eq!(full.props["status"], "Alive");
         assert_eq!(db.backlinks(&yatamon.id).unwrap().len(), 1);
 
+        assert!(!r.calendar);
+
         // Running it again updates instead of duplicating.
         let r2 = import_vault(&mut db, &vault, &world).unwrap();
         assert_eq!((r2.imported, r2.updated), (0, 2));
         assert_eq!(db.list_pages().unwrap().len(), 2);
+    }
+
+    #[test]
+    fn converts_calendarium() {
+        let data = serde_json::json!({
+            "defaultCalendar": "a",
+            "calendars": [{
+                "id": "a", "name": "Lantern Calendar",
+                "current": { "day": 11, "month": 9, "year": 1989 },
+                "static": {
+                    "weekdays": [{ "name": "Seedsday" }, { "name": "Germsday" }],
+                    "months": [{ "name": "Blazingbloom", "length": 30, "type": "month" }, { "name": "Feast", "length": 1, "type": "intercalary" }],
+                    "moons": [{ "name": "Lunari", "cycle": 30, "offset": 15 }],
+                    "eras": [{ "name": "AU", "format": "{{abs_year}} AU", "isStartingEra": true }, { "name": "PN", "format": "{{year}} PN", "date": { "year": 1 } }],
+                    "firstWeekDay": 0, "overflow": true
+                }
+            }]
+        });
+        let (cal, today) = convert_calendarium(&data).unwrap();
+        assert_eq!(today, "1989-10-11");
+        assert_eq!(cal["months"].as_array().unwrap().len(), 1);
+        assert_eq!(cal["weekdays"][1], "Germsday");
+        assert_eq!(cal["eras"][1]["start"], 1);
+        assert_eq!(cal["moons"][0]["cycle"], 30.0);
     }
 }

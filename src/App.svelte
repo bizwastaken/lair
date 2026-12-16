@@ -14,6 +14,7 @@
   import CommandPalette from './lib/components/CommandPalette.svelte';
   import Icon from './lib/components/Icon.svelte';
   import TableScreen from './modules/vtt/TableScreen.svelte';
+  import TimelineScreen from './lib/calendar-ui/TimelineScreen.svelte';
 
   let onboardGenre = $state('Fantasy');
 
@@ -27,6 +28,7 @@
 
   const RAIL = [
     { view: 'home', icon: 'house', label: 'Home' },
+    { view: 'timeline', icon: 'chart-gantt', label: 'Timeline' },
     { view: 'graph', icon: 'network', label: 'Graph' },
     { view: 'table', icon: 'swords', label: 'Table' },
   ] as const;
@@ -86,6 +88,8 @@
         {/key}
       {:else if app.view.name === 'graph'}
         <GraphScreen />
+      {:else if app.view.name === 'timeline'}
+        <TimelineScreen />
       {:else if app.view.name === 'table'}
         <TableScreen />
       {:else if app.view.name === 'settings'}

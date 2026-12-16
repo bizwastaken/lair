@@ -1,7 +1,7 @@
 // Home dashboard layout: widgets on a 12-column snapping grid, saved per world
 // in the `dashboard` setting.
 
-export type WidgetKind = 'banner' | 'party' | 'recent' | 'path' | 'timer' | 'travel' | 'rest' | 'weather' | 'pinned';
+export type WidgetKind = 'banner' | 'party' | 'recent' | 'path' | 'timer' | 'travel' | 'rest' | 'weather' | 'pinned' | 'calendar';
 
 export interface Widget {
   id: string;
@@ -26,6 +26,7 @@ export const CATALOG: Record<WidgetKind, { name: string; icon: string; w: number
   travel: { name: 'Travel pace', icon: 'map', w: 4, h: 3, minW: 3, minH: 3 },
   rest: { name: 'Long rest', icon: 'sparkles', w: 4, h: 3, minW: 3, minH: 2 },
   weather: { name: 'Weather', icon: 'sparkles', w: 4, h: 3, minW: 3, minH: 2 },
+  calendar: { name: 'Calendar', icon: 'calendar-days', w: 4, h: 9, minW: 3, minH: 6 },
 };
 
 let n = 0;
@@ -39,7 +40,8 @@ export function defaultLayout(): Widget[] {
     w('banner', 0, 0),
     w('party', 0, 4),
     w('recent', 0, 11, 8, 6),
-    w('path', 8, 11, 4, 6),
+    w('calendar', 8, 11, 4, 9),
+    w('path', 0, 17, 8, 4),
     w('weather', 0, 18),
     w('rest', 4, 18),
     w('timer', 8, 18, 4, 3),
