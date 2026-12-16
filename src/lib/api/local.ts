@@ -54,6 +54,10 @@ export const localApi: LairApi = {
   async setLibrary() {
     return { last: 'browser', recent: ['browser'], library: null };
   },
+  async importObsidian() {
+    throw 'Importing needs the desktop app.';
+  },
+  assetUrl: (_w, rel) => rel,
   async listLibrary() {
     return [];
   },

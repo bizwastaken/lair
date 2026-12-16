@@ -1,4 +1,5 @@
 mod db;
+mod import;
 
 use db::{Db, Graph, Page, PageSummary, PageType, Relation, SearchHit};
 use serde::{Deserialize, Serialize};
@@ -104,6 +105,15 @@ fn close_world(app: AppHandle, s: State<AppState>) -> R<()> {
 #[tauri::command]
 fn world_info(s: State<AppState>) -> R<Value> {
     with_db(&s, |db| Ok(serde_json::json!({ "path": db.path.to_string_lossy(), "backend": "sqlite" })))
+}
+
+/// One-time import of an Obsidian vault into the open world.
+#[tauri::command]
+fn import_obsidian(s: State<AppState>, vault: String) -> R<import::ImportReport> {
+    with_db(&s, |db| {
+        let world_dir = db.path.parent().map(Path::to_path_buf).unwrap_or_default();
+        import::import_vault(db, Path::new(&vault), &world_dir)
+    })
 }
 
 #[derive(Serialize)]
@@ -243,6 +253,7 @@ pub fn run() {
             open_world,
             close_world,
             list_library,
+            import_obsidian,
             world_info,
             get_settings,
             set_setting,

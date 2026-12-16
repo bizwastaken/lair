@@ -27,6 +27,11 @@ export const tauriApi: LairApi = {
     return typeof r === 'string' ? r : null;
   },
   setLibrary: (path) => invoke('set_library', { path }),
+  importObsidian: (vault) => invoke('import_obsidian', { vault }),
+  assetUrl: (worldPath, rel) => {
+    const sep = worldPath.includes('\\') ? '\\' : '/';
+    return convertFileSrc(worldPath.replace(/[\\/]+$/, '') + sep + rel.replace(/\//g, sep));
+  },
   listLibrary: async () => {
     const files = await invoke<Omit<LibraryFile, 'url'>[]>('list_library');
     return files.map((f) => ({ ...f, url: convertFileSrc(f.path) }));

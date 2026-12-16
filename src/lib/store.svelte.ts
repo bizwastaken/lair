@@ -124,6 +124,13 @@ class AppState {
     this.view = { name: 'home' };
   }
 
+  /** Turn a stored image reference (data URL, web URL or world-relative path) into a loadable URL. */
+  asset(src: string | undefined | null): string {
+    if (!src) return '';
+    if (/^(data:|https?:|blob:|asset:)/.test(src)) return src;
+    return this.worldPath ? api.assetUrl(this.worldPath, src) : src;
+  }
+
   notify(text: string, kind: 'info' | 'error' = 'info') {
     this.toast = { text, kind };
     setTimeout(() => {

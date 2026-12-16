@@ -92,7 +92,7 @@
           {#each app.recent as p (p.id)}
             {@const t = app.typeById.get(p.type_id)}
             <button class="tile" onclick={() => app.go({ name: 'page', id: p.id })}>
-              <div class="tile-art" style:background-image={p.banner ? `url("${p.banner}")` : undefined} style:--c={t?.color}>
+              <div class="tile-art" style:background-image={p.banner ? `url("${app.asset(p.banner)}")` : undefined} style:--c={t?.color}>
                 {#if !p.banner}<Icon name={t?.icon ?? 'file-text'} size={22} stroke={1.4} />{/if}
               </div>
               <div class="tile-body">

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { app } from '../store.svelte';
-  import { api } from '../api';
+  import { api, type ImportReport } from '../api';
   import { pickImage } from '../image';
   import { GENRES } from '../seed';
   import type { Field, FieldKind, PageType } from '../types';
@@ -61,6 +61,22 @@
     if (url) await app.setSetting('backdrop', url);
   }
 
+  let importing = $state(false);
+  let report = $state<ImportReport | null>(null);
+  async function importVault() {
+    const vault = await api.pickFolder('Choose your Obsidian vault folder');
+    if (!vault) return;
+    importing = true;
+    report = null;
+    try {
+      report = await api.importObsidian(vault);
+      await app.refresh();
+    } catch (e) {
+      app.notify(String(e), 'error');
+    }
+    importing = false;
+  }
+
   async function chooseLibrary() {
     const p = await api.pickFolder('Choose your shared assets folder');
     if (p) app.device = await api.setLibrary(p);
@@ -88,6 +104,20 @@
         <input type="checkbox" checked={app.settings.showSecrets !== false} onchange={(e) => app.setSetting('showSecrets', e.currentTarget.checked)} />
         Show DM secrets on pages (turn off when your screen is visible to players)
       </label>
+      <div class="field import">
+        <span>Import from Obsidian</span>
+        <p class="muted small-p">Brings in every note from a vault. The note's <code>type</code> picks its Lair type, frontmatter becomes properties, and banner art is copied into the world. Running it again updates pages instead of duplicating them.</p>
+        <button class="btn primary" onclick={importVault} disabled={importing || api.backend !== 'sqlite'}>
+          <Icon name="book-open" size={14} /> {importing ? 'Importing…' : 'Choose vault folder'}
+        </button>
+        {#if api.backend !== 'sqlite'}<p class="muted small-p">Importing needs the desktop app.</p>{/if}
+        {#if report}
+          <p class="report">
+            Imported {report.imported} new and updated {report.updated} pages{report.images ? `, copied ${report.images} images` : ''}.
+            {Object.entries(report.by_type).map(([t, n]) => `${n} ${app.typeById.get(t)?.plural ?? t}`).join(' · ')}
+          </p>
+        {/if}
+      </div>
     {:else if current === 'types'}
       {#if editingType}
         <h2>{editingType.id ? `Edit ${editingType.name}` : 'New type'}</h2>
@@ -232,6 +262,20 @@
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
+  }
+  .import {
+    margin-top: 26px;
+    padding-top: 18px;
+    border-top: 1px solid var(--line);
+  }
+  .small-p {
+    font-size: 12.5px;
+    margin: 0 0 10px;
+  }
+  .report {
+    margin-top: 10px;
+    color: var(--accent);
+    font-size: 13px;
   }
   .toggle {
     display: flex;

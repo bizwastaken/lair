@@ -1,0 +1,286 @@
+//! One-time import of an Obsidian vault into a Lair world.
+//!
+//! Each Markdown note becomes a page. The frontmatter `type` (or `kind`) picks
+//! the Lair type, the other frontmatter becomes properties, and the file name
+//! becomes the title. Obsidian-only blocks (Meta Bind infoboxes, Bases and
+//! Dataview queries) are removed because Lair shows that information itself.
+//! Images referenced by `art`/`banner`/`image` are copied into `<world>/assets/`.
+
+use crate::db::{Db, Page};
+use once_cell::sync::Lazy;
+use regex::Regex;
+use serde::Serialize;
+use serde_json::{Map, Value};
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use walkdir::WalkDir;
+
+#[derive(Serialize, Default, Debug)]
+pub struct ImportReport {
+    pub imported: usize,
+    pub updated: usize,
+    pub skipped: usize,
+    pub images: usize,
+    pub by_type: HashMap<String, usize>,
+}
+
+const SKIP_DIRS: &[&str] = &[".obsidian", ".trash", "templates", "template", ".git", "node_modules"];
+
+/// Map an Obsidian `type:`/`kind:` value to a Lair type id and optional subtype.
+pub fn map_type(raw: &str) -> (&'static str, &'static str) {
+    match raw.trim().to_lowercase().as_str() {
+        "npc" | "character" | "person" => ("character", "NPC"),
+        "pc" | "player" | "party" | "party member" | "partymember" => ("character", "Party member"),
+        "villain" | "bbeg" => ("character", "Villain"),
+        "location" | "place" | "poi" => ("location", ""),
+        "region" | "area" => ("location", "Region"),
+        "city" | "town" | "village" | "settlement" => ("location", "Settlement"),
+        "shop" | "store" | "tavern" | "inn" => ("location", "Shop"),
+        "dungeon" | "lair" => ("location", "Dungeon"),
+        "faction" | "organization" | "organisation" | "guild" => ("faction", ""),
+        "quest" | "mission" => ("quest", ""),
+        "session" | "sessionnote" | "session note" => ("session", ""),
+        "item" | "magic item" | "loot" => ("item", ""),
+        "creature" | "monster" | "beast" => ("creature", ""),
+        "event" => ("event", ""),
+        _ => ("lore", ""),
+    }
+}
+
+static FRONTMATTER: Lazy<Regex> = Lazy::new(|| Regex::new(r"(?s)\A---\r?\n(.*?)\r?\n---\r?\n?").unwrap());
+static CODE_QUERY: Lazy<Regex> = Lazy::new(|| Regex::new(r"(?s)```(?:base|dataview|dataviewjs|meta-bind[\w-]*)\r?\n.*?```\r?\n?").unwrap());
+static HINT: Lazy<Regex> = Lazy::new(|| Regex::new(r#"(?s)<small class="section-hint">.*?</small>\r?\n?"#).unwrap());
+static EMBED_LINK: Lazy<Regex> = Lazy::new(|| Regex::new(r"!?\[\[([^\]|#]+)").unwrap());
+
+/// Drop callout blocks that only hold Meta Bind VIEW fields (the old infoboxes).
+fn strip_metabind_callouts(body: &str) -> String {
+    let mut out = Vec::new();
+    let lines: Vec<&str> = body.lines().collect();
+    let mut i = 0;
+    while i < lines.len() {
+        let line = lines[i];
+        if line.trim_start().starts_with("> [!") {
+            let start = i;
+            let mut j = i + 1;
+            while j < lines.len() && lines[j].trim_start().starts_with('>') {
+                j += 1;
+            }
+            let block = lines[start..j].join("\n");
+            if block.contains("VIEW[") || block.contains("INPUT[") {
+                i = j;
+                while i < lines.len() && lines[i].trim().is_empty() && out.last().map_or(true, |l: &&str| l.trim().is_empty()) {
+                    i += 1;
+                }
+                continue;
+            }
+        }
+        out.push(line);
+        i += 1;
+    }
+    out.join("\n")
+}
+
+pub fn clean_body(body: &str) -> String {
+    let b = CODE_QUERY.replace_all(body, "");
+    let b = HINT.replace_all(&b, "");
+    let b = strip_metabind_callouts(&b);
+    let b = b.replace("`VIEW[", "`").replace("`INPUT[", "`");
+    b.trim().to_string() + "\n"
+}
+
+fn yaml_to_json(v: serde_yaml::Value) -> Value {
+    serde_json::to_value(v).unwrap_or(Value::Null)
+}
+
+fn first_link_target(v: &Value) -> Option<String> {
+    let s = match v {
+        Value::String(s) => s.clone(),
+        Value::Array(a) => a.first()?.as_str()?.to_string(),
+        _ => return None,
+    };
+    EMBED_LINK.captures(&s).map(|c| c[1].trim().to_string()).or_else(|| Some(s.trim().to_string())).filter(|s| !s.is_empty())
+}
+
+/// Import every note under `vault` into `db`. Pages with the same title and type are updated, not duplicated.
+pub fn import_vault(db: &mut Db, vault: &Path, world_dir: &Path) -> Result<ImportReport, String> {
+    if !vault.is_dir() {
+        return Err(format!("{} is not a folder", vault.display()));
+    }
+    let mut report = ImportReport::default();
+
+    // Index every file name so image references like [[Soren.jpg]] can be found anywhere in the vault.
+    let mut files: HashMap<String, PathBuf> = HashMap::new();
+    let mut notes: Vec<PathBuf> = Vec::new();
+    let walker = WalkDir::new(vault).into_iter().filter_entry(|e| {
+        let name = e.file_name().to_string_lossy().to_lowercase();
+        !(e.file_type().is_dir() && e.depth() > 0 && (SKIP_DIRS.contains(&name.as_str()) || name.starts_with('.')))
+    });
+    for entry in walker.flatten() {
+        if !entry.file_type().is_file() {
+            continue;
+        }
+        let p = entry.path().to_path_buf();
+        files.insert(entry.file_name().to_string_lossy().to_lowercase(), p.clone());
+        if p.extension().and_then(|e| e.to_str()).map(|e| e.eq_ignore_ascii_case("md")).unwrap_or(false) {
+            notes.push(p);
+        }
+    }
+
+    let existing: HashMap<(String, String), String> = db
+        .list_pages()?
+        .into_iter()
+        .map(|p| ((p.type_id.clone(), p.title.to_lowercase()), p.id))
+        .collect();
+    let assets = world_dir.join("assets");
+
+    // (page id, folder name) so parents can be linked after every page exists.
+    let mut folders: Vec<(String, String)> = Vec::new();
+
+    for path in notes {
+        let Ok(raw) = std::fs::read_to_string(&path) else {
+            report.skipped += 1;
+            continue;
+        };
+        let title = path.file_stem().and_then(|s| s.to_str()).unwrap_or("Untitled").to_string();
+        let (fm, body) = match FRONTMATTER.captures(&raw) {
+            Some(c) => {
+                let yaml: serde_yaml::Value = serde_yaml::from_str(&c[1]).unwrap_or(serde_yaml::Value::Null);
+                (yaml_to_json(yaml), raw[c.get(0).unwrap().end()..].to_string())
+            }
+            None => (Value::Null, raw.clone()),
+        };
+        let mut props: Map<String, Value> = fm.as_object().cloned().unwrap_or_default();
+        let type_raw = props
+            .get("type")
+            .or_else(|| props.get("kind"))
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string();
+        let (type_id, subtype) = map_type(&type_raw);
+        props.remove("type");
+        props.remove("kind");
+        let summary = props.remove("summary").and_then(|v| v.as_str().map(str::to_string)).unwrap_or_default();
+
+        let mut banner = String::new();
+        for key in ["art", "banner", "image", "cover"] {
+            if let Some(v) = props.get(key) {
+                if let Some(target) = first_link_target(v) {
+                    let fname = Path::new(&target).file_name().map(|f| f.to_string_lossy().to_lowercase()).unwrap_or_default();
+                    if fname.starts_with("placeholder") {
+                        continue;
+                    }
+                    if let Some(src) = files.get(&fname) {
+                        std::fs::create_dir_all(&assets).map_err(|e| e.to_string())?;
+                        let dest = assets.join(src.file_name().unwrap());
+                        if !dest.exists() {
+                            std::fs::copy(src, &dest).map_err(|e| e.to_string())?;
+                            report.images += 1;
+                        }
+                        banner = format!("assets/{}", src.file_name().unwrap().to_string_lossy());
+                        break;
+                    }
+                }
+            }
+        }
+
+        let folder = path
+            .parent()
+            .filter(|p| *p != vault)
+            .and_then(|p| p.file_name())
+            .map(|f| f.to_string_lossy().to_string())
+            .unwrap_or_default();
+        if let Ok(rel) = path.strip_prefix(vault) {
+            props.insert("obsidian_path".into(), Value::String(rel.to_string_lossy().replace('\\', "/")));
+        }
+
+        let key = (type_id.to_string(), title.to_lowercase());
+        let id = existing.get(&key).cloned().unwrap_or_default();
+        let is_update = !id.is_empty();
+        let page = Page {
+            id,
+            type_id: type_id.into(),
+            title: title.clone(),
+            subtype: subtype.into(),
+            parent_id: None,
+            icon: String::new(),
+            banner,
+            summary,
+            props: Value::Object(props),
+            body: clean_body(&body),
+            pinned: false,
+            created: 0,
+            updated: 0,
+        };
+        let saved = db.save_page(page)?;
+        if is_update {
+            report.updated += 1;
+        } else {
+            report.imported += 1;
+        }
+        *report.by_type.entry(type_id.to_string()).or_default() += 1;
+        if !folder.is_empty() {
+            folders.push((saved.id, folder));
+        }
+    }
+
+    // Nest pages under a page named like their folder (Obojima NPCs are filed by region and place).
+    let by_title: HashMap<String, String> = db.list_pages()?.into_iter().map(|p| (p.title.to_lowercase(), p.id)).collect();
+    for (id, folder) in folders {
+        if let Some(parent) = by_title.get(&folder.to_lowercase()) {
+            if *parent != id {
+                db.conn
+                    .execute("UPDATE pages SET parent_id = ?1 WHERE id = ?2", rusqlite::params![parent, id])
+                    .map_err(|e| e.to_string())?;
+            }
+        }
+    }
+    Ok(report)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn imports_a_small_vault() {
+        let root = std::env::temp_dir().join(format!("lair-import-{}", uuid::Uuid::new_v4()));
+        let vault = root.join("vault");
+        let world = root.join("world");
+        std::fs::create_dir_all(vault.join("Places/Yatamon")).unwrap();
+        std::fs::create_dir_all(vault.join(".obsidian")).unwrap();
+        std::fs::create_dir_all(vault.join("Assets/Templates")).unwrap();
+        std::fs::write(vault.join("Places/Yatamon.md"), "---\ntype: location\n---\nA port.\n").unwrap();
+        std::fs::write(vault.join("soren.png"), [137u8, 80, 78, 71]).unwrap();
+        std::fs::write(
+            vault.join("Places/Yatamon/Soren Ferwake.md"),
+            "---\ntype: npc\nstatus: Alive\nsummary: Retired Lantern\nlocation: \"[[Yatamon]]\"\nart: \"[[soren.png]]\"\n---\n> [!infobox]+ Soren\n> | **Role** | `VIEW[{role}][text]` |\n\n## At the Table\n\n- Polite.\n\n```base\nfilters: x\n```\n",
+        )
+        .unwrap();
+        std::fs::write(vault.join("Assets/Templates/NPC.md"), "---\ntype: npc\n---\n").unwrap();
+        std::fs::write(vault.join(".obsidian/x.md"), "ignored").unwrap();
+
+        let mut db = Db::open(&world.join("world.lair")).unwrap();
+        let r = import_vault(&mut db, &vault, &world).unwrap();
+        assert_eq!(r.imported, 2, "{r:?}");
+        assert_eq!(r.images, 1);
+        let pages = db.list_pages().unwrap();
+        let soren = pages.iter().find(|p| p.title == "Soren Ferwake").unwrap();
+        let yatamon = pages.iter().find(|p| p.title == "Yatamon").unwrap();
+        assert_eq!(soren.type_id, "character");
+        assert_eq!(soren.subtype, "NPC");
+        assert_eq!(soren.summary, "Retired Lantern");
+        assert_eq!(soren.banner, "assets/soren.png");
+        assert_eq!(soren.parent_id.as_deref(), Some(yatamon.id.as_str()));
+        let full = db.get_page(&soren.id).unwrap().unwrap();
+        assert!(!full.body.contains("VIEW["), "{}", full.body);
+        assert!(!full.body.contains("```base"));
+        assert!(full.body.starts_with("## At the Table"));
+        assert_eq!(full.props["status"], "Alive");
+        assert_eq!(db.backlinks(&yatamon.id).unwrap().len(), 1);
+
+        // Running it again updates instead of duplicating.
+        let r2 = import_vault(&mut db, &vault, &world).unwrap();
+        assert_eq!((r2.imported, r2.updated), (0, 2));
+        assert_eq!(db.list_pages().unwrap().len(), 2);
+    }
+}

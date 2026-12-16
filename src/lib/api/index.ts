@@ -21,6 +21,14 @@ export interface LibraryFile {
   url: string;
 }
 
+export interface ImportReport {
+  imported: number;
+  updated: number;
+  skipped: number;
+  images: number;
+  by_type: Record<string, number>;
+}
+
 export interface LairApi {
   backend: 'sqlite' | 'browser';
   /** Per-device settings: last and recent world folders, shared library. */
@@ -32,6 +40,10 @@ export interface LairApi {
   pickFolder(title: string): Promise<string | null>;
   setLibrary(path: string | null): Promise<DeviceConfig>;
   listLibrary(): Promise<LibraryFile[]>;
+  /** One-time import of an Obsidian vault folder into the open world. */
+  importObsidian(vault: string): Promise<ImportReport>;
+  /** URL for an image stored as a path relative to the world folder. */
+  assetUrl(worldPath: string, rel: string): string;
   getSettings(): Promise<Settings>;
   setSetting(key: string, value: unknown): Promise<void>;
   listTypes(): Promise<PageType[]>;

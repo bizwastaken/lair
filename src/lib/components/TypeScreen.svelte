@@ -72,7 +72,7 @@
       <div class="cards">
         {#each pages as p (p.id)}
           <button class="card" onclick={() => app.go({ name: 'page', id: p.id })}>
-            <div class="art" style:background-image={p.banner ? `url("${p.banner}")` : undefined} style:--c={type.color}>
+            <div class="art" style:background-image={p.banner ? `url("${app.asset(p.banner)}")` : undefined} style:--c={type.color}>
               {#if !p.banner}<Icon name={type.icon} size={28} stroke={1.2} />{/if}
             </div>
             <div class="body">

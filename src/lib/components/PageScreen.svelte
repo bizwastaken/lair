@@ -109,6 +109,20 @@
     touch();
   }
 
+  // "Inside" sets the parent page (for example a shop inside a city).
+  let parentLink = $state('');
+  $effect(() => {
+    const pid = page?.parent_id;
+    parentLink = pid && app.pageById.get(pid) ? `[[${app.pageById.get(pid)!.title}]]` : '';
+  });
+  function setParent() {
+    if (!page) return;
+    const t = linkTitle(parentLink ?? '');
+    const target = t ? app.pageByTitle.get(t.toLowerCase()) : undefined;
+    page.parent_id = target && target.id !== page.id ? target.id : null;
+    touch();
+  }
+
   function onKey(e: KeyboardEvent) {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'e') {
       e.preventDefault();
@@ -128,7 +142,7 @@
   <article class="page fade-in" class:editing>
     <div class="hero" class:has-banner={!!page.banner} style:--c={type?.color}>
       {#if page.banner}
-        <div class="banner" style:background-image={`url("${page.banner}")`}></div>
+        <div class="banner" style:background-image={`url("${app.asset(page.banner)}")`}></div>
       {/if}
       <div class="hero-inner">
         <div class="type-line">
@@ -185,6 +199,10 @@
         {#if editing}
           <section class="panel glass">
             <div class="panel-head label">Properties</div>
+            <label class="field">
+              <span class="field-label">Inside</span>
+              <LinkInput bind:value={parentLink} onchange={setParent} placeholder="Parent page (optional)" />
+            </label>
             {#each type?.fields ?? [] as f (f.key)}
               <label class="field">
                 <span class="field-label">{f.label}</span>
@@ -225,8 +243,14 @@
             {/if}
           </section>
         {:else}
-          {#if filled.length}
+          {#if filled.length || page.parent_id}
             <section class="panel glass infobox">
+              {#if page.parent_id && app.pageById.get(page.parent_id)}
+                <div class="prop">
+                  <span class="prop-label">Inside</span>
+                  <span class="prop-value"><button class="wikilink" onclick={() => app.go({ name: 'page', id: page!.parent_id! })}>{app.pageById.get(page.parent_id)!.title}</button></span>
+                </div>
+              {/if}
               {#each filled as f (f.key)}
                 {@const v = page.props[f.key]}
                 <div class="prop">

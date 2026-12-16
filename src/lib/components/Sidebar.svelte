@@ -1,6 +1,7 @@
 <script lang="ts">
   import { app } from '../store.svelte';
   import Icon from './Icon.svelte';
+  import type { PageSummary } from '../types';
 
   let filter = $state('');
   let collapsed = $state<Record<string, boolean>>({});
@@ -14,9 +15,33 @@
     })),
   );
 
+  /** Children of a page within the same type (for example settlements under a region). */
+  function kids(typeId: string, parentId: string | null) {
+    return app.pages.filter((p) => {
+      if (p.type_id !== typeId) return false;
+      const parent = p.parent_id ? app.pageById.get(p.parent_id) : undefined;
+      const effective = parent && parent.type_id === typeId ? p.parent_id : null;
+      return effective === parentId;
+    });
+  }
+
   const activeId = $derived(app.view.name === 'page' ? app.view.id : null);
   const activeType = $derived(app.view.name === 'type' ? app.view.id : null);
 </script>
+
+{#snippet leaf(p: PageSummary, depth: number)}
+  <button class="item leaf" class:active={activeId === p.id} style:padding-left={`${8 + depth * 14}px`} onclick={() => app.go({ name: 'page', id: p.id })}>
+    <span class="t">{p.title}</span>
+    {#if p.subtype}<span class="sub">{p.subtype}</span>{/if}
+  </button>
+{/snippet}
+
+{#snippet branch(p: PageSummary, depth: number)}
+  {@render leaf(p, depth)}
+  {#if depth < 6}
+    {#each kids(p.type_id, p.id) as c (c.id)}{@render branch(c, depth + 1)}{/each}
+  {/if}
+{/snippet}
 
 <aside class="sidebar">
   <button class="world" onclick={() => app.go({ name: 'home' })}>
@@ -60,12 +85,11 @@
         </div>
         {#if open}
           <div class="children">
-            {#each g.pages as p (p.id)}
-              <button class="item leaf" class:active={activeId === p.id} onclick={() => app.go({ name: 'page', id: p.id })}>
-                <span class="t">{p.title}</span>
-                {#if p.subtype}<span class="sub">{p.subtype}</span>{/if}
-              </button>
-            {/each}
+            {#if filter}
+              {#each g.pages as p (p.id)}{@render leaf(p, 0)}{/each}
+            {:else}
+              {#each kids(g.type.id, null) as p (p.id)}{@render branch(p, 0)}{/each}
+            {/if}
           </div>
         {/if}
       </div>
