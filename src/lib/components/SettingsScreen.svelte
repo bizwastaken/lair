@@ -202,6 +202,7 @@
       </div>
     {:else if current === 'device'}
       <h2>This computer</h2>
+      <p class="muted small">Lair version {__APP_VERSION__}</p>
       <div class="field">
         <span>Open world</span>
         <div class="path">{app.worldPath ?? 'Browser preview'}</div>

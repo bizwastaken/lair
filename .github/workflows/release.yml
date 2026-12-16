@@ -46,12 +46,13 @@ jobs:
         run: cargo test
 
       - uses: tauri-apps/tauri-action@v0
+        id: tauri
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           tagName: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || '' }}
           releaseName: ${{ startsWith(github.ref, 'refs/tags/') && format('Lair {0}', github.ref_name) || '' }}
-          releaseDraft: true
+          releaseDraft: false
           args: ${{ matrix.args }}
 
       - name: Upload installers
@@ -63,3 +64,24 @@ jobs:
             src-tauri/target/**/release/bundle/msi/*.msi
             src-tauri/target/**/release/bundle/dmg/*.dmg
           if-no-files-found: ignore
+
+      # Portable copies for running Lair straight off a USB drive.
+      - name: Portable copies
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_ID: ${{ steps.tauri.outputs.releaseId }}
+        run: |
+          set -e
+          mkdir -p portable
+          if [ "${{ matrix.platform }}" = "windows-latest" ]; then
+            cp src-tauri/target/release/lair.exe portable/Lair-windows-portable.exe
+          else
+            app=$(ls -d src-tauri/target/universal-apple-darwin/release/bundle/macos/*.app | head -1)
+            ditto -c -k --keepParent "$app" portable/Lair-mac.app.zip
+          fi
+          for f in portable/*; do
+            curl -sSf -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: application/octet-stream" \
+              --data-binary @"$f" "https://uploads.github.com/repos/${{ github.repository }}/releases/$RELEASE_ID/assets?name=$(basename "$f")" > /dev/null
+          done
