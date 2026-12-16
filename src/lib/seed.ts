@@ -4,6 +4,19 @@
 
 import type { PageType } from './types';
 
+/** Party card stats, shown on Home for Party members. */
+export const PARTY_FIELDS: PageType['fields'] = [
+  { key: 'player', label: 'Player', kind: 'text' },
+  { key: 'ac', label: 'AC', kind: 'number' },
+  { key: 'hp', label: 'HP', kind: 'number' },
+  { key: 'hp_max', label: 'Max HP', kind: 'number' },
+  { key: 'init', label: 'Initiative', kind: 'text' },
+  { key: 'speed', label: 'Speed', kind: 'text' },
+  { key: 'pp', label: 'Passive Perception', kind: 'number' },
+  { key: 'pins', label: 'Passive Insight', kind: 'number' },
+  { key: 'pinv', label: 'Passive Investigation', kind: 'number' },
+];
+
 const t = (p: Omit<PageType, 'id' | 'sort'> & { id: string }, sort: number): PageType => ({ ...p, sort });
 
 export const STARTER_TYPES: PageType[] = [
@@ -27,6 +40,7 @@ export const STARTER_TYPES: PageType[] = [
         { key: 'languages', label: 'Languages', kind: 'list' },
         { key: 'deity', label: 'Deity', kind: 'link' },
         { key: 'aliases', label: 'Aliases', kind: 'list' },
+        ...PARTY_FIELDS,
       ],
       body_template: '## At the Table\n\n- \n\n## Connections\n\n',
     },

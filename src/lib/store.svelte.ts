@@ -3,7 +3,7 @@
 
 import { api, type DeviceConfig } from './api';
 import type { Page, PageSummary, PageType, Settings } from './types';
-import { STARTER_TYPES } from './seed';
+import { PARTY_FIELDS, STARTER_TYPES } from './seed';
 
 export type View =
   | { name: 'home' }
@@ -64,7 +64,13 @@ class AppState {
   }
 
   async refresh() {
-    const [types, pages] = await Promise.all([api.listTypes(), api.listPages()]);
+    let [types, pages] = await Promise.all([api.listTypes(), api.listPages()]);
+    // Worlds made before party cards existed get the party fields added once.
+    const ch = types.find((t) => t.id === 'character');
+    if (ch && !ch.fields.some((f) => f.key === 'player')) {
+      await api.saveType({ ...ch, fields: [...ch.fields, ...PARTY_FIELDS] });
+      types = await api.listTypes();
+    }
     this.types = types;
     this.pages = pages;
   }

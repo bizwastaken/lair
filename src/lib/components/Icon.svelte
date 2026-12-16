@@ -16,6 +16,7 @@
   import Hourglass from '@lucide/svelte/icons/hourglass';
   import House from '@lucide/svelte/icons/house';
   import ImageIcon from '@lucide/svelte/icons/image';
+  import LayoutDashboard from '@lucide/svelte/icons/layout-dashboard';
   import Layers from '@lucide/svelte/icons/layers';
   import Link from '@lucide/svelte/icons/link';
   import MapIcon from '@lucide/svelte/icons/map';
@@ -39,7 +40,7 @@
     'arrow-left': ArrowLeft, 'book-open': BookOpen, 'calendar-days': CalendarDays, castle: Castle, check: Check,
     'chevron-down': ChevronDown, 'chevron-right': ChevronRight, dices: Dices, eye: Eye, 'eye-off': EyeOff,
     feather: Feather, 'file-text': FileText, folder: Folder, gem: Gem, hourglass: Hourglass, house: House, image: ImageIcon,
-    layers: Layers, link: Link, map: MapIcon, 'map-pin': MapPin, network: Network, 'paw-print': PawPrint,
+    layers: Layers, 'layout-dashboard': LayoutDashboard, link: Link, map: MapIcon, 'map-pin': MapPin, network: Network, 'paw-print': PawPrint,
     pencil: Pencil, pin: Pin, plus: Plus, 'scroll-text': ScrollText, search: Search, settings: Settings,
     shield: Shield, sparkles: Sparkles, swords: Swords, 'trash-2': Trash2, 'user-round': UserRound, x: X,
   } as const;

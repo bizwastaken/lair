@@ -1,42 +1,92 @@
 <script lang="ts">
+  // Home: a canvas-style dashboard. Widgets snap to a 12-column grid and can
+  // be dragged, resized, added and removed in Arrange mode. Saved per world.
   import { app } from '../store.svelte';
+  import { pickImage } from '../image';
+  import { CATALOG, COLS, GAP, ROW, compact, defaultLayout, wid, type Widget, type WidgetKind } from '../dashboard';
   import Icon from './Icon.svelte';
+  import PartyWidget from '../widgets/PartyWidget.svelte';
+  import TimerWidget from '../widgets/TimerWidget.svelte';
+  import TravelWidget from '../widgets/TravelWidget.svelte';
+  import RollWidget from '../widgets/RollWidget.svelte';
 
-  const hour = new Date().getHours();
-  const greeting = hour < 5 ? 'Late night in' : hour < 12 ? 'Good morning in' : hour < 18 ? 'Good afternoon in' : 'Good evening in';
+  let layout = $state<Widget[]>(compact((app.settings.dashboard as Widget[] | undefined) ?? defaultLayout()));
+  let arranging = $state(false);
+  let adding = $state(false);
+  let width = $state(1000);
+  let drag = $state<null | { id: string; mode: 'move' | 'resize'; sx: number; sy: number; orig: Widget }>(null);
 
-  // The starter path checks what already exists, so there is nothing to tick off by hand.
+  const colW = $derived((width - GAP * (COLS - 1)) / COLS);
+  const px = (w: Widget) => ({
+    left: w.x * (colW + GAP),
+    top: w.y * (ROW + GAP),
+    width: w.w * colW + (w.w - 1) * GAP,
+    height: w.h * ROW + (w.h - 1) * GAP,
+  });
+  const height = $derived(Math.max(...layout.map((w) => w.y + w.h), 1) * (ROW + GAP) + (arranging ? ROW * 3 : 0));
+
+  function save() {
+    app.setSetting('dashboard', $state.snapshot(layout));
+  }
+
+  function down(e: PointerEvent, w: Widget, mode: 'move' | 'resize') {
+    if (!arranging) return;
+    e.preventDefault();
+    e.stopPropagation();
+    drag = { id: w.id, mode, sx: e.clientX, sy: e.clientY, orig: { ...w } };
+  }
+
+  function move(e: PointerEvent) {
+    if (!drag) return;
+    const d = drag;
+    const dx = Math.round((e.clientX - d.sx) / (colW + GAP));
+    const dy = Math.round((e.clientY - d.sy) / (ROW + GAP));
+    const spec = CATALOG[d.orig.kind];
+    const next = layout.map((w) => {
+      if (w.id !== d.id) return w;
+      if (d.mode === 'move') return { ...w, x: Math.max(0, Math.min(COLS - w.w, d.orig.x + dx)), y: Math.max(0, d.orig.y + dy) };
+      return { ...w, w: Math.max(spec.minW, Math.min(COLS - w.x, d.orig.w + dx)), h: Math.max(spec.minH, d.orig.h + dy) };
+    });
+    layout = compact(next, d.id);
+  }
+
+  function up() {
+    if (!drag) return;
+    drag = null;
+    layout = compact(layout);
+    save();
+  }
+
+  function remove(id: string) {
+    layout = compact(layout.filter((w) => w.id !== id));
+    save();
+  }
+
+  function add(kind: WidgetKind) {
+    const spec = CATALOG[kind];
+    const bottom = Math.max(0, ...layout.map((w) => w.y + w.h));
+    layout = compact([...layout, { id: wid(kind), kind, x: 0, y: bottom, w: spec.w, h: spec.h }]);
+    adding = false;
+    save();
+  }
+
+  function reset() {
+    layout = compact(defaultLayout());
+    save();
+  }
+
+  async function setBanner() {
+    const url = await pickImage(2400);
+    if (url) app.setSetting('banner', url);
+  }
+
   const path = $derived([
-    {
-      label: 'Create your first 3 places or factions',
-      done: app.pages.filter((p) => p.type_id === 'location' || p.type_id === 'faction').length >= 3,
-      icon: 'map-pin',
-      act: () => app.newPage('location'),
-    },
-    {
-      label: 'Add a character',
-      done: app.pages.some((p) => p.type_id === 'character'),
-      icon: 'user-round',
-      act: () => app.newPage('character'),
-    },
-    {
-      label: 'Give a page a banner image',
-      done: app.pages.some((p) => !!p.banner),
-      icon: 'image',
-      act: () => app.recent[0] && app.go({ name: 'page', id: app.recent[0].id, edit: true }),
-    },
-    {
-      label: "Set your world's backdrop",
-      done: !!app.settings.backdrop,
-      icon: 'sparkles',
-      act: () => app.go({ name: 'settings', tab: 'look' }),
-    },
+    { label: 'Create your first 3 places or factions', done: app.pages.filter((p) => p.type_id === 'location' || p.type_id === 'faction').length >= 3, icon: 'map-pin', act: () => app.newPage('location') },
+    { label: 'Add your party', done: app.pages.some((p) => p.subtype === 'Party member'), icon: 'user-round', act: () => app.newPage('character', '', { subtype: 'Party member' }) },
+    { label: 'Give a page a banner image', done: app.pages.some((p) => !!p.banner), icon: 'image', act: () => app.recent[0] && app.go({ name: 'page', id: app.recent[0].id, edit: true }) },
+    { label: 'Set a dashboard banner', done: !!app.settings.banner, icon: 'sparkles', act: setBanner },
   ]);
   const pathDone = $derived(path.filter((s) => s.done).length);
-
-  const typeCounts = $derived(
-    app.types.map((t) => ({ t, n: app.pages.filter((p) => p.type_id === t.id).length })).filter((x) => x.n > 0),
-  );
 
   function ago(ms: number) {
     const s = (Date.now() - ms) / 1000;
@@ -47,132 +97,319 @@
   }
 </script>
 
+<svelte:window onpointermove={move} onpointerup={up} />
+
 <div class="home fade-in">
-  <header>
-    <div class="greet">{greeting}</div>
-    <h1>{app.settings.name}</h1>
-    {#if typeCounts.length}
-      <div class="counts">
-        {#each typeCounts as { t, n }}
-          <button class="chip" onclick={() => app.go({ name: 'type', id: t.id })}>
-            <span style:color={t.color}><Icon name={t.icon} size={13} /></span>
-            {n} {n === 1 ? t.name : t.plural}
-          </button>
-        {/each}
-      </div>
-    {/if}
-  </header>
-
-  <div class="grid">
-    {#if pathDone < path.length}
-      <section class="card glass path">
-        <div class="card-head">
-          <Icon name="feather" size={15} />
-          <span>The Worldbuilder's Path</span>
-          <span class="muted small">{pathDone} of {path.length}</span>
-        </div>
-        <div class="bar"><span style:width={`${(pathDone / path.length) * 100}%`}></span></div>
-        {#each path as s}
-          <button class="path-step" class:done={s.done} onclick={s.act} disabled={s.done}>
-            <span class="step-icon"><Icon name={s.done ? 'check' : s.icon} size={14} /></span>
-            {s.label}
-            <span class="go"><Icon name="chevron-right" size={14} /></span>
-          </button>
-        {/each}
-      </section>
-    {/if}
-
-    <section class="card glass recent">
-      <div class="card-head">
-        <Icon name="hourglass" size={15} />
-        <span>Recently touched</span>
-      </div>
-      {#if app.recent.length}
-        <div class="recent-grid">
-          {#each app.recent as p (p.id)}
-            {@const t = app.typeById.get(p.type_id)}
-            <button class="tile" onclick={() => app.go({ name: 'page', id: p.id })}>
-              <div class="tile-art" style:background-image={p.banner ? `url("${app.asset(p.banner)}")` : undefined} style:--c={t?.color}>
-                {#if !p.banner}<Icon name={t?.icon ?? 'file-text'} size={22} stroke={1.4} />{/if}
-              </div>
-              <div class="tile-body">
-                <div class="tile-title">{p.title}</div>
-                <div class="tile-meta">{p.subtype || t?.name} · {ago(p.updated)}</div>
-              </div>
-            </button>
-          {/each}
-        </div>
-      {:else}
-        <div class="empty">
-          <p>Nothing here yet. Start with a place, a person, or tonight's session.</p>
-          <div class="quick">
-            {#each app.types.slice(0, 5) as t}
-              <button class="chip" onclick={() => app.newPage(t.id)}>
-                <span style:color={t.color}><Icon name={t.icon} size={13} /></span>
-                New {t.name}
-              </button>
+  <div class="toolbar">
+    {#if arranging}
+      <div class="add-wrap">
+        <button class="btn" onclick={() => (adding = !adding)}><Icon name="plus" size={14} /> Add widget</button>
+        {#if adding}
+          <div class="add-menu glass">
+            {#each Object.entries(CATALOG) as [k, c]}
+              <button onclick={() => add(k as WidgetKind)}><Icon name={c.icon} size={14} /> {c.name}</button>
             {/each}
           </div>
-        </div>
-      {/if}
-    </section>
+        {/if}
+      </div>
+      <button class="btn" onclick={reset}>Reset layout</button>
+    {/if}
+    <button class="btn" class:primary={arranging} onclick={() => ((arranging = !arranging), (adding = false))}>
+      <Icon name={arranging ? 'check' : 'layout-dashboard'} size={14} /> {arranging ? 'Done' : 'Arrange'}
+    </button>
+  </div>
+
+  <div class="grid" class:arranging bind:clientWidth={width} style:height={`${height}px`}>
+    {#if arranging}<div class="cols" style:--colw={`${colW}px`} style:--gap={`${GAP}px`}></div>{/if}
+    {#each layout as w (w.id)}
+      {@const b = px(w)}
+      {@const spec = CATALOG[w.kind]}
+      <section
+        class="widget w-{w.kind}"
+        class:dragging={drag?.id === w.id}
+        style:left={`${b.left}px`}
+        style:top={`${b.top}px`}
+        style:width={`${b.width}px`}
+        style:height={`${b.height}px`}
+      >
+        {#if w.kind === 'banner'}
+          <div class="banner" style:background-image={app.settings.banner ? `url("${app.settings.banner}")` : undefined}>
+            <div class="banner-fade"></div>
+            <div class="banner-content">
+              <h1>{app.settings.name}</h1>
+              <div class="banner-actions">
+                <button class="btn" onclick={() => (app.paletteOpen = true)}><Icon name="plus" size={14} /> Create</button>
+                <button class="btn" onclick={() => app.go({ name: 'graph' })}><Icon name="network" size={14} /> Graph</button>
+                <button class="btn" onclick={() => app.go({ name: 'table' })}><Icon name="swords" size={14} /> Table</button>
+                <button class="btn icon" title="Change banner" onclick={setBanner}><Icon name="image" size={14} /></button>
+              </div>
+            </div>
+          </div>
+        {:else}
+          <div class="panel glass">
+            <header class="head">
+              <Icon name={spec.icon} size={14} />
+              <span>{spec.name}</span>
+              {#if w.kind === 'path'}<span class="muted small">{pathDone} of {path.length}</span>{/if}
+            </header>
+            <div class="content">
+              {#if w.kind === 'party'}
+                <PartyWidget />
+              {:else if w.kind === 'timer'}
+                <TimerWidget />
+              {:else if w.kind === 'travel'}
+                <TravelWidget />
+              {:else if w.kind === 'rest' || w.kind === 'weather'}
+                <RollWidget kind={w.kind} />
+              {:else if w.kind === 'path'}
+                <div class="bar"><span style:width={`${(pathDone / path.length) * 100}%`}></span></div>
+                {#each path as s}
+                  <button class="path-step" class:done={s.done} onclick={s.act} disabled={s.done}>
+                    <span class="step-icon"><Icon name={s.done ? 'check' : s.icon} size={14} /></span>{s.label}
+                  </button>
+                {/each}
+              {:else if w.kind === 'pinned'}
+                {#each app.pinned as p (p.id)}
+                  <button class="link-row" onclick={() => app.go({ name: 'page', id: p.id })}><Icon name="pin" size={13} /> {p.title}</button>
+                {:else}
+                  <p class="muted">Pin pages from their page header.</p>
+                {/each}
+              {:else if w.kind === 'recent'}
+                {#if app.recent.length}
+                  <div class="recent-grid">
+                    {#each app.recent as p (p.id)}
+                      {@const t = app.typeById.get(p.type_id)}
+                      <button class="tile" onclick={() => app.go({ name: 'page', id: p.id })}>
+                        <div class="tile-art" style:background-image={p.banner ? `url("${app.asset(p.banner)}")` : undefined} style:--c={t?.color}>
+                          {#if !p.banner}<Icon name={t?.icon ?? 'file-text'} size={20} stroke={1.4} />{/if}
+                        </div>
+                        <div class="tile-body">
+                          <div class="tile-title">{p.title}</div>
+                          <div class="tile-meta">{p.subtype || t?.name} · {ago(p.updated)}</div>
+                        </div>
+                      </button>
+                    {/each}
+                  </div>
+                {:else}
+                  <p class="muted">Nothing here yet. Press Ctrl K to create your first page.</p>
+                {/if}
+              {/if}
+            </div>
+          </div>
+        {/if}
+
+        {#if arranging}
+          <!-- svelte-ignore a11y_no_static_element_interactions -->
+          <div class="mover" onpointerdown={(e) => down(e, w, 'move')}>
+            <span class="mover-label"><Icon name={spec.icon} size={13} /> {spec.name}</span>
+            <button class="remove" title="Remove widget" onpointerdown={(e) => e.stopPropagation()} onclick={() => remove(w.id)}><Icon name="x" size={13} /></button>
+          </div>
+          <!-- svelte-ignore a11y_no_static_element_interactions -->
+          <div class="resizer" onpointerdown={(e) => down(e, w, 'resize')}></div>
+        {/if}
+      </section>
+    {/each}
   </div>
 </div>
 
 <style>
   .home {
-    max-width: 1080px;
+    max-width: 1320px;
     margin: 0 auto;
-    padding: 64px 40px 80px;
+    padding: 18px 32px 60px;
   }
-  .greet {
-    font-size: 12px;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-    color: var(--ink-3);
-  }
-  h1 {
-    margin: 6px 0 16px;
-    font-size: 56px;
-    font-weight: 500;
-    color: #f6f0e1;
-    text-shadow: 0 4px 40px rgba(0, 0, 0, 0.45);
-  }
-  .counts {
+  .toolbar {
     display: flex;
-    flex-wrap: wrap;
-    gap: 7px;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-bottom: 12px;
+    position: relative;
+    z-index: 10;
+  }
+  .toolbar .btn {
+    background: rgba(10, 12, 10, 0.45);
+    backdrop-filter: blur(8px);
+  }
+  .toolbar .btn.primary {
+    background: #2c3d27;
+  }
+  .add-wrap {
+    position: relative;
+  }
+  .add-menu {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 6px);
+    width: 220px;
+    padding: 4px;
+    background: var(--glass-strong);
+    box-shadow: var(--shadow);
+  }
+  .add-menu button {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    width: 100%;
+    padding: 8px 10px;
+    border-radius: 7px;
+    text-align: left;
+    font-size: 13px;
+  }
+  .add-menu button:hover {
+    background: rgba(255, 255, 255, 0.07);
   }
   .grid {
-    display: grid;
-    grid-template-columns: 340px 1fr;
-    gap: 18px;
-    margin-top: 36px;
-    align-items: start;
+    position: relative;
+    transition: height 0.2s ease;
   }
-  .grid > .recent:only-child {
-    grid-column: 1 / -1;
+  .cols {
+    position: absolute;
+    inset: 0;
+    background: repeating-linear-gradient(90deg, rgba(156, 194, 138, 0.05) 0 var(--colw), transparent var(--colw) calc(var(--colw) + var(--gap)));
+    border-radius: 10px;
+    pointer-events: none;
   }
-  .card {
-    padding: 16px;
+  .widget {
+    position: absolute;
+    transition: left 0.18s ease, top 0.18s ease, width 0.18s ease, height 0.18s ease;
   }
-  .card-head {
+  .widget.dragging {
+    transition: none;
+    z-index: 5;
+    opacity: 0.92;
+  }
+  .arranging .widget > :first-child {
+    pointer-events: none;
+  }
+  .panel {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    padding: 12px 14px;
+    overflow: hidden;
+  }
+  .head {
     display: flex;
     align-items: center;
     gap: 8px;
-    margin-bottom: 12px;
-    font-weight: 500;
+    padding-bottom: 9px;
+    margin-bottom: 10px;
+    border-bottom: 1px solid var(--line);
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
     color: var(--ink-2);
   }
   .small {
     margin-left: auto;
+    font-size: 11px;
+    letter-spacing: 0;
+    text-transform: none;
+    font-weight: 400;
+  }
+  .content {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+  }
+  .w-party .content {
+    overflow: hidden;
+  }
+  .mover {
+    position: absolute;
+    inset: 0;
+    border-radius: var(--radius);
+    border: 1.5px dashed rgba(156, 194, 138, 0.55);
+    background: rgba(156, 194, 138, 0.05);
+    cursor: grab;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    padding: 8px;
+    touch-action: none;
+  }
+  .dragging .mover {
+    cursor: grabbing;
+  }
+  .mover-label {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+    padding: 3px 9px;
+    border-radius: 7px;
+    background: rgba(10, 12, 10, 0.8);
     font-size: 12px;
+  }
+  .remove {
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 7px;
+    background: rgba(10, 12, 10, 0.8);
+    color: var(--ink-2);
+  }
+  .remove:hover {
+    color: var(--danger);
+  }
+  .resizer {
+    position: absolute;
+    right: 2px;
+    bottom: 2px;
+    width: 18px;
+    height: 18px;
+    cursor: nwse-resize;
+    border-right: 3px solid var(--accent);
+    border-bottom: 3px solid var(--accent);
+    border-radius: 0 0 8px 0;
+    touch-action: none;
+  }
+  .banner {
+    position: relative;
+    height: 100%;
+    border-radius: var(--radius);
+    overflow: hidden;
+    background: linear-gradient(135deg, rgba(79, 114, 64, 0.35), rgba(20, 26, 18, 0.4)) center 30% / cover;
+    border: 1px solid var(--line);
+  }
+  .banner-fade {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(to top, rgba(10, 12, 10, 0.85), transparent 65%);
+  }
+  .banner-content {
+    position: absolute;
+    left: 22px;
+    right: 18px;
+    bottom: 14px;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    padding-bottom: 10px;
+    border-bottom: 2px solid rgba(214, 181, 109, 0.7);
+  }
+  h1 {
+    margin: 0;
+    font-size: 44px;
+    font-weight: 600;
+    color: #f6efdd;
+    text-shadow: 0 3px 24px rgba(0, 0, 0, 0.6);
+  }
+  .banner-actions {
+    display: flex;
+    gap: 6px;
+  }
+  .banner-actions .btn {
+    background: rgba(10, 12, 10, 0.55);
+    backdrop-filter: blur(8px);
   }
   .bar {
     height: 3px;
     border-radius: 3px;
     background: rgba(255, 255, 255, 0.06);
-    margin-bottom: 10px;
+    margin-bottom: 8px;
     overflow: hidden;
   }
   .bar span {
@@ -186,7 +423,7 @@
     align-items: center;
     gap: 10px;
     width: 100%;
-    padding: 9px 8px;
+    padding: 7px 6px;
     border-radius: 9px;
     text-align: left;
     color: var(--ink-2);
@@ -213,13 +450,24 @@
     background: var(--accent-soft);
     color: var(--accent);
   }
-  .go {
-    margin-left: auto;
-    color: var(--ink-4);
+  .link-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 6px 4px;
+    border-radius: 6px;
+    font-size: 13px;
+    text-align: left;
+    color: var(--ink-2);
+  }
+  .link-row:hover {
+    background: rgba(255, 255, 255, 0.04);
+    color: var(--ink);
   }
   .recent-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
     gap: 10px;
   }
   .tile {
@@ -233,10 +481,9 @@
   .tile:hover {
     transform: translateY(-2px);
     border-color: var(--line-strong);
-    box-shadow: var(--shadow);
   }
   .tile-art {
-    height: 84px;
+    height: 70px;
     display: grid;
     place-items: center;
     background-size: cover;
@@ -245,27 +492,18 @@
     color: color-mix(in srgb, var(--c, #aaa) 80%, white);
   }
   .tile-body {
-    padding: 9px 11px 10px;
+    padding: 8px 10px 9px;
   }
   .tile-title {
     font-family: var(--font-display);
-    font-size: 17px;
+    font-size: 16.5px;
     font-weight: 600;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
   .tile-meta {
-    font-size: 11.5px;
+    font-size: 11px;
     color: var(--ink-3);
-  }
-  .empty p {
-    margin: 0 0 12px;
-    color: var(--ink-3);
-  }
-  .quick {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 7px;
   }
 </style>
