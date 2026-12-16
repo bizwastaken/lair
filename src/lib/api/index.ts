@@ -1,0 +1,54 @@
+// The one door between the interface and storage.
+// Inside the desktop app this talks to the Rust core (SQLite). In a plain
+// browser (npm run dev) it falls back to localStorage, so the UI can be
+// developed and previewed without building Rust.
+
+import type { Graph, Page, PageSummary, PageType, Relation, SearchHit, Settings } from '../types';
+import { tauriApi } from './tauri';
+import { localApi } from './local';
+
+export interface DeviceConfig {
+  last: string | null;
+  recent: string[];
+  library: string | null;
+}
+
+export interface LibraryFile {
+  path: string;
+  rel: string;
+  kind: 'image' | 'audio';
+  /** URL the webview can load. */
+  url: string;
+}
+
+export interface LairApi {
+  backend: 'sqlite' | 'browser';
+  /** Per-device settings: last and recent world folders, shared library. */
+  deviceConfig(): Promise<DeviceConfig>;
+  /** Open or create the world in a folder; returns its settings. */
+  openWorld(folder: string): Promise<Settings>;
+  closeWorld(): Promise<void>;
+  /** Ask the user for a folder. Null if cancelled or unsupported. */
+  pickFolder(title: string): Promise<string | null>;
+  setLibrary(path: string | null): Promise<DeviceConfig>;
+  listLibrary(): Promise<LibraryFile[]>;
+  getSettings(): Promise<Settings>;
+  setSetting(key: string, value: unknown): Promise<void>;
+  listTypes(): Promise<PageType[]>;
+  saveType(t: PageType): Promise<PageType>;
+  deleteType(id: string): Promise<void>;
+  listPages(): Promise<PageSummary[]>;
+  getPage(id: string): Promise<Page | null>;
+  savePage(p: Partial<Page> & { type_id: string; title: string }): Promise<Page>;
+  deletePage(id: string): Promise<void>;
+  backlinks(id: string): Promise<PageSummary[]>;
+  search(q: string, limit?: number): Promise<SearchHit[]>;
+  graph(): Promise<Graph>;
+  listRelations(page?: string): Promise<Relation[]>;
+  saveRelation(r: Partial<Relation> & { a: string; b: string }): Promise<Relation>;
+  deleteRelation(id: string): Promise<void>;
+}
+
+const inTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
+
+export const api: LairApi = inTauri ? tauriApi : localApi;

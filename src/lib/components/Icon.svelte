@@ -1,0 +1,56 @@
+<script lang="ts" module>
+  import ArrowLeft from '@lucide/svelte/icons/arrow-left';
+  import BookOpen from '@lucide/svelte/icons/book-open';
+  import CalendarDays from '@lucide/svelte/icons/calendar-days';
+  import Castle from '@lucide/svelte/icons/castle';
+  import Check from '@lucide/svelte/icons/check';
+  import ChevronDown from '@lucide/svelte/icons/chevron-down';
+  import ChevronRight from '@lucide/svelte/icons/chevron-right';
+  import Dices from '@lucide/svelte/icons/dices';
+  import Eye from '@lucide/svelte/icons/eye';
+  import EyeOff from '@lucide/svelte/icons/eye-off';
+  import Feather from '@lucide/svelte/icons/feather';
+  import FileText from '@lucide/svelte/icons/file-text';
+  import Folder from '@lucide/svelte/icons/folder';
+  import Gem from '@lucide/svelte/icons/gem';
+  import Hourglass from '@lucide/svelte/icons/hourglass';
+  import House from '@lucide/svelte/icons/house';
+  import ImageIcon from '@lucide/svelte/icons/image';
+  import Layers from '@lucide/svelte/icons/layers';
+  import Link from '@lucide/svelte/icons/link';
+  import MapIcon from '@lucide/svelte/icons/map';
+  import MapPin from '@lucide/svelte/icons/map-pin';
+  import Network from '@lucide/svelte/icons/network';
+  import PawPrint from '@lucide/svelte/icons/paw-print';
+  import Pencil from '@lucide/svelte/icons/pencil';
+  import Pin from '@lucide/svelte/icons/pin';
+  import Plus from '@lucide/svelte/icons/plus';
+  import ScrollText from '@lucide/svelte/icons/scroll-text';
+  import Search from '@lucide/svelte/icons/search';
+  import Settings from '@lucide/svelte/icons/settings';
+  import Shield from '@lucide/svelte/icons/shield';
+  import Sparkles from '@lucide/svelte/icons/sparkles';
+  import Swords from '@lucide/svelte/icons/swords';
+  import Trash2 from '@lucide/svelte/icons/trash-2';
+  import UserRound from '@lucide/svelte/icons/user-round';
+  import X from '@lucide/svelte/icons/x';
+
+  export const ICONS = {
+    'arrow-left': ArrowLeft, 'book-open': BookOpen, 'calendar-days': CalendarDays, castle: Castle, check: Check,
+    'chevron-down': ChevronDown, 'chevron-right': ChevronRight, dices: Dices, eye: Eye, 'eye-off': EyeOff,
+    feather: Feather, 'file-text': FileText, folder: Folder, gem: Gem, hourglass: Hourglass, house: House, image: ImageIcon,
+    layers: Layers, link: Link, map: MapIcon, 'map-pin': MapPin, network: Network, 'paw-print': PawPrint,
+    pencil: Pencil, pin: Pin, plus: Plus, 'scroll-text': ScrollText, search: Search, settings: Settings,
+    shield: Shield, sparkles: Sparkles, swords: Swords, 'trash-2': Trash2, 'user-round': UserRound, x: X,
+  } as const;
+
+  /** Icons offered when editing a type. */
+  export const TYPE_ICONS = ['user-round', 'map-pin', 'castle', 'shield', 'scroll-text', 'calendar-days', 'gem', 'paw-print', 'hourglass', 'book-open', 'feather', 'swords', 'sparkles', 'map', 'file-text', 'layers'];
+</script>
+
+<script lang="ts">
+  let { name, size = 16, stroke = 1.75 }: { name: string; size?: number; stroke?: number } = $props();
+  const Cmp = $derived(ICONS[name as keyof typeof ICONS] ?? FileText);
+</script>
+
+<Cmp {size} strokeWidth={stroke} />

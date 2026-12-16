@@ -1,0 +1,135 @@
+// App-wide state (Svelte 5 runes). Components read `app` directly and call
+// the actions below; all persistence goes through `api`.
+
+import { api, type DeviceConfig } from './api';
+import type { Page, PageSummary, PageType, Settings } from './types';
+import { STARTER_TYPES } from './seed';
+
+export type View =
+  | { name: 'home' }
+  | { name: 'page'; id: string; edit?: boolean }
+  | { name: 'type'; id: string }
+  | { name: 'graph' }
+  | { name: 'table' }
+  | { name: 'settings'; tab?: string };
+
+class AppState {
+  ready = $state(false);
+  /** Folder of the open world, or null when none is open (desktop only). */
+  worldPath = $state<string | null>(null);
+  device = $state<DeviceConfig>({ last: null, recent: [], library: null });
+  settings = $state<Settings>({});
+  types = $state<PageType[]>([]);
+  pages = $state<PageSummary[]>([]);
+  view = $state<View>({ name: 'home' });
+  history = $state<View[]>([]);
+  paletteOpen = $state(false);
+  toast = $state<{ text: string; kind: 'info' | 'error' } | null>(null);
+
+  typeById = $derived(new Map(this.types.map((t) => [t.id, t])));
+  pageById = $derived(new Map(this.pages.map((p) => [p.id, p])));
+  pageByTitle = $derived(new Map(this.pages.map((p) => [p.title.toLowerCase(), p])));
+  recent = $derived([...this.pages].sort((a, b) => b.updated - a.updated).slice(0, 8));
+  pinned = $derived(this.pages.filter((p) => p.pinned));
+
+  async init() {
+    this.device = await api.deviceConfig();
+    if (this.device.last) {
+      try {
+        await this.openWorld(this.device.last);
+      } catch {
+        // The USB may be unplugged: fall back to the world picker.
+        this.worldPath = null;
+      }
+    }
+    this.ready = true;
+  }
+
+  async openWorld(folder: string) {
+    this.settings = await api.openWorld(folder);
+    this.worldPath = folder;
+    this.view = { name: 'home' };
+    this.history = [];
+    await this.refresh();
+    this.device = await api.deviceConfig();
+  }
+
+  async closeWorld() {
+    await api.closeWorld();
+    this.worldPath = null;
+    this.types = [];
+    this.pages = [];
+    this.settings = {};
+    this.device = await api.deviceConfig();
+  }
+
+  async refresh() {
+    const [types, pages] = await Promise.all([api.listTypes(), api.listPages()]);
+    this.types = types;
+    this.pages = pages;
+  }
+
+  async setSetting(key: string, value: unknown) {
+    this.settings = { ...this.settings, [key]: value };
+    await api.setSetting(key, value);
+  }
+
+  /** Finish onboarding: save answers and seed starter types once. */
+  async createWorld(answers: { name: string; genre: string; purpose: string }) {
+    if (!this.types.length) for (const t of STARTER_TYPES) await api.saveType(t);
+    await this.setSetting('name', answers.name);
+    await this.setSetting('genre', answers.genre);
+    await this.setSetting('purpose', answers.purpose);
+    await this.setSetting('onboarded', true);
+    await this.refresh();
+  }
+
+  go(v: View) {
+    this.history = [...this.history.slice(-30), this.view];
+    this.view = v;
+    this.paletteOpen = false;
+  }
+
+  back() {
+    const prev = this.history.at(-1);
+    if (!prev) return;
+    this.history = this.history.slice(0, -1);
+    this.view = prev;
+  }
+
+  openTitle(title: string) {
+    const p = this.pageByTitle.get(title.trim().toLowerCase());
+    if (p) this.go({ name: 'page', id: p.id });
+    else this.newPage(this.types[0]?.id ?? 'lore', title.trim());
+  }
+
+  async newPage(typeId: string, title = '', extra: Partial<Page> = {}) {
+    const type = this.typeById.get(typeId);
+    const name = title || `New ${type?.name ?? 'page'}`;
+    const p = await api.savePage({ type_id: typeId, title: name, body: type?.body_template ?? '', ...extra });
+    await this.refresh();
+    this.go({ name: 'page', id: p.id, edit: true });
+    return p;
+  }
+
+  async savePage(p: Partial<Page> & { type_id: string; title: string }) {
+    const saved = await api.savePage(p);
+    await this.refresh();
+    return saved;
+  }
+
+  async deletePage(id: string) {
+    await api.deletePage(id);
+    await this.refresh();
+    this.view = { name: 'home' };
+  }
+
+  notify(text: string, kind: 'info' | 'error' = 'info') {
+    this.toast = { text, kind };
+    setTimeout(() => {
+      if (this.toast?.text === text) this.toast = null;
+    }, 3200);
+  }
+}
+
+export const app = new AppState();

@@ -1,0 +1,175 @@
+// Starter types for a new world. Fields and body templates follow the
+// Obojima / TheBadDM Obsidian templates so prep works the same way in Lair.
+// Subtypes are only suggestions; every type is editable in World settings.
+
+import type { PageType } from './types';
+
+const t = (p: Omit<PageType, 'id' | 'sort'> & { id: string }, sort: number): PageType => ({ ...p, sort });
+
+export const STARTER_TYPES: PageType[] = [
+  t(
+    {
+      id: 'character',
+      name: 'Character',
+      plural: 'Characters',
+      icon: 'user-round',
+      color: '#c9a36b',
+      subtypes: ['NPC', 'Villain', 'Party member', 'Merchant', 'Patron'],
+      fields: [
+        { key: 'status', label: 'Status', kind: 'select', options: ['Alive', 'Dead', 'Missing', 'Unknown'] },
+        { key: 'attitude', label: 'Attitude', kind: 'select', options: ['Friendly', 'Neutral', 'Hostile'] },
+        { key: 'role', label: 'Role', kind: 'text' },
+        { key: 'location', label: 'Where', kind: 'link' },
+        { key: 'faction', label: 'Faction', kind: 'link' },
+        { key: 'ancestry', label: 'Ancestry', kind: 'text' },
+        { key: 'pronouns', label: 'Pronouns', kind: 'text' },
+        { key: 'age', label: 'Age', kind: 'text' },
+        { key: 'languages', label: 'Languages', kind: 'list' },
+        { key: 'deity', label: 'Deity', kind: 'link' },
+        { key: 'aliases', label: 'Aliases', kind: 'list' },
+      ],
+      body_template: '## At the Table\n\n- \n\n## Connections\n\n',
+    },
+    0,
+  ),
+  t(
+    {
+      id: 'location',
+      name: 'Location',
+      plural: 'Locations',
+      icon: 'map-pin',
+      color: '#7fae8a',
+      subtypes: ['Region', 'Settlement', 'District', 'Landmark', 'Dungeon', 'Shop'],
+      fields: [
+        { key: 'region', label: 'Region', kind: 'link' },
+        { key: 'faction', label: 'Controlled by', kind: 'link' },
+        { key: 'status', label: 'Status', kind: 'select', options: ['Unvisited', 'Visited', 'Destroyed'] },
+      ],
+      body_template: '## At a Glance\n\n- \n\n## Points of Interest\n\n- \n\n## People\n\n- \n',
+    },
+    1,
+  ),
+  t(
+    {
+      id: 'faction',
+      name: 'Faction',
+      plural: 'Factions',
+      icon: 'shield',
+      color: '#b77b6d',
+      subtypes: ['Guild', 'Order', 'Cult', 'Crew', 'Government', 'Family'],
+      fields: [
+        { key: 'leader', label: 'Leader', kind: 'link' },
+        { key: 'base', label: 'Base', kind: 'link' },
+        { key: 'attitude', label: 'Attitude', kind: 'select', options: ['Friendly', 'Neutral', 'Hostile'] },
+      ],
+      body_template: '## Goals\n\n- \n\n## Members\n\n- \n',
+    },
+    2,
+  ),
+  t(
+    {
+      id: 'quest',
+      name: 'Quest',
+      plural: 'Quests',
+      icon: 'scroll-text',
+      color: '#d8b75e',
+      subtypes: ['Main', 'Side', 'Personal'],
+      fields: [
+        { key: 'status', label: 'Status', kind: 'select', options: ['Active', 'On hold', 'Done', 'Failed'] },
+        { key: 'giver', label: 'Given by', kind: 'link' },
+        { key: 'location', label: 'Where', kind: 'link' },
+      ],
+      body_template: '## Goal\n\n\n\n## Leads\n\n- \n',
+    },
+    3,
+  ),
+  t(
+    {
+      id: 'session',
+      name: 'Session',
+      plural: 'Sessions',
+      icon: 'calendar-days',
+      color: '#8ea7c9',
+      subtypes: [],
+      fields: [
+        { key: 'date', label: 'Date', kind: 'date' },
+        { key: 'fc-date', label: 'In-world date', kind: 'gamedate' },
+        { key: 'status', label: 'Status', kind: 'select', options: ['Planned', 'Played'] },
+        { key: 'quests', label: 'Quests', kind: 'links' },
+      ],
+      body_template:
+        '## Party Review\n\n- \n\n## Strong Start\n\n\n\n## Scenes\n\n### Major Scenes\n\n#### \n\n### Minor Scenes\n\n#### \n\n## Secrets and Clues\n\n- [ ] \n',
+    },
+    4,
+  ),
+  t(
+    {
+      id: 'item',
+      name: 'Item',
+      plural: 'Items',
+      icon: 'gem',
+      color: '#a68fc9',
+      subtypes: ['Weapon', 'Armor', 'Wondrous', 'Consumable', 'Mundane'],
+      fields: [
+        { key: 'rarity', label: 'Rarity', kind: 'select', options: ['Common', 'Uncommon', 'Rare', 'Very rare', 'Legendary', 'Artifact'] },
+        { key: 'attunement', label: 'Attunement', kind: 'select', options: ['No', 'Yes'] },
+        { key: 'owner', label: 'Owner', kind: 'link' },
+      ],
+      body_template: '## Description\n\n\n\n## Properties\n\n- \n',
+    },
+    5,
+  ),
+  t(
+    {
+      id: 'creature',
+      name: 'Creature',
+      plural: 'Creatures',
+      icon: 'paw-print',
+      color: '#c98f5e',
+      subtypes: ['Beast', 'Spirit', 'Monstrosity', 'Undead', 'Humanoid'],
+      fields: [
+        { key: 'cr', label: 'CR', kind: 'text' },
+        { key: 'habitat', label: 'Habitat', kind: 'link' },
+      ],
+      body_template: '## Appearance\n\n\n\n## Behaviour\n\n\n',
+    },
+    6,
+  ),
+  t(
+    {
+      id: 'event',
+      name: 'Event',
+      plural: 'Events',
+      icon: 'hourglass',
+      color: '#c97f9a',
+      subtypes: ['Battle', 'Festival', 'Disaster', 'Discovery'],
+      fields: [
+        { key: 'fc-date', label: 'In-world date', kind: 'gamedate' },
+        { key: 'location', label: 'Where', kind: 'link' },
+      ],
+      body_template: '## What Happened\n\n\n',
+    },
+    7,
+  ),
+  t(
+    {
+      id: 'lore',
+      name: 'Lore',
+      plural: 'Lore',
+      icon: 'book-open',
+      color: '#9fb0a0',
+      subtypes: ['History', 'Religion', 'Magic', 'Culture', 'Legend'],
+      fields: [],
+      body_template: '',
+    },
+    8,
+  ),
+];
+
+export const GENRES = [
+  'Fantasy', 'Sci-Fi', 'Modern', 'Horror', 'Historical', 'Grimdark', 'Dark Fantasy', 'Mythology',
+  'Alternate History', 'Dystopian', 'Post-Apocalyptic', 'Survival', 'Western', 'Cyberpunk',
+  'Solarpunk', 'Steampunk', 'Cozy', 'Dark Academia', 'Gaslamp',
+];
+
+export const PURPOSES = ['Running a TTRPG campaign', 'Worldbuilding', 'Writing fiction', 'A game or one-shot', 'Something else'];

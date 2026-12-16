@@ -1,0 +1,338 @@
+<script lang="ts">
+  import { app } from '../store.svelte';
+  import { api } from '../api';
+  import { pickImage } from '../image';
+  import { GENRES } from '../seed';
+  import type { Field, FieldKind, PageType } from '../types';
+  import Icon, { TYPE_ICONS } from './Icon.svelte';
+
+  let { tab = 'world' }: { tab?: string } = $props();
+  let current = $state('world');
+  $effect(() => {
+    current = tab;
+  });
+
+  const TABS = [
+    ['world', 'World', 'castle'],
+    ['types', 'Types & templates', 'layers'],
+    ['look', 'Look', 'sparkles'],
+    ['device', 'This computer', 'folder'],
+  ] as const;
+
+  // ----- types editor -----
+  let editingType = $state<PageType | null>(null);
+  const KINDS: [FieldKind, string][] = [
+    ['text', 'Text'], ['longtext', 'Long text'], ['number', 'Number'], ['select', 'Choice'], ['link', 'Link'],
+    ['links', 'Links'], ['list', 'List'], ['date', 'Real date'], ['gamedate', 'In-world date'],
+  ];
+
+  function editType(t?: PageType) {
+    editingType = t
+      ? structuredClone($state.snapshot(t)) as PageType
+      : { id: '', name: '', plural: '', icon: 'file-text', color: '#9fb0a0', subtypes: [], fields: [], body_template: '', sort: app.types.length };
+  }
+
+  async function saveType() {
+    if (!editingType || !editingType.name.trim()) return;
+    const t = $state.snapshot(editingType) as PageType;
+    t.plural ||= t.name + 's';
+    t.fields = t.fields.filter((f) => f.label.trim()).map((f) => ({ ...f, key: f.key || slug(f.label) }));
+    await api.saveType(t);
+    await app.refresh();
+    editingType = null;
+    app.notify('Type saved');
+  }
+
+  async function deleteType(id: string) {
+    try {
+      await api.deleteType(id);
+      await app.refresh();
+      editingType = null;
+    } catch (e) {
+      app.notify(String(e), 'error');
+    }
+  }
+
+  const slug = (s: string) => s.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  const addField = () => editingType?.fields.push({ key: '', label: '', kind: 'text' } as Field);
+
+  async function setBackdrop() {
+    const url = await pickImage(2400);
+    if (url) await app.setSetting('backdrop', url);
+  }
+
+  async function chooseLibrary() {
+    const p = await api.pickFolder('Choose your shared assets folder');
+    if (p) app.device = await api.setLibrary(p);
+  }
+</script>
+
+<div class="settings fade-in">
+  <nav class="tabs glass">
+    {#each TABS as [id, label, icon]}
+      <button class:on={current === id} onclick={() => ((current = id), (editingType = null))}><Icon name={icon} size={15} /> {label}</button>
+    {/each}
+  </nav>
+
+  <section class="pane glass">
+    {#if current === 'world'}
+      <h2>World</h2>
+      <label class="field"><span>Name</span><input class="input" value={app.settings.name ?? ''} onchange={(e) => app.setSetting('name', e.currentTarget.value)} /></label>
+      <div class="field">
+        <span>Setting</span>
+        <div class="chips">
+          {#each GENRES as g}<button class="chip" class:on={app.settings.genre === g} onclick={() => app.setSetting('genre', g)}>{g}</button>{/each}
+        </div>
+      </div>
+      <label class="toggle">
+        <input type="checkbox" checked={app.settings.showSecrets !== false} onchange={(e) => app.setSetting('showSecrets', e.currentTarget.checked)} />
+        Show DM secrets on pages (turn off when your screen is visible to players)
+      </label>
+    {:else if current === 'types'}
+      {#if editingType}
+        <h2>{editingType.id ? `Edit ${editingType.name}` : 'New type'}</h2>
+        <div class="grid2">
+          <label class="field"><span>Name</span><input class="input" bind:value={editingType.name} placeholder="Character" /></label>
+          <label class="field"><span>Plural</span><input class="input" bind:value={editingType.plural} placeholder="Characters" /></label>
+        </div>
+        <div class="field">
+          <span>Icon and colour</span>
+          <div class="icons">
+            {#each TYPE_ICONS as ic}
+              <button class="ic" class:on={editingType.icon === ic} style:color={editingType.color} onclick={() => (editingType!.icon = ic)}><Icon name={ic} size={16} /></button>
+            {/each}
+            <input type="color" bind:value={editingType.color} />
+          </div>
+        </div>
+        <label class="field">
+          <span>Subtypes (comma separated)</span>
+          <input class="input" value={editingType.subtypes.join(', ')} onchange={(e) => (editingType!.subtypes = e.currentTarget.value.split(',').map((s) => s.trim()).filter(Boolean))} />
+        </label>
+        <div class="field">
+          <span>Properties</span>
+          {#each editingType.fields as f, i}
+            <div class="frow">
+              <input class="input" bind:value={f.label} placeholder="Label" />
+              <select class="input" bind:value={f.kind}>
+                {#each KINDS as [k, l]}<option value={k}>{l}</option>{/each}
+              </select>
+              {#if f.kind === 'select'}
+                <input class="input" value={(f.options ?? []).join(', ')} placeholder="Choices, comma separated" onchange={(e) => (f.options = e.currentTarget.value.split(',').map((s) => s.trim()).filter(Boolean))} />
+              {:else}<span></span>{/if}
+              <button class="btn icon" title="Remove" onclick={() => editingType!.fields.splice(i, 1)}><Icon name="x" size={14} /></button>
+            </div>
+          {/each}
+          <button class="btn" onclick={addField}><Icon name="plus" size={14} /> Add property</button>
+        </div>
+        <label class="field">
+          <span>Page template (Markdown that new pages start with)</span>
+          <textarea class="input mono" rows="8" bind:value={editingType.body_template}></textarea>
+        </label>
+        <div class="row">
+          <button class="btn primary" onclick={saveType}>Save type</button>
+          <button class="btn" onclick={() => (editingType = null)}>Cancel</button>
+          {#if editingType.id}<button class="btn danger right" onclick={() => deleteType(editingType!.id)}><Icon name="trash-2" size={14} /> Delete type</button>{/if}
+        </div>
+      {:else}
+        <h2>Types & templates</h2>
+        <p class="muted">Each type has its own properties and a template for new pages.</p>
+        <div class="type-list">
+          {#each app.types as t (t.id)}
+            <button class="type-row" onclick={() => editType(t)}>
+              <span style:color={t.color}><Icon name={t.icon} size={16} /></span>
+              <span class="tn">{t.plural}</span>
+              <span class="muted small">{t.fields.length} properties{t.subtypes.length ? ` · ${t.subtypes.length} subtypes` : ''}</span>
+              <Icon name="chevron-right" size={14} />
+            </button>
+          {/each}
+        </div>
+        <button class="btn" onclick={() => editType()}><Icon name="plus" size={14} /> New type</button>
+      {/if}
+    {:else if current === 'look'}
+      <h2>Look</h2>
+      <div class="field">
+        <span>Backdrop</span>
+        <div class="backdrop-preview" style:background-image={app.settings.backdrop ? `url("${app.settings.backdrop}")` : undefined}>
+          {#if !app.settings.backdrop}<span class="muted">Built-in painted light for {app.settings.genre ?? 'Fantasy'}</span>{/if}
+        </div>
+        <div class="row">
+          <button class="btn primary" onclick={setBackdrop}><Icon name="image" size={14} /> Choose image</button>
+          {#if app.settings.backdrop}<button class="btn" onclick={() => app.setSetting('backdrop', '')}>Use built-in</button>{/if}
+        </div>
+      </div>
+    {:else if current === 'device'}
+      <h2>This computer</h2>
+      <div class="field">
+        <span>Open world</span>
+        <div class="path">{app.worldPath ?? 'Browser preview'}</div>
+        {#if api.backend === 'sqlite'}
+          <div class="row"><button class="btn" onclick={() => app.closeWorld()}><Icon name="folder" size={14} /> Switch world</button></div>
+          <p class="muted small">Daily backups of this world are kept on this computer's own drive (last 14 days).</p>
+        {/if}
+      </div>
+      <div class="field">
+        <span>Shared assets folder</span>
+        <div class="path">{app.device.library ?? 'Not set'}</div>
+        <div class="row"><button class="btn" onclick={chooseLibrary} disabled={api.backend !== 'sqlite'}><Icon name="folder" size={14} /> Choose folder</button></div>
+        <p class="muted small">Point this at your Vault Assets folder. Images and audio there are used in place, not copied.</p>
+      </div>
+    {/if}
+  </section>
+</div>
+
+<style>
+  .settings {
+    max-width: 1040px;
+    margin: 0 auto;
+    padding: 56px 40px;
+    display: grid;
+    grid-template-columns: 220px 1fr;
+    gap: 18px;
+    align-items: start;
+  }
+  .tabs {
+    padding: 6px;
+    display: flex;
+    flex-direction: column;
+  }
+  .tabs button {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 9px 10px;
+    border-radius: 8px;
+    color: var(--ink-2);
+    text-align: left;
+  }
+  .tabs button:hover {
+    background: rgba(255, 255, 255, 0.04);
+  }
+  .tabs button.on {
+    background: var(--accent-soft);
+    color: var(--ink);
+  }
+  .pane {
+    padding: 24px 26px;
+  }
+  h2 {
+    margin: 0 0 14px;
+    font-size: 30px;
+  }
+  .field {
+    display: block;
+    margin-bottom: 18px;
+  }
+  .field > span {
+    display: block;
+    font-size: 12px;
+    color: var(--ink-3);
+    margin-bottom: 6px;
+  }
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .toggle {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    color: var(--ink-2);
+  }
+  .toggle input {
+    accent-color: var(--accent);
+  }
+  .grid2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+  .icons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    align-items: center;
+  }
+  .ic {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    border: 1px solid var(--line);
+  }
+  .ic.on {
+    border-color: rgba(156, 194, 138, 0.6);
+    background: var(--accent-soft);
+  }
+  input[type='color'] {
+    width: 34px;
+    height: 32px;
+    border: 0;
+    background: none;
+    padding: 0;
+  }
+  .frow {
+    display: grid;
+    grid-template-columns: 1.2fr 0.9fr 1.4fr 32px;
+    gap: 6px;
+    margin-bottom: 6px;
+  }
+  select.input option {
+    background: #1b1f1b;
+  }
+  .mono {
+    font-family: ui-monospace, 'Cascadia Code', Menlo, monospace;
+    font-size: 12.5px;
+  }
+  .row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    margin-top: 8px;
+  }
+  .right {
+    margin-left: auto;
+  }
+  .type-list {
+    margin: 6px 0 14px;
+  }
+  .type-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 10px 8px;
+    border-bottom: 1px solid var(--line);
+    text-align: left;
+    color: var(--ink-3);
+  }
+  .type-row:hover {
+    background: rgba(255, 255, 255, 0.03);
+  }
+  .tn {
+    color: var(--ink);
+    font-weight: 500;
+  }
+  .small {
+    font-size: 12px;
+    margin-left: auto;
+  }
+  .backdrop-preview {
+    height: 160px;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    background: rgba(0, 0, 0, 0.25) center / cover;
+    display: grid;
+    place-items: center;
+  }
+  .path {
+    font-family: ui-monospace, Menlo, monospace;
+    font-size: 12.5px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: rgba(0, 0, 0, 0.25);
+    color: var(--ink-2);
+    overflow-wrap: anywhere;
+  }
+</style>

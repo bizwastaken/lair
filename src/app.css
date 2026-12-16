@@ -1,0 +1,402 @@
+@import '@fontsource/cormorant-garamond/500.css';
+@import '@fontsource/cormorant-garamond/600.css';
+@import '@fontsource/cormorant-garamond/600-italic.css';
+@import '@fontsource-variable/inter';
+
+:root {
+  --font-display: 'Cormorant Garamond', 'Iowan Old Style', Georgia, serif;
+  --font-ui: 'Inter Variable', 'Segoe UI', system-ui, sans-serif;
+
+  --ink: #ece6d6;
+  --ink-2: #b9b3a3;
+  --ink-3: #868174;
+  --ink-4: #5e5a51;
+
+  --glass: rgba(20, 24, 20, 0.55);
+  --glass-strong: rgba(16, 19, 16, 0.78);
+  --glass-soft: rgba(255, 255, 255, 0.04);
+  --line: rgba(236, 230, 214, 0.09);
+  --line-strong: rgba(236, 230, 214, 0.16);
+
+  --accent: #9cc28a;
+  --accent-ink: #13200f;
+  --accent-soft: rgba(156, 194, 138, 0.16);
+  --gold: #d6b56d;
+  --danger: #e08b7a;
+
+  --parchment: #f3ead6;
+  --parchment-ink: #2c2519;
+
+  --radius: 12px;
+  --radius-sm: 8px;
+  --shadow: 0 18px 50px -20px rgba(0, 0, 0, 0.7);
+  --blur: blur(18px) saturate(1.15);
+
+  color-scheme: dark;
+  font-family: var(--font-ui);
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--ink);
+  background: #0d100d;
+  -webkit-font-smoothing: antialiased;
+  font-feature-settings: 'cv11', 'ss01';
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+  background: none;
+  border: 0;
+  padding: 0;
+}
+
+a {
+  color: inherit;
+}
+
+::selection {
+  background: rgba(156, 194, 138, 0.35);
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(236, 230, 214, 0.1);
+  border-radius: 10px;
+  border: 3px solid transparent;
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+h1,
+h2,
+h3,
+h4,
+.display {
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: 0.005em;
+  line-height: 1.15;
+}
+
+/* ---------- shared primitives ---------- */
+
+.glass {
+  background: var(--glass);
+  backdrop-filter: var(--blur);
+  -webkit-backdrop-filter: var(--blur);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: rgba(10, 12, 10, 0.35);
+  color: var(--ink-2);
+  font-size: 12.5px;
+  letter-spacing: 0.01em;
+  transition: all 0.18s ease;
+  white-space: nowrap;
+}
+.chip:hover {
+  color: var(--ink);
+  border-color: rgba(236, 230, 214, 0.3);
+}
+.chip.on {
+  color: var(--ink);
+  background: var(--accent-soft);
+  border-color: rgba(156, 194, 138, 0.55);
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink-2);
+  border: 1px solid var(--line);
+  background: var(--glass-soft);
+  transition: all 0.15s ease;
+}
+.btn:hover {
+  color: var(--ink);
+  background: rgba(255, 255, 255, 0.07);
+}
+.btn.primary {
+  background: #2c3d27;
+  border-color: rgba(156, 194, 138, 0.35);
+  color: #e9f3e2;
+}
+.btn.primary:hover {
+  background: #36502f;
+}
+.btn.danger:hover {
+  color: var(--danger);
+  border-color: rgba(224, 139, 122, 0.4);
+}
+.btn.icon {
+  width: 32px;
+  padding: 0;
+}
+.btn:disabled {
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+.input {
+  width: 100%;
+  height: 34px;
+  padding: 0 11px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: rgba(0, 0, 0, 0.25);
+  outline: none;
+  transition: border-color 0.15s;
+}
+.input:focus {
+  border-color: rgba(156, 194, 138, 0.5);
+}
+textarea.input {
+  height: auto;
+  padding: 9px 11px;
+  resize: vertical;
+}
+
+.label {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+.muted {
+  color: var(--ink-3);
+}
+
+kbd {
+  font-family: var(--font-ui);
+  font-size: 11px;
+  padding: 1px 6px;
+  border-radius: 5px;
+  border: 1px solid var(--line-strong);
+  color: var(--ink-3);
+}
+
+.fade-in {
+  animation: fade-in 0.45s ease both;
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+/* ---------- rendered markdown ---------- */
+
+.prose {
+  font-size: 15px;
+  line-height: 1.7;
+  color: var(--ink);
+}
+.prose h1,
+.prose h2,
+.prose h3,
+.prose h4 {
+  margin: 1.6em 0 0.5em;
+}
+.prose h2 {
+  font-size: 27px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--line);
+}
+.prose h3 {
+  font-size: 22px;
+}
+.prose h4 {
+  font-size: 18.5px;
+  color: var(--ink-2);
+}
+.prose > :first-child {
+  margin-top: 0;
+}
+.prose p {
+  margin: 0.6em 0;
+}
+.prose ul,
+.prose ol {
+  padding-left: 1.4em;
+}
+.prose li {
+  margin: 0.2em 0;
+}
+.prose li::marker {
+  color: var(--ink-4);
+}
+.prose strong {
+  color: #fff8e8;
+  font-weight: 600;
+}
+.prose hr {
+  border: 0;
+  height: 1px;
+  background: var(--line-strong);
+  margin: 2em 0;
+}
+.prose blockquote {
+  margin: 1em 0;
+  padding: 2px 16px;
+  border-left: 2px solid var(--gold);
+  color: var(--ink-2);
+  font-style: italic;
+}
+.prose code {
+  font-size: 0.88em;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.06);
+}
+.prose pre {
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.35);
+  overflow: auto;
+}
+.prose table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 1em 0;
+  font-size: 14px;
+}
+.prose th,
+.prose td {
+  text-align: left;
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--line);
+}
+.prose th {
+  color: var(--ink-3);
+  font-weight: 500;
+}
+.prose img {
+  max-width: 100%;
+  border-radius: 10px;
+}
+.prose mark {
+  background: rgba(214, 181, 109, 0.28);
+  color: inherit;
+  padding: 0 2px;
+  border-radius: 3px;
+}
+.prose input[type='checkbox'] {
+  accent-color: var(--accent);
+  margin-right: 6px;
+}
+.prose li:has(> input[type='checkbox']) {
+  list-style: none;
+  margin-left: -1.3em;
+}
+
+.wikilink {
+  color: var(--accent);
+  text-decoration: none;
+  border-bottom: 1px solid rgba(156, 194, 138, 0.3);
+  transition: all 0.15s;
+}
+.wikilink:hover {
+  color: #c4e0b6;
+  border-bottom-color: currentColor;
+}
+.wikilink.unresolved {
+  color: var(--ink-3);
+  border-bottom-style: dashed;
+}
+
+.callout {
+  margin: 1.1em 0;
+  padding: 12px 16px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--ink-3);
+}
+.callout-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  font-size: 13.5px;
+  color: var(--ink-2);
+  cursor: default;
+}
+details.callout > summary {
+  cursor: pointer;
+  list-style: none;
+}
+.callout-icon {
+  font-size: 13px;
+  opacity: 0.85;
+}
+.callout-body > :first-child {
+  margin-top: 6px;
+}
+.callout-body > :last-child {
+  margin-bottom: 0;
+}
+.callout-secret {
+  border-left-color: #b48ad6;
+  background: linear-gradient(90deg, rgba(180, 138, 214, 0.1), rgba(180, 138, 214, 0.02));
+}
+.callout-secret .callout-title {
+  color: #d3b5ec;
+}
+.callout-warning,
+.callout-danger {
+  border-left-color: var(--danger);
+}
+.callout-tip,
+.callout-success {
+  border-left-color: var(--accent);
+}
+.callout-info,
+.callout-note {
+  border-left-color: #8ea7c9;
+}
+.callout-clue,
+.callout-quote {
+  border-left-color: var(--gold);
+}

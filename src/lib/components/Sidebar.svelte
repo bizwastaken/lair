@@ -1,0 +1,233 @@
+<script lang="ts">
+  import { app } from '../store.svelte';
+  import Icon from './Icon.svelte';
+
+  let filter = $state('');
+  let collapsed = $state<Record<string, boolean>>({});
+
+  const groups = $derived(
+    app.types.map((t) => ({
+      type: t,
+      pages: app.pages.filter(
+        (p) => p.type_id === t.id && (!filter || p.title.toLowerCase().includes(filter.toLowerCase())),
+      ),
+    })),
+  );
+
+  const activeId = $derived(app.view.name === 'page' ? app.view.id : null);
+  const activeType = $derived(app.view.name === 'type' ? app.view.id : null);
+</script>
+
+<aside class="sidebar">
+  <button class="world" onclick={() => app.go({ name: 'home' })}>
+    <span class="sigil display">{(app.settings.name ?? 'L').charAt(0)}</span>
+    <span class="world-name display">{app.settings.name ?? 'Lair'}</span>
+  </button>
+
+  <div class="filter">
+    <Icon name="search" size={14} />
+    <input placeholder="Filter pages" bind:value={filter} />
+    <button class="kbd-hint" onclick={() => (app.paletteOpen = true)} title="Search everything"><kbd>Ctrl K</kbd></button>
+  </div>
+
+  {#if app.pinned.length}
+    <div class="section-label label">Pinned</div>
+    {#each app.pinned as p (p.id)}
+      <button class="item" class:active={activeId === p.id} onclick={() => app.go({ name: 'page', id: p.id })}>
+        <Icon name="pin" size={13} />
+        <span class="t">{p.title}</span>
+      </button>
+    {/each}
+  {/if}
+
+  <div class="section-label label">World</div>
+  <nav class="tree">
+    {#each groups as g (g.type.id)}
+      {@const open = filter ? true : !collapsed[g.type.id]}
+      <div class="group">
+        <div class="group-head" class:active={activeType === g.type.id}>
+          <button class="caret" onclick={() => (collapsed[g.type.id] = !collapsed[g.type.id])} aria-label="Toggle">
+            <Icon name={open ? 'chevron-down' : 'chevron-right'} size={13} />
+          </button>
+          <button class="group-title" onclick={() => app.go({ name: 'type', id: g.type.id })}>
+            <span class="type-icon" style:color={g.type.color}><Icon name={g.type.icon} size={14} /></span>
+            <span class="t">{g.type.plural}</span>
+            <span class="count">{g.pages.length || ''}</span>
+          </button>
+          <button class="add" title={`New ${g.type.name}`} onclick={() => app.newPage(g.type.id)}>
+            <Icon name="plus" size={13} />
+          </button>
+        </div>
+        {#if open}
+          <div class="children">
+            {#each g.pages as p (p.id)}
+              <button class="item leaf" class:active={activeId === p.id} onclick={() => app.go({ name: 'page', id: p.id })}>
+                <span class="t">{p.title}</span>
+                {#if p.subtype}<span class="sub">{p.subtype}</span>{/if}
+              </button>
+            {/each}
+          </div>
+        {/if}
+      </div>
+    {/each}
+  </nav>
+</aside>
+
+<style>
+  .sidebar {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    padding: 14px 10px 10px;
+    gap: 2px;
+    overflow: hidden;
+  }
+  .world {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 4px 6px 12px;
+    text-align: left;
+  }
+  .sigil {
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
+    font-size: 18px;
+    background: linear-gradient(145deg, #4a6a3c, #24331f);
+    border: 1px solid rgba(156, 194, 138, 0.35);
+    color: #f1ead8;
+    flex: none;
+  }
+  .world-name {
+    font-size: 21px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .filter {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    height: 32px;
+    padding: 0 6px 0 10px;
+    margin-bottom: 8px;
+    border-radius: 9px;
+    background: rgba(0, 0, 0, 0.22);
+    border: 1px solid var(--line);
+    color: var(--ink-3);
+  }
+  .filter input {
+    flex: 1;
+    min-width: 0;
+    background: none;
+    border: 0;
+    outline: none;
+    font-size: 13px;
+    color: var(--ink);
+  }
+  .section-label {
+    padding: 10px 8px 4px;
+    font-size: 10.5px;
+  }
+  .tree {
+    flex: 1;
+    overflow-y: auto;
+    margin: 0 -4px;
+    padding: 0 4px 20px;
+  }
+  .group-head {
+    display: flex;
+    align-items: center;
+    border-radius: 8px;
+    color: var(--ink-2);
+  }
+  .group-head:hover,
+  .group-head.active {
+    background: rgba(255, 255, 255, 0.045);
+    color: var(--ink);
+  }
+  .caret {
+    display: grid;
+    place-items: center;
+    width: 20px;
+    height: 30px;
+    color: var(--ink-4);
+  }
+  .group-title {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 30px;
+    min-width: 0;
+    text-align: left;
+    font-size: 13px;
+    font-weight: 500;
+  }
+  .type-icon {
+    display: grid;
+    opacity: 0.9;
+  }
+  .count {
+    margin-left: auto;
+    font-size: 11px;
+    color: var(--ink-4);
+  }
+  .add {
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    margin-right: 3px;
+    border-radius: 6px;
+    color: var(--ink-4);
+    opacity: 0;
+    transition: opacity 0.15s;
+  }
+  .group-head:hover .add {
+    opacity: 1;
+  }
+  .add:hover {
+    color: var(--ink);
+    background: rgba(255, 255, 255, 0.07);
+  }
+  .children {
+    margin: 1px 0 4px 19px;
+    padding-left: 8px;
+    border-left: 1px solid var(--line);
+  }
+  .item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    height: 28px;
+    padding: 0 8px;
+    border-radius: 7px;
+    color: var(--ink-2);
+    font-size: 13px;
+    text-align: left;
+  }
+  .item:hover {
+    background: rgba(255, 255, 255, 0.045);
+    color: var(--ink);
+  }
+  .item.active {
+    background: var(--accent-soft);
+    color: #eef6e8;
+  }
+  .t {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .sub {
+    margin-left: auto;
+    font-size: 11px;
+    color: var(--ink-4);
+    white-space: nowrap;
+  }
+</style>

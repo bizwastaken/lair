@@ -1,0 +1,35 @@
+# VTT handover
+
+The virtual tabletop is built as a self-contained module. Read [AGENTS.md](../AGENTS.md) first.
+
+## Where it lives
+
+| Part | Location |
+| --- | --- |
+| Interface | `src/modules/vtt/`. The entry is `TableScreen.svelte`, shown when the rail's swords button (`app.view.name === 'table'`) is active. |
+| Rust | Create `src-tauri/src/vtt.rs` and register its commands in `lib.rs`. Prefix every command with `vtt_`. |
+| Data | Add your own tables in the world's SQLite file, prefixed `vtt_` (for example `vtt_scenes`, `vtt_tokens`). Create them with `CREATE TABLE IF NOT EXISTS` when a world opens. Keep everything in the world folder so it travels on the USB. |
+| Images | Battle maps and token art can come from the shared library (`api.listLibrary()`, which returns webview-loadable `url`s) or be copied into `<world>/assets/vtt/`. |
+
+## What you can use from the core
+
+- `app` (`src/lib/store.svelte.ts`): `app.pages`, `app.types`, `app.typeById`, `app.pageByTitle`, `app.go({ name: 'page', id })`, `app.notify(text)`.
+- `api` (`src/lib/api/index.ts`): `getPage`, `listPages`, `search`, `listRelations`, `listLibrary`, and the other methods there. Add VTT methods to `LairApi` and to both implementations. `local.ts` can keep VTT data in its store for browser previews.
+- `render(md, { resolve, showSecrets })` from `src/lib/markdown.ts` renders page text. Use `showSecrets: false` for anything players see.
+- Styles: `.glass`, `.chip`, `.btn`, `.input` and the CSS variables in `src/app.css`.
+
+## Expected features
+
+1. Scenes: a battle map image with a grid (square or hex, adjustable size and offset).
+2. Tokens: drag from Characters and Creatures pages (link a token to a page id), with HP, conditions and initiative.
+3. Fog of war: manual reveal and hide brushes. Dynamic lighting is optional.
+4. Measurement and AoE templates.
+5. **Player view:** a second Tauri window (label `player`) for a TV or second screen, showing the map without the DM's secrets. Sync the windows with Tauri events.
+6. Initiative: share state with the initiative tracker if one exists by then. Otherwise build it inside the module and expose it.
+
+## Constraints
+
+- It must run on Windows and macOS (Tauri webview: WebView2 and WKWebView). Test with `npm run tauri dev` on both if you can.
+- Use Canvas2D or WebGL (PixiJS is a good fit). Keep 60 fps with a 4k map and around 50 tokens.
+- No network services are required. A player view over LAN can come later as an option.
+- Don't change files outside `src/modules/vtt/`, `src-tauri/src/vtt.rs`, the API files and `lib.rs` registration without a clear reason in the PR.

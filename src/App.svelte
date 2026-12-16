@@ -1,0 +1,211 @@
+<script lang="ts">
+  import { onMount } from 'svelte';
+  import { app } from './lib/store.svelte';
+  import { api } from './lib/api';
+  import Backdrop from './lib/components/Backdrop.svelte';
+  import Onboarding from './lib/components/Onboarding.svelte';
+  import WorldPicker from './lib/components/WorldPicker.svelte';
+  import Sidebar from './lib/components/Sidebar.svelte';
+  import Home from './lib/components/Home.svelte';
+  import PageScreen from './lib/components/PageScreen.svelte';
+  import TypeScreen from './lib/components/TypeScreen.svelte';
+  import GraphScreen from './lib/components/GraphScreen.svelte';
+  import SettingsScreen from './lib/components/SettingsScreen.svelte';
+  import CommandPalette from './lib/components/CommandPalette.svelte';
+  import Icon from './lib/components/Icon.svelte';
+  import TableScreen from './modules/vtt/TableScreen.svelte';
+
+  let onboardGenre = $state('Fantasy');
+
+  onMount(() => {
+    app.init();
+  });
+
+  const needsWorld = $derived(api.backend === 'sqlite' && !app.worldPath);
+  const onboarding = $derived(!needsWorld && !app.settings.onboarded);
+  const genre = $derived(onboarding ? onboardGenre : (app.settings.genre ?? 'Fantasy'));
+
+  const RAIL = [
+    { view: 'home', icon: 'house', label: 'Home' },
+    { view: 'graph', icon: 'network', label: 'Graph' },
+    { view: 'table', icon: 'swords', label: 'Table' },
+  ] as const;
+
+  function onKey(e: KeyboardEvent) {
+    const mod = e.ctrlKey || e.metaKey;
+    if (mod && e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      if (!needsWorld && !onboarding) app.paletteOpen = !app.paletteOpen;
+    }
+    if (e.altKey && e.key === 'ArrowLeft') app.back();
+  }
+</script>
+
+<svelte:window onkeydown={onKey} />
+
+<Backdrop {genre} image={app.settings.backdrop ?? ''} dim={onboarding || needsWorld ? 0.15 : 0.32} />
+
+{#if !app.ready}
+  <div class="loading display">Lair</div>
+{:else if needsWorld}
+  <WorldPicker />
+{:else if onboarding}
+  <Onboarding bind:genre={onboardGenre} />
+{:else}
+  <div class="shell">
+    <nav class="rail">
+      {#each RAIL as r}
+        <button class="rail-btn" class:on={app.view.name === r.view} title={r.label} onclick={() => app.go({ name: r.view })}>
+          <Icon name={r.icon} size={18} />
+        </button>
+      {/each}
+      <button class="rail-btn" title="Search (Ctrl K)" onclick={() => (app.paletteOpen = true)}><Icon name="search" size={18} /></button>
+      <div class="spacer"></div>
+      <button class="rail-btn" class:on={app.view.name === 'settings'} title="Settings" onclick={() => app.go({ name: 'settings' })}>
+        <Icon name="settings" size={18} />
+      </button>
+    </nav>
+
+    <div class="side-wrap">
+      <Sidebar />
+    </div>
+
+    <main class="main" class:full={app.view.name === 'graph' || app.view.name === 'table'}>
+      {#if app.history.length && app.view.name !== 'graph' && app.view.name !== 'table'}
+        <button class="back-btn" title="Back (Alt+Left)" onclick={() => app.back()}><Icon name="arrow-left" size={16} /></button>
+      {/if}
+      {#if app.view.name === 'home'}
+        <Home />
+      {:else if app.view.name === 'page'}
+        {#key app.view.id}
+          <PageScreen id={app.view.id} edit={app.view.edit} />
+        {/key}
+      {:else if app.view.name === 'type'}
+        {#key app.view.id}
+          <TypeScreen id={app.view.id} />
+        {/key}
+      {:else if app.view.name === 'graph'}
+        <GraphScreen />
+      {:else if app.view.name === 'table'}
+        <TableScreen />
+      {:else if app.view.name === 'settings'}
+        <SettingsScreen tab={app.view.tab} />
+      {/if}
+    </main>
+  </div>
+
+  {#if app.paletteOpen}
+    <CommandPalette />
+  {/if}
+{/if}
+
+{#if app.toast}
+  <div class="toast glass" class:error={app.toast.kind === 'error'}>{app.toast.text}</div>
+{/if}
+
+<style>
+  .loading {
+    position: relative;
+    z-index: 1;
+    height: 100%;
+    display: grid;
+    place-items: center;
+    font-size: 40px;
+    color: var(--ink-3);
+    animation: breathe 1.6s ease-in-out infinite alternate;
+  }
+  @keyframes breathe {
+    to {
+      opacity: 0.4;
+    }
+  }
+  .shell {
+    position: relative;
+    z-index: 1;
+    height: 100%;
+    display: grid;
+    grid-template-columns: 56px 264px 1fr;
+  }
+  .rail {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    padding: 14px 0;
+    background: rgba(8, 10, 8, 0.45);
+    border-right: 1px solid var(--line);
+    backdrop-filter: var(--blur);
+  }
+  .rail-btn {
+    display: grid;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    border-radius: 11px;
+    color: var(--ink-3);
+    transition: all 0.15s;
+  }
+  .rail-btn:hover {
+    color: var(--ink);
+    background: rgba(255, 255, 255, 0.06);
+  }
+  .rail-btn.on {
+    color: #eef6e8;
+    background: var(--accent-soft);
+  }
+  .spacer {
+    flex: 1;
+  }
+  .side-wrap {
+    display: flex;
+    min-height: 0;
+    background: rgba(12, 15, 12, 0.42);
+    border-right: 1px solid var(--line);
+    backdrop-filter: var(--blur);
+  }
+  .side-wrap > :global(*) {
+    flex: 1;
+  }
+  .main {
+    position: relative;
+    min-width: 0;
+    overflow-y: auto;
+  }
+  .main.full {
+    overflow: hidden;
+  }
+  .back-btn {
+    position: sticky;
+    top: 14px;
+    left: 14px;
+    z-index: 5;
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    margin: 14px 0 -46px 14px;
+    border-radius: 9px;
+    color: var(--ink-2);
+    background: rgba(10, 12, 10, 0.5);
+    border: 1px solid var(--line);
+    backdrop-filter: blur(8px);
+  }
+  .back-btn:hover {
+    color: var(--ink);
+  }
+  .toast {
+    position: fixed;
+    z-index: 200;
+    bottom: 22px;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 10px 16px;
+    background: var(--glass-strong);
+    box-shadow: var(--shadow);
+    animation: fade-in 0.25s ease;
+  }
+  .toast.error {
+    border-color: rgba(224, 139, 122, 0.5);
+    color: #f3c3b8;
+  }
+</style>

@@ -1,0 +1,49 @@
+import { invoke, convertFileSrc } from '@tauri-apps/api/core';
+import { open } from '@tauri-apps/plugin-dialog';
+import type { LairApi, LibraryFile } from './index';
+import type { Page, PageType, Relation } from '../types';
+
+const blankPage = {
+  id: '',
+  subtype: '',
+  parent_id: null,
+  icon: '',
+  banner: '',
+  summary: '',
+  props: {},
+  body: '',
+  pinned: false,
+  created: 0,
+  updated: 0,
+};
+
+export const tauriApi: LairApi = {
+  backend: 'sqlite',
+  deviceConfig: () => invoke('device_config'),
+  openWorld: (folder) => invoke('open_world', { folder }),
+  closeWorld: () => invoke('close_world'),
+  pickFolder: async (title) => {
+    const r = await open({ directory: true, multiple: false, title });
+    return typeof r === 'string' ? r : null;
+  },
+  setLibrary: (path) => invoke('set_library', { path }),
+  listLibrary: async () => {
+    const files = await invoke<Omit<LibraryFile, 'url'>[]>('list_library');
+    return files.map((f) => ({ ...f, url: convertFileSrc(f.path) }));
+  },
+  getSettings: () => invoke('get_settings'),
+  setSetting: (key, value) => invoke('set_setting', { key, value }),
+  listTypes: () => invoke('list_types'),
+  saveType: (t: PageType) => invoke('save_type', { t }),
+  deleteType: (id) => invoke('delete_type', { id }),
+  listPages: () => invoke('list_pages'),
+  getPage: (id) => invoke('get_page', { id }),
+  savePage: (p) => invoke('save_page', { page: { ...blankPage, ...p } as Page }),
+  deletePage: (id) => invoke('delete_page', { id }),
+  backlinks: (id) => invoke('backlinks', { id }),
+  search: (q, limit) => invoke('search', { q, limit }),
+  graph: () => invoke('graph'),
+  listRelations: (page) => invoke('list_relations', { page: page ?? null }),
+  saveRelation: (r) => invoke('save_relation', { r: { id: '', label: '', attitude: 'neutral', note: '', ...r } as Relation }),
+  deleteRelation: (id) => invoke('delete_relation', { id }),
+};
