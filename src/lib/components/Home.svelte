@@ -231,10 +231,6 @@
   }
   .toolbar .btn {
     background: rgba(10, 12, 10, 0.45);
-    backdrop-filter: blur(8px);
-  }
-  .toolbar .btn.primary {
-    background: #2c3d27;
   }
   .add-wrap {
     position: relative;
@@ -269,7 +265,7 @@
     position: absolute;
     inset: 0;
     background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--accent) 5%, transparent) 0 var(--colw), transparent var(--colw) calc(var(--colw) + var(--gap)));
-    border-radius: 10px;
+    border-radius: 6px;
     pointer-events: none;
   }
   .widget {
@@ -376,7 +372,7 @@
     height: 100%;
     border-radius: var(--radius);
     overflow: hidden;
-    background: linear-gradient(135deg, rgba(79, 114, 64, 0.35), rgba(20, 26, 18, 0.4)) center 30% / cover;
+    background: #141b25 center 30% / cover;
     border: 1px solid var(--line);
   }
   .banner-fade {
@@ -409,7 +405,6 @@
   }
   .banner-actions .btn {
     background: rgba(10, 12, 10, 0.55);
-    backdrop-filter: blur(8px);
   }
   .bar {
     height: 3px;
@@ -478,7 +473,7 @@
   }
   .tile {
     text-align: left;
-    border-radius: 10px;
+    border-radius: 6px;
     overflow: hidden;
     border: 1px solid var(--line);
     background: rgba(0, 0, 0, 0.2);

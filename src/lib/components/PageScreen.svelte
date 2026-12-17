@@ -475,7 +475,6 @@
   }
   .actions .btn {
     background: rgba(10, 12, 10, 0.45);
-    backdrop-filter: blur(8px);
   }
   .btn.on {
     color: var(--gold);

@@ -8,7 +8,7 @@
 /*
   Lair's look: a lantern-lit map table at night.
   - Night ink (blue-black, never neutral grey) for the room and chrome.
-  - Lantern amber is the light: active things glow amber.
+  - Lantern amber marks what's active. Flat surfaces: no glows, blurs or gradients.
   - Moss is the living world: links, places, success.
   - Pages are parchment folios set on the table (Settings > Look can switch them to night).
   Fraunces (soft, slightly wonky) for display; Alegreya Sans for everything you read and click.
@@ -26,8 +26,8 @@
   --ink-3: #8f8775;
   --ink-4: #635d52;
 
-  --glass: rgba(18, 24, 33, 0.72);
-  --glass-strong: rgba(14, 19, 27, 0.9);
+  --glass: #141b25;
+  --glass-strong: #111720;
   --glass-soft: rgba(239, 230, 210, 0.04);
   --line: rgba(239, 230, 210, 0.09);
   --line-strong: rgba(239, 230, 210, 0.17);
@@ -44,10 +44,10 @@
   --parchment: #e7dbbf;
   --parchment-ink: #2b2318;
 
-  --radius: 10px;
-  --radius-sm: 7px;
-  --shadow: 0 22px 60px -24px rgba(0, 0, 0, 0.85);
-  --blur: blur(16px) saturate(1.1);
+  --radius: 6px;
+  --radius-sm: 4px;
+  --shadow: 0 12px 30px -12px rgba(0, 0, 0, 0.7);
+  --blur: none;
 
   color-scheme: dark;
   font-family: var(--font-ui);
@@ -100,7 +100,7 @@ a {
 }
 ::-webkit-scrollbar-thumb {
   background: rgba(236, 230, 214, 0.1);
-  border-radius: 10px;
+  border-radius: 6px;
   border: 3px solid transparent;
   background-clip: padding-box;
 }
@@ -128,7 +128,6 @@ h4,
   -webkit-backdrop-filter: var(--blur);
   border: 1px solid var(--line);
   border-radius: var(--radius);
-  box-shadow: inset 0 1px 0 rgba(239, 230, 210, 0.04);
 }
 
 .chip {
@@ -176,14 +175,13 @@ h4,
   background: rgba(255, 255, 255, 0.07);
 }
 .btn.primary {
-  background: linear-gradient(180deg, #f0b660, #d8913a);
-  border-color: rgba(255, 214, 150, 0.5);
+  background: #d99a45;
+  border-color: #d99a45;
   color: var(--accent-ink);
   font-weight: 700;
-  box-shadow: 0 6px 18px -8px rgba(233, 169, 78, 0.7);
 }
 .btn.primary:hover {
-  background: linear-gradient(180deg, #f6c272, #e09b45);
+  background: #e5a852;
   color: var(--accent-ink);
 }
 .btn.danger:hover {
@@ -340,7 +338,7 @@ kbd {
 }
 .prose pre {
   padding: 12px 14px;
-  border-radius: 10px;
+  border-radius: 6px;
   background: rgba(0, 0, 0, 0.35);
   overflow: auto;
 }
@@ -362,7 +360,7 @@ kbd {
 }
 .prose img {
   max-width: 100%;
-  border-radius: 10px;
+  border-radius: 6px;
 }
 .prose mark {
   background: rgba(214, 181, 109, 0.28);
@@ -439,7 +437,7 @@ kbd {
 .callout {
   margin: 1.1em 0;
   padding: 12px 16px;
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   background: rgba(255, 255, 255, 0.035);
   border: 1px solid var(--line);
   border-left: 3px solid var(--ink-3);
@@ -469,7 +467,7 @@ details.callout > summary {
 }
 .callout-secret {
   border-left-color: #b48ad6;
-  background: linear-gradient(90deg, rgba(180, 138, 214, 0.1), rgba(180, 138, 214, 0.02));
+  background: rgba(180, 138, 214, 0.07);
 }
 .callout-secret .callout-title {
   color: #d3b5ec;
@@ -512,9 +510,8 @@ details.callout > summary {
   --flourish: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 150 9'%3E%3Cpath d='M1 5.5 C 20 2, 38 8, 58 4.5 S 92 2.5, 104 5 M110 4.8 l4 -2.8 l4 2.8 l-4 2.8 z M124 5 C 132 3.5, 140 6.5, 149 4.5' fill='none' stroke='%238a5a1c' stroke-opacity='.7' stroke-width='1.2' stroke-linecap='round'/%3E%3C/svg%3E");
   color: var(--ink);
   background:
-    radial-gradient(120% 90% at 50% 40%, transparent 55%, rgba(110, 72, 30, 0.22) 100%),
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .25 0 0 0 0 .12 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23n)'/%3E%3C/svg%3E"),
-    linear-gradient(175deg, #eadfc4, #dfd0ae) !important;
+    #e6dabd !important;
   border: 1px solid rgba(255, 240, 205, 0.4) !important;
   border-radius: 4px !important;
   box-shadow:

@@ -37,7 +37,7 @@
     align-items: center;
     gap: 9px;
     padding: 0 10px 0 8px;
-    border-radius: 12px;
+    border-radius: 6px;
     background: #161d28;
     border: 1.5px solid color-mix(in srgb, var(--c, #efe6d2) 40%, transparent);
     box-shadow: 0 10px 26px -14px rgba(0, 0, 0, 0.9);

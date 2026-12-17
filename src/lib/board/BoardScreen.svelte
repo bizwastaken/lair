@@ -634,7 +634,7 @@
 
   .node {
     position: absolute;
-    border-radius: 12px;
+    border-radius: 6px;
     background: #171a17;
     border: 1.5px solid color-mix(in srgb, var(--c, #ece6d6) 30%, transparent);
     box-shadow: 0 10px 30px -14px rgba(0, 0, 0, 0.9);
@@ -655,7 +655,7 @@
     background: color-mix(in srgb, var(--c, #ece6d6) 5%, transparent);
     border: 1.5px dashed color-mix(in srgb, var(--c, #ece6d6) 32%, transparent);
     box-shadow: none;
-    border-radius: 16px;
+    border-radius: 6px;
   }
   .glabel,
   .glabel-input {
@@ -725,7 +725,7 @@
     display: flex;
     flex-direction: column;
     overflow: hidden;
-    border-radius: 11px;
+    border-radius: 6px;
   }
   .card-banner {
     flex: 1 1 55%;
@@ -850,7 +850,7 @@
     align-items: center;
     gap: 2px;
     padding: 6px;
-    border-radius: 14px;
+    border-radius: 6px;
     background: rgba(18, 20, 18, 0.88);
     box-shadow: var(--shadow);
   }
@@ -885,7 +885,7 @@
     left: 40px;
     width: 340px;
     padding: 8px;
-    border-radius: 12px;
+    border-radius: 6px;
     background: rgba(18, 20, 18, 0.95);
   }
   .page-pop :global(.menu) {
@@ -900,7 +900,7 @@
     align-items: center;
     gap: 5px;
     padding: 6px 8px;
-    border-radius: 12px;
+    border-radius: 6px;
     background: rgba(18, 20, 18, 0.9);
   }
   .swatch {

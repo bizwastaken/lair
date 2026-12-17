@@ -80,7 +80,7 @@
     text-align: left;
     border-radius: 6px;
     border: 1px solid rgba(214, 181, 109, 0.45);
-    background: linear-gradient(180deg, rgba(20, 22, 18, 0.85), rgba(12, 14, 11, 0.92));
+    background: #121821;
     box-shadow: inset 0 0 0 3px rgba(12, 14, 11, 0.9), inset 0 0 0 4px rgba(214, 181, 109, 0.18);
     transition: transform 0.2s ease, box-shadow 0.2s ease;
     overflow: hidden;
@@ -172,7 +172,7 @@
   .bar span {
     display: block;
     height: 100%;
-    background: linear-gradient(90deg, #7fae6a, #a9d18e);
+    background: #8fb47f;
   }
   .stats {
     display: grid;

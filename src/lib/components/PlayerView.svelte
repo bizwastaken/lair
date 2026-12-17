@@ -82,7 +82,7 @@
     inset: 0;
     z-index: 100;
     overflow: auto;
-    background: radial-gradient(ellipse at 50% 0%, #1d2533, #07090d 75%);
+    background: #0b0f15;
     padding: 70px 20px 80px;
   }
   .tools {

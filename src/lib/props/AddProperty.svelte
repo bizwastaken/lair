@@ -80,7 +80,7 @@
     flex-direction: column;
     gap: 8px;
     padding: 10px;
-    border-radius: 10px;
+    border-radius: 6px;
     border: 1px solid var(--line-strong);
     background: rgba(0, 0, 0, 0.2);
   }

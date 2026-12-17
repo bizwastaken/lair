@@ -242,7 +242,7 @@
     color: var(--ink);
   }
   .item.active {
-    background: linear-gradient(90deg, rgba(233, 169, 78, 0.2), rgba(233, 169, 78, 0.04));
+    background: rgba(233, 169, 78, 0.1);
     color: #fff1d8;
     box-shadow: inset 2px 0 0 var(--lantern);
   }

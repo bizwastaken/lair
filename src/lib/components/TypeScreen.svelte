@@ -139,7 +139,7 @@
   .seg {
     display: flex;
     padding: 3px;
-    border-radius: 10px;
+    border-radius: 6px;
     background: rgba(0, 0, 0, 0.3);
     border: 1px solid var(--line);
   }

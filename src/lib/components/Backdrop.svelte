@@ -1,9 +1,9 @@
 <script lang="ts" module>
-  // Built-in painted-light backdrops, one palette per setting. Each palette is
-  // [base, glow 1, glow 2, glow 3]. A world's own image replaces them.
+  // One palette per setting: [base, accent, cool, moss]. Only the base is painted now
+  // (flat, with faint contour lines); the others are kept for genre accents. A world's own image replaces it.
   export const PALETTES: Record<string, [string, string, string, string]> = {
     // Lantern-lit map table: night ink, a warm lantern glow, cool moonlight, moss.
-    Fantasy: ['#0d121a', '#a8692a', '#36506e', '#2a4436'],
+    Fantasy: ['#10151d', '#a8692a', '#36506e', '#2a4436'],
     'Sci-Fi': ['#0b1020', '#1d3b6b', '#5aa0c8', '#1a2140'],
     Modern: ['#141414', '#3a3a40', '#7d7466', '#22252b'],
     Horror: ['#100b0b', '#4a1c1c', '#5d4a3a', '#1b1414'],
@@ -61,17 +61,12 @@
 <div class="backdrop" style:--b0={p[0]} style:--b1={p[1]} style:--b2={p[2]} style:--b3={p[3]} style:--dim={dim}>
   {#if image}
     <div class="photo" style:background-image={`url("${image}")`}></div>
-  {:else}
-    <div class="glow g1"></div>
-    <div class="glow g2"></div>
-    <div class="glow g3"></div>
-    <div class="glow g4"></div>
   {/if}
   <svg class="contours" viewBox="0 0 1440 960" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
     {#each CONTOURS as d, i}<path {d} class:index={i % 5 === 4} />{/each}
   </svg>
   <div class="grain"></div>
-  <div class="veil"></div>
+  {#if image}<div class="veil"></div>{/if}
 </div>
 
 <style>
@@ -90,63 +85,6 @@
     background-position: center;
     filter: blur(22px) saturate(1.1);
     transform: scale(1.06);
-  }
-  .glow {
-    position: absolute;
-    border-radius: 50%;
-    filter: blur(70px);
-    opacity: 0.75;
-    transition: background 1.2s ease;
-    will-change: transform;
-  }
-  .g1 {
-    width: 70vw;
-    height: 70vh;
-    left: -10vw;
-    top: -15vh;
-    background: radial-gradient(closest-side, var(--b1), transparent);
-    animation: drift1 38s ease-in-out infinite alternate;
-  }
-  .g2 {
-    width: 55vw;
-    height: 60vh;
-    right: -8vw;
-    top: 10vh;
-    background: radial-gradient(closest-side, var(--b2), transparent);
-    opacity: 0.45;
-    animation: drift2 46s ease-in-out infinite alternate;
-  }
-  .g3 {
-    width: 80vw;
-    height: 55vh;
-    left: 10vw;
-    bottom: -25vh;
-    background: radial-gradient(closest-side, var(--b3), transparent);
-    animation: drift3 52s ease-in-out infinite alternate;
-  }
-  .g4 {
-    width: 30vw;
-    height: 30vh;
-    left: 40vw;
-    top: 30vh;
-    background: radial-gradient(closest-side, var(--b2), transparent);
-    opacity: 0.25;
-    animation: drift2 30s ease-in-out infinite alternate-reverse;
-  }
-  @keyframes drift1 {
-    to {
-      transform: translate(8vw, 6vh) scale(1.1);
-    }
-  }
-  @keyframes drift2 {
-    to {
-      transform: translate(-10vw, 8vh) scale(0.92);
-    }
-  }
-  @keyframes drift3 {
-    to {
-      transform: translate(-6vw, -8vh) scale(1.08);
-    }
   }
   .grain {
     position: absolute;
@@ -172,8 +110,6 @@
   .veil {
     position: absolute;
     inset: 0;
-    background:
-      radial-gradient(ellipse at 20% 0%, transparent 35%, rgba(0, 0, 0, 0.5) 100%),
-      rgba(0, 0, 0, var(--dim));
+    background: rgba(0, 0, 0, var(--dim));
   }
 </style>

@@ -89,7 +89,7 @@
     height: min(720px, 100%);
     display: grid;
     grid-template-columns: 200px 1fr;
-    border-radius: 16px;
+    border-radius: 6px;
     background: var(--glass-strong);
     box-shadow: var(--shadow);
     overflow: hidden;
@@ -148,7 +148,7 @@
   .card {
     text-align: left;
     padding: 14px;
-    border-radius: 12px;
+    border-radius: 6px;
     border: 1px solid var(--line);
     background: rgba(255, 255, 255, 0.025);
     display: flex;

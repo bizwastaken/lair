@@ -87,7 +87,7 @@
   }
   .tile {
     position: relative;
-    border-radius: 14px;
+    border-radius: 6px;
     border: 1px solid var(--line);
     overflow: hidden;
     background: var(--night-2, #141a24);

@@ -190,16 +190,15 @@
     align-items: center;
     gap: 4px;
     padding: 14px 0;
-    background: rgba(7, 10, 15, 0.6);
+    background: #0a0e14;
     border-right: 1px solid var(--line);
-    backdrop-filter: var(--blur);
   }
   .rail-btn {
     display: grid;
     place-items: center;
     width: 38px;
     height: 38px;
-    border-radius: 11px;
+    border-radius: 6px;
     color: var(--ink-3);
     transition: all 0.15s;
   }
@@ -209,8 +208,7 @@
   }
   .rail-btn.on {
     color: var(--lantern);
-    background: radial-gradient(circle, rgba(233, 169, 78, 0.22), rgba(233, 169, 78, 0.04) 70%);
-    box-shadow: 0 0 18px -4px rgba(233, 169, 78, 0.45);
+    background: rgba(233, 169, 78, 0.1);
   }
   .spacer {
     flex: 1;
@@ -218,9 +216,8 @@
   .side-wrap {
     display: flex;
     min-height: 0;
-    background: rgba(11, 15, 22, 0.55);
+    background: #0d1219;
     border-right: 1px solid var(--line);
-    backdrop-filter: var(--blur);
   }
   .side-wrap > :global(*) {
     flex: 1;
@@ -272,7 +269,6 @@
     color: var(--ink-2);
     background: rgba(10, 12, 10, 0.5);
     border: 1px solid var(--line);
-    backdrop-filter: blur(8px);
   }
   .back-btn:hover {
     color: var(--ink);

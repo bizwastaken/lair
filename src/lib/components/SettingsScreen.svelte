@@ -382,7 +382,7 @@
   }
   .backdrop-preview {
     height: 160px;
-    border-radius: 10px;
+    border-radius: 6px;
     border: 1px solid var(--line);
     background: rgba(0, 0, 0, 0.25) center / cover;
     display: grid;

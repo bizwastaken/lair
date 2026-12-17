@@ -51,7 +51,7 @@
     display: flex;
     gap: 2px;
     padding: 4px;
-    border-radius: 999px;
+    border-radius: 6px;
   }
   .tab {
     display: flex;
@@ -59,7 +59,7 @@
     gap: 7px;
     height: 32px;
     padding: 0 14px;
-    border-radius: 999px;
+    border-radius: 4px;
     color: var(--ink-2);
     font-family: var(--font-display, serif);
     font-size: 15px;
@@ -69,6 +69,6 @@
   }
   .tab.on {
     color: #1b1308;
-    background: linear-gradient(180deg, #f0bb66, #d8913a);
+    background: #d99a45;
   }
 </style>
