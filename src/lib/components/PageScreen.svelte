@@ -244,6 +244,7 @@
         {:else}
           <button class="btn icon" title="Split view: open another page beside this one" onclick={openBeside}><Icon name="columns-2" size={14} /></button>
         {/if}
+        <button class="btn icon" title="Show players: full screen, secrets hidden" onclick={() => (app.playerView = page!.id)}><Icon name="eye" size={14} /></button>
         <button class="btn icon" class:on={page.pinned} title={page.pinned ? 'Unpin' : 'Pin to sidebar'} onclick={togglePin}><Icon name="pin" size={14} /></button>
         <button class="btn" class:primary={editing} onclick={toggleEdit} title="Ctrl+E">
           <Icon name={editing ? 'check' : 'pencil'} size={14} />

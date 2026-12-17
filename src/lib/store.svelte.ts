@@ -31,6 +31,8 @@ class AppState {
   view = $state<View>({ name: 'home' });
   history = $state<View[]>([]);
   paletteOpen = $state(false);
+  /** Page shown full screen to players (secrets hidden), or null. */
+  playerView = $state<string | null>(null);
   /** Page open in the right-hand split pane, if any. */
   split = $state<string | null>(null);
   /** Template gallery, optionally filtered to one type. */

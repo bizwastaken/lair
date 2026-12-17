@@ -12,6 +12,7 @@
   import WebsScreen from './lib/webs/WebsScreen.svelte';
   import SettingsScreen from './lib/components/SettingsScreen.svelte';
   import CommandPalette from './lib/components/CommandPalette.svelte';
+  import PlayerView from './lib/components/PlayerView.svelte';
   import TemplateGallery from './lib/components/TemplateGallery.svelte';
   import Icon from './lib/components/Icon.svelte';
   import TableScreen from './modules/vtt/TableScreen.svelte';
@@ -147,6 +148,9 @@
 
   {#if app.paletteOpen}
     <CommandPalette />
+  {/if}
+  {#if app.playerView}
+    {#key app.playerView}<PlayerView id={app.playerView} />{/key}
   {/if}
   {#if app.gallery}
     <TemplateGallery />
