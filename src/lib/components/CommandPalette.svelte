@@ -51,6 +51,7 @@
       ['Templates', 'layers', () => app.openGallery()],
       ['Timeline', 'chart-gantt', () => app.go({ name: 'timeline' })],
       ['Boards', 'shapes', () => app.go({ name: 'boards' })],
+      ['Maps', 'map', () => app.go({ name: 'maps' })],
       ['Relationship graph', 'network', () => app.go({ name: 'graph' })],
       ['Table (VTT)', 'swords', () => app.go({ name: 'table' })],
       ['World settings', 'settings', () => app.go({ name: 'settings' })],

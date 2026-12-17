@@ -18,6 +18,8 @@
   import TimelineScreen from './lib/calendar-ui/TimelineScreen.svelte';
   import BoardsScreen from './lib/board/BoardsScreen.svelte';
   import BoardScreen from './lib/board/BoardScreen.svelte';
+  import MapsScreen from './lib/maps/MapsScreen.svelte';
+  import MapScreen from './lib/maps/MapScreen.svelte';
 
   let onboardGenre = $state('Fantasy');
 
@@ -32,13 +34,14 @@
   const RAIL = [
     { view: 'home', icon: 'house', label: 'Home' },
     { view: 'boards', icon: 'shapes', label: 'Boards' },
+    { view: 'maps', icon: 'map', label: 'Maps' },
     { view: 'timeline', icon: 'chart-gantt', label: 'Timeline' },
     { view: 'graph', icon: 'network', label: 'Webs' },
     { view: 'table', icon: 'swords', label: 'Table' },
   ] as const;
 
   // Split view: a second page on the right, resizable, width kept per device.
-  const showSplit = $derived(!!app.split && !['graph', 'table', 'timeline', 'settings', 'board', 'boards'].includes(app.view.name) && !(app.view.name === 'page' && app.view.id === app.split));
+  const showSplit = $derived(!!app.split && !['graph', 'table', 'timeline', 'settings', 'board', 'boards', 'map'].includes(app.view.name) && !(app.view.name === 'page' && app.view.id === app.split));
   let splitW = $state(Number(localStorage.getItem('lair-split-w')) || 620);
   function startResize(e: PointerEvent) {
     e.preventDefault();
@@ -78,7 +81,7 @@
   <div class="shell">
     <nav class="rail">
       {#each RAIL as r}
-        <button class="rail-btn" class:on={app.view.name === r.view || (r.view === 'boards' && app.view.name === 'board')} title={r.label} onclick={() => app.go({ name: r.view })}>
+        <button class="rail-btn" class:on={app.view.name === r.view || (r.view === 'boards' && app.view.name === 'board') || (r.view === 'maps' && app.view.name === 'map')} title={r.label} onclick={() => app.go({ name: r.view })}>
           <Icon name={r.icon} size={18} />
         </button>
       {/each}
@@ -94,8 +97,8 @@
     </div>
 
     <div class="work" class:split={showSplit} style:--split-w={`${splitW}px`}>
-    <main class="main" class:full={app.view.name === 'graph' || app.view.name === 'table' || app.view.name === 'board'}>
-      {#if app.history.length && app.view.name !== 'graph' && app.view.name !== 'table' && app.view.name !== 'board'}
+    <main class="main" class:full={app.view.name === 'graph' || app.view.name === 'table' || app.view.name === 'board' || app.view.name === 'map'}>
+      {#if app.history.length && app.view.name !== 'graph' && app.view.name !== 'table' && app.view.name !== 'board' && app.view.name !== 'map'}
         <button class="back-btn" title="Back (Alt+Left)" onclick={() => app.back()}><Icon name="arrow-left" size={16} /></button>
       {/if}
       {#if app.view.name === 'home'}
@@ -115,6 +118,12 @@
       {:else if app.view.name === 'board'}
         {#key app.view.id}
           <BoardScreen id={app.view.id} />
+        {/key}
+      {:else if app.view.name === 'maps'}
+        <MapsScreen />
+      {:else if app.view.name === 'map'}
+        {#key app.view.id}
+          <MapScreen id={app.view.id} />
         {/key}
       {:else if app.view.name === 'timeline'}
         <TimelineScreen />

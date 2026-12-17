@@ -1,7 +1,7 @@
 mod db;
 mod import;
 
-use db::{Board, BoardSummary, Db, Graph, Page, PageSummary, PageType, Relation, SearchHit};
+use db::{Board, BoardSummary, Db, Graph, MapSummary, WorldMap, Page, PageSummary, PageType, Relation, SearchHit};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::HashMap;
@@ -250,6 +250,26 @@ fn save_board(s: State<AppState>, board: Board) -> R<Board> {
 }
 
 #[tauri::command]
+fn list_maps(s: State<AppState>) -> R<Vec<MapSummary>> {
+    with_db(&s, |db| db.list_maps())
+}
+
+#[tauri::command]
+fn get_map(s: State<AppState>, id: String) -> R<Option<WorldMap>> {
+    with_db(&s, |db| db.get_map(&id))
+}
+
+#[tauri::command]
+fn save_map(s: State<AppState>, map: WorldMap) -> R<WorldMap> {
+    with_db(&s, |db| db.save_map(map))
+}
+
+#[tauri::command]
+fn delete_map(s: State<AppState>, id: String) -> R<()> {
+    with_db(&s, |db| db.delete_map(&id))
+}
+
+#[tauri::command]
 fn delete_board(s: State<AppState>, id: String) -> R<()> {
     with_db(&s, |db| db.delete_board(&id))
 }
@@ -293,7 +313,11 @@ pub fn run() {
             list_boards,
             get_board,
             save_board,
-            delete_board
+            delete_board,
+            list_maps,
+            get_map,
+            save_map,
+            delete_map
         ])
         .run(tauri::generate_context!())
         .expect("error while running Lair");

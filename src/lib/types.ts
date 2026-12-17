@@ -133,3 +133,33 @@ export interface BoardSummary {
   updated: number;
   nodes: number;
 }
+
+/** A pin on a map. x and y are fractions of the image (0..1). */
+export interface MapPin {
+  id: string;
+  x: number;
+  y: number;
+  /** Page the pin points at, by title. */
+  title?: string;
+  /** Another map this pin opens (nested maps). */
+  map?: string;
+  /** Text shown when there's no page. */
+  label?: string;
+  color?: string;
+}
+
+export interface WorldMap {
+  id: string;
+  name: string;
+  image: string;
+  data: { pins: MapPin[]; view?: { x: number; y: number; k: number } };
+  updated: number;
+}
+
+export interface MapSummary {
+  id: string;
+  name: string;
+  image: string;
+  updated: number;
+  pins: number;
+}

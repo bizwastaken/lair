@@ -1,7 +1,7 @@
 import { invoke, convertFileSrc } from '@tauri-apps/api/core';
 import { open } from '@tauri-apps/plugin-dialog';
 import type { LairApi, LibraryFile } from './index';
-import type { Board, Page, PageType, Relation } from '../types';
+import type { Board, Page, PageType, Relation, WorldMap } from '../types';
 
 const blankPage = {
   id: '',
@@ -55,4 +55,8 @@ export const tauriApi: LairApi = {
   getBoard: (id) => invoke('get_board', { id }),
   saveBoard: (b) => invoke('save_board', { board: { id: '', data: { nodes: [], edges: [] }, updated: 0, ...b } as Board }),
   deleteBoard: (id) => invoke('delete_board', { id }),
+  listMaps: () => invoke('list_maps'),
+  getMap: (id) => invoke('get_map', { id }),
+  saveMap: (m) => invoke('save_map', { map: { id: '', image: '', data: { pins: [] }, updated: 0, ...m } as WorldMap }),
+  deleteMap: (id) => invoke('delete_map', { id }),
 };

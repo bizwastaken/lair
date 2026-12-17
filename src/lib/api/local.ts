@@ -2,7 +2,7 @@
 // Used for UI development and previews only; the desktop app uses SQLite.
 
 import type { LairApi } from './index';
-import type { Board, Page, PageSummary, PageType, Relation, Settings } from '../types';
+import type { Board, Page, PageSummary, PageType, Relation, Settings, WorldMap } from '../types';
 import { extractLinks } from '../links';
 
 interface Store {
@@ -11,6 +11,7 @@ interface Store {
   pages: Page[];
   relations: Relation[];
   boards?: Board[];
+  maps?: WorldMap[];
 }
 
 const KEY = 'lair-world-v1';
@@ -189,6 +190,25 @@ export const localApi: LairApi = {
   },
   async deleteBoard(id) {
     db.boards = (db.boards ?? []).filter((b) => b.id !== id);
+    save();
+  },
+  async listMaps() {
+    return (db.maps ?? [])
+      .map((m) => ({ id: m.id, name: m.name, image: m.image, updated: m.updated, pins: m.data?.pins?.length ?? 0 }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  },
+  async getMap(id) {
+    const m = (db.maps ?? []).find((x) => x.id === id);
+    return m ? structuredClone(m) : null;
+  },
+  async saveMap(input) {
+    const m: WorldMap = { id: input.id || uid(), name: input.name, image: input.image ?? '', data: input.data ?? { pins: [] }, updated: Date.now() };
+    db.maps = (db.maps ?? []).filter((x) => x.id !== m.id).concat(m);
+    save();
+    return structuredClone(m);
+  },
+  async deleteMap(id) {
+    db.maps = (db.maps ?? []).filter((m) => m.id !== id);
     save();
   },
 };

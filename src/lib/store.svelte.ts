@@ -15,6 +15,8 @@ export type View =
   | { name: 'timeline' }
   | { name: 'boards' }
   | { name: 'board'; id: string }
+  | { name: 'maps' }
+  | { name: 'map'; id: string }
   | { name: 'table' }
   | { name: 'settings'; tab?: string };
 

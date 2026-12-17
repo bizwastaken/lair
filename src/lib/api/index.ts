@@ -3,7 +3,7 @@
 // browser (npm run dev) it falls back to localStorage, so the UI can be
 // developed and previewed without building Rust.
 
-import type { Board, BoardSummary, Graph, Page, PageSummary, PageType, Relation, SearchHit, Settings } from '../types';
+import type { Board, BoardSummary, Graph, MapSummary, WorldMap, Page, PageSummary, PageType, Relation, SearchHit, Settings } from '../types';
 import { tauriApi } from './tauri';
 import { localApi } from './local';
 
@@ -66,6 +66,10 @@ export interface LairApi {
   getBoard(id: string): Promise<Board | null>;
   saveBoard(b: Partial<Board> & { name: string }): Promise<Board>;
   deleteBoard(id: string): Promise<void>;
+  listMaps(): Promise<MapSummary[]>;
+  getMap(id: string): Promise<WorldMap | null>;
+  saveMap(m: Partial<WorldMap> & { name: string }): Promise<WorldMap>;
+  deleteMap(id: string): Promise<void>;
 }
 
 const inTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;

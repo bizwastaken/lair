@@ -36,6 +36,10 @@ src/lib/props/             Page properties: type fields + per-page fields (props
 src/lib/templates.ts       Guided templates; prompts are `%%? question %%` lines under headings
 src/lib/dashboard.ts       Home widget grid (setting `dashboard`)
 src/lib/widgets/           Home widgets
+src/lib/board/             Boards: infinite canvases (JSON Canvas data, table `boards`)
+src/lib/maps/              Maps with pins (table `maps`); a pin links a page by title and/or opens another map
+src/lib/webs/              Family trees, diplomacy web, hierarchy (derived from relations and parent_id)
+src/lib/autolink.ts        Unlinked mentions
 src/lib/components/        Screens and shared components
 src/modules/vtt/           The VTT module (see docs/VTT.md)
 ```
@@ -58,5 +62,5 @@ src/modules/vtt/           The VTT module (see docs/VTT.md)
 2. Wiki: done (types, guided templates + gallery, pages, add property, links, backlinks, relations, search, graph, split view, Obsidian import). Next: Markdown export.
 3. Table tools: DM Sidekick roll tables, statblocks, creature pane, initiative tracker, rules glossary (5e SRD), soundbar.
 4. Sessions: party cards and calendar done (Lantern Calendar imported from Calendarium). Next: session desk, Session Zero and Wrap-up.
-5. Visual: timeline done (line + Years/Months/Days). Next: canvas board, maps with pins.
+5. Visual: timeline done (line + Years/Months/Days). Boards, maps with pins and webs done.
 6. VTT: see docs/VTT.md.

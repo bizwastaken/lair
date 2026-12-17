@@ -65,6 +65,13 @@ CREATE TABLE IF NOT EXISTS boards (
   data TEXT NOT NULL DEFAULT '{}',
   updated INTEGER NOT NULL DEFAULT 0
 );
+CREATE TABLE IF NOT EXISTS maps (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  image TEXT NOT NULL DEFAULT '',
+  data TEXT NOT NULL DEFAULT '{}',
+  updated INTEGER NOT NULL DEFAULT 0
+);
 CREATE VIRTUAL TABLE IF NOT EXISTS pages_fts USING fts5(id UNINDEXED, title, summary, body, tokenize='porter unicode61');
 "#;
 
@@ -150,6 +157,30 @@ pub struct BoardSummary {
     pub name: String,
     pub updated: i64,
     pub nodes: i64,
+}
+
+/// A map image with pins. `data` is {pins: [{id, x, y, title?, map?, label?, color?}]}; x and y are 0..1.
+/// A pin points at a page (by title) and/or another map (by id), which is how maps nest.
+#[derive(Serialize, Deserialize, Clone, Debug)]
+pub struct WorldMap {
+    #[serde(default)]
+    pub id: String,
+    pub name: String,
+    #[serde(default)]
+    pub image: String,
+    #[serde(default)]
+    pub data: Value,
+    #[serde(default)]
+    pub updated: i64,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug)]
+pub struct MapSummary {
+    pub id: String,
+    pub name: String,
+    pub image: String,
+    pub updated: i64,
+    pub pins: i64,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -581,6 +612,55 @@ impl Db {
         self.conn.execute("DELETE FROM boards WHERE id = ?1", params![id]).map_err(e)?;
         Ok(())
     }
+
+    pub fn list_maps(&self) -> Result<Vec<MapSummary>> {
+        let mut st = self
+            .conn
+            .prepare("SELECT id, name, image, updated, COALESCE(json_array_length(data, '$.pins'), 0) FROM maps ORDER BY name COLLATE NOCASE")
+            .map_err(e)?;
+        let rows = st
+            .query_map([], |r| Ok(MapSummary { id: r.get(0)?, name: r.get(1)?, image: r.get(2)?, updated: r.get(3)?, pins: r.get(4)? }))
+            .map_err(e)?;
+        rows.collect::<std::result::Result<_, _>>().map_err(e)
+    }
+
+    pub fn get_map(&self, id: &str) -> Result<Option<WorldMap>> {
+        self.conn
+            .query_row("SELECT id, name, image, data, updated FROM maps WHERE id = ?1", params![id], |r| {
+                Ok(WorldMap {
+                    id: r.get(0)?,
+                    name: r.get(1)?,
+                    image: r.get(2)?,
+                    data: serde_json::from_str(&r.get::<_, String>(3)?).unwrap_or(Value::Null),
+                    updated: r.get(4)?,
+                })
+            })
+            .optional()
+            .map_err(e)
+    }
+
+    pub fn save_map(&self, mut m: WorldMap) -> Result<WorldMap> {
+        if m.id.is_empty() {
+            m.id = uuid::Uuid::new_v4().to_string();
+        }
+        if m.data.is_null() {
+            m.data = serde_json::json!({ "pins": [] });
+        }
+        m.updated = now();
+        self.conn
+            .execute(
+                "INSERT INTO maps(id, name, image, data, updated) VALUES(?1, ?2, ?3, ?4, ?5)
+                 ON CONFLICT(id) DO UPDATE SET name=excluded.name, image=excluded.image, data=excluded.data, updated=excluded.updated",
+                params![m.id, m.name, m.image, m.data.to_string(), m.updated],
+            )
+            .map_err(e)?;
+        Ok(m)
+    }
+
+    pub fn delete_map(&self, id: &str) -> Result<()> {
+        self.conn.execute("DELETE FROM maps WHERE id = ?1", params![id]).map_err(e)?;
+        Ok(())
+    }
 }
 
 #[cfg(test)]
@@ -643,6 +723,23 @@ mod tests {
         assert_eq!(db.board_by_name("mystery").unwrap(), Some(b.id.clone()));
         db.delete_board(&b.id).unwrap();
         assert!(db.list_boards().unwrap().is_empty());
+    }
+
+    #[test]
+    fn maps() {
+        let db = temp_db();
+        let m = db
+            .save_map(WorldMap { id: String::new(), name: "Obojima".into(), image: "assets/map.png".into(), data: Value::Null, updated: 0 })
+            .unwrap();
+        assert_eq!(m.data["pins"], serde_json::json!([]));
+        let mut m2 = m.clone();
+        m2.data = serde_json::json!({ "pins": [{ "id": "p", "x": 0.5, "y": 0.25, "title": "Yatamon" }] });
+        db.save_map(m2).unwrap();
+        let list = db.list_maps().unwrap();
+        assert_eq!((list.len(), list[0].pins), (1, 1));
+        assert_eq!(db.get_map(&m.id).unwrap().unwrap().data["pins"][0]["title"], "Yatamon");
+        db.delete_map(&m.id).unwrap();
+        assert!(db.list_maps().unwrap().is_empty());
     }
 
     #[test]
