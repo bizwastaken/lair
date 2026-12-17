@@ -1,45 +1,62 @@
-@import '@fontsource/cormorant-garamond/500.css';
-@import '@fontsource/cormorant-garamond/600.css';
-@import '@fontsource/cormorant-garamond/600-italic.css';
-@import '@fontsource-variable/inter';
+@import '@fontsource-variable/fraunces/full.css';
+@import '@fontsource-variable/fraunces/full-italic.css';
+@import '@fontsource/alegreya-sans/400.css';
+@import '@fontsource/alegreya-sans/400-italic.css';
+@import '@fontsource/alegreya-sans/500.css';
+@import '@fontsource/alegreya-sans/700.css';
 
+/*
+  Lair's look: a lantern-lit map table at night.
+  - Night ink (blue-black, never neutral grey) for the room and chrome.
+  - Lantern amber is the light: active things glow amber.
+  - Moss is the living world: links, places, success.
+  - Pages are parchment folios set on the table (Settings > Look can switch them to night).
+  Fraunces (soft, slightly wonky) for display; Alegreya Sans for everything you read and click.
+*/
 :root {
-  --font-display: 'Cormorant Garamond', 'Iowan Old Style', Georgia, serif;
-  --font-ui: 'Inter Variable', 'Segoe UI', system-ui, sans-serif;
+  --font-display: 'Fraunces Variable', 'Iowan Old Style', Georgia, serif;
+  --font-ui: 'Alegreya Sans', 'Segoe UI', system-ui, sans-serif;
 
-  --ink: #ece6d6;
-  --ink-2: #b9b3a3;
-  --ink-3: #868174;
-  --ink-4: #5e5a51;
+  --night: #0f141c;
+  --night-2: #151c27;
+  --night-3: #1d2633;
 
-  --glass: rgba(20, 24, 20, 0.55);
-  --glass-strong: rgba(16, 19, 16, 0.78);
-  --glass-soft: rgba(255, 255, 255, 0.04);
-  --line: rgba(236, 230, 214, 0.09);
-  --line-strong: rgba(236, 230, 214, 0.16);
+  --ink: #efe6d2;
+  --ink-2: #c3b9a4;
+  --ink-3: #8f8775;
+  --ink-4: #635d52;
 
-  --accent: #9cc28a;
-  --accent-ink: #13200f;
-  --accent-soft: rgba(156, 194, 138, 0.16);
-  --gold: #d6b56d;
-  --danger: #e08b7a;
+  --glass: rgba(18, 24, 33, 0.72);
+  --glass-strong: rgba(14, 19, 27, 0.9);
+  --glass-soft: rgba(239, 230, 210, 0.04);
+  --line: rgba(239, 230, 210, 0.09);
+  --line-strong: rgba(239, 230, 210, 0.17);
 
-  --parchment: #f3ead6;
-  --parchment-ink: #2c2519;
+  --lantern: #e9a94e;
+  --moss: #93b98a;
+  --accent: var(--lantern);
+  --accent-ink: #2a1a06;
+  --accent-soft: rgba(233, 169, 78, 0.15);
+  --link: var(--moss);
+  --gold: #e3bf74;
+  --danger: #df7f6e;
 
-  --radius: 12px;
-  --radius-sm: 8px;
-  --shadow: 0 18px 50px -20px rgba(0, 0, 0, 0.7);
-  --blur: blur(18px) saturate(1.15);
+  --parchment: #e7dbbf;
+  --parchment-ink: #2b2318;
+
+  --radius: 10px;
+  --radius-sm: 7px;
+  --shadow: 0 22px 60px -24px rgba(0, 0, 0, 0.85);
+  --blur: blur(16px) saturate(1.1);
 
   color-scheme: dark;
   font-family: var(--font-ui);
-  font-size: 14px;
-  line-height: 1.55;
+  font-size: 15px;
+  line-height: 1.5;
   color: var(--ink);
-  background: #0d100d;
+  background: var(--night);
   -webkit-font-smoothing: antialiased;
-  font-feature-settings: 'cv11', 'ss01';
+  font-variant-numeric: lining-nums;
 }
 
 * {
@@ -74,7 +91,7 @@ a {
 }
 
 ::selection {
-  background: rgba(156, 194, 138, 0.35);
+  background: color-mix(in srgb, var(--accent) 35%, transparent);
 }
 
 ::-webkit-scrollbar {
@@ -97,9 +114,10 @@ h3,
 h4,
 .display {
   font-family: var(--font-display);
-  font-weight: 600;
-  letter-spacing: 0.005em;
-  line-height: 1.15;
+  font-weight: 560;
+  font-variation-settings: 'SOFT' 100, 'WONK' 1;
+  letter-spacing: -0.005em;
+  line-height: 1.1;
 }
 
 /* ---------- shared primitives ---------- */
@@ -110,6 +128,7 @@ h4,
   -webkit-backdrop-filter: var(--blur);
   border: 1px solid var(--line);
   border-radius: var(--radius);
+  box-shadow: inset 0 1px 0 rgba(239, 230, 210, 0.04);
 }
 
 .chip {
@@ -134,7 +153,7 @@ h4,
 .chip.on {
   color: var(--ink);
   background: var(--accent-soft);
-  border-color: rgba(156, 194, 138, 0.55);
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
 }
 
 .btn {
@@ -145,7 +164,7 @@ h4,
   height: 32px;
   padding: 0 14px;
   border-radius: 9px;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 500;
   color: var(--ink-2);
   border: 1px solid var(--line);
@@ -157,12 +176,15 @@ h4,
   background: rgba(255, 255, 255, 0.07);
 }
 .btn.primary {
-  background: #2c3d27;
-  border-color: rgba(156, 194, 138, 0.35);
-  color: #e9f3e2;
+  background: linear-gradient(180deg, #f0b660, #d8913a);
+  border-color: rgba(255, 214, 150, 0.5);
+  color: var(--accent-ink);
+  font-weight: 700;
+  box-shadow: 0 6px 18px -8px rgba(233, 169, 78, 0.7);
 }
 .btn.primary:hover {
-  background: #36502f;
+  background: linear-gradient(180deg, #f6c272, #e09b45);
+  color: var(--accent-ink);
 }
 .btn.danger:hover {
   color: var(--danger);
@@ -200,15 +222,15 @@ h4,
   padding: 0 11px;
   border-radius: 9px;
   border: 1px solid var(--line);
-  background: rgba(0, 0, 0, 0.25);
+  background: rgba(5, 8, 13, 0.35);
   outline: none;
   transition: border-color 0.15s;
 }
 .input:focus {
-  border-color: rgba(156, 194, 138, 0.5);
+  border-color: color-mix(in srgb, var(--accent) 50%, transparent);
 }
 select.input option {
-  background: #1b1f1b;
+  background: var(--night-3);
 }
 
 textarea.input {
@@ -218,9 +240,12 @@ textarea.input {
 }
 
 .label {
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: 14px;
+  font-weight: 400;
+  font-variation-settings: 'SOFT' 100, 'WONK' 1;
+  letter-spacing: 0;
   color: var(--ink-3);
 }
 
@@ -250,9 +275,10 @@ kbd {
 /* ---------- rendered markdown ---------- */
 
 .prose {
-  font-size: 15px;
-  line-height: 1.7;
+  font-size: 17px;
+  line-height: 1.62;
   color: var(--ink);
+  max-width: 68ch;
 }
 .prose h1,
 .prose h2,
@@ -261,9 +287,10 @@ kbd {
   margin: 1.6em 0 0.5em;
 }
 .prose h2 {
-  font-size: 27px;
-  padding-bottom: 6px;
-  border-bottom: 1px solid var(--line);
+  font-size: 29px;
+  padding-bottom: 10px;
+  /* a hand-drawn flourish instead of a hairline */
+  background: var(--flourish) left bottom / 150px 9px no-repeat;
 }
 .prose h3 {
   font-size: 22px;
@@ -289,8 +316,8 @@ kbd {
   color: var(--ink-4);
 }
 .prose strong {
-  color: #fff8e8;
-  font-weight: 600;
+  color: var(--ink-strong, #fff6e2);
+  font-weight: 700;
 }
 .prose hr {
   border: 0;
@@ -353,13 +380,12 @@ kbd {
 }
 
 .wikilink {
-  color: var(--accent);
+  color: var(--link);
   text-decoration: none;
-  border-bottom: 1px solid rgba(156, 194, 138, 0.3);
-  transition: all 0.15s;
+  border-bottom: 1px solid color-mix(in srgb, var(--link) 35%, transparent);
+  transition: border-color 0.15s;
 }
 .wikilink:hover {
-  color: #c4e0b6;
   border-bottom-color: currentColor;
 }
 .wikilink.unresolved {
@@ -420,4 +446,70 @@ details.callout > summary {
 .callout-clue,
 .callout-quote {
   border-left-color: var(--gold);
+}
+
+/* Flourish for section headings (light ink on night, dark ink on parchment). */
+:root {
+  --flourish: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 150 9'%3E%3Cpath d='M1 5.5 C 20 2, 38 8, 58 4.5 S 92 2.5, 104 5 M110 4.8 l4 -2.8 l4 2.8 l-4 2.8 z M124 5 C 132 3.5, 140 6.5, 149 4.5' fill='none' stroke='%23e9a94e' stroke-opacity='.65' stroke-width='1.2' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+
+/* ---------- parchment folio (page bodies) ---------- */
+
+.folio {
+  --ink: #2e2519;
+  --ink-strong: #1d160d;
+  --ink-2: #594a35;
+  --ink-3: #7f6d53;
+  --ink-4: #a5937a;
+  --line: rgba(70, 48, 22, 0.16);
+  --line-strong: rgba(70, 48, 22, 0.28);
+  --link: #4f6b2c;
+  --gold: #9a6a22;
+  --glass-soft: rgba(70, 48, 22, 0.05);
+  --flourish: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 150 9'%3E%3Cpath d='M1 5.5 C 20 2, 38 8, 58 4.5 S 92 2.5, 104 5 M110 4.8 l4 -2.8 l4 2.8 l-4 2.8 z M124 5 C 132 3.5, 140 6.5, 149 4.5' fill='none' stroke='%238a5a1c' stroke-opacity='.7' stroke-width='1.2' stroke-linecap='round'/%3E%3C/svg%3E");
+  color: var(--ink);
+  background:
+    radial-gradient(120% 90% at 50% 40%, transparent 55%, rgba(110, 72, 30, 0.22) 100%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .25 0 0 0 0 .12 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23n)'/%3E%3C/svg%3E"),
+    linear-gradient(175deg, #eadfc4, #dfd0ae) !important;
+  border: 1px solid rgba(255, 240, 205, 0.4) !important;
+  border-radius: 4px !important;
+  box-shadow:
+    inset 0 0 0 6px rgba(255, 248, 228, 0.25),
+    inset 0 0 0 7px rgba(110, 72, 30, 0.22),
+    0 30px 70px -30px rgba(0, 0, 0, 0.9) !important;
+  backdrop-filter: none !important;
+}
+.folio ::selection {
+  background: rgba(154, 106, 34, 0.25);
+}
+.folio .prose blockquote {
+  border-left-color: var(--gold);
+}
+.folio .prose code,
+.folio .prose pre {
+  background: rgba(70, 48, 22, 0.08);
+}
+.folio .callout {
+  background: rgba(255, 250, 235, 0.35);
+}
+.folio .input,
+.folio textarea {
+  color: var(--ink);
+}
+/* An illuminated first letter. */
+.folio .prose > p:first-child::first-letter,
+.folio .prose > h2:first-child + p::first-letter,
+.folio .prose > h1:first-child + p::first-letter {
+  float: left;
+  font-family: var(--font-display);
+  font-variation-settings: 'SOFT' 100, 'WONK' 1, 'opsz' 144;
+  font-weight: 600;
+  font-size: 3.6em;
+  line-height: 0.82;
+  margin: 0.06em 0.1em 0 0;
+  color: #8a4f1a;
+}
+.folio .callout-title {
+  filter: brightness(0.55) saturate(1.4);
 }

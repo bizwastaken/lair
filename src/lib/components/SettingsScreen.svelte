@@ -191,6 +191,13 @@
     {:else if current === 'look'}
       <h2>Look</h2>
       <div class="field">
+        <span>Page style</span>
+        <div class="chips">
+          <button class="chip" class:on={app.settings.pageStyle !== 'night'} onclick={() => app.setSetting('pageStyle', 'parchment')}>Parchment pages</button>
+          <button class="chip" class:on={app.settings.pageStyle === 'night'} onclick={() => app.setSetting('pageStyle', 'night')}>Night pages</button>
+        </div>
+      </div>
+      <div class="field">
         <span>Backdrop</span>
         <div class="backdrop-preview" style:background-image={app.settings.backdrop ? `url("${app.settings.backdrop}")` : undefined}>
           {#if !app.settings.backdrop}<span class="muted">Built-in painted light for {app.settings.genre ?? 'Fantasy'}</span>{/if}
@@ -317,7 +324,7 @@
     border: 1px solid var(--line);
   }
   .ic.on {
-    border-color: rgba(156, 194, 138, 0.6);
+    border-color: color-mix(in srgb, var(--accent) 60%, transparent);
     background: var(--accent-soft);
   }
   input[type='color'] {

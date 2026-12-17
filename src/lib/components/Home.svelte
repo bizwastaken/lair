@@ -268,7 +268,7 @@
   .cols {
     position: absolute;
     inset: 0;
-    background: repeating-linear-gradient(90deg, rgba(156, 194, 138, 0.05) 0 var(--colw), transparent var(--colw) calc(var(--colw) + var(--gap)));
+    background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--accent) 5%, transparent) 0 var(--colw), transparent var(--colw) calc(var(--colw) + var(--gap)));
     border-radius: 10px;
     pointer-events: none;
   }
@@ -298,11 +298,14 @@
     padding-bottom: 9px;
     margin-bottom: 10px;
     border-bottom: 1px solid var(--line);
-    font-size: 11.5px;
-    font-weight: 600;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--ink-2);
+    font-family: var(--font-display);
+    font-variation-settings: 'SOFT' 100, 'WONK' 1;
+    font-size: 17px;
+    font-weight: 560;
+    color: var(--ink);
+  }
+  .head :global(svg) {
+    color: var(--lantern);
   }
   .small {
     margin-left: auto;
@@ -323,8 +326,8 @@
     position: absolute;
     inset: 0;
     border-radius: var(--radius);
-    border: 1.5px dashed rgba(156, 194, 138, 0.55);
-    background: rgba(156, 194, 138, 0.05);
+    border: 1.5px dashed color-mix(in srgb, var(--accent) 55%, transparent);
+    background: color-mix(in srgb, var(--accent) 5%, transparent);
     cursor: grab;
     display: flex;
     align-items: flex-start;

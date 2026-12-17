@@ -203,10 +203,9 @@
     font-weight: 600;
   }
   .sub {
-    font-size: 11.5px;
+    font-size: 13px;
     color: var(--ink-3);
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
+    font-style: italic;
   }
   .summary {
     margin-top: 6px;

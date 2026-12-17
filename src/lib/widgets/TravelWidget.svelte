@@ -63,7 +63,7 @@
   .seg.on {
     color: var(--ink);
     background: var(--accent-soft);
-    border-color: rgba(156, 194, 138, 0.5);
+    border-color: color-mix(in srgb, var(--accent) 50%, transparent);
   }
   .line {
     display: flex;

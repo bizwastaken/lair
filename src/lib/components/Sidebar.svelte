@@ -118,11 +118,13 @@
     place-items: center;
     width: 30px;
     height: 30px;
-    border-radius: 9px;
-    font-size: 18px;
-    background: linear-gradient(145deg, #4a6a3c, #24331f);
-    border: 1px solid rgba(156, 194, 138, 0.35);
-    color: #f1ead8;
+    /* a wax seal */
+    border-radius: 50% 46% 52% 48%;
+    font-size: 17px;
+    font-weight: 700;
+    background: radial-gradient(circle at 35% 30%, #c4703a, #8a3d1c 70%);
+    box-shadow: inset 0 0 0 3px rgba(60, 20, 5, 0.35), inset 0 0 0 4px rgba(255, 190, 140, 0.18), 0 3px 8px -2px rgba(0, 0, 0, 0.6);
+    color: #fbe6c8;
     flex: none;
   }
   .world-name {
@@ -240,8 +242,9 @@
     color: var(--ink);
   }
   .item.active {
-    background: var(--accent-soft);
-    color: #eef6e8;
+    background: linear-gradient(90deg, rgba(233, 169, 78, 0.2), rgba(233, 169, 78, 0.04));
+    color: #fff1d8;
+    box-shadow: inset 2px 0 0 var(--lantern);
   }
   .t {
     overflow: hidden;

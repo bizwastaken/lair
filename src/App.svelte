@@ -177,7 +177,7 @@
     align-items: center;
     gap: 4px;
     padding: 14px 0;
-    background: rgba(8, 10, 8, 0.45);
+    background: rgba(7, 10, 15, 0.6);
     border-right: 1px solid var(--line);
     backdrop-filter: var(--blur);
   }
@@ -195,8 +195,9 @@
     background: rgba(255, 255, 255, 0.06);
   }
   .rail-btn.on {
-    color: #eef6e8;
-    background: var(--accent-soft);
+    color: var(--lantern);
+    background: radial-gradient(circle, rgba(233, 169, 78, 0.22), rgba(233, 169, 78, 0.04) 70%);
+    box-shadow: 0 0 18px -4px rgba(233, 169, 78, 0.45);
   }
   .spacer {
     flex: 1;
@@ -204,7 +205,7 @@
   .side-wrap {
     display: flex;
     min-height: 0;
-    background: rgba(12, 15, 12, 0.42);
+    background: rgba(11, 15, 22, 0.55);
     border-right: 1px solid var(--line);
     backdrop-filter: var(--blur);
   }

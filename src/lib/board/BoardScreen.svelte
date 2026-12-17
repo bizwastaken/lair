@@ -744,9 +744,8 @@
     display: flex;
     align-items: center;
     gap: 5px;
-    font-size: 10.5px;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
+    font-size: 13px;
+    font-style: italic;
     color: color-mix(in srgb, var(--c, #868174) 80%, white);
   }
   .card-title {

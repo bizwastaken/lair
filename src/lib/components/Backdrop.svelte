@@ -2,7 +2,8 @@
   // Built-in painted-light backdrops, one palette per setting. Each palette is
   // [base, glow 1, glow 2, glow 3]. A world's own image replaces them.
   export const PALETTES: Record<string, [string, string, string, string]> = {
-    Fantasy: ['#121a12', '#3f5a33', '#8a8f63', '#26382a'],
+    // Lantern-lit map table: night ink, a warm lantern glow, cool moonlight, moss.
+    Fantasy: ['#0d121a', '#a8692a', '#36506e', '#2a4436'],
     'Sci-Fi': ['#0b1020', '#1d3b6b', '#5aa0c8', '#1a2140'],
     Modern: ['#141414', '#3a3a40', '#7d7466', '#22252b'],
     Horror: ['#100b0b', '#4a1c1c', '#5d4a3a', '#1b1414'],
@@ -25,6 +26,34 @@
 </script>
 
 <script lang="ts">
+  // Contour lines like a surveyor's map, generated once (seeded, so they never jump).
+  function contours(seed: number) {
+    let x = seed;
+    const rnd = () => ((x = (x * 16807) % 2147483647) / 2147483647);
+    const out: string[] = [];
+    const hills = [
+      [260, 220, 9],
+      [1180, 640, 11],
+      [820, 120, 6],
+      [140, 860, 7],
+    ];
+    for (const [cx, cy, rings] of hills) {
+      const wob = Array.from({ length: 7 }, () => rnd() * Math.PI * 2);
+      for (let r = 1; r <= rings; r++) {
+        const R = r * 38 + rnd() * 6;
+        const pts: string[] = [];
+        for (let i = 0; i <= 72; i++) {
+          const a = (i / 72) * Math.PI * 2;
+          const k = 1 + 0.16 * Math.sin(a * 2 + wob[0]) + 0.09 * Math.sin(a * 3 + wob[1] + r * 0.15) + 0.05 * Math.sin(a * 5 + wob[2]);
+          pts.push(`${(cx + Math.cos(a) * R * k * 1.25).toFixed(1)},${(cy + Math.sin(a) * R * k).toFixed(1)}`);
+        }
+        out.push(`M${pts.join('L')}Z`);
+      }
+    }
+    return out;
+  }
+  const CONTOURS = contours(7);
+
   let { genre = 'Fantasy', image = '', dim = 0.35 }: { genre?: string; image?: string; dim?: number } = $props();
   const p = $derived(PALETTES[genre] ?? PALETTES.Fantasy);
 </script>
@@ -38,8 +67,10 @@
     <div class="glow g3"></div>
     <div class="glow g4"></div>
   {/if}
+  <svg class="contours" viewBox="0 0 1440 960" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    {#each CONTOURS as d, i}<path {d} class:index={i % 5 === 4} />{/each}
+  </svg>
   <div class="grain"></div>
-  <div class="dots"></div>
   <div class="veil"></div>
 </div>
 
@@ -123,18 +154,26 @@
     opacity: 0.07;
     background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
   }
-  .dots {
+  .contours {
     position: absolute;
     inset: 0;
-    opacity: 0.35;
-    background-image: radial-gradient(rgba(255, 255, 255, 0.09) 1px, transparent 1.2px);
-    background-size: 22px 22px;
+    width: 100%;
+    height: 100%;
+  }
+  .contours path {
+    fill: none;
+    stroke: rgba(239, 230, 210, 0.045);
+    stroke-width: 1;
+  }
+  .contours path.index {
+    stroke: rgba(233, 169, 78, 0.07);
+    stroke-width: 1.4;
   }
   .veil {
     position: absolute;
     inset: 0;
     background:
-      radial-gradient(ellipse at center, transparent 30%, rgba(0, 0, 0, 0.55) 100%),
+      radial-gradient(ellipse at 20% 0%, transparent 35%, rgba(0, 0, 0, 0.5) 100%),
       rgba(0, 0, 0, var(--dim));
   }
 </style>

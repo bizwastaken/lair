@@ -233,7 +233,7 @@
     </div>
 
     <div class="columns">
-      <div class="main">
+      <div class="main" class:folio={app.settings.pageStyle !== 'night'}>
         {#if editing}
           {#if /^#{1,3}\s/m.test(page.body)}
             <div class="mode seg">
@@ -414,9 +414,11 @@
   h1,
   .title-input {
     margin: 0;
-    font-size: 52px;
-    font-weight: 600;
-    color: #f8f2e3;
+    font-size: 58px;
+    font-weight: 520;
+    font-variation-settings: 'SOFT' 100, 'WONK' 1, 'opsz' 144;
+    letter-spacing: -0.015em;
+    color: #fbf3e0;
     text-shadow: 0 3px 30px rgba(0, 0, 0, 0.55);
   }
   .title-input {
@@ -468,12 +470,12 @@
   }
   .main {
     min-width: 0;
-    padding: 26px 32px;
+    padding: 40px 52px 48px;
     border-radius: var(--radius);
-    background: rgba(12, 15, 12, 0.5);
+    background: var(--glass);
     backdrop-filter: var(--blur);
     border: 1px solid var(--line);
-    min-height: 300px;
+    min-height: 360px;
   }
   .empty-body {
     color: var(--ink-3);
