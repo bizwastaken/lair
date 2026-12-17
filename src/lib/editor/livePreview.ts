@@ -1,0 +1,281 @@
+// Obsidian-style live preview for CodeMirror 6: the page is always editable Markdown,
+// but headings, emphasis, links, lists, callouts, prompts and images look finished
+// except on the line you are typing on, where the raw Markdown shows.
+
+import { EditorState, StateEffect, StateField, type Range } from '@codemirror/state';
+import { Decoration, EditorView, WidgetType, type DecorationSet } from '@codemirror/view';
+import { ensureSyntaxTree } from '@codemirror/language';
+
+export interface LiveOptions {
+  /** Is there a page with this title? */
+  exists: (title: string) => boolean;
+  /** Loadable URL for an image path. */
+  asset: (src: string) => string;
+  /** Rendered HTML for an embed or table (shown when the caret is elsewhere). */
+  renderBlock: (markdown: string) => string;
+}
+
+const IMAGE = /\.(png|jpe?g|gif|webp|svg|avif)$/i;
+
+class BulletWidget extends WidgetType {
+  toDOM() {
+    const s = document.createElement('span');
+    s.className = 'cm-bullet';
+    s.textContent = '•';
+    return s;
+  }
+  eq() {
+    return true;
+  }
+}
+
+class CheckWidget extends WidgetType {
+  constructor(
+    readonly checked: boolean,
+    readonly pos: number,
+  ) {
+    super();
+  }
+  eq(o: CheckWidget) {
+    return o.checked === this.checked && o.pos === this.pos;
+  }
+  toDOM(view: EditorView) {
+    const box = document.createElement('input');
+    box.type = 'checkbox';
+    box.className = 'cm-check';
+    box.checked = this.checked;
+    box.onmousedown = (e) => e.preventDefault();
+    box.onclick = () => view.dispatch({ changes: { from: this.pos + 1, to: this.pos + 2, insert: this.checked ? ' ' : 'x' } });
+    return box;
+  }
+  ignoreEvent() {
+    return false;
+  }
+}
+
+class ImageWidget extends WidgetType {
+  constructor(
+    readonly src: string,
+    readonly width: string,
+  ) {
+    super();
+  }
+  eq(o: ImageWidget) {
+    return o.src === this.src && o.width === this.width;
+  }
+  toDOM() {
+    const img = document.createElement('img');
+    img.className = 'cm-img';
+    img.src = this.src;
+    if (this.width) img.width = Number(this.width);
+    return img;
+  }
+}
+
+class HtmlWidget extends WidgetType {
+  constructor(readonly html: string) {
+    super();
+  }
+  eq(o: HtmlWidget) {
+    return o.html === this.html;
+  }
+  toDOM() {
+    const d = document.createElement('div');
+    d.className = 'cm-block prose';
+    d.innerHTML = this.html;
+    return d;
+  }
+  ignoreEvent() {
+    return false;
+  }
+}
+
+class RuleWidget extends WidgetType {
+  toDOM() {
+    const d = document.createElement('span');
+    d.className = 'cm-rule';
+    return d;
+  }
+  eq() {
+    return true;
+  }
+}
+
+const hide = Decoration.replace({});
+const REPLACES = new WeakSet<Decoration>();
+const rep = (d: Decoration) => (REPLACES.add(d), d);
+REPLACES.add(hide);
+const hideAt = (from: number, to: number) => hide.range(from, to);
+const line = (cls: string) => Decoration.line({ class: cls });
+const mark = (cls: string, attrs?: Record<string, string>) => Decoration.mark({ class: cls, attributes: attrs });
+
+function build(state: EditorState, opts: LiveOptions): DecorationSet {
+  const focused = state.field(focusField, false) ?? false;
+  const doc = state.doc;
+  const decos: Range<Decoration>[] = [];
+  const sel = state.selection.main;
+  // Lines the caret (or selection) touches show raw Markdown.
+  const activeFrom = focused ? doc.lineAt(sel.from).number : -1;
+  const activeTo = focused ? doc.lineAt(sel.to).number : -1;
+  const isActive = (pos: number) => {
+    const n = doc.lineAt(pos).number;
+    return n >= activeFrom && n <= activeTo;
+  };
+  const rangeActive = (from: number, to: number) => focused && sel.from <= to && sel.to >= from;
+
+  const tree = ensureSyntaxTree(state, doc.length, 200);
+  const blockRanges: [number, number][] = [];
+  tree?.iterate({
+    enter: (n) => {
+      const name = n.name;
+      const h = /^ATXHeading(\d)$/.exec(name);
+      if (h) {
+        decos.push(line(`cm-h cm-h${h[1]}`).range(doc.lineAt(n.from).from));
+        return;
+      }
+      if (name === 'HeaderMark' && !isActive(n.from)) {
+        const after = doc.sliceString(n.to, n.to + 1) === ' ' ? n.to + 1 : n.to;
+        if (doc.lineAt(n.from).from === n.from) decos.push(hideAt(n.from, after));
+        return;
+      }
+      if (name === 'Emphasis') decos.push(mark('cm-em').range(n.from, n.to));
+      if (name === 'StrongEmphasis') decos.push(mark('cm-strong').range(n.from, n.to));
+      if (name === 'Strikethrough') decos.push(mark('cm-strike').range(n.from, n.to));
+      if ((name === 'EmphasisMark' || name === 'StrikethroughMark') && !rangeActive(n.node.parent!.from, n.node.parent!.to)) {
+        decos.push(hideAt(n.from, n.to));
+        return;
+      }
+      if (name === 'InlineCode') decos.push(mark('cm-code').range(n.from, n.to));
+      if (name === 'CodeMark' && n.node.parent?.name === 'InlineCode' && !rangeActive(n.node.parent.from, n.node.parent.to)) decos.push(hideAt(n.from, n.to));
+      if (name === 'FencedCode') {
+        for (let p = n.from; p <= n.to; ) {
+          const l = doc.lineAt(p);
+          decos.push(line('cm-fence').range(l.from));
+          p = l.to + 1;
+        }
+        return false;
+      }
+      if (name === 'ListMark' && !isActive(n.from)) {
+        const text = doc.sliceString(n.from, n.to);
+        const next = doc.sliceString(n.to, n.to + 4);
+        if (/^[-*+]$/.test(text) && !/^ \[[ xX]\]/.test(next)) decos.push(rep(Decoration.replace({ widget: new BulletWidget() })).range(n.from, n.to));
+        else if (/^[-*+]$/.test(text)) decos.push(hideAt(n.from, n.to + 1));
+      }
+      if (name === 'TaskMarker') {
+        const checked = /x/i.test(doc.sliceString(n.from, n.to));
+        if (!isActive(n.from)) decos.push(rep(Decoration.replace({ widget: new CheckWidget(checked, n.from) })).range(n.from, n.to));
+        if (checked) decos.push(line('cm-done').range(doc.lineAt(n.from).from));
+      }
+      if (name === 'HorizontalRule' && !isActive(n.from)) decos.push(rep(Decoration.replace({ widget: new RuleWidget() })).range(n.from, n.to));
+      if (name === 'Table') {
+        if (!rangeActive(n.from, n.to)) blockRanges.push([n.from, n.to]);
+        return false;
+      }
+      if (name === 'URL' && n.node.parent?.name === 'Link') decos.push(mark('cm-url').range(n.from, n.to));
+    },
+  });
+
+  // Line-based syntax the Markdown parser doesn't know: callouts, prompts, wikilinks, embeds.
+  let callout: string | null = null;
+  for (let i = 1; i <= doc.lines; i++) {
+    const l = doc.line(i);
+    const t = l.text;
+    const active = i >= activeFrom && i <= activeTo;
+    const head = /^(> ?)\[!(\w+)\]([+-]?) ?(.*)$/.exec(t);
+    if (head) {
+      callout = head[2].toLowerCase();
+      decos.push(line(`cm-callout cm-callout-head cm-callout-${callout}`).range(l.from));
+      if (!active) decos.push(hideAt(l.from, l.from + head[1].length + head[2].length + 3 + head[3].length + (t.charAt(head[1].length + head[2].length + 3 + head[3].length) === ' ' ? 1 : 0)));
+      if (!head[4] && !active) decos.push(Decoration.widget({ widget: new (class extends WidgetType {
+        toDOM() {
+          const s = document.createElement('span');
+          s.className = 'cm-callout-name';
+          s.textContent = head![2].charAt(0).toUpperCase() + head![2].slice(1);
+          return s;
+        }
+      })(), side: 1 }).range(l.to));
+    } else if (/^> ?/.test(t)) {
+      decos.push(line(callout ? `cm-callout cm-callout-${callout}` : 'cm-quote').range(l.from));
+      const m = /^> ?/.exec(t)!;
+      if (!active) decos.push(hideAt(l.from, l.from + m[0].length));
+    } else callout = null;
+
+    const prompt = /^%%\?\s?(.*?)\s?%%\s*$/.exec(t);
+    if (prompt) {
+      decos.push(line('cm-prompt').range(l.from));
+      if (!active) {
+        const open = t.indexOf(prompt[1]);
+        decos.push(hideAt(l.from, l.from + open));
+        decos.push(hideAt(l.from + open + prompt[1].length, l.to));
+      }
+      continue;
+    }
+    for (const m of t.matchAll(/%%[^%]*%%/g)) decos.push(mark('cm-comment').range(l.from + m.index!, l.from + m.index! + m[0].length));
+
+    for (const m of t.matchAll(/(!?)\[\[([^\]|#]+)(#[^\]|]*)?(?:\|([^\]]*))?\]\]/g)) {
+      const from = l.from + m.index!;
+      const to = from + m[0].length;
+      const title = m[2].trim();
+      const isEmbed = m[1] === '!';
+      const here = rangeActive(from, to);
+      if (isEmbed && !active && t.trim() === m[0]) {
+        if (IMAGE.test(title)) decos.push(rep(Decoration.replace({ widget: new ImageWidget(opts.asset(title), /^\d+$/.test(m[4] ?? '') ? m[4]! : '') })).range(from, to));
+        else blockRanges.push([from, to]);
+        continue;
+      }
+      const cls = `cm-wikilink${opts.exists(title) ? '' : ' cm-unresolved'}`;
+      if (here) {
+        decos.push(mark(cls, { 'data-title': title }).range(from, to));
+      } else {
+        const labelFrom = m[4] !== undefined ? to - 2 - m[4].length : from + m[1].length + 2;
+        const labelTo = m[4] !== undefined ? to - 2 : from + m[1].length + 2 + m[2].length + (m[3]?.length ?? 0);
+        decos.push(hideAt(from, labelFrom));
+        decos.push(mark(cls, { 'data-title': title }).range(labelFrom, labelTo));
+        decos.push(hideAt(labelTo, to));
+      }
+    }
+  }
+
+  for (const [from, to] of blockRanges) {
+    const a = doc.lineAt(from).from;
+    const b = doc.lineAt(to).to;
+    decos.push(rep(Decoration.replace({ widget: new HtmlWidget(opts.renderBlock(doc.sliceString(a, b))), block: true })).range(a, b));
+  }
+
+  decos.sort((x, y) => x.from - y.from || x.to - y.to);
+  const out: Range<Decoration>[] = [];
+  let last = -1;
+  for (const d of decos) {
+    if (REPLACES.has(d.value)) {
+      if (d.from < last || d.from === d.to && d.from < last) continue;
+      last = d.to;
+    }
+    out.push(d);
+  }
+  return Decoration.set(out, true);
+}
+
+export const setFocus = StateEffect.define<boolean>();
+const focusField = StateField.define<boolean>({
+  create: () => false,
+  update(v, tr) {
+    for (const e of tr.effects) if (e.is(setFocus)) v = e.value;
+    return v;
+  },
+});
+
+export function livePreview(opts: LiveOptions) {
+  const field = StateField.define<DecorationSet>({
+    create: (s) => build(s, opts),
+    update(value, tr) {
+      if (tr.docChanged || tr.selection || tr.effects.length || tr.reconfigured) return build(tr.state, opts);
+      return value;
+    },
+    provide: (f) => EditorView.decorations.from(f),
+  });
+  return [
+    focusField,
+    field,
+    EditorView.focusChangeEffect.of((_s, focusing) => setFocus.of(focusing)),
+  ];
+}

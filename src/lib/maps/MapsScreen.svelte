@@ -127,7 +127,7 @@
     padding: 10px 14px 12px;
     display: flex;
     flex-direction: column;
-    background: rgba(15, 20, 28, 0.92);
+    background: color-mix(in srgb, var(--bg-app) 92%, transparent);
     border-top: 1px solid var(--line);
   }
   .meta strong {

@@ -144,7 +144,7 @@
     text-shadow: 0 2px 30px rgba(0, 0, 0, 0.5);
   }
   .name-input::placeholder {
-    color: rgba(236, 230, 214, 0.35);
+    color: color-mix(in srgb, var(--ink) 35%, transparent);
   }
   .nav {
     display: flex;

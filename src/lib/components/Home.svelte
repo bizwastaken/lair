@@ -3,7 +3,7 @@
   // be dragged, resized, added and removed in Arrange mode. Saved per world.
   import { app } from '../store.svelte';
   import { pickImage } from '../image';
-  import { CATALOG, COLS, GAP, ROW, compact, defaultLayout, wid, type Widget, type WidgetKind } from '../dashboard';
+  import { CATALOG, COLS, GAP, LAYOUT_KEY, ROW, compact, defaultLayout, wid, type Widget, type WidgetKind } from '../dashboard';
   import Icon from './Icon.svelte';
   import PartyWidget from '../widgets/PartyWidget.svelte';
   import TimerWidget from '../widgets/TimerWidget.svelte';
@@ -11,7 +11,7 @@
   import RollWidget from '../widgets/RollWidget.svelte';
   import CalendarWidget from '../widgets/CalendarWidget.svelte';
 
-  let layout = $state<Widget[]>(compact((app.settings.dashboard as Widget[] | undefined) ?? defaultLayout()));
+  let layout = $state<Widget[]>(compact((app.settings[LAYOUT_KEY] as Widget[] | undefined) ?? defaultLayout()));
   let arranging = $state(false);
   let adding = $state(false);
   let width = $state(1000);
@@ -27,7 +27,7 @@
   const height = $derived(Math.max(...layout.map((w) => w.y + w.h), 1) * (ROW + GAP) + (arranging ? ROW * 3 : 0));
 
   function save() {
-    app.setSetting('dashboard', $state.snapshot(layout));
+    app.setSetting(LAYOUT_KEY, $state.snapshot(layout));
   }
 
   function down(e: PointerEvent, w: Widget, mode: 'move' | 'resize') {
@@ -136,21 +136,23 @@
         {#if w.kind === 'banner'}
           <div class="banner" style:background-image={app.settings.banner ? `url("${app.settings.banner}")` : undefined}>
             <div class="banner-fade"></div>
+            {#if !app.settings.banner}<button class="banner-empty" onclick={setBanner}><Icon name="image" size={15} /> Add a banner image</button>{/if}
             <div class="banner-content">
               <h1>{app.settings.name}</h1>
               <div class="banner-actions">
-                <button class="btn" onclick={() => app.openGallery()}><Icon name="plus" size={14} /> Create</button>
-                <button class="btn" onclick={() => app.go({ name: 'graph' })}><Icon name="network" size={14} /> Graph</button>
-                <button class="btn" onclick={() => app.go({ name: 'table' })}><Icon name="swords" size={14} /> Table</button>
-                <button class="btn icon" title="Change banner" onclick={setBanner}><Icon name="image" size={14} /></button>
+                <button onclick={() => app.openGallery()}><Icon name="plus" size={14} /> Create</button>
+                <button onclick={() => app.go({ name: 'table' })}><Icon name="swords" size={14} /> Table</button>
+                <button onclick={() => app.go({ name: 'graph', tab: 'family' })}><Icon name="users" size={14} /> Webs</button>
+                <button onclick={() => app.go({ name: 'maps' })}><Icon name="map" size={14} /> Maps</button>
+                {#if app.settings.banner}<button title="Change banner" onclick={setBanner}><Icon name="image" size={14} /></button>{/if}
               </div>
             </div>
           </div>
         {:else}
-          <div class="panel glass">
+          <div class="panel" class:bare={w.kind === 'party' || w.kind === 'calendar'}>
             <header class="head">
-              <Icon name={spec.icon} size={14} />
-              <span>{spec.name}</span>
+              {#if w.kind !== 'party' && w.kind !== 'calendar'}<Icon name={spec.icon} size={13} />{/if}
+              <span>{w.kind === 'calendar' ? app.calendar.name && app.calendar.name !== 'Standard' ? app.calendar.name : 'Calendar' : spec.name}</span>
               {#if w.kind === 'path'}<span class="muted small">{pathDone} of {path.length}</span>{/if}
             </header>
             <div class="content">
@@ -230,7 +232,7 @@
     z-index: 10;
   }
   .toolbar .btn {
-    background: rgba(10, 12, 10, 0.45);
+    background: color-mix(in srgb, var(--bg-app) 45%, transparent);
   }
   .add-wrap {
     position: relative;
@@ -284,24 +286,54 @@
     height: 100%;
     display: flex;
     flex-direction: column;
-    padding: 12px 14px;
     overflow: hidden;
+    background: var(--bg-raised);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
   }
   .head {
     display: flex;
     align-items: center;
     gap: 8px;
-    padding-bottom: 9px;
-    margin-bottom: 10px;
+    height: 38px;
+    padding: 0 12px;
     border-bottom: 1px solid var(--line);
-    font-family: var(--font-display);
-    font-variation-settings: 'SOFT' 100, 'WONK' 1;
-    font-size: 17px;
-    font-weight: 560;
-    color: var(--ink);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink-2);
+    flex: none;
   }
   .head :global(svg) {
-    color: var(--lantern);
+    color: var(--accent);
+  }
+  .content {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    padding: 12px;
+  }
+  /* Party and calendar sit straight on the page under a serif title, like the vault dashboard. */
+  .panel.bare {
+    background: none;
+    border: 0;
+    border-radius: 0;
+  }
+  .bare .head {
+    height: auto;
+    padding: 0 0 6px;
+    margin: 0 auto 12px 0;
+    border-bottom: 2px solid var(--accent);
+    font-family: var(--font-display);
+    font-size: 24px;
+    font-weight: 600;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--accent);
+  }
+  .bare .content {
+    padding: 0;
   }
   .small {
     margin-left: auto;
@@ -309,11 +341,6 @@
     letter-spacing: 0;
     text-transform: none;
     font-weight: 400;
-  }
-  .content {
-    flex: 1;
-    min-height: 0;
-    overflow: auto;
   }
   .w-party .content {
     overflow: hidden;
@@ -340,7 +367,7 @@
     align-items: center;
     padding: 3px 9px;
     border-radius: 7px;
-    background: rgba(10, 12, 10, 0.8);
+    background: color-mix(in srgb, var(--bg-app) 80%, transparent);
     font-size: 12px;
   }
   .remove {
@@ -349,7 +376,7 @@
     width: 24px;
     height: 24px;
     border-radius: 7px;
-    background: rgba(10, 12, 10, 0.8);
+    background: color-mix(in srgb, var(--bg-app) 80%, transparent);
     color: var(--ink-2);
   }
   .remove:hover {
@@ -370,41 +397,70 @@
   .banner {
     position: relative;
     height: 100%;
-    border-radius: var(--radius);
     overflow: hidden;
-    background: #141b25 center 30% / cover;
-    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--bg-raised) center 30% / cover;
   }
   .banner-fade {
     position: absolute;
     inset: 0;
-    background: linear-gradient(to top, rgba(10, 12, 10, 0.85), transparent 65%);
+    background: linear-gradient(to top, color-mix(in srgb, var(--bg-app) 88%, transparent), transparent 55%);
+  }
+  .banner-empty {
+    position: absolute;
+    top: 14px;
+    right: 14px;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 6px 10px;
+    border-radius: var(--radius-sm);
+    color: var(--ink-3);
+    font-size: 13px;
+  }
+  .banner-empty:hover {
+    color: var(--ink);
+    background: var(--glass-soft);
   }
   .banner-content {
     position: absolute;
-    left: 22px;
-    right: 18px;
-    bottom: 14px;
+    left: 28px;
+    right: 28px;
+    bottom: 16px;
     display: flex;
     align-items: flex-end;
     justify-content: space-between;
     gap: 16px;
-    padding-bottom: 10px;
-    border-bottom: 2px solid rgba(214, 181, 109, 0.7);
+    padding-bottom: 8px;
+    border-bottom: 2px solid var(--accent);
   }
   h1 {
     margin: 0;
-    font-size: 44px;
+    font-size: 34px;
     font-weight: 600;
-    color: #f6efdd;
-    text-shadow: 0 3px 24px rgba(0, 0, 0, 0.6);
+    line-height: 1.1;
+    color: var(--accent);
+    text-shadow: 0 2px 16px rgba(0, 0, 0, 0.7);
   }
   .banner-actions {
     display: flex;
-    gap: 6px;
+    gap: 2px;
   }
-  .banner-actions .btn {
-    background: rgba(10, 12, 10, 0.55);
+  .banner-actions button {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 6px 12px;
+    border-radius: var(--radius-sm);
+    font-size: 13.5px;
+    color: var(--ink);
+    text-shadow: 0 1px 8px rgba(0, 0, 0, 0.8);
+  }
+  .banner-actions button :global(svg) {
+    color: var(--accent);
+  }
+  .banner-actions button:hover {
+    background: color-mix(in srgb, var(--bg-app) 60%, transparent);
   }
   .bar {
     height: 3px;

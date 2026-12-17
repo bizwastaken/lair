@@ -130,7 +130,6 @@
   }
   h1 {
     font-family: var(--font-display);
-    font-variation-settings: 'SOFT' 100, 'WONK' 1, 'opsz' 144;
     font-size: 64px;
     line-height: 1;
     margin: 4px 0 14px;

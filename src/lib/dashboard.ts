@@ -12,6 +12,9 @@ export interface Widget {
   h: number;
 }
 
+// Saved under this setting; v2 started with the dashboard redesign (Dec 2026).
+export const LAYOUT_KEY = 'dashboard2';
+
 export const COLS = 12;
 export const ROW = 56; // px per grid row
 export const GAP = 14;
@@ -36,16 +39,18 @@ export function defaultLayout(): Widget[] {
   const w = (kind: WidgetKind, x: number, y: number, ww?: number, hh?: number): Widget => ({
     id: wid(kind), kind, x, y, w: ww ?? CATALOG[kind].w, h: hh ?? CATALOG[kind].h,
   });
+  // Laid out like the owner's Obsidian Campaign Dashboard: banner, party,
+  // then the calendar beside weather, long rest, travel and a timer.
   return [
-    w('banner', 0, 0),
-    w('party', 0, 4),
-    w('recent', 0, 11, 8, 6),
-    w('calendar', 8, 11, 4, 9),
-    w('path', 0, 17, 8, 4),
-    w('weather', 0, 18),
-    w('rest', 4, 18),
-    w('timer', 8, 18, 4, 3),
-    w('travel', 0, 21),
+    w('banner', 0, 0, 12, 5),
+    w('party', 0, 5, 12, 8),
+    w('calendar', 0, 13, 6, 8),
+    w('weather', 6, 13, 3, 3),
+    w('rest', 9, 13, 3, 3),
+    w('travel', 6, 16, 3, 5),
+    w('timer', 9, 16, 3, 5),
+    w('recent', 0, 21, 8, 5),
+    w('pinned', 8, 21, 4, 5),
   ];
 }
 

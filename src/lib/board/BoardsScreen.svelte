@@ -89,7 +89,7 @@
     border-radius: 6px;
     border: 1px solid var(--line);
     overflow: hidden;
-    background: #0b0c0b;
+    background: var(--bg-app);
     min-height: 180px;
     display: flex;
     flex-direction: column;
@@ -124,7 +124,7 @@
     padding: 10px 14px 12px;
     display: flex;
     flex-direction: column;
-    background: rgba(20, 22, 20, 0.9);
+    background: color-mix(in srgb, var(--bg-app) 90%, transparent);
     border-top: 1px solid var(--line);
   }
   .meta strong {

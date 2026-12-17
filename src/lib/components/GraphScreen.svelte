@@ -13,6 +13,13 @@
   let renderer: Sigma | undefined;
   let empty = $state(false);
 
+  // sigma draws on a canvas, so it needs real colours rather than CSS variables.
+  function ink(alpha: number) {
+    const hex = getComputedStyle(document.documentElement).getPropertyValue('--ink').trim() || '#d8d3c7';
+    const n = parseInt(hex.slice(1), 16);
+    return alpha >= 1 ? hex : `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${alpha})`;
+  }
+
   async function build() {
     renderer?.kill();
     const data = await api.graph();
@@ -24,15 +31,15 @@
       const a = (i / Math.max(1, nodes.length)) * Math.PI * 2;
       g.addNode(n.id, { label: n.title, x: Math.cos(a) * 10, y: Math.sin(a) * 10, size: 5, color: t?.color ?? '#999' });
     });
-    for (const [a, b] of data.edges) if (g.hasNode(a) && g.hasNode(b) && a !== b && !g.hasEdge(a, b)) g.addEdge(a, b, { color: 'rgba(236,230,214,0.18)', size: 1.2 });
+    for (const [a, b] of data.edges) if (g.hasNode(a) && g.hasNode(b) && a !== b && !g.hasEdge(a, b)) g.addEdge(a, b, { color: ink(0.18), size: 1.2 });
     g.forEachNode((n) => g.setNodeAttribute(n, 'size', 4 + Math.min(10, g.degree(n) * 1.4)));
     if (g.order > 1) forceAtlas2.assign(g, { iterations: 300, settings: { ...forceAtlas2.inferSettings(g), gravity: 1.2, scalingRatio: 8 } });
     renderer = new Sigma(g, host, {
-      labelColor: { color: '#d9d3c2' },
-      labelFont: 'Alegreya Sans, sans-serif',
+      labelColor: { color: ink(1) },
+      labelFont: 'system-ui, Segoe UI, sans-serif',
       labelSize: 12,
       labelRenderedSizeThreshold: 0,
-      defaultEdgeColor: 'rgba(236,230,214,0.14)',
+      defaultEdgeColor: ink(0.14),
     });
     renderer.on('clickNode', ({ node }) => app.go({ name: 'page', id: node }));
     renderer.on('enterNode', () => (host.style.cursor = 'pointer'));

@@ -8,6 +8,7 @@
   import { KIND_INFO } from '../props/fields';
   import CalendarEditor from '../calendar-ui/CalendarEditor.svelte';
   import { fmtLong } from '../calendar';
+  import { DEFAULT_PALETTE, PALETTES } from '../palettes';
 
   let { tab = 'world' }: { tab?: string } = $props();
   let current = $state('world');
@@ -191,10 +192,30 @@
     {:else if current === 'look'}
       <h2>Look</h2>
       <div class="field">
-        <span>Page style</span>
+        <span>Palette</span>
+        <p class="muted small">The same palettes as Campaign look in your Obsidian vault. Importing the vault picks the one you use there.</p>
+        <div class="palettes">
+          {#each Object.entries(PALETTES) as [pid, p] (pid)}
+            <button class="pal" class:on={(app.settings.palette ?? DEFAULT_PALETTE) === pid} onclick={() => app.setSetting('palette', pid)} style:background={p.note} style:color={p.text}>
+              <span class="pal-sw">{#each [p.accent, ...p.h.slice(0, 4)] as c}<i style:background={c}></i>{/each}</span>
+              <span class="pal-name" style:color={p.h[0]}>{p.name}</span>
+            </button>
+          {/each}
+        </div>
+      </div>
+      <div class="field">
+        <span>Corners</span>
         <div class="chips">
-          <button class="chip" class:on={app.settings.pageStyle !== 'night'} onclick={() => app.setSetting('pageStyle', 'parchment')}>Parchment pages</button>
-          <button class="chip" class:on={app.settings.pageStyle === 'night'} onclick={() => app.setSetting('pageStyle', 'night')}>Night pages</button>
+          <button class="chip" class:on={app.settings.corners === 'square'} onclick={() => app.setSetting('corners', 'square')}>Square</button>
+          <button class="chip" class:on={(app.settings.corners ?? 'soft') === 'soft'} onclick={() => app.setSetting('corners', 'soft')}>Slightly rounded</button>
+          <button class="chip" class:on={app.settings.corners === 'round'} onclick={() => app.setSetting('corners', 'round')}>Rounded</button>
+        </div>
+      </div>
+      <div class="field">
+        <span>Pages</span>
+        <div class="chips">
+          <button class="chip" class:on={app.settings.pageStyle !== 'parchment' && app.settings.pageStyle !== 'codex'} onclick={() => app.setSetting('pageStyle', 'night')}>Dark</button>
+          <button class="chip" class:on={app.settings.pageStyle === 'parchment' || app.settings.pageStyle === 'codex'} onclick={() => app.setSetting('pageStyle', 'codex')}>Light</button>
         </div>
       </div>
       <div class="field">
@@ -229,6 +250,39 @@
 </div>
 
 <style>
+  .palettes {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 8px;
+  }
+  .pal {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    text-align: left;
+  }
+  .pal.on {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+  .pal-sw {
+    display: flex;
+    gap: 4px;
+  }
+  .pal-sw i {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+  }
+  .pal-name {
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 15px;
+  }
   .settings {
     max-width: 1040px;
     margin: 0 auto;
@@ -341,7 +395,7 @@
     margin-bottom: 6px;
   }
   select.input option {
-    background: #1b1f1b;
+    background: var(--bg-raised);
   }
   .mono {
     font-family: ui-monospace, 'Cascadia Code', Menlo, monospace;

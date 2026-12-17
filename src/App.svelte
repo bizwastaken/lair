@@ -13,6 +13,7 @@
   import SettingsScreen from './lib/components/SettingsScreen.svelte';
   import CommandPalette from './lib/components/CommandPalette.svelte';
   import PlayerView from './lib/components/PlayerView.svelte';
+  import { applyPalette } from './lib/palettes';
   import TemplateGallery from './lib/components/TemplateGallery.svelte';
   import Icon from './lib/components/Icon.svelte';
   import TableScreen from './modules/vtt/TableScreen.svelte';
@@ -23,6 +24,7 @@
   import MapScreen from './lib/maps/MapScreen.svelte';
 
   let onboardGenre = $state('Fantasy');
+  $effect(() => applyPalette(app.settings.palette as string | undefined, app.settings.corners as string | undefined));
 
   onMount(() => {
     app.init();
@@ -190,7 +192,7 @@
     align-items: center;
     gap: 4px;
     padding: 14px 0;
-    background: #0a0e14;
+    background: var(--bg-app);
     border-right: 1px solid var(--line);
   }
   .rail-btn {
@@ -208,7 +210,7 @@
   }
   .rail-btn.on {
     color: var(--lantern);
-    background: rgba(233, 169, 78, 0.1);
+    background: color-mix(in srgb, var(--accent) 10%, transparent);
   }
   .spacer {
     flex: 1;
@@ -216,7 +218,7 @@
   .side-wrap {
     display: flex;
     min-height: 0;
-    background: #0d1219;
+    background: var(--bg-raised);
     border-right: 1px solid var(--line);
   }
   .side-wrap > :global(*) {
@@ -267,7 +269,7 @@
     margin: 14px 0 -46px 14px;
     border-radius: 9px;
     color: var(--ink-2);
-    background: rgba(10, 12, 10, 0.5);
+    background: color-mix(in srgb, var(--bg-app) 50%, transparent);
     border: 1px solid var(--line);
   }
   .back-btn:hover {

@@ -176,7 +176,7 @@
     border-radius: var(--radius);
     overflow: hidden;
     border: 1px solid var(--line);
-    background: rgba(12, 15, 12, 0.55);
+    background: color-mix(in srgb, var(--bg-app) 55%, transparent);
     backdrop-filter: var(--blur);
     transition: all 0.2s ease;
   }

@@ -8,7 +8,7 @@ Lair is a desktop app for a DM running a D&D campaign. It does worldbuilding (wi
 
 Design goals, in order:
 1. **Low upkeep.** Never add features that make the DM track something new every session. Derive what you can from what they already write.
-2. **Fast and calm.** Instant navigation, no spinners, a dark fantasy look (blurred backdrop, serif headings, glass panels).
+2. **Fast and calm.** Instant navigation, no spinners, a quiet look: flat near-black surfaces (or the light page style), Inter for UI, Newsreader serif for titles and headings, one accent colour. No glows or gradients.
 3. **Offline and portable.** No accounts or servers. Everything stays in the world folder.
 
 ## Stack
@@ -29,7 +29,9 @@ src/lib/api/local.ts       LairApi over localStorage (browser preview); mirrors 
 src/lib/store.svelte.ts    App state (app.pages, app.types, app.view...) and navigation (app.go)
 src/lib/types.ts           Shared types; mirror the Rust structs
 src/lib/seed.ts            Starter types/templates (match the owner's Obsidian templates)
-src/lib/markdown.ts        Markdown + [[wikilinks]] + callouts + secrets
+src/lib/markdown.ts        Markdown + [[wikilinks]] + callouts + secrets (read-only rendering)
+src/lib/editor/            LiveEditor: CodeMirror 6 live preview used on pages (write straight on the page)
+src/lib/palettes.ts        Colour palettes (setting `palette`) and corner radius (setting `corners`)
 src/lib/calendar.ts        In-world calendar math (Calendarium-compatible); setting `calendar`, today in `today`
 src/lib/calendar-ui/       Month grid, timeline screen, calendar editor, in-world date input
 src/lib/props/             Page properties: type fields + per-page fields (props._fields) + extra frontmatter keys
@@ -50,7 +52,7 @@ src/modules/vtt/           The VTT module (see docs/VTT.md)
 - **Don't break saved worlds.** Schema changes must be additive (`CREATE TABLE IF NOT EXISTS`, `ALTER TABLE ... ADD COLUMN` guarded by a check). Never drop or rename columns that real worlds use.
 - **Page links are by title.** `[[Title]]` links resolve case-insensitively against page titles. Both `extract_links` (Rust) and `extractLinks` (TS) must agree.
 - **Secrets:** `> [!secret]` callouts are DM-only. Anything shown to players (the VTT player view, handouts) must render with `showSecrets: false`.
-- **Styling:** use the CSS variables and primitives in `src/app.css` (`.glass`, `.chip`, `.btn`, `.input`, `.label`, `--ink-*`, `--accent`, `--font-display`). Headings use the serif. Keep motion subtle.
+- **Styling:** use the CSS variables and primitives in `src/app.css` (`.chip`, `.btn`, `.input`, `.label`, `--bg-*`, `--ink-*`, `--accent`, `--radius`, `--font-display`). Never hard-code colours: palettes swap the variables. Headings use the serif. Keep motion subtle.
 - **Icons:** add Lucide icons to the map in `src/lib/components/Icon.svelte`, then use `<Icon name="..." />`.
 - **Content:** don't invent campaign lore in seeds or examples. Use structure only.
 - **In-world dates** are `YYYY-MM-DD` strings with 1-based months (Calendarium `fc-date`). Periods add `fc-end`. Use `app.calendar` and the helpers in `calendar.ts`; never assume Gregorian months.

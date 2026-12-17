@@ -77,6 +77,9 @@ export interface Settings {
   purpose?: string;
   backdrop?: string; // data URL or empty for the built-in backdrop
   showSecrets?: boolean;
+  palette?: string; // id in src/lib/palettes.ts
+  corners?: 'square' | 'soft' | 'round';
+  pageStyle?: 'night' | 'parchment' | 'codex';
   [key: string]: unknown;
 }
 

@@ -1,4 +1,6 @@
 <script lang="ts">
+  // A page: write straight onto it. Title, summary and body are always editable;
+  // properties sit as tags under the title; connections live in their own tab.
   import { untrack } from 'svelte';
   import { fmtLong, parseDate } from '../calendar';
   import { app } from '../store.svelte';
@@ -9,36 +11,36 @@
   import type { Page, PageSummary, Relation } from '../types';
   import Icon from './Icon.svelte';
   import LinkInput from './LinkInput.svelte';
-  import BodyEditor from './BodyEditor.svelte';
-  import GuidedEditor from './GuidedEditor.svelte';
   import Relations from './Relations.svelte';
   import UnlinkedMentions from './UnlinkedMentions.svelte';
+  import LiveEditor from '../editor/LiveEditor.svelte';
   import PropInput from '../props/PropInput.svelte';
   import AddProperty from '../props/AddProperty.svelte';
   import { allFields, hasValue, pageFields } from '../props/fields';
   import type { Field } from '../types';
 
-  let { id, edit = false, secondary = false }: { id: string; edit?: boolean; secondary?: boolean } = $props();
+  let { id, secondary = false }: { id: string; edit?: boolean; secondary?: boolean } = $props();
 
   let page = $state<Page | null>(null);
-  let editing = $state(false);
   let backlinks = $state<PageSummary[]>([]);
   let relations = $state<Relation[]>([]);
   let saveTimer: ReturnType<typeof setTimeout> | undefined;
   let saved = $state(true);
   let confirmDelete = $state(false);
+  let tab = $state<'page' | 'links'>('page');
+  let showProps = $state(false);
+  let menu = $state(false);
 
   const type = $derived(page ? app.typeById.get(page.type_id) : undefined);
-  const showSecrets = $derived(app.settings.showSecrets !== false);
+  const codex = $derived(app.settings.pageStyle === 'codex' || app.settings.pageStyle === 'parchment');
 
   async function load(pid: string) {
     const p = await api.getPage(pid);
     page = p;
-    editing = edit;
     confirmDelete = false;
-    if (p) {
-      [backlinks, relations] = await Promise.all([api.backlinks(pid), api.listRelations(pid)]);
-    }
+    tab = 'page';
+    showProps = false;
+    if (p) [backlinks, relations] = await Promise.all([api.backlinks(pid), api.listRelations(pid)]);
   }
 
   $effect(() => {
@@ -61,15 +63,8 @@
     saved = true;
   }
 
-  async function toggleEdit() {
-    if (editing) {
-      await flush();
-      if (page) backlinks = await api.backlinks(page.id);
-    }
-    editing = !editing;
-  }
-
   async function setBanner() {
+    menu = false;
     const url = await pickImage();
     if (url && page) {
       page.banner = url;
@@ -101,39 +96,42 @@
     }
   });
 
-  const html = $derived(
-    page
-      ? render(page.body, {
-          resolve: (t) => app.pageByTitle.get(t.toLowerCase()),
-          showSecrets,
-          asset: (src) => app.asset(src),
-          embed: (t) => embeds[t.toLowerCase()],
-        })
-      : '',
-  );
+  const renderBlock = (md: string) =>
+    render(md, {
+      resolve: (t) => app.pageByTitle.get(t.toLowerCase()),
+      showSecrets: true,
+      asset: (src) => app.asset(src),
+      embed: (t) => embeds[t.toLowerCase()],
+    });
 
-  function onProseClick(e: MouseEvent) {
-    const a = (e.target as HTMLElement).closest('a.wikilink') as HTMLAnchorElement | null;
-    if (a) {
-      e.preventDefault();
-      const target = app.pageByTitle.get((a.dataset.title ?? '').toLowerCase());
-      if (target && (e.ctrlKey || e.metaKey || e.shiftKey)) app.openSplit(target.id);
-      else app.openTitle(a.dataset.title ?? '');
-    }
+  function openTitle(title: string, e: MouseEvent) {
+    const target = app.pageByTitle.get(title.toLowerCase());
+    if (target && (e.ctrlKey || e.metaKey || e.shiftKey)) app.openSplit(target.id);
+    else app.openTitle(title);
   }
 
   function propText(v: unknown): string {
     if (Array.isArray(v)) return v.map((x) => linkTitle(String(x))).join(', ');
+    if (v === true || v === 'true') return 'Yes';
     return v == null ? '' : linkTitle(String(v));
   }
 
   const fields = $derived(page ? allFields(page, type) : []);
+  const filled = $derived(page ? fields.filter((f) => hasValue(page!.props[f.key])) : []);
 
-  // Guided writing is on for pages made from a guided template.
-  let guided = $state(false);
-  $effect(() => {
-    if (editing) guided = untrack(() => page?.body.includes('%%?') ?? false);
-  });
+  // Headings for the outline on the right.
+  const outline = $derived(
+    (page?.body ?? '')
+      .split('\n')
+      .map((l) => /^(#{1,3})\s+(.+)$/.exec(l))
+      .filter((m): m is RegExpExecArray => !!m)
+      .map((m) => ({ level: m[1].length, text: m[2].replace(/[*_`[\]]/g, '') })),
+  );
+  function jump(text: string) {
+    const el = [...document.querySelectorAll('.live .cm-h')].find((h) => h.textContent?.replace(/^#+\s*/, '').trim() === text.trim());
+    el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
   let tplName = $state<string | null>(null);
   let tplKeep = $state(false);
   async function saveAsTemplate() {
@@ -141,6 +139,7 @@
     await flush();
     await app.saveTemplate($state.snapshot(page) as Page, tplName.trim(), tplKeep);
     tplName = null;
+    menu = false;
   }
 
   async function addProperty(f: Field, toType: boolean) {
@@ -152,6 +151,7 @@
       page.props._fields = [...pageFields(page), f];
     }
     if (page.props[f.key] === undefined) page.props[f.key] = f.kind === 'links' || f.kind === 'list' ? [] : f.kind === 'checkbox' ? false : '';
+    showProps = true;
     touch();
   }
 
@@ -175,8 +175,8 @@
     page.parent_id = target && target.id !== page.id ? target.id : null;
     touch();
   }
+  const parent = $derived(page?.parent_id ? app.pageById.get(page.parent_id) : undefined);
 
-  /** Open the page you were on before (or the latest other page) beside this one. */
   function openBeside() {
     if (app.split) return void (app.split = null);
     const prev = [...app.history].reverse().find((v) => v.name === 'page' && v.id !== id);
@@ -187,427 +187,473 @@
 
   function onKey(e: KeyboardEvent) {
     if (secondary) return;
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'e') {
-      e.preventDefault();
-      toggleEdit();
-    }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
       e.preventDefault();
       flush();
     }
   }
+  const connections = $derived(relations.length + backlinks.length);
 </script>
 
 <svelte:window onkeydown={onKey} />
 
 {#if page}
-  {@const filled = fields.filter((f) => hasValue(page!.props[f.key]))}
-  <article class="page fade-in" class:editing>
-    <div class="hero" class:has-banner={!!page.banner} style:--c={type?.color}>
-      {#if page.banner}
-        <div class="banner" style:background-image={`url("${app.asset(page.banner)}")`}></div>
+  <div class="pg" class:codex>
+    <header class="crumbs">
+      <button class="crumb" onclick={() => app.go({ name: 'type', id: page!.type_id })}>
+        <span style:color={type?.color}><Icon name={type?.icon ?? 'file-text'} size={13} /></span>{type?.plural ?? 'Pages'}
+      </button>
+      {#if parent}<span class="sep">/</span><button class="crumb" onclick={() => app.go({ name: 'page', id: parent.id })}>{parent.title}</button>{/if}
+      <span class="sep">/</span><span class="here">{page.title || 'Untitled'}</span>
+      <span class="grow"></span>
+      <span class="saved">{saved ? 'Saved' : 'Saving…'}</span>
+      {#if secondary}
+        <button class="ib" title="Open here in the main view" onclick={() => (app.go({ name: 'page', id: page!.id }), (app.split = null))}><Icon name="arrow-left" size={15} /></button>
+        <button class="ib" title="Close split view" onclick={() => (app.split = null)}><Icon name="x" size={15} /></button>
+      {:else}
+        <button class="ib" title="Open another page beside this one" onclick={openBeside}><Icon name="columns-2" size={15} /></button>
       {/if}
-      <div class="hero-inner">
-        <div class="type-line">
-          <button class="chip type-chip" onclick={() => app.go({ name: 'type', id: page!.type_id })}>
-            <span style:color={type?.color}><Icon name={type?.icon ?? 'file-text'} size={13} /></span>
-            {type?.name ?? 'Page'}
-          </button>
-          {#if editing && type?.subtypes.length}
-            <select class="chip sub-select" bind:value={page.subtype} onchange={touch}>
-              <option value="">No subtype</option>
+      <button class="ib" title="Show players: full screen, secrets hidden" onclick={() => (app.playerView = page!.id)}><Icon name="eye" size={15} /></button>
+      <button class="ib" class:on={page.pinned} title={page.pinned ? 'Unpin' : 'Pin to sidebar'} onclick={togglePin}><Icon name="pin" size={15} /></button>
+      <div class="more">
+        <button class="ib" title="More" onclick={() => (menu = !menu)}><Icon name="ellipsis" size={15} /></button>
+        {#if menu}
+          <div class="menu">
+            <button onclick={setBanner}><Icon name="image" size={14} />{page.banner ? 'Change banner' : 'Add banner'}</button>
+            {#if page.banner}<button onclick={() => ((page!.banner = ''), touch(), (menu = false))}><Icon name="x" size={14} />Remove banner</button>{/if}
+            {#if tplName === null}
+              <button onclick={() => (tplName = page!.title)}><Icon name="layers" size={14} />Save as template</button>
+            {:else}
+              <div class="tpl">
+                <input class="input" bind:value={tplName} aria-label="Template name" />
+                <label class="keep"><input type="checkbox" bind:checked={tplKeep} /> Keep what I've written</label>
+                <button class="btn small primary" onclick={saveAsTemplate}>Save template</button>
+              </div>
+            {/if}
+            {#if confirmDelete}
+              <button class="danger" onclick={() => app.deletePage(page!.id)}><Icon name="trash-2" size={14} />Delete "{page.title}" for good</button>
+            {:else}
+              <button class="danger" onclick={() => (confirmDelete = true)}><Icon name="trash-2" size={14} />Delete page</button>
+            {/if}
+          </div>
+        {/if}
+      </div>
+    </header>
+
+    {#if page.banner}
+      <div class="banner" style:background-image={`url("${app.asset(page.banner)}")`}></div>
+    {/if}
+
+    <div class="layout">
+      <article class="doc">
+        <input class="title" bind:value={page.title} oninput={touch} placeholder="Untitled" aria-label="Title" />
+        <input class="summary" bind:value={page.summary} oninput={touch} placeholder="Add a one-line summary" aria-label="Summary" />
+
+        <div class="tags">
+          {#if type?.subtypes.length}
+            <select class="tag sub" bind:value={page.subtype} onchange={touch} aria-label="Subtype">
+              <option value="">{type.name}</option>
               {#each type.subtypes as s}<option>{s}</option>{/each}
             </select>
-          {:else if page.subtype}
-            <span class="chip">{page.subtype}</span>
-          {/if}
-        </div>
-        {#if editing}
-          <input class="title-input display" bind:value={page.title} oninput={touch} placeholder="Untitled" />
-          <input class="summary-input" bind:value={page.summary} oninput={touch} placeholder="One-line summary (shown on cards and in search)" />
-        {:else}
-          <h1>{page.title}</h1>
-          {#if page.summary}<p class="summary">{page.summary}</p>{/if}
-        {/if}
-      </div>
-      <div class="actions">
-        {#if editing}
-          <span class="save-state">{saved ? 'Saved' : 'Saving…'}</span>
-          <button class="btn" onclick={setBanner}><Icon name="image" size={14} /> {page.banner ? 'Change banner' : 'Add banner'}</button>
-          {#if page.banner}
-            <button class="btn icon" title="Remove banner" onclick={() => ((page!.banner = ''), touch())}><Icon name="x" size={14} /></button>
-          {/if}
-        {/if}
-        {#if secondary}
-          <button class="btn icon" title="Open here in the main view" onclick={() => (app.go({ name: 'page', id: page!.id }), (app.split = null))}><Icon name="arrow-left" size={14} /></button>
-          <button class="btn icon" title="Close split view" onclick={() => (app.split = null)}><Icon name="x" size={14} /></button>
-        {:else}
-          <button class="btn icon" title="Split view: open another page beside this one" onclick={openBeside}><Icon name="columns-2" size={14} /></button>
-        {/if}
-        <button class="btn icon" title="Show players: full screen, secrets hidden" onclick={() => (app.playerView = page!.id)}><Icon name="eye" size={14} /></button>
-        <button class="btn icon" class:on={page.pinned} title={page.pinned ? 'Unpin' : 'Pin to sidebar'} onclick={togglePin}><Icon name="pin" size={14} /></button>
-        <button class="btn" class:primary={editing} onclick={toggleEdit} title="Ctrl+E">
-          <Icon name={editing ? 'check' : 'pencil'} size={14} />
-          {editing ? 'Done' : 'Edit'}
-        </button>
-      </div>
-    </div>
-
-    <div class="columns">
-      <div class="main" class:folio={app.settings.pageStyle !== 'night'}>
-        {#if editing}
-          {#if /^#{1,3}\s/m.test(page.body)}
-            <div class="mode seg">
-              <button class:on={guided} onclick={() => (guided = true)}>Guided</button>
-              <button class:on={!guided} onclick={() => (guided = false)}>Markdown</button>
-            </div>
-          {/if}
-          {#if guided}
-            <GuidedEditor bind:value={page.body} oninput={touch} />
           {:else}
-            <BodyEditor bind:value={page.body} oninput={touch} />
+            <span class="tag">{page.subtype || type?.name}</span>
           {/if}
-        {:else if page.body.trim()}
-          <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-          <div class="prose" onclick={onProseClick}>{@html html}</div>
-        {:else}
-          <button class="empty-body" onclick={toggleEdit}>This page is empty. Click to start writing.</button>
-        {/if}
-      </div>
+          {#if parent}<button class="tag" onclick={() => app.go({ name: 'page', id: parent.id })}><Icon name="corner-left-up" size={12} />{parent.title}</button>{/if}
+          {#each filled as f (f.key)}
+            {@const v = page.props[f.key]}
+            <button class="tag" title={f.label} onclick={() => (showProps = true)}>
+              {#if f.kind === 'gamedate' && parseDate(v)}{fmtLong(app.calendar, parseDate(v)!)}{:else if f.kind === 'checkbox'}{f.label}{v === true || v === 'true' ? '' : ': no'}{:else}{propText(v)}{/if}
+            </button>
+          {/each}
+          <button class="tag add" onclick={() => (showProps = !showProps)}>{showProps ? 'Done' : filled.length ? 'Edit properties' : '+ Properties'}</button>
+        </div>
 
-      <aside class="side">
-        {#if editing}
-          <section class="panel glass">
-            <div class="panel-head label">Properties</div>
-            <label class="field">
-              <span class="field-label">Inside</span>
+        {#if showProps}
+          <section class="props">
+            <label class="prow">
+              <span class="plabel">Inside</span>
               <LinkInput bind:value={parentLink} onchange={setParent} placeholder="Parent page (optional)" />
             </label>
             {#each fields as f (f.key)}
-              <div class="field">
-                <span class="field-label">
+              <div class="prow">
+                <span class="plabel">
                   {f.label}
-                  {#if f.origin !== 'type'}
-                    <button class="rm" title="Remove this property" onclick={() => removeProperty(f.key)}><Icon name="x" size={11} /></button>
-                  {/if}
+                  {#if f.origin !== 'type'}<button class="rm" title="Remove this property" onclick={() => removeProperty(f.key)}><Icon name="x" size={11} /></button>{/if}
                 </span>
                 <PropInput field={f} bind:value={page.props[f.key]} onchange={touch} />
               </div>
             {/each}
             <AddProperty {type} taken={new Set(fields.map((f) => f.key))} onadd={addProperty} />
           </section>
-          <section class="panel glass">
-            {#if tplName === null}
-              <button class="btn small ghost" onclick={() => (tplName = page!.title)}><Icon name="layers" size={13} /> Save as template</button>
-            {:else}
-              <label class="field"><span class="field-label">Template name</span><input class="input" bind:value={tplName} /></label>
-              <label class="keep"><input type="checkbox" bind:checked={tplKeep} /> Keep what I've written (otherwise just headings and prompts)</label>
-              <div class="row">
-                <button class="btn small ghost" onclick={() => (tplName = null)}>Cancel</button>
-                <button class="btn small primary" onclick={saveAsTemplate}>Save template</button>
-              </div>
-            {/if}
-          </section>
-          <section class="panel glass danger-zone">
-            {#if confirmDelete}
-              <span>Delete "{page.title}" for good?</span>
-              <div class="row">
-                <button class="btn" onclick={() => (confirmDelete = false)}>Keep</button>
-                <button class="btn danger" onclick={() => app.deletePage(page!.id)}><Icon name="trash-2" size={14} /> Delete</button>
-              </div>
-            {:else}
-              <button class="btn danger" onclick={() => (confirmDelete = true)}><Icon name="trash-2" size={14} /> Delete page</button>
-            {/if}
-          </section>
+        {/if}
+
+        <div class="tabs" role="tablist" aria-label="Page sections">
+          <button role="tab" aria-selected={tab === 'page'} class:on={tab === 'page'} onclick={() => (tab = 'page')}>Page</button>
+          <button role="tab" aria-selected={tab === 'links'} class:on={tab === 'links'} onclick={() => (tab = 'links')}>Connections{#if connections}<span class="n">{connections}</span>{/if}</button>
+        </div>
+
+        {#if tab === 'page'}
+          {#key page.id}
+            <LiveEditor bind:value={page.body} oninput={touch} {renderBlock} onopen={openTitle} />
+          {/key}
         {:else}
-          {#if filled.length || page.parent_id}
-            <section class="panel glass infobox">
-              {#if page.parent_id && app.pageById.get(page.parent_id)}
-                <div class="prop">
-                  <span class="prop-label">Inside</span>
-                  <span class="prop-value"><button class="wikilink" onclick={() => app.go({ name: 'page', id: page!.parent_id! })}>{app.pageById.get(page.parent_id)!.title}</button></span>
-                </div>
-              {/if}
-              {#each filled as f (f.key)}
-                {@const v = page.props[f.key]}
-                <div class="prop">
-                  <span class="prop-label">{f.label}</span>
-                  <span class="prop-value">
-                    {#if f.kind === 'link' || f.kind === 'links'}
-                      {#each (Array.isArray(v) ? v : [v]) as item, i}
-                        {#if i > 0},&nbsp;{/if}
-                        {@const t = linkTitle(String(item))}
-                        <button class="wikilink" class:unresolved={!app.pageByTitle.has(t.toLowerCase())} onclick={() => app.openTitle(t)}>{t}</button>
-                      {/each}
-                    {:else if f.kind === 'gamedate' && parseDate(v)}
-                      {fmtLong(app.calendar, parseDate(v)!)}
-                    {:else if f.kind === 'checkbox'}
-                      {v === true || v === 'true' ? 'Yes' : 'No'}
-                    {:else}
-                      {propText(v)}
-                    {/if}
-                  </span>
-                </div>
-              {/each}
-            </section>
-          {/if}
+          <div class="links">
+            <Relations pageId={page.id} bind:relations />
+            <UnlinkedMentions {page} onchange={(b) => ((page!.body = b), (saved = false), flush())} />
+            {#if backlinks.length}
+              <section class="panel">
+                <div class="label">Mentioned in</div>
+                {#each backlinks as b (b.id)}
+                  {@const bt = app.typeById.get(b.type_id)}
+                  <button class="back" onclick={() => app.go({ name: 'page', id: b.id })}>
+                    <span style:color={bt?.color}><Icon name={bt?.icon ?? 'file-text'} size={13} /></span>{b.title}
+                  </button>
+                {/each}
+              </section>
+            {/if}
+          </div>
         {/if}
+      </article>
 
-        <Relations pageId={page.id} bind:relations />
-
-        <UnlinkedMentions {page} onchange={(b) => ((page!.body = b), (saved = false), flush())} />
-
-        {#if backlinks.length}
-          <section class="panel glass">
-            <div class="panel-head label">Mentioned in</div>
-            {#each backlinks as b (b.id)}
-              {@const bt = app.typeById.get(b.type_id)}
-              <button class="back" onclick={() => app.go({ name: 'page', id: b.id })}>
-                <span style:color={bt?.color}><Icon name={bt?.icon ?? 'file-text'} size={13} /></span>
-                {b.title}
-              </button>
-            {/each}
-          </section>
-        {/if}
-      </aside>
+      {#if outline.length > 1 && tab === 'page' && !secondary}
+        <nav class="outline" aria-label="On this page">
+          <span class="ol-head">On this page</span>
+          {#each outline as h}
+            <button class:sub={h.level === 3} onclick={() => jump(h.text)}>{h.text}</button>
+          {/each}
+        </nav>
+      {/if}
     </div>
-  </article>
+  </div>
 {/if}
 
 <style>
-  .page {
-    max-width: 1180px;
-    margin: 0 auto;
-    padding: 0 40px 60px;
+  .pg {
+    min-height: 100%;
+    background: var(--bg-note);
     container-type: inline-size;
   }
-  @container (max-width: 860px) {
-    .columns {
-      grid-template-columns: minmax(0, 1fr) !important;
-      gap: 18px !important;
-    }
-    .hero {
-      flex-wrap: wrap;
-    }
-  }
-  .hero {
-    position: relative;
+  .crumbs {
+    position: sticky;
+    top: 0;
+    z-index: 5;
     display: flex;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: 20px;
-    min-height: 190px;
-    padding: 70px 0 22px;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 14px 8px 56px;
+    font-size: 13px;
+    color: var(--ink-3);
+    background: var(--bg-note);
   }
-  .hero.has-banner {
-    min-height: 330px;
-    margin: 0 -40px;
-    padding: 70px 40px 24px;
+  .crumb {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 6px;
+    border-radius: var(--radius-sm);
+    color: var(--ink-3);
   }
-  .banner {
-    position: absolute;
-    inset: 0;
-    background-size: cover;
-    background-position: center 35%;
-    mask-image: linear-gradient(to bottom, black 35%, transparent 100%);
-    -webkit-mask-image: linear-gradient(to bottom, black 35%, transparent 100%);
-    border-radius: 0 0 0 0;
+  .crumb:hover {
+    color: var(--ink);
+    background: var(--glass-soft);
   }
-  .hero-inner {
-    position: relative;
+  .sep {
+    color: var(--ink-4);
+  }
+  .here {
+    color: var(--ink-2);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 30ch;
+  }
+  .grow {
     flex: 1;
-    min-width: 0;
   }
-  .type-line {
+  .saved {
+    margin-right: 6px;
+    color: var(--ink-4);
+  }
+  .ib {
+    width: 30px;
+    height: 30px;
+    display: grid;
+    place-items: center;
+    border-radius: var(--radius-sm);
+    color: var(--ink-3);
+  }
+  .ib:hover {
+    color: var(--ink);
+    background: var(--glass-soft);
+  }
+  .ib.on {
+    color: var(--accent);
+  }
+  .more {
+    position: relative;
+  }
+  .menu {
+    position: absolute;
+    right: 0;
+    top: 34px;
+    z-index: 20;
+    min-width: 230px;
+    padding: 6px;
+    background: var(--bg-raised);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    display: flex;
+    flex-direction: column;
+  }
+  .menu > button {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 8px 10px;
+    border-radius: var(--radius-sm);
+    color: var(--ink-2);
+    text-align: left;
+    font-size: 13.5px;
+  }
+  .menu > button:hover {
+    background: var(--glass-soft);
+    color: var(--ink);
+  }
+  .menu .danger:hover {
+    color: var(--danger);
+  }
+  .tpl {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 6px 8px;
+  }
+  .keep {
+    font-size: 12.5px;
+    color: var(--ink-3);
     display: flex;
     gap: 6px;
-    margin-bottom: 10px;
+    align-items: center;
   }
-  .type-chip {
-    background: rgba(10, 12, 10, 0.5);
+  .banner {
+    height: 220px;
+    background-size: cover;
+    background-position: center 35%;
   }
-  .sub-select {
-    appearance: none;
-    padding-right: 14px;
-    outline: none;
+  .layout {
+    display: flex;
+    justify-content: center;
+    gap: 56px;
+    padding: 40px 48px 80px;
   }
-  .sub-select option {
-    background: #1b1f1b;
+  .doc {
+    flex: 0 1 720px;
+    min-width: 0;
   }
-  h1,
-  .title-input {
-    margin: 0;
-    font-size: 58px;
-    font-weight: 520;
-    font-variation-settings: 'SOFT' 100, 'WONK' 1, 'opsz' 144;
-    letter-spacing: -0.015em;
-    color: #fbf3e0;
-    text-shadow: 0 3px 30px rgba(0, 0, 0, 0.55);
-  }
-  .title-input {
+  .title {
     width: 100%;
     background: none;
     border: 0;
     outline: none;
     padding: 0;
     font-family: var(--font-display);
+    font-weight: 500;
+    font-size: 48px;
+    line-height: 1.1;
+    letter-spacing: -0.01em;
+    color: var(--ink);
   }
-  .summary,
-  .summary-input {
-    margin: 6px 0 0;
-    font-size: 16px;
-    color: var(--ink-2);
-    max-width: 720px;
+  .title::placeholder {
+    color: var(--ink-4);
   }
-  .summary-input {
+  .summary {
     width: 100%;
     background: none;
     border: 0;
     outline: none;
-    padding: 0;
+    padding: 6px 0 0;
+    font-family: var(--font-display);
+    font-style: italic;
+    font-size: 19px;
+    color: var(--ink-2);
   }
-  .actions {
-    position: relative;
+  .summary::placeholder {
+    color: var(--ink-4);
+  }
+  .tags {
     display: flex;
-    align-items: center;
+    flex-wrap: wrap;
     gap: 6px;
-    flex: none;
+    margin: 16px 0 20px;
   }
-  .actions .btn {
-    background: rgba(10, 12, 10, 0.45);
-  }
-  .btn.on {
-    color: var(--gold);
-  }
-  .save-state {
-    font-size: 12px;
-    color: var(--ink-3);
-    margin-right: 4px;
-  }
-  .columns {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 300px;
-    gap: 36px;
-    margin-top: 10px;
-  }
-  .main {
-    min-width: 0;
-    padding: 40px 52px 48px;
-    border-radius: var(--radius);
-    background: var(--glass);
-    backdrop-filter: var(--blur);
-    border: 1px solid var(--line);
-    min-height: 360px;
-  }
-  .empty-body {
-    color: var(--ink-3);
-    font-size: 15px;
-    padding: 6px 0;
-  }
-  .side {
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-  }
-  .panel {
-    padding: 14px;
-  }
-  .panel-head {
-    margin-bottom: 10px;
-  }
-  .field {
-    display: block;
-    margin-bottom: 10px;
-  }
-  .mode {
+  .tag {
     display: inline-flex;
-    margin-bottom: 10px;
-    background: rgba(0, 0, 0, 0.25);
-    border-radius: 9px;
-    padding: 3px;
+    align-items: center;
+    gap: 5px;
+    height: 26px;
+    padding: 0 10px;
+    border-radius: var(--radius-sm);
+    background: var(--bg-input);
+    border: 0;
+    color: var(--ink-2);
+    font-size: 13px;
+    max-width: 260px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
-  .mode button {
-    padding: 3px 11px;
-    border-radius: 7px;
-    font-size: 12px;
-    color: var(--ink-3);
-  }
-  .mode button.on {
-    background: rgba(255, 255, 255, 0.1);
+  button.tag:hover {
     color: var(--ink);
   }
-  .keep {
+  .tag.sub {
+    appearance: none;
+    cursor: pointer;
+    color: var(--ink);
+  }
+  .tag.add {
+    background: none;
+    border: 1px dashed var(--line-strong);
+    color: var(--ink-3);
+  }
+  .props {
+    display: grid;
+    gap: 10px;
+    padding: 16px;
+    margin: -6px 0 20px;
+    background: var(--bg-raised);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+  }
+  .prow {
+    display: grid;
+    grid-template-columns: 130px minmax(0, 1fr);
+    align-items: center;
+    gap: 12px;
+  }
+  .plabel {
     display: flex;
-    gap: 7px;
-    align-items: flex-start;
-    font-size: 12px;
-    color: var(--ink-2);
-    margin-bottom: 8px;
+    align-items: center;
+    gap: 4px;
+    font-size: 13px;
+    color: var(--ink-3);
   }
   .rm {
-    display: inline-flex;
     color: var(--ink-4);
-    padding: 1px;
-    margin-left: 4px;
-    vertical-align: middle;
   }
   .rm:hover {
     color: var(--danger);
   }
-  .field-label {
-    display: block;
-    font-size: 12px;
-    color: var(--ink-3);
-    margin-bottom: 4px;
+  .tabs {
+    display: flex;
+    gap: 22px;
+    border-bottom: 1px solid var(--line);
+    margin-bottom: 26px;
   }
-  .infobox {
+  .tabs button {
+    padding: 0 0 10px;
+    margin-bottom: -1px;
+    border-bottom: 2px solid transparent;
+    color: var(--ink-3);
+    font-size: 14px;
+  }
+  .tabs button.on {
+    color: var(--ink);
+    font-weight: 500;
+    border-bottom-color: var(--accent);
+  }
+  .n {
+    margin-left: 6px;
+    color: var(--ink-4);
+  }
+  .links {
     display: flex;
     flex-direction: column;
+    gap: 14px;
   }
-  .prop {
-    display: grid;
-    grid-template-columns: 96px 1fr;
-    gap: 10px;
-    padding: 8px 2px;
-    border-bottom: 1px solid var(--line);
-    font-size: 13.5px;
-  }
-  .prop:last-child {
-    border-bottom: 0;
-  }
-  .prop-label {
-    color: var(--ink-3);
-  }
-  .prop-value {
-    min-width: 0;
-    overflow-wrap: anywhere;
-  }
-  .prop-value button.wikilink {
-    font-size: inherit;
+  .links :global(.panel),
+  .panel {
+    background: var(--bg-raised);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 14px 16px;
   }
   .back {
     display: flex;
     align-items: center;
     gap: 8px;
-    width: 100%;
-    padding: 6px 4px;
-    border-radius: 6px;
-    font-size: 13px;
+    padding: 5px 0;
     color: var(--ink-2);
-    text-align: left;
   }
   .back:hover {
     color: var(--ink);
-    background: rgba(255, 255, 255, 0.04);
   }
-  .danger-zone {
+  .outline {
+    position: sticky;
+    top: 60px;
+    align-self: flex-start;
+    flex: 0 0 180px;
+    margin-top: 150px;
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 8px;
     font-size: 13px;
   }
-  .row {
-    display: flex;
-    gap: 6px;
+  .ol-head {
+    color: var(--ink-4);
+  }
+  .outline button {
+    text-align: left;
+    color: var(--ink-3);
+    line-height: 1.35;
+  }
+  .outline button.sub {
+    padding-left: 12px;
+  }
+  .outline button:hover {
+    color: var(--ink);
+  }
+  @container (max-width: 1050px) {
+    .outline {
+      display: none;
+    }
+  }
+  @container (max-width: 640px) {
+    .layout {
+      padding: 24px 20px 60px;
+    }
+    .title {
+      font-size: 36px;
+    }
+  }
+
+  /* C: a light wiki page for reading and writing. */
+  .codex {
+    --bg-note: #f3eee3;
+    --bg-raised: #fbf8f1;
+    --bg-input: #e9e1d0;
+    --bg-embed: #ece4d3;
+    --hr: #d6cbb4;
+    --ink: #2a241c;
+    --ink-2: #5a5040;
+    --ink-3: #7a6e58;
+    --ink-4: #a39882;
+    --link: #8a3a1e;
+    --code: #6b4a1c;
+    --h1: #1d1915;
+    --h2: #1d1915;
+    --h3: #3a3128;
+    --h4: #4a4034;
+    --h5: #5a5040;
+    --h6: #7a6e58;
+    --h-rule: 0.6;
+    --glass-soft: rgba(70, 48, 22, 0.06);
+    --secret-ink: #7a4a9e;
+    --line: #ddd2bd;
+    --line-strong: #cbbd9f;
+    color: var(--ink);
+  }
+  .codex .title {
+    font-weight: 700;
   }
 </style>

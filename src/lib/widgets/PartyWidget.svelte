@@ -32,7 +32,11 @@
 <div class="party">
   {#each members as m (m.id)}
     <button class="card" onclick={() => app.go({ name: 'page', id: m.id })}>
-      <span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span>
+      {#each ['tl', 'tr', 'bl', 'br'] as c}
+        <svg class="corner {c}" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 22V8q0-6 6-6h14M6 22V11q0-5 5-5h11" /><path class="dot" d="M10 10l2-2 2 2-2 2z" /></svg>
+      {/each}
+      <svg class="mid top" viewBox="0 0 20 8" aria-hidden="true"><path d="M0 4h6l4-3 4 3h6M10 1v6" /></svg>
+      <svg class="mid bottom" viewBox="0 0 20 8" aria-hidden="true"><path d="M0 4h6l4 3 4-3h6M10 1v6" /></svg>
       <div class="portrait" style:background-image={m.banner ? `url("${app.asset(m.banner)}")` : undefined}>
         {#if !m.banner}<Icon name="user-round" size={40} stroke={1.1} />{/if}
         <div class="ac"><span>{v(m, 'ac')}</span><small>AC</small></div>
@@ -76,42 +80,56 @@
     display: flex;
     flex-direction: column;
     min-height: 0;
-    padding: 6px;
+    padding: 9px;
     text-align: left;
-    border-radius: 6px;
-    border: 1px solid rgba(214, 181, 109, 0.45);
-    background: #121821;
-    box-shadow: inset 0 0 0 3px rgba(12, 14, 11, 0.9), inset 0 0 0 4px rgba(214, 181, 109, 0.18);
-    transition: transform 0.2s ease, box-shadow 0.2s ease;
+    border-radius: 2px;
+    border: 1px solid var(--accent);
+    background: var(--bg-raised);
+    box-shadow: inset 0 0 0 4px var(--bg-raised), inset 0 0 0 5px color-mix(in srgb, var(--accent) 55%, transparent);
+    transition: transform 0.2s ease;
     overflow: hidden;
   }
   .card:hover {
-    transform: translateY(-3px);
-    box-shadow: inset 0 0 0 3px rgba(12, 14, 11, 0.9), inset 0 0 0 4px rgba(214, 181, 109, 0.35), var(--shadow);
+    transform: translateY(-2px);
   }
-  .corner {
+  .corner,
+  .mid {
     position: absolute;
-    width: 12px;
-    height: 12px;
-    border-color: var(--gold);
-    border-style: solid;
     z-index: 2;
     pointer-events: none;
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 1.3;
   }
-  .tl { top: 3px; left: 3px; border-width: 2px 0 0 2px; }
-  .tr { top: 3px; right: 3px; border-width: 2px 2px 0 0; }
-  .bl { bottom: 3px; left: 3px; border-width: 0 0 2px 2px; }
-  .br { bottom: 3px; right: 3px; border-width: 0 2px 2px 0; }
+  .corner {
+    width: 22px;
+    height: 22px;
+  }
+  .corner .dot {
+    fill: var(--accent);
+    stroke: none;
+  }
+  .tl { top: 1px; left: 1px; }
+  .tr { top: 1px; right: 1px; transform: scaleX(-1); }
+  .bl { bottom: 1px; left: 1px; transform: scaleY(-1); }
+  .br { bottom: 1px; right: 1px; transform: scale(-1, -1); }
+  .mid {
+    left: calc(50% - 10px);
+    width: 20px;
+    height: 8px;
+  }
+  .mid.top { top: 1px; }
+  .mid.bottom { bottom: 1px; }
   .portrait {
     position: relative;
     flex: 1 1 55%;
     min-height: 80px;
     display: grid;
     place-items: center;
-    border-radius: 3px;
-    background: rgba(255, 255, 255, 0.04) center 20% / cover;
+    border-radius: 0;
+    background: color-mix(in srgb, var(--ink) 4%, transparent) center 20% / cover;
     color: var(--ink-4);
-    border-bottom: 1px solid rgba(214, 181, 109, 0.4);
+    border-bottom: 1px solid var(--accent);
   }
   .ac {
     position: absolute;
@@ -123,7 +141,7 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    background: rgba(12, 14, 11, 0.85);
+    background: color-mix(in srgb, var(--bg-app) 85%, transparent);
     clip-path: polygon(0 0, 100% 0, 100% 72%, 50% 100%, 0 72%);
     color: var(--ink);
     font-weight: 600;
@@ -140,7 +158,7 @@
   }
   .name {
     font-size: 20px;
-    color: #f6efdd;
+    color: var(--ink);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -203,7 +221,7 @@
     border-style: dashed;
     border-color: var(--line-strong);
     box-shadow: none;
-    background: rgba(12, 14, 11, 0.35);
+    background: none;
   }
   .card.add:hover {
     color: var(--ink);

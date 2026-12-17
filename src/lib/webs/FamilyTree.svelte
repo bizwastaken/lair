@@ -75,18 +75,18 @@
     stroke-width: 2;
   }
   .parent {
-    stroke: rgba(227, 191, 116, 0.75);
+    stroke: color-mix(in srgb, var(--accent) 75%, transparent);
   }
   .spouse {
-    stroke: rgba(233, 169, 78, 0.9);
+    stroke: color-mix(in srgb, var(--accent) 90%, transparent);
     stroke-width: 1.6;
   }
   .sibling {
-    stroke: rgba(239, 230, 210, 0.45);
+    stroke: color-mix(in srgb, var(--ink) 45%, transparent);
     stroke-dasharray: 6 5;
   }
   .kin {
-    stroke: rgba(239, 230, 210, 0.3);
+    stroke: color-mix(in srgb, var(--ink) 30%, transparent);
     stroke-dasharray: 2 5;
   }
   .pick {
@@ -116,16 +116,16 @@
     height: 0;
     margin-right: 6px;
     vertical-align: middle;
-    border-top: 2px solid rgba(227, 191, 116, 0.75);
+    border-top: 2px solid color-mix(in srgb, var(--accent) 75%, transparent);
   }
   .legend .ls {
-    border-top: 4px double rgba(233, 169, 78, 0.9);
+    border-top: 4px double color-mix(in srgb, var(--accent) 90%, transparent);
   }
   .legend .lb {
-    border-top: 2px dashed rgba(239, 230, 210, 0.45);
+    border-top: 2px dashed color-mix(in srgb, var(--ink) 45%, transparent);
   }
   .legend .lk {
-    border-top: 2px dotted rgba(239, 230, 210, 0.4);
+    border-top: 2px dotted color-mix(in srgb, var(--ink) 40%, transparent);
   }
   .empty {
     margin: auto;

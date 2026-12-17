@@ -69,6 +69,6 @@
   }
   .tab.on {
     color: #1b1308;
-    background: #d99a45;
+    background: var(--accent);
   }
 </style>

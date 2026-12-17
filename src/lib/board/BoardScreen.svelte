@@ -413,7 +413,7 @@
         {#if a && b}
           {@const g = edgeGeometry(ed, a, b)}
           <!-- svelte-ignore a11y_click_events_have_key_events -->
-          <g class="edge" class:sel={selEdge === ed.id} style:--ec={colorOf(ed.color) || 'rgba(236,230,214,0.55)'}>
+          <g class="edge" class:sel={selEdge === ed.id} style:--ec={colorOf(ed.color) || 'color-mix(in srgb, var(--ink) 55%, transparent)'}>
             <path class="hitline" d={g.path} onpointerdown={(e) => (e.stopPropagation(), (selEdge = ed.id), (selected = new Set()))} />
             <path
               class="line"
@@ -574,7 +574,7 @@
     width: 100%;
     height: 100%;
     overflow: hidden;
-    background-color: #0b0c0b;
+    background-color: var(--bg-app);
     background-image: radial-gradient(circle at center, rgba(255, 255, 255, 0.2) 1.1px, transparent 1.4px);
     cursor: default;
     touch-action: none;
@@ -623,7 +623,7 @@
     justify-content: center;
   }
   .elabel span {
-    background: #0b0c0b;
+    background: var(--bg-app);
     border: 1px solid var(--line-strong);
     color: var(--ink-2);
     font-size: 12px;
@@ -635,25 +635,25 @@
   .node {
     position: absolute;
     border-radius: 6px;
-    background: #171a17;
-    border: 1.5px solid color-mix(in srgb, var(--c, #ece6d6) 30%, transparent);
+    background: var(--bg-raised);
+    border: 1.5px solid color-mix(in srgb, var(--c, var(--ink)) 30%, transparent);
     box-shadow: 0 10px 30px -14px rgba(0, 0, 0, 0.9);
     cursor: grab;
   }
   .node:not(.group):hover {
-    border-color: color-mix(in srgb, var(--c, #ece6d6) 55%, transparent);
+    border-color: color-mix(in srgb, var(--c, var(--ink)) 55%, transparent);
   }
   .node.text {
-    background: color-mix(in srgb, var(--c, #171a17) 14%, #171a17);
-    border-color: color-mix(in srgb, var(--c, #ece6d6) 45%, transparent);
+    background: color-mix(in srgb, var(--c, var(--bg-raised)) 14%, var(--bg-raised));
+    border-color: color-mix(in srgb, var(--c, var(--ink)) 45%, transparent);
   }
   .node.sel {
     border-color: var(--accent) !important;
     box-shadow: 0 0 0 1px var(--accent), 0 10px 30px -14px rgba(0, 0, 0, 0.9);
   }
   .node.group {
-    background: color-mix(in srgb, var(--c, #ece6d6) 5%, transparent);
-    border: 1.5px dashed color-mix(in srgb, var(--c, #ece6d6) 32%, transparent);
+    background: color-mix(in srgb, var(--c, var(--ink)) 5%, transparent);
+    border: 1.5px dashed color-mix(in srgb, var(--c, var(--ink)) 32%, transparent);
     box-shadow: none;
     border-radius: 6px;
   }
@@ -666,11 +666,11 @@
     font-family: var(--font-display);
     font-size: 22px;
     font-weight: 600;
-    color: color-mix(in srgb, var(--c, #ece6d6) 85%, white);
+    color: color-mix(in srgb, var(--c, var(--ink)) 85%, white);
     white-space: nowrap;
   }
   .glabel-input {
-    background: #0b0c0b;
+    background: var(--bg-app);
     border: 1px solid var(--accent);
     border-radius: 6px;
     padding: 0 6px;
@@ -772,7 +772,7 @@
     width: 14px;
     height: 14px;
     border-radius: 50%;
-    background: #0b0c0b;
+    background: var(--bg-app);
     border: 2px solid var(--accent);
     cursor: crosshair;
     z-index: 3;
@@ -851,7 +851,7 @@
     gap: 2px;
     padding: 6px;
     border-radius: 6px;
-    background: rgba(18, 20, 18, 0.88);
+    background: color-mix(in srgb, var(--bg-app) 88%, transparent);
     box-shadow: var(--shadow);
   }
   .dock button {
@@ -886,7 +886,7 @@
     width: 340px;
     padding: 8px;
     border-radius: 6px;
-    background: rgba(18, 20, 18, 0.95);
+    background: color-mix(in srgb, var(--bg-app) 95%, transparent);
   }
   .page-pop :global(.menu) {
     top: auto !important;
@@ -901,7 +901,7 @@
     gap: 5px;
     padding: 6px 8px;
     border-radius: 6px;
-    background: rgba(18, 20, 18, 0.9);
+    background: color-mix(in srgb, var(--bg-app) 90%, transparent);
   }
   .swatch {
     width: 20px;

@@ -83,6 +83,14 @@
 </div>
 
 <style>
+  /* Lighter grid on Home: plain numbers, like the vault calendar. */
+  .cal :global(.day:not(:hover):not(.sel)) {
+    background: none;
+  }
+  .cal :global(.day) {
+    aspect-ratio: auto;
+    height: 40px;
+  }
   .cal {
     display: flex;
     flex-direction: column;

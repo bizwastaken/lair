@@ -112,7 +112,7 @@
     max-height: 62vh;
     display: flex;
     flex-direction: column;
-    background: rgba(18, 22, 18, 0.88);
+    background: color-mix(in srgb, var(--bg-app) 88%, transparent);
     box-shadow: 0 40px 100px -30px rgba(0, 0, 0, 0.9);
     overflow: hidden;
     animation: pop 0.18s ease;
@@ -177,7 +177,7 @@
     text-overflow: ellipsis;
   }
   .snip :global(mark) {
-    background: rgba(214, 181, 109, 0.3);
+    background: color-mix(in srgb, var(--accent) 30%, transparent);
     color: var(--ink);
     border-radius: 2px;
   }

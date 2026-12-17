@@ -160,9 +160,9 @@
 
   const selected = $derived(map?.data.pins.find((p) => p.id === sel) ?? null);
   const pageOf = (pin: MapPin) => (pin.title ? app.pageByTitle.get(linkTitle(pin.title).toLowerCase()) : undefined);
-  const colorOf = (pin: MapPin) => pin.color || (pageOf(pin) ? app.typeById.get(pageOf(pin)!.type_id)?.color : '') || '#e9a94e';
+  const colorOf = (pin: MapPin) => pin.color || (pageOf(pin) ? app.typeById.get(pageOf(pin)!.type_id)?.color : '') || 'var(--accent)';
   const nameOf = (pin: MapPin) => (pin.title ? linkTitle(pin.title) : '') || pin.label || all.find((m) => m.id === pin.map)?.name || '';
-  const SWATCHES = ['', '#e9a94e', '#e08b7a', '#93b98a', '#7fa7d8', '#c49be0', '#efe6d2'];
+  const SWATCHES = ['', 'var(--accent)', '#e08b7a', '#93b98a', '#7fa7d8', '#c49be0', 'var(--ink)'];
 
   function keys(e: KeyboardEvent) {
     if ((e.target as HTMLElement).closest('input, textarea, select')) return;
@@ -281,7 +281,7 @@
     position: relative;
     height: 100%;
     overflow: hidden;
-    background: #0a0d12;
+    background: var(--bg-app);
   }
   .bar {
     position: absolute;
@@ -334,8 +334,8 @@
     inset: 0;
     cursor: grab;
     touch-action: none;
-    background-color: #0a0d12;
-    background-image: radial-gradient(circle, rgba(239, 230, 210, 0.1) 1px, transparent 1.3px);
+    background-color: var(--bg-app);
+    background-image: radial-gradient(circle, color-mix(in srgb, var(--ink) 10%, transparent) 1px, transparent 1.3px);
     background-size: 24px 24px;
   }
   .stage.editing {
@@ -373,21 +373,21 @@
   }
   .pin path {
     fill: var(--pc);
-    stroke: rgba(15, 20, 28, 0.9);
+    stroke: color-mix(in srgb, var(--bg-app) 90%, transparent);
     stroke-width: 1.4;
   }
   .pin circle {
-    fill: rgba(15, 20, 28, 0.85);
+    fill: color-mix(in srgb, var(--bg-app) 85%, transparent);
   }
   .pin.nested circle {
-    fill: #efe6d2;
+    fill: var(--ink);
   }
   .pin:hover svg,
   .pin.sel svg {
     transform: scale(1.18);
   }
   .pin.sel path {
-    stroke: #efe6d2;
+    stroke: var(--ink);
     stroke-width: 2;
   }
   .pl {
@@ -399,7 +399,7 @@
     font-family: var(--font-display);
     font-size: 14px;
     font-weight: 600;
-    color: #f6efdd;
+    color: var(--ink);
     text-shadow: 0 0 3px #000, 0 0 6px #000, 0 1px 2px #000;
     pointer-events: none;
   }

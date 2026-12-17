@@ -82,7 +82,7 @@
   }
   path {
     fill: none;
-    stroke: rgba(227, 191, 116, 0.55);
+    stroke: color-mix(in srgb, var(--accent) 55%, transparent);
     stroke-width: 1.8;
   }
   .pick {

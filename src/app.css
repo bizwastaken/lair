@@ -1,53 +1,68 @@
-@import '@fontsource-variable/fraunces/full.css';
-@import '@fontsource-variable/fraunces/full-italic.css';
-@import '@fontsource/alegreya-sans/400.css';
-@import '@fontsource/alegreya-sans/400-italic.css';
-@import '@fontsource/alegreya-sans/500.css';
-@import '@fontsource/alegreya-sans/700.css';
+@import '@fontsource-variable/inter/opsz.css';
+@import '@fontsource-variable/newsreader/opsz.css';
+@import '@fontsource-variable/newsreader/opsz-italic.css';
 
 /*
-  Lair's look: a lantern-lit map table at night.
-  - Night ink (blue-black, never neutral grey) for the room and chrome.
-  - Lantern amber marks what's active. Flat surfaces: no glows, blurs or gradients.
-  - Moss is the living world: links, places, success.
-  - Pages are parchment folios set on the table (Settings > Look can switch them to night).
-  Fraunces (soft, slightly wonky) for display; Alegreya Sans for everything you read and click.
+  Lair's look follows the owner's Obsidian vault (ITS theme + the "Campaign look" snippet):
+  flat surfaces in the palette's colours, square corners, a book serif for headings,
+  each heading level in its own colour with a coloured underline. The palette and
+  corners are settings (src/lib/palettes.ts sets these variables at runtime).
 */
 :root {
-  --font-display: 'Fraunces Variable', 'Iowan Old Style', Georgia, serif;
-  --font-ui: 'Alegreya Sans', 'Segoe UI', system-ui, sans-serif;
+  --font-display: 'Newsreader Variable', 'Book Antiqua', 'Palatino Linotype', Georgia, serif;
+  --font-ui: 'Inter Variable', system-ui, 'Segoe UI', -apple-system, sans-serif;
+  --h-rule: 1;
 
-  --night: #0f141c;
-  --night-2: #151c27;
-  --night-3: #1d2633;
+  /* Dungeon palette (replaced at runtime by the chosen one). */
+  --bg-app: #0f1113;
+  --bg-side: #121518;
+  --bg-note: #171a1e;
+  --bg-raised: #1c2024;
+  --bg-input: #252a30;
+  --bg-embed: #14171a;
+  --hr: #2b3036;
+  --ink: #d8d3c7;
+  --ink-2: #a3a097;
+  --ink-3: #85847d;
+  --ink-4: #5f6266;
+  --accent: #e05a46;
+  --accent-lite: #f2836b;
+  --accent-dark: #642019;
+  --accent-ink: #1f0704;
+  --link: #f2836b;
+  --tag: #301412;
+  --tag-text: #f2836b;
+  --code: #c9b27a;
+  --h1: #f2836b;
+  --h2: #e66f72;
+  --h3: #d6a86c;
+  --h4: #d68fa6;
+  --h5: #8fb3a0;
+  --h6: #a3a097;
 
-  --ink: #efe6d2;
-  --ink-2: #c3b9a4;
-  --ink-3: #8f8775;
-  --ink-4: #635d52;
-
-  --glass: #141b25;
-  --glass-strong: #111720;
-  --glass-soft: rgba(239, 230, 210, 0.04);
-  --line: rgba(239, 230, 210, 0.09);
-  --line-strong: rgba(239, 230, 210, 0.17);
-
-  --lantern: #e9a94e;
-  --moss: #93b98a;
-  --accent: var(--lantern);
-  --accent-ink: #2a1a06;
-  --accent-soft: rgba(233, 169, 78, 0.15);
-  --link: var(--moss);
-  --gold: #e3bf74;
-  --danger: #df7f6e;
+  /* Older names, kept so every screen follows the palette. */
+  --night: var(--bg-app);
+  --night-2: var(--bg-side);
+  --night-3: var(--bg-raised);
+  --glass: var(--bg-raised);
+  --glass-strong: var(--bg-side);
+  --glass-soft: color-mix(in srgb, var(--ink) 4%, transparent);
+  --line: var(--hr);
+  --line-strong: color-mix(in srgb, var(--hr), var(--ink) 22%);
+  --lantern: var(--accent);
+  --moss: var(--h5);
+  --gold: var(--h3);
+  --accent-soft: color-mix(in srgb, var(--accent) 15%, transparent);
+  --danger: #e0786a;
 
   --parchment: #e7dbbf;
   --parchment-ink: #2b2318;
 
-  --radius: 6px;
-  --radius-sm: 4px;
+  --radius: 0px;
+  --radius-sm: 0px;
   --shadow: 0 12px 30px -12px rgba(0, 0, 0, 0.7);
   --blur: none;
+  line-height: 1.1;
 
   color-scheme: dark;
   font-family: var(--font-ui);
@@ -99,7 +114,7 @@ a {
   height: 10px;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(236, 230, 214, 0.1);
+  background: color-mix(in srgb, var(--ink) 12%, transparent);
   border-radius: 6px;
   border: 3px solid transparent;
   background-clip: padding-box;
@@ -114,9 +129,8 @@ h3,
 h4,
 .display {
   font-family: var(--font-display);
-  font-weight: 560;
-  font-variation-settings: 'SOFT' 100, 'WONK' 1;
-  letter-spacing: -0.005em;
+  font-weight: 700;
+  letter-spacing: 0;
   line-height: 1.1;
 }
 
@@ -136,7 +150,7 @@ h4,
   gap: 6px;
   height: 28px;
   padding: 0 12px;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   border: 1px solid var(--line-strong);
   background: rgba(10, 12, 10, 0.35);
   color: var(--ink-2);
@@ -162,7 +176,7 @@ h4,
   gap: 7px;
   height: 32px;
   padding: 0 14px;
-  border-radius: 9px;
+  border-radius: var(--radius-sm);
   font-size: 14px;
   font-weight: 500;
   color: var(--ink-2);
@@ -175,18 +189,18 @@ h4,
   background: rgba(255, 255, 255, 0.07);
 }
 .btn.primary {
-  background: #d99a45;
-  border-color: #d99a45;
+  background: var(--accent);
+  border-color: var(--accent);
   color: var(--accent-ink);
   font-weight: 700;
 }
 .btn.primary:hover {
-  background: #e5a852;
+  background: var(--accent-lite);
   color: var(--accent-ink);
 }
 .btn.danger:hover {
   color: var(--danger);
-  border-color: rgba(224, 139, 122, 0.4);
+  border-color: color-mix(in srgb, var(--danger) 40%, transparent);
 }
 .btn.icon {
   width: 32px;
@@ -218,9 +232,9 @@ h4,
   width: 100%;
   height: 34px;
   padding: 0 11px;
-  border-radius: 9px;
+  border-radius: var(--radius-sm);
   border: 1px solid var(--line);
-  background: rgba(5, 8, 13, 0.35);
+  background: var(--bg-input);
   outline: none;
   transition: border-color 0.15s;
 }
@@ -242,7 +256,6 @@ textarea.input {
   font-style: italic;
   font-size: 14px;
   font-weight: 400;
-  font-variation-settings: 'SOFT' 100, 'WONK' 1;
   letter-spacing: 0;
   color: var(--ink-3);
 }
@@ -255,7 +268,7 @@ kbd {
   font-family: var(--font-ui);
   font-size: 11px;
   padding: 1px 6px;
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
   border: 1px solid var(--line-strong);
   color: var(--ink-3);
 }
@@ -273,8 +286,8 @@ kbd {
 /* ---------- rendered markdown ---------- */
 
 .prose {
-  font-size: 17px;
-  line-height: 1.62;
+  font-size: 16px;
+  line-height: 1.6;
   color: var(--ink);
   max-width: 68ch;
 }
@@ -284,18 +297,34 @@ kbd {
 .prose h4 {
   margin: 1.6em 0 0.5em;
 }
+.prose h1 {
+  font-size: 30px;
+  color: var(--h1);
+}
+/* Each level has its own colour and a coloured underline, as in the vault. */
 .prose h2 {
-  font-size: 29px;
-  padding-bottom: 10px;
-  /* a hand-drawn flourish instead of a hairline */
-  background: var(--flourish) left bottom / 150px 9px no-repeat;
+  font-size: 25px;
+  color: var(--h2);
+  padding-bottom: 5px;
+  border-bottom: 2px solid color-mix(in srgb, var(--h2) calc(55% * var(--h-rule)), transparent);
 }
 .prose h3 {
-  font-size: 22px;
+  font-size: 20px;
+  color: var(--h3);
+  padding-bottom: 3px;
+  border-bottom: 1px solid color-mix(in srgb, var(--h3) calc(40% * var(--h-rule)), transparent);
 }
 .prose h4 {
-  font-size: 18.5px;
-  color: var(--ink-2);
+  font-size: 17.5px;
+  color: var(--h4);
+}
+.prose h5 {
+  font-size: 16px;
+  color: var(--h5);
+}
+.prose h6 {
+  font-size: 15px;
+  color: var(--h6);
 }
 .prose > :first-child {
   margin-top: 0;
@@ -314,7 +343,7 @@ kbd {
   color: var(--ink-4);
 }
 .prose strong {
-  color: var(--ink-strong, #fff6e2);
+  color: var(--ink-strong, color-mix(in srgb, var(--ink), #fff 25%));
   font-weight: 700;
 }
 .prose hr {
@@ -333,12 +362,13 @@ kbd {
 .prose code {
   font-size: 0.88em;
   padding: 1px 5px;
-  border-radius: 5px;
-  background: rgba(255, 255, 255, 0.06);
+  border-radius: var(--radius-sm);
+  color: var(--code);
+  background: var(--bg-input);
 }
 .prose pre {
   padding: 12px 14px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: rgba(0, 0, 0, 0.35);
   overflow: auto;
 }
@@ -360,13 +390,13 @@ kbd {
 }
 .prose img {
   max-width: 100%;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
 }
 .prose mark {
-  background: rgba(214, 181, 109, 0.28);
+  background: color-mix(in srgb, var(--accent) 24%, transparent);
   color: inherit;
   padding: 0 2px;
-  border-radius: 3px;
+  border-radius: var(--radius-sm);
 }
 .prose input[type='checkbox'] {
   accent-color: var(--accent);
@@ -396,8 +426,8 @@ kbd {
   margin: 1.2em 0;
   padding: 10px 18px 4px;
   border-left: 2px solid color-mix(in srgb, var(--accent) 60%, transparent);
-  background: color-mix(in srgb, var(--accent) 5%, transparent);
-  border-radius: 0 10px 10px 0;
+  background: var(--bg-embed);
+  border-radius: 0 var(--radius) var(--radius) 0;
 }
 .embed-head {
   font-family: var(--font-display);
@@ -419,7 +449,7 @@ kbd {
 }
 .embed-img {
   max-width: 100%;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   display: inline-block;
   vertical-align: middle;
 }
@@ -470,7 +500,7 @@ details.callout > summary {
   background: rgba(180, 138, 214, 0.07);
 }
 .callout-secret .callout-title {
-  color: #d3b5ec;
+  color: var(--secret-ink, #d3b5ec);
 }
 .callout-warning,
 .callout-danger {
@@ -489,11 +519,6 @@ details.callout > summary {
   border-left-color: var(--gold);
 }
 
-/* Flourish for section headings (light ink on night, dark ink on parchment). */
-:root {
-  --flourish: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 150 9'%3E%3Cpath d='M1 5.5 C 20 2, 38 8, 58 4.5 S 92 2.5, 104 5 M110 4.8 l4 -2.8 l4 2.8 l-4 2.8 z M124 5 C 132 3.5, 140 6.5, 149 4.5' fill='none' stroke='%23e9a94e' stroke-opacity='.65' stroke-width='1.2' stroke-linecap='round'/%3E%3C/svg%3E");
-}
-
 /* ---------- parchment folio (page bodies) ---------- */
 
 .folio {
@@ -504,10 +529,18 @@ details.callout > summary {
   --ink-4: #a5937a;
   --line: rgba(70, 48, 22, 0.16);
   --line-strong: rgba(70, 48, 22, 0.28);
-  --link: #4f6b2c;
+  --link: #8a3a22;
   --gold: #9a6a22;
+  --code: #6b4a1c;
+  --bg-input: rgba(70, 48, 22, 0.08);
+  --bg-embed: rgba(70, 48, 22, 0.06);
+  --h1: #7a2a18;
+  --h2: #8a3a22;
+  --h3: #7a5a1c;
+  --h4: #6a3a52;
+  --h5: #3a5a48;
+  --h6: #5a4a35;
   --glass-soft: rgba(70, 48, 22, 0.05);
-  --flourish: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 150 9'%3E%3Cpath d='M1 5.5 C 20 2, 38 8, 58 4.5 S 92 2.5, 104 5 M110 4.8 l4 -2.8 l4 2.8 l-4 2.8 z M124 5 C 132 3.5, 140 6.5, 149 4.5' fill='none' stroke='%238a5a1c' stroke-opacity='.7' stroke-width='1.2' stroke-linecap='round'/%3E%3C/svg%3E");
   color: var(--ink);
   background:
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .25 0 0 0 0 .12 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23n)'/%3E%3C/svg%3E"),
@@ -543,8 +576,7 @@ details.callout > summary {
 .folio .prose > h1:first-child + p::first-letter {
   float: left;
   font-family: var(--font-display);
-  font-variation-settings: 'SOFT' 100, 'WONK' 1, 'opsz' 144;
-  font-weight: 600;
+  font-weight: 700;
   font-size: 3.6em;
   line-height: 0.82;
   margin: 0.06em 0.1em 0 0;

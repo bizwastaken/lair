@@ -39,7 +39,7 @@
     padding: 0 10px 0 8px;
     border-radius: 6px;
     background: #161d28;
-    border: 1.5px solid color-mix(in srgb, var(--c, #efe6d2) 40%, transparent);
+    border: 1.5px solid color-mix(in srgb, var(--c, var(--ink)) 40%, transparent);
     box-shadow: 0 10px 26px -14px rgba(0, 0, 0, 0.9);
     text-align: left;
     color: var(--ink);
@@ -49,7 +49,7 @@
   }
   .nc.focus {
     border-color: var(--lantern);
-    box-shadow: 0 0 0 3px rgba(233, 169, 78, 0.2), 0 10px 26px -14px rgba(0, 0, 0, 0.9);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent), 0 10px 26px -14px rgba(0, 0, 0, 0.9);
   }
   .av {
     width: 36px;
@@ -58,13 +58,13 @@
     flex: none;
     background-size: cover;
     background-position: center;
-    border: 1.5px solid color-mix(in srgb, var(--c, #efe6d2) 55%, transparent);
+    border: 1.5px solid color-mix(in srgb, var(--c, var(--ink)) 55%, transparent);
   }
   .av.ic {
     display: grid;
     place-items: center;
     color: var(--c);
-    background: color-mix(in srgb, var(--c, #efe6d2) 12%, transparent);
+    background: color-mix(in srgb, var(--c, var(--ink)) 12%, transparent);
   }
   .txt {
     display: flex;
@@ -73,7 +73,6 @@
   }
   .ttl {
     font-family: var(--font-display);
-    font-variation-settings: 'SOFT' 100, 'WONK' 1;
     font-size: 16px;
     font-weight: 560;
     white-space: nowrap;

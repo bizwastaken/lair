@@ -51,8 +51,8 @@
     min-height: 0;
     overflow: hidden;
     cursor: grab;
-    background-color: rgba(8, 11, 16, 0.55);
-    background-image: radial-gradient(circle, rgba(239, 230, 210, 0.13) 1px, transparent 1.3px);
+    background-color: color-mix(in srgb, var(--bg-app) 55%, transparent);
+    background-image: radial-gradient(circle, color-mix(in srgb, var(--ink) 13%, transparent) 1px, transparent 1.3px);
     touch-action: none;
   }
   .stage:active {
