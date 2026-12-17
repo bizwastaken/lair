@@ -54,6 +54,8 @@ pub fn map_type(raw: &str) -> (&'static str, &'static str) {
 static FRONTMATTER: Lazy<Regex> = Lazy::new(|| Regex::new(r"(?s)\A---\r?\n(.*?)\r?\n---\r?\n?").unwrap());
 static CODE_QUERY: Lazy<Regex> = Lazy::new(|| Regex::new(r"(?s)```(?:base|dataview|dataviewjs|meta-bind[\w-]*)\r?\n.*?```\r?\n?").unwrap());
 static HINT: Lazy<Regex> = Lazy::new(|| Regex::new(r#"(?s)<small class="section-hint">.*?</small>\r?\n?"#).unwrap());
+static BODY_IMAGE: Lazy<Regex> =
+    Lazy::new(|| Regex::new(r"(?i)!\[\[([^\]|#]+\.(?:png|jpe?g|gif|webp|svg|avif))(\|[^\]]*)?\]\]").unwrap());
 static EMBED_LINK: Lazy<Regex> = Lazy::new(|| Regex::new(r"!?\[\[([^\]|#]+)").unwrap());
 
 /// Drop callout blocks that only hold Meta Bind VIEW fields (the old infoboxes).
@@ -90,6 +92,28 @@ pub fn clean_body(body: &str) -> String {
     let b = strip_metabind_callouts(&b);
     let b = b.replace("`VIEW[", "`").replace("`INPUT[", "`");
     b.trim().to_string() + "\n"
+}
+
+/// Copy images embedded in a note body (`![[map.png]]`) into the world's assets and point the embed there.
+fn copy_body_images(body: &str, files: &HashMap<String, PathBuf>, assets: &Path, report: &mut ImportReport) -> Result<String, String> {
+    let mut err = None;
+    let out = BODY_IMAGE.replace_all(body, |c: &regex::Captures| {
+        let fname = Path::new(c[1].trim()).file_name().map(|f| f.to_string_lossy().to_lowercase()).unwrap_or_default();
+        let Some(src) = files.get(&fname) else { return c[0].to_string() };
+        let dest = assets.join(src.file_name().unwrap());
+        if !dest.exists() {
+            if let Err(e) = std::fs::create_dir_all(assets).and_then(|_| std::fs::copy(src, &dest)) {
+                err = Some(e.to_string());
+                return c[0].to_string();
+            }
+            report.images += 1;
+        }
+        format!("![[assets/{}{}]]", src.file_name().unwrap().to_string_lossy(), c.get(2).map(|m| m.as_str()).unwrap_or(""))
+    });
+    match err {
+        Some(e) => Err(e),
+        None => Ok(out.into_owned()),
+    }
 }
 
 fn yaml_to_json(v: serde_yaml::Value) -> Value {
@@ -276,7 +300,7 @@ pub fn import_vault(db: &mut Db, vault: &Path, world_dir: &Path) -> Result<Impor
             banner,
             summary,
             props: Value::Object(props),
-            body: clean_body(&body),
+            body: copy_body_images(&clean_body(&body), &files, &assets, &mut report)?,
             pinned: false,
             created: 0,
             updated: 0,
@@ -373,7 +397,7 @@ mod tests {
         std::fs::create_dir_all(vault.join("Places/Yatamon")).unwrap();
         std::fs::create_dir_all(vault.join(".obsidian")).unwrap();
         std::fs::create_dir_all(vault.join("Assets/Templates")).unwrap();
-        std::fs::write(vault.join("Places/Yatamon.md"), "---\ntype: location\n---\nA port.\n").unwrap();
+        std::fs::write(vault.join("Places/Yatamon.md"), "---\ntype: location\n---\nA port.\n\n![[soren.png|300]]\n").unwrap();
         std::fs::write(vault.join("soren.png"), [137u8, 80, 78, 71]).unwrap();
         std::fs::write(
             vault.join("Places/Yatamon/Soren Ferwake.md"),
@@ -394,6 +418,8 @@ mod tests {
         assert_eq!(r.images, 1);
         let pages = db.list_pages().unwrap();
         let soren = pages.iter().find(|p| p.title == "Soren Ferwake").unwrap();
+        let yat = pages.iter().find(|p| p.title == "Yatamon").unwrap();
+        assert!(db.get_page(&yat.id).unwrap().unwrap().body.contains("![[assets/soren.png|300]]"));
         let yatamon = pages.iter().find(|p| p.title == "Yatamon").unwrap();
         assert_eq!(soren.type_id, "character");
         assert_eq!(soren.subtype, "NPC");

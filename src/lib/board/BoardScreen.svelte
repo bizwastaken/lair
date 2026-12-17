@@ -371,7 +371,7 @@
     else app.openTitle(a.dataset.title ?? '');
   }
 
-  const renderText = (md: string) => render(md, { resolve: (t) => app.pageByTitle.get(t.toLowerCase()), showSecrets: app.settings.showSecrets !== false });
+  const renderText = (md: string) => render(md, { resolve: (t) => app.pageByTitle.get(t.toLowerCase()), showSecrets: app.settings.showSecrets !== false, asset: (s) => app.asset(s) });
 
   async function rename(name: string) {
     if (!board || !name.trim()) return;

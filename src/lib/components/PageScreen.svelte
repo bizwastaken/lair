@@ -3,7 +3,7 @@
   import { fmtLong, parseDate } from '../calendar';
   import { app } from '../store.svelte';
   import { api } from '../api';
-  import { render } from '../markdown';
+  import { embedTitles, render } from '../markdown';
   import { linkTitle } from '../links';
   import { pickImage } from '../image';
   import type { Page, PageSummary, Relation } from '../types';
@@ -84,11 +84,30 @@
     await flush();
   }
 
+  // Bodies of pages embedded with ![[Title]], loaded as they're needed (two levels deep).
+  let embeds = $state<Record<string, string>>({});
+  $effect(() => {
+    void page?.id;
+    embeds = {};
+  });
+  $effect(() => {
+    const body = page?.body ?? '';
+    const want = (md: string) => embedTitles(md).filter((t) => app.pageByTitle.has(t.toLowerCase()) && !(t.toLowerCase() in untrack(() => embeds)));
+    for (const t of want(body)) {
+      api.getPage(app.pageByTitle.get(t.toLowerCase())!.id).then((p) => {
+        embeds = { ...embeds, [t.toLowerCase()]: p?.body ?? '' };
+        for (const n of want(p?.body ?? '')) api.getPage(app.pageByTitle.get(n.toLowerCase())!.id).then((q) => (embeds = { ...embeds, [n.toLowerCase()]: q?.body ?? '' }));
+      });
+    }
+  });
+
   const html = $derived(
     page
       ? render(page.body, {
           resolve: (t) => app.pageByTitle.get(t.toLowerCase()),
           showSecrets,
+          asset: (src) => app.asset(src),
+          embed: (t) => embeds[t.toLowerCase()],
         })
       : '',
   );

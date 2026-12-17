@@ -393,6 +393,49 @@ kbd {
   border-bottom-style: dashed;
 }
 
+/* A page or section embedded with ![[Page#Section]]. */
+.embed {
+  margin: 1.2em 0;
+  padding: 10px 18px 4px;
+  border-left: 2px solid color-mix(in srgb, var(--accent) 60%, transparent);
+  background: color-mix(in srgb, var(--accent) 5%, transparent);
+  border-radius: 0 10px 10px 0;
+}
+.embed-head {
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: 14px;
+  margin-bottom: 4px;
+}
+.embed-head .wikilink {
+  border-bottom: none;
+}
+.embed-pending {
+  padding-bottom: 10px;
+}
+.embed-body > :first-child {
+  margin-top: 0;
+}
+.embed-body h2 {
+  font-size: 1.15em;
+}
+.embed-img {
+  max-width: 100%;
+  border-radius: 8px;
+  display: inline-block;
+  vertical-align: middle;
+}
+.folio .embed {
+  background: rgba(120, 80, 30, 0.07);
+  border-left-color: rgba(138, 79, 26, 0.55);
+}
+.folio .embed-body p:first-child::first-letter {
+  float: none;
+  font: inherit;
+  color: inherit;
+  margin: 0;
+}
+
 .callout {
   margin: 1.1em 0;
   padding: 12px 16px;
