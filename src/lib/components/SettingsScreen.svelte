@@ -115,7 +115,7 @@
         {#if api.backend !== 'sqlite'}<p class="muted small-p">Importing needs the desktop app.</p>{/if}
         {#if report}
           <p class="report">
-            Imported {report.imported} new and updated {report.updated} pages{report.images ? `, copied ${report.images} images` : ''}.
+            Imported {report.imported} new and updated {report.updated} pages{report.images ? `, copied ${report.images} images` : ''}{report.boards ? `, brought in ${report.boards} canvases as boards` : ''}.
             {Object.entries(report.by_type).map(([t, n]) => `${n} ${app.typeById.get(t)?.plural ?? t}`).join(' · ')}
             {#if report.calendar}<br />Your Calendarium calendar came across too ({app.calendar.name}, today is {fmtLong(app.calendar, app.today)}).{/if}
           </p>

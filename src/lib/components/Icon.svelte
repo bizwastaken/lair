@@ -4,6 +4,18 @@
   import CalendarDays from '@lucide/svelte/icons/calendar-days';
   import Castle from '@lucide/svelte/icons/castle';
   import Check from '@lucide/svelte/icons/check';
+  import Shapes from '@lucide/svelte/icons/shapes';
+  import StickyNote from '@lucide/svelte/icons/sticky-note';
+  import ImagePlus from '@lucide/svelte/icons/image-plus';
+  import Maximize from '@lucide/svelte/icons/maximize';
+  import Undo2 from '@lucide/svelte/icons/undo-2';
+  import Redo2 from '@lucide/svelte/icons/redo-2';
+  import Globe from '@lucide/svelte/icons/globe';
+  import SquareDashed from '@lucide/svelte/icons/square-dashed';
+  import Palette from '@lucide/svelte/icons/palette';
+  import MoveRight from '@lucide/svelte/icons/move-right';
+  import ArrowRightLeft from '@lucide/svelte/icons/arrow-right-left';
+  import Minus from '@lucide/svelte/icons/minus';
   import ChevronLeft from '@lucide/svelte/icons/chevron-left';
   import ChartGantt from '@lucide/svelte/icons/chart-gantt';
   import Moon from '@lucide/svelte/icons/moon';
@@ -42,6 +54,7 @@
 
   export const ICONS = {
     'arrow-left': ArrowLeft, 'book-open': BookOpen, 'calendar-days': CalendarDays, castle: Castle, check: Check,
+    'shapes': Shapes, 'sticky-note': StickyNote, 'image-plus': ImagePlus, 'maximize': Maximize, 'undo-2': Undo2, 'redo-2': Redo2, 'globe': Globe, 'square-dashed': SquareDashed, 'palette': Palette, 'move-right': MoveRight, 'arrow-right-left': ArrowRightLeft, 'minus': Minus,
     'chevron-down': ChevronDown, 'chevron-left': ChevronLeft, 'chart-gantt': ChartGantt, moon: Moon, 'columns-2': Columns2, 'chevron-right': ChevronRight, dices: Dices, eye: Eye, 'eye-off': EyeOff,
     feather: Feather, 'file-text': FileText, folder: Folder, gem: Gem, hourglass: Hourglass, house: House, image: ImageIcon,
     layers: Layers, 'layout-dashboard': LayoutDashboard, link: Link, map: MapIcon, 'map-pin': MapPin, network: Network, 'paw-print': PawPrint,

@@ -79,3 +79,57 @@ export interface Settings {
   showSecrets?: boolean;
   [key: string]: unknown;
 }
+
+// ----- boards (JSON Canvas, Obsidian's format) -----
+
+export type CanvasColor = '' | '1' | '2' | '3' | '4' | '5' | '6' | string;
+
+export interface CanvasNode {
+  id: string;
+  type: 'text' | 'file' | 'group' | 'link';
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  color?: CanvasColor;
+  /** text: Markdown. */
+  text?: string;
+  /** file: a page title, or an image (assets/… path, data: URL or web URL). */
+  file?: string;
+  /** group: label. */
+  label?: string;
+  /** link: web address. */
+  url?: string;
+}
+
+export interface CanvasEdge {
+  id: string;
+  fromNode: string;
+  toNode: string;
+  fromSide?: 'top' | 'right' | 'bottom' | 'left';
+  toSide?: 'top' | 'right' | 'bottom' | 'left';
+  fromEnd?: 'none' | 'arrow';
+  toEnd?: 'none' | 'arrow';
+  color?: CanvasColor;
+  label?: string;
+}
+
+export interface BoardData {
+  nodes: CanvasNode[];
+  edges: CanvasEdge[];
+  view?: { x: number; y: number; zoom: number };
+}
+
+export interface Board {
+  id: string;
+  name: string;
+  data: BoardData;
+  updated: number;
+}
+
+export interface BoardSummary {
+  id: string;
+  name: string;
+  updated: number;
+  nodes: number;
+}

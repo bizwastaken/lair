@@ -50,6 +50,7 @@
       ['Home', 'house', () => app.go({ name: 'home' })],
       ['Templates', 'layers', () => app.openGallery()],
       ['Timeline', 'chart-gantt', () => app.go({ name: 'timeline' })],
+      ['Boards', 'shapes', () => app.go({ name: 'boards' })],
       ['Relationship graph', 'network', () => app.go({ name: 'graph' })],
       ['Table (VTT)', 'swords', () => app.go({ name: 'table' })],
       ['World settings', 'settings', () => app.go({ name: 'settings' })],

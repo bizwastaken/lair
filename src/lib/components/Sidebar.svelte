@@ -30,7 +30,7 @@
 </script>
 
 {#snippet leaf(p: PageSummary, depth: number)}
-  <button class="item leaf" class:active={activeId === p.id} style:padding-left={`${8 + depth * 14}px`} onclick={(e) => app.openPage(p.id, e)} title="Ctrl click to open beside">
+  <button class="item leaf" class:active={activeId === p.id} style:padding-left={`${8 + depth * 14}px`} onclick={(e) => app.openPage(p.id, e)} title="Ctrl click to open beside, or drag onto a board" draggable="true" ondragstart={(e) => e.dataTransfer?.setData('text/lair-page', p.title)}>
     <span class="t">{p.title}</span>
     {#if p.subtype}<span class="sub">{p.subtype}</span>{/if}
   </button>
@@ -58,7 +58,7 @@
   {#if app.pinned.length}
     <div class="section-label label">Pinned</div>
     {#each app.pinned as p (p.id)}
-      <button class="item" class:active={activeId === p.id} onclick={(e) => app.openPage(p.id, e)} title="Ctrl click to open beside">
+      <button class="item" class:active={activeId === p.id} onclick={(e) => app.openPage(p.id, e)} title="Ctrl click to open beside, or drag onto a board" draggable="true" ondragstart={(e) => e.dataTransfer?.setData('text/lair-page', p.title)}>
         <Icon name="pin" size={13} />
         <span class="t">{p.title}</span>
       </button>

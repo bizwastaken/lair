@@ -13,6 +13,8 @@ export type View =
   | { name: 'type'; id: string }
   | { name: 'graph' }
   | { name: 'timeline' }
+  | { name: 'boards' }
+  | { name: 'board'; id: string }
   | { name: 'table' }
   | { name: 'settings'; tab?: string };
 

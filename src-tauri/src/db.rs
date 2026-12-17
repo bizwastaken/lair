@@ -59,6 +59,12 @@ CREATE TABLE IF NOT EXISTS relations (
   attitude TEXT NOT NULL DEFAULT 'neutral',
   note TEXT NOT NULL DEFAULT ''
 );
+CREATE TABLE IF NOT EXISTS boards (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  data TEXT NOT NULL DEFAULT '{}',
+  updated INTEGER NOT NULL DEFAULT 0
+);
 CREATE VIRTUAL TABLE IF NOT EXISTS pages_fts USING fts5(id UNINDEXED, title, summary, body, tokenize='porter unicode61');
 "#;
 
@@ -124,6 +130,26 @@ pub struct Page {
     pub created: i64,
     #[serde(default)]
     pub updated: i64,
+}
+
+/// An infinite canvas. `data` is JSON Canvas (Obsidian's format): {nodes, edges}, plus `view`.
+#[derive(Serialize, Deserialize, Clone, Debug)]
+pub struct Board {
+    #[serde(default)]
+    pub id: String,
+    pub name: String,
+    #[serde(default)]
+    pub data: Value,
+    #[serde(default)]
+    pub updated: i64,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug)]
+pub struct BoardSummary {
+    pub id: String,
+    pub name: String,
+    pub updated: i64,
+    pub nodes: i64,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -500,6 +526,61 @@ impl Db {
         self.conn.execute("DELETE FROM relations WHERE id = ?1", params![id]).map_err(e)?;
         Ok(())
     }
+
+    pub fn list_boards(&self) -> Result<Vec<BoardSummary>> {
+        let mut st = self
+            .conn
+            .prepare("SELECT id, name, updated, COALESCE(json_array_length(data, '$.nodes'), 0) FROM boards ORDER BY updated DESC")
+            .map_err(e)?;
+        let rows = st
+            .query_map([], |r| Ok(BoardSummary { id: r.get(0)?, name: r.get(1)?, updated: r.get(2)?, nodes: r.get(3)? }))
+            .map_err(e)?;
+        rows.collect::<std::result::Result<_, _>>().map_err(e)
+    }
+
+    pub fn get_board(&self, id: &str) -> Result<Option<Board>> {
+        self.conn
+            .query_row("SELECT id, name, data, updated FROM boards WHERE id = ?1", params![id], |r| {
+                Ok(Board {
+                    id: r.get(0)?,
+                    name: r.get(1)?,
+                    data: serde_json::from_str(&r.get::<_, String>(2)?).unwrap_or(Value::Null),
+                    updated: r.get(3)?,
+                })
+            })
+            .optional()
+            .map_err(e)
+    }
+
+    pub fn board_by_name(&self, name: &str) -> Result<Option<String>> {
+        self.conn
+            .query_row("SELECT id FROM boards WHERE name = ?1 COLLATE NOCASE", params![name], |r| r.get(0))
+            .optional()
+            .map_err(e)
+    }
+
+    pub fn save_board(&self, mut b: Board) -> Result<Board> {
+        if b.id.is_empty() {
+            b.id = uuid::Uuid::new_v4().to_string();
+        }
+        if b.data.is_null() {
+            b.data = serde_json::json!({ "nodes": [], "edges": [] });
+        }
+        b.updated = now();
+        self.conn
+            .execute(
+                "INSERT INTO boards(id, name, data, updated) VALUES(?1, ?2, ?3, ?4)
+                 ON CONFLICT(id) DO UPDATE SET name=excluded.name, data=excluded.data, updated=excluded.updated",
+                params![b.id, b.name, b.data.to_string(), b.updated],
+            )
+            .map_err(e)?;
+        Ok(b)
+    }
+
+    pub fn delete_board(&self, id: &str) -> Result<()> {
+        self.conn.execute("DELETE FROM boards WHERE id = ?1", params![id]).map_err(e)?;
+        Ok(())
+    }
 }
 
 #[cfg(test)]
@@ -547,6 +628,21 @@ mod tests {
         db.delete_page(&a.id).unwrap();
         assert!(db.get_page(&a.id).unwrap().is_none());
         assert!(db.search("lantern", 10).unwrap().is_empty());
+    }
+
+    #[test]
+    fn boards() {
+        let db = temp_db();
+        let b = db
+            .save_board(Board { id: String::new(), name: "Mystery".into(), data: serde_json::json!({ "nodes": [{ "id": "a" }, { "id": "b" }], "edges": [] }), updated: 0 })
+            .unwrap();
+        let list = db.list_boards().unwrap();
+        assert_eq!(list.len(), 1);
+        assert_eq!(list[0].nodes, 2);
+        assert_eq!(db.get_board(&b.id).unwrap().unwrap().data["nodes"][1]["id"], "b");
+        assert_eq!(db.board_by_name("mystery").unwrap(), Some(b.id.clone()));
+        db.delete_board(&b.id).unwrap();
+        assert!(db.list_boards().unwrap().is_empty());
     }
 
     #[test]

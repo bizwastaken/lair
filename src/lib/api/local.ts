@@ -2,7 +2,7 @@
 // Used for UI development and previews only; the desktop app uses SQLite.
 
 import type { LairApi } from './index';
-import type { Page, PageSummary, PageType, Relation, Settings } from '../types';
+import type { Board, Page, PageSummary, PageType, Relation, Settings } from '../types';
 import { extractLinks } from '../links';
 
 interface Store {
@@ -10,6 +10,7 @@ interface Store {
   types: PageType[];
   pages: Page[];
   relations: Relation[];
+  boards?: Board[];
 }
 
 const KEY = 'lair-world-v1';
@@ -169,6 +170,25 @@ export const localApi: LairApi = {
   },
   async deleteRelation(id) {
     db.relations = db.relations.filter((r) => r.id !== id);
+    save();
+  },
+  async listBoards() {
+    return (db.boards ?? [])
+      .map((b) => ({ id: b.id, name: b.name, updated: b.updated, nodes: b.data?.nodes?.length ?? 0 }))
+      .sort((a, b) => b.updated - a.updated);
+  },
+  async getBoard(id) {
+    const b = (db.boards ?? []).find((x) => x.id === id);
+    return b ? structuredClone(b) : null;
+  },
+  async saveBoard(input) {
+    const b: Board = { id: input.id || uid(), name: input.name, data: input.data ?? { nodes: [], edges: [] }, updated: Date.now() };
+    db.boards = (db.boards ?? []).filter((x) => x.id !== b.id).concat(b);
+    save();
+    return structuredClone(b);
+  },
+  async deleteBoard(id) {
+    db.boards = (db.boards ?? []).filter((b) => b.id !== id);
     save();
   },
 };

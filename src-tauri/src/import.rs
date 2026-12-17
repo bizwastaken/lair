@@ -23,6 +23,8 @@ pub struct ImportReport {
     pub updated: usize,
     pub skipped: usize,
     pub images: usize,
+    /// Obsidian .canvas files brought in as boards.
+    pub boards: usize,
     pub by_type: HashMap<String, usize>,
 }
 
@@ -176,6 +178,7 @@ pub fn import_vault(db: &mut Db, vault: &Path, world_dir: &Path) -> Result<Impor
     // Index every file name so image references like [[Soren.jpg]] can be found anywhere in the vault.
     let mut files: HashMap<String, PathBuf> = HashMap::new();
     let mut notes: Vec<PathBuf> = Vec::new();
+    let mut canvases: Vec<PathBuf> = Vec::new();
     let walker = WalkDir::new(vault).into_iter().filter_entry(|e| {
         let name = e.file_name().to_string_lossy().to_lowercase();
         !(e.file_type().is_dir() && e.depth() > 0 && (SKIP_DIRS.contains(&name.as_str()) || name.starts_with('.')))
@@ -188,6 +191,8 @@ pub fn import_vault(db: &mut Db, vault: &Path, world_dir: &Path) -> Result<Impor
         files.insert(entry.file_name().to_string_lossy().to_lowercase(), p.clone());
         if p.extension().and_then(|e| e.to_str()).map(|e| e.eq_ignore_ascii_case("md")).unwrap_or(false) {
             notes.push(p);
+        } else if p.extension().and_then(|e| e.to_str()).map(|e| e.eq_ignore_ascii_case("canvas")).unwrap_or(false) {
+            canvases.push(p);
         }
     }
 
@@ -288,6 +293,48 @@ pub fn import_vault(db: &mut Db, vault: &Path, world_dir: &Path) -> Result<Impor
         }
     }
 
+    // Obsidian canvases become boards. Note cards point at pages by title; images are copied.
+    for path in canvases {
+        let Some(mut data) = std::fs::read_to_string(&path).ok().and_then(|s| serde_json::from_str::<Value>(&s).ok()) else {
+            report.skipped += 1;
+            continue;
+        };
+        if let Some(nodes) = data.get_mut("nodes").and_then(|n| n.as_array_mut()) {
+            for node in nodes.iter_mut() {
+                if node.get("type").and_then(|t| t.as_str()) != Some("file") {
+                    continue;
+                }
+                let file = node.get("file").and_then(|f| f.as_str()).unwrap_or("").to_string();
+                let fp = Path::new(&file);
+                let ext = fp.extension().and_then(|e| e.to_str()).unwrap_or("").to_lowercase();
+                let new_file = if ext == "md" {
+                    fp.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default()
+                } else if ["png", "jpg", "jpeg", "webp", "gif", "svg"].contains(&ext.as_str()) {
+                    let fname = fp.file_name().map(|f| f.to_string_lossy().to_lowercase()).unwrap_or_default();
+                    match files.get(&fname) {
+                        Some(src) => {
+                            std::fs::create_dir_all(&assets).map_err(|e| e.to_string())?;
+                            let dest = assets.join(src.file_name().unwrap());
+                            if !dest.exists() {
+                                std::fs::copy(src, &dest).map_err(|e| e.to_string())?;
+                                report.images += 1;
+                            }
+                            format!("assets/{}", src.file_name().unwrap().to_string_lossy())
+                        }
+                        None => file.clone(),
+                    }
+                } else {
+                    file.clone()
+                };
+                node["file"] = Value::String(new_file);
+            }
+        }
+        let name = path.file_stem().and_then(|s| s.to_str()).unwrap_or("Board").to_string();
+        let id = db.board_by_name(&name)?.unwrap_or_default();
+        db.save_board(crate::db::Board { id, name, data, updated: 0 })?;
+        report.boards += 1;
+    }
+
     // Calendarium's calendar and current date become the world's calendar.
     let cal_path = vault.join(".obsidian").join("plugins").join("calendarium").join("data.json");
     if let Some((calendar, today)) = std::fs::read_to_string(&cal_path)
@@ -335,6 +382,11 @@ mod tests {
         .unwrap();
         std::fs::write(vault.join("Assets/Templates/NPC.md"), "---\ntype: npc\n---\n").unwrap();
         std::fs::write(vault.join(".obsidian/x.md"), "ignored").unwrap();
+        std::fs::write(
+            vault.join("Plot.canvas"),
+            r#"{"nodes":[{"id":"a","type":"file","file":"Places/Yatamon.md","x":0,"y":0,"width":300,"height":200},{"id":"b","type":"file","file":"soren.png","x":400,"y":0,"width":200,"height":200},{"id":"c","type":"text","text":"Clue","x":0,"y":300,"width":200,"height":80}],"edges":[{"id":"e","fromNode":"a","toNode":"c"}]}"#,
+        )
+        .unwrap();
 
         let mut db = Db::open(&world.join("world.lair")).unwrap();
         let r = import_vault(&mut db, &vault, &world).unwrap();
@@ -356,11 +408,18 @@ mod tests {
         assert_eq!(db.backlinks(&yatamon.id).unwrap().len(), 1);
 
         assert!(!r.calendar);
+        assert_eq!(r.boards, 1);
+        let boards = db.list_boards().unwrap();
+        let board = db.get_board(&boards[0].id).unwrap().unwrap();
+        assert_eq!(board.name, "Plot");
+        assert_eq!(board.data["nodes"][0]["file"], "Yatamon");
+        assert_eq!(board.data["nodes"][1]["file"], "assets/soren.png");
 
         // Running it again updates instead of duplicating.
         let r2 = import_vault(&mut db, &vault, &world).unwrap();
         assert_eq!((r2.imported, r2.updated), (0, 2));
         assert_eq!(db.list_pages().unwrap().len(), 2);
+        assert_eq!(db.list_boards().unwrap().len(), 1);
     }
 
     #[test]

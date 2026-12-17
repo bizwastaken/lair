@@ -1,7 +1,7 @@
 import { invoke, convertFileSrc } from '@tauri-apps/api/core';
 import { open } from '@tauri-apps/plugin-dialog';
 import type { LairApi, LibraryFile } from './index';
-import type { Page, PageType, Relation } from '../types';
+import type { Board, Page, PageType, Relation } from '../types';
 
 const blankPage = {
   id: '',
@@ -51,4 +51,8 @@ export const tauriApi: LairApi = {
   listRelations: (page) => invoke('list_relations', { page: page ?? null }),
   saveRelation: (r) => invoke('save_relation', { r: { id: '', label: '', attitude: 'neutral', note: '', ...r } as Relation }),
   deleteRelation: (id) => invoke('delete_relation', { id }),
+  listBoards: () => invoke('list_boards'),
+  getBoard: (id) => invoke('get_board', { id }),
+  saveBoard: (b) => invoke('save_board', { board: { id: '', data: { nodes: [], edges: [] }, updated: 0, ...b } as Board }),
+  deleteBoard: (id) => invoke('delete_board', { id }),
 };
