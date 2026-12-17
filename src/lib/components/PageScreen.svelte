@@ -12,6 +12,7 @@
   import BodyEditor from './BodyEditor.svelte';
   import GuidedEditor from './GuidedEditor.svelte';
   import Relations from './Relations.svelte';
+  import UnlinkedMentions from './UnlinkedMentions.svelte';
   import PropInput from '../props/PropInput.svelte';
   import AddProperty from '../props/AddProperty.svelte';
   import { allFields, hasValue, pageFields } from '../props/fields';
@@ -334,6 +335,8 @@
 
         <Relations pageId={page.id} bind:relations />
 
+        <UnlinkedMentions {page} onchange={(b) => ((page!.body = b), (saved = false), flush())} />
+
         {#if backlinks.length}
           <section class="panel glass">
             <div class="panel-head label">Mentioned in</div>
@@ -492,7 +495,6 @@
   }
   .panel-head {
     margin-bottom: 10px;
-    font-size: 10.5px;
   }
   .field {
     display: block;
