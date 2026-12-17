@@ -1,0 +1,74 @@
+<script lang="ts">
+  // The relationship views: everything, family trees, the diplomacy web and the hierarchy.
+  import { app } from '../store.svelte';
+  import Icon from '../components/Icon.svelte';
+  import GraphScreen from '../components/GraphScreen.svelte';
+  import FamilyTree from './FamilyTree.svelte';
+  import DiplomacyWeb from './DiplomacyWeb.svelte';
+  import HierarchyTree from './HierarchyTree.svelte';
+
+  const TABS = [
+    { id: 'all', label: 'Everything', icon: 'network' },
+    { id: 'family', label: 'Family trees', icon: 'users' },
+    { id: 'factions', label: 'Diplomacy', icon: 'swords' },
+    { id: 'hierarchy', label: 'Hierarchy', icon: 'git-fork' },
+  ];
+  const tab = $derived(app.view.name === 'graph' ? (app.view.tab ?? 'all') : 'all');
+</script>
+
+<div class="webs">
+  <div class="tabs glass">
+    {#each TABS as t (t.id)}
+      <button class="tab" class:on={tab === t.id} onclick={() => app.go({ name: 'graph', tab: t.id })}>
+        <Icon name={t.icon} size={15} />{t.label}
+      </button>
+    {/each}
+  </div>
+  {#if tab === 'family'}
+    <FamilyTree />
+  {:else if tab === 'factions'}
+    <DiplomacyWeb />
+  {:else if tab === 'hierarchy'}
+    <HierarchyTree />
+  {:else}
+    <GraphScreen />
+  {/if}
+</div>
+
+<style>
+  .webs {
+    position: relative;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+  }
+  .tabs {
+    position: absolute;
+    z-index: 6;
+    top: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 2px;
+    padding: 4px;
+    border-radius: 999px;
+  }
+  .tab {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    height: 32px;
+    padding: 0 14px;
+    border-radius: 999px;
+    color: var(--ink-2);
+    font-family: var(--font-display, serif);
+    font-size: 15px;
+  }
+  .tab:hover {
+    color: var(--ink);
+  }
+  .tab.on {
+    color: #1b1308;
+    background: linear-gradient(180deg, #f0bb66, #d8913a);
+  }
+</style>

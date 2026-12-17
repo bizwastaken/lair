@@ -9,7 +9,7 @@
   import Home from './lib/components/Home.svelte';
   import PageScreen from './lib/components/PageScreen.svelte';
   import TypeScreen from './lib/components/TypeScreen.svelte';
-  import GraphScreen from './lib/components/GraphScreen.svelte';
+  import WebsScreen from './lib/webs/WebsScreen.svelte';
   import SettingsScreen from './lib/components/SettingsScreen.svelte';
   import CommandPalette from './lib/components/CommandPalette.svelte';
   import TemplateGallery from './lib/components/TemplateGallery.svelte';
@@ -33,7 +33,7 @@
     { view: 'home', icon: 'house', label: 'Home' },
     { view: 'boards', icon: 'shapes', label: 'Boards' },
     { view: 'timeline', icon: 'chart-gantt', label: 'Timeline' },
-    { view: 'graph', icon: 'network', label: 'Graph' },
+    { view: 'graph', icon: 'network', label: 'Webs' },
     { view: 'table', icon: 'swords', label: 'Table' },
   ] as const;
 
@@ -109,7 +109,7 @@
           <TypeScreen id={app.view.id} />
         {/key}
       {:else if app.view.name === 'graph'}
-        <GraphScreen />
+        <WebsScreen />
       {:else if app.view.name === 'boards'}
         <BoardsScreen />
       {:else if app.view.name === 'board'}

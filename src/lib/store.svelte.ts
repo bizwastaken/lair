@@ -11,7 +11,7 @@ export type View =
   | { name: 'home' }
   | { name: 'page'; id: string; edit?: boolean }
   | { name: 'type'; id: string }
-  | { name: 'graph' }
+  | { name: 'graph'; tab?: string }
   | { name: 'timeline' }
   | { name: 'boards' }
   | { name: 'board'; id: string }

@@ -29,7 +29,7 @@
     if (g.order > 1) forceAtlas2.assign(g, { iterations: 300, settings: { ...forceAtlas2.inferSettings(g), gravity: 1.2, scalingRatio: 8 } });
     renderer = new Sigma(g, host, {
       labelColor: { color: '#d9d3c2' },
-      labelFont: 'Inter Variable, sans-serif',
+      labelFont: 'Alegreya Sans, sans-serif',
       labelSize: 12,
       labelRenderedSizeThreshold: 0,
       defaultEdgeColor: 'rgba(236,230,214,0.14)',
@@ -80,7 +80,7 @@
   .bar {
     position: absolute;
     z-index: 2;
-    top: 16px;
+    top: 66px;
     left: 16px;
     right: 16px;
     display: flex;

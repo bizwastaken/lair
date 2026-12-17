@@ -4,6 +4,8 @@
   import CalendarDays from '@lucide/svelte/icons/calendar-days';
   import Castle from '@lucide/svelte/icons/castle';
   import Check from '@lucide/svelte/icons/check';
+  import Users from '@lucide/svelte/icons/users';
+  import GitFork from '@lucide/svelte/icons/git-fork';
   import Shapes from '@lucide/svelte/icons/shapes';
   import StickyNote from '@lucide/svelte/icons/sticky-note';
   import ImagePlus from '@lucide/svelte/icons/image-plus';
@@ -59,7 +61,7 @@
     feather: Feather, 'file-text': FileText, folder: Folder, gem: Gem, hourglass: Hourglass, house: House, image: ImageIcon,
     layers: Layers, 'layout-dashboard': LayoutDashboard, link: Link, map: MapIcon, 'map-pin': MapPin, network: Network, 'paw-print': PawPrint,
     pencil: Pencil, pin: Pin, plus: Plus, 'scroll-text': ScrollText, search: Search, settings: Settings,
-    shield: Shield, sparkles: Sparkles, swords: Swords, 'trash-2': Trash2, 'user-round': UserRound, x: X,
+    shield: Shield, sparkles: Sparkles, swords: Swords, users: Users, 'git-fork': GitFork, 'trash-2': Trash2, 'user-round': UserRound, x: X,
   } as const;
 
   /** Icons offered when editing a type. */
