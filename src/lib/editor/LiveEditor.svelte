@@ -111,12 +111,20 @@
             }
           }),
           EditorView.domEventHandlers({
-            mousedown(e) {
+            mousedown(e, v) {
               const el = (e.target as HTMLElement).closest('.cm-wikilink, a.wikilink') as HTMLElement | null;
               if (!el) return false;
               const title = el.dataset.title ?? '';
-              const line = (e.target as HTMLElement).closest('.cm-line');
-              const editingHere = line?.classList.contains('cm-activeLine');
+              // Like Obsidian: a click opens the link, unless the cursor is already in it (brackets showing).
+              let editingHere = false;
+              try {
+                const at = v.posAtDOM(el);
+                const sel = v.state.selection.main;
+                const ln = v.state.doc.lineAt(at);
+                editingHere = v.hasFocus && sel.head >= ln.from && sel.head <= ln.to && !!(e.target as HTMLElement).closest('.cm-line')?.textContent?.includes('[[');
+              } catch {
+                editingHere = false;
+              }
               if (e.ctrlKey || e.metaKey || !editingHere) {
                 e.preventDefault();
                 onopen(title, e);

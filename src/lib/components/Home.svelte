@@ -257,7 +257,7 @@
     font-size: 13px;
   }
   .add-menu button:hover {
-    background: rgba(255, 255, 255, 0.07);
+    background: color-mix(in srgb, var(--ink) 7%, transparent);
   }
   .grid {
     position: relative;
@@ -465,7 +465,7 @@
   .bar {
     height: 3px;
     border-radius: 3px;
-    background: rgba(255, 255, 255, 0.06);
+    background: color-mix(in srgb, var(--ink) 6%, transparent);
     margin-bottom: 8px;
     overflow: hidden;
   }
@@ -487,7 +487,7 @@
     font-size: 13px;
   }
   .path-step:hover {
-    background: rgba(255, 255, 255, 0.04);
+    background: color-mix(in srgb, var(--ink) 4%, transparent);
     color: var(--ink);
   }
   .path-step.done {
@@ -500,7 +500,7 @@
     width: 26px;
     height: 26px;
     border-radius: 8px;
-    background: rgba(255, 255, 255, 0.05);
+    background: color-mix(in srgb, var(--ink) 5%, transparent);
     flex: none;
   }
   .done .step-icon {
@@ -519,7 +519,7 @@
     color: var(--ink-2);
   }
   .link-row:hover {
-    background: rgba(255, 255, 255, 0.04);
+    background: color-mix(in srgb, var(--ink) 4%, transparent);
     color: var(--ink);
   }
   .recent-grid {

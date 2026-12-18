@@ -15,12 +15,23 @@
     Promise.all(list.map((p) => api.getPage(p.id))).then((r) => (members = r.filter((x): x is Page => !!x)));
   });
 
+  // Lair's own keys first, then the names the Obsidian party notes use.
+  const ALIASES: Record<string, string[]> = { hp_max: ['hp_max', 'max_hp', 'maxhp'], init: ['init', 'init_bonus', 'initiative'], pp: ['pp', 'passive_perception'], pins: ['pins', 'passive_insight'], pinv: ['pinv', 'passive_investigation'] };
+  const raw = (p: Page, k: string) => {
+    for (const key of ALIASES[k] ?? [k]) {
+      const x = p.props[key];
+      if (x !== undefined && x !== null && x !== '') return x;
+    }
+    return undefined;
+  };
   const v = (p: Page, k: string) => {
-    const x = p.props[k];
-    return x === undefined || x === null || x === '' ? '–' : String(x);
+    const x = raw(p, k);
+    if (x === undefined) return '–';
+    if (k === 'init' && typeof x === 'number') return x >= 0 ? `+${x}` : String(x);
+    return String(x);
   };
   const hpPct = (p: Page) => {
-    const hp = Number(p.props.hp), max = Number(p.props.hp_max);
+    const hp = Number(raw(p, 'hp')), max = Number(raw(p, 'hp_max'));
     return hp > 0 && max > 0 ? Math.max(0, Math.min(100, (hp / max) * 100)) : 0;
   };
 
@@ -46,7 +57,7 @@
         <div class="player">{v(m, 'player') === '–' ? '' : v(m, 'player')}</div>
         <div class="hp">
           <span class="hp-label">HP</span>
-          <span class="hp-val">{v(m, 'hp')}{m.props.hp_max ? ` / ${m.props.hp_max}` : ''}</span>
+          <span class="hp-val">{raw(m, 'hp') !== undefined ? v(m, 'hp') + (raw(m, 'hp_max') !== undefined ? ` / ${raw(m, 'hp_max')}` : '') : v(m, 'hp_max')}</span>
         </div>
         <div class="bar"><span style:width={`${hpPct(m)}%`}></span></div>
         <div class="stats">
@@ -183,7 +194,7 @@
   .bar {
     height: 4px;
     border-radius: 3px;
-    background: rgba(255, 255, 255, 0.07);
+    background: color-mix(in srgb, var(--ink) 7%, transparent);
     margin: 4px 0 8px;
     overflow: hidden;
   }

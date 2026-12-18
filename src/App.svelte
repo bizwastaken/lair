@@ -24,7 +24,7 @@
   import MapScreen from './lib/maps/MapScreen.svelte';
 
   let onboardGenre = $state('Fantasy');
-  $effect(() => applyPalette(app.settings.palette as string | undefined, app.settings.corners as string | undefined));
+  $effect(() => applyPalette(app.settings.palette as string | undefined, app.settings.corners as string | undefined, app.settings.pageStyle === 'codex' || app.settings.pageStyle === 'parchment'));
 
   onMount(() => {
     app.init();
@@ -206,7 +206,7 @@
   }
   .rail-btn:hover {
     color: var(--ink);
-    background: rgba(255, 255, 255, 0.06);
+    background: color-mix(in srgb, var(--ink) 6%, transparent);
   }
   .rail-btn.on {
     color: var(--lantern);

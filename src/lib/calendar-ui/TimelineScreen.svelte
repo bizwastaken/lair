@@ -304,7 +304,7 @@
     color: var(--ink-3);
   }
   .seg button.on {
-    background: rgba(255, 255, 255, 0.1);
+    background: color-mix(in srgb, var(--ink) 10%, transparent);
     color: var(--ink);
   }
   .nav {
@@ -532,7 +532,7 @@
     color: var(--ink);
   }
   .ev:hover {
-    background: rgba(255, 255, 255, 0.05);
+    background: color-mix(in srgb, var(--ink) 5%, transparent);
   }
   .side-actions {
     display: flex;

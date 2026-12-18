@@ -307,7 +307,7 @@
     text-align: left;
   }
   .tabs button:hover {
-    background: rgba(255, 255, 255, 0.04);
+    background: color-mix(in srgb, var(--ink) 4%, transparent);
   }
   .tabs button.on {
     background: var(--accent-soft);
@@ -424,7 +424,7 @@
     color: var(--ink-3);
   }
   .type-row:hover {
-    background: rgba(255, 255, 255, 0.03);
+    background: color-mix(in srgb, var(--ink) 3%, transparent);
   }
   .tn {
     color: var(--ink);

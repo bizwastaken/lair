@@ -32,7 +32,6 @@
   let menu = $state(false);
 
   const type = $derived(page ? app.typeById.get(page.type_id) : undefined);
-  const codex = $derived(app.settings.pageStyle === 'codex' || app.settings.pageStyle === 'parchment');
 
   async function load(pid: string) {
     const p = await api.getPage(pid);
@@ -193,12 +192,38 @@
     }
   }
   const connections = $derived(relations.length + backlinks.length);
+
+  // Characters keep their art as a portrait beside the text (like an Obsidian infobox), not a wide banner.
+  const portrait = $derived(page?.type_id === 'character' && page.banner ? app.asset(page.banner) : '');
+
+  function grow(el: HTMLTextAreaElement) {
+    const fit = () => {
+      el.style.height = 'auto';
+      el.style.height = `${el.scrollHeight}px`;
+    };
+    fit();
+    el.addEventListener('input', fit);
+    const ro = new ResizeObserver(fit);
+    ro.observe(el);
+    return { destroy: () => (el.removeEventListener('input', fit), ro.disconnect()) };
+  }
+
+  function valueParts(v: unknown): { text: string; link: boolean }[] {
+    const items = Array.isArray(v) ? v : [v];
+    return items
+      .filter((x) => x != null && String(x).trim() !== '')
+      .map((x) => {
+        const s = String(x).trim();
+        const link = /^\[\[.*\]\]$/.test(s);
+        return { text: link ? linkTitle(s) : s === 'true' ? 'Yes' : s === 'false' ? 'No' : s, link };
+      });
+  }
 </script>
 
 <svelte:window onkeydown={onKey} />
 
 {#if page}
-  <div class="pg" class:codex>
+  <div class="pg">
     <header class="crumbs">
       <button class="crumb" onclick={() => app.go({ name: 'type', id: page!.type_id })}>
         <span style:color={type?.color}><Icon name={type?.icon ?? 'file-text'} size={13} /></span>{type?.plural ?? 'Pages'}
@@ -240,33 +265,61 @@
       </div>
     </header>
 
-    {#if page.banner}
+    {#if page.banner && !portrait}
       <div class="banner" style:background-image={`url("${app.asset(page.banner)}")`}></div>
     {/if}
 
     <div class="layout">
       <article class="doc">
         <input class="title" bind:value={page.title} oninput={touch} placeholder="Untitled" aria-label="Title" />
-        <input class="summary" bind:value={page.summary} oninput={touch} placeholder="Add a one-line summary" aria-label="Summary" />
+        <textarea class="summary" rows="1" use:grow bind:value={page.summary} oninput={touch} placeholder="Add a one-line summary" aria-label="Summary"></textarea>
 
-        <div class="tags">
-          {#if type?.subtypes.length}
-            <select class="tag sub" bind:value={page.subtype} onchange={touch} aria-label="Subtype">
-              <option value="">{type.name}</option>
-              {#each type.subtypes as s}<option>{s}</option>{/each}
-            </select>
-          {:else}
-            <span class="tag">{page.subtype || type?.name}</span>
-          {/if}
-          {#if parent}<button class="tag" onclick={() => app.go({ name: 'page', id: parent.id })}><Icon name="corner-left-up" size={12} />{parent.title}</button>{/if}
-          {#each filled as f (f.key)}
-            {@const v = page.props[f.key]}
-            <button class="tag" title={f.label} onclick={() => (showProps = true)}>
-              {#if f.kind === 'gamedate' && parseDate(v)}{fmtLong(app.calendar, parseDate(v)!)}{:else if f.kind === 'checkbox'}{f.label}{v === true || v === 'true' ? '' : ': no'}{:else}{propText(v)}{/if}
-            </button>
-          {/each}
-          <button class="tag add" onclick={() => (showProps = !showProps)}>{showProps ? 'Done' : filled.length ? 'Edit properties' : '+ Properties'}</button>
-        </div>
+        {#if !showProps}
+          <section class="propsview" aria-label="Properties">
+            <div class="prow">
+              <span class="plabel"><Icon name={type?.icon ?? 'file-text'} size={13} />Type</span>
+              {#if type?.subtypes.length}
+                <select class="pval sub" bind:value={page.subtype} onchange={touch} aria-label="Subtype">
+                  <option value="">{type.name}</option>
+                  {#each type.subtypes as s}<option value={s}>{type.name}: {s}</option>{/each}
+                </select>
+              {:else}
+                <span class="pval">{type?.name ?? 'Page'}{page.subtype ? `: ${page.subtype}` : ''}</span>
+              {/if}
+            </div>
+            {#if parent}
+              <div class="prow">
+                <span class="plabel"><Icon name="corner-left-up" size={13} />Inside</span>
+                <span class="pval"><button class="plink" onclick={() => app.go({ name: 'page', id: parent.id })}>{parent.title}</button></span>
+              </div>
+            {/if}
+            {#each filled as f (f.key)}
+              {@const v = page.props[f.key]}
+              <div class="prow">
+                <span class="plabel" title={f.key}>{f.label}</span>
+                <span class="pval">
+                  {#if f.kind === 'gamedate' && parseDate(v)}
+                    {fmtLong(app.calendar, parseDate(v)!)}
+                  {:else}
+                    {#each valueParts(v) as part, i}
+                      {#if part.link}
+                        <button class="plink" class:missing={!app.pageByTitle.has(part.text.toLowerCase())} onclick={(e) => openTitle(part.text, e)}>{part.text}</button>
+                      {:else if Array.isArray(v)}
+                        <span class="pchip">{part.text}</span>
+                      {:else}
+                        <span>{part.text}</span>
+                      {/if}
+                      {#if !Array.isArray(v) && i < valueParts(v).length - 1},{/if}
+                    {/each}
+                  {/if}
+                </span>
+              </div>
+            {/each}
+            <button class="padd" onclick={() => (showProps = true)}><Icon name="plus" size={13} />{filled.length ? 'Edit properties' : 'Add a property'}</button>
+          </section>
+        {:else}
+          <div class="pdone"><button class="padd" onclick={() => (showProps = false)}><Icon name="check" size={13} />Done editing properties</button></div>
+        {/if}
 
         {#if showProps}
           <section class="props">
@@ -315,13 +368,20 @@
         {/if}
       </article>
 
-      {#if outline.length > 1 && tab === 'page' && !secondary}
-        <nav class="outline" aria-label="On this page">
-          <span class="ol-head">On this page</span>
-          {#each outline as h}
-            <button class:sub={h.level === 3} onclick={() => jump(h.text)}>{h.text}</button>
-          {/each}
-        </nav>
+      {#if !secondary && (portrait || (outline.length > 1 && tab === 'page'))}
+        <aside class="side">
+          {#if portrait}
+            <figure class="portrait"><img src={portrait} alt={page.title} /></figure>
+          {/if}
+          {#if outline.length > 1 && tab === 'page'}
+            <nav class="outline" aria-label="On this page">
+              <span class="ol-head">On this page</span>
+              {#each outline as h}
+                <button class:sub={h.level === 3} onclick={() => jump(h.text)}>{h.text}</button>
+              {/each}
+            </nav>
+          {/if}
+        </aside>
       {/if}
     </div>
   </div>
@@ -469,6 +529,9 @@
   }
   .summary {
     width: 100%;
+    resize: none;
+    overflow: hidden;
+    line-height: 1.4;
     background: none;
     border: 0;
     outline: none;
@@ -481,40 +544,75 @@
   .summary::placeholder {
     color: var(--ink-4);
   }
-  .tags {
+  .propsview {
     display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    margin: 16px 0 20px;
+    flex-direction: column;
+    gap: 2px;
+    margin: 18px 0 22px;
+    font-size: 13.5px;
   }
-  .tag {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    height: 26px;
-    padding: 0 10px;
-    border-radius: var(--radius-sm);
-    background: var(--bg-input);
-    border: 0;
-    color: var(--ink-2);
-    font-size: 13px;
-    max-width: 260px;
+  .propsview .prow {
+    grid-template-columns: 150px minmax(0, 1fr);
+    align-items: start;
+    gap: 10px;
+    padding: 3px 0;
+  }
+  .propsview .plabel {
+    gap: 7px;
+    padding-top: 2px;
+    color: var(--ink-3);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  button.tag:hover {
+  .pval {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 6px;
     color: var(--ink);
+    min-width: 0;
+    line-height: 1.5;
   }
-  .tag.sub {
+  select.pval {
     appearance: none;
-    cursor: pointer;
-    color: var(--ink);
-  }
-  .tag.add {
     background: none;
-    border: 1px dashed var(--line-strong);
+    border: 0;
+    padding: 0;
+    cursor: pointer;
+    font: inherit;
+  }
+  .plink {
+    color: var(--link);
+    text-decoration: underline;
+    text-decoration-color: color-mix(in srgb, var(--link) 40%, transparent);
+    text-underline-offset: 3px;
+  }
+  .plink.missing {
     color: var(--ink-3);
+    text-decoration-style: dashed;
+  }
+  .pchip {
+    padding: 0 8px;
+    border-radius: var(--radius-sm);
+    background: var(--bg-input);
+    color: var(--ink-2);
+  }
+  .padd {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    align-self: flex-start;
+    margin-top: 4px;
+    padding: 3px 0;
+    color: var(--ink-4);
+    font-size: 13px;
+  }
+  .padd:hover {
+    color: var(--ink-2);
+  }
+  .pdone {
+    margin: 12px 0 10px;
   }
   .props {
     display: grid;
@@ -588,12 +686,31 @@
   .back:hover {
     color: var(--ink);
   }
-  .outline {
+  .side {
     position: sticky;
     top: 60px;
     align-self: flex-start;
-    flex: 0 0 180px;
-    margin-top: 150px;
+    flex: 0 0 220px;
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+    max-height: calc(100vh - 80px);
+    overflow-y: auto;
+  }
+  .portrait {
+    margin: 0;
+    border-radius: var(--radius);
+    overflow: hidden;
+    background: var(--bg-raised);
+  }
+  .portrait img {
+    display: block;
+    width: 100%;
+    aspect-ratio: 4 / 5;
+    object-fit: cover;
+    object-position: center 20%;
+  }
+  .outline {
     display: flex;
     flex-direction: column;
     gap: 8px;
@@ -614,7 +731,7 @@
     color: var(--ink);
   }
   @container (max-width: 1050px) {
-    .outline {
+    .side {
       display: none;
     }
   }
@@ -627,33 +744,4 @@
     }
   }
 
-  /* C: a light wiki page for reading and writing. */
-  .codex {
-    --bg-note: #f3eee3;
-    --bg-raised: #fbf8f1;
-    --bg-input: #e9e1d0;
-    --bg-embed: #ece4d3;
-    --hr: #d6cbb4;
-    --ink: #2a241c;
-    --ink-2: #5a5040;
-    --ink-3: #7a6e58;
-    --ink-4: #a39882;
-    --link: #8a3a1e;
-    --code: #6b4a1c;
-    --h1: #1d1915;
-    --h2: #1d1915;
-    --h3: #3a3128;
-    --h4: #4a4034;
-    --h5: #5a5040;
-    --h6: #7a6e58;
-    --h-rule: 0.6;
-    --glass-soft: rgba(70, 48, 22, 0.06);
-    --secret-ink: #7a4a9e;
-    --line: #ddd2bd;
-    --line-strong: #cbbd9f;
-    color: var(--ink);
-  }
-  .codex .title {
-    font-weight: 700;
-  }
 </style>

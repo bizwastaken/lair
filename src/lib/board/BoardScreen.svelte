@@ -865,7 +865,7 @@
     font-size: 12.5px;
   }
   .dock button:hover {
-    background: rgba(255, 255, 255, 0.07);
+    background: color-mix(in srgb, var(--ink) 7%, transparent);
     color: var(--ink);
   }
   .dock .pct {
@@ -908,7 +908,7 @@
     height: 20px;
     border-radius: 50%;
     background: var(--s);
-    border: 2px solid rgba(255, 255, 255, 0.15);
+    border: 2px solid color-mix(in srgb, var(--ink) 15%, transparent);
   }
   .swatch.none {
     background: linear-gradient(135deg, transparent 45%, var(--danger) 45%, var(--danger) 55%, transparent 55%), #222;

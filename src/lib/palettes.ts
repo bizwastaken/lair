@@ -52,8 +52,18 @@ export const PALETTES: Record<string, Palette> = {
 export const DEFAULT_PALETTE = 'quiet';
 
 /** Point the CSS variables at a palette. */
-export function applyPalette(id: string | undefined, corners: string | undefined) {
-  const p = PALETTES[id ?? ''] ?? PALETTES[DEFAULT_PALETTE];
+// Light mode (design C): warm paper surfaces and dark ink. The palette keeps its accent.
+const LIGHT = {
+  app: '#e9e2d3', side: '#efe9dc', note: '#f6f2e9', raised: '#fbf8f1', input: '#e6dece', embed: '#eee6d6', hr: '#d9cdb6',
+  text: '#2a241c', soft: '#5a5040', faint: '#a39882', link: '#8a3a1e', code: '#6b4a1c',
+  h: ['#1d1915', '#1d1915', '#3a3128', '#4a4034', '#5a5040', '#7a6e58'],
+};
+
+export function applyPalette(id: string | undefined, corners: string | undefined, light = false) {
+  const base = PALETTES[id ?? ''] ?? PALETTES[DEFAULT_PALETTE];
+  const p = light
+    ? { ...base, ...LIGHT, accent: base.accentDark, accentLite: base.accent, accentDark: base.accentDark, onAccent: '#fff', tag: '#e6dece', tagText: '#5a5040', rule: base.rule }
+    : base;
   const r = document.documentElement.style;
   const set = (k: string, v: string) => r.setProperty(k, v);
   set('--bg-app', p.app);
@@ -80,6 +90,10 @@ export function applyPalette(id: string | undefined, corners: string | undefined
   const rad = corners === 'round' ? ['10px', '7px'] : corners === 'square' ? ['0px', '0px'] : ['6px', '4px'];
   set('--radius', rad[0]);
   set('--radius-sm', rad[1]);
+  set('--secret-ink', light ? '#7a4a9e' : '#d3b5ec');
+  set('--shadow', light ? '0 12px 30px -14px rgba(60, 40, 10, 0.35)' : '0 12px 30px -12px rgba(0, 0, 0, 0.7)');
+  r.colorScheme = light ? 'light' : 'dark';
+  document.documentElement.classList.toggle('light', light);
 }
 
 /** Obsidian Style Settings palette class (cl-pal-dungeon) to a Lair palette id. */

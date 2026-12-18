@@ -150,7 +150,7 @@
     color: var(--ink-3);
   }
   .seg button.on {
-    background: rgba(255, 255, 255, 0.08);
+    background: color-mix(in srgb, var(--ink) 8%, transparent);
     color: var(--ink);
   }
   .subs {
@@ -241,7 +241,7 @@
     color: var(--ink-2);
   }
   tr:hover td {
-    background: rgba(255, 255, 255, 0.03);
+    background: color-mix(in srgb, var(--ink) 3%, transparent);
     cursor: pointer;
   }
   td.name {

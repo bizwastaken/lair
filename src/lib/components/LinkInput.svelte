@@ -93,7 +93,7 @@
   }
   .menu button.on,
   .menu button:hover {
-    background: rgba(255, 255, 255, 0.07);
+    background: color-mix(in srgb, var(--ink) 7%, transparent);
   }
   .menu .muted {
     margin-left: auto;

@@ -51,7 +51,30 @@ pub fn map_type(raw: &str) -> (&'static str, &'static str) {
     }
 }
 
+/// Some vaults use `type: party` as a category for everything the party owns or chases
+/// (quests, items, vehicles) and put the real kind in `kind:`. Players use `type: player`.
+pub fn resolve_type(type_raw: &str, kind_raw: &str, rel_path: &str) -> (&'static str, &'static str) {
+    if type_raw.trim().eq_ignore_ascii_case("party") {
+        let by_kind = map_type(kind_raw);
+        if by_kind.0 != "lore" {
+            return by_kind;
+        }
+        if rel_path.contains("quest") {
+            return ("quest", "");
+        }
+        if ["possession", "item", "vehicle", "loot", "inventory"].iter().any(|w| rel_path.contains(w)) {
+            return ("item", "");
+        }
+        if rel_path.contains("player") {
+            return ("character", "Party member");
+        }
+        return ("lore", "");
+    }
+    map_type(type_raw)
+}
+
 static FRONTMATTER: Lazy<Regex> = Lazy::new(|| Regex::new(r"(?s)\A---\r?\n(.*?)\r?\n---\r?\n?").unwrap());
+static BLANK_RUN: Lazy<Regex> = Lazy::new(|| Regex::new(r"\n[ \t]*(?:\r?\n[ \t]*){2,}").unwrap());
 static CODE_QUERY: Lazy<Regex> = Lazy::new(|| Regex::new(r"(?s)```(?:base|dataview|dataviewjs|meta-bind[\w-]*)\r?\n.*?```\r?\n?").unwrap());
 static HINT: Lazy<Regex> = Lazy::new(|| Regex::new(r#"(?s)<small class="section-hint">.*?</small>\r?\n?"#).unwrap());
 static BODY_IMAGE: Lazy<Regex> =
@@ -91,7 +114,7 @@ pub fn clean_body(body: &str) -> String {
     let b = HINT.replace_all(&b, "");
     let b = strip_metabind_callouts(&b);
     let b = b.replace("`VIEW[", "`").replace("`INPUT[", "`");
-    b.trim().to_string() + "\n"
+    BLANK_RUN.replace_all(b.trim(), "\n\n").to_string() + "\n"
 }
 
 /// Copy images embedded in a note body (`![[map.png]]`) into the world's assets and point the embed there.
@@ -250,7 +273,9 @@ pub fn import_vault(db: &mut Db, vault: &Path, world_dir: &Path) -> Result<Impor
             .and_then(|v| v.as_str())
             .unwrap_or("")
             .to_string();
-        let (type_id, subtype) = map_type(&type_raw);
+        let kind_raw = props.get("kind").and_then(|v| v.as_str()).unwrap_or("").to_string();
+        let rel = path.strip_prefix(vault).unwrap_or(&path).to_string_lossy().to_lowercase();
+        let (type_id, subtype) = resolve_type(&type_raw, &kind_raw, &rel);
         props.remove("type");
         props.remove("kind");
         let summary = props.remove("summary").and_then(|v| v.as_str().map(str::to_string)).unwrap_or_default();
@@ -446,6 +471,15 @@ mod tests {
         assert_eq!((r2.imported, r2.updated), (0, 2));
         assert_eq!(db.list_pages().unwrap().len(), 2);
         assert_eq!(db.list_boards().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn party_category_uses_kind_or_folder() {
+        assert_eq!(resolve_type("party", "Quest", "party/quests/a.md"), ("quest", ""));
+        assert_eq!(resolve_type("party", "Rod", "party/possessions/item references/rod.md"), ("item", ""));
+        assert_eq!(resolve_type("party", "First Age Kei Truck", "party/possessions/vehicles/kei.md"), ("item", ""));
+        assert_eq!(resolve_type("player", "", "party/players/toro.md"), ("character", "Party member"));
+        assert_eq!(clean_body("a\n\n\n\n\nb"), "a\n\nb\n");
     }
 
     #[test]

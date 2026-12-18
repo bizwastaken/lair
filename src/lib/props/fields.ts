@@ -5,7 +5,7 @@
 import type { Field, FieldKind, Page, PageType } from '../types';
 
 /** Keys Lair keeps for itself and never shows as properties. */
-const HIDDEN = new Set(['_fields', 'obsidian_path', 'summary', 'title', 'type', 'kind', 'cssclasses', 'cssclass', 'banner', 'art', 'image', 'cover', 'icon', 'parent']);
+const HIDDEN = new Set(['_fields', 'obsidian_path', 'summary', 'title', 'type', 'kind', 'cssclasses', 'cssclass', 'banner', 'art', 'image', 'cover', 'icon', 'parent', 'fc-category', 'fc-display-name', 'aliases']);
 
 export const KIND_INFO: { kind: FieldKind; label: string; icon: string; ref?: boolean }[] = [
   { kind: 'text', label: 'Text', icon: 'file-text' },
@@ -25,13 +25,13 @@ export const keyFor = (label: string) =>
 
 const prettify = (key: string) => key.replace(/[-_]+/g, ' ').replace(/^\w/, (c) => c.toUpperCase());
 
-export function guessKind(v: unknown): FieldKind {
+export function guessKind(v: unknown, key = ''): FieldKind {
   if (typeof v === 'boolean') return 'checkbox';
   if (typeof v === 'number') return 'number';
   if (Array.isArray(v)) return v.length && v.every((x) => /^\[\[.*\]\]$/.test(String(x).trim())) ? 'links' : 'list';
   const s = String(v ?? '');
   if (/^\[\[.*\]\]$/.test(s.trim())) return 'link';
-  if (/^-?\d{1,5}-\d{1,2}-\d{1,2}$/.test(s.trim())) return 'gamedate';
+  if (/^-?\d{1,5}-\d{1,2}-\d{1,2}$/.test(s.trim())) return /^(date|created|modified|updated|played|real[-_ ]?date)$/i.test(key) ? 'text' : 'gamedate';
   return s.length > 80 || s.includes('\n') ? 'longtext' : 'text';
 }
 
@@ -53,7 +53,7 @@ export function allFields(page: Page, type: PageType | undefined): (Field & { or
   for (const [k, v] of Object.entries(page.props)) {
     if (seen.has(k) || HIDDEN.has(k) || k.startsWith('_') || v == null || v === '' || (Array.isArray(v) && !v.length)) continue;
     if (typeof v === 'object' && !Array.isArray(v)) continue;
-    out.push({ key: k, label: prettify(k), kind: guessKind(v), origin: 'extra' });
+    out.push({ key: k, label: prettify(k), kind: guessKind(v, k), origin: 'extra' });
   }
   return out;
 }

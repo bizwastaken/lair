@@ -305,7 +305,7 @@
   }
   .crumb:hover {
     color: var(--ink);
-    background: rgba(255, 255, 255, 0.05);
+    background: color-mix(in srgb, var(--ink) 5%, transparent);
   }
   .sep {
     color: var(--ink-3);

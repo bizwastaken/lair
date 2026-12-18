@@ -112,7 +112,7 @@
     min-height: 28px;
     border-radius: 8px;
     border: 1px solid transparent;
-    background: rgba(255, 255, 255, 0.025);
+    background: color-mix(in srgb, var(--ink) 2.5%, transparent);
     color: var(--ink-2);
     font-size: 12.5px;
     display: flex;
@@ -132,7 +132,7 @@
     text-align: left;
   }
   .day:hover {
-    background: rgba(255, 255, 255, 0.07);
+    background: color-mix(in srgb, var(--ink) 7%, transparent);
     color: var(--ink);
   }
   .day.has {

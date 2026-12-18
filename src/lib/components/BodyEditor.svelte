@@ -211,7 +211,7 @@
   }
   .menu button.on,
   .menu button:hover {
-    background: rgba(255, 255, 255, 0.08);
+    background: color-mix(in srgb, var(--ink) 8%, transparent);
   }
   .hint {
     color: var(--ink-3);

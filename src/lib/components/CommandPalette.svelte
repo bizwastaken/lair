@@ -154,7 +154,7 @@
     text-align: left;
   }
   .row.on {
-    background: rgba(255, 255, 255, 0.07);
+    background: color-mix(in srgb, var(--ink) 7%, transparent);
   }
   .ic {
     display: grid;

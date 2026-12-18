@@ -104,7 +104,7 @@
     text-align: left;
   }
   .row:hover {
-    background: rgba(255, 255, 255, 0.05);
+    background: color-mix(in srgb, var(--ink) 5%, transparent);
   }
   .nm {
     font-size: 18px;

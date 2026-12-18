@@ -116,7 +116,7 @@
     text-align: left;
   }
   .types button:hover {
-    background: rgba(255, 255, 255, 0.05);
+    background: color-mix(in srgb, var(--ink) 5%, transparent);
   }
   .types button.on {
     background: var(--accent-soft);
@@ -150,7 +150,7 @@
     padding: 14px;
     border-radius: 6px;
     border: 1px solid var(--line);
-    background: rgba(255, 255, 255, 0.025);
+    background: color-mix(in srgb, var(--ink) 2.5%, transparent);
     display: flex;
     flex-direction: column;
     gap: 6px;

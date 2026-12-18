@@ -210,7 +210,16 @@ function build(state: EditorState, opts: LiveOptions): DecorationSet {
       }
       continue;
     }
-    for (const m of t.matchAll(/%%[^%]*%%/g)) decos.push(mark('cm-comment').range(l.from + m.index!, l.from + m.index! + m[0].length));
+    for (const m of t.matchAll(/%%\s?([^%]*?)\s?%%/g)) {
+      const from = l.from + m.index!;
+      const to = from + m[0].length;
+      decos.push(mark('cm-comment').range(from, to));
+      if (!rangeActive(from, to)) {
+        const open = m[0].indexOf(m[1]);
+        decos.push(hideAt(from, from + open));
+        decos.push(hideAt(from + open + m[1].length, to));
+      }
+    }
 
     for (const m of t.matchAll(/(!?)\[\[([^\]|#]+)(#[^\]|]*)?(?:\|([^\]]*))?\]\]/g)) {
       const from = l.from + m.index!;

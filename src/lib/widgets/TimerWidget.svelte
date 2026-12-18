@@ -112,7 +112,7 @@
   }
   .track {
     fill: none;
-    stroke: rgba(255, 255, 255, 0.07);
+    stroke: color-mix(in srgb, var(--ink) 7%, transparent);
     stroke-width: 6;
   }
   .prog {

@@ -141,7 +141,7 @@
     padding: 0 6px 0 10px;
     margin-bottom: 8px;
     border-radius: 9px;
-    background: rgba(0, 0, 0, 0.22);
+    background: var(--bg-input);
     border: 1px solid var(--line);
     color: var(--ink-3);
   }
@@ -172,7 +172,7 @@
   }
   .group-head:hover,
   .group-head.active {
-    background: rgba(255, 255, 255, 0.045);
+    background: color-mix(in srgb, var(--ink) 4.5%, transparent);
     color: var(--ink);
   }
   .caret {
@@ -218,7 +218,7 @@
   }
   .add:hover {
     color: var(--ink);
-    background: rgba(255, 255, 255, 0.07);
+    background: color-mix(in srgb, var(--ink) 7%, transparent);
   }
   .children {
     margin: 1px 0 4px 19px;
@@ -238,12 +238,12 @@
     text-align: left;
   }
   .item:hover {
-    background: rgba(255, 255, 255, 0.045);
+    background: color-mix(in srgb, var(--ink) 4.5%, transparent);
     color: var(--ink);
   }
   .item.active {
     background: color-mix(in srgb, var(--accent) 10%, transparent);
-    color: #fff1d8;
+    color: var(--ink);
     box-shadow: inset 2px 0 0 var(--lantern);
   }
   .t {

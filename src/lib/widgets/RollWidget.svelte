@@ -63,7 +63,7 @@
     gap: 2px;
     padding: 10px 12px;
     border-radius: 9px;
-    background: rgba(255, 255, 255, 0.04);
+    background: color-mix(in srgb, var(--ink) 4%, transparent);
     font-size: 15px;
     font-family: var(--font-display);
     font-weight: 600;
