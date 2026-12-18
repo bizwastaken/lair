@@ -11,6 +11,65 @@
   import { tags as t } from '@lezer/highlight';
   import { app } from '../store.svelte';
   import { livePreview } from './livePreview';
+  import { linkMenu, showMenu } from '../contextmenu.svelte';
+  import { undo, redo } from '@codemirror/commands';
+
+
+  // Right-click inside the page: link actions on a link, otherwise editing actions.
+  function wrap(v: EditorView, before: string, after = before) {
+    const { from, to } = v.state.selection.main;
+    const text = v.state.sliceDoc(from, to);
+    v.dispatch({ changes: { from, to, insert: before + text + after }, selection: { anchor: from + before.length, head: from + before.length + text.length } });
+    v.focus();
+  }
+  function prefixLines(v: EditorView, prefix: string) {
+    const { from, to } = v.state.selection.main;
+    const a = v.state.doc.lineAt(from), b = v.state.doc.lineAt(to);
+    const changes = [];
+    for (let n = a.number; n <= b.number; n++) changes.push({ from: v.state.doc.line(n).from, insert: prefix });
+    v.dispatch({ changes });
+    v.focus();
+  }
+  function editorMenu(e: MouseEvent, v: EditorView) {
+    const link = (e.target as HTMLElement).closest('.cm-wikilink') as HTMLElement | null;
+    if (link?.dataset.title) {
+      showMenu(e, linkMenu(link.dataset.title));
+      return true;
+    }
+    const sel = v.state.selection.main;
+    if (sel.empty) {
+      const pos = v.posAtCoords({ x: e.clientX, y: e.clientY });
+      if (pos != null) v.dispatch({ selection: { anchor: pos } });
+    }
+    const has = !v.state.selection.main.empty;
+    const selected = () => v.state.sliceDoc(v.state.selection.main.from, v.state.selection.main.to);
+    showMenu(e, [
+      { label: 'Cut', icon: 'scissors', hint: 'Ctrl X', disabled: !has, run: async () => { await navigator.clipboard.writeText(selected()); v.dispatch(v.state.replaceSelection('')); v.focus(); } },
+      { label: 'Copy', icon: 'copy', hint: 'Ctrl C', disabled: !has, run: async () => { await navigator.clipboard.writeText(selected()); v.focus(); } },
+      {
+        label: 'Paste', icon: 'clipboard-paste', hint: 'Ctrl V',
+        run: async () => {
+          try {
+            const text = await navigator.clipboard.readText();
+            v.dispatch(v.state.replaceSelection(text));
+          } catch {
+            app.notify('Press Ctrl V to paste here.');
+          }
+          v.focus();
+        },
+      },
+      { sep: true },
+      { label: 'Link to a page', icon: 'link', hint: '[[ ]]', run: () => wrap(v, '[[', ']]') },
+      { label: 'Bold', icon: 'bold', hint: 'Ctrl B', run: () => wrap(v, '**') },
+      { label: 'Italic', icon: 'italic', hint: 'Ctrl I', run: () => wrap(v, '*') },
+      { label: 'Heading', icon: 'heading-2', run: () => prefixLines(v, '## ') },
+      { label: 'Make secret', icon: 'eye-closed', hint: 'DM only', run: () => { const l = v.state.doc.lineAt(v.state.selection.main.from); v.dispatch({ changes: { from: l.from, insert: '> [!secret] Secret\n' } }); prefixLines(v, '> '); } },
+      { sep: true },
+      { label: 'Undo', icon: 'rotate-ccw', hint: 'Ctrl Z', run: () => void undo(v) },
+      { label: 'Redo', icon: 'arrow-right-left', hint: 'Ctrl Y', run: () => void redo(v) },
+    ]);
+    return true;
+  }
 
   let {
     value = $bindable(''),
@@ -96,7 +155,7 @@
           EditorView.lineWrapping,
           markdown({ base: markdownLanguage }),
           syntaxHighlighting(highlight),
-          keymap.of([...markdownKeymap, ...defaultKeymap, ...historyKeymap, indentWithTab]),
+          keymap.of([{ key: 'Mod-b', run: (v) => (wrap(v, '**'), true) }, { key: 'Mod-i', run: (v) => (wrap(v, '*'), true) }, ...markdownKeymap, ...defaultKeymap, ...historyKeymap, indentWithTab]),
           autocompletion({ override: [complete], icons: false }),
           ph(placeholder),
           livePreview({
@@ -111,7 +170,11 @@
             }
           }),
           EditorView.domEventHandlers({
+            contextmenu(e, v) {
+              return editorMenu(e, v);
+            },
             mousedown(e, v) {
+              if (e.button !== 0) return false;
               const el = (e.target as HTMLElement).closest('.cm-wikilink, a.wikilink') as HTMLElement | null;
               if (!el) return false;
               const title = el.dataset.title ?? '';
@@ -189,9 +252,10 @@
     color: var(--ink-4);
     font-style: italic;
   }
+  /* Headings read like a wiki article: serif section titles over a hairline, sans sub-sections. */
   .live :global(.cm-h) {
     font-family: var(--font-display);
-    font-weight: 700;
+    font-weight: 500;
     line-height: 1.3;
   }
   .live :global(.cm-h1) {
@@ -200,22 +264,24 @@
     padding-top: 0.6em;
   }
   .live :global(.cm-h2) {
-    font-size: 25px;
+    font-size: 26px;
     color: var(--h2);
-    padding-top: 0.9em;
-    padding-bottom: 4px;
-    border-bottom: 2px solid color-mix(in srgb, var(--h2) 55%, transparent);
-    margin-bottom: 6px;
+    padding-top: 1em;
+    padding-bottom: 3px;
+    border-bottom: 1px solid var(--line-strong);
+    margin-bottom: 8px;
   }
   .live :global(.cm-h3) {
-    font-size: 20px;
+    font-family: var(--font-ui);
+    font-weight: 650;
+    font-size: 17px;
     color: var(--h3);
-    padding-top: 0.7em;
-    border-bottom: 1px solid color-mix(in srgb, var(--h3) 40%, transparent);
-    margin-bottom: 4px;
+    padding-top: 0.8em;
   }
   .live :global(.cm-h4) {
-    font-size: 17.5px;
+    font-family: var(--font-ui);
+    font-weight: 650;
+    font-size: 15.5px;
     color: var(--h4);
     padding-top: 0.5em;
   }
@@ -226,8 +292,8 @@
     color: var(--h6);
   }
   .live :global(.cm-strong) {
-    font-weight: 700;
-    color: color-mix(in srgb, var(--ink), #fff 20%);
+    font-weight: 650;
+    color: var(--ink);
   }
   .live :global(.cm-em) {
     font-style: italic;

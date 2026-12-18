@@ -1,79 +1,130 @@
 <script lang="ts">
-  // Home: a canvas-style dashboard. Widgets snap to a 12-column grid and can
-  // be dragged, resized, added and removed in Arrange mode. Saved per world.
+  // Home: the campaign dashboard as a board. Widgets sit anywhere on a dotted
+  // canvas: drag a widget by its title, resize from its corner, drag the empty
+  // background (or scroll) to pan, Ctrl + scroll to zoom. Saved per world.
   import { app } from '../store.svelte';
   import { pickImage } from '../image';
-  import { CATALOG, COLS, GAP, LAYOUT_KEY, ROW, compact, defaultLayout, wid, type Widget, type WidgetKind } from '../dashboard';
+  import { BOARD_KEY, CATALOG, LAYOUT_KEY, SNAP, defaultBoard, toBoard, wid, type Widget, type WidgetKind } from '../dashboard';
   import Icon from './Icon.svelte';
+  import { pageMenu, showMenu } from '../contextmenu.svelte';
   import PartyWidget from '../widgets/PartyWidget.svelte';
   import TimerWidget from '../widgets/TimerWidget.svelte';
   import TravelWidget from '../widgets/TravelWidget.svelte';
   import RollWidget from '../widgets/RollWidget.svelte';
   import CalendarWidget from '../widgets/CalendarWidget.svelte';
 
-  let layout = $state<Widget[]>(compact((app.settings[LAYOUT_KEY] as Widget[] | undefined) ?? defaultLayout()));
-  let arranging = $state(false);
+  const saved = app.settings[BOARD_KEY] as Widget[] | undefined;
+  const old = app.settings[LAYOUT_KEY] as Widget[] | undefined;
+  let layout = $state<Widget[]>(saved ?? (old ? toBoard(old) : defaultBoard()));
+  let view = $state((app.settings.dashboardView as { x: number; y: number; z: number } | undefined) ?? { x: 32, y: 24, z: 1 });
   let adding = $state(false);
-  let width = $state(1000);
   let drag = $state<null | { id: string; mode: 'move' | 'resize'; sx: number; sy: number; orig: Widget }>(null);
+  let pan = $state<null | { sx: number; sy: number; ox: number; oy: number }>(null);
+  let viewport = $state<HTMLDivElement>();
 
-  const colW = $derived((width - GAP * (COLS - 1)) / COLS);
-  const px = (w: Widget) => ({
-    left: w.x * (colW + GAP),
-    top: w.y * (ROW + GAP),
-    width: w.w * colW + (w.w - 1) * GAP,
-    height: w.h * ROW + (w.h - 1) * GAP,
-  });
-  const height = $derived(Math.max(...layout.map((w) => w.y + w.h), 1) * (ROW + GAP) + (arranging ? ROW * 3 : 0));
+  const snap = (n: number) => Math.round(n / SNAP) * SNAP;
+  const MIN = { w: 200, h: 120 };
 
   function save() {
-    app.setSetting(LAYOUT_KEY, $state.snapshot(layout));
+    app.setSetting(BOARD_KEY, $state.snapshot(layout));
+  }
+  let viewTimer: ReturnType<typeof setTimeout> | undefined;
+  function saveView() {
+    clearTimeout(viewTimer);
+    viewTimer = setTimeout(() => app.setSetting('dashboardView', $state.snapshot(view)), 400);
   }
 
   function down(e: PointerEvent, w: Widget, mode: 'move' | 'resize') {
-    if (!arranging) return;
+    if (e.button !== 0) return;
+    if ((e.target as HTMLElement).closest('button, input, select, textarea, a') && mode === 'move') return;
     e.preventDefault();
     e.stopPropagation();
     drag = { id: w.id, mode, sx: e.clientX, sy: e.clientY, orig: { ...w } };
   }
 
+  function startPan(e: PointerEvent) {
+    if (e.target !== viewport && !(e.target as HTMLElement).classList.contains('plane')) return;
+    if (e.button !== 0 && e.button !== 1) return;
+    e.preventDefault();
+    pan = { sx: e.clientX, sy: e.clientY, ox: view.x, oy: view.y };
+  }
+
   function move(e: PointerEvent) {
+    if (pan) {
+      view = { ...view, x: pan.ox + e.clientX - pan.sx, y: pan.oy + e.clientY - pan.sy };
+      return;
+    }
     if (!drag) return;
     const d = drag;
-    const dx = Math.round((e.clientX - d.sx) / (colW + GAP));
-    const dy = Math.round((e.clientY - d.sy) / (ROW + GAP));
-    const spec = CATALOG[d.orig.kind];
-    const next = layout.map((w) => {
+    const dx = (e.clientX - d.sx) / view.z;
+    const dy = (e.clientY - d.sy) / view.z;
+    layout = layout.map((w) => {
       if (w.id !== d.id) return w;
-      if (d.mode === 'move') return { ...w, x: Math.max(0, Math.min(COLS - w.w, d.orig.x + dx)), y: Math.max(0, d.orig.y + dy) };
-      return { ...w, w: Math.max(spec.minW, Math.min(COLS - w.x, d.orig.w + dx)), h: Math.max(spec.minH, d.orig.h + dy) };
+      if (d.mode === 'move') return { ...w, x: snap(d.orig.x + dx), y: snap(d.orig.y + dy) };
+      return { ...w, w: Math.max(MIN.w, snap(d.orig.w + dx)), h: Math.max(MIN.h, snap(d.orig.h + dy)) };
     });
-    layout = compact(next, d.id);
   }
 
   function up() {
+    if (pan) {
+      pan = null;
+      saveView();
+    }
     if (!drag) return;
     drag = null;
-    layout = compact(layout);
     save();
   }
 
+  // Scroll pans the board, unless the pointer is over something that scrolls itself.
+  function wheel(e: WheelEvent) {
+    if (e.ctrlKey || e.metaKey) {
+      e.preventDefault();
+      const r = viewport!.getBoundingClientRect();
+      const z = Math.min(1.5, Math.max(0.4, view.z * (e.deltaY < 0 ? 1.1 : 1 / 1.1)));
+      const mx = e.clientX - r.left, my = e.clientY - r.top;
+      view = { z, x: mx - ((mx - view.x) * z) / view.z, y: my - ((my - view.y) * z) / view.z };
+      saveView();
+      return;
+    }
+    for (let el = e.target as HTMLElement | null; el && el !== viewport; el = el.parentElement) {
+      const st = getComputedStyle(el);
+      if (/(auto|scroll)/.test(st.overflowY) && el.scrollHeight > el.clientHeight + 1) {
+        const atTop = el.scrollTop <= 0 && e.deltaY < 0;
+        const atEnd = el.scrollTop + el.clientHeight >= el.scrollHeight - 1 && e.deltaY > 0;
+        if (!atTop && !atEnd) return;
+      }
+    }
+    e.preventDefault();
+    view = { ...view, x: view.x - e.deltaX, y: view.y - e.deltaY };
+    saveView();
+  }
+
   function remove(id: string) {
-    layout = compact(layout.filter((w) => w.id !== id));
+    layout = layout.filter((w) => w.id !== id);
     save();
   }
 
   function add(kind: WidgetKind) {
+    const r = viewport!.getBoundingClientRect();
     const spec = CATALOG[kind];
-    const bottom = Math.max(0, ...layout.map((w) => w.y + w.h));
-    layout = compact([...layout, { id: wid(kind), kind, x: 0, y: bottom, w: spec.w, h: spec.h }]);
+    // Drop it in the middle of what you're looking at.
+    const w = spec.w * 102 - 14, h = spec.h * 70 - 14;
+    const x = snap((r.width / 2 - view.x) / view.z - w / 2), y = snap((r.height / 2 - view.y) / view.z - h / 2);
+    layout = [...layout, { id: wid(kind), kind, x, y, w, h }];
     adding = false;
     save();
   }
 
   function reset() {
-    layout = compact(defaultLayout());
+    layout = defaultBoard();
+    view = { x: 32, y: 24, z: 1 };
     save();
+    saveView();
+  }
+
+  function home() {
+    view = { x: 32, y: 24, z: 1 };
+    saveView();
   }
 
   async function setBanner() {
@@ -100,38 +151,43 @@
 
 <svelte:window onpointermove={move} onpointerup={up} />
 
-<div class="home fade-in">
-  <div class="toolbar">
-    {#if arranging}
-      <div class="add-wrap">
-        <button class="btn" onclick={() => (adding = !adding)}><Icon name="plus" size={14} /> Add widget</button>
-        {#if adding}
-          <div class="add-menu glass">
-            {#each Object.entries(CATALOG) as [k, c]}
-              <button onclick={() => add(k as WidgetKind)}><Icon name={c.icon} size={14} /> {c.name}</button>
-            {/each}
-          </div>
-        {/if}
-      </div>
-      <button class="btn" onclick={reset}>Reset layout</button>
-    {/if}
-    <button class="btn" class:primary={arranging} onclick={() => ((arranging = !arranging), (adding = false))}>
-      <Icon name={arranging ? 'check' : 'layout-dashboard'} size={14} /> {arranging ? 'Done' : 'Arrange'}
-    </button>
-  </div>
-
-  <div class="grid" class:arranging bind:clientWidth={width} style:height={`${height}px`}>
-    {#if arranging}<div class="cols" style:--colw={`${colW}px`} style:--gap={`${GAP}px`}></div>{/if}
+<!-- svelte-ignore a11y_no_static_element_interactions -->
+<div
+  class="board"
+  class:panning={!!pan}
+  bind:this={viewport}
+  onpointerdown={startPan}
+  onwheel={wheel}
+  oncontextmenu={(e) =>
+    e.target === viewport || (e.target as HTMLElement).classList.contains('plane')
+      ? showMenu(e, [
+          ...Object.entries(CATALOG).map(([k, c]) => ({ label: `Add ${c.name.toLowerCase()}`, icon: c.icon, run: () => add(k as WidgetKind) })),
+          { sep: true },
+          { label: 'Back to the start', icon: 'house', run: home },
+          { label: 'Reset dashboard', icon: 'rotate-ccw', danger: true, confirm: true, run: reset },
+        ])
+      : null}
+  style:background-size={`${24 * view.z}px ${24 * view.z}px`}
+  style:background-position={`${view.x}px ${view.y}px`}
+>
+  <div class="plane" style:transform={`translate(${view.x}px, ${view.y}px) scale(${view.z})`}>
     {#each layout as w (w.id)}
-      {@const b = px(w)}
       {@const spec = CATALOG[w.kind]}
+      <!-- svelte-ignore a11y_no_static_element_interactions -->
       <section
+        oncontextmenu={(e) =>
+          (e.target as HTMLElement).closest('[data-page]') ? null : showMenu(e, [
+                        ...(w.kind === 'banner' ? [{ label: 'Change banner image', icon: 'image', run: setBanner }] : []),
+            { label: 'Add widget', icon: 'plus', run: () => void (adding = true) },
+            { sep: true },
+            { label: `Remove ${spec.name.toLowerCase()}`, icon: 'x', danger: true, run: () => remove(w.id) },
+          ])}
         class="widget w-{w.kind}"
         class:dragging={drag?.id === w.id}
-        style:left={`${b.left}px`}
-        style:top={`${b.top}px`}
-        style:width={`${b.width}px`}
-        style:height={`${b.height}px`}
+        style:left={`${w.x}px`}
+        style:top={`${w.y}px`}
+        style:width={`${w.w}px`}
+        style:height={`${w.h}px`}
       >
         {#if w.kind === 'banner'}
           <div class="banner" style:background-image={app.settings.banner ? `url("${app.settings.banner}")` : undefined}>
@@ -150,7 +206,8 @@
           </div>
         {:else}
           <div class="panel" class:bare={w.kind === 'party' || w.kind === 'calendar'}>
-            <header class="head">
+            <!-- svelte-ignore a11y_no_static_element_interactions -->
+            <header class="head" onpointerdown={(e) => down(e, w, 'move')} title="Drag to move">
               {#if w.kind !== 'party' && w.kind !== 'calendar'}<Icon name={spec.icon} size={13} />{/if}
               <span>{w.kind === 'calendar' ? app.calendar.name && app.calendar.name !== 'Standard' ? app.calendar.name : 'Calendar' : spec.name}</span>
               {#if w.kind === 'path'}<span class="muted small">{pathDone} of {path.length}</span>{/if}
@@ -175,7 +232,7 @@
                 {/each}
               {:else if w.kind === 'pinned'}
                 {#each app.pinned as p (p.id)}
-                  <button class="link-row" onclick={() => app.go({ name: 'page', id: p.id })}><Icon name="pin" size={13} /> {p.title}</button>
+                  <button class="link-row" data-page onclick={(e) => app.openPage(p.id, e)} oncontextmenu={(e) => showMenu(e, pageMenu(p.id))}><Icon name="pin" size={13} /> {p.title}</button>
                 {:else}
                   <p class="muted">Pin pages from their page header.</p>
                 {/each}
@@ -184,7 +241,7 @@
                   <div class="recent-grid">
                     {#each app.recent as p (p.id)}
                       {@const t = app.typeById.get(p.type_id)}
-                      <button class="tile" onclick={() => app.go({ name: 'page', id: p.id })}>
+                      <button class="tile" data-page onclick={(e) => app.openPage(p.id, e)} oncontextmenu={(e) => showMenu(e, pageMenu(p.id))}>
                         <div class="tile-art" style:background-image={p.banner ? `url("${app.asset(p.banner)}")` : undefined} style:--c={t?.color}>
                           {#if !p.banner}<Icon name={t?.icon ?? 'file-text'} size={20} stroke={1.4} />{/if}
                         </div>
@@ -203,47 +260,133 @@
           </div>
         {/if}
 
-        {#if arranging}
+        {#if w.kind === 'banner'}
           <!-- svelte-ignore a11y_no_static_element_interactions -->
-          <div class="mover" onpointerdown={(e) => down(e, w, 'move')}>
-            <span class="mover-label"><Icon name={spec.icon} size={13} /> {spec.name}</span>
-            <button class="remove" title="Remove widget" onpointerdown={(e) => e.stopPropagation()} onclick={() => remove(w.id)}><Icon name="x" size={13} /></button>
-          </div>
-          <!-- svelte-ignore a11y_no_static_element_interactions -->
-          <div class="resizer" onpointerdown={(e) => down(e, w, 'resize')}></div>
+          <div class="grip" title="Drag to move" onpointerdown={(e) => down(e, w, 'move')}><Icon name="move" size={13} /></div>
         {/if}
+        <!-- svelte-ignore a11y_no_static_element_interactions -->
+        <div class="resizer" title="Drag to resize" onpointerdown={(e) => down(e, w, 'resize')}></div>
       </section>
     {/each}
+  </div>
+
+  <div class="dock">
+    <div class="add-wrap">
+      <button class="btn" onclick={() => (adding = !adding)}><Icon name="plus" size={14} /> Add widget</button>
+      {#if adding}
+        <div class="add-menu">
+          {#each Object.entries(CATALOG) as [k, c]}
+            <button onclick={() => add(k as WidgetKind)}><Icon name={c.icon} size={14} /> {c.name}</button>
+          {/each}
+        </div>
+      {/if}
+    </div>
+    <button class="btn icon" title="Back to the start" onclick={home}><Icon name="house" size={14} /></button>
+    {#if view.z !== 1}<span class="zoom">{Math.round(view.z * 100)}%</span>{/if}
   </div>
 </div>
 
 <style>
-  .home {
-    max-width: 1320px;
-    margin: 0 auto;
-    padding: 18px 32px 60px;
+  .board {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    cursor: grab;
+    touch-action: none;
+    background-color: var(--bg-app);
+    background-image: radial-gradient(circle, color-mix(in srgb, var(--ink) 14%, transparent) 1px, transparent 1.4px);
   }
-  .toolbar {
-    display: flex;
-    justify-content: flex-end;
-    gap: 8px;
-    margin-bottom: 12px;
-    position: relative;
+  .board.panning {
+    cursor: grabbing;
+  }
+  .plane {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1px;
+    height: 1px;
+    transform-origin: 0 0;
+  }
+  .widget {
+    position: absolute;
+    cursor: default;
+  }
+  .widget.dragging {
+    z-index: 5;
+    opacity: 0.94;
+  }
+  .widget.dragging > :first-child {
+    box-shadow: var(--shadow);
+  }
+  .grip {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    z-index: 3;
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border-radius: var(--radius-sm);
+    background: color-mix(in srgb, var(--bg-app) 70%, transparent);
+    color: var(--ink-2);
+    cursor: move;
+    opacity: 0;
+    transition: opacity 0.15s;
+  }
+  .widget:hover .grip {
+    opacity: 1;
+  }
+  .resizer {
+    position: absolute;
+    right: -4px;
+    bottom: -4px;
+    z-index: 3;
+    width: 16px;
+    height: 16px;
+    cursor: nwse-resize;
+    border-right: 2px solid var(--accent);
+    border-bottom: 2px solid var(--accent);
+    border-radius: 0 0 4px 0;
+    opacity: 0;
+    transition: opacity 0.15s;
+  }
+  .widget:hover .resizer,
+  .dragging .resizer {
+    opacity: 0.8;
+  }
+  .dock {
+    position: absolute;
+    left: 16px;
+    bottom: 16px;
     z-index: 10;
+    display: flex;
+    align-items: center;
+    gap: 6px;
   }
-  .toolbar .btn {
-    background: color-mix(in srgb, var(--bg-app) 45%, transparent);
+  .dock .btn {
+    background: var(--bg-raised);
+  }
+  .zoom {
+    padding: 4px 8px;
+    border-radius: var(--radius-sm);
+    background: var(--bg-raised);
+    font-size: 12px;
+    white-space: nowrap;
+    color: var(--ink-3);
   }
   .add-wrap {
     position: relative;
   }
   .add-menu {
     position: absolute;
-    right: 0;
-    top: calc(100% + 6px);
+    left: 0;
+    bottom: calc(100% + 6px);
     width: 220px;
     padding: 4px;
-    background: var(--glass-strong);
+    background: var(--bg-raised);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius);
     box-shadow: var(--shadow);
   }
   .add-menu button {
@@ -252,35 +395,12 @@
     gap: 9px;
     width: 100%;
     padding: 8px 10px;
-    border-radius: 7px;
+    border-radius: var(--radius-sm);
     text-align: left;
     font-size: 13px;
   }
   .add-menu button:hover {
-    background: color-mix(in srgb, var(--ink) 7%, transparent);
-  }
-  .grid {
-    position: relative;
-    transition: height 0.2s ease;
-  }
-  .cols {
-    position: absolute;
-    inset: 0;
-    background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--accent) 5%, transparent) 0 var(--colw), transparent var(--colw) calc(var(--colw) + var(--gap)));
-    border-radius: 6px;
-    pointer-events: none;
-  }
-  .widget {
-    position: absolute;
-    transition: left 0.18s ease, top 0.18s ease, width 0.18s ease, height 0.18s ease;
-  }
-  .widget.dragging {
-    transition: none;
-    z-index: 5;
-    opacity: 0.92;
-  }
-  .arranging .widget > :first-child {
-    pointer-events: none;
+    background: var(--glass-soft);
   }
   .panel {
     height: 100%;
@@ -304,6 +424,7 @@
     text-transform: uppercase;
     color: var(--ink-2);
     flex: none;
+    cursor: move;
   }
   .head :global(svg) {
     color: var(--accent);
@@ -344,55 +465,6 @@
   }
   .w-party .content {
     overflow: hidden;
-  }
-  .mover {
-    position: absolute;
-    inset: 0;
-    border-radius: var(--radius);
-    border: 1.5px dashed color-mix(in srgb, var(--accent) 55%, transparent);
-    background: color-mix(in srgb, var(--accent) 5%, transparent);
-    cursor: grab;
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    padding: 8px;
-    touch-action: none;
-  }
-  .dragging .mover {
-    cursor: grabbing;
-  }
-  .mover-label {
-    display: inline-flex;
-    gap: 6px;
-    align-items: center;
-    padding: 3px 9px;
-    border-radius: 7px;
-    background: color-mix(in srgb, var(--bg-app) 80%, transparent);
-    font-size: 12px;
-  }
-  .remove {
-    display: grid;
-    place-items: center;
-    width: 24px;
-    height: 24px;
-    border-radius: 7px;
-    background: color-mix(in srgb, var(--bg-app) 80%, transparent);
-    color: var(--ink-2);
-  }
-  .remove:hover {
-    color: var(--danger);
-  }
-  .resizer {
-    position: absolute;
-    right: 2px;
-    bottom: 2px;
-    width: 18px;
-    height: 18px;
-    cursor: nwse-resize;
-    border-right: 3px solid var(--accent);
-    border-bottom: 3px solid var(--accent);
-    border-radius: 0 0 8px 0;
-    touch-action: none;
   }
   .banner {
     position: relative;

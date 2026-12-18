@@ -8,6 +8,7 @@
   import { embedTitles, render } from '../markdown';
   import { linkTitle } from '../links';
   import { pickImage } from '../image';
+  import { linkMenu, pageMenu, showMenu } from '../contextmenu.svelte';
   import type { Page, PageSummary, Relation } from '../types';
   import Icon from './Icon.svelte';
   import LinkInput from './LinkInput.svelte';
@@ -194,7 +195,7 @@
   const connections = $derived(relations.length + backlinks.length);
 
   // Characters keep their art as a portrait beside the text (like an Obsidian infobox), not a wide banner.
-  const portrait = $derived(page?.type_id === 'character' && page.banner ? app.asset(page.banner) : '');
+  const image = $derived(page?.banner ? app.asset(page.banner) : '');
 
   function grow(el: HTMLTextAreaElement) {
     const fit = () => {
@@ -224,7 +225,8 @@
 
 {#if page}
   <div class="pg">
-    <header class="crumbs">
+    <!-- svelte-ignore a11y_no_static_element_interactions -->
+    <header class="crumbs" oncontextmenu={(e) => showMenu(e, pageMenu(page!.id))}>
       <button class="crumb" onclick={() => app.go({ name: 'type', id: page!.type_id })}>
         <span style:color={type?.color}><Icon name={type?.icon ?? 'file-text'} size={13} /></span>{type?.plural ?? 'Pages'}
       </button>
@@ -244,8 +246,8 @@
         <button class="ib" title="More" onclick={() => (menu = !menu)}><Icon name="ellipsis" size={15} /></button>
         {#if menu}
           <div class="menu">
-            <button onclick={setBanner}><Icon name="image" size={14} />{page.banner ? 'Change banner' : 'Add banner'}</button>
-            {#if page.banner}<button onclick={() => ((page!.banner = ''), touch(), (menu = false))}><Icon name="x" size={14} />Remove banner</button>{/if}
+            <button onclick={setBanner}><Icon name="image" size={14} />{page.banner ? 'Change picture' : 'Add picture'}</button>
+            {#if page.banner}<button onclick={() => ((page!.banner = ''), touch(), (menu = false))}><Icon name="x" size={14} />Remove picture</button>{/if}
             {#if tplName === null}
               <button onclick={() => (tplName = page!.title)}><Icon name="layers" size={14} />Save as template</button>
             {:else}
@@ -265,124 +267,132 @@
       </div>
     </header>
 
-    {#if page.banner && !portrait}
-      <div class="banner" style:background-image={`url("${app.asset(page.banner)}")`}></div>
-    {/if}
-
-    <div class="layout">
-      <article class="doc">
+    <div class="wiki">
+      <header class="art-head">
         <input class="title" bind:value={page.title} oninput={touch} placeholder="Untitled" aria-label="Title" />
-        <textarea class="summary" rows="1" use:grow bind:value={page.summary} oninput={touch} placeholder="Add a one-line summary" aria-label="Summary"></textarea>
-
-        {#if !showProps}
-          <section class="propsview" aria-label="Properties">
-            <div class="prow">
-              <span class="plabel"><Icon name={type?.icon ?? 'file-text'} size={13} />Type</span>
-              {#if type?.subtypes.length}
-                <select class="pval sub" bind:value={page.subtype} onchange={touch} aria-label="Subtype">
-                  <option value="">{type.name}</option>
-                  {#each type.subtypes as s}<option value={s}>{type.name}: {s}</option>{/each}
-                </select>
-              {:else}
-                <span class="pval">{type?.name ?? 'Page'}{page.subtype ? `: ${page.subtype}` : ''}</span>
-              {/if}
-            </div>
-            {#if parent}
-              <div class="prow">
-                <span class="plabel"><Icon name="corner-left-up" size={13} />Inside</span>
-                <span class="pval"><button class="plink" onclick={() => app.go({ name: 'page', id: parent.id })}>{parent.title}</button></span>
-              </div>
-            {/if}
-            {#each filled as f (f.key)}
-              {@const v = page.props[f.key]}
-              <div class="prow">
-                <span class="plabel" title={f.key}>{f.label}</span>
-                <span class="pval">
-                  {#if f.kind === 'gamedate' && parseDate(v)}
-                    {fmtLong(app.calendar, parseDate(v)!)}
-                  {:else}
-                    {#each valueParts(v) as part, i}
-                      {#if part.link}
-                        <button class="plink" class:missing={!app.pageByTitle.has(part.text.toLowerCase())} onclick={(e) => openTitle(part.text, e)}>{part.text}</button>
-                      {:else if Array.isArray(v)}
-                        <span class="pchip">{part.text}</span>
-                      {:else}
-                        <span>{part.text}</span>
-                      {/if}
-                      {#if !Array.isArray(v) && i < valueParts(v).length - 1},{/if}
-                    {/each}
-                  {/if}
-                </span>
-              </div>
-            {/each}
-            <button class="padd" onclick={() => (showProps = true)}><Icon name="plus" size={13} />{filled.length ? 'Edit properties' : 'Add a property'}</button>
-          </section>
-        {:else}
-          <div class="pdone"><button class="padd" onclick={() => (showProps = false)}><Icon name="check" size={13} />Done editing properties</button></div>
-        {/if}
-
-        {#if showProps}
-          <section class="props">
-            <label class="prow">
-              <span class="plabel">Inside</span>
-              <LinkInput bind:value={parentLink} onchange={setParent} placeholder="Parent page (optional)" />
-            </label>
-            {#each fields as f (f.key)}
-              <div class="prow">
-                <span class="plabel">
-                  {f.label}
-                  {#if f.origin !== 'type'}<button class="rm" title="Remove this property" onclick={() => removeProperty(f.key)}><Icon name="x" size={11} /></button>{/if}
-                </span>
-                <PropInput field={f} bind:value={page.props[f.key]} onchange={touch} />
-              </div>
-            {/each}
-            <AddProperty {type} taken={new Set(fields.map((f) => f.key))} onadd={addProperty} />
-          </section>
-        {/if}
-
         <div class="tabs" role="tablist" aria-label="Page sections">
           <button role="tab" aria-selected={tab === 'page'} class:on={tab === 'page'} onclick={() => (tab = 'page')}>Page</button>
           <button role="tab" aria-selected={tab === 'links'} class:on={tab === 'links'} onclick={() => (tab = 'links')}>Connections{#if connections}<span class="n">{connections}</span>{/if}</button>
+          <span class="grow"></span>
+          <span class="from">{type?.name ?? 'Page'}{page.subtype ? `, ${page.subtype}` : ''}{parent ? ` in ${parent.title}` : ''}</span>
         </div>
+        <textarea class="summary" rows="1" use:grow bind:value={page.summary} oninput={touch} placeholder="Add a one-line summary" aria-label="Summary"></textarea>
+      </header>
 
-        {#if tab === 'page'}
-          {#key page.id}
-            <LiveEditor bind:value={page.body} oninput={touch} {renderBlock} onopen={openTitle} />
-          {/key}
-        {:else}
-          <div class="links">
-            <Relations pageId={page.id} bind:relations />
-            <UnlinkedMentions {page} onchange={(b) => ((page!.body = b), (saved = false), flush())} />
-            {#if backlinks.length}
-              <section class="panel">
-                <div class="label">Mentioned in</div>
-                {#each backlinks as b (b.id)}
-                  {@const bt = app.typeById.get(b.type_id)}
-                  <button class="back" onclick={() => app.go({ name: 'page', id: b.id })}>
-                    <span style:color={bt?.color}><Icon name={bt?.icon ?? 'file-text'} size={13} /></span>{b.title}
-                  </button>
-                {/each}
-              </section>
-            {/if}
-          </div>
-        {/if}
-      </article>
-
-      {#if !secondary && (portrait || (outline.length > 1 && tab === 'page'))}
-        <aside class="side">
-          {#if portrait}
-            <figure class="portrait"><img src={portrait} alt={page.title} /></figure>
+      <div class="art-body">
+        <article class="doc">
+          {#if showProps}
+            <section class="props">
+              <div class="props-head">
+                <span>Properties</span>
+                <button class="btn small" onclick={() => (showProps = false)}><Icon name="check" size={13} /> Done</button>
+              </div>
+              {#if type?.subtypes.length}
+                <label class="prow">
+                  <span class="plabel">Kind</span>
+                  <select class="input" bind:value={page.subtype} onchange={touch} aria-label="Subtype">
+                    <option value="">{type.name}</option>
+                    {#each type.subtypes as s}<option value={s}>{s}</option>{/each}
+                  </select>
+                </label>
+              {/if}
+              <label class="prow">
+                <span class="plabel">Inside</span>
+                <LinkInput bind:value={parentLink} onchange={setParent} placeholder="Parent page (optional)" />
+              </label>
+              {#each fields as f (f.key)}
+                <div class="prow">
+                  <span class="plabel">
+                    {f.label}
+                    {#if f.origin !== 'type'}<button class="rm" title="Remove this property" onclick={() => removeProperty(f.key)}><Icon name="x" size={11} /></button>{/if}
+                  </span>
+                  <PropInput field={f} bind:value={page.props[f.key]} onchange={touch} />
+                </div>
+              {/each}
+              <AddProperty {type} taken={new Set(fields.map((f) => f.key))} onadd={addProperty} />
+            </section>
           {/if}
-          {#if outline.length > 1 && tab === 'page'}
-            <nav class="outline" aria-label="On this page">
-              <span class="ol-head">On this page</span>
+
+          {#if tab === 'page'}
+            {#key page.id}
+              <LiveEditor bind:value={page.body} oninput={touch} {renderBlock} onopen={openTitle} />
+            {/key}
+          {:else}
+            <div class="links">
+              <Relations pageId={page.id} bind:relations />
+              <UnlinkedMentions {page} onchange={(b) => ((page!.body = b), (saved = false), flush())} />
+              {#if backlinks.length}
+                <section class="panel">
+                  <div class="label">Mentioned in</div>
+                  {#each backlinks as b (b.id)}
+                    {@const bt = app.typeById.get(b.type_id)}
+                    <button class="back" onclick={(e) => app.openPage(b.id, e)} oncontextmenu={(e) => showMenu(e, pageMenu(b.id))}>
+                      <span style:color={bt?.color}><Icon name={bt?.icon ?? 'file-text'} size={13} /></span>{b.title}
+                    </button>
+                  {/each}
+                </section>
+              {/if}
+            </div>
+          {/if}
+        </article>
+
+        <aside class="side">
+          <!-- The infobox: picture and facts at a glance, like a wiki article. -->
+          <section class="infobox" aria-label="Infobox">
+            <div class="ib-title">{page.title || 'Untitled'}</div>
+            {#if image}
+              <button class="ib-img" class:tall={page.type_id === 'character'} title="Change picture" onclick={setBanner} oncontextmenu={(e) => showMenu(e, [{ label: 'Change picture', icon: 'image', run: setBanner }, { label: 'Remove picture', icon: 'x', danger: true, run: () => ((page!.banner = ''), touch()) }])}><img src={image} alt={page.title} /></button>
+            {:else}
+              <button class="ib-noimg" onclick={setBanner}><Icon name="image" size={14} /> Add a picture</button>
+            {/if}
+            <table>
+              <tbody>
+                {#if page.subtype}
+                  <tr>
+                    <th>Kind</th>
+                    <td>{page.subtype}</td>
+                  </tr>
+                {/if}
+                {#if parent}
+                  <tr>
+                    <th>Inside</th>
+                    <td><button class="plink" onclick={(e) => openTitle(parent.title, e)} oncontextmenu={(e) => showMenu(e, pageMenu(parent.id))}>{parent.title}</button></td>
+                  </tr>
+                {/if}
+                {#each filled as f (f.key)}
+                  {@const v = page.props[f.key]}
+                  <tr>
+                    <th title={f.key}>{f.label}</th>
+                    <td>
+                      {#if f.kind === 'gamedate' && parseDate(v)}
+                        {fmtLong(app.calendar, parseDate(v)!)}
+                      {:else}
+                        {#each valueParts(v) as part, i}
+                          {#if part.link}
+                            <button class="plink" class:missing={!app.pageByTitle.has(part.text.toLowerCase())} onclick={(e) => openTitle(part.text, e)} oncontextmenu={(e) => showMenu(e, linkMenu(part.text))}>{part.text}</button>
+                          {:else}
+                            <span>{part.text}</span>
+                          {/if}{#if i < valueParts(v).length - 1}<span class="comma">, </span>{/if}
+                        {/each}
+                      {/if}
+                    </td>
+                  </tr>
+                {/each}
+              </tbody>
+            </table>
+            <button class="ib-edit" onclick={() => (showProps = !showProps)}><Icon name={showProps ? 'check' : 'plus'} size={12} />{showProps ? 'Done editing' : filled.length ? 'Edit properties' : 'Add properties'}</button>
+          </section>
+
+          {#if outline.length > 1 && tab === 'page' && !secondary}
+            <nav class="outline" aria-label="Contents">
+              <span class="ol-head">Contents</span>
               {#each outline as h}
                 <button class:sub={h.level === 3} onclick={() => jump(h.text)}>{h.text}</button>
               {/each}
             </nav>
           {/if}
         </aside>
-      {/if}
+      </div>
     </div>
   </div>
 {/if}
@@ -496,123 +506,66 @@
     gap: 6px;
     align-items: center;
   }
-  .banner {
-    height: 220px;
-    background-size: cover;
-    background-position: center 35%;
+  .wiki {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 28px 40px 80px;
   }
-  .layout {
-    display: flex;
-    justify-content: center;
-    gap: 56px;
-    padding: 40px 48px 80px;
-  }
-  .doc {
-    flex: 0 1 720px;
-    min-width: 0;
+  .art-head {
+    margin-bottom: 18px;
   }
   .title {
     width: 100%;
     background: none;
     border: 0;
     outline: none;
-    padding: 0;
+    padding: 0 0 4px;
     font-family: var(--font-display);
     font-weight: 500;
-    font-size: 48px;
-    line-height: 1.1;
-    letter-spacing: -0.01em;
-    color: var(--ink);
+    font-size: 40px;
+    line-height: 1.15;
+    color: var(--h1);
   }
   .title::placeholder {
     color: var(--ink-4);
   }
   .summary {
     width: 100%;
-    resize: none;
-    overflow: hidden;
-    line-height: 1.4;
     background: none;
     border: 0;
     outline: none;
-    padding: 6px 0 0;
-    font-family: var(--font-display);
+    resize: none;
+    overflow: hidden;
+    line-height: 1.45;
+    padding: 10px 0 0;
+    font-size: 14px;
     font-style: italic;
-    font-size: 19px;
-    color: var(--ink-2);
+    color: var(--ink-3);
   }
   .summary::placeholder {
     color: var(--ink-4);
   }
-  .propsview {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    margin: 18px 0 22px;
-    font-size: 13.5px;
-  }
-  .propsview .prow {
-    grid-template-columns: 150px minmax(0, 1fr);
+  .art-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 300px;
+    gap: 40px;
     align-items: start;
-    gap: 10px;
-    padding: 3px 0;
   }
-  .propsview .plabel {
-    gap: 7px;
-    padding-top: 2px;
-    color: var(--ink-3);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .pval {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 4px 6px;
-    color: var(--ink);
+  .doc {
     min-width: 0;
-    line-height: 1.5;
-  }
-  select.pval {
-    appearance: none;
-    background: none;
-    border: 0;
-    padding: 0;
-    cursor: pointer;
-    font: inherit;
+    max-width: 760px;
   }
   .plink {
     color: var(--link);
+    text-align: left;
+  }
+  .plink:hover {
     text-decoration: underline;
-    text-decoration-color: color-mix(in srgb, var(--link) 40%, transparent);
     text-underline-offset: 3px;
   }
   .plink.missing {
-    color: var(--ink-3);
-    text-decoration-style: dashed;
-  }
-  .pchip {
-    padding: 0 8px;
-    border-radius: var(--radius-sm);
-    background: var(--bg-input);
-    color: var(--ink-2);
-  }
-  .padd {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    align-self: flex-start;
-    margin-top: 4px;
-    padding: 3px 0;
-    color: var(--ink-4);
-    font-size: 13px;
-  }
-  .padd:hover {
-    color: var(--ink-2);
-  }
-  .pdone {
-    margin: 12px 0 10px;
+    color: var(--danger);
+    opacity: 0.85;
   }
   .props {
     display: grid;
@@ -642,23 +595,36 @@
   .rm:hover {
     color: var(--danger);
   }
+  /* Tabs sit on the title rule, like a wiki's Article / Talk. */
   .tabs {
     display: flex;
-    gap: 22px;
-    border-bottom: 1px solid var(--line);
-    margin-bottom: 26px;
+    align-items: flex-end;
+    gap: 18px;
+    border-bottom: 1px solid var(--line-strong);
   }
   .tabs button {
-    padding: 0 0 10px;
+    padding: 4px 0 7px;
     margin-bottom: -1px;
     border-bottom: 2px solid transparent;
     color: var(--ink-3);
-    font-size: 14px;
+    font-size: 13.5px;
   }
   .tabs button.on {
     color: var(--ink);
-    font-weight: 500;
     border-bottom-color: var(--accent);
+  }
+  .from {
+    padding-bottom: 7px;
+    font-size: 12.5px;
+    color: var(--ink-4);
+  }
+  .props-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-weight: 600;
+    font-size: 13px;
+    color: var(--ink-2);
   }
   .n {
     margin-left: 6px;
@@ -687,37 +653,112 @@
     color: var(--ink);
   }
   .side {
-    position: sticky;
-    top: 60px;
-    align-self: flex-start;
-    flex: 0 0 220px;
     display: flex;
     flex-direction: column;
-    gap: 28px;
-    max-height: calc(100vh - 80px);
-    overflow-y: auto;
+    gap: 24px;
+    align-self: stretch;
   }
-  .portrait {
-    margin: 0;
-    border-radius: var(--radius);
-    overflow: hidden;
+  .infobox {
     background: var(--bg-raised);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 10px;
+    font-size: 13px;
   }
-  .portrait img {
+  .ib-title {
+    margin: -10px -10px 10px;
+    padding: 8px 10px;
+    border-radius: var(--radius) var(--radius) 0 0;
+    background: color-mix(in srgb, var(--accent) 14%, var(--bg-raised));
+    text-align: center;
+    font-family: var(--font-display);
+    font-size: 19px;
+    font-weight: 600;
+    color: var(--h1);
+  }
+  .ib-img {
     display: block;
     width: 100%;
-    aspect-ratio: 4 / 5;
+    padding: 0;
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+  }
+  .ib-img img {
+    display: block;
+    width: 100%;
+    max-height: 240px;
     object-fit: cover;
+  }
+  .ib-img.tall img {
+    max-height: none;
+    aspect-ratio: 4 / 5;
     object-position: center 20%;
   }
+  .ib-noimg {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    width: 100%;
+    padding: 18px 0;
+    border: 1px dashed var(--line-strong);
+    border-radius: var(--radius-sm);
+    color: var(--ink-4);
+  }
+  .ib-noimg:hover {
+    color: var(--ink-2);
+  }
+  table {
+    width: 100%;
+    margin-top: 8px;
+    border-collapse: collapse;
+  }
+  th,
+  td {
+    padding: 5px 4px;
+    vertical-align: top;
+    text-align: left;
+    line-height: 1.4;
+    border-top: 1px solid var(--line);
+  }
+  th {
+    width: 38%;
+    font-weight: 600;
+    color: var(--ink-2);
+    overflow-wrap: anywhere;
+  }
+  td {
+    color: var(--ink);
+    overflow-wrap: anywhere;
+  }
+  .comma {
+    color: var(--ink-3);
+  }
+  .ib-edit {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 6px 4px 0;
+    color: var(--ink-4);
+    font-size: 12.5px;
+  }
+  .ib-edit:hover {
+    color: var(--ink-2);
+  }
   .outline {
+    position: sticky;
+    top: 56px;
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 7px;
+    padding-left: 12px;
+    border-left: 1px solid var(--line);
     font-size: 13px;
   }
   .ol-head {
-    color: var(--ink-4);
+    margin-bottom: 2px;
+    font-weight: 600;
+    color: var(--ink-2);
   }
   .outline button {
     text-align: left;
@@ -730,18 +771,26 @@
   .outline button:hover {
     color: var(--ink);
   }
-  @container (max-width: 1050px) {
+  @container (max-width: 980px) {
+    .art-body {
+      grid-template-columns: minmax(0, 1fr);
+    }
     .side {
+      order: -1;
+    }
+    .infobox {
+      max-width: 360px;
+    }
+    .outline {
       display: none;
     }
   }
   @container (max-width: 640px) {
-    .layout {
-      padding: 24px 20px 60px;
+    .wiki {
+      padding: 20px 18px 60px;
     }
     .title {
-      font-size: 36px;
+      font-size: 32px;
     }
   }
-
 </style>

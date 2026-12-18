@@ -13,6 +13,7 @@
   import SettingsScreen from './lib/components/SettingsScreen.svelte';
   import CommandPalette from './lib/components/CommandPalette.svelte';
   import PlayerView from './lib/components/PlayerView.svelte';
+  import ContextMenu from './lib/components/ContextMenu.svelte';
   import { applyPalette } from './lib/palettes';
   import TemplateGallery from './lib/components/TemplateGallery.svelte';
   import Icon from './lib/components/Icon.svelte';
@@ -70,7 +71,14 @@
   }
 </script>
 
-<svelte:window onkeydown={onKey} />
+<svelte:window
+  onkeydown={onKey}
+  oncontextmenu={(e) => {
+    // Our own menus handle right-clicks; keep the system menu only for text boxes (spelling, paste).
+    const t = e.target as HTMLElement;
+    if (!e.defaultPrevented && !t.closest('input, textarea, select')) e.preventDefault();
+  }}
+/>
 
 <Backdrop {genre} image={app.settings.backdrop ?? ''} dim={onboarding || needsWorld ? 0.15 : 0.32} />
 
@@ -100,8 +108,8 @@
     </div>
 
     <div class="work" class:split={showSplit} style:--split-w={`${splitW}px`}>
-    <main class="main" class:full={app.view.name === 'graph' || app.view.name === 'table' || app.view.name === 'board' || app.view.name === 'map'}>
-      {#if app.history.length && app.view.name !== 'graph' && app.view.name !== 'table' && app.view.name !== 'board' && app.view.name !== 'map'}
+    <main class="main" class:full={app.view.name === 'home' || app.view.name === 'graph' || app.view.name === 'table' || app.view.name === 'board' || app.view.name === 'map'}>
+      {#if app.history.length && app.view.name !== 'home' && app.view.name !== 'graph' && app.view.name !== 'table' && app.view.name !== 'board' && app.view.name !== 'map'}
         <button class="back-btn" title="Back (Alt+Left)" onclick={() => app.back()}><Icon name="arrow-left" size={16} /></button>
       {/if}
       {#if app.view.name === 'home'}
@@ -158,6 +166,8 @@
     <TemplateGallery />
   {/if}
 {/if}
+
+<ContextMenu />
 
 {#if app.toast}
   <div class="toast glass" class:error={app.toast.kind === 'error'}>{app.toast.text}</div>

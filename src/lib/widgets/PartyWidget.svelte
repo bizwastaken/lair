@@ -4,6 +4,7 @@
   import { api } from '../api';
   import type { Page } from '../types';
   import Icon from '../components/Icon.svelte';
+  import { pageMenu, showMenu } from '../contextmenu.svelte';
 
   let members = $state<Page[]>([]);
 
@@ -42,7 +43,7 @@
 
 <div class="party">
   {#each members as m (m.id)}
-    <button class="card" onclick={() => app.go({ name: 'page', id: m.id })}>
+    <button class="card" data-page onclick={(e) => app.openPage(m.id, e)} oncontextmenu={(e) => showMenu(e, pageMenu(m.id))}>
       {#each ['tl', 'tr', 'bl', 'br'] as c}
         <svg class="corner {c}" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 22V8q0-6 6-6h14M6 22V11q0-5 5-5h11" /><path class="dot" d="M10 10l2-2 2 2-2 2z" /></svg>
       {/each}

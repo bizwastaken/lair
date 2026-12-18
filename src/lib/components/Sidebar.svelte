@@ -2,6 +2,7 @@
   import { app } from '../store.svelte';
   import Icon from './Icon.svelte';
   import type { PageSummary } from '../types';
+  import { pageMenu, showMenu } from '../contextmenu.svelte';
 
   let filter = $state('');
   let collapsed = $state<Record<string, boolean>>({});
@@ -30,7 +31,7 @@
 </script>
 
 {#snippet leaf(p: PageSummary, depth: number)}
-  <button class="item leaf" class:active={activeId === p.id} style:padding-left={`${8 + depth * 14}px`} onclick={(e) => app.openPage(p.id, e)} title="Ctrl click to open beside, or drag onto a board" draggable="true" ondragstart={(e) => e.dataTransfer?.setData('text/lair-page', p.title)}>
+  <button class="item leaf" class:active={activeId === p.id} style:padding-left={`${8 + depth * 14}px`} onclick={(e) => app.openPage(p.id, e)} oncontextmenu={(e) => showMenu(e, pageMenu(p.id))} title="Ctrl click to open beside, or drag onto a board" draggable="true" ondragstart={(e) => e.dataTransfer?.setData('text/lair-page', p.title)}>
     <span class="t">{p.title}</span>
     {#if p.subtype}<span class="sub">{p.subtype}</span>{/if}
   </button>
@@ -58,7 +59,7 @@
   {#if app.pinned.length}
     <div class="section-label label">Pinned</div>
     {#each app.pinned as p (p.id)}
-      <button class="item" class:active={activeId === p.id} onclick={(e) => app.openPage(p.id, e)} title="Ctrl click to open beside, or drag onto a board" draggable="true" ondragstart={(e) => e.dataTransfer?.setData('text/lair-page', p.title)}>
+      <button class="item" class:active={activeId === p.id} onclick={(e) => app.openPage(p.id, e)} oncontextmenu={(e) => showMenu(e, pageMenu(p.id))} title="Ctrl click to open beside, or drag onto a board" draggable="true" ondragstart={(e) => e.dataTransfer?.setData('text/lair-page', p.title)}>
         <Icon name="pin" size={13} />
         <span class="t">{p.title}</span>
       </button>
@@ -70,7 +71,17 @@
     {#each groups as g (g.type.id)}
       {@const open = filter ? true : !collapsed[g.type.id]}
       <div class="group">
-        <div class="group-head" class:active={activeType === g.type.id}>
+        <!-- svelte-ignore a11y_no_static_element_interactions -->
+        <div
+          class="group-head"
+          class:active={activeType === g.type.id}
+          oncontextmenu={(e) =>
+            showMenu(e, [
+              { label: `New ${g.type.name.toLowerCase()}`, icon: 'plus', run: () => void app.newPage(g.type.id) },
+              { label: `Open all ${g.type.plural.toLowerCase()}`, icon: g.type.icon, run: () => app.go({ name: 'type', id: g.type.id }) },
+              { label: open ? 'Collapse' : 'Expand', icon: open ? 'chevron-right' : 'chevron-down', run: () => void (collapsed[g.type.id] = !collapsed[g.type.id]) },
+            ])}
+        >
           <button class="caret" onclick={() => (collapsed[g.type.id] = !collapsed[g.type.id])} aria-label="Toggle">
             <Icon name={open ? 'chevron-down' : 'chevron-right'} size={13} />
           </button>

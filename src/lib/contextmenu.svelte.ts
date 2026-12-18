@@ -1,0 +1,76 @@
+// Right-click menus. Anything can call `showMenu(e, items)` from an oncontextmenu
+// handler; <ContextMenu /> in App.svelte draws it.
+import { app } from './store.svelte';
+import { api } from './api';
+
+export interface MenuItem {
+  label?: string;
+  icon?: string;
+  hint?: string;
+  danger?: boolean;
+  disabled?: boolean;
+  /** A thin divider instead of an item. */
+  sep?: boolean;
+  /** Keep the menu open and ask "Sure?" first. */
+  confirm?: boolean;
+  run?: () => void | Promise<void>;
+}
+
+class MenuState {
+  open = $state<{ x: number; y: number; items: MenuItem[] } | null>(null);
+}
+export const menu = new MenuState();
+
+export function showMenu(e: MouseEvent, items: MenuItem[]) {
+  e.preventDefault();
+  e.stopPropagation();
+  menu.open = { x: e.clientX, y: e.clientY, items };
+}
+
+export function closeMenu() {
+  menu.open = null;
+}
+
+async function copy(text: string) {
+  try {
+    await navigator.clipboard.writeText(text);
+    app.notify('Copied.');
+  } catch {
+    app.notify('Could not reach the clipboard.', 'error');
+  }
+}
+
+/** The menu for a page wherever it appears: sidebar rows, links, cards. */
+export function pageMenu(id: string): MenuItem[] {
+  const p = app.pageById.get(id);
+  if (!p) return [];
+  const type = app.typeById.get(p.type_id);
+  return [
+    { label: 'Open', icon: 'file-text', run: () => app.go({ name: 'page', id }) },
+    { label: 'Open beside', icon: 'columns-2', hint: 'Ctrl click', run: () => app.openSplit(id) },
+    { label: 'Show to players', icon: 'eye', run: () => void (app.playerView = id) },
+    { sep: true },
+    { label: `New ${type?.name.toLowerCase() ?? 'page'} inside`, icon: 'plus', run: () => void app.newPage(p.type_id, '', { parent_id: id }) },
+    {
+      label: p.pinned ? 'Unpin' : 'Pin to sidebar',
+      icon: 'pin',
+      run: async () => {
+        const full = await api.getPage(id);
+        if (full) await app.savePage({ ...full, pinned: !full.pinned });
+      },
+    },
+    { label: 'Copy link', icon: 'link', hint: `[[${p.title}]]`, run: () => copy(`[[${p.title}]]`) },
+    { sep: true },
+    { label: 'Delete page', icon: 'trash-2', danger: true, confirm: true, run: () => app.deletePage(id) },
+  ];
+}
+
+/** Menu for a [[link]] by title, which may not exist yet. */
+export function linkMenu(title: string): MenuItem[] {
+  const p = app.pageByTitle.get(title.toLowerCase());
+  if (p) return pageMenu(p.id);
+  return [
+    { label: `Create “${title}”`, icon: 'plus', run: () => app.openTitle(title) },
+    { label: 'Copy link', icon: 'link', run: () => copy(`[[${title}]]`) },
+  ];
+}

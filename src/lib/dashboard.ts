@@ -14,6 +14,23 @@ export interface Widget {
 
 // Saved under this setting; v2 started with the dashboard redesign (Dec 2026).
 export const LAYOUT_KEY = 'dashboard2';
+/** v3: free board. x, y, w, h are pixels on the board instead of grid cells. */
+export const BOARD_KEY = 'dashboard3';
+export const SNAP = 10;
+const CELL_W = 102;
+const CELL_H = ROW_PX();
+function ROW_PX() {
+  return 70;
+}
+
+/** Grid cells (v2 layouts) to board pixels. */
+export function toBoard(items: Widget[]): Widget[] {
+  return items.map((w) => ({ ...w, x: w.x * CELL_W, y: w.y * CELL_H, w: w.w * CELL_W - 14, h: w.h * CELL_H - 14 }));
+}
+
+export function defaultBoard(): Widget[] {
+  return toBoard(defaultLayout());
+}
 
 export const COLS = 12;
 export const ROW = 56; // px per grid row
