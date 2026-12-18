@@ -31,27 +31,25 @@ export function toBoard(items: Widget[]): Widget[] {
 }
 
 /**
- * The table: banner on top, the map spot and initiative side by side, the party
- * under them, then music, rules and dice. Calendar and the travel tools sit to
+ * The table: the map spot and initiative side by side, the party under them, then music, rules and dice. Calendar and the travel tools sit to
  * the right, a pan away. Generous gaps so nothing feels crammed.
  */
 export function defaultBoard(): Widget[] {
   const w = (kind: WidgetKind, x: number, y: number, ww: number, hh: number): Widget => ({ id: wid(kind), kind, x, y, w: ww, h: hh });
   return [
-    w('banner', 0, 0, 1500, 240),
-    w('vtt', 0, 290, 880, 560),
-    w('initiative', 930, 290, 570, 560),
-    w('party', 0, 900, 1500, 420),
-    w('sound', 0, 1370, 480, 480),
-    w('rules', 510, 1370, 480, 480),
-    w('dice', 1020, 1370, 480, 300),
-    w('timer', 1020, 1700, 480, 150),
-    w('calendar', 1580, 290, 440, 620),
-    w('weather', 1580, 960, 440, 190),
-    w('rest', 1580, 1180, 440, 190),
-    w('travel', 1580, 1400, 440, 300),
-    w('recent', 2100, 290, 620, 420),
-    w('pinned', 2100, 760, 620, 300),
+    w('vtt', 0, 0, 880, 560),
+    w('initiative', 930, 0, 570, 560),
+    w('party', 0, 610, 1500, 310),
+    w('sound', 0, 970, 480, 480),
+    w('rules', 510, 970, 480, 480),
+    w('dice', 1020, 970, 480, 300),
+    w('timer', 1020, 1300, 480, 150),
+    w('calendar', 1580, 0, 440, 620),
+    w('weather', 1580, 670, 440, 190),
+    w('rest', 1580, 890, 440, 190),
+    w('travel', 1580, 1110, 440, 300),
+    w('recent', 2100, 0, 620, 420),
+    w('pinned', 2100, 470, 620, 300),
   ];
 }
 

@@ -20,7 +20,18 @@
   import VttWidget from '../widgets/VttWidget.svelte';
 
   const saved = app.settings[BOARD_KEY] as Widget[] | undefined;
-  let layout = $state<Widget[]>(saved ?? defaultBoard());
+  let layout = $state<Widget[]>(saved ? withoutDefaultBanner(saved) : defaultBoard());
+
+  /** The first table layout forced a banner across the top; take it out (once) and close the gap. */
+  function withoutDefaultBanner(items: Widget[]): Widget[] {
+    if (app.settings.tableBannerDropped) return items;
+    app.setSetting('tableBannerDropped', true);
+    const b = items.find((w) => w.kind === 'banner' && w.x === 0 && w.y === 0 && w.w === 1500);
+    if (!b) return items;
+    const next = items.filter((w) => w !== b).map((w) => ({ ...w, y: Math.max(0, w.y - 290) }));
+    queueMicrotask(() => app.setSetting(BOARD_KEY, next));
+    return next;
+  }
   let view = $state((app.settings.dashboardView as { x: number; y: number; z: number } | undefined) ?? { x: 40, y: 32, z: 1 });
   let fitted = !!app.settings.dashboardView;
   let adding = $state(false);
@@ -49,8 +60,8 @@
   }
 
   function startPan(e: PointerEvent) {
-    if (e.target !== viewport && !(e.target as HTMLElement).classList.contains('plane')) return;
-    if (e.button !== 0 && e.button !== 1) return;
+    // Middle button pans from anywhere, even over a widget; left button only on empty board.
+    if (e.button !== 1 && (e.button !== 0 || (e.target !== viewport && !(e.target as HTMLElement).classList.contains('plane')))) return;
     e.preventDefault();
     pan = { sx: e.clientX, sy: e.clientY, ox: view.x, oy: view.y };
   }
@@ -170,7 +181,10 @@
   class="board"
   class:panning={!!pan}
   bind:this={viewport}
-  onpointerdown={startPan}
+  onpointerdowncapture={(e) => e.button === 1 && startPan(e)}
+  onpointerdown={(e) => e.button === 0 && startPan(e)}
+  onmousedown={(e) => e.button === 1 && e.preventDefault()}
+  onauxclick={(e) => e.button === 1 && e.preventDefault()}
   onwheel={wheel}
   onscroll={(e) => {
     // Focusing a field inside a widget can scroll the board itself; panning is ours.

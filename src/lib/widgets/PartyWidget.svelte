@@ -82,7 +82,9 @@
     height: 100%;
     display: grid;
     grid-auto-flow: column;
-    grid-auto-columns: minmax(170px, 1fr);
+    grid-auto-columns: minmax(150px, 180px);
+    justify-content: start;
+    align-items: start;
     gap: 14px;
     overflow-x: auto;
     padding: 2px;
@@ -91,6 +93,8 @@
     position: relative;
     display: flex;
     flex-direction: column;
+    height: 100%;
+    max-height: 270px;
     min-height: 0;
     padding: 9px;
     text-align: left;
