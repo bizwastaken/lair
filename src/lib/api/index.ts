@@ -16,7 +16,7 @@ export interface DeviceConfig {
 export interface LibraryFile {
   path: string;
   rel: string;
-  kind: 'image' | 'audio';
+  kind: 'image' | 'audio' | 'text';
   /** URL the webview can load. */
   url: string;
 }
@@ -27,6 +27,10 @@ export interface ImportReport {
   imported: number;
   updated: number;
   skipped: number;
+  /** The Wayfarer compendium came across into the world folder. */
+  compendium?: boolean;
+  /** Shared library folder set from the vault's Vault Assets. */
+  library?: string | null;
   images: number;
   boards: number;
   by_type: Record<string, number>;

@@ -26,3 +26,8 @@ dist-ssr
 # Rust
 src-tauri/target
 src-tauri/gen/schemas
+
+# Dev-only previews of a real vault (never commit; copyrighted content)
+public/compendium.json.gz
+public/library-dev.json
+public/dev-rules/

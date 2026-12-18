@@ -14,6 +14,7 @@
   import CommandPalette from './lib/components/CommandPalette.svelte';
   import PlayerView from './lib/components/PlayerView.svelte';
   import ContextMenu from './lib/components/ContextMenu.svelte';
+  import Drawer from './lib/tools/Drawer.svelte';
   import { applyPalette } from './lib/palettes';
   import TemplateGallery from './lib/components/TemplateGallery.svelte';
   import Icon from './lib/components/Icon.svelte';
@@ -168,6 +169,7 @@
 {/if}
 
 <ContextMenu />
+<Drawer />
 
 {#if app.toast}
   <div class="toast glass" class:error={app.toast.kind === 'error'}>{app.toast.text}</div>

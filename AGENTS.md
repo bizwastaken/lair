@@ -36,8 +36,11 @@ src/lib/calendar.ts        In-world calendar math (Calendarium-compatible); sett
 src/lib/calendar-ui/       Month grid, timeline screen, calendar editor, in-world date input
 src/lib/props/             Page properties: type fields + per-page fields (props._fields) + extra frontmatter keys
 src/lib/templates.ts       Guided templates; prompts are `%%? question %%` lines under headings
-src/lib/dashboard.ts       Home widget grid (setting `dashboard`)
-src/lib/widgets/           Home widgets
+src/lib/dashboard.ts       Home board layout (setting `dashboard4`, pixels; view in `dashboardView`)
+src/lib/widgets/           Home widgets (party, calendar, initiative, soundbar, rules, dice, map/VTT...)
+src/lib/tools/             Table tools ported from the Wayfarer Obsidian plugins: initiative (setting `initiative`),
+                           compendium (<world>/compendium.json.gz, copied from the vault on import; never commit it),
+                           shared library music + Rules/*.md (read in place), audio, dice, stat blocks, reference drawer
 src/lib/board/             Boards: infinite canvases (JSON Canvas data, table `boards`)
 src/lib/maps/              Maps with pins (table `maps`); a pin links a page by title and/or opens another map
 src/lib/webs/              Family trees, diplomacy web, hierarchy (derived from relations and parent_id)

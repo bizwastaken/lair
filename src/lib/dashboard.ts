@@ -1,7 +1,7 @@
 // Home dashboard layout: widgets on a 12-column snapping grid, saved per world
 // in the `dashboard` setting.
 
-export type WidgetKind = 'banner' | 'party' | 'recent' | 'path' | 'timer' | 'travel' | 'rest' | 'weather' | 'pinned' | 'calendar';
+export type WidgetKind = 'banner' | 'party' | 'recent' | 'path' | 'timer' | 'travel' | 'rest' | 'weather' | 'pinned' | 'calendar' | 'initiative' | 'sound' | 'rules' | 'dice' | 'vtt';
 
 export interface Widget {
   id: string;
@@ -15,7 +15,9 @@ export interface Widget {
 // Saved under this setting; v2 started with the dashboard redesign (Dec 2026).
 export const LAYOUT_KEY = 'dashboard2';
 /** v3: free board. x, y, w, h are pixels on the board instead of grid cells. */
-export const BOARD_KEY = 'dashboard3';
+export const BOARD_V3 = 'dashboard3';
+/** v4: the table layout with the session tools (Dec 2026). */
+export const BOARD_KEY = 'dashboard4';
 export const SNAP = 10;
 const CELL_W = 102;
 const CELL_H = ROW_PX();
@@ -28,8 +30,29 @@ export function toBoard(items: Widget[]): Widget[] {
   return items.map((w) => ({ ...w, x: w.x * CELL_W, y: w.y * CELL_H, w: w.w * CELL_W - 14, h: w.h * CELL_H - 14 }));
 }
 
+/**
+ * The table: banner on top, the map spot and initiative side by side, the party
+ * under them, then music, rules and dice. Calendar and the travel tools sit to
+ * the right, a pan away. Generous gaps so nothing feels crammed.
+ */
 export function defaultBoard(): Widget[] {
-  return toBoard(defaultLayout());
+  const w = (kind: WidgetKind, x: number, y: number, ww: number, hh: number): Widget => ({ id: wid(kind), kind, x, y, w: ww, h: hh });
+  return [
+    w('banner', 0, 0, 1500, 240),
+    w('vtt', 0, 290, 880, 560),
+    w('initiative', 930, 290, 570, 560),
+    w('party', 0, 900, 1500, 420),
+    w('sound', 0, 1370, 480, 480),
+    w('rules', 510, 1370, 480, 480),
+    w('dice', 1020, 1370, 480, 300),
+    w('timer', 1020, 1700, 480, 150),
+    w('calendar', 1580, 290, 440, 620),
+    w('weather', 1580, 960, 440, 190),
+    w('rest', 1580, 1180, 440, 190),
+    w('travel', 1580, 1400, 440, 300),
+    w('recent', 2100, 290, 620, 420),
+    w('pinned', 2100, 760, 620, 300),
+  ];
 }
 
 export const COLS = 12;
@@ -47,6 +70,11 @@ export const CATALOG: Record<WidgetKind, { name: string; icon: string; w: number
   rest: { name: 'Long rest', icon: 'sparkles', w: 4, h: 3, minW: 3, minH: 2 },
   weather: { name: 'Weather', icon: 'sparkles', w: 4, h: 3, minW: 3, minH: 2 },
   calendar: { name: 'Calendar', icon: 'calendar-days', w: 4, h: 9, minW: 3, minH: 6 },
+  initiative: { name: 'Initiative', icon: 'swords', w: 6, h: 8, minW: 4, minH: 4 },
+  sound: { name: 'Soundbar', icon: 'music', w: 5, h: 7, minW: 3, minH: 4 },
+  rules: { name: 'Rules glossary', icon: 'book-marked', w: 5, h: 7, minW: 3, minH: 3 },
+  dice: { name: 'Dice', icon: 'dices', w: 4, h: 5, minW: 3, minH: 3 },
+  vtt: { name: 'Map and VTT', icon: 'map', w: 8, h: 8, minW: 4, minH: 4 },
 };
 
 let n = 0;

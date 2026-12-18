@@ -1,10 +1,11 @@
 <script lang="ts">
-  // Home: the campaign dashboard as a board. Widgets sit anywhere on a dotted
+  // Home: the table. The campaign dashboard and the session tools (initiative,
+  // soundbar, rules, dice, the map spot) as a board. Widgets sit anywhere on a dotted
   // canvas: drag a widget by its title, resize from its corner, drag the empty
   // background (or scroll) to pan, Ctrl + scroll to zoom. Saved per world.
   import { app } from '../store.svelte';
   import { pickImage } from '../image';
-  import { BOARD_KEY, CATALOG, LAYOUT_KEY, SNAP, defaultBoard, toBoard, wid, type Widget, type WidgetKind } from '../dashboard';
+  import { BOARD_KEY, CATALOG, SNAP, defaultBoard, wid, type Widget, type WidgetKind } from '../dashboard';
   import Icon from './Icon.svelte';
   import { pageMenu, showMenu } from '../contextmenu.svelte';
   import PartyWidget from '../widgets/PartyWidget.svelte';
@@ -12,11 +13,16 @@
   import TravelWidget from '../widgets/TravelWidget.svelte';
   import RollWidget from '../widgets/RollWidget.svelte';
   import CalendarWidget from '../widgets/CalendarWidget.svelte';
+  import InitiativeWidget from '../widgets/InitiativeWidget.svelte';
+  import SoundWidget from '../widgets/SoundWidget.svelte';
+  import RulesWidget from '../widgets/RulesWidget.svelte';
+  import DiceWidget from '../widgets/DiceWidget.svelte';
+  import VttWidget from '../widgets/VttWidget.svelte';
 
   const saved = app.settings[BOARD_KEY] as Widget[] | undefined;
-  const old = app.settings[LAYOUT_KEY] as Widget[] | undefined;
-  let layout = $state<Widget[]>(saved ?? (old ? toBoard(old) : defaultBoard()));
-  let view = $state((app.settings.dashboardView as { x: number; y: number; z: number } | undefined) ?? { x: 32, y: 24, z: 1 });
+  let layout = $state<Widget[]>(saved ?? defaultBoard());
+  let view = $state((app.settings.dashboardView as { x: number; y: number; z: number } | undefined) ?? { x: 40, y: 32, z: 1 });
+  let fitted = !!app.settings.dashboardView;
   let adding = $state(false);
   let drag = $state<null | { id: string; mode: 'move' | 'resize'; sx: number; sy: number; orig: Widget }>(null);
   let pan = $state<null | { sx: number; sy: number; ox: number; oy: number }>(null);
@@ -108,7 +114,7 @@
     const r = viewport!.getBoundingClientRect();
     const spec = CATALOG[kind];
     // Drop it in the middle of what you're looking at.
-    const w = spec.w * 102 - 14, h = spec.h * 70 - 14;
+    const w = spec.w * 110, h = spec.h * 70;
     const x = snap((r.width / 2 - view.x) / view.z - w / 2), y = snap((r.height / 2 - view.y) / view.z - h / 2);
     layout = [...layout, { id: wid(kind), kind, x, y, w, h }];
     adding = false;
@@ -117,15 +123,23 @@
 
   function reset() {
     layout = defaultBoard();
-    view = { x: 32, y: 24, z: 1 };
     save();
-    saveView();
+    home();
   }
 
+  /** Back to the start, zoomed so the main table (1500px wide) fits the window. */
   function home() {
-    view = { x: 32, y: 24, z: 1 };
+    const r = viewport?.getBoundingClientRect();
+    const z = r ? Math.max(0.5, Math.min(1, (r.width - 80) / 1500)) : 1;
+    view = { x: 40, y: 32, z };
     saveView();
   }
+  $effect(() => {
+    if (viewport && !fitted) {
+      fitted = true;
+      home();
+    }
+  });
 
   async function setBanner() {
     const url = await pickImage(2400);
@@ -158,6 +172,11 @@
   bind:this={viewport}
   onpointerdown={startPan}
   onwheel={wheel}
+  onscroll={(e) => {
+    // Focusing a field inside a widget can scroll the board itself; panning is ours.
+    e.currentTarget.scrollTop = 0;
+    e.currentTarget.scrollLeft = 0;
+  }}
   oncontextmenu={(e) =>
     e.target === viewport || (e.target as HTMLElement).classList.contains('plane')
       ? showMenu(e, [
@@ -221,6 +240,16 @@
                 <TimerWidget />
               {:else if w.kind === 'travel'}
                 <TravelWidget />
+              {:else if w.kind === 'initiative'}
+                <InitiativeWidget />
+              {:else if w.kind === 'sound'}
+                <SoundWidget />
+              {:else if w.kind === 'rules'}
+                <RulesWidget />
+              {:else if w.kind === 'dice'}
+                <DiceWidget />
+              {:else if w.kind === 'vtt'}
+                <VttWidget />
               {:else if w.kind === 'rest' || w.kind === 'weather'}
                 <RollWidget kind={w.kind} />
               {:else if w.kind === 'path'}
@@ -415,14 +444,12 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    height: 38px;
-    padding: 0 12px;
+    height: 44px;
+    padding: 0 18px;
     border-bottom: 1px solid var(--line);
-    font-size: 12px;
+    font-size: 13.5px;
     font-weight: 600;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--ink-2);
+    color: var(--ink);
     flex: none;
     cursor: move;
   }
@@ -433,7 +460,7 @@
     flex: 1;
     min-height: 0;
     overflow: auto;
-    padding: 12px;
+    padding: 16px 18px;
   }
   /* Party and calendar sit straight on the page under a serif title, like the vault dashboard. */
   .panel.bare {

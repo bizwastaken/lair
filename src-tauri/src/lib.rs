@@ -86,6 +86,9 @@ fn open_world(app: AppHandle, s: State<AppState>, folder: String) -> R<HashMap<S
     let settings = db.settings()?;
     *s.db.lock().map_err(|e| e.to_string())? = Some(db);
     let mut c = read_config(&app);
+    if let Some(moved) = c.library.as_deref().and_then(|l| relocate_library(l, &folder, |p| Path::new(p).is_dir())) {
+        c.library = Some(moved);
+    }
     c.last = Some(folder.clone());
     c.recent.retain(|r| r != &folder);
     c.recent.insert(0, folder);
@@ -109,11 +112,47 @@ fn world_info(s: State<AppState>) -> R<Value> {
 
 /// One-time import of an Obsidian vault into the open world.
 #[tauri::command]
-fn import_obsidian(s: State<AppState>, vault: String) -> R<import::ImportReport> {
-    with_db(&s, |db| {
+fn import_obsidian(app: AppHandle, s: State<AppState>, vault: String) -> R<import::ImportReport> {
+    let vault_dir = PathBuf::from(&vault);
+    let mut report = with_db(&s, |db| {
         let world_dir = db.path.parent().map(Path::to_path_buf).unwrap_or_default();
-        import::import_vault(db, Path::new(&vault), &world_dir)
-    })
+        let mut r = import::import_vault(db, &vault_dir, &world_dir)?;
+        // The Wayfarer compendium (creatures, spells, items) comes along so the
+        // initiative tracker and stat blocks work from the world folder alone.
+        let lib = vault_dir.join(".obsidian/plugins/wayfarer-compendium/library.json.gz");
+        if lib.is_file() {
+            r.compendium = std::fs::copy(&lib, world_dir.join(COMPENDIUM)).is_ok();
+        }
+        Ok(r)
+    })?;
+    // The vault's shared assets folder (music, rules, art) becomes this device's library.
+    let mut c = read_config(&app);
+    if c.library.as_deref().map(|l| !Path::new(l).is_dir()).unwrap_or(true) {
+        if let Some(assets) = vault_dir.parent().map(|p| p.join("Vault Assets")).filter(|p| p.is_dir()) {
+            c.library = Some(assets.to_string_lossy().to_string());
+            write_config(&app, &c)?;
+            report.library = c.library.clone();
+        }
+    }
+    Ok(report)
+}
+
+/// File name of the copied compendium inside a world folder.
+const COMPENDIUM: &str = "compendium.json.gz";
+
+/// USB drive letters change between computers. If the saved library folder is
+/// missing, try the same path on the drive the world was opened from.
+fn relocate_library(library: &str, world: &str, exists: impl Fn(&str) -> bool) -> Option<String> {
+    if exists(library) {
+        return None;
+    }
+    let drive = |p: &str| {
+        let b = p.as_bytes();
+        (b.len() >= 2 && b[1] == b':' && b[0].is_ascii_alphabetic()).then(|| p[..1].to_string())
+    };
+    let (Some(_), Some(w)) = (drive(library), drive(world)) else { return None };
+    let moved = format!("{}{}", w, &library[1..]);
+    exists(&moved).then_some(moved)
 }
 
 #[derive(Serialize)]
@@ -123,14 +162,14 @@ pub struct LibraryFile {
     pub kind: &'static str,
 }
 
-/// Images and audio in the shared library folder (searched up to 6 levels deep).
+/// Images, audio and Markdown in the shared library folder (searched up to 8 levels deep).
 #[tauri::command]
 fn list_library(app: AppHandle) -> R<Vec<LibraryFile>> {
     let Some(root) = read_config(&app).library else { return Ok(vec![]) };
     let root = PathBuf::from(root);
     let mut out = vec![];
     fn walk(root: &Path, dir: &Path, depth: u32, out: &mut Vec<LibraryFile>) {
-        if depth > 6 || out.len() > 5000 {
+        if depth > 8 || out.len() > 30000 {
             return;
         }
         let Ok(rd) = std::fs::read_dir(dir) else { return };
@@ -147,7 +186,8 @@ fn list_library(app: AppHandle) -> R<Vec<LibraryFile>> {
             let ext = p.extension().and_then(|e| e.to_str()).unwrap_or("").to_lowercase();
             let kind = match ext.as_str() {
                 "png" | "jpg" | "jpeg" | "webp" | "gif" | "avif" | "svg" => "image",
-                "mp3" | "ogg" | "wav" | "flac" | "m4a" => "audio",
+                "mp3" | "ogg" | "wav" | "flac" | "m4a" | "opus" | "webm" => "audio",
+                "md" => "text",
                 _ => continue,
             };
             let rel = p.strip_prefix(root).unwrap_or(&p).to_string_lossy().replace('\\', "/");
@@ -321,4 +361,17 @@ pub fn run() {
         ])
         .run(tauri::generate_context!())
         .expect("error while running Lair");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::relocate_library;
+
+    #[test]
+    fn library_follows_the_usb_drive_letter() {
+        let on_f = |p: &str| p.starts_with("F:");
+        assert_eq!(relocate_library(r"E:\Obsidian\Vault Assets", r"F:\Lair\Worlds\Obojima", on_f).as_deref(), Some(r"F:\Obsidian\Vault Assets"));
+        assert_eq!(relocate_library(r"F:\Obsidian\Vault Assets", r"F:\Lair\Worlds\Obojima", on_f), None);
+        assert_eq!(relocate_library("/Volumes/USB/Vault Assets", "/Volumes/USB/Lair", |_| false), None);
+    }
 }

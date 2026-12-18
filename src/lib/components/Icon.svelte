@@ -1,4 +1,17 @@
 <script lang="ts" module>
+  import IcMusic from '@lucide/svelte/icons/music';
+  import IcPlay from '@lucide/svelte/icons/play';
+  import IcPause from '@lucide/svelte/icons/pause';
+  import IcSkipForward from '@lucide/svelte/icons/skip-forward';
+  import IcSkipBack from '@lucide/svelte/icons/skip-back';
+  import IcSquare from '@lucide/svelte/icons/square';
+  import IcVolume2 from '@lucide/svelte/icons/volume-2';
+  import IcHeart from '@lucide/svelte/icons/heart';
+  import IcBookMarked from '@lucide/svelte/icons/book-marked';
+  import IcMonitor from '@lucide/svelte/icons/monitor';
+  import IcWind from '@lucide/svelte/icons/wind';
+  import IcListOrdered from '@lucide/svelte/icons/list-ordered';
+  import IcSkull from '@lucide/svelte/icons/skull';
   import ArrowLeft from '@lucide/svelte/icons/arrow-left';
   import BookOpen from '@lucide/svelte/icons/book-open';
   import CalendarDays from '@lucide/svelte/icons/calendar-days';
@@ -73,6 +86,20 @@
     layers: Layers, move: IcMove, 'scissors': IcScissors, 'copy': IcCopy, 'clipboard-paste': IcClipboardPaste, 'bold': IcBold, 'italic': IcItalic, 'heading-2': IcHeading2, 'eye-closed': IcEyeClosed, 'rotate-ccw': IcRotateCcw, ellipsis: Ellipsis, 'corner-left-up': CornerLeftUp, 'layout-dashboard': LayoutDashboard, link: Link, map: MapIcon, 'map-pin': MapPin, network: Network, 'paw-print': PawPrint,
     pencil: Pencil, pin: Pin, plus: Plus, 'scroll-text': ScrollText, search: Search, settings: Settings,
     shield: Shield, sparkles: Sparkles, swords: Swords, users: Users, 'git-fork': GitFork, 'trash-2': Trash2, 'user-round': UserRound, x: X,
+    'music': IcMusic,
+    'play': IcPlay,
+    'pause': IcPause,
+    'skip-forward': IcSkipForward,
+    'skip-back': IcSkipBack,
+    'square': IcSquare,
+    'volume-2': IcVolume2,
+    'heart': IcHeart,
+    'book-marked': IcBookMarked,
+    'monitor': IcMonitor,
+    'wind': IcWind,
+    'list-ordered': IcListOrdered,
+    'skull': IcSkull,
+
   } as const;
 
   /** Icons offered when editing a type. */

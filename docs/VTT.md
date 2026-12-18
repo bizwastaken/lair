@@ -25,7 +25,7 @@ The virtual tabletop is built as a self-contained module. Read [AGENTS.md](../AG
 3. Fog of war: manual reveal and hide brushes. Dynamic lighting is optional.
 4. Measurement and AoE templates.
 5. **Player view:** a second Tauri window (label `player`) for a TV or second screen, showing the map without the DM's secrets. Sync the windows with Tauri events.
-6. Initiative: share state with the initiative tracker if one exists by then. Otherwise build it inside the module and expose it.
+6. Initiative: use the existing tracker in `src/lib/tools/initiative.svelte.ts` (`initiative.combat` holds the list, turn and round; `addCreature`, `update`, `hurt`, `next` change it and save to the world). Tokens can link to a combatant by its `id`. Creature stat blocks come from `compendium` in `src/lib/tools/compendium.svelte.ts`.
 
 ## Constraints
 

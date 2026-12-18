@@ -22,6 +22,10 @@ pub struct ImportReport {
     pub imported: usize,
     pub updated: usize,
     pub skipped: usize,
+    /// The Wayfarer compendium was copied into the world folder.
+    pub compendium: bool,
+    /// The shared library folder that was set from the vault, if any.
+    pub library: Option<String>,
     pub images: usize,
     /// Obsidian .canvas files brought in as boards.
     pub boards: usize,

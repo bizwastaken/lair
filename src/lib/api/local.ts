@@ -62,7 +62,13 @@ export const localApi: LairApi = {
   },
   assetUrl: (_w, rel) => rel,
   async listLibrary() {
-    return [];
+    // Browser previews can drop a library-dev.json listing into public/.
+    try {
+      const r = await fetch('library-dev.json');
+      return r.ok ? await r.json() : [];
+    } catch {
+      return [];
+    }
   },
   async getSettings() {
     return structuredClone(db.settings);
