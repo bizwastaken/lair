@@ -3,7 +3,7 @@
   // conditions from the compendium. Results open in the reference drawer.
   import Icon from '../components/Icon.svelte';
   import { compendium } from '../tools/compendium.svelte';
-  import { drawer } from '../tools/drawer.svelte';
+  import { drawer } from '../tools/reference.svelte';
   import { library } from '../tools/library.svelte';
 
   library.load();

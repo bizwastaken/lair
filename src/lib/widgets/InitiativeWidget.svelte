@@ -6,7 +6,7 @@
   import { showMenu } from '../contextmenu.svelte';
   import { app } from '../store.svelte';
   import { compendium, crOf, type Entry } from '../tools/compendium.svelte';
-  import { drawer } from '../tools/drawer.svelte';
+  import { drawer } from '../tools/reference.svelte';
   import { CONDITIONS, initiative, type Combatant } from '../tools/initiative.svelte';
   import { signed } from '../tools/dice';
 

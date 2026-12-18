@@ -3,7 +3,7 @@
   import Icon from '../components/Icon.svelte';
   import { render } from '../markdown';
   import { app } from '../store.svelte';
-  import { drawer } from './drawer.svelte';
+  import { drawer } from './reference.svelte';
   import { library } from './library.svelte';
   import Statblock from './Statblock.svelte';
 
