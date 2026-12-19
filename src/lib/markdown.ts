@@ -3,6 +3,7 @@
 // and are hidden when secrets are switched off (for showing players).
 
 import { Marked, type Tokens } from 'marked';
+import { calloutIcons } from './callouts';
 import DOMPurify from 'dompurify';
 
 export interface RenderOptions {
@@ -45,6 +46,7 @@ export function sectionOf(md: string, heading: string): string {
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
 const CALLOUT_ICONS: Record<string, string> = {
+  ...calloutIcons,
   secret: '✦', note: '✎', info: 'ℹ', tip: '✧', warning: '⚠', danger: '☠', quote: '❝', example: '◆', question: '?', success: '✓', clue: '⌕', infobox: '❖', stats: '▤',
 };
 
@@ -114,7 +116,7 @@ export function render(md: string, opts: RenderOptions): string {
         level: 'block',
         start: (src: string) => src.match(/^> ?\[!/m)?.index,
         tokenizer(src: string) {
-          const m = /^> ?\[!(\w+)\]([+-]?) ?(.*)(?:\n|$)((?:>.*(?:\n|$))*)/.exec(src);
+          const m = /^> ?\[!([\w-]+)\]([+-]?) ?(.*)(?:\n|$)((?:>(?! ?\[!).*(?:\n|$))*)/.exec(src);
           if (!m) return;
           const inner = m[4].replace(/^> ?/gm, '');
           const token = {

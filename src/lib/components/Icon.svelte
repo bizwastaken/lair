@@ -1,4 +1,5 @@
 <script lang="ts" module>
+  import Leaf from '@lucide/svelte/icons/leaf';
   import IcMusic from '@lucide/svelte/icons/music';
   import IcPlay from '@lucide/svelte/icons/play';
   import IcPause from '@lucide/svelte/icons/pause';
@@ -79,7 +80,7 @@
   import X from '@lucide/svelte/icons/x';
 
   export const ICONS = {
-    'arrow-left': ArrowLeft, 'book-open': BookOpen, 'calendar-days': CalendarDays, castle: Castle, check: Check,
+    leaf: Leaf, 'arrow-left': ArrowLeft, 'book-open': BookOpen, 'calendar-days': CalendarDays, castle: Castle, check: Check,
     'shapes': Shapes, 'sticky-note': StickyNote, 'image-plus': ImagePlus, 'maximize': Maximize, 'undo-2': Undo2, 'redo-2': Redo2, 'globe': Globe, 'square-dashed': SquareDashed, 'palette': Palette, 'move-right': MoveRight, 'arrow-right-left': ArrowRightLeft, 'minus': Minus,
     'chevron-down': ChevronDown, 'chevron-left': ChevronLeft, 'chart-gantt': ChartGantt, moon: Moon, 'columns-2': Columns2, 'chevron-right': ChevronRight, dices: Dices, eye: Eye, 'eye-off': EyeOff,
     feather: Feather, 'file-text': FileText, folder: Folder, gem: Gem, hourglass: Hourglass, house: House, image: ImageIcon,
@@ -103,7 +104,7 @@
   } as const;
 
   /** Icons offered when editing a type. */
-  export const TYPE_ICONS = ['user-round', 'map-pin', 'castle', 'shield', 'scroll-text', 'calendar-days', 'gem', 'paw-print', 'hourglass', 'book-open', 'feather', 'swords', 'sparkles', 'map', 'file-text', 'layers'];
+  export const TYPE_ICONS = ['leaf', 'user-round', 'map-pin', 'castle', 'shield', 'scroll-text', 'calendar-days', 'gem', 'paw-print', 'hourglass', 'book-open', 'feather', 'swords', 'sparkles', 'map', 'file-text', 'layers'];
 </script>
 
 <script lang="ts">

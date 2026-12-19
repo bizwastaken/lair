@@ -1,5 +1,6 @@
 <script lang="ts">
   // Markdown body editor with [[link]] suggestions and a "/" block menu.
+  import { calloutBlocks } from '../callouts';
   import { app } from '../store.svelte';
 
   let {
@@ -18,10 +19,7 @@
     { label: 'Subheading', hint: 'Smaller title', text: '### ' },
     { label: 'Bullet list', hint: 'Simple list', text: '- ' },
     { label: 'Checklist', hint: 'Secrets and clues, to-dos', text: '- [ ] ' },
-    { label: 'Secret', hint: 'DM-only, hidden from players', text: '> [!secret] Secret\n> ' },
-    { label: 'Clue', hint: 'A clue to reveal', text: '> [!clue] Clue\n> ' },
-    { label: 'Read-aloud', hint: 'Boxed text for the table', text: '> [!quote] Read aloud\n> ' },
-    { label: 'Note', hint: 'Callout box', text: '> [!note] Note\n> ' },
+    ...calloutBlocks,
     { label: 'Table', hint: 'Two-column table', text: '| | |\n| --- | --- |\n| | |\n' },
     { label: 'Divider', hint: 'Horizontal rule', text: '---\n' },
   ];

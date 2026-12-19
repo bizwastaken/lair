@@ -181,7 +181,7 @@ function build(state: EditorState, opts: LiveOptions): DecorationSet {
     const l = doc.line(i);
     const t = l.text;
     const active = i >= activeFrom && i <= activeTo;
-    const head = /^(> ?)\[!(\w+)\]([+-]?) ?(.*)$/.exec(t);
+    const head = /^(> ?)\[!([\w-]+)\]([+-]?) ?(.*)$/.exec(t);
     if (head) {
       callout = head[2].toLowerCase();
       decos.push(line(`cm-callout cm-callout-head cm-callout-${callout}`).range(l.from));
@@ -190,7 +190,7 @@ function build(state: EditorState, opts: LiveOptions): DecorationSet {
         toDOM() {
           const s = document.createElement('span');
           s.className = 'cm-callout-name';
-          s.textContent = head![2].charAt(0).toUpperCase() + head![2].slice(1);
+          s.textContent = head![2].charAt(0).toUpperCase() + head![2].slice(1).replaceAll('-', ' ');
           return s;
         }
       })(), side: 1 }).range(l.to));

@@ -1,10 +1,12 @@
 // App-wide state (Svelte 5 runes). Components read `app` directly and call
 // the actions below; all persistence goes through `api`.
 
+import { pageFields } from './props/fields';
+import type { Draw } from './tools/rollTables';
 import { api, type DeviceConfig } from './api';
 import type { Page, PageSummary, PageType, Settings } from './types';
 import { PARTY_FIELDS, STARTER_TYPES } from './seed';
-import { joinSections, splitSections, templatesFor, type Template } from './templates';
+import { joinSections, splitSections, templateProps, templatesFor, type Template } from './templates';
 import { DEFAULT_CALENDAR, fmtIso, parseDate, type Calendar, type GDate } from './calendar';
 
 export type View =
@@ -17,11 +19,14 @@ export type View =
   | { name: 'board'; id: string }
   | { name: 'maps' }
   | { name: 'map'; id: string }
+  | { name: 'sidekick' }
   | { name: 'table' }
   | { name: 'settings'; tab?: string };
 
 class AppState {
   ready = $state(false);
+  // Shared between Home and the full Sidekick screen, never written to a world.
+  sidekick = $state({ source: '', history: [] as Draw[] });
   /** Folder of the open world, or null when none is open (desktop only). */
   worldPath = $state<string | null>(null);
   device = $state<DeviceConfig>({ last: null, recent: [], library: null });
@@ -67,13 +72,13 @@ class AppState {
   }
 
   createFrom(t: Template) {
-    return this.newPage(t.typeId, '', { subtype: t.subtype ?? '', body: t.body });
+    return this.newPage(t.typeId, '', { subtype: t.subtype ?? '', body: t.body, props: templateProps(t) });
   }
 
   /** Save a page's body as a reusable template. Prompts are kept; written text is dropped. */
   async saveTemplate(page: Page, name: string, keepText: boolean) {
     const body = keepText ? page.body : joinSections(splitSections(page.body).map((s) => ({ ...s, content: '' })));
-    const t: Template = { id: `mine-${Date.now().toString(36)}`, name, typeId: page.type_id, subtype: page.subtype || undefined, description: `Saved from ${page.title}.`, body };
+    const t: Template = { id: `mine-${Date.now().toString(36)}`, name, typeId: page.type_id, subtype: page.subtype || undefined, description: `Saved from ${page.title}.`, body, fields: pageFields(page), custom: true };
     const list = ((this.settings.templates as Template[]) ?? []).concat(t);
     await this.setSetting('templates', list);
     this.notify(`Saved “${name}” to your templates.`);
@@ -102,6 +107,7 @@ class AppState {
 
   async openWorld(folder: string) {
     this.settings = await api.openWorld(folder);
+    this.sidekick = { source: '', history: [] };
     this.worldPath = folder;
     this.view = { name: 'home' };
     this.history = [];
@@ -111,6 +117,7 @@ class AppState {
 
   async closeWorld() {
     await api.closeWorld();
+    this.sidekick = { source: '', history: [] };
     this.split = null;
     this.worldPath = null;
     this.types = [];

@@ -109,6 +109,9 @@ pub struct PageSummary {
     /// In-world date (`fc-date`) and end date (`fc-end`, for periods), "" when unset.
     pub date: String,
     pub end: String,
+    /// Original note path for folder-based tools. Empty for native pages.
+    #[serde(default)]
+    pub obsidian_path: String,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -362,7 +365,7 @@ impl Db {
     pub fn list_pages(&self) -> Result<Vec<PageSummary>> {
         let mut st = self
             .conn
-            .prepare("SELECT id, type_id, title, subtype, parent_id, icon, banner, summary, pinned, updated, COALESCE(CAST(json_extract(props, '$.\"fc-date\"') AS TEXT), ''), COALESCE(CAST(json_extract(props, '$.\"fc-end\"') AS TEXT), '') FROM pages ORDER BY title COLLATE NOCASE")
+            .prepare("SELECT id, type_id, title, subtype, parent_id, icon, banner, summary, pinned, updated, COALESCE(CAST(json_extract(props, '$.\"fc-date\"') AS TEXT), ''), COALESCE(CAST(json_extract(props, '$.\"fc-end\"') AS TEXT), ''), COALESCE(CAST(json_extract(props, '$.obsidian_path') AS TEXT), '') FROM pages ORDER BY title COLLATE NOCASE")
             .map_err(e)?;
         let rows = st
             .query_map([], |r| {
@@ -379,6 +382,7 @@ impl Db {
                     updated: r.get(9)?,
                     date: r.get(10)?,
                     end: r.get(11)?,
+                    obsidian_path: r.get(12)?,
                 })
             })
             .map_err(e)?;
@@ -688,6 +692,18 @@ mod tests {
             created: 0,
             updated: 0,
         }
+    }
+
+    #[test]
+    fn summaries_expose_imported_paths_without_changing_native_pages() {
+        let mut db = temp_db();
+        let mut imported = page("A", "");
+        imported.props = serde_json::json!({"obsidian_path": "Assets/Roll Tables/A.md"});
+        db.save_page(imported).unwrap();
+        db.save_page(page("B", "")).unwrap();
+        let rows = db.list_pages().unwrap();
+        assert_eq!(rows[0].obsidian_path, "Assets/Roll Tables/A.md");
+        assert_eq!(rows[1].obsidian_path, "");
     }
 
     #[test]

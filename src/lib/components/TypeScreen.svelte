@@ -15,6 +15,8 @@
   let sortKey = $state('title');
   let sortDir = $state(1);
 
+  const kinds = $derived([...new Set([...(type?.subtypes ?? []), ...app.pages.filter((p) => p.type_id === id && p.subtype).map((p) => p.subtype)])]);
+  const preset = $derived(sub ? app.templatesFor(id).find((t) => t.subtype === sub && t.fields?.length && !t.custom) : undefined);
   const pages = $derived(app.pages.filter((p) => p.type_id === id && (!sub || p.subtype === sub)));
 
   $effect(() => {
@@ -50,16 +52,16 @@
           <button class:on={mode === 'table'} onclick={() => (mode = 'table')}>Table</button>
         </div>
         <button class="btn" onclick={() => app.openGallery(type.id)}><Icon name="layers" size={14} /> Templates</button>
-        <button class="btn primary" onclick={() => app.newPage(type.id, '', { subtype: sub })}>
+        <button class="btn primary" onclick={() => preset ? app.createFrom(preset) : app.newPage(type.id, '', { subtype: sub })}>
           <Icon name="plus" size={14} /> New {sub || type.name}
         </button>
       </div>
     </header>
 
-    {#if type.subtypes.length}
+    {#if kinds.length}
       <div class="subs">
         <button class="chip" class:on={!sub} onclick={() => (sub = '')}>All</button>
-        {#each type.subtypes as s}
+        {#each kinds as s}
           <button class="chip" class:on={sub === s} onclick={() => (sub = s)}>{s}</button>
         {/each}
       </div>
@@ -90,7 +92,7 @@
           <thead>
             <tr>
               <th onclick={() => sortBy('title')}>Name</th>
-              {#if type.subtypes.length}<th onclick={() => sortBy('subtype')}>Subtype</th>{/if}
+              {#if kinds.length}<th onclick={() => sortBy('subtype')}>Subtype</th>{/if}
               {#each type.fields as f}<th onclick={() => sortBy(f.key)}>{f.label}</th>{/each}
             </tr>
           </thead>
@@ -98,7 +100,7 @@
             {#each rows as p (p.id)}
               <tr onclick={() => app.go({ name: 'page', id: p.id })}>
                 <td class="name">{p.title}</td>
-                {#if type.subtypes.length}<td>{p.subtype}</td>{/if}
+                {#if kinds.length}<td>{p.subtype}</td>{/if}
                 {#each type.fields as f}<td>{cell(p, f.key)}</td>{/each}
               </tr>
             {/each}

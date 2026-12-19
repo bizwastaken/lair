@@ -247,9 +247,17 @@ pub fn import_vault(db: &mut Db, vault: &Path, world_dir: &Path) -> Result<Impor
         }
     }
 
-    let existing: HashMap<(String, String), String> = db
-        .list_pages()?
+    // Different generator folders can each have a Looks.md or Facts.md.
+    // Never let one overwrite the other (or a Lore page) on a repeat import.
+    let is_table = |path: &str| path.split('/').any(|part| part.eq_ignore_ascii_case("Roll Tables"));
+    let pages = db.list_pages()?;
+    let tables_by_path: HashMap<String, String> = pages.iter()
+        .filter(|p| is_table(&p.obsidian_path))
+        .map(|p| (p.obsidian_path.to_lowercase(), p.id.clone()))
+        .collect();
+    let existing: HashMap<(String, String), String> = pages
         .into_iter()
+        .filter(|p| !is_table(&p.obsidian_path))
         .map(|p| ((p.type_id.clone(), p.title.to_lowercase()), p.id))
         .collect();
     let assets = world_dir.join("assets");
@@ -317,7 +325,12 @@ pub fn import_vault(db: &mut Db, vault: &Path, world_dir: &Path) -> Result<Impor
         }
 
         let key = (type_id.to_string(), title.to_lowercase());
-        let id = existing.get(&key).cloned().unwrap_or_default();
+        let source = props.get("obsidian_path").and_then(Value::as_str).unwrap_or("");
+        let id = if is_table(source) {
+            tables_by_path.get(&source.to_lowercase())
+        } else {
+            existing.get(&key)
+        }.cloned().unwrap_or_default();
         let is_update = !id.is_empty();
         let page = Page {
             id,
@@ -417,6 +430,34 @@ pub fn import_vault(db: &mut Db, vault: &Path, world_dir: &Path) -> Result<Impor
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn tables_with_the_same_name_keep_separate_ids_on_reimport() {
+        let root = std::env::temp_dir().join(format!("lair-import-{}", uuid::Uuid::new_v4()));
+        let vault = root.join("vault");
+        let world = root.join("world");
+        for group in ["A", "B"] {
+            let dir = vault.join("Assets/Roll Tables").join(group);
+            std::fs::create_dir_all(&dir).unwrap();
+            std::fs::write(dir.join("Looks.md"), format!("- {group}")).unwrap();
+        }
+        std::fs::write(vault.join("Looks.md"), "Outside").unwrap();
+        let mut db = Db::open(&world.join("world.lair")).unwrap();
+        assert_eq!(import_vault(&mut db, &vault, &world).unwrap().imported, 3);
+        let before = db.list_pages().unwrap();
+        std::fs::write(vault.join("Assets/Roll Tables/A/Looks.md"), "- Changed").unwrap();
+        assert_eq!(import_vault(&mut db, &vault, &world).unwrap().updated, 3);
+        assert_eq!(db.list_pages().unwrap().len(), 3);
+        for p in before {
+            let page = db.get_page(&p.id).unwrap().unwrap();
+            let expected = match p.obsidian_path.as_str() {
+                "Assets/Roll Tables/A/Looks.md" => "- Changed",
+                "Assets/Roll Tables/B/Looks.md" => "- B",
+                _ => "Outside",
+            };
+            assert_eq!(page.body.trim(), expected);
+        }
+    }
 
     #[test]
     fn imports_a_small_vault() {

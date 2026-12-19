@@ -53,6 +53,7 @@
       ['Boards', 'shapes', () => app.go({ name: 'boards' })],
       ['Maps', 'map', () => app.go({ name: 'maps' })],
       ['Relationship graph', 'network', () => app.go({ name: 'graph' })],
+      ['DM Sidekick · Roll tables', 'list-ordered', () => app.go({ name: 'sidekick' })],
       ['Table (VTT)', 'swords', () => app.go({ name: 'table' })],
       ['World settings', 'settings', () => app.go({ name: 'settings' })],
     ];

@@ -9,6 +9,7 @@
   import { syntaxHighlighting, HighlightStyle } from '@codemirror/language';
   import { autocompletion, type CompletionContext, type Completion } from '@codemirror/autocomplete';
   import { tags as t } from '@lezer/highlight';
+  import { calloutBlocks } from '../callouts';
   import { app } from '../store.svelte';
   import { livePreview } from './livePreview';
   import { linkMenu, showMenu } from '../contextmenu.svelte';
@@ -93,10 +94,7 @@
     { label: 'Subheading', detail: 'Smaller title', text: '### ' },
     { label: 'Bullet list', detail: 'Simple list', text: '- ' },
     { label: 'Checklist', detail: 'Secrets, clues, to-dos', text: '- [ ] ' },
-    { label: 'Secret', detail: 'DM only, hidden from players', text: '> [!secret] Secret\n> ' },
-    { label: 'Clue', detail: 'A clue to reveal', text: '> [!clue] Clue\n> ' },
-    { label: 'Read aloud', detail: 'Boxed text for the table', text: '> [!quote] Read aloud\n> ' },
-    { label: 'Note', detail: 'Callout box', text: '> [!note] Note\n> ' },
+    ...calloutBlocks,
     { label: 'Embed a page', detail: 'Show another page here', text: '![[' },
     { label: 'Table', detail: 'Two columns', text: '| | |\n| --- | --- |\n| | |\n' },
     { label: 'Divider', detail: 'Horizontal line', text: '---\n' },
@@ -375,11 +373,24 @@
   .live :global(.cm-callout-head.cm-callout-secret) {
     color: var(--secret-ink, #d3b5ec);
   }
+  .live :global(.cm-callout-read-aloud:not(.cm-callout-head)) {
+    font-family: var(--font-display);
+    font-style: italic;
+  }
+  .live :global(.cm-callout-location),
+  .live :global(.cm-callout-place-summary),
+  .live :global(.cm-callout-harvest) { border-left-color: var(--accent); }
+  .live :global(.cm-callout-read-aloud),
+  .live :global(.cm-callout-rumour),
+  .live :global(.cm-callout-check),
+  .live :global(.cm-callout-treasure),
   .live :global(.cm-callout-clue),
   .live :global(.cm-callout-quote) {
     border-left-color: var(--h3);
   }
   .live :global(.cm-callout-warning),
+  .live :global(.cm-callout-hazard),
+  .live :global(.cm-callout-encounter),
   .live :global(.cm-callout-danger) {
     border-left-color: var(--danger);
   }

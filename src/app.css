@@ -502,10 +502,15 @@ details.callout > summary {
 .callout-secret .callout-title {
   color: var(--secret-ink, #d3b5ec);
 }
+.callout-hazard,
+.callout-encounter,
 .callout-warning,
 .callout-danger {
   border-left-color: var(--danger);
 }
+.callout-location,
+.callout-place-summary,
+.callout-harvest,
 .callout-tip,
 .callout-success {
   border-left-color: var(--accent);
@@ -514,6 +519,15 @@ details.callout > summary {
 .callout-note {
   border-left-color: #8ea7c9;
 }
+.callout-read-aloud .callout-body {
+  font: italic 1.12em/1.6 var(--font-display);
+}
+details.callout > summary::after { content: '+'; margin-left: auto; }
+details.callout[open] > summary::after { content: '−'; }
+.callout-read-aloud,
+.callout-rumour,
+.callout-treasure,
+.callout-check,
 .callout-clue,
 .callout-quote {
   border-left-color: var(--gold);

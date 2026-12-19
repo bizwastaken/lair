@@ -39,6 +39,8 @@ export interface PageSummary {
   /** In-world date (fc-date) and end date (fc-end) as YYYY-MM-DD, '' when unset. */
   date?: string;
   end?: string;
+  /** Original vault-relative filename, available on imported page summaries. */
+  obsidian_path?: string;
 }
 
 export interface Page extends PageSummary {

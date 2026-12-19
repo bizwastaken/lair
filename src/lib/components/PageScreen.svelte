@@ -12,6 +12,7 @@
   import type { Page, PageSummary, Relation } from '../types';
   import Icon from './Icon.svelte';
   import LinkInput from './LinkInput.svelte';
+  import PlayReference from './PlayReference.svelte';
   import Relations from './Relations.svelte';
   import UnlinkedMentions from './UnlinkedMentions.svelte';
   import LiveEditor from '../editor/LiveEditor.svelte';
@@ -28,7 +29,7 @@
   let saveTimer: ReturnType<typeof setTimeout> | undefined;
   let saved = $state(true);
   let confirmDelete = $state(false);
-  let tab = $state<'page' | 'links'>('page');
+  let tab = $state<'page' | 'links' | 'play'>('page');
   let showProps = $state(false);
   let menu = $state(false);
 
@@ -272,6 +273,7 @@
         <input class="title" bind:value={page.title} oninput={touch} placeholder="Untitled" aria-label="Title" />
         <div class="tabs" role="tablist" aria-label="Page sections">
           <button role="tab" aria-selected={tab === 'page'} class:on={tab === 'page'} onclick={() => (tab = 'page')}>Page</button>
+          <button role="tab" aria-selected={tab === 'play'} class:on={tab === 'play'} onclick={() => (tab = 'play')}>At the table</button>
           <button role="tab" aria-selected={tab === 'links'} class:on={tab === 'links'} onclick={() => (tab = 'links')}>Connections{#if connections}<span class="n">{connections}</span>{/if}</button>
           <span class="grow"></span>
           <span class="from">{type?.name ?? 'Page'}{page.subtype ? `, ${page.subtype}` : ''}{parent ? ` in ${parent.title}` : ''}</span>
@@ -287,11 +289,12 @@
                 <span>Properties</span>
                 <button class="btn small" onclick={() => (showProps = false)}><Icon name="check" size={13} /> Done</button>
               </div>
-              {#if type?.subtypes.length}
+              {#if type && (type.subtypes.length || page.subtype)}
                 <label class="prow">
                   <span class="plabel">Kind</span>
                   <select class="input" bind:value={page.subtype} onchange={touch} aria-label="Subtype">
                     <option value="">{type.name}</option>
+                    {#if page.subtype && !type.subtypes.includes(page.subtype)}<option value={page.subtype}>{page.subtype}</option>{/if}
                     {#each type.subtypes as s}<option value={s}>{s}</option>{/each}
                   </select>
                 </label>
@@ -317,6 +320,8 @@
             {#key page.id}
               <LiveEditor bind:value={page.body} oninput={touch} {renderBlock} onopen={openTitle} />
             {/key}
+          {:else if tab === 'play'}
+            <PlayReference {page} {backlinks} {relations} {renderBlock} />
           {:else}
             <div class="links">
               <Relations pageId={page.id} bind:relations />
@@ -602,6 +607,7 @@
     gap: 18px;
     border-bottom: 1px solid var(--line-strong);
   }
+  @container (max-width: 620px) { .tabs .from { display: none; } }
   .tabs button {
     padding: 4px 0 7px;
     margin-bottom: -1px;

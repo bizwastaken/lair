@@ -1,7 +1,7 @@
 // Home dashboard layout: widgets on a 12-column snapping grid, saved per world
 // in the `dashboard` setting.
 
-export type WidgetKind = 'banner' | 'party' | 'recent' | 'path' | 'timer' | 'travel' | 'rest' | 'weather' | 'pinned' | 'calendar' | 'initiative' | 'sound' | 'rules' | 'dice' | 'vtt';
+export type WidgetKind = 'banner' | 'party' | 'recent' | 'path' | 'timer' | 'travel' | 'rest' | 'weather' | 'pinned' | 'calendar' | 'initiative' | 'sound' | 'rules' | 'dice' | 'sidekick' | 'vtt';
 
 export interface Widget {
   id: string;
@@ -50,6 +50,7 @@ export function defaultBoard(): Widget[] {
     w('travel', 1580, 1110, 440, 300),
     w('recent', 2100, 0, 620, 420),
     w('pinned', 2100, 470, 620, 300),
+    w('sidekick', 2100, 820, 620, 450),
   ];
 }
 
@@ -71,6 +72,7 @@ export const CATALOG: Record<WidgetKind, { name: string; icon: string; w: number
   initiative: { name: 'Initiative', icon: 'swords', w: 6, h: 8, minW: 4, minH: 4 },
   sound: { name: 'Soundbar', icon: 'music', w: 5, h: 7, minW: 3, minH: 4 },
   rules: { name: 'Rules glossary', icon: 'book-marked', w: 5, h: 7, minW: 3, minH: 3 },
+  sidekick: { name: 'DM Sidekick', icon: 'list-ordered', w: 5, h: 6, minW: 3, minH: 3 },
   dice: { name: 'Dice', icon: 'dices', w: 4, h: 5, minW: 3, minH: 3 },
   vtt: { name: 'Map and VTT', icon: 'map', w: 8, h: 8, minW: 4, minH: 4 },
 };

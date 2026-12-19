@@ -14,6 +14,7 @@
   import CommandPalette from './lib/components/CommandPalette.svelte';
   import PlayerView from './lib/components/PlayerView.svelte';
   import ContextMenu from './lib/components/ContextMenu.svelte';
+  import Sidekick from './lib/tools/Sidekick.svelte';
   import Drawer from './lib/tools/Drawer.svelte';
   import { applyPalette } from './lib/palettes';
   import TemplateGallery from './lib/components/TemplateGallery.svelte';
@@ -42,11 +43,12 @@
     { view: 'maps', icon: 'map', label: 'Maps' },
     { view: 'timeline', icon: 'chart-gantt', label: 'Timeline' },
     { view: 'graph', icon: 'network', label: 'Webs' },
+    { view: 'sidekick', icon: 'list-ordered', label: 'DM Sidekick' },
     { view: 'table', icon: 'swords', label: 'Table' },
   ] as const;
 
   // Split view: a second page on the right, resizable, width kept per device.
-  const showSplit = $derived(!!app.split && !['graph', 'table', 'timeline', 'settings', 'board', 'boards', 'map'].includes(app.view.name) && !(app.view.name === 'page' && app.view.id === app.split));
+  const showSplit = $derived(!!app.split && !['graph', 'table', 'sidekick', 'timeline', 'settings', 'board', 'boards', 'map'].includes(app.view.name) && !(app.view.name === 'page' && app.view.id === app.split));
   let splitW = $state(Number(localStorage.getItem('lair-split-w')) || 620);
   function startResize(e: PointerEvent) {
     e.preventDefault();
@@ -139,6 +141,8 @@
         {/key}
       {:else if app.view.name === 'timeline'}
         <TimelineScreen />
+      {:else if app.view.name === 'sidekick'}
+        <Sidekick />
       {:else if app.view.name === 'table'}
         <TableScreen />
       {:else if app.view.name === 'settings'}

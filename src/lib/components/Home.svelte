@@ -16,6 +16,7 @@
   import InitiativeWidget from '../widgets/InitiativeWidget.svelte';
   import SoundWidget from '../widgets/SoundWidget.svelte';
   import RulesWidget from '../widgets/RulesWidget.svelte';
+  import Sidekick from '../tools/Sidekick.svelte';
   import DiceWidget from '../widgets/DiceWidget.svelte';
   import VttWidget from '../widgets/VttWidget.svelte';
 
@@ -262,6 +263,8 @@
                 <RulesWidget />
               {:else if w.kind === 'dice'}
                 <DiceWidget />
+              {:else if w.kind === 'sidekick'}
+                <Sidekick compact />
               {:else if w.kind === 'vtt'}
                 <VttWidget />
               {:else if w.kind === 'rest' || w.kind === 'weather'}
