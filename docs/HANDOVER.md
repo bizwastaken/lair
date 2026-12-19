@@ -2,7 +2,7 @@
 
 This is for an AI (ChatGPT, Codex or similar) picking up work on Lair with no earlier context. Read this first, then [AGENTS.md](../AGENTS.md) (architecture and hard rules), then [VTT.md](VTT.md) if you're working on the virtual tabletop.
 
-State as of 2026-12-19, commit `c94a7f0`.
+State as of 2026-12-19, commit `ea1891a`. Two assistants have worked on Lair so far: Claude built most of it, and an earlier ChatGPT session added the field guides, the At the table tab and the DM Sidekick (see the [field guide](FIELD-GUIDE.md)). That ChatGPT session's memory doesn't carry over, so everything you need is written here.
 
 ---
 
@@ -40,6 +40,9 @@ The stack is Tauri 2 (Rust core, SQLite) with a Svelte 5 + TypeScript interface.
 | Visual | Boards (infinite canvas, JSON Canvas), maps with pins and nested maps, Webs (family tree, diplomacy, hierarchy), graph, timeline with the in-world calendar. |
 | Home / table | A free board (`src/lib/components/Home.svelte`, layout in setting `dashboard4`). Widgets: Map and VTT spot, Initiative, Party cards, Soundbar, Rules glossary, Dice, Timer, Calendar, Weather, Long rest, Travel pace, Recent, Pinned. Drag a widget by its header, resize from its corner, pan by dragging the background or with the middle button anywhere, Ctrl + scroll to zoom. |
 | Table tools (`src/lib/tools/`) | Ported from the Wayfarer plugins: **initiative** (party pulled from their pages, creatures from the compendium, damage, heal, temporary HP, conditions, saved per world), **stat blocks** in a reference drawer (attack and damage numbers roll), **soundbar** (music groups shuffled and crossfaded, ambience layers), **rules glossary** (the library's `Rules/**/*.md` plus compendium spells and conditions), **dice**. |
+| Templates and field guides | Templates (command palette) offer built-in guides such as Flora, Fauna, Region & biome, Point of interest, Plane, Festival, Language, Ancestry, Affliction, Recipe & brewing, Playable scene, Mystery and Roll table. **Customise before creating** lets you pick sections, page-specific fields and callouts. Saving a page as a template keeps its field definitions but not their values. The code is in `src/lib/templates.ts` and `components/TemplateGallery.svelte`. |
+| At the table tab | A GM-only page tab (`components/PlayReference.svelte`). It pulls out filled callouts and groups related pages from links, backlinks, relations and the hierarchy, and each one can open in split view. Typing `/` at the start of a line in the editor inserts a callout (`src/lib/callouts.ts`). |
+| DM Sidekick | Roll tables and generators (`src/lib/tools/Sidekick.svelte`, `rollTables.ts`). It has a rail button, a command palette entry and a Home widget. Tables come from Roll Table pages, imported notes under a Roll Tables folder, or Markdown in the library's Roll Tables folder. It handles lists, Markdown tables, dice headers, ranges and nested `table: Name#Section` references. Rolling never edits a note. Imported pages keep their vault path in `props.obsidian_path` so folder-based tools can find them. |
 | Player view | The eye button shows a full-screen page with secrets hidden. |
 | Right-click | Shared menu (`src/lib/contextmenu.svelte.ts`, `components/ContextMenu.svelte`) on sidebar rows, links, the editor, the Home board and widgets. |
 | VTT | **Not built.** `src/modules/vtt/TableScreen.svelte` is a placeholder. The contract is in docs/VTT.md. |
@@ -68,6 +71,7 @@ npm run tauri dev      # the real desktop app
 npm run check          # svelte-check + tsc: must be 0 errors, 0 warnings
 cd src-tauri && cargo test
 npm run build
+node --experimental-strip-types --test tests/worldbuilding.test.mjs   # Node 22; Node 24+ needs no flag
 ```
 
 - **CI** (`.github/workflows/release.yml`) builds Windows (.exe, .msi and a portable exe) and a universal Mac build on every push to `main`. The `latest` job refreshes a pre-release called **"Latest build"** (tag `latest`), which holds `Lair-windows-portable.exe` and `Lair-mac.app.zip`. The owner copies those to the USB. Builds are unsigned.
@@ -92,7 +96,8 @@ npm run build
 
 Ordered roughly by what the owner has asked for.
 
-1. **DM Sidekick.** This is the plugin they love most: roll tables and generators (NPC names by ancestry, details, encounters, weather). The source is the vault's `.obsidian/plugins/dnd-sidekick/` (`main.js`, `data.json`, `obojima.json`). Its tables read `Assets/Roll Tables/...` notes. Port it as a Home widget plus a full screen, reading the tables from imported pages or the library. Keep it a generator: never write invented lore into pages unless the owner clicks to save.
+1. **Finish the DM Sidekick.** It's the plugin they love most. Lair's version rolls any table, but the original plugin's own generators aren't ported yet: NPCs by ancestry (hard-coded `ANCESTRIES` that read `Assets/Roll Tables/Names/<Ancestry> First|Family Names.md` and `Details/...`), plus encounter and weather. The source is the vault's `.obsidian/plugins/dnd-sidekick/` (`main.js`, `data.json`, `obojima.json`). The owner added Nakudama, Dara, Tortle, Penguinfolk and Axolotl ancestries, and Spirit, Corruption and Lantern Row encounter types. Keep it a generator: nothing is written to a page unless the owner clicks to save.
+   - Before shipping, run the five manual checks at the end of [FIELD-GUIDE.md](FIELD-GUIDE.md) on a disposable world. Nobody has run them in the desktop app yet.
 2. **Encounters.** An encounter on a page (creatures and counts) gets a **Run** button that loads `initiative`. Source: `wayfarer-encounters`.
 3. **Session flow.** A Session page type becomes first-class. Opening a location could offer to play its `music:` property, which the vault already uses. This must stay low upkeep.
 4. **VTT.** See docs/VTT.md. Reuse `tools/initiative.svelte.ts` and the compendium. Add a second "player" window for a TV.
@@ -105,6 +110,8 @@ Ordered roughly by what the owner has asked for.
 ---
 
 ## 6. Working with the owner
+
+- **Shipping.** Push your work to a branch (for example `chatgpt-<topic>`) and tell the owner it's there. CI only builds `main`. Once it's merged, the "Latest build" release refreshes and the owner copies it to the USB. Lair must be closed on the PC before `Lair.exe` can be replaced.
 
 - Make the change, build it, and show a screenshot. They react to what they see.
 - Keep replies short and plain. Lead with what changed and what they need to do (usually: restart Lair from the USB).
