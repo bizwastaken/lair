@@ -1,6 +1,6 @@
 # Working on Lair
 
-These instructions are for anyone changing this repo, human or AI (Claude, ChatGPT, Codex and others). Read them before you edit.
+These instructions are for anyone changing this repo, human or AI (Claude, ChatGPT, Codex and others). Read them before you edit. New to the project? Start with [docs/HANDOVER.md](docs/HANDOVER.md).
 
 ## What Lair is
 
@@ -65,7 +65,7 @@ src/modules/vtt/           The VTT module (see docs/VTT.md)
 
 1. Foundation: done (shell, look, onboarding, home, world folders).
 2. Wiki: done (types, guided templates + gallery, pages, add property, links, backlinks, relations, search, graph, split view, Obsidian import). Next: Markdown export.
-3. Table tools: DM Sidekick roll tables, statblocks, creature pane, initiative tracker, rules glossary (5e SRD), soundbar.
+3. Table tools: initiative tracker, statblocks (compendium), rules glossary, soundbar and dice done on the Home table. Next: DM Sidekick roll tables, encounters.
 4. Sessions: party cards and calendar done (Lantern Calendar imported from Calendarium). Next: session desk, Session Zero and Wrap-up.
 5. Visual: timeline done (line + Years/Months/Days). Boards, maps with pins and webs done.
 6. VTT: see docs/VTT.md.
