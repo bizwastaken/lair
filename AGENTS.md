@@ -1,10 +1,10 @@
-# Working on Lair
+# Working on Gamemaster
 
 These instructions are for anyone changing this repo, human or AI (Claude, ChatGPT, Codex and others). Read them before you edit. New to the project? Start with [docs/HANDOVER.md](docs/HANDOVER.md).
 
-## What Lair is
+## What Gamemaster is
 
-Lair is a desktop app for a DM running a D&D campaign. It does worldbuilding (wiki, types, relationships, graph, and later a timeline, maps and a canvas) and table tools (initiative, statblocks, roll tables, soundbar, and the VTT). The owner preps on Windows and runs sessions on a Mac. The world lives on a USB stick that moves between them.
+Gamemaster (originally named Lair, which remains the internal name in code, the repo and the `world.lair` file) is a desktop app for a DM running a D&D campaign. It does worldbuilding (wiki, types, relationships, graph, and later a timeline, maps and a canvas) and table tools (initiative, statblocks, roll tables, soundbar, and the VTT). The owner preps on Windows and runs sessions on a Mac. The world lives on a USB stick that moves between them.
 
 Design goals, in order:
 1. **Low upkeep.** Never add features that make the DM track something new every session. Derive what you can from what they already write.
@@ -46,7 +46,14 @@ src/lib/maps/              Maps with pins (table `maps`); a pin links a page by 
 src/lib/webs/              Family trees, diplomacy web, hierarchy (derived from relations and parent_id)
 src/lib/autolink.ts        Unlinked mentions
 src/lib/components/        Screens and shared components
-src/modules/vtt/           The VTT module (see docs/VTT.md)
+src/modules/vtt/           VTT battle maps: Battlefield.svelte (grid, walls, fog, tokens), scene.ts (see docs/VTT.md)
+src/lib/components/CampaignDesk.svelte, SessionPlanning.svelte, OpenThreads.svelte   Dashboard tabs
+src/lib/threads.ts, sessionPlan.ts, party.ts, partyGoals.ts                          Open Threads index, session drafts, party
+src/lib/noteTabs.ts, panes.svelte.ts, components/NoteTabs.svelte, WindowPane.svelte   Note tabs, split panes, pop-out windows
+src/lib/toolkit.svelte.ts, components/ToolsMenu.svelte, CombatSidebar.svelte          Tools menu, right sidebar, shortcuts
+src/lib/maps/atlas.ts, routes.ts                                                      Atlas kinds, routes and travel time
+src/lib/tools/Encounters, Shops, Currency, StatBuilder, TableLibrary, Sidekick       More table tools; stockTables.json = bundled roll tables
+src-tauri/src/import.rs, updates.rs, wayfarer.rs                                      Obsidian import, update check, Wayfarer initiative
 ```
 
 ## Rules
@@ -63,9 +70,4 @@ src/modules/vtt/           The VTT module (see docs/VTT.md)
 
 ## Roadmap (from the spec)
 
-1. Foundation: done (shell, look, onboarding, home, world folders).
-2. Wiki: done (types, guided templates + gallery, pages, add property, links, backlinks, relations, search, graph, split view, Obsidian import). Next: Markdown export.
-3. Table tools: initiative tracker, statblocks (compendium), rules glossary, soundbar and dice done on the Home table. Next: DM Sidekick roll tables, encounters.
-4. Sessions: party cards and calendar done (Lantern Calendar imported from Calendarium). Next: session desk, Session Zero and Wrap-up.
-5. Visual: timeline done (line + Years/Months/Days). Boards, maps with pins and webs done.
-6. VTT: see docs/VTT.md.
+Foundation, wiki, table tools, dashboard, maps, VTT battle maps and the Sidekick are done (see docs/HANDOVER.md §2). What's next is in docs/HANDOVER.md §5.
