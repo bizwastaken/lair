@@ -2,7 +2,7 @@
   // An in-world date field (stored as YYYY-MM-DD, like Calendarium's fc-date)
   // with a readable label and a quick "Today" fill.
   import { app } from '../store.svelte';
-  import { fmtIso, fmtLong, parseDate, weekday } from '../calendar';
+  import { fmtIso, fmtDay, parseDate, validDate } from '../calendar';
 
   let { value = $bindable(), oninput }: { value: unknown; oninput?: () => void } = $props();
   const d = $derived(parseDate(value));
@@ -17,7 +17,8 @@
     <input class="input" value={value ?? ''} oninput={(e) => set(e.currentTarget.value)} placeholder={fmtIso(app.today)} />
     <button class="btn small" type="button" onclick={() => set(fmtIso(app.today))}>Today</button>
   </div>
-  {#if d}<span class="lbl">{app.calendar.weekdays[weekday(app.calendar, d)] ?? ''}, {fmtLong(app.calendar, d)}</span>{/if}
+  {#if validDate(app.calendar,d)}<span class="lbl">{fmtDay(app.calendar,d)}</span>
+  {:else if d}<span class="lbl">Outside this calendar</span>{/if}
 </div>
 
 <style>

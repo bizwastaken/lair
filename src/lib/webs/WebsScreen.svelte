@@ -3,12 +3,14 @@
   import { app } from '../store.svelte';
   import Icon from '../components/Icon.svelte';
   import GraphScreen from '../components/GraphScreen.svelte';
+  import RelationTree from './RelationTree.svelte';
   import FamilyTree from './FamilyTree.svelte';
   import DiplomacyWeb from './DiplomacyWeb.svelte';
   import HierarchyTree from './HierarchyTree.svelte';
 
   const TABS = [
     { id: 'all', label: 'Everything', icon: 'network' },
+    { id: 'relations', label: 'Relation tree', icon:'git-fork' },
     { id: 'family', label: 'Family trees', icon: 'users' },
     { id: 'factions', label: 'Diplomacy', icon: 'swords' },
     { id: 'hierarchy', label: 'Hierarchy', icon: 'git-fork' },
@@ -24,7 +26,9 @@
       </button>
     {/each}
   </div>
-  {#if tab === 'family'}
+  {#if tab === 'relations'}
+    <RelationTree />
+  {:else if tab === 'family'}
     <FamilyTree />
   {:else if tab === 'factions'}
     <DiplomacyWeb />
@@ -58,7 +62,7 @@
     align-items: center;
     gap: 7px;
     height: 32px;
-    padding: 0 14px;
+    padding: 0 10px;white-space:nowrap;
     border-radius: 4px;
     color: var(--ink-2);
     font-family: var(--font-display, serif);
@@ -68,7 +72,7 @@
     color: var(--ink);
   }
   .tab.on {
-    color: #1b1308;
+    color: var(--accent-ink);
     background: var(--accent);
   }
 </style>

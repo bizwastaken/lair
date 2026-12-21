@@ -60,9 +60,15 @@ const LIGHT = {
   h: ['#1d1915', '#1d1915', '#3a3128', '#4a4034', '#5a5040', '#7a6e58'],
 };
 
-export function applyPalette(id: string | undefined, corners: string | undefined, light = false) {
+const PARCHMENT = P('Manuscript', ['#d8c39f','#e4ceaa','#ecdbb8','#f8ebcf','#fdf1d8','#f1dfbd','#cdb38a'],
+  ['#322119','#5f402d','#796043'], ['#87322a','#a54030','#672119','#80321e','#e6cca1','#713425','#724325','#fff2d6'],
+  ['#41231c','#692d22','#823324','#64412d','#71532f','#664636']);
+
+export function applyPalette(id: string | undefined, corners: string | undefined, light = false, parchment = false) {
+  document.documentElement.classList.toggle('manuscript',parchment);
+  light ||= parchment;
   const base = PALETTES[id ?? ''] ?? PALETTES[DEFAULT_PALETTE];
-  const p = light
+  const p = parchment ? PARCHMENT : light
     ? { ...base, ...LIGHT, accent: base.accentDark, accentLite: base.accent, accentDark: base.accentDark, onAccent: '#fff', tag: '#e6dece', tagText: '#5a5040', rule: base.rule }
     : base;
   const r = document.documentElement.style;

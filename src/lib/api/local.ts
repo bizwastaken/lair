@@ -1,9 +1,9 @@
 // Browser fallback that mirrors src-tauri/src/db.rs, stored in localStorage.
 // Used for UI development and previews only; the desktop app uses SQLite.
 
-import type { LairApi } from './index';
-import type { Board, Page, PageSummary, PageType, Relation, Settings, WorldMap } from '../types';
-import { extractLinks } from '../links';
+import type { LairApi, NoteVersion } from './index';
+import type { BattleMap, Board, Page, PageSummary, PageType, Relation, Settings, WorldMap } from '../types';
+import { extractLinks } from '../links.ts';
 
 interface Store {
   settings: Settings;
@@ -12,6 +12,8 @@ interface Store {
   relations: Relation[];
   boards?: Board[];
   maps?: WorldMap[];
+  battlemaps?:BattleMap[];
+  versions?:(NoteVersion & {snapshot:Page})[];
 }
 
 const KEY = 'lair-world-v1';
@@ -42,12 +44,56 @@ function escapeHtml(s: string) {
   return s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 }
 
+function remember(p:Page,deleted=false){
+  const stamp=Date.now(), snapshot=structuredClone(p);
+  const versions=db.versions??[];
+  const seq=(versions[0]?.seq??0)+1;
+  if(!deleted){
+    if(snapshot.banner?.startsWith('data:'))snapshot.banner='';
+    if(String(snapshot.props._gmBanner).startsWith('data:'))delete snapshot.props._gmBanner;
+  }
+  const first=versions.findLast(v=>v.page===p.id&&v.stamp>=stamp-stamp%300000&&!v.deleted);
+  let kept=0;
+  db.versions=[{seq,page:p.id,title:p.title,stamp,deleted,snapshot},...versions.filter(v=>{
+    if(v.page!==p.id)return true;
+    if(!deleted&&first&&v.seq>first.seq&&!v.deleted)return false;
+    return ++kept<24;
+  })];
+}
+
 export const localApi: LairApi = {
   backend: 'browser',
+  async githubReleases() {
+    const res = await fetch('https://api.github.com/repos/bizwastaken/lair/releases',{credentials:'omit', referrerPolicy:'no-referrer', signal:AbortSignal.timeout(10000)});
+    if (!res.ok) throw Error('GitHub unavailable');
+    return res.json();
+  },
+  async openReleases() { window.open('https://github.com/bizwastaken/lair/releases','_blank','noopener'); },
   async deviceConfig() {
     return { last: 'browser', recent: ['browser'], library: null };
   },
   async openWorld() {
+    if(!db.settings.battleLibraryV1){
+      const maps=db.maps??[];
+      const linked=new Set(maps.flatMap(m=>m.data?.pins?.map(p=>p.map)??[]));
+      const battles=db.battlemaps??=[];
+      db.maps=maps.filter(m=>{
+        if(/^Battle map [0-9]+$/.test(m.name)&&!linked.has(m.id)&&m.data?.pins?.length===0&&Object.keys(m.data).length===1){
+          battles.push({id:m.id,name:m.name,image:m.image});
+          return false;
+        }
+        const fight=db.settings['battle.'+m.id] as import('../../modules/vtt/scene').Scene|undefined;
+        if(fight&&(fight.fog||fight.tokens?.length||fight.walls?.length||fight.strokes?.length)){
+          const id=uid();
+          battles.push({id,name:'Recovered encounter · '+m.name,image:''});
+          db.settings['battle.'+id]=structuredClone(fight);
+        }
+        return true;
+      });
+      if(!battles.some(m=>m.id===db.settings.tableMap))delete db.settings.tableMap;
+      db.settings.battleLibraryV1=true;
+      save();
+    }
     return structuredClone(db.settings);
   },
   async closeWorld() {},
@@ -59,6 +105,15 @@ export const localApi: LairApi = {
   },
   async importObsidian() {
     throw 'Importing needs the desktop app.';
+  },
+  async wayfarer() { throw new Error('Wayfarer requires the desktop app.'); },
+  async exportMarkdown(name, text) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], { type: 'text/markdown' }));
+    a.download = name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+    return true;
   },
   assetUrl: (_w, rel) => rel,
   async listLibrary() {
@@ -95,6 +150,17 @@ export const localApi: LairApi = {
   async listPages() {
     return db.pages.map(summary).sort(byTitle);
   },
+  async threadSources(){
+    return db.pages.map(p=>[p.id,String(p.props.status??p.props.Status??''),p.body]);
+  },
+  async noteVersions(){
+    return (db.versions??[]).map(({snapshot,...metadata})=>metadata);
+  },
+  async noteVersion(seq){
+    const row=db.versions?.find(v=>v.seq===seq);
+    if(!row)throw Error('Version no longer available');
+    return structuredClone(row.snapshot);
+  },
   async getPage(id) {
     const p = db.pages.find((x) => x.id === id);
     return p ? structuredClone(p) : null;
@@ -117,11 +183,15 @@ export const localApi: LairApi = {
       created: existing?.created || input.created || now,
       updated: now,
     };
+    if(existing&&(['title','body','summary','props','subtype','type_id','parent_id'] as const)
+      .some(k=>JSON.stringify(existing[k])!==JSON.stringify(p[k])))remember(existing);
     db.pages = db.pages.filter((x) => x.id !== p.id).concat(p);
     save();
     return structuredClone(p);
   },
   async deletePage(id) {
+    const old=db.pages.find(p=>p.id===id);
+    if(old)remember(old,true);
     db.pages = db.pages.filter((p) => p.id !== id).map((p) => (p.parent_id === id ? { ...p, parent_id: null } : p));
     db.relations = db.relations.filter((r) => r.a !== id && r.b !== id);
     save();
@@ -129,10 +199,10 @@ export const localApi: LairApi = {
   async backlinks(id) {
     const target = db.pages.find((p) => p.id === id);
     if (!target) return [];
-    const t = target.title.toLowerCase();
+    const t = target.title.trim().toLowerCase();
     return db.pages
       .filter((p) => p.id !== id && extractLinks(p.body, p.props).includes(t))
-      .map(summary)
+      .map(p=>({...summary(p),via:Object.keys(p.props).filter(key=>!key.startsWith('_')&&extractLinks('',p.props[key]).includes(t))}))
       .sort(byTitle);
   },
   async search(q, limit = 20) {
@@ -196,6 +266,28 @@ export const localApi: LairApi = {
   },
   async deleteBoard(id) {
     db.boards = (db.boards ?? []).filter((b) => b.id !== id);
+    save();
+  },
+  async mapPins(){
+    return (db.maps??[]).filter(m=>m.data?.pins?.length)
+      .map(m=>({id:m.id,name:m.name,pins:structuredClone(m.data.pins)})).sort((a,b)=>a.name.localeCompare(b.name));
+  },
+  async listBattlemaps(){
+    return structuredClone(db.battlemaps??[]).sort((a,b)=>a.name.localeCompare(b.name));
+  },
+  async saveBattlemap(input){
+    const list=db.battlemaps??[];
+    if(input.id&&!list.some(m=>m.id===input.id))throw Error('Battlemap not found');
+    const map={id:input.id||uid(),name:input.name,image:input.image};
+    db.battlemaps=list.filter(m=>m.id!==map.id).concat(map);
+    try{save()}catch(error){db.battlemaps=list;throw error}
+    return {...map};
+  },
+  async deleteBattlemap(id){
+    if(!db.battlemaps?.some(m=>m.id===id))return;
+    db.battlemaps=db.battlemaps.filter(m=>m.id!==id);
+    delete db.settings['battle.'+id];
+    if(db.settings.tableMap===id)delete db.settings.tableMap;
     save();
   },
   async listMaps() {

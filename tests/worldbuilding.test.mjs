@@ -2,11 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseTables, sources, draw, generate } from '../src/lib/tools/rollTables.ts';
 import { roll } from '../src/lib/tools/dice.ts';
-import { BUILTIN_TEMPLATES, splitSections, templateProps, matchesTemplate } from '../src/lib/templates.ts';
+import { BUILTIN_TEMPLATES, sessionLayouts, sessionDefaults, splitSections, templateProps, matchesTemplate } from '../src/lib/templates.ts';
 import { STARTER_TYPES } from '../src/lib/seed.ts';
 import { extractLinks } from '../src/lib/links.ts';
 import { allFields } from '../src/lib/props/fields.ts';
-import { cues, calloutBlocks } from '../src/lib/callouts.ts';
+import { cues, calloutBlocks, noteCallouts } from '../src/lib/callouts.ts';
 import { defaultBoard, CATALOG } from '../src/lib/dashboard.ts';
 
 const fixed = (total) => () => ({ total });
@@ -77,11 +77,14 @@ test('play cues recognise hyphenated types, omit examples and separate adjacent 
   assert.deepEqual(blocks,['> [!read-aloud] A\n> B','> [!secret]- C\n> D']);
   for(const b of calloutBlocks) assert.equal(cues(b.text+'Text').length,1);
 });
-test('the new Home widget never overlaps another default widget', () => {
+test('the board leaves Sidekick to the floating launcher and lays out every remaining widget without overlap', () => {
   const board = defaultBoard();
-  const s = board.find(w=>w.kind==='sidekick');
-  assert.ok(CATALOG[s.kind]);
-  for(const w of board) if(w!==s) assert.ok(w.x+w.w<=s.x || s.x+s.w<=w.x || w.y+w.h<=s.y || s.y+s.h<=w.y);
+  assert.ok(!('sidekick' in CATALOG));
+  assert.ok(!board.some(w=>w.kind==='sidekick'));
+  for(const s of board){
+    assert.ok(CATALOG[s.kind]);
+    for(const w of board)if(w!==s)assert.ok(w.x+w.w<=s.x||s.x+s.w<=w.x||w.y+w.h<=s.y||s.y+s.h<=w.y);
+  }
 });
 
 test('customisation keeps chosen sections and fields, adds callouts and leaves the preset intact', async () => {
@@ -93,4 +96,106 @@ test('customisation keeps chosen sections and fields, adds callouts and leaves t
   assert.ok(copy.body.includes('[!secret]'));
   assert.ok(base.body.includes('## Ecology'));
   assert.ok(base.fields.length > 1);
+});
+
+import { choices, quickRoll } from '../src/lib/tools/rollTables.ts';
+
+test('Sidekick discovers names, combines NPC details and prefers world tables', async () => {
+  const files = ['Names/Dara First Names', 'Names/Dara Family Names', 'Details/NPC/Jobs']
+    .map((path, i) => ({ rel: 'Roll Tables/' + path + '.md', kind: 'text', url: ['A', 'B', 'C'][i] }));
+  const catalog = sources([{id:'1', title:'Jobs', subtype:'', obsidian_path:'Roll Tables/Details/NPC/Jobs.md'}], files);
+  assert.deepEqual(choices('NPC', catalog), ['Dara']);
+  const hit = await quickRoll('NPC', '', catalog, async s => parseTables('- ' + (s.url ?? 'D')), () => ({total:1}));
+  assert.equal(hit.text, 'A B · D');
+});
+
+test('Sidekick reports missing encounter notes and allows seasonal weather overrides', async () => {
+  const catalog = sources([], ['Details/Encounter/Places Spirit', 'Weather/Winter']
+    .map(path => ({rel:'Roll Tables/' + path + '.md', kind:'text', url:path})));
+  const read = async () => parseTables('- Snow');
+  const first = () => ({total:1});
+  await assert.rejects(quickRoll('Encounter', '', catalog, read, first), /Spirit Encounters/);
+  assert.equal((await quickRoll('Weather', 'Winter', catalog, read, first)).text, 'Snow');
+  assert.match((await quickRoll('Weather', 'Summer', [], read, first)).text, /Hot/);
+});
+import { turnOrder } from '../src/lib/tools/turnOrder.ts';
+
+test('Wayfarer publishes only visible initiative and clears ended combat', () => {
+  const party = { id:'p', name:'Party', side:'party', init:18, hp:42, ac:15 };
+  const foe = { id:'e', name:'Secret', side:'foe', init:12, hp:63, ac:18 };
+  const combat = { started:true, list:[party, foe, {...foe, id:'h', hidden:true}], turn:1, round:2 };
+  assert.deepEqual(turnOrder(combat), { running:true, round:2, turn:'e', rows:[
+    {id:'p',kind:'party',name:'Party',init:18},
+    {id:'e',kind:'enemy',faction:'hostile',enemyNumber:1}
+  ] });
+  assert.equal(turnOrder({...combat,turn:2}).turn,null);
+  assert.deepEqual(turnOrder({...combat,started:false}),{running:false});
+});
+
+test('locking an NPC name keeps it and rolls a new job', async () => {
+  const catalog = sources([], ['Names/Human First Names','Details/NPC/Jobs'].map(path=>({kind:'text',rel:'Roll Tables/'+path+'.md',url:path})));
+  const hit = await quickRoll('NPC','Human',catalog,async s=>{
+    assert.equal(s.name,'Jobs');
+    return parseTables('- Baker');
+  },()=>({total:1}),{Name:'Alex'});
+  assert.equal(hit.text,'Alex · Baker');
+});
+
+import {tiles,lookup} from '../src/lib/tools/widgetRolls.ts';
+import {catalogFor,checkTable} from '../src/lib/tools/tableLibrary.ts';
+const stock=catalogFor([]);
+const readStock=async s=>parseTables(s.body);
+test('all generator tables and nested references resolve without a shared folder',async()=>{
+  const catalog=catalogFor([]);assert.ok(catalog.length>=263);
+  assert.equal(checkTable(catalog[0].body,catalog[0],catalog),'');
+  for(const [name] of [...tiles,['Locations'],['Explore'],['Weather'],['Wild Magic Surge']]){
+    const s=lookup(catalog,name);assert.ok(s,name);
+    for(const t of await readStock(s))for(const row of t.rows){
+      let top=true;
+      const result=await generate(s,t,catalog,readStock,()=>{const total=top?row.high:1;top=false;return {total}});
+      assert.ok(result.text&&!result.text.includes('table:'));
+    }
+  }
+  assert.equal(parseTables(lookup(catalog,'Wild Magic Surge').body)[0].die,'d100');
+});
+test('edits drive generator rolls, including linked NPC details, and protect referenced tables',async()=>{
+  const catalog=catalogFor([],{'Details/NPC/Jobs':'- Baker','Generators/Tavern':'- The Bell'});
+  const npc=await quickRoll('NPC','Human',catalog,readStock,()=>({total:1}),{Name:'Alma'});
+  assert.equal(npc.parts.Job,'Baker');assert.equal(npc.parts.Name,'Alma');
+  const tavern=lookup(catalog,'Tavern');
+  assert.equal((await readStock(tavern))[0].rows[0].text,'The Bell');
+  assert.match(checkTable('- `table: Tavern`',tavern,catalog),/Circular/);
+  assert.match(checkTable('- `table: Missing`',tavern,catalog),/Missing/);
+  assert.notEqual(lookup(stock,'Tavern').body,tavern.body);
+});
+test('explicit world overrides work and setting packs stay out of standard generators',()=>{
+  const a={name:'Tavern',folder:'',pageId:'a'};
+  assert.equal(lookup([...stock,a],'Tavern'),a);
+  assert.throws(()=>lookup([...stock,a,a],'Tavern'),/Multiple/);
+  assert.equal(catalogFor([{id:'a',title:'Ingredient index',obsidian_path:'Roll Tables/Brewing/Ingredient index.md'}]).length,stock.length);
+  assert.ok(!JSON.stringify(stock).match(/obojima|nakudama|lantern row|yatamon/i));
+});
+
+test('campaign and one-shot sessions share one collection with separate preparation outlines',()=>{
+  const [campaign,one]=sessionLayouts;
+  for(const layout of sessionLayouts){
+    assert.equal(layout.typeId,'session');
+    assert.doesNotMatch(layout.body,/attendance|\x60\x60\x60(?:base|encounter)|\{\{date\}\}/i);
+    assert.match(layout.body,/> \[!read-aloud\] Opening/);
+    assert.deepEqual(sessionDefaults(layout,'1492-01-01',new Date(2026,0,2)),{date:'2026-01-02',status:'Planned','fc-date':'1492-01-01'});
+  }
+  assert.deepEqual(sessionDefaults({...one,custom:true},'1492-01-01'),{});
+  assert.match(campaign.body,/## Party Review[\s\S]+## Strong Start[\s\S]+## Secrets and Clues[\s\S]+## Next Time/);
+  assert.match(one.body,/## Premise[\s\S]+## Escalation[\s\S]+## Climax[\s\S]+## Session Log/);
+  assert.deepEqual(templateProps(one)._fields.map(f=>f.key),['setting','levels','length']);
+  assert.ok(matchesTemplate(one,'oneshot'));
+});
+
+test('callout tab skips empty prompts and keeps exact source positions across comments and repeated blocks',()=>{
+  const example='> [!clue] Evidence\n> Found by the bridge.';
+  const doc=['%%\n> [!secret]\n> hidden comment\n%%','> [!read-aloud] Opening\n> ','## Gate',example,example,'> [!gm]- Pact\n> Agreed'].join('\n');
+  const found=noteCallouts(doc.replaceAll('\n','\r\n'));
+  assert.deepEqual(found.map(c=>c.kind),['clue','clue','secret']);
+  assert.deepEqual(found.map(c=>c.start),[doc.indexOf(example),doc.lastIndexOf(example),doc.indexOf('> [!gm]')]);
+  assert.deepEqual(noteCallouts('> [!read-aloud] Opening\n> %% Leave blank %%'),[]);
 });

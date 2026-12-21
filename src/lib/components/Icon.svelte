@@ -1,4 +1,23 @@
 <script lang="ts" module>
+  import Lock from '@lucide/svelte/icons/lock';
+  import LockOpen from '@lucide/svelte/icons/lock-open';
+  import Waves from '@lucide/svelte/icons/waves';
+  import Orbit from '@lucide/svelte/icons/orbit';
+  import IcBeer from '@lucide/svelte/icons/beer';
+  import IcStore from '@lucide/svelte/icons/store';
+  import IcSignpost from '@lucide/svelte/icons/signpost';
+  import IcChurch from '@lucide/svelte/icons/church';
+  import IcTrees from '@lucide/svelte/icons/trees';
+  import IcShip from '@lucide/svelte/icons/ship';
+  import IcMountain from '@lucide/svelte/icons/mountain';
+  import IcCoins from '@lucide/svelte/icons/coins';
+  import IcMessageSquare from '@lucide/svelte/icons/message-square';
+  import IcFlag from '@lucide/svelte/icons/flag';
+  import IcFlaskConical from '@lucide/svelte/icons/flask-conical';
+  import IcSprout from '@lucide/svelte/icons/sprout';
+  import IcScale from '@lucide/svelte/icons/scale';
+  import IcCompass from '@lucide/svelte/icons/compass';
+  import IcHistory from '@lucide/svelte/icons/history';
   import Leaf from '@lucide/svelte/icons/leaf';
   import IcMusic from '@lucide/svelte/icons/music';
   import IcPlay from '@lucide/svelte/icons/play';
@@ -13,6 +32,9 @@
   import IcWind from '@lucide/svelte/icons/wind';
   import IcListOrdered from '@lucide/svelte/icons/list-ordered';
   import IcSkull from '@lucide/svelte/icons/skull';
+  import Popout from '@lucide/svelte/icons/square-arrow-out-up-right';
+  import PanelRight from '@lucide/svelte/icons/panel-right';
+  import PanelLeft from '@lucide/svelte/icons/panel-left';
   import ArrowLeft from '@lucide/svelte/icons/arrow-left';
   import BookOpen from '@lucide/svelte/icons/book-open';
   import CalendarDays from '@lucide/svelte/icons/calendar-days';
@@ -79,8 +101,38 @@
   import UserRound from '@lucide/svelte/icons/user-round';
   import X from '@lucide/svelte/icons/x';
 
+  import Dna from '@lucide/svelte/icons/dna';
+  import Crown from '@lucide/svelte/icons/crown';
+  import Wand from '@lucide/svelte/icons/wand';
+  import Star from '@lucide/svelte/icons/star';
+  import Tent from '@lucide/svelte/icons/tent';
+  import Sword from '@lucide/svelte/icons/sword';
+  import Route from '@lucide/svelte/icons/route';
+  import Ruler from '@lucide/svelte/icons/ruler';
+  import BrickWall from '@lucide/svelte/icons/brick-wall';
+  import Circle from '@lucide/svelte/icons/circle';
+  import Triangle from '@lucide/svelte/icons/triangle';
+  import Grid2X2 from '@lucide/svelte/icons/grid-2x2';
+
   export const ICONS = {
-    leaf: Leaf, 'arrow-left': ArrowLeft, 'book-open': BookOpen, 'calendar-days': CalendarDays, castle: Castle, check: Check,
+    lock:Lock, 'lock-open':LockOpen, waves:Waves, orbit:Orbit, route: Route, ruler: Ruler, 'brick-wall': BrickWall, circle: Circle, triangle: Triangle, 'grid-2x2': Grid2X2,
+    dna:Dna, crown:Crown, wand:Wand, star:Star, tent:Tent, sword:Sword,
+    'beer': IcBeer,
+    'store': IcStore,
+    'signpost': IcSignpost,
+    'church': IcChurch,
+    'trees': IcTrees,
+    'ship': IcShip,
+    'mountain': IcMountain,
+    'coins': IcCoins,
+    'message-square': IcMessageSquare,
+    'flag': IcFlag,
+    'flask-conical': IcFlaskConical,
+    'sprout': IcSprout,
+    'scale': IcScale,
+    'compass': IcCompass,
+    'history': IcHistory,
+    'panel-left':PanelLeft, 'popout':Popout, 'panel-right':PanelRight, leaf: Leaf, 'arrow-left': ArrowLeft, 'book-open': BookOpen, 'calendar-days': CalendarDays, castle: Castle, check: Check,
     'shapes': Shapes, 'sticky-note': StickyNote, 'image-plus': ImagePlus, 'maximize': Maximize, 'undo-2': Undo2, 'redo-2': Redo2, 'globe': Globe, 'square-dashed': SquareDashed, 'palette': Palette, 'move-right': MoveRight, 'arrow-right-left': ArrowRightLeft, 'minus': Minus,
     'chevron-down': ChevronDown, 'chevron-left': ChevronLeft, 'chart-gantt': ChartGantt, moon: Moon, 'columns-2': Columns2, 'chevron-right': ChevronRight, dices: Dices, eye: Eye, 'eye-off': EyeOff,
     feather: Feather, 'file-text': FileText, folder: Folder, gem: Gem, hourglass: Hourglass, house: House, image: ImageIcon,
@@ -104,7 +156,7 @@
   } as const;
 
   /** Icons offered when editing a type. */
-  export const TYPE_ICONS = ['leaf', 'user-round', 'map-pin', 'castle', 'shield', 'scroll-text', 'calendar-days', 'gem', 'paw-print', 'hourglass', 'book-open', 'feather', 'swords', 'sparkles', 'map', 'file-text', 'layers'];
+  export const TYPE_ICONS = ['dna','leaf', 'user-round', 'map-pin', 'castle', 'shield', 'scroll-text', 'calendar-days', 'gem', 'paw-print', 'hourglass', 'book-open', 'feather', 'swords', 'sparkles', 'map', 'file-text', 'layers'];
 </script>
 
 <script lang="ts">

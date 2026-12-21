@@ -2,6 +2,7 @@
 // Obsidian and Lair's reader both hide %% comments, and the guided editor
 // shows the prompt as italic placeholder text until the section is written.
 
+import { SESSION_BODY } from './seed.ts';
 import type { Field } from './types';
 
 export interface Template {
@@ -28,39 +29,224 @@ const choice = (key: string, label: string, options: string[]): Field => ({ key,
 const rarity = choice('rarity', 'Rarity', ['Common', 'Uncommon', 'Rare', 'Unique']);
 const risk = choice('danger', 'Danger', ['Safe', 'Low', 'Moderate', 'High', 'Extreme']);
 
-// Use existing types so these work in saved worlds without replacing the DM's taxonomy.
-export const BUILTIN_TEMPLATES: Template[] = [
+// Each quick card is also available in the full, customisable gallery.
+function card(typeId:string, subtype:string, icon:string, fields:Field[], sections:[string,string][]):Template {
+  const name=subtype || 'Species';
+  return {
+    id:'card-'+typeId+'-'+name.toLowerCase().replaceAll(' ','-'), typeId, name,
+    subtype:subtype || undefined, icon, fields, body:g(sections),
+    description:sections[0][1],
+  };
+}
+
+const cardTemplates:Template[]=[
+  card('character','Party member','shield',[text('calling','Calling'),links('bonds','Bonds','character')],[
+    ['At the Table','What does this character want to do next?'],
+    ['Connections','Who can call on them for a favour?'],
+    ['Unfinished Business','Which choice could come back to haunt them?'],
+  ]),
+  card('character','Merchant','store',[text('trade','Trade'),links('shop','Shop','location')],[
+    ['Stock','What brings people to this merchant?'],['Bargaining','What would they accept in place of coin?'],['Local news','What have they heard from travellers?']]),
+  card('character','Patron','coins',[text('offer','Offer'),links('work','Commissions','quest')],[
+    ['Request','What do they need the party to do?'],['Terms','What can they promise in return?'],['Motive','Why are they asking outsiders?']]),
+  card('character','Hero','star',[text('calling','Calling'),links('allies','Allies','character')],[
+    ['First impression','What do people recognise this hero for?'],['Vow','Who are they sworn to protect?'],['Dilemma','What might make them break that promise?']]),
+  card('character','Mage','wand',[text('tradition','Arcane tradition'),links('spells','Spells','item')],[
+    ['Magic','How does their magic look and sound?'],['Research','What question drives their work?'],['Price','What would they trade for an answer?']]),
+  card('event','Quest','map',[links('quests','Related quests','quest'),links('actors','Participants','character')],[
+    ['Turning point','What happened on this leg of the quest?'],['Outcome','How did it change the objective?'],['Leads','What can the party pursue next?']]),
+  card('event','Battle','swords',[links('sides','Combatants','faction'),text('outcome','Outcome')],[
+    ['Stakes','What were the opposing sides fighting over?'],['Turning point','What decided the battle?'],['Aftermath','Who holds the field and what was lost?']]),
+  card('event','Prophecy','eye',[links('seer','Seers','character'),text('omen','Omen')],[
+    ['Words','What exactly was foretold?'],['Interpretations','Who believes it and where do they disagree?'],['Fulfilment','What signs would confirm or avert it?']]),
+  card('event','Coronation','crown',[links('ruler','Crowned ruler','character'),links('claimants','Rivals','character')],[
+    ['Succession','What gives the new ruler a claim?'],['Ceremony','Who confers authority and how?'],['Allegiances','Who refuses to swear an oath?']]),
+  card('faction','Guild','shield',[text('trade','Trade'),text('dues','Dues')],[
+    ['Charter','What trade or privilege does the guild control?'],['Membership','How does an apprentice earn a place?'],['Contracts','What work can the guild offer?']]),
+  card('faction','Order','shield',[text('oath','Oath'),text('rank','Ranks')],[
+    ['Mission','What duty binds the order?'],['Initiation','What trial earns admission?'],['Discipline','What happens when an oath is broken?']]),
+  card('faction','Cult','eye',[links('patron','Patron'),text('sign','Recognisable sign')],[
+    ['Belief','What promise attracts followers?'],['Rituals','What traces do their gatherings leave?'],['Design','What are the inner circle preparing?']]),
+  card('faction','Noble House','crown',[text('motto','House words'),links('heirs','Heirs','character')],[
+    ['Heraldry','What identifies a member of this house?'],['Inheritance','Who stands to inherit and who disputes it?'],['Rivalries','Which alliance keeps the house in power?']]),
+  card('faction','Tribe','flag',[links('territory','Territories','location'),text('council','Leadership')],[
+    ['Community','What brings the community together?'],['Traditions','What customs should visitors understand?'],['Neighbours','Who shares land or resources with them?']]),
+  card('item','Weapon','sword',[text('damage','Damage'),text('reach','Reach or range'),text('mastery','Mastery')],[
+    ['Appearance','What makes this weapon recognisable?'],['In combat','What properties, limits or effects matter when used?']]),
+  card('item','Armor','shield',[text('ac','Armor class'),text('weight','Weight'),text('requirements','Requirements')],[
+    ['Construction','What material and markings distinguish the armor?'],['Protection','How does it affect defence, movement or stealth?']]),
+  card('item','Artifact','gem',[links('creator','Creators'),text('charges','Charges')],[
+    ['Origin','Who made the artifact and why?'],['Powers','What unlocks its abilities?'],['Cost','What danger follows its use?']]),
+  card('item','Potion','flask-conical',[links('ingredients','Ingredients'),text('duration','Duration'),text('dose','Dose')],[
+    ['Identification','What does the potion look, smell and taste like?'],['Effect','What happens when someone drinks it?'],['Brewing','How is it prepared and what can go wrong?']]),
+  card('item','Spell','sparkles',[text('level','Level'),text('school','School'),text('casting_time','Casting time'),text('range','Range'),text('components','Components'),text('duration','Duration')],[
+    ['Effect','What happens to the target or area?'],['Resolution','What roll, save or limit applies?'],['Higher levels','How does the effect scale?']]),
+  card('location','Village','house',[text('livelihood','Livelihood'),links('locals','Contacts','character')],[
+    ['First impressions','What do the locals make here?'],['Neighbours','Whose hospitality can be trusted?'],['Bad news','What has stopped arriving from town?'],
+  ]),
+  card('location','Port','ship',[text('exports','Exports'),links('locals','Contacts','character')],[
+    ['Approach','What makes the harbour tricky to enter?'],['On the docks','Which ship just made port?'],['Passage','Who offers passage and what is the fare?'],
+  ]),
+  card('location','Outpost','flag',[text('garrison','Garrison'),links('locals','Contacts','character')],[
+    ['Watch','What is the guard looking for?'],['Supply lines','Who was due yesterday?'],['Orders','Who should be turned away?'],
+  ]),
+  card('location','District','house',[text('reputation','Reputation'),links('locals','Contacts','character')],[
+    ['Streets','How do you know you have crossed the boundary?'],['Local power','Who protects these streets?'],['After dark','What changes when the lamps go out?'],
+  ]),
+  card('location','Tavern','beer',[text('house_special','House special'),links('locals','Contacts','character')],[
+    ['At the door','What draws the party inside?'],['Menu and rooms','What does a meal or a bed cost?'],['Overheard','Who knows more than they admit?'],
+  ]),
+  card('location','Temple','church',[text('deity','Deity'),links('locals','Contacts','character')],[
+    ['Sanctuary','Which symbols stand out?'],['Observances','What must a visitor do before entering?'],['Blessings','Which services can a priest offer?'],
+  ]),
+  card('location','Fortress','castle',[text('defences','Defences'),links('locals','Contacts','character')],[
+    ['Approach','Who guards the gate?'],['Weak points','Where could someone slip inside?'],['Command','Whose orders are followed here?'],
+  ]),
+  card('location','Ruins','castle',[text('former_purpose','Former purpose'),links('locals','Contacts','character')],[
+    ['Remains','What survived the collapse?'],['Clues','What reveals the fate of this place?'],['Underneath','What is still sealed away?'],
+  ]),
+  card('location','Cave','mountain',[text('depth','Depth'),links('locals','Contacts','character')],[
+    ['Entrance','How can the opening be found?'],['Passages','Where are the choke points?'],['Signs of life','What left the tracks here?'],
+  ]),
+  card('location','Forest','trees',[text('terrain','Terrain'),links('locals','Contacts','character')],[
+    ['Canopy','What is visible under the trees?'],['Trails','Where does the safe path end?'],['Encounters','Who knows this forest best?'],
+  ]),
+  card('location','Mountain','mountain',[text('elevation','Elevation'),links('locals','Contacts','character')],[
+    ['Ascent','Which route is open this season?'],['Shelter','Where is the last safe camp?'],['Summit','What can be seen from the top?'],
+  ]),
+  card('location','Island','ship',[text('nearest_port','Nearest port'),links('locals','Contacts','character')],[
+    ['Landfall','Where can a boat safely land?'],['Interior','What lies beyond the shore?'],['Departure','What could strand the party here?'],
+  ]),
+  card('location','River','route',[text('current','Current'),links('locals','Contacts','character')],[
+    ['Course','Where does the river begin and end?'],['Crossings','Who controls the nearest bridge?'],['Hazards','Where does the current turn dangerous?'],
+  ]),
+  card('location','Road','signpost',[text('travel_time','Travel time'),links('locals','Contacts','character')],[
+    ['Endpoints','Which places does this road join?'],['Waystations','Where can travellers rest?'],['Trouble','What delayed the last caravan?'],
+  ]),
+  card('location','World','globe',[links('continents','Continents','location'),links('planes','Planes','location')],[
+    ['Horizon','What do travellers see in the sky that marks this world as different?'],['Peoples','Who has crossed the seas to meet one another?'],['Mystery','What lies beyond the known maps?']]),
+  card('location','Empire','crown',[links('ruler','Sovereign','character'),links('capital','Capital','location')],[
+    ['Reach','How far does an imperial decree travel?'],['Tribute','What must each province supply?'],['Dissent','Who could bring the provinces together in revolt?']]),
+  card('location','Duchy','shield',[links('ruler','Ruler','character'),links('liege','Liege','character')],[
+    ['Holdings','What gives the ruling family its wealth?'],['Obligations','What does the crown demand?'],['Succession','Who disputes the heir’s claim?']]),
+  card('location','Continent','map',[links('realms','Realms','location'),links('seas','Seas','location')],[
+    ['Geography','Which natural barriers divide the land?'],['Crossings','How do people travel between coasts?'],['Frontier','Where do reliable maps end?']]),
+  card('location','Province','flag',[links('realm','Realm','location'),links('ruler','Governor','character')],[
+    ['Borders','Where do customs and laws change?'],['Trade','What leaves the province in caravans?'],['Tensions','Which local tradition conflicts with the capital?']]),
+  card('location','Tower','castle',[links('keeper','Keeper','character'),text('access','Entry')],[
+    ['Approach','What can be seen from the road?'],['Ascent','What guards the stairs?'],['Summit','What is kept on the highest floor?']]),
+  card('location','Academy','book-open',[text('discipline','Discipline'),links('masters','Masters','character')],[
+    ['Admission','How can an outsider gain entry?'],['Instruction','What can the party learn here?'],['Forbidden studies','Which research has been sealed away?']]),
+  card('location','Swamp','trees',[text('footing','Footing'),risk],[
+    ['Waterline','How does the path change with the rains?'],['Signs','What do the lights in the reeds mean?'],['Refuge','Where can travellers sleep above the water?']]),
+  card('location','Desert','wind',[text('climate','Climate'),links('oases','Oases','location')],[
+    ['Navigation','What guides travellers after dark?'],['Water','Who controls the wells?'],['Buried secrets','What has the last storm uncovered?']]),
+  card('location','Lake','waves',[text('depth','Depth'),links('shores','Shores','location')],[
+    ['Shore','Who lives along the water?'],['Crossing','What does the ferryman fear?'],['Depths','What appears when the water recedes?']]),
+  card('location','Sea','ship',[links('ports','Ports','location'),text('currents','Currents')],[
+    ['Passage','Which routes are safe this season?'],['Fleets','Who claims these waters?'],['Peril','What keeps sailors away from the open sea?']]),
+  card('location','Pass','mountain',[links('endpoints','Connects','location'),text('season','Open season')],[
+    ['Approach','What warns travellers that the pass is closing?'],['Chokepoint','Who holds the narrowest point?'],['Detour','What is the cost of going around?']]),
+  card('location','Portal','orbit',[links('destination','Destination','location'),text('key','Key')],[
+    ['Threshold','What betrays the hidden doorway?'],['Activation','What opens it and for how long?'],['Return','What changes on the way back?']]),
+  card('location','Crypt','skull',[links('interred','Interred','character'),risk],[
+    ['Seal','What forbids entry?'],['Burials','What story do the inscriptions tell?'],['Guardians','What wakes if the dead are disturbed?']]),
+  card('location','Lair','paw-print',[links('denizens','Denizens','creature'),risk],[
+    ['Tracks','What marks the edge of the territory?'],['Den','Where does the creature retreat?'],['Hoard','What does it guard most fiercely?']]),
+  card('location','Shrine','star',[links('deity','Dedicated to'),text('offering','Offering')],[
+    ['Sign','How do pilgrims recognise this place?'],['Rite','What must a visitor offer?'],['Answer','How does the shrine respond?']]),
+  card('location','Demiplane','sparkles',[links('creator','Creator','character'),links('portals','Portals','location')],[
+    ['Boundary','What happens at the edge of this place?'],['Law','Which rule of reality has changed?'],['Escape','What opens the way out?']]),
+  card('location','Kingdom','crown',[links('ruler','Rulers','character'),links('capital','Capital','location')],[
+    ['Realm','Where do the borders lie?'],['Rule','Who exercises power in practice?'],['Conflicts','What threatens the realm?']]),
+  card('location','City','castle',[text('population','Population'),links('districts','Districts','location')],[
+    ['Arrival','What dominates the skyline?'],['Districts','Where do visitors find help, trade or danger?'],['Power','Who controls the streets?']]),
+  card('location','Hamlet','tent',[text('livelihood','Livelihood'),links('locals','Residents','character')],[
+    ['Approach','How do travellers first notice this place?'],['Households','Who welcomes strangers?'],['Trouble','What has disturbed the routine?']]),
+  card('location','Town','house',[text('market','Market day'),links('services','Local services','location')],[
+    ['Town square','What is happening when the party arrives?'],['Services','Where can they rest, trade or gather news?'],['Rumours','What are the townsfolk talking about?']]),
+  card('species','','dna',[text('size','Typical size'),links('kin','Related species','species')],[
+    ['Traits','Which traits are shared and which vary between individuals?'],['Communities','Where and how do different groups live?'],['Origins','Which stories explain their origins?']]),
+];
+
+
+// Adapted from TheBadDM's Campaign and One-Shot vaults. Keep only editable
+// Markdown here. Dates, links and encounters use the native session controls.
+export const sessionLayouts: Template[] = [
   {
-    id: 'flora', name: 'Flora', typeId: 'lore', subtype: 'Flora', icon: 'leaf',
+    id: 'campaign-session', name: 'Campaign session', typeId: 'session', icon: 'book-open',
+    description: 'Pick up last session’s threads with a strong start, flexible scenes and clues.',
+    body: g([
+      ['Quest Board', 'Which open quest needs attention tonight? Link it and name the next decision.'],
+      ['Party Review', 'Give each character one opportunity or complication tied to a personal goal.'],
+      ['Strong Start', 'What interrupts the party before anyone can settle in?'],
+    ]) + '> [!read-aloud] Opening\n> \n\n' + g([
+      ['Major Scenes', 'One or two likely scenes. Where are they, who wants what, and what might go wrong?'],
+      ['Minor Scenes', 'Keep a short encounter or discovery ready for an unexpected detour.'],
+      ['Secrets and Clues', 'List a few discoveries the party can make anywhere. Check them off as they surface.'],
+      ['NPCs', 'Who might appear? Give each a motive and a memorable detail.'],
+      ['Locations', 'Link each place and jot down three things the party will notice.'],
+      ['Downtime', 'What changed between sessions? Who finished a project or called in a favour?'],
+      ['Monsters', 'Link likely foes and note what might end a fight early.'],
+      ['Rewards', 'What treasure, information or favour could change hands?'],
+      ['Log', 'Record decisions, new names and what the party took away.'],
+      ['Next Time', 'Where did you stop? What did the players decide to do next?'],
+    ]),
+  },
+  {
+    id: 'one-shot', name: 'One-shot', typeId: 'session', subtype: 'One-shot', icon: 'hourglass',
+    description: 'Run a self-contained adventure with a time budget and a clear ending.',
+    fields: [{key:'setting',label:'Setting',kind:'link',ref:'location'},text('levels','Levels'),text('length','Duration')],
+    body: g([
+      ['Premise', 'What is the job, why does the party care, and how long do they have?'],
+    ]) + '> [!secret]- Background\n> \n\n' + g([
+      ['Opening Scene', 'Start with an immediate threat or decision. What do the players see?'],
+    ]) + '> [!read-aloud] Opening\n> \n\n' + g([
+      ['Escalation', 'What will the opposition do at the start, midway through and at the climax if nobody intervenes?'],
+      ['Scenes', 'Allow three to five scenes. Give each a time limit and mark one you can cut.'],
+    ]) + '| Scene | Minutes | Location | Clue or complication |\n| --- | --- | --- | --- |\n| 1 | | | |\n| 2 | | | |\n| 3 | | | |\n\n' + g([
+      ['Climax', 'What stands in the way? Plan the opposition’s tactics, the reward and both possible endings.'],
+      ['Key NPCs', 'Who can help or hinder? Note a distinctive detail, what they know and any relevant DC.'],
+      ['Secrets and Clues', 'What could the party discover along more than one route?'],
+      ['Puzzle', 'If there is a puzzle, give two ways to solve it and a way forward on failure.'],
+      ['Session Log', 'Record the choices that mattered, the spoils and how the adventure ended.'],
+    ]),
+  },
+];
+
+export const BUILTIN_TEMPLATES: Template[] = [
+  ...cardTemplates,
+  {
+    id: 'flora', name: 'Flora', typeId: 'ecology', subtype: 'Flora', icon: 'leaf',
     description: 'A field guide to a plant or fungus, from first sight to harvest.',
-    fields: [links('habitat', 'Found in', 'location'), text('season', 'In season'), rarity, links('fauna', 'Wildlife', 'creature'), links('uses', 'Used in', 'item')],
+    fields: [links('habitat', 'Found in', 'location'), text('season', 'In season'), rarity, links('fauna', 'Wildlife'), links('uses', 'Used in', 'item')],
     body: g([
       ['Identification', 'What catches the eye from the trail? What gives away a lookalike?'],
-      ['Habitat & season', 'Where does it thrive? What changes when it flowers or fruits?'],
+      ['Habitat', 'Where does it thrive? What changes when it flowers or fruits?'],
       ['Gathering', 'What can be taken safely? Describe the method, check, yield and cost of a mistake.'],
       ['Uses', 'Which part is valuable? Who buys it and how do they prepare it?'],
       ['Ecology', 'What pollinates, eats or shelters in it? What disappears if it is overharvested?'],
     ]),
   },
   {
-    id: 'fauna', name: 'Fauna', typeId: 'creature', subtype: 'Fauna', icon: 'paw-print',
+    id: 'fauna', name: 'Fauna', typeId: 'ecology', subtype: 'Fauna', icon: 'paw-print',
     description: 'Run a wildlife encounter from tracks, habits and reactions.',
-    fields: [text('size', 'Size'), text('active', 'Active hours'), text('diet', 'Diet'), links('range', 'Other habitats', 'location'), links('food', 'Food sources'), links('predators', 'Predators', 'creature')],
+    fields: [links('habitat','Habitat','location'),text('size', 'Size'), text('active', 'Active hours'), text('diet', 'Diet'), links('range', 'Other habitats', 'location'), links('food', 'Food sources'), links('predators', 'Predators', 'creature')],
     body: g([
-      ['Signs & tracks', 'What can the party hear, smell or find before they see the animal?'],
+      ['Tracks', 'What can the party hear, smell or find before they see the animal?'],
       ['First contact', 'What is it doing? How close can someone get before it reacts?'],
       ['Behaviour', 'What calms it, provokes it or makes it flee? How does it protect its young?'],
-      ['Range & diet', 'How does its movement follow food and seasons?'],
+      ['Range', 'How does its movement follow food and seasons?'],
       ['Local knowledge', 'What do guides know about it? Who wants it protected or driven away?'],
     ]),
   },
   {
-    id: 'region', name: 'Region & biome', typeId: 'location', subtype: 'Region', icon: 'map',
+    id: 'region', name: 'Region', typeId: 'location', subtype: 'Region', icon: 'map',
     description: 'Plan travel, landmarks and the local food web.',
-    fields: [text('climate', 'Climate'), risk, links('flora', 'Flora', 'lore'), links('fauna', 'Fauna', 'creature'), links('routes', 'Routes', 'location')],
+    fields: [text('climate', 'Climate'), risk, links('flora', 'Flora'), links('fauna', 'Fauna'), links('routes', 'Routes', 'location')],
     body: g([
       ['Crossing the border', 'What changes underfoot, overhead and in the distance?'],
-      ['Routes & shelters', 'What is the fastest crossing? Where can the party rest safely?'],
+      ['Travel', 'What is the fastest crossing? Where can the party rest safely?'],
       ['Field notes', 'Which seasonal signs point to water, food or danger?'],
       ['Pressure points', 'Who competes for which resource? Where might travellers get involved?'],
     ]),
@@ -101,14 +287,14 @@ export const BUILTIN_TEMPLATES: Template[] = [
     description: 'Names, speech patterns and phrases you can use in dialogue.',
     fields: [text('script', 'Script'), links('known_by', 'Speakers'), links('origin', 'Origin'), links('texts', 'Written works')],
     body: g([
-      ['Sound & rhythm', 'Which sounds and stresses make it recognisable?'],
+      ['Pronunciation', 'Which sounds and stresses make it recognisable?'],
       ['Names', 'How are names formed? What does a title or suffix tell a listener?'],
       ['At the table', 'Give a greeting, a warning and a farewell with translations.'],
       ['Writing', 'Where might the party encounter a sample and who can translate it?'],
     ]),
   },
   {
-    id: 'festival', name: 'Festival', typeId: 'event', subtype: 'Festival', icon: 'calendar-days',
+    id: 'festival', name: 'Festival', typeId: 'event', subtype: 'Festival', icon: 'star',
     description: 'A calendar event with customs, a schedule and ways to join in.',
     fields: [links('hosts', 'Hosts'), links('honours', 'In honour of'), text('recurrence', 'Recurs')],
     body: g([
@@ -119,7 +305,7 @@ export const BUILTIN_TEMPLATES: Template[] = [
     ]),
   },
   {
-    id: 'recipe', name: 'Recipe & brewing', typeId: 'item', subtype: 'Consumable', icon: 'sparkles',
+    id: 'recipe', name: 'Recipe', typeId: 'item', subtype: 'Consumable', icon: 'sparkles',
     description: 'Connect harvests to ingredients, crafting and effects.',
     fields: [links('ingredients', 'Ingredients'), text('tools', 'Tools'), text('time', 'Preparation time'), text('yield', 'Yield'), links('teachers', 'Taught by', 'character')],
     body: g([
@@ -136,7 +322,7 @@ export const BUILTIN_TEMPLATES: Template[] = [
     body: g([
       ['Crossing over', 'What opens the way? What tells travellers they have arrived?'],
       ['Laws of the realm', 'What behaves differently here? How can players discover each rule safely?'],
-      ['Powers & territory', 'Who can offer shelter or passage? What do they ask in return?'],
+      ['Powers', 'Who can offer shelter or passage? What do they ask in return?'],
       ['Getting home', 'What is needed to leave? What follows travellers back?'],
     ]),
   },
@@ -151,13 +337,14 @@ export const BUILTIN_TEMPLATES: Template[] = [
       ['Resolution', 'What choices open up when the party understands the situation?'],
     ]) + '> [!secret]- What really happened\n> ',
   },
+  ...sessionLayouts,
   {
     id: 'scene', name: 'Playable scene', typeId: 'session', subtype: 'Scene', icon: 'swords',
     description: 'Keep the opening, cast and possible exits beside your session notes.',
     fields: [links('locations', 'Locations', 'location'), links('cast', 'Cast', 'character'), links('creatures', 'Creatures', 'creature'), links('next', 'Possible exits')],
     body: '> [!read-aloud] Opening\n> \n\n' + g([
       ['At stake', 'What is changing right now? What happens if nobody intervenes?'],
-      ['Cast & motives', 'What does each participant want in this moment?'],
+      ['Cast', 'What does each participant want in this moment?'],
       ['Ways through', 'What can be negotiated, discovered, bypassed or fought?'],
       ['Exits', 'Which choice points to which person, place or scene?'],
     ]) + '> [!secret]- Behind the screen\n> ',
@@ -179,7 +366,7 @@ export const BUILTIN_TEMPLATES: Template[] = [
     ]),
   },
   {
-    id: 'villain', name: 'Villain', typeId: 'character', subtype: 'Villain',
+    id: 'villain', name: 'Villain', icon:'skull', typeId: 'character', subtype: 'Villain',
     description: 'A threat with a plan that moves without the party.',
     body: g([
       ['Goal', 'What do they want, and why do they think they deserve it?'],
@@ -190,7 +377,7 @@ export const BUILTIN_TEMPLATES: Template[] = [
     ]),
   },
   {
-    id: 'settlement', name: 'Settlement', typeId: 'location', subtype: 'Settlement',
+    id: 'settlement', name: 'Settlement', icon:'house', fields:[text('population','Population'),text('trade','Trade'),links('leaders','Leaders','character')], typeId: 'location', subtype: 'Settlement',
     description: 'A town or city the party can walk around in.',
     body: g([
       ['At a Glance', 'What do travellers see, hear and smell as they arrive?'],
@@ -200,7 +387,7 @@ export const BUILTIN_TEMPLATES: Template[] = [
     ]),
   },
   {
-    id: 'shop', name: 'Shop or tavern', typeId: 'location', subtype: 'Shop',
+    id: 'shop', name: 'Shop', icon:'store', typeId: 'location', subtype: 'Shop',
     description: 'A place to buy, sell, eat and hear rumours.',
     body: g([
       ['First Impression', 'What does it look and smell like inside? Who greets the party?'],
@@ -209,7 +396,7 @@ export const BUILTIN_TEMPLATES: Template[] = [
     ]),
   },
   {
-    id: 'dungeon', name: 'Dungeon', typeId: 'location', subtype: 'Dungeon',
+    id: 'dungeon', name: 'Dungeon', icon:'castle', typeId: 'location', subtype: 'Dungeon',
     description: 'A place to explore with dangers and rewards.',
     body: g([
       ['History', 'Who built it, and what happened to them?'],
@@ -229,7 +416,7 @@ export const BUILTIN_TEMPLATES: Template[] = [
     ]),
   },
   {
-    id: 'quest', name: 'Quest', typeId: 'quest',
+    id: 'quest', name: 'Quest log', typeId: 'quest',
     description: 'A job, mystery or goal for the party.',
     body: g([
       ['Hook', 'How does the party hear about it, and why should they care?'],
@@ -239,18 +426,9 @@ export const BUILTIN_TEMPLATES: Template[] = [
     ]),
   },
   {
-    id: 'session', name: 'Session prep', typeId: 'session',
-    description: 'Lazy DM style prep with a strong start and secrets.',
-    body: g([
-      ['Party Review', 'Who is coming? What did they do last time, and what do they want?'],
-      ['Strong Start', 'What happens in the first five minutes to get things moving?'],
-      ['Scenes', 'Which scenes might happen? Keep them short, they are options not a script.'],
-      ['Secrets and Clues', 'Ten short secrets the party could discover, in any order.'],
-      ['Locations', 'Which places might come up? Link them.'],
-      ['NPCs', 'Who might they meet? Link them.'],
-      ['Monsters', 'What could they fight?'],
-      ['Rewards', 'What treasure or boons could they earn?'],
-    ]),
+    id: 'session', name: 'Session log', typeId: 'session',
+    description: 'Record what happened, discoveries, rewards and where to begin next time.',
+    body: SESSION_BODY,
   },
   {
     id: 'item', name: 'Magic item', typeId: 'item',
@@ -296,6 +474,12 @@ export function templatesFor(typeId: string | null, custom: Template[]): Templat
   return typeId ? all.filter((t) => t.typeId === typeId) : all;
 }
 
+export function sessionDefaults(template: Template,day:string,now=new Date()){
+  if(template.custom||!sessionLayouts.some(t=>t.id===template.id))return {};
+  const date=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');
+  return {status:'Planned',date,'fc-date':day};
+}
+
 export function templateProps(template: Template) {
   const fields = (template.fields ?? []).map((f) => ({ ...f, ...(f.options ? { options: [...f.options] } : {}) }));
   return fields.length ? { _fields: fields } : {};
@@ -314,7 +498,7 @@ export function customiseTemplate(t: Template, sections: number[], keys: string[
 export function matchesTemplate(t: Template, query: string) {
   const terms = [t.name, t.description, t.subtype, t.typeId, ...(t.fields ?? []).map((f) => f.label),
     ...splitSections(t.body).map((s) => s.heading)].join(' ').toLowerCase();
-  return query.trim().toLowerCase().split(/\s+/).every((word) => terms.includes(word));
+  return query.trim().toLowerCase().split(/\s+/).every(word => terms.includes(word) || (t.id==='one-shot' && word==='oneshot'));
 }
 
 // ----- sections, for the guided editor -----

@@ -19,6 +19,23 @@ export const PARTY_FIELDS: PageType['fields'] = ([
 
 const t = (p: Omit<PageType, 'id' | 'sort'> & { id: string }, sort: number): PageType => ({ ...p, sort });
 
+const atlasExpansion=['World','Empire','Duchy','Continent','Province','Tower','Academy','Swamp','Desert','Lake','Sea','Pass','Portal','Crypt','Lair','Shrine','Demiplane'];
+export const ATLAS_KINDS=['Settlement','Village','Port','Outpost','District','Shop','Tavern','Temple','Fortress','Ruins','Cave','Forest','Mountain','Island','River','Road','Plane',...atlasExpansion];
+
+export function missingAtlasKinds(existing:string[],alreadyExpanded:boolean){
+  const known=new Set(existing.map(k=>k.trim().toLowerCase()));
+  return (alreadyExpanded?atlasExpansion:ATLAS_KINDS).filter(k=>!known.has(k.toLowerCase()));
+}
+
+export const SESSION_BODY = '## Log\n%%? What happened at the table? %%\n\n## Learned\n%%? Which clues changed the party’s plans? %%\n\n## Gained\n%%? What did the party gain or lose? %%\n\n## Next Time\n%%? Where will the next session begin? %%\n\n';
+const previousSessionBody = '## Party Review\n\n- \n\n## Strong Start\n\n\n\n## Scenes\n\n### Major Scenes\n\n#### \n\n### Minor Scenes\n\n#### \n\n## Secrets and Clues\n\n- [ ] \n';
+
+// Leave existing notes and custom templates untouched.
+export function starterBody(type:PageType|undefined,session:boolean){
+  const body=type?.body_template??'';
+  return session && body.replaceAll('\r\n','\n').trimEnd()===previousSessionBody.trimEnd()?SESSION_BODY:body;
+}
+
 export const STARTER_TYPES: PageType[] = [
   t(
     {
@@ -27,7 +44,7 @@ export const STARTER_TYPES: PageType[] = [
       plural: 'Characters',
       icon: 'user-round',
       color: '#c9a36b',
-      subtypes: ['NPC', 'Villain', 'Party member', 'Merchant', 'Patron'],
+      subtypes: ['NPC', 'Merchant', 'Patron', 'Party member'],
       fields: [
         { key: 'status', label: 'Status', kind: 'select', options: ['Alive', 'Dead', 'Missing', 'Unknown'] },
         { key: 'attitude', label: 'Attitude', kind: 'select', options: ['Friendly', 'Neutral', 'Hostile'] },
@@ -53,7 +70,7 @@ export const STARTER_TYPES: PageType[] = [
       plural: 'Locations',
       icon: 'map-pin',
       color: '#7fae8a',
-      subtypes: ['Region', 'Settlement', 'District', 'Landmark', 'Dungeon', 'Shop'],
+      subtypes: ['Kingdom', 'City', 'Hamlet', 'Dungeon', 'Landmark', 'Region', 'Town', ...ATLAS_KINDS],
       fields: [
         { key: 'region', label: 'Region', kind: 'link', ref: 'location' },
         { key: 'faction', label: 'Controlled by', kind: 'link', ref: 'faction' },
@@ -70,7 +87,7 @@ export const STARTER_TYPES: PageType[] = [
       plural: 'Factions',
       icon: 'shield',
       color: '#b77b6d',
-      subtypes: ['Guild', 'Order', 'Cult', 'Crew', 'Government', 'Family'],
+      subtypes: ['Guild', 'Order', 'Cult', 'Noble House', 'Tribe', 'Crew', 'Government', 'Family'],
       fields: [
         { key: 'leader', label: 'Leader', kind: 'link', ref: 'character' },
         { key: 'base', label: 'Base', kind: 'link', ref: 'location' },
@@ -111,8 +128,7 @@ export const STARTER_TYPES: PageType[] = [
         { key: 'status', label: 'Status', kind: 'select', options: ['Planned', 'Played'] },
         { key: 'quests', label: 'Quests', kind: 'links', ref: 'quest' },
       ],
-      body_template:
-        '## Party Review\n\n- \n\n## Strong Start\n\n\n\n## Scenes\n\n### Major Scenes\n\n#### \n\n### Minor Scenes\n\n#### \n\n## Secrets and Clues\n\n- [ ] \n',
+      body_template: SESSION_BODY,
     },
     4,
   ),
@@ -123,7 +139,7 @@ export const STARTER_TYPES: PageType[] = [
       plural: 'Items',
       icon: 'gem',
       color: '#a68fc9',
-      subtypes: ['Weapon', 'Armor', 'Wondrous', 'Consumable', 'Mundane'],
+      subtypes: ['Weapon', 'Armor', 'Artifact', 'Potion', 'Spell', 'Wondrous', 'Consumable', 'Mundane'],
       fields: [
         { key: 'rarity', label: 'Rarity', kind: 'select', options: ['Common', 'Uncommon', 'Rare', 'Very rare', 'Legendary', 'Artifact'] },
         { key: 'attunement', label: 'Attunement', kind: 'select', options: ['No', 'Yes'] },
@@ -156,7 +172,7 @@ export const STARTER_TYPES: PageType[] = [
       plural: 'Events',
       icon: 'hourglass',
       color: '#c97f9a',
-      subtypes: ['Battle', 'Festival', 'Disaster', 'Discovery', 'Era', 'Reign', 'War'],
+      subtypes: ['Quest', 'Battle', 'Festival', 'Prophecy', 'Coronation', 'Disaster', 'Discovery', 'Era', 'Reign', 'War'],
       fields: [
         { key: 'fc-date', label: 'In-world date', kind: 'gamedate' },
         { key: 'fc-end', label: 'Ends (for periods)', kind: 'gamedate' },
@@ -179,7 +195,67 @@ export const STARTER_TYPES: PageType[] = [
     },
     8,
   ),
+  t({
+    id: 'ecology', name: 'Ecology', plural: 'Ecology', icon: 'leaf', color: '#7fae8a',
+    subtypes: ['Flora','Fauna'],
+    fields: [
+      { key:'biome', label:'Environment', kind:'text' },
+      { key:'species', label:'Species', kind:'link', ref:'species' },
+    ],
+    body_template: '## Identification\n\n## Habitat\n\n## Interactions\n\n',
+  },9),
+  t({
+    id: 'species', name: 'Species', plural: 'Species', icon: 'dna', color: '#a68fc9',
+    subtypes: [],
+    fields: [
+      { key:'homeland', label:'Homelands', kind:'links', ref:'location' },
+      { key:'lifespan', label:'Lifespan', kind:'text' },
+      { key:'languages', label:'Languages', kind:'list' },
+      { key:'members', label:'Known members', kind:'links', ref:'character' },
+    ],
+    body_template: '## Traits\n\n## Communities\n\n## Origins\n\n',
+  },10),
 ];
+
+// The first set of choices in each Create group is also the set offered to older campaigns.
+export const QUICK_TYPES:Record<string,string[]>={
+  character:['NPC','Merchant','Patron'], ecology:['Flora','Fauna'],
+  event:['Quest','Battle','Festival','Prophecy','Coronation'],
+  faction:['Guild','Order','Cult','Noble House','Tribe'],
+  item:['Weapon','Armor','Artifact','Potion','Spell'],
+  location:['Kingdom','City','Hamlet','Dungeon','Landmark','Region','Town'],
+  lore:[],species:[],
+};
+
+export function cardTypeIds(types:PageType[]){
+  const ids=new Map<string,string>();
+  for(const base of STARTER_TYPES){
+    const saved=types.find(t=>t.id===base.id)??types.find(t=>t.name.trim().toLowerCase()===base.name.toLowerCase());
+    if(saved)ids.set(base.id,saved.id);
+  }
+  return ids;
+}
+
+// Only run on first opening an older campaign. Preserve custom names, ordering,
+// field definitions and original page IDs. Never re-add a later user deletion.
+export function cardTypeAdditions(types:PageType[]):PageType[] {
+  const updates:PageType[]=[];
+  const ids=cardTypeIds(types);
+  let last=Math.max(-1,...types.map(t=>t.sort));
+  const key=(v:string)=>v.trim().toLowerCase();
+  for(const base of STARTER_TYPES){
+    if(!QUICK_TYPES[base.id])continue;
+    const saved=types.find(t=>t.id===ids.get(base.id));
+    if(!saved){
+      updates.push({...base,sort:++last,fields:base.fields.map(f=>f.ref?{...f,ref:ids.get(f.ref)??f.ref}:f)});
+      continue;
+    }
+    const existing=new Set(saved.subtypes.map(key));
+    const add=QUICK_TYPES[base.id].filter(s=>!existing.has(key(s)));
+    if(add.length)updates.push({...saved,subtypes:[...saved.subtypes,...add]});
+  }
+  return updates;
+}
 
 export const GENRES = [
   'Fantasy', 'Sci-Fi', 'Modern', 'Horror', 'Historical', 'Grimdark', 'Dark Fantasy', 'Mythology',

@@ -6,17 +6,17 @@
 
   let error = $state('');
 
-  async function choose() {
-    const folder = await api.pickFolder('Choose or create a world folder');
-    if (folder) await open(folder);
+  async function choose(create: boolean) {
+    const folder = await api.pickFolder(create ? 'Choose an empty folder for your campaign' : 'Choose a folder containing world.lair');
+    if (folder) await open(folder, create);
   }
 
-  async function open(folder: string) {
+  async function open(folder: string, create = false) {
     error = '';
     try {
-      await app.openWorld(folder);
+      await app.openWorld(folder, create);
     } catch (e) {
-      error = `Couldn't open ${folder}. Is the drive plugged in? (${e})`;
+      error = `Couldn't open ${folder}. Check that the folder is available. (${e})`;
     }
   }
 
@@ -24,18 +24,21 @@
 </script>
 
 <div class="picker fade-in">
-  <div class="brand display">Lair</div>
-  <h1>Open your world</h1>
-  <p class="muted">A world is a folder. Keep it on your USB and open the same folder on any computer.</p>
+  <div class="brand display"><img src="/wayfarer-logo.png" alt="" width="36" height="36" /> Gamemaster</div>
+  <h1>Open a campaign</h1>
+  <p class="muted">Choose a campaign folder to get started.</p>
 
-  <button class="btn primary big" onclick={choose}><Icon name="folder" size={16} /> Choose a world folder</button>
-  <p class="hint muted">Pick an empty folder to start a new world.</p>
+  <div class="actions">
+    <button class="btn primary big" onclick={() => choose(false)}><Icon name="folder" size={16} /> Open folder</button>
+    <button class="btn big" onclick={() => choose(true)}><Icon name="plus" size={16} /> New campaign</button>
+  </div>
+  <p class="hint muted">Pick an empty folder to start, or a folder containing world.lair to continue.</p>
 
   {#if error}<p class="error">{error}</p>{/if}
 
   {#if app.device.recent.length}
     <div class="recent glass">
-      <div class="label">Recent on this computer</div>
+      <div class="label">Recent campaigns</div>
       {#each app.device.recent as r}
         <button class="row" onclick={() => open(r)}>
           <span class="display nm">{name(r)}</span>
@@ -64,7 +67,10 @@
     top: 22px;
     left: 26px;
     font-size: 22px;
-    letter-spacing: 0.06em;
+    display:flex;
+    gap:9px;
+    align-items:center;
+    font-weight:600;
     color: var(--ink-2);
   }
   h1 {
@@ -75,6 +81,8 @@
   p {
     margin: 0 0 12px;
   }
+  .actions { display:flex; gap:12px; }
+  .recent { max-height:46vh; overflow:auto; }
   .big {
     height: 40px;
     padding: 0 20px;

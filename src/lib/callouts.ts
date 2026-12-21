@@ -11,8 +11,37 @@ const definitions = [
   ['harvest', 'Harvest', 'Yield and gathering method', '❧'],
   ['treasure', 'Treasure', 'Rewards and ownership', '✧'],
   ['rumour', 'Rumour', 'What people say', '❝'],
+  ['quest','Quest','Goal, stakes and deadline','⚑'],
+  ['npc','NPC','Voice, manner and motive','♟'],
+  ['combat','Combat','Tactics and reinforcements','⚔'],
+  ['loot','Loot','Coins, gear and rewards','✧'],
+  ['handout','Handout','Material to share at the table','✉'],
+  ['spell','Spell','Casting details and effects','✦'],
+  ['lore','Lore','History or legend','❖'],
+  ['rules','Rules','Rulings and quick references','§'],
+  ['todo','To do','Things to follow up','☐'],
+  ['tip','Tip','A helpful suggestion','✧'],
+  ['warning','Warning','Something to watch for','⚠'],
+  ['danger','Danger','Immediate threat','☠'],
+  ['success','Success','What happens on a success','✓'],
+  ['failure','Failure','Cost or consequence','×'],
+  ['quote','Quote','Dialogue to deliver','❝'],
+  ['question','Question','An open question','?'],
+  ['info','Info','Background context','ⓘ'],
+  ['abstract','Summary','The essentials','≡'],
+  ['example','Example','A worked example','◇'],
+  ['aside','Aside','A brief digression','†'],
   ['note', 'Note', 'A reference or reminder', '✎'],
 ] as const;
+
+const aliases=new Map(Object.entries({
+  dm:'secret',gm:'secret',hidden:'secret',boxed:'read-aloud',read:'read-aloud',narrate:'read-aloud',
+  hook:'quest',objective:'quest',character:'npc',person:'npc',battle:'combat',fight:'combat',
+  reward:'loot',item:'loot',place:'location',area:'location',room:'location',rumor:'rumour',
+  summary:'abstract',tldr:'abstract',caution:'warning',attention:'warning',important:'tip',hint:'tip',
+  fail:'failure',missing:'failure',error:'danger',cite:'quote',faq:'question',help:'question'
+}));
+export function calloutKind(id:string){const key=id.toLowerCase();return aliases.get(key)??key}
 
 export const calloutIcons: Record<string, string> = Object.fromEntries(definitions.map(([id, , , icon]) => [id, icon]));
 export const calloutBlocks = definitions.map(([id, label, detail]) => ({
@@ -20,22 +49,35 @@ export const calloutBlocks = definitions.map(([id, label, detail]) => ({
 }));
 
 // GM reference only. Player view always uses the full Markdown renderer with secrets off.
-export function cues(markdown: string): string[] {
-  const out: string[] = [];
-  const lines = markdown.replace(/%%[\s\S]*?%%/g, '').split(/\r?\n/);
-  let fence = '';
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
-    if (fence) {
-      if (line.trim().startsWith(fence) && !line.replaceAll(fence[0], '').trim()) fence = '';
+export interface NoteCallout { kind:string; label:string; body:string; start:number }
+
+export function noteCallouts(markdown:string):NoteCallout[] {
+  if (!markdown.includes('[!')) return [];
+  // Keep offsets aligned with CodeMirror even across multiline GM comments.
+  const lines=markdown.replaceAll('\r\n','\n').replace(/%%[\s\S]*?%%/g,comment=>comment.replace(/[^\n]/g,' ')).split('\n');
+  const out:NoteCallout[]=[];
+  let fence='',offset=0;
+  for(let i=0;i<lines.length;i++){
+    const line=lines[i],start=offset;
+    offset+=line.length+1;
+    if(fence){
+      if(line.trim().startsWith(fence)&&!line.replaceAll(fence[0],'').trim())fence='';
       continue;
     }
-    const block = /^\s*(\x60{3,}|~{3,})/.exec(line);
-    if (block) { fence = block[1]; continue; }
-    if (!/^> ?\[![\w-]+\]/.test(line)) continue;
-    const first = i;
-    while (lines[i + 1]?.startsWith('>') && !/^> ?\[!/.test(lines[i + 1])) i++;
-    if (lines.slice(first + 1, i + 1).some((s) => s.slice(1).trim())) out.push(lines.slice(first, i + 1).join('\n'));
+    const block=/^\s*(\x60{3,}|~{3,})/.exec(line);
+    if(block){fence=block[1];continue}
+    const marker=/^> ?\[!([\w-]+)\]/.exec(line);
+    if(!marker)continue;
+    const first=i;
+    while(lines[i+1]?.startsWith('>')&&!/^> ?\[!/.test(lines[i+1]))offset+=lines[++i].length+1;
+    if(!lines.slice(first+1,i+1).some(s=>s.slice(1).trim()))continue;
+    const kind=calloutKind(marker[1]);
+    const label=definitions.find(([key])=>key===kind)?.[1]??kind;
+    out.push({start,kind,label,body:lines.slice(first,i+1).join('\n')});
   }
   return out;
+}
+
+export function cues(markdown:string){
+  return noteCallouts(markdown).map(c=>c.body);
 }

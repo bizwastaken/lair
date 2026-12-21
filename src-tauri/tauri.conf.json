@@ -1,6 +1,6 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
-  "productName": "Lair",
+  "productName": "Gamemaster",
   "version": "0.2.0",
   "identifier": "world.lair.app",
   "build": {
@@ -12,7 +12,8 @@
   "app": {
     "windows": [
       {
-        "title": "Lair",
+        "title": "Gamemaster",
+        "dragDropEnabled": false,
         "width": 1440,
         "height": 900,
         "minWidth": 1000,

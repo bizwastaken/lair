@@ -1,0 +1,210 @@
+<script lang="ts">
+  import {app} from '../store.svelte';
+  import {toolkit,showTool} from '../toolkit.svelte';
+  import {showMenu} from '../contextmenu.svelte';
+  import {api} from '../api';
+  import {compendium,crOf,xpOf,vitals,type Entry} from './compendium.svelte';
+  import {initiative} from './initiative.svelte';
+  import {drawer} from './reference.svelte';
+  import {budget,type Encounter} from './tableMath';
+  import Budget from './Budget.svelte';
+  import Icon from '../components/Icon.svelte';
+  initiative.sync();
+  compendium.load();
+  let id=$state(''),name=$state(''),q=$state(''),levels=$state(''),foes=$state<Encounter['foes']>([]);
+  let details=$state(false);
+  const saved=$derived((app.settings.encountersV1 as Encounter[]|undefined)??[]);
+  const party=$derived(levels.split(/[, ]+/).map(Number).filter(n=>Number.isInteger(n)&&n>=1&&n<=20));
+  const invalid=$derived(levels.trim()!==''&&levels.trim().split(/[, ]+/).length!==party.length);
+  const roster=$derived(foes.map(f=>({...f,entry:compendium.bySlug(f.slug)})));
+  const xp=$derived(roster.reduce((sum,r)=>sum+(r.entry?xpOf(r.entry)*r.count:0),0));
+  const ready=$derived(!!foes.length&&!roster.some(r=>!r.entry));
+  const members=$derived(app.pages.filter(p=>p.subtype==='Party member'));
+  const limits=$derived(budget(party,xp));
+  const all=$derived(compendium.entries.filter(e=>e.kind==='monster'));
+  const typeOf=(e:Entry)=>String(e.data.type?.type??e.data.type??'');
+  const sizes:Record<string,string>={T:'Tiny',S:'Small',M:'Medium',L:'Large',H:'Huge',G:'Gargantuan'};
+  const sizeOf=(e:Entry)=>[e.data.size??[]].flat().map(k=>sizes[k]??String(k));
+  const ratings=['0','1/8','1/4','1/2',...Array.from({length:30},(_,i)=>String(i+1))];
+  let type=$state(''),source=$state(''),size=$state(''),low=$state(''),high=$state(''),page=$state(0);
+  const matches=$derived.by(()=>{
+    const query=q.trim().toLowerCase();
+    return all.filter(e=>{
+      const rank=ratings.indexOf(crOf(e));
+      return (!source||e.source===source)&&(!type||typeOf(e)===type)&&(!size||sizeOf(e).includes(size))
+        &&(!low||rank>=ratings.indexOf(low))&&(!high||rank>=0&&rank<=ratings.indexOf(high))
+        &&(!query||e.name.toLowerCase().includes(query));
+    }).sort((a,b)=>Number(b.name.toLowerCase()===query)-Number(a.name.toLowerCase()===query)||a.name.localeCompare(b.name));
+  });
+  const start=$derived(Math.min(page,Math.max(0,Math.ceil(matches.length/40)-1))*40);
+  async function fromParty(){
+    const pages=await Promise.all(members.map(p=>api.getPage(p.id)));
+    if(!id&&!levels)levels=pages.map(p=>Number(p?.props.level)||1).join(', ');
+  }
+  const initial=()=>saved.find(e=>e.id===toolkit.encounter);
+  load(initial());
+  toolkit.encounter=undefined;
+  $effect(()=>{if(toolkit.encounter){load(initial());toolkit.encounter=undefined}});
+  function load(e?:Encounter){
+    id=e?.id??'';name=e?.name??'';foes=e?.foes.map(f=>({...f}))??[];levels=e?.levels.join(', ')??'';q='';page=0;
+    if(!e)fromParty();
+  }
+  function add(e:Entry){
+    const row=foes.find(f=>f.slug===e.slug);
+    if(row)row.count=Math.min(20,row.count+1);
+    else foes.push({slug:e.slug,count:1});
+  }
+  async function save(){
+    id||=crypto.randomUUID();
+    const enc={name:name.trim(),id,foes:$state.snapshot(foes),levels:party};
+    await app.setSetting('encountersV1',[enc,...saved.filter(s=>s.id!==id)]);
+    app.notify('Encounter updated');
+  }
+  async function deploy(start=false){
+    if(!ready)return;
+    await initiative.addEncounter(roster.map(r=>({entry:r.entry!,count:r.count})),start);
+    drawer.close();showTool('Initiative');
+  }
+</script>
+<div class="builder">
+  <article>
+  <div class="line">
+    <select class="input" aria-label="Saved encounters" value={id} onchange={e=>load(saved.find(s=>s.id===e.currentTarget.value))}>
+      <option value="">New encounter</option>
+      {#each saved as s}<option value={s.id}>{s.name}</option>{/each}
+    </select>
+    {#if id}<button class="btn small" onclick={e=>showMenu(e,[{label:'Delete encounter',danger:true,confirm:true,run:async()=>{await app.setSetting('encountersV1',saved.filter(s=>s.id!==id));load()}}])}>Delete</button>{/if}
+  </div>
+  <label>Encounter name<input class="input" placeholder="Ambush on the road" bind:value={name}/></label>
+  <h3>Opponents</h3>
+  {#each roster as r,i (r.slug)}
+    <div class="line foe">
+      <input type="number" aria-label={'Count of '+r.entry?.name} class="input" min="1" max="20" value={r.count} onchange={e=>{foes[i].count=Math.min(20,Math.max(1,Math.trunc(+e.currentTarget.value)));e.currentTarget.value=String(foes[i].count)}}/>
+      {#if r.entry}
+        {@const v=vitals(r.entry)}
+        <button class="name" onclick={()=>drawer.showEntry(r.entry!)}>{r.entry.name}<small>AC {v.ac} · HP {v.hp} · CR {v.cr}</small></button>
+        <small>{(xpOf(r.entry)*r.count).toLocaleString()} XP</small>
+      {:else}<span>Unavailable · {r.slug}</span>{/if}
+      <button class="btn icon ghost" aria-label="Remove creature" onclick={()=>foes.splice(i,1)}><Icon name="x" size={15}/></button>
+    </div>
+  {:else}<small>Choose creatures below to build your encounter.</small>{/each}
+  <div class="line">
+    <button class="btn small" disabled={!name.trim()||invalid||!ready} onclick={save}>Save encounter</button>
+    <button class="btn small" disabled={!ready} onclick={()=>deploy()}>Add to combat</button>
+    {#if !initiative.combat.started}<button class="btn primary small" disabled={!ready} onclick={()=>deploy(true)}>Start Combat</button>{/if}
+  </div>
+  <small>{initiative.combat.started?'Adds reinforcements to the current round.':'Start Combat includes your party and anyone already in initiative.'}</small>
+  <h3>Find creatures</h3>
+  <div class="filters" oninput={()=>page=0}>
+    <input class="input" type="search" placeholder="Find a creature" bind:value={q}/>
+    <select class="input" aria-label="Source" bind:value={source}>
+      <option value="">All sources</option>
+      {#each [...new Set(all.map(e=>e.source).filter(Boolean))].sort() as key}<option>{key}</option>{/each}
+    </select>
+    <select class="input" aria-label="Creature type" bind:value={type}>
+      <option value="">All types</option>
+      {#each [...new Set(all.map(typeOf).filter(Boolean))].sort() as key}<option>{key}</option>{/each}
+    </select>
+    <select class="input" aria-label="Size" bind:value={size}>
+      <option value="">All sizes</option>
+      {#each [...new Set(all.flatMap(sizeOf))] as key}<option>{key}</option>{/each}
+    </select>
+    <select class="input" aria-label="Minimum CR" bind:value={low}>
+      <option value="">Min CR</option>
+      {#each ratings as key}<option>{key}</option>{/each}
+    </select>
+    <select class="input" aria-label="Maximum CR" bind:value={high}>
+      <option value="">Max CR</option>
+      {#each ratings as key}<option>{key}</option>{/each}
+    </select>
+  </div>
+  <div class="line pager">
+    <small>{matches.length?start+1:0}–{Math.min(start+40,matches.length)} of {matches.length.toLocaleString()}</small>
+    <button class="btn small" disabled={!start} onclick={()=>page=start/40-1}>Previous</button>
+    <button class="btn small" disabled={start+40>=matches.length} onclick={()=>page=start/40+1}>Next</button>
+  </div>
+  <div class="options">
+    {#each matches.slice(start,start+40) as e (e.slug)}
+      <div>
+        <button class="pick" onclick={()=>add(e)} aria-label={'Add '+e.name}>
+          <Icon name="plus" size={14}/><b>{e.name}<small>{e.source}</small></b>
+          <span>CR {crOf(e)||'—'}</span><span class="kind">{typeOf(e)}</span><span class="kind">{sizeOf(e).join(' or ')}</span>
+          <span>{xpOf(e).toLocaleString()} XP</span>
+        </button>
+        <button class="btn icon ghost" aria-label={'View '+e.name} title="View statblock" onclick={()=>drawer.showEntry(e)}><Icon name="book-open" size={14}/></button>
+      </div>
+    {:else}<small>{compendium.status==='missing'?'Choose a shared compendium in Settings.':'No matching creatures.'}</small>{/each}
+  </div>
+  </article>
+  <aside>
+    <Budget levels={party} {xp}/>
+    <button class="btn small reveal" aria-expanded={details||invalid} disabled={invalid} onclick={()=>details=!details}>{details?'Hide details':'Party and thresholds'}</button>
+    <div class="breakdown" class:details={details||invalid}>
+    {#if party.length&&!invalid}
+      <dl>
+        <dt>Total XP</dt><dd>{xp.toLocaleString()}</dd>
+        <dt>XP per player</dt><dd>{Math.floor(xp/party.length).toLocaleString()}</dd>
+      </dl>
+      <h3>Thresholds</h3>
+      <dl>
+        <dt>Low</dt><dd>{limits.low.toLocaleString()} XP</dd>
+        <dt>Moderate</dt><dd>{limits.moderate.toLocaleString()} XP</dd>
+        <dt>High</dt><dd>{limits.high.toLocaleString()} XP</dd>
+      </dl>
+    {/if}
+    <h3>Party</h3>
+    <label>Levels · one per character<input class="input" placeholder="3, 3, 3, 3" bind:value={levels}/></label>
+    {#if invalid}<small>Enter character levels from 1 to 20.</small>
+    {:else}
+      {#each party as level,i}
+        {@const who=members.length===party.length?members[i].title:'Character '+(i+1)}
+        <label class="member">{who}<input type="number" class="input" min="1" max="20" value={level} onchange={e=>{
+          const next=party.slice();
+          next[i]=Math.min(20,Math.max(1,Math.trunc(+e.currentTarget.value)));
+          e.currentTarget.value=String(next[i]);levels=next.join(', ');
+        }}/></label>
+      {/each}
+    {/if}
+    </div>
+  </aside>
+</div>
+<style>
+  .breakdown{display:grid;gap:11px;min-width:0}
+  .reveal{display:none}
+  .builder{display:grid;grid-template-columns:minmax(0,1fr) 288px;gap:24px;align-items:start;font-size:13px}
+  article,aside{display:grid;gap:11px;min-width:0}
+  aside{background:var(--bg-raised);padding:17px;border:1px solid var(--line);border-top:3px solid var(--accent);position:sticky;top:0;max-height:calc(100dvh - 155px);overflow:auto}
+  dl{display:grid;grid-template-columns:1fr auto;gap:8px;margin:3px 0;font-variant-numeric:tabular-nums}
+  dd{margin:0;text-align:right;font-weight:600}
+  h3{font:600 20px var(--font-display);color:var(--h1);margin:7px 0 0;border-bottom:1px solid var(--line);padding-bottom:5px}
+  .member{display:flex;align-items:center;justify-content:space-between}
+  .filters{display:flex;gap:7px;flex-wrap:wrap}
+  .filters input{flex-basis:100%}
+  .filters select{flex:1;min-width:95px}
+  .pager small{margin-right:auto}
+  .options>div{display:flex;align-items:center;border-bottom:1px solid var(--line)}
+  .pick{display:grid;grid-template-columns:15px 2fr .65fr 1fr 1fr .8fr;gap:7px;text-align:left;align-items:center;padding:9px 4px;flex:1;color:var(--ink)}
+  .pick small{display:block;font-size:11px;font-weight:400}
+  .pick b{color:var(--accent)}
+  .pick span:last-child{text-align:right}
+  .kind{text-transform:capitalize}
+  @container(max-width:1000px){.kind{display:none}.pick{grid-template-columns:15px 2fr .65fr 1fr}}
+  @container(max-width:740px){
+    .builder{grid-template-columns:1fr;gap:14px}
+    aside{position:static;grid-row:1;max-height:none;grid-template-columns:1fr auto;align-items:center;padding:10px}
+    .reveal{display:flex}
+    .breakdown{grid-column:1/-1}
+    .breakdown:not(.details){display:none}
+  }
+  @container(max-width:480px){aside{grid-template-columns:1fr}}
+
+  .line{display:flex;flex-wrap:wrap;gap:7px;align-items:center}
+  .line select,.name{flex:1;min-width:0}
+  .name{text-align:left;color:var(--accent);font-weight:600}
+  .name small{display:block;margin-top:3px;font-weight:400}
+  label{display:grid;gap:5px}
+  input[type=number]{width:62px}
+  small{color:var(--ink-2);font-size:12px}
+  .foe{padding-bottom:9px;border-bottom:1px solid var(--line)}
+  .options button:hover{background:var(--accent-soft)}
+</style>

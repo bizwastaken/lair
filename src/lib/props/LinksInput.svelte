@@ -43,6 +43,8 @@
     flex-wrap: wrap;
     gap: 4px;
     margin-bottom: 5px;
+    max-height: 160px;
+    overflow: auto;
   }
   .lchip {
     display: inline-flex;

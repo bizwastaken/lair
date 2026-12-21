@@ -2,6 +2,7 @@
   import { menu, closeMenu, type MenuItem } from '../contextmenu.svelte';
   import Icon from './Icon.svelte';
 
+  let {pane}:{pane?:string}=$props();
   let el = $state<HTMLDivElement>();
   let asking = $state<MenuItem | null>(null);
   let pos = $state({ x: 0, y: 0 });
@@ -10,10 +11,11 @@
   $effect(() => {
     const m = menu.open;
     asking = null;
-    if (!m) return;
+    if (!m||m.pane!==pane) return;
     pos = { x: m.x, y: m.y };
     queueMicrotask(() => {
       if (!el) return;
+      const {innerWidth,innerHeight}=el.ownerDocument.defaultView!;
       const r = el.getBoundingClientRect();
       pos = { x: Math.min(m.x, innerWidth - r.width - 8), y: Math.min(m.y, innerHeight - r.height - 8) };
     });
@@ -33,7 +35,7 @@
   onresize={closeMenu}
 />
 
-{#if menu.open}
+{#if menu.open && menu.open.pane===pane}
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div class="scrim" onpointerdown={closeMenu} oncontextmenu={(e) => (e.preventDefault(), closeMenu())}></div>
   <div class="ctx" role="menu" bind:this={el} style:left={`${pos.x}px`} style:top={`${pos.y}px`}>
@@ -61,7 +63,10 @@
     position: fixed;
     z-index: 901;
     min-width: 200px;
-    max-width: 320px;
+    max-width: min(320px,calc(100vw - 16px));
+    max-height: calc(100vh - 16px);
+    overflow-y:auto;
+    overflow-wrap:anywhere;
     padding: 4px;
     background: var(--bg-raised);
     border: 1px solid var(--line-strong);

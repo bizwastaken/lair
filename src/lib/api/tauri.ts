@@ -19,8 +19,10 @@ const blankPage = {
 
 export const tauriApi: LairApi = {
   backend: 'sqlite',
+  githubReleases: () => invoke('github_releases'),
+  openReleases: () => invoke('open_releases'),
   deviceConfig: () => invoke('device_config'),
-  openWorld: (folder) => invoke('open_world', { folder }),
+  openWorld: (folder, create = false) => invoke('open_world', { folder, create }),
   closeWorld: () => invoke('close_world'),
   pickFolder: async (title) => {
     const r = await open({ directory: true, multiple: false, title });
@@ -28,6 +30,8 @@ export const tauriApi: LairApi = {
   },
   setLibrary: (path) => invoke('set_library', { path }),
   importObsidian: (vault) => invoke('import_obsidian', { vault }),
+  wayfarer: (action, params = {}) => invoke('wayfarer', { action, params }),
+  exportMarkdown: (name, text) => invoke('export_markdown', { name, text }),
   assetUrl: (worldPath, rel) => {
     const sep = worldPath.includes('\\') ? '\\' : '/';
     return convertFileSrc(worldPath.replace(/[\\/]+$/, '') + sep + rel.replace(/\//g, sep));
@@ -42,6 +46,9 @@ export const tauriApi: LairApi = {
   saveType: (t: PageType) => invoke('save_type', { t }),
   deleteType: (id) => invoke('delete_type', { id }),
   listPages: () => invoke('list_pages'),
+  threadSources: () => invoke('thread_sources'),
+  noteVersions: () => invoke('note_versions'),
+  noteVersion: (seq) => invoke('note_version',{seq}),
   getPage: (id) => invoke('get_page', { id }),
   savePage: (p) => invoke('save_page', { page: { ...blankPage, ...p } as Page }),
   deletePage: (id) => invoke('delete_page', { id }),
@@ -55,6 +62,10 @@ export const tauriApi: LairApi = {
   getBoard: (id) => invoke('get_board', { id }),
   saveBoard: (b) => invoke('save_board', { board: { id: '', data: { nodes: [], edges: [] }, updated: 0, ...b } as Board }),
   deleteBoard: (id) => invoke('delete_board', { id }),
+  mapPins: () => invoke('map_pins'),
+  listBattlemaps: () => invoke('list_battlemaps'),
+  saveBattlemap: (map) => invoke('save_battlemap',{map}),
+  deleteBattlemap: (id) => invoke('delete_battlemap',{id}),
   listMaps: () => invoke('list_maps'),
   getMap: (id) => invoke('get_map', { id }),
   saveMap: (m) => invoke('save_map', { map: { id: '', image: '', data: { pins: [] }, updated: 0, ...m } as WorldMap }),

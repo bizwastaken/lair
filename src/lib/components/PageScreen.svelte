@@ -1,47 +1,139 @@
 <script lang="ts">
-  // A page: write straight onto it. Title, summary and body are always editable;
-  // properties sit as tags under the title; connections live in their own tab.
-  import { untrack } from 'svelte';
+  import {showTool,toolkit} from '../toolkit.svelte';
+  import type {Purse} from '../tools/currency';
+  import NoteReference from '../tools/NoteReference.svelte';
+  import ShopReference from '../tools/ShopReference.svelte';
+  import SessionEncounters from '../tools/SessionEncounters.svelte';
+  import { tick, untrack } from 'svelte';
   import { fmtLong, parseDate } from '../calendar';
   import { app } from '../store.svelte';
   import { api } from '../api';
   import { embedTitles, render } from '../markdown';
-  import { linkTitle } from '../links';
-  import { pickImage } from '../image';
+  import { asLink, extractLinks, linkTitle } from '../links';
+  import {cardTypeIds} from '../seed';
+  import {templateProps} from '../templates';
+  import {collectLinks} from '../connections';
+  import ConnectedNotes from './ConnectedNotes.svelte';
+  import { fileToDataUrl, pickImage } from '../image';
   import { linkMenu, pageMenu, showMenu } from '../contextmenu.svelte';
   import type { Page, PageSummary, Relation } from '../types';
+  import FactHeading from './FactHeading.svelte';
   import Icon from './Icon.svelte';
+  import Painting, { galleries } from './Painting.svelte';
   import LinkInput from './LinkInput.svelte';
+  import {noteCallouts} from '../callouts';
   import PlayReference from './PlayReference.svelte';
   import Relations from './Relations.svelte';
   import UnlinkedMentions from './UnlinkedMentions.svelte';
+  import {headings} from '../editor/sections';
   import LiveEditor from '../editor/LiveEditor.svelte';
   import PropInput from '../props/PropInput.svelte';
   import AddProperty from '../props/AddProperty.svelte';
   import { allFields, hasValue, pageFields } from '../props/fields';
+  import { noteKinds, isPartyMember, sessionCategory } from '../noteFolders';
+  import { isWorldFact,referenceRows } from '../props/reference';
   import type { Field } from '../types';
 
   let { id, secondary = false }: { id: string; edit?: boolean; secondary?: boolean } = $props();
 
   let page = $state<Page | null>(null);
+  let findingPins=$state(true);
+  let atlas=$state<{id:string;name:string;pin:string}[]>([]);
+  let revision=0;
   let backlinks = $state<PageSummary[]>([]);
   let relations = $state<Relation[]>([]);
   let saveTimer: ReturnType<typeof setTimeout> | undefined;
   let saved = $state(true);
   let confirmDelete = $state(false);
-  let tab = $state<'page' | 'links' | 'play'>('page');
+  let tab = $state<'page' | 'links' | 'callouts'>('page');
+  const callouts=$derived(noteCallouts(page?.body??''));
+  async function jumpToCallout(start:number){
+    tab='page';
+    await tick();
+    editor?.jump(start);
+  }
   let showProps = $state(false);
+  let referenceOpen=$state(false);
+  let overImage=$state(false);
   let menu = $state(false);
 
   const type = $derived(page ? app.typeById.get(page.type_id) : undefined);
 
   async function load(pid: string) {
-    const p = await api.getPage(pid);
+    const p = await app.readNote(pid);
+    if(pid!==id)return;
     page = p;
+    saved=!app.hasDraft(pid);revision++;
+    atlas=[];findingPins=true;
+    if(p)api.mapPins().then(maps=>{
+      if(pid!==id)return;
+      atlas=maps.flatMap(m=>m.pins.filter(pin=>pin.pageId?pin.pageId===pid:
+        !!pin.title&&linkTitle(pin.title).toLowerCase()===p.title.toLowerCase()).map(pin=>({id:m.id,name:m.name,pin:pin.id})));
+    }).catch(()=>app.notify('Could not find this note on the atlas.','error')).finally(()=>{if(pid===id)findingPins=false});
     confirmDelete = false;
     tab = 'page';
-    showProps = false;
-    if (p) [backlinks, relations] = await Promise.all([api.backlinks(pid), api.listRelations(pid)]);
+    showProps = false;editingFact='';
+  }
+
+  $effect(()=>{
+    void app.pages;
+    void app.relationVersion;
+    let current=true;
+    const pid=id;
+    Promise.all([api.backlinks(pid),api.listRelations(pid)]).then(([sources,edges])=>{
+      if(current){backlinks=sources;relations=edges}
+    }).catch(()=>{if(current)app.notify('Could not refresh connections.','error')});
+    return ()=>{current=false};
+  });
+
+  const ids=$derived(cardTypeIds(app.types));
+  const kinds=$derived(new Map([...ids].map(([key,v])=>[v,key])));
+  const kind=$derived(kinds.get(page?.type_id??'')??page?.type_id??'');
+  const currencies=$derived(kind==='location'?(app.settings.purseV1 as Purse|undefined)?.currencies?.filter(c=>c.nations.includes(id))??[]:[]);
+  const stock=$derived((app.settings.shopsV1 as {id:string;page?:string}[]|undefined)?.find(s=>s.page===page?.id));
+  const visibleSubtype=$derived(kind==='session' && sessionCategory(page?.subtype??'') ? '' : page?.subtype);
+  const partyNote=$derived(kind==='character' && isPartyMember(page?.subtype??''));
+  const connected=$derived.by(()=>{
+    if(!page)return [];
+    const outgoing=new Map<string,string[]>();
+    function record(title:string,key?:string){
+      const ref=app.pageByTitle.get(title);
+      if(!ref)return;
+      const keys=outgoing.get(ref.id)??[];
+      if(key)keys.push(key);
+      outgoing.set(ref.id,keys);
+    }
+    for(const [key,value] of Object.entries(page.props)){
+      if(!key.startsWith('_'))for(const title of extractLinks('',value))record(title,key);
+    }
+    for(const title of extractLinks(page.body,{}))record(title);
+    return collectLinks(page,app.pageById,kinds,backlinks,relations,outgoing);
+  });
+  let creating=false;
+  async function addLinked(key:string,subtype:string,field:string){
+    if(!page||creating)return;
+    const typeId=ids.get(key)??key;
+    const target=app.typeById.get(typeId);
+    if(!target)return app.notify('This note type is unavailable in this campaign.','error');
+    if(!page.title.trim()||app.pages.some(p=>p.id!==id&&p.title.toLowerCase()===page!.title.trim().toLowerCase())){
+      return app.notify('Give this page a unique title first.','error');
+    }
+    creating=true;
+    try{
+      await flush();
+      if(!saved)return;
+      const template=subtype?app.templatesFor(typeId).find(t=>t.subtype===subtype&&!t.custom):undefined;
+      const props:Record<string,unknown>=template?templateProps(template):{};
+      if(field!=='inside')props[field]=asLink(page.title.trim());
+      const base='New '+(subtype||target.name);
+      let title=base;
+      for(let i=2;app.pageByTitle.has(title.toLowerCase());i++)title=base+' '+i;
+      const next=await app.savePage({type_id:typeId,title,subtype,props,
+        parent_id:field==='inside'?id:null,body:template?.body??target.body_template});
+      if(secondary)app.openPage(next.id);
+      else app.openSplit(next.id);
+    }catch{app.notify('Could not create the linked note.','error')}
+    finally{creating=false}
   }
 
   $effect(() => {
@@ -49,25 +141,90 @@
     return () => flush();
   });
 
+  // Append from the Idea pad through the open editor so pending edits survive.
+  $effect(() => {
+    if (!secondary || page?.type_id !== 'notepad') return;
+    const pad = page;
+    app.splitPad = {
+      id: pad.id,
+      async append(text) {
+        const snapshot = $state.snapshot(pad) as Page;
+        snapshot.body += (snapshot.body ? '\n\n' : '') + text;
+        clearTimeout(saveTimer);
+        let result: Page;
+        try { result = await app.savePage(snapshot); }
+        catch (error) { if (!saved) touch(); throw error; }
+        pad.body += (pad.body ? '\n\n' : '') + text;
+        if (!saved) touch();
+        return result;
+      }
+    };
+    return () => { app.splitPad = null; };
+  });
+
   function touch() {
-    saved = false;
+    revision++;saved = false;
     clearTimeout(saveTimer);
     saveTimer = setTimeout(flush, 600);
   }
 
   async function flush() {
     clearTimeout(saveTimer);
-    if (!page || saved) return;
+    if (!page || saved || !app.pageById.has(id) || app.deleting.has(id)) return;
     const snapshot = $state.snapshot(page) as Page;
     if (!snapshot.title.trim()) snapshot.title = 'Untitled';
-    await app.savePage(snapshot);
-    saved = true;
+    const version=revision;
+    try{
+      await app.savePage(snapshot);
+      if(version===revision)saved=true;
+    }catch{app.notify('Could not save the note. Press Ctrl + S to retry.','error')}
+  }
+
+  async function dropImage(e: DragEvent) {
+    const file = e.dataTransfer?.files[0];
+    if (!file || !page) return;
+    e.preventDefault();
+    if (!file.type.startsWith('image/')) return;
+    const target = page;
+    try {
+      const url = await fileToDataUrl(file);
+      if (target !== page) return;
+      page.banner = url;
+      touch();
+    } catch { app.notify('Could not read that image.', 'error'); }
+  }
+
+  async function exportPage() {
+    menu = false;
+    if (!page) return;
+    const name = page.title.replace(/[\\/:*?"<>|]/g, '_') || 'Page';
+    const { _gmBanner, ...properties } = page.props;
+    const meta = JSON.stringify({ ...properties, title:page.title, type:type?.name, subtype:page.subtype }, null, 2);
+    try {
+      if (await api.exportMarkdown(name + '.md', '---\n' + meta + '\n---\n\n# ' + page.title + '\n\n' + page.body + '\n')) app.notify('Markdown exported.');
+    } catch { app.notify('Could not export this page.', 'error'); }
+  }
+
+  function setCover(value: string | null) {
+    if (!page) return;
+    menu = false;
+    if (value === null) delete page.props._gmBanner;
+    else page.props._gmBanner = value;
+    touch();
+  }
+
+  async function chooseCover() {
+    menu = false;
+    const target = page;
+    const url = await pickImage(2400);
+    if (url && page === target) setCover(url);
   }
 
   async function setBanner() {
     menu = false;
+    const target = page;
     const url = await pickImage();
-    if (url && page) {
+    if (url && page && page === target) {
       page.banner = url;
       touch();
     }
@@ -107,7 +264,12 @@
 
   function openTitle(title: string, e: MouseEvent) {
     const target = app.pageByTitle.get(title.toLowerCase());
-    if (target && (e.ctrlKey || e.metaKey || e.shiftKey)) app.openSplit(target.id);
+    if(locked&&!target)return app.notify('This note has not been created yet.');
+    if (target && secondary) {
+      if(e.ctrlKey||e.metaKey||e.shiftKey)app.openPage(target.id);
+      else app.openSplit(target.id);
+    }
+    else if (target && (e.ctrlKey || e.metaKey || e.shiftKey)) app.openSplit(target.id);
     else app.openTitle(title);
   }
 
@@ -117,22 +279,17 @@
     return v == null ? '' : linkTitle(String(v));
   }
 
-  const fields = $derived(page ? allFields(page, type) : []);
+  const rawFields=$derived(page?allFields(page,type):[]);
+  const fields=$derived(rawFields.filter(f=>isWorldFact(f.key,page?.type_id)));
   const filled = $derived(page ? fields.filter((f) => hasValue(page!.props[f.key])) : []);
 
-  // Headings for the outline on the right.
-  const outline = $derived(
-    (page?.body ?? '')
-      .split('\n')
-      .map((l) => /^(#{1,3})\s+(.+)$/.exec(l))
-      .filter((m): m is RegExpExecArray => !!m)
-      .map((m) => ({ level: m[1].length, text: m[2].replace(/[*_`[\]]/g, '') })),
-  );
-  function jump(text: string) {
-    const el = [...document.querySelectorAll('.live .cm-h')].find((h) => h.textContent?.replace(/^#+\s*/, '').trim() === text.trim());
-    el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }
-
+  const template=$derived(page&&app.templatesFor(page.type_id).find(t=>t.subtype===page?.subtype&&!t.custom));
+  const quick=$derived(referenceRows(fields.filter(f=>f.origin!=='extra'),page?.type_id??'',template?.fields));
+  const sessionFact=(f:Field)=>kind==='session' && (f.key==='date'||(f.key==='quests'&&page?.subtype!=='One-shot'));
+  const other=$derived(fields.filter(f=>!quick.includes(f)&&(filled.includes(f)||f.key===editingFact||sessionFact(f))));
+  let editingFact=$state('');
+  let editor=$state<LiveEditor>();
+  const outline=$derived(headings(page?.body??''));
   let tplName = $state<string | null>(null);
   let tplKeep = $state(false);
   async function saveAsTemplate() {
@@ -179,23 +336,61 @@
   const parent = $derived(page?.parent_id ? app.pageById.get(page.parent_id) : undefined);
 
   function openBeside() {
-    if (app.split) return void (app.split = null);
+    if (app.split) return app.joinPanes();
     const prev = [...app.history].reverse().find((v) => v.name === 'page' && v.id !== id);
     const other = prev && prev.name === 'page' ? prev.id : app.recent.find((p) => p.id !== id)?.id;
     if (other) app.openSplit(other);
     else app.notify('Ctrl click a page in the sidebar to open it beside this one.');
   }
 
+  let locked=$state(untrack(()=>app.lockedTabs.has(id)));
+  let root=$state<HTMLDivElement>();
+  const shortcut=navigator.platform.includes('Mac')?'⌘ + E':'Ctrl + E';
+
+  function toggleLock(){
+    locked=!locked;
+    if(locked){
+      app.lockedTabs.add(id);
+      menu=false;
+      showProps=false;
+      editingFact='';
+      void flush();
+    }else app.lockedTabs.delete(id);
+  }
+
+  function follow(e:MouseEvent){
+    const link=(e.target as Element).closest<HTMLAnchorElement>('a.wikilink');
+    if(!link?.dataset.title)return;
+    e.preventDefault();
+    if(tab==='callouts'&&!app.pageByTitle.has(link.dataset.title.toLowerCase()))return app.notify('This note has not been created yet.');
+    openTitle(link.dataset.title,e);
+  }
+
   function onKey(e: KeyboardEvent) {
-    if (secondary) return;
+    if(root?.closest('[hidden]'))return;
+    if ((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='e'&&!e.shiftKey&&!e.altKey
+      &&!e.defaultPrevented&&!e.isComposing&&!app.playerView&&!app.paletteOpen&&!app.noteHistory&&!app.gallery
+      &&(root?.contains(e.target as Node)||(!secondary && e.target===document.body))){
+      e.preventDefault();
+      if(!e.repeat)toggleLock();
+      return;
+    }
+    if (!!(e.target as Element)?.closest?.('.split-pane')!==secondary) return;
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
       e.preventDefault();
       flush();
     }
   }
-  const connections = $derived(relations.length + backlinks.length);
+  const connections = $derived(connected.length);
+  let directorySection=$state('');
+  function browse(section=''){
+    directorySection=section;
+    tab='links';
+  }
 
-  // Characters keep their art as a portrait beside the text (like an Obsidian infobox), not a wide banner.
+  // The original picture belongs to the infobox. A banner is optional and independent.
+  const cover = $derived(typeof page?.props._gmBanner === 'string' ? page.props._gmBanner : undefined);
+  const showCover = $derived(cover === undefined ? app.parchment : !!cover);
   const image = $derived(page?.banner ? app.asset(page.banner) : '');
 
   function grow(el: HTMLTextAreaElement) {
@@ -225,28 +420,37 @@
 <svelte:window onkeydown={onKey} />
 
 {#if page}
-  <div class="pg">
+  <div class="pg" bind:this={root} class:paired={secondary||!!app.split&&app.view.name==='page'&&app.view.id!==app.split} role="region" aria-label="Page" ondragover={(e) => { if (e.dataTransfer?.types.includes('Files')) e.preventDefault(); }} ondrop={e=>locked?e.preventDefault():dropImage(e)}>
     <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <header class="crumbs" oncontextmenu={(e) => showMenu(e, pageMenu(page!.id))}>
-      <button class="crumb" onclick={() => app.go({ name: 'type', id: page!.type_id })}>
-        <span style:color={type?.color}><Icon name={type?.icon ?? 'file-text'} size={13} /></span>{type?.plural ?? 'Pages'}
+    <header class="crumbs" oncontextmenu={(e) => {if(!locked)showMenu(e, pageMenu(page!.id))}}>
+      <button class="crumb" onclick={() => app.go({ name: 'type', id: page!.type_id, subtype: partyNote ? 'Party member' : undefined })}>
+        <span style:color="var(--accent)"><Icon name={partyNote ? 'users' : type?.icon ?? 'file-text'} size={13} /></span>{partyNote ? 'Party' : type?.plural ?? 'Pages'}
       </button>
-      {#if parent}<span class="sep">/</span><button class="crumb" onclick={() => app.go({ name: 'page', id: parent.id })}>{parent.title}</button>{/if}
+      {#if parent}<span class="sep">/</span><button class="crumb" onclick={()=>{
+        app.go({name:'page',id:parent.id});
+      }}>{parent.title}</button>{/if}
       <span class="sep">/</span><span class="here">{page.title || 'Untitled'}</span>
       <span class="grow"></span>
-      <span class="saved">{saved ? 'Saved' : 'Saving…'}</span>
+      <button class="switch-view" class:on={locked} aria-pressed={locked} aria-keyshortcuts="Control+E Meta+E" title={(locked?'Unlock note':'Lock note')+' ('+shortcut+')'} onclick={toggleLock}>
+        <Icon name={locked?'lock':'lock-open'} size={15}/>{locked?'Unlock':'Lock'}
+      </button>
       {#if secondary}
-        <button class="ib" title="Open here in the main view" onclick={() => (app.go({ name: 'page', id: page!.id }), (app.split = null))}><Icon name="arrow-left" size={15} /></button>
-        <button class="ib" title="Close split view" onclick={() => (app.split = null)}><Icon name="x" size={15} /></button>
+        <button class="ib" title="Open here in the main view" onclick={() => app.moveTab(page!.id,'main')}><Icon name="arrow-left" size={15} /></button>
+        <button class="ib" title="Close split view" onclick={() => app.joinPanes()}><Icon name="x" size={15} /></button>
       {:else}
         <button class="ib" title="Open another page beside this one" onclick={openBeside}><Icon name="columns-2" size={15} /></button>
       {/if}
       <button class="ib" title="Show players: full screen, secrets hidden" onclick={() => (app.playerView = page!.id)}><Icon name="eye" size={15} /></button>
-      <button class="ib" class:on={page.pinned} title={page.pinned ? 'Unpin' : 'Pin to sidebar'} onclick={togglePin}><Icon name="pin" size={15} /></button>
-      <div class="more">
+      <button class="ib" disabled={locked} class:on={page.pinned} title={page.pinned ? 'Unpin' : 'Pin to sidebar'} onclick={togglePin}><Icon name="pin" size={15} /></button>
+      {#if !locked}<div class="more">
         <button class="ib" title="More" onclick={() => (menu = !menu)}><Icon name="ellipsis" size={15} /></button>
         {#if menu}
           <div class="menu">
+            <button onclick={async()=>{menu=false;await flush();if(saved)app.noteHistory={page:id}}}><Icon name="history" size={14}/>Version history</button>
+            <button onclick={exportPage}><Icon name="file-text" size={14} />Export Markdown</button>
+            <button onclick={chooseCover}><Icon name="image" size={14} />{showCover ? "Change banner" : "Add banner"}</button>
+            {#if showCover}<button onclick={() => setCover("")}><Icon name="x" size={14} />Hide banner</button>{/if}
+            {#if cover !== undefined && app.parchment}<button onclick={() => setCover(null)}><Icon name="image" size={14} />Restore painting</button>{/if}
             <button onclick={setBanner}><Icon name="image" size={14} />{page.banner ? 'Change picture' : 'Add picture'}</button>
             {#if page.banner}<button onclick={() => ((page!.banner = ''), touch(), (menu = false))}><Icon name="x" size={14} />Remove picture</button>{/if}
             {#if tplName === null}
@@ -259,43 +463,59 @@
               </div>
             {/if}
             {#if confirmDelete}
-              <button class="danger" onclick={() => app.deletePage(page!.id)}><Icon name="trash-2" size={14} />Delete "{page.title}" for good</button>
+              <button class="danger" onclick={async()=>{await flush();if(saved&&page?.id===id)await app.deletePage(id)}}><Icon name="trash-2" size={14} />Confirm deletion of "{page.title}"</button>
             {:else}
               <button class="danger" onclick={() => (confirmDelete = true)}><Icon name="trash-2" size={14} />Delete page</button>
             {/if}
           </div>
         {/if}
       </div>
+      {/if}
     </header>
 
     <div class="wiki">
       <header class="art-head">
-        <input class="title" bind:value={page.title} oninput={touch} placeholder="Untitled" aria-label="Title" />
+        <div class:illustrated={showCover}>
+        {#if showCover}<Painting painting={galleries[page.type_id] || "empire-arcadia"} custom={cover || ""} />{/if}
+        <div class="chapter"><Icon name={type?.icon ?? 'file-text'} size={14}/>{type?.name ?? 'Page'}{#if visibleSubtype}<span>◇</span>{visibleSubtype}{/if}</div>
+        <input class="title" readonly={locked} bind:value={page.title} oninput={touch} placeholder="Untitled" aria-label="Title" />
+        </div>
         <div class="tabs" role="tablist" aria-label="Page sections">
           <button role="tab" aria-selected={tab === 'page'} class:on={tab === 'page'} onclick={() => (tab = 'page')}>Page</button>
-          <button role="tab" aria-selected={tab === 'play'} class:on={tab === 'play'} onclick={() => (tab = 'play')}>At the table</button>
-          <button role="tab" aria-selected={tab === 'links'} class:on={tab === 'links'} onclick={() => (tab = 'links')}>Connections{#if connections}<span class="n">{connections}</span>{/if}</button>
+          <button role="tab" aria-selected={tab === 'links'} class:on={tab === 'links'} onclick={() => browse()}>Connections{#if connections}<span class="n">{connections}</span>{/if}</button>
+          {#if callouts.length}
+            <button role="tab" aria-selected={tab==='callouts'} class:on={tab==='callouts'} onclick={()=>tab='callouts'}>Callouts<span class="n">{callouts.length}</span></button>
+          {/if}
           <span class="grow"></span>
-          <span class="from">{type?.name ?? 'Page'}{page.subtype ? `, ${page.subtype}` : ''}{parent ? ` in ${parent.title}` : ''}</span>
+          {#if parent}<span class="from">In {parent.title}</span>{/if}
         </div>
-        <textarea class="summary" rows="1" use:grow bind:value={page.summary} oninput={touch} placeholder="Add a one-line summary" aria-label="Summary"></textarea>
+        <textarea class="summary" readonly={locked} rows="1" use:grow bind:value={page.summary} oninput={touch} placeholder="Add a one-line summary" aria-label="Summary"></textarea>
       </header>
 
       <div class="art-body">
         <article class="doc">
-          {#if showProps}
+          {#if ['creature','item'].includes(kind)&&!app.playerView&&tab==='page'}
+            {#key page.id}<NoteReference id={page.id} title={page.title} {kind} choose={!locked}/>{/key}
+          {/if}
+          {#if stock&&!app.playerView&&tab==='page'}
+            <ShopReference id={stock.id}/>
+          {/if}
+          {#if kind==='session'&&!app.playerView&&tab==='page'}
+            <SessionEncounters pageId={page.id} reading={locked}/>
+          {/if}
+          {#if showProps && !locked}
             <section class="props">
               <div class="props-head">
                 <span>Properties</span>
                 <button class="btn small" onclick={() => (showProps = false)}><Icon name="check" size={13} /> Done</button>
               </div>
-              {#if type && (type.subtypes.length || page.subtype)}
+              {#if type && (noteKinds(type,kind).length || visibleSubtype)}
                 <label class="prow">
                   <span class="plabel">Kind</span>
                   <select class="input" bind:value={page.subtype} onchange={touch} aria-label="Subtype">
                     <option value="">{type.name}</option>
-                    {#if page.subtype && !type.subtypes.includes(page.subtype)}<option value={page.subtype}>{page.subtype}</option>{/if}
-                    {#each type.subtypes as s}<option value={s}>{s}</option>{/each}
+                    {#if page.subtype && !noteKinds(type,kind).includes(page.subtype)}<option value={page.subtype}>{page.subtype}</option>{/if}
+                    {#each noteKinds(type,kind) as s}<option value={s}>{s}</option>{/each}
                   </select>
                 </label>
               {/if}
@@ -312,30 +532,24 @@
                   <PropInput field={f} bind:value={page.props[f.key]} onchange={touch} />
                 </div>
               {/each}
-              <AddProperty {type} taken={new Set(fields.map((f) => f.key))} onadd={addProperty} />
+              <AddProperty {type} taken={new Set(rawFields.map((f) => f.key))} onadd={addProperty} />
             </section>
           {/if}
 
-          {#if tab === 'page'}
+          <div hidden={tab!=='page'}>
+            {#if tab==='page'}<ConnectedNotes {locked} compact {browse} {kind} pageId={page.id} {relations} links={connected} create={addLinked} {secondary}/>{/if}
             {#key page.id}
-              <LiveEditor bind:value={page.body} oninput={touch} {renderBlock} onopen={openTitle} />
+              <LiveEditor {locked} bind:this={editor} bind:value={page.body} oninput={touch} {renderBlock} onopen={openTitle} />
             {/key}
-          {:else if tab === 'play'}
-            <PlayReference {page} {backlinks} {relations} {renderBlock} />
-          {:else}
+          </div>
+          {#if tab==='callouts'}
+            <PlayReference blocks={callouts} {outline} {follow} {renderBlock} jump={jumpToCallout}/>
+          {:else if tab==='links'}
             <div class="links">
+              <ConnectedNotes {locked} initial={directorySection} {kind} pageId={page.id} {relations} links={connected} create={addLinked} {secondary}/>
+              {#if !locked}
               <Relations pageId={page.id} bind:relations />
               <UnlinkedMentions {page} onchange={(b) => ((page!.body = b), (saved = false), flush())} />
-              {#if backlinks.length}
-                <section class="panel">
-                  <div class="label">Mentioned in</div>
-                  {#each backlinks as b (b.id)}
-                    {@const bt = app.typeById.get(b.type_id)}
-                    <button class="back" onclick={(e) => app.openPage(b.id, e)} oncontextmenu={(e) => showMenu(e, pageMenu(b.id))}>
-                      <span style:color={bt?.color}><Icon name={bt?.icon ?? 'file-text'} size={13} /></span>{b.title}
-                    </button>
-                  {/each}
-                </section>
               {/if}
             </div>
           {/if}
@@ -343,56 +557,126 @@
 
         <aside class="side">
           <!-- The infobox: picture and facts at a glance, like a wiki article. -->
-          <section class="infobox" aria-label="Infobox">
-            <div class="ib-title">{page.title || 'Untitled'}</div>
-            {#if image}
-              <button class="ib-img" class:tall={page.type_id === 'character'} title="Change picture" onclick={setBanner} oncontextmenu={(e) => showMenu(e, [{ label: 'Change picture', icon: 'image', run: setBanner }, { label: 'Remove picture', icon: 'x', danger: true, run: () => ((page!.banner = ''), touch()) }])}><img src={image} alt={page.title} /></button>
+          <button class="reveal" aria-expanded={referenceOpen} onclick={()=>referenceOpen=!referenceOpen}><Icon name={type?.icon??'book-open'} size={15}/>{visibleSubtype||type?.name} · {referenceOpen?'Hide':'Show'} infobox<Icon name={referenceOpen?'chevron-down':'chevron-right'} size={15}/></button>
+          <section class="infobox" class:referenceOpen aria-label="Infobox">
+            <FactHeading icon={template?.icon||type?.icon||'book-open'} kind={visibleSubtype||type?.name||'Note'}
+              title={page.title||'Untitled'}/>
+            {#if locked}
+              {#if image}<div class="ib-img"><img src={image} alt={page.title} style:object-position={kind==='character'?'50% 25%':'center'} /></div>{:else}<div class="ib-img"><span class="drop"><Icon name="image" size={26}/>No picture</span></div>{/if}
             {:else}
-              <button class="ib-noimg" onclick={setBanner}><Icon name="image" size={14} /> Add a picture</button>
+            <button class="ib-img" class:overImage title={image?'Change picture':'Add a picture'} onclick={setBanner}
+              ondragover={e=>{if(e.dataTransfer?.types.includes('Files')){e.preventDefault();overImage=true}}}
+              ondragleave={()=>overImage=false} ondrop={e=>{overImage=false;e.stopPropagation();void dropImage(e)}}
+              oncontextmenu={(e) => showMenu(e, [{ label: 'Change picture', icon: 'image', run: setBanner }, ...(image?[{ label: 'Remove picture', icon: 'x', danger: true, run: () => ((page!.banner = ''), touch()) }]:[])])}>
+              {#if image}<img src={image} alt={page.title} draggable="false" style:object-position={page.type_id==='character'?'50% 25%':'center'}/>
+              {:else}
+                <span class="drop"><Icon name="image-plus" size={26}/>Drop an image<small>or click to choose</small></span>
+              {/if}
+            </button>
+            {/if}
+            <div class="facts">
+              {#each currencies as c}
+                <button class="on-map" title="Open currency converter" onclick={()=>{toolkit.currencyTarget=c.id;showTool('Currency')}}><Icon name="coins" size={15}/><span>{c.name}</span><Icon name="chevron-right" size={14}/></button>
+              {/each}
+            {#each atlas as m,i}
+              <button class="on-map" onclick={()=>app.go({name:'map',id:m.id,pin:m.pin})}><Icon name="map-pin" size={15}/><span>{m.name}{#if atlas.some((v,j)=>j!==i&&v.id===m.id)} · {atlas.slice(0,i+1).filter(v=>v.id===m.id).length}{/if}</span><Icon name="chevron-right" size={14}/></button>
+            {/each}
+            {#if !locked&&!findingPins&&(page.type_id==='location'||type?.name.toLowerCase()==='location')}
+              <button class="on-map" onclick={async()=>{const place=page!.id;await flush();if(saved)app.go({name:'maps',place})}}>
+                <Icon name="map" size={15}/><span>{atlas.length?'Pin on another map':'Place on map'}</span><Icon name="plus" size={14}/>
+              </button>
             {/if}
             <table>
               <tbody>
-                {#if page.subtype}
-                  <tr>
-                    <th>Kind</th>
-                    <td>{page.subtype}</td>
+                {#snippet editFact(f:Field)}
+                  <tr class="editing"><td colspan="2">
+                    <div><strong>{f.label}</strong>
+                      <button onclick={()=>editingFact=''}><Icon name="check" size={13}/>Done</button>
+                    </div>
+                    <PropInput field={f} bind:value={page!.props[f.key]} onchange={touch}/>
+                  </td></tr>
+                {/snippet}
+                {#snippet labelFor(f:Field)}
+                  <button class="fact-edit" title={'Edit '+f.label} aria-label={'Edit '+f.label} onclick={()=>editingFact=f.key}>{f.label}<Icon name="pencil" size={11}/></button>
+                {/snippet}
+                {#each locked?[]:quick as f (f.key)}
+                  {#if editingFact===f.key}{@render editFact(f)}{:else}
+                  <tr class="fast">
+                    <th>{#if f.kind==='link'&&page.props[f.key]}{@render labelFor(f)}{:else}{f.label}{/if}</th>
+                    <td>
+                      {#if f.kind==='link'}
+                        {@const label=propText(page.props[f.key])}
+                        {#if label}
+                          <button class="plink" onclick={e=>openTitle(label,e)}>{label}</button>
+                        {:else}
+                          <LinkInput bind:value={page.props[f.key] as string} typeId={f.ref} placeholder="Link {f.label.toLowerCase()}" onchange={touch}/>
+                        {/if}
+                      {:else if f.kind==='select'}
+                        <select aria-label={f.label} value={page.props[f.key]??''} onchange={e=>{page!.props[f.key]=e.currentTarget.value;touch()}}>
+                          <option value="">Choose…</option>
+                          {#each f.options??[] as v}<option>{v}</option>{/each}
+                          {#if page.props[f.key]&&!(f.options??[]).includes(String(page.props[f.key]))}<option>{page.props[f.key]}</option>{/if}
+                        </select>
+                      {:else}
+                        <input aria-label={f.label} placeholder="Add {f.label.toLowerCase()}" type={f.kind==='number'?'number':'text'} value={page.props[f.key]??''}
+                          oninput={e=>{const v=e.currentTarget.value;page!.props[f.key]=v&&f.kind==='number'?Number(v):v;touch()}}/>
+                      {/if}
+                    </td>
                   </tr>
-                {/if}
+                  {/if}
+                {/each}
                 {#if parent}
                   <tr>
                     <th>Inside</th>
                     <td><button class="plink" onclick={(e) => openTitle(parent.title, e)} oncontextmenu={(e) => showMenu(e, pageMenu(parent.id))}>{parent.title}</button></td>
                   </tr>
                 {/if}
-                {#each filled as f (f.key)}
+                {#each locked?[...quick,...other]:other as f (f.key)}
                   {@const v = page.props[f.key]}
+                  {#if !locked&&editingFact===f.key}{@render editFact(f)}{:else}
                   <tr>
-                    <th title={f.key}>{f.label}</th>
+                    <th title={f.key}>{#if locked}{f.label}{:else}{@render labelFor(f)}{/if}</th>
                     <td>
-                      {#if f.kind === 'gamedate' && parseDate(v)}
+                      {#if locked&&!hasValue(v)}—
+                      {:else if !hasValue(v) && sessionFact(f)}
+                        <button class="plink" onclick={()=>editingFact=f.key}>{f.key==='quests'?'Link quest':'Set date'}</button>
+                      {:else if f.kind === 'gamedate' && parseDate(v)}
                         {fmtLong(app.calendar, parseDate(v)!)}
                       {:else}
-                        {#each valueParts(v) as part, i}
+                        {@const parts=valueParts(v)}
+                        {#snippet values()}
+                          {#each parts as part, i}
                           {#if part.link}
-                            <button class="plink" class:missing={!app.pageByTitle.has(part.text.toLowerCase())} onclick={(e) => openTitle(part.text, e)} oncontextmenu={(e) => showMenu(e, linkMenu(part.text))}>{part.text}</button>
+                            <button class="plink" data-title={part.text} class:missing={!app.pageByTitle.has(part.text.toLowerCase())} onclick={(e) => openTitle(part.text, e)} oncontextmenu={(e) => showMenu(e, linkMenu(part.text))}>{part.text}</button>
                           {:else}
                             <span>{part.text}</span>
-                          {/if}{#if i < valueParts(v).length - 1}<span class="comma">, </span>{/if}
+                          {/if}{#if i < parts.length - 1}<span class="comma">, </span>{/if}
                         {/each}
+                        {/snippet}
+                        {#if parts.length>4}
+                          <details class="many-values">
+                            <summary>{parts.length} entries</summary>
+                            <div>{@render values()}</div>
+                          </details>
+                        {:else}
+                          {@render values()}
+                        {/if}
                       {/if}
                     </td>
                   </tr>
+                  {/if}
                 {/each}
               </tbody>
             </table>
-            <button class="ib-edit" onclick={() => (showProps = !showProps)}><Icon name={showProps ? 'check' : 'plus'} size={12} />{showProps ? 'Done editing' : filled.length ? 'Edit properties' : 'Add properties'}</button>
+            {#if !locked}<button class="ib-edit" onclick={() => (showProps = !showProps)}><Icon name={showProps ? 'check' : 'plus'} size={12} />{showProps ? 'Done editing' : 'All properties'}</button>{/if}
+            </div>
           </section>
 
-          {#if outline.length > 1 && tab === 'page' && !secondary}
+          {#if outline.length > 0 && tab === 'page' && !secondary}
             <nav class="outline" aria-label="Contents">
               <span class="ol-head">Contents</span>
-              {#each outline as h}
-                <button class:sub={h.level === 3} onclick={() => jump(h.text)}>{h.text}</button>
+              {#each outline as h,i}
+                <button class:sub={h.level > 2} onclick={() => editor?.jump(h.start)}><small>{String(i+1).padStart(2,'0')}</small>{h.text}</button>
               {/each}
             </nav>
           {/if}
@@ -414,8 +698,8 @@
     z-index: 5;
     display: flex;
     align-items: center;
-    gap: 6px;
-    padding: 8px 14px 8px 56px;
+    gap: 4px;
+    padding:6px clamp(12px,2cqw,28px);
     font-size: 13px;
     color: var(--ink-3);
     background: var(--bg-note);
@@ -444,10 +728,6 @@
   }
   .grow {
     flex: 1;
-  }
-  .saved {
-    margin-right: 6px;
-    color: var(--ink-4);
   }
   .ib {
     width: 30px;
@@ -514,11 +794,16 @@
   .wiki {
     max-width: 1120px;
     margin: 0 auto;
-    padding: 28px 40px 80px;
+    padding: 14px 40px 72px;
   }
+  .illustrated { position:relative; isolation:isolate; padding:28px 30px; min-height:clamp(120px,14cqw,184px); display:flex; flex-direction:column; justify-content:center; margin-bottom:14px; }
+  .illustrated .chapter { color:#ffda97!important; }
+  .illustrated .title, .illustrated .title::placeholder { color:var(--on-art); text-shadow:0 1px 5px #21130b9e; }
   .art-head {
     margin-bottom: 18px;
   }
+  .chapter { color:var(--accent); display:flex; align-items:center; gap:9px; font:600 10px/1.4 var(--font-ui); text-transform:uppercase; letter-spacing:.15em; margin-bottom:12px; }
+  .chapter span { font-size:12px; }
   .title {
     width: 100%;
     background: none;
@@ -527,7 +812,8 @@
     padding: 0 0 4px;
     font-family: var(--font-display);
     font-weight: 500;
-    font-size: 40px;
+    letter-spacing:-.025em;
+    font-size: 42px;
     line-height: 1.15;
     color: var(--h1);
   }
@@ -543,8 +829,7 @@
     overflow: hidden;
     line-height: 1.45;
     padding: 10px 0 0;
-    font-size: 14px;
-    font-style: italic;
+    font:italic 17px/1.45 var(--font-display);
     color: var(--ink-3);
   }
   .summary::placeholder {
@@ -612,7 +897,7 @@
     padding: 4px 0 7px;
     margin-bottom: -1px;
     border-bottom: 2px solid transparent;
-    color: var(--ink-3);
+    color: var(--ink-2);
     font-size: 13.5px;
   }
   .tabs button.on {
@@ -634,29 +919,19 @@
   }
   .n {
     margin-left: 6px;
-    color: var(--ink-4);
+    color: var(--ink-2);
+    font-size: 12px;
   }
   .links {
     display: flex;
     flex-direction: column;
     gap: 14px;
   }
-  .links :global(.panel),
-  .panel {
+  .links :global(.panel) {
     background: var(--bg-raised);
     border: 1px solid var(--line);
     border-radius: var(--radius);
     padding: 14px 16px;
-  }
-  .back {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 5px 0;
-    color: var(--ink-2);
-  }
-  .back:hover {
-    color: var(--ink);
   }
   .side {
     display: flex;
@@ -666,54 +941,42 @@
   }
   .infobox {
     background: var(--bg-raised);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
+    border: 0;
+    border-block: 1px solid var(--line-strong);
     padding: 10px;
     font-size: 13px;
   }
-  .ib-title {
-    margin: -10px -10px 10px;
-    padding: 8px 10px;
-    border-radius: var(--radius) var(--radius) 0 0;
-    background: color-mix(in srgb, var(--accent) 14%, var(--bg-raised));
-    text-align: center;
-    font-family: var(--font-display);
-    font-size: 19px;
-    font-weight: 600;
-    color: var(--h1);
+  .ol-head{font:600 10px var(--font-ui);letter-spacing:.09em;text-transform:uppercase}
+  .infobox input,.infobox select{border:1px solid transparent;background:transparent;color:var(--ink);width:100%;min-width:0;padding:5px 3px;font:inherit;border-radius:var(--radius-sm)}
+  .infobox select option{background:var(--bg-input)}
+  .infobox input:hover,.infobox input:focus,.infobox select:hover,.infobox select:focus{background:var(--bg-input);border-color:var(--line-strong)}
+  .fast :global(.input){padding:5px 3px;border-color:transparent;background:transparent;font:inherit}
+  .fast :global(.input:focus),.fast :global(.input:hover){background:var(--bg-input);border-color:var(--line-strong)}
+  .fast :global(.menu){min-width:180px;left:auto}
+  .fast .plink{padding:5px 3px}
+  .on-map{display:flex;width:100%;align-items:center;gap:7px;padding:8px 4px;font-weight:600;color:var(--accent)}
+  .on-map span{flex:1;text-align:left;overflow-wrap:anywhere}
+  .fact-edit,.editing button,.editing td>div:first-child{display:flex;align-items:center;gap:5px;text-align:left}
+  .fact-edit :global(svg){opacity:.45;flex:none}
+  .fact-edit:hover,.editing button{color:var(--accent)}
+  .fact-edit:hover :global(svg){opacity:1}
+  .editing td>div:first-child{justify-content:space-between;margin:3px 0 8px}
+  .editing :global(.input){width:100%;min-width:0}
+  .fast th{vertical-align:middle}
+  .infobox{box-shadow:var(--paper-shadow)}
+  .infobox table{table-layout:fixed}
+  .infobox .ib-edit{justify-content:center;color:var(--accent);font-weight:600;width:100%;border-top:1px solid var(--line-strong);padding-top:10px;margin:6px 0 2px}
+  .outline button small{color:var(--accent);margin-right:10px;font:italic 14px var(--font-display)}
+  .ib-img{
+    position:relative;display:block;box-sizing:border-box;resize:none;overflow:hidden;
+    width:204px;min-width:204px;max-width:204px;height:204px;min-height:204px;max-height:204px;
+    padding:0;margin:12px auto;border:1px solid var(--line-strong);background:var(--bg-embed);color:var(--ink-2)
   }
-  .ib-img {
-    display: block;
-    width: 100%;
-    padding: 0;
-    border-radius: var(--radius-sm);
-    overflow: hidden;
-  }
-  .ib-img img {
-    display: block;
-    width: 100%;
-    max-height: 240px;
-    object-fit: cover;
-  }
-  .ib-img.tall img {
-    max-height: none;
-    aspect-ratio: 4 / 5;
-    object-position: center 20%;
-  }
-  .ib-noimg {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 7px;
-    width: 100%;
-    padding: 18px 0;
-    border: 1px dashed var(--line-strong);
-    border-radius: var(--radius-sm);
-    color: var(--ink-4);
-  }
-  .ib-noimg:hover {
-    color: var(--ink-2);
-  }
+  .ib-img img,.drop{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
+  .drop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font:600 18px var(--font-display);outline:1px dashed var(--line-strong);outline-offset:-7px}
+  .drop small{font:12px var(--font-ui);color:var(--ink-3)}
+  .drop :global(svg){color:var(--accent);margin-bottom:6px}
+  button.ib-img:hover,.ib-img.overImage{outline:2px solid var(--accent);outline-offset:2px}
   table {
     width: 100%;
     margin-top: 8px;
@@ -744,7 +1007,7 @@
     display: flex;
     align-items: center;
     gap: 6px;
-    margin: 6px 4px 0;
+    margin: 6px 0 0;
     color: var(--ink-4);
     font-size: 12.5px;
   }
@@ -777,7 +1040,49 @@
   .outline button:hover {
     color: var(--ink);
   }
-  @container (max-width: 980px) {
+  @container (min-width: 761px) and (max-width: 980px) {
+    .wiki { padding-inline:24px; }
+    .art-body { grid-template-columns:minmax(0,1fr) 230px; gap:20px; }
+    .illustrated .title { font-size:34px; }
+  }
+  .reveal{display:none}
+  .many-values summary{cursor:pointer;color:var(--accent)}
+  .many-values div{max-height:150px;overflow:auto;margin-top:5px;overflow-wrap:anywhere}
+  .facts{min-width:0}
+  .paired .crumbs{padding:8px 14px;border-bottom:1px solid var(--line);white-space:nowrap}
+  .paired .crumbs .crumb{min-width:0;overflow:hidden}
+  .paired .crumbs .ib{flex:none}
+  @container(max-width:650px){
+    .paired .crumbs .here,.paired .crumbs .crumb ~ .crumb,.paired .crumbs .sep{display:none}
+  }
+  .paired .wiki{padding:20px clamp(16px,3cqw,36px) 64px}
+  .paired .illustrated{min-height:128px;padding:18px 22px;margin-bottom:10px}
+  .paired .title{font-size:clamp(26px,4cqw,38px)}
+  .paired .art-head{margin-bottom:12px}
+  .paired .art-body{gap:20px}
+  @container (min-width:520px) and (max-width:760px){
+    .infobox{display:grid;grid-template-columns:204px minmax(0,1fr);column-gap:16px;align-items:center}
+    .infobox :global(.ib-title){grid-column:1/-1}
+    .infobox .ib-img{margin:4px 0}
+    .facts table{margin-top:0}
+  }
+  @container (max-width:760px){
+    .paired .reveal{display:flex;align-items:center;gap:8px;width:100%;padding:10px;color:var(--accent);font-weight:600;background:var(--bg-raised);border:1px solid var(--line)}
+    .paired .infobox:not(.referenceOpen){display:none}
+    .paired .side{gap:0}
+    .paired .infobox :global(.ib-title){display:none}
+    .paired .reveal[aria-expanded=true]{border-bottom:0}
+    .paired .infobox{border-radius:0 0 var(--radius) var(--radius)}
+  }
+  @container (max-width:519px){
+    .paired .tabs{gap:10px}
+    .paired .tabs button{font-size:12px}
+    .paired .illustrated{padding:14px;min-height:108px}
+    .paired .chapter{letter-spacing:.05em;gap:4px}
+    .paired .crumbs{gap:2px;padding-inline:8px}
+    .paired .crumbs .crumb{min-width:0;overflow:hidden;white-space:nowrap}
+  }
+  @container (max-width: 760px) {
     .art-body {
       grid-template-columns: minmax(0, 1fr);
     }
@@ -785,7 +1090,7 @@
       order: -1;
     }
     .infobox {
-      max-width: 360px;
+      width:100%;
     }
     .outline {
       display: none;
@@ -798,5 +1103,18 @@
     .title {
       font-size: 32px;
     }
+  }
+  .switch-view {
+    display:flex; align-items:center; gap:6px; padding:6px 9px; flex:none;
+    color:var(--accent); font:600 13px var(--font-ui); border-radius:var(--radius-sm)
+  }
+  .switch-view:hover,.switch-view:focus-visible { background:var(--bg-raised) }
+  .crumbs .ib { flex:none }
+  .crumbs .crumb { min-width:0; white-space:nowrap; overflow:hidden }
+  .switch-view.on{background:var(--accent);color:var(--bg-raised)}
+  @container(max-width:519px){
+    .crumbs .here,.crumbs .sep,.crumbs .crumb ~ .crumb{display:none}
+    .crumbs{gap:2px;padding-inline:8px}
+    .switch-view{padding:6px}
   }
 </style>

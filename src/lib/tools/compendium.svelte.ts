@@ -1,6 +1,5 @@
-// The Wayfarer compendium (creatures, spells, conditions, items), copied into the
-// world folder as compendium.json.gz when an Obsidian vault is imported. Loaded
-// once on first use and searched in memory.
+// Reuse the shared pack across campaigns, with a fallback for older worlds.
+import { award } from './tableMath';
 import { api } from '../api';
 import { app } from '../store.svelte';
 
@@ -14,32 +13,40 @@ export interface Entry {
 }
 
 class Compendium {
-  entries = $state.raw<Entry[]>([]);
+  private pack = $state.raw<Entry[]>([]);
+  get custom():Entry[]{return (app.settings.customCreatures as Entry[]|undefined)??[]}
+  get entries(){return this.custom.length?[...this.custom,...this.pack]:this.pack}
   status = $state<'idle' | 'loading' | 'ready' | 'missing'>('idle');
   private loadedFor: string | null = null;
 
-  async load() {
-    const world = app.worldPath ?? 'browser';
-    if (this.loadedFor === world && this.status !== 'idle') return;
+  async load(force=false) {
+    const shared=app.device?.library;
+    const world = JSON.stringify([app.worldPath,shared]);
+    if (!force && this.loadedFor === world && this.status !== 'idle') return;
     this.loadedFor = world;
     this.status = 'loading';
+    this.pack=[];
     try {
       if (!app.worldPath && api.backend === 'sqlite') throw new Error('no world');
-      const res = await fetch(api.assetUrl(app.worldPath ?? '', 'compendium.json.gz'));
-      if (!res.ok) throw new Error('missing');
+      const loadPack=(path:string)=>fetch(api.assetUrl(path,'compendium.json.gz'),{cache:'no-store'}).catch(()=>null);
+      let res=shared?await loadPack(shared):null;
+      if(!res?.ok)res=await loadPack(app.worldPath??'');
+      if(!res?.ok)throw new Error('missing');
       const bytes = new Uint8Array(await res.arrayBuffer());
       // Some servers unpack .gz on the way; only decompress when it's still gzip.
       const text = bytes[0] === 0x1f && bytes[1] === 0x8b
         ? await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text()
         : new TextDecoder().decode(bytes);
       const raw = JSON.parse(text) as { entities: { slug: string; name: string; entityType: string; data: Record<string, any> }[] };
-      this.entries = raw.entities.map((e) => {
+      if(this.loadedFor!==world)return;
+      this.pack = raw.entities.filter(e=>!/obojima|yatamon/i.test(e.data?.source??'')).map((e) => {
         const { raw: _drop, ...data } = e.data ?? {};
         return { slug: e.slug, name: e.name, kind: e.entityType, source: String(data.source ?? ''), data };
       });
       this.status = 'ready';
     } catch {
-      this.entries = [];
+      if(this.loadedFor!==world)return;
+      this.pack = [];
       this.status = 'missing';
     }
   }
@@ -67,8 +74,15 @@ class Compendium {
 
 export const compendium = new Compendium();
 
+export function xpOf(e:Entry):number {
+  const given=e.data.cr?.xp??e.data.xp;
+  return typeof given==='number'?given:award(crOf(e));
+}
+
 export function crOf(e: Entry): string {
   const cr = e.data.cr;
+  const fraction:Record<string,string>={'0.125':'1/8','0.25':'1/4','0.5':'1/2'};
+  if(fraction[String(cr)])return fraction[String(cr)];
   return cr == null ? '' : String(typeof cr === 'object' ? cr.cr ?? '' : cr);
 }
 

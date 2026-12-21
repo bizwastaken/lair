@@ -599,3 +599,31 @@ details.callout[open] > summary::after { content: '−'; }
 .folio .callout-title {
   filter: brightness(0.55) saturate(1.4);
 }
+
+/* Gamemaster — stitched binding, paper and ink. */
+:root {
+  --binding:#36231e;
+  --on-art:#fff6e4;
+  --brass:#e8b46e;
+  --copper:#984123;
+  --paper-shadow:0 2px 4px #452a1008;
+}
+html.manuscript { --danger:#90271b; }
+.manuscript .btn.primary { background:var(--accent); color:var(--accent-ink); }
+.manuscript .btn.primary:hover { background:var(--accent-lite); }
+.manuscript .chip { background-color:var(--bg-raised); color:var(--ink-2); border-color:var(--line-strong); }
+.manuscript .chip.on { color:var(--accent-ink); background:var(--accent); }
+.manuscript .input { background-color:var(--bg-input); color:var(--ink); border-color:var(--line-strong); }
+.manuscript .input::placeholder { color:var(--ink-3); }
+.manuscript .btn:disabled { opacity:.62; }
+.manuscript .main { background-color:var(--bg-note); }
+.manuscript .main .painted-title {
+  font:550 clamp(34px,3.5vw,49px)/1.03 var(--font-display);
+  color:var(--on-art); text-shadow:0 2px 6px #1a0c06a6; letter-spacing:-.025em;
+}
+.manuscript .main .btn.ghost:hover { background-color:var(--accent-soft); }
+.manuscript .main .title { font-weight:600; }
+.manuscript .main .chapter { letter-spacing:.12em; color:var(--copper); }
+.manuscript .main .cm-h { font-weight:600; }
+.manuscript .main .cm-h2 { color:var(--h2); }
+.manuscript .main .ib-title { color:var(--accent-ink); background:var(--accent); }

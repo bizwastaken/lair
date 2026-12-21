@@ -83,6 +83,7 @@
 {/if}
 
 <style>
+  .panel{max-height:300px;overflow:auto}
   .panel {
     padding: 14px 16px;
   }

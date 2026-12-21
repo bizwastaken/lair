@@ -2,7 +2,7 @@
   // One month of the world calendar as a weekday grid, with dots (or chips)
   // for dated pages. Shared by the Home calendar widget and the Timeline.
   import { app } from '../store.svelte';
-  import { absDay, fromAbs, moonMark, sameDay, weekday, type GDate } from '../calendar';
+  import { festival, monthDays, absDay, fromAbs, moonMark, sameDay, weekday, type GDate } from '../calendar';
 
   let {
     year,
@@ -13,7 +13,7 @@
   }: { year: number; month: number; selected?: GDate | null; chips?: boolean; onpick?: (d: GDate) => void } = $props();
 
   const cal = $derived(app.calendar);
-  const len = $derived(cal.months[month]?.length ?? 30);
+  const len = $derived(monthDays(cal,year,month));
   const lead = $derived(weekday(cal, { year, month, day: 1 }));
   const cols = $derived(cal.weekdays.length || 7);
 
@@ -55,19 +55,20 @@
   {#each { length: len } as _, i}
     {@const day = i + 1}
     {@const d = { year, month, day }}
+    {@const feast=festival(cal,d)}
     {@const c = byDay.get(day)}
     {@const evs = c?.events ?? []}
     {@const pers = c?.periods ?? []}
     {@const moon = moonMark(cal, d)}
     <button
-      class="day"
+      class="day" class:feast={!!feast}
       class:today={sameDay(d, app.today)}
       class:sel={sameDay(d, selected)}
       class:has={evs.length > 0}
       onclick={() => pick(day)}
       title={[...pers.map((p) => p.d.page.title), ...evs.map((e) => e.page.title)].join(', ')}
     >
-      <span class="num">{day}</span>
+      <span class="num">{feast??day}</span>
       {#if moon}<span class="moon" title={moon.title}>{moon.icon}</span>{/if}
       {#if chips}
         {#each pers as p (p.d.page.id)}
@@ -92,6 +93,7 @@
 </div>
 
 <style>
+  .grid .day.feast{grid-column:1/-1;background:color-mix(in srgb,var(--brass) 15%,var(--bg-note));color:var(--accent);font:600 16px var(--font-display)}
   .grid {
     display: grid;
     grid-template-columns: repeat(var(--cols), minmax(0, 1fr));

@@ -1,3 +1,4 @@
+import {calloutKind,noteCallouts} from '../callouts';
 // Obsidian-style live preview for CodeMirror 6: the page is always editable Markdown,
 // but headings, emphasis, links, lists, callouts, prompts and images look finished
 // except on the line you are typing on, where the raw Markdown shows.
@@ -33,17 +34,19 @@ class CheckWidget extends WidgetType {
   constructor(
     readonly checked: boolean,
     readonly pos: number,
+    readonly locked: boolean,
   ) {
     super();
   }
   eq(o: CheckWidget) {
-    return o.checked === this.checked && o.pos === this.pos;
+    return o.checked === this.checked && o.pos === this.pos && o.locked === this.locked;
   }
   toDOM(view: EditorView) {
     const box = document.createElement('input');
     box.type = 'checkbox';
     box.className = 'cm-check';
     box.checked = this.checked;
+    box.disabled = this.locked;
     box.onmousedown = (e) => e.preventDefault();
     box.onclick = () => view.dispatch({ changes: { from: this.pos + 1, to: this.pos + 2, insert: this.checked ? ' ' : 'x' } });
     return box;
@@ -90,6 +93,39 @@ class HtmlWidget extends WidgetType {
   }
 }
 
+// A callout is one visual block until its Markdown intersects the selection.
+class CalloutWidget extends WidgetType {
+  constructor(readonly html:string, readonly from:number, readonly to:number){super()}
+  eq(other:CalloutWidget){
+    return other.from===this.from && other.to===this.to && other.html===this.html;
+  }
+  toDOM(view:EditorView){
+    const doc=view.dom.ownerDocument;
+    const block=doc.createElement('div');
+    block.className='cm-rendered-callout prose';
+    block.innerHTML=this.html;
+    block.onmousedown=e=>{
+      const target=e.target as Element;
+      if(view.state.readOnly||e.button!==0||target.closest('summary,a,button,input'))return;
+      e.preventDefault();
+      // Map an ordinary text run back to its source. For generated content
+      // (embeds or icons), fall back to the end of the quoted text.
+      const caret=doc.caretPositionFromPoint?.(e.clientX,e.clientY);
+      const text=caret?.offsetNode.nodeType===3?caret.offsetNode.textContent:null;
+      const source=view.state.sliceDoc(this.from,this.to);
+      const index=text?source.indexOf(text):-1;
+      const anchor=index<0?this.to:this.from+index+caret!.offset;
+      view.dispatch({selection:{anchor}});
+      view.focus();
+    };
+    return block;
+  }
+  ignoreEvent(e:Event){
+    // Let the editor's delegated link handler open wiki links in either pane.
+    return !(e.target as Element).closest?.('a.wikilink');
+  }
+}
+
 class RuleWidget extends WidgetType {
   toDOM() {
     const d = document.createElement('span');
@@ -109,8 +145,8 @@ const hideAt = (from: number, to: number) => hide.range(from, to);
 const line = (cls: string) => Decoration.line({ class: cls });
 const mark = (cls: string, attrs?: Record<string, string>) => Decoration.mark({ class: cls, attributes: attrs });
 
-function build(state: EditorState, opts: LiveOptions): DecorationSet {
-  const focused = state.field(focusField, false) ?? false;
+function build(state: EditorState, opts: LiveOptions, cache: Map<string,string>): DecorationSet {
+  const focused = !state.readOnly && !!state.field(focusField, false);
   const doc = state.doc;
   const decos: Range<Decoration>[] = [];
   const sel = state.selection.main;
@@ -163,7 +199,7 @@ function build(state: EditorState, opts: LiveOptions): DecorationSet {
       }
       if (name === 'TaskMarker') {
         const checked = /x/i.test(doc.sliceString(n.from, n.to));
-        if (!isActive(n.from)) decos.push(rep(Decoration.replace({ widget: new CheckWidget(checked, n.from) })).range(n.from, n.to));
+        if (!isActive(n.from)) decos.push(rep(Decoration.replace({ widget: new CheckWidget(checked, n.from, state.readOnly) })).range(n.from, n.to));
         if (checked) decos.push(line('cm-done').range(doc.lineAt(n.from).from));
       }
       if (name === 'HorizontalRule' && !isActive(n.from)) decos.push(rep(Decoration.replace({ widget: new RuleWidget() })).range(n.from, n.to));
@@ -183,7 +219,7 @@ function build(state: EditorState, opts: LiveOptions): DecorationSet {
     const active = i >= activeFrom && i <= activeTo;
     const head = /^(> ?)\[!([\w-]+)\]([+-]?) ?(.*)$/.exec(t);
     if (head) {
-      callout = head[2].toLowerCase();
+      callout = calloutKind(head[2]);
       decos.push(line(`cm-callout cm-callout-head cm-callout-${callout}`).range(l.from));
       if (!active) decos.push(hideAt(l.from, l.from + head[1].length + head[2].length + 3 + head[3].length + (t.charAt(head[1].length + head[2].length + 3 + head[3].length) === ' ' ? 1 : 0)));
       if (!head[4] && !active) decos.push(Decoration.widget({ widget: new (class extends WidgetType {
@@ -251,10 +287,29 @@ function build(state: EditorState, opts: LiveOptions): DecorationSet {
     decos.push(rep(Decoration.replace({ widget: new HtmlWidget(opts.renderBlock(doc.sliceString(a, b))), block: true })).range(a, b));
   }
 
+  const previews=noteCallouts(doc.toString()).filter(c=>!rangeActive(c.start,c.start+c.body.length));
+  const retained=new Set<string>();
+  for(const {start,body} of previews){
+    const end=start+body.length;
+    // Avoid parsing and sanitising every unchanged callout on each keystroke.
+    // Linked notes and embeds can change independently of the current note.
+    const html=cache.get(body)??opts.renderBlock(body);
+    if(!body.includes('[[')){
+      cache.set(body,html);
+      retained.add(body);
+    }
+    const widget=new CalloutWidget(html,start,end);
+    decos.push(Decoration.replace({widget,block:true}).range(start,end));
+  }
+
+  for(const body of cache.keys())if(!retained.has(body))cache.delete(body);
   decos.sort((x, y) => x.from - y.from || x.to - y.to);
   const out: Range<Decoration>[] = [];
   let last = -1;
+  let preview=0;
   for (const d of decos) {
+    while(preview<previews.length&&previews[preview].start+previews[preview].body.length<d.from)preview++;
+    if(previews[preview]?.start<=d.from && !(d.value.spec.widget instanceof CalloutWidget))continue;
     if (REPLACES.has(d.value)) {
       if (d.from < last || d.from === d.to && d.from < last) continue;
       last = d.to;
@@ -274,10 +329,11 @@ const focusField = StateField.define<boolean>({
 });
 
 export function livePreview(opts: LiveOptions) {
+  const cache=new Map<string,string>();
   const field = StateField.define<DecorationSet>({
-    create: (s) => build(s, opts),
+    create: (s) => build(s, opts, cache),
     update(value, tr) {
-      if (tr.docChanged || tr.selection || tr.effects.length || tr.reconfigured) return build(tr.state, opts);
+      if (tr.docChanged || tr.selection || tr.effects.length || tr.reconfigured) return build(tr.state, opts, cache);
       return value;
     },
     provide: (f) => EditorView.decorations.from(f),

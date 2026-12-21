@@ -18,6 +18,37 @@
   const all = (g: MusicGroup) => [...g.tracks, ...g.playlists.flatMap((p) => p.tracks)];
   const layerOn = (key: string) => sound.layers.some((l) => l.key === key);
 
+  type Mix = { name:string; music:string[]; ambience:string[]; musicVol:number; ambienceVol:number };
+  let mixName = $state('');
+  let presetsOpen = $state(false);
+  const mixes = $derived((app.settings.soundMixes as Mix[] | undefined) ?? []);
+  function saveMix() {
+    const name = mixName.trim();
+    if (!name || mixes.some(m => m.name.toLowerCase() === name.toLowerCase())) return app.notify('Choose a new preset name.', 'error');
+    const paths = new Map(library.files.map(f => [f.url, f.rel]));
+    const music = sound.now;
+    const queue = music ? [...music.tracks.slice(music.index), ...music.tracks.slice(0,music.index)] : [];
+    const relative = (track: Track) => paths.get(track.url) ?? '';
+    const mix = { name, music:queue.map(relative), ambience:sound.layers.map(relative), musicVol:sound.musicVol, ambienceVol:sound.ambienceVol };
+    if ([...mix.music,...mix.ambience].includes('')) return app.notify('Track missing from this library.', 'error');
+    app.setSetting('soundMixes', [...mixes,mix]);
+    mixName = '';
+  }
+  function recall(mix: Mix) {
+    const tracks = new Map(library.files.filter(f => f.kind === 'audio').map(f => [f.rel,f.url]));
+    if ([...mix.music,...mix.ambience].some(path => !tracks.has(path))) return app.notify('A preset track is missing. Check your library.', 'error');
+    const resolve = (path:string) => ({ name:path.split('/').pop()!.replace(/\.[^.]+$/, ''), url:tracks.get(path)! });
+    sound.stopAll();
+    sound.setVolume('music', mix.musicVol);
+    sound.setVolume('ambience', mix.ambienceVol);
+    sound.play('mix/'+mix.name, mix.name, mix.music.map(resolve));
+    for (const path of mix.ambience) {
+      const track = resolve(path);
+      const group = library.music.find(g => all(g).some(t => t.url === track.url));
+      sound.toggleLayer(group?.key + '/' + track.name, track.name, track);
+    }
+  }
+
   function playGroup(g: MusicGroup) {
     sound.play(g.key, g.name, shuffle(all(g)));
   }
@@ -54,6 +85,19 @@
     <label title="Ambience volume"><Icon name="wind" size={12} /><input type="range" min="0" max="1" step="0.01" value={sound.ambienceVol} oninput={(e) => sound.setVolume('ambience', Number(e.currentTarget.value))} /></label>
   </div>
 
+  <button class="btn small" aria-expanded={presetsOpen} onclick={() => presetsOpen = !presetsOpen}>Sound presets ({mixes.length})</button>
+  {#if presetsOpen}
+    <div class="mixes">
+      <form onsubmit={(e) => { e.preventDefault(); saveMix(); }}>
+        <input class="input" placeholder="Preset name" aria-label="Preset name" bind:value={mixName} />
+        <button class="btn" disabled={!mixName.trim() || (!sound.now && !sound.layers.length)}>Save mix</button>
+      </form>
+      {#each mixes as mix}
+        <div><button class="btn" onclick={() => recall(mix)}>{mix.name}</button>
+          <button class="btn" aria-label={'Remove '+mix.name} onclick={() => app.setSetting('soundMixes', mixes.filter(m => m !== mix))}>×</button></div>
+      {/each}
+    </div>
+  {/if}
   <div class="tabs">
     <button class:on={tab === 'background'} onclick={() => (tab = 'background')}>Music</button>
     <button class:on={tab === 'ambience'} onclick={() => (tab = 'ambience')}>Ambience</button>
@@ -95,6 +139,9 @@
 </div>
 
 <style>
+  .mixes { max-height: 150px; overflow:auto; flex-shrink:0; }
+  .mixes div, .mixes form { display:flex; gap:6px; margin-bottom:4px; }
+  .mixes input, .mixes div button:first-child { min-width:0; flex:1; }
   .snd {
     display: flex;
     flex-direction: column;

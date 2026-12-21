@@ -1,22 +1,38 @@
 <script lang="ts">
-  // All maps in the world.
+  // Atlas maps only.
   import { app } from '../store.svelte';
   import { api } from '../api';
   import type { MapSummary } from '../types';
   import Icon from '../components/Icon.svelte';
+  import {ancestors,type MapIndex} from './atlas';
   import { pickImage } from '../image';
 
+  let {place}:{place?:string}=$props();
+  const note=$derived(place?app.pageById.get(place):undefined);
   let maps = $state<MapSummary[]>([]);
   let confirm = $state<string | null>(null);
+  let directory=$state.raw<MapIndex>([]);
+  let filter=$state('');
+  const catalogue=$derived.by(()=>{
+    const names=new Map(maps.map(m=>[m.id,m.name]));
+    return maps.map(m=>{
+      const parents=ancestors(m.id,directory).map(id=>names.get(id)).filter(Boolean).join(' › ');
+      const nested=new Set(directory.find(d=>d.id===m.id)?.pins.flatMap(p=>p.map&&names.has(p.map)?[p.map]:[]));
+      return {...m,parents,children:nested.size};
+    }).filter(m=>[m.name,m.parents].join(' ').toLowerCase().includes(filter.trim().toLowerCase()));
+  });
   async function load() {
-    maps = await api.listMaps();
+    [maps,directory]=await Promise.all([api.listMaps(),api.mapPins()]);
   }
   load();
 
   async function create() {
-    const image = (await pickImage(4096)) ?? '';
+    const image = await pickImage(4096);
+    if (!image) return;
+    try {
     const m = await api.saveMap({ name: `Map ${maps.length + 1}`, image });
-    app.go({ name: 'map', id: m.id });
+    app.go({ name: 'map', id: m.id,place });
+    } catch {app.notify('Could not save the map. Check available storage.','error')}
   }
   async function del(id: string) {
     await api.deleteMap(id);
@@ -28,25 +44,28 @@
 <div class="maps fade-in">
   <header>
     <div>
-      <h1 class="display">Maps</h1>
-      <p class="muted">Drop pins on your maps and link them to pages. A pin can open another map, so a region can lead to a town and a town to a building.</p>
+      <span class="label">Campaign atlas</span><h1 class="display">Cartography</h1>
+      {#if note}<p class="muted">Choose a map for <strong>{note.title}</strong>, then click its position.</p>
+      {:else}<p class="muted">Explore your world, chart routes and link settlements to their surroundings.</p>{/if}
     </div>
     <button class="btn primary" onclick={create}><Icon name="plus" size={14} /> New map</button>
   </header>
+  {#if maps.length>1}<input class="input filter" type="search" aria-label="Search maps" placeholder="Search maps or parent regions…" bind:value={filter}/>{/if}
   <div class="grid">
     <button class="tile new" onclick={create}>
       <Icon name="image-plus" size={22} stroke={1.4} />
       <span>Choose a map image</span>
     </button>
-    {#each maps as m (m.id)}
+    {#each catalogue as m (m.id)}
       <div class="tile">
-        <button class="open" onclick={() => app.go({ name: 'map', id: m.id })}>
+        <button class="open" onclick={() => app.go({ name: 'map', id: m.id,place })}>
           <div class="thumb" style:background-image={m.image ? `url("${app.asset(m.image)}")` : ''}>
             {#if !m.image}<Icon name="map" size={26} stroke={1.3} />{/if}
           </div>
           <div class="meta">
+            {#if m.parents}<small title={m.parents}>{m.parents}</small>{/if}
             <strong class="display">{m.name}</strong>
-            <span class="muted">{m.pins === 1 ? '1 pin' : `${m.pins} pins`}</span>
+            <span class="muted">{m.pins === 1 ? '1 pin' : `${m.pins} pins`}{#if m.children} · {m.children} nested {m.children===1?'map':'maps'}{/if}</span>
           </div>
         </button>
         {#if confirm === m.id}
@@ -60,6 +79,11 @@
 </div>
 
 <style>
+  .filter{width:min(100%,390px);margin-bottom:18px}
+  .meta small{font:12px var(--font-ui);margin:0 0 5px;color:var(--accent);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+  header {flex-wrap:wrap}
+  header>div{flex:1;min-width:270px}
+  .meta strong{overflow-wrap:anywhere}
   .maps {
     max-width: 1180px;
     margin: 0 auto;
@@ -90,7 +114,7 @@
     border-radius: 6px;
     border: 1px solid var(--line);
     overflow: hidden;
-    background: var(--night-2, #141a24);
+    background: var(--bg-note);
     min-height: 210px;
     display: flex;
     flex-direction: column;
@@ -110,6 +134,7 @@
     flex: 1;
     display: flex;
     flex-direction: column;
+    width:100%;
     text-align: left;
     color: var(--ink);
   }
@@ -124,10 +149,11 @@
     filter: saturate(0.9);
   }
   .meta {
+    width:100%;
     padding: 10px 14px 12px;
     display: flex;
     flex-direction: column;
-    background: color-mix(in srgb, var(--bg-app) 92%, transparent);
+    background: var(--bg-note);
     border-top: 1px solid var(--line);
   }
   .meta strong {

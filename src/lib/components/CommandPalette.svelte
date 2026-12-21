@@ -1,5 +1,7 @@
 <script lang="ts">
+  import {showTool} from '../toolkit.svelte';
   // Ctrl/Cmd+K: jump to any page, search all text, or create something new.
+  import {tick} from 'svelte';
   import { app } from '../store.svelte';
   import { api } from '../api';
   import type { SearchHit } from '../types';
@@ -16,72 +18,108 @@
 
   $effect(() => {
     const query = q;
-    if (!query.trim()) return void (hits = []);
-    const t = setTimeout(async () => (hits = await api.search(query, 8)), 90);
-    return () => clearTimeout(t);
+    hits=[];
+    if (!query.trim())return;
+    let active = true;
+    const t = setTimeout(async () => {
+      const results = await api.search(query, 8);
+      if (active) hits = results;
+    }, 90);
+    return () => { active = false; clearTimeout(t); };
   });
 
-  type Item = { key: string; icon: string; color?: string; label: string; hint: string; html?: string; run: () => void };
+  type Item = { group:string;page?:string;key: string; icon: string; color?: string; label: string; hint: string; html?: string; run: () => void };
 
   const items = $derived.by<Item[]>(() => {
     const s = q.trim().toLowerCase();
-    const titled = (s ? app.pages.filter((p) => p.title.toLowerCase().includes(s)) : app.recent).slice(0, 7);
+    const titled = (s ? app.pages.filter((p) => p.title.toLowerCase().includes(s)) : app.visited.length ? app.visited : app.recent).slice(0, 7);
     const seen = new Set(titled.map((p) => p.id));
     const out: Item[] = titled.map((p) => {
       const t = app.typeById.get(p.type_id);
-      return { key: p.id, icon: t?.icon ?? 'file-text', color: t?.color, label: p.title, hint: p.subtype || t?.name || '', run: () => app.go({ name: 'page', id: p.id }) };
+      return { group:s?'Notes':'Recent notes',page:p.id,key:p.id, icon: t?.icon ?? 'file-text', color: t?.color, label: p.title, hint:p.subtype || t?.name || '', run: () => app.go({ name: 'page', id: p.id }) };
     });
     for (const h of hits) {
       if (seen.has(h.id)) continue;
       const t = app.typeById.get(h.type_id);
-      out.push({ key: 'fts' + h.id, icon: t?.icon ?? 'file-text', color: t?.color, label: h.title, hint: 'Text match', html: h.snippet, run: () => app.go({ name: 'page', id: h.id }) });
+      out.push({group:'In the text',page:h.id,key:'fts' + h.id, icon: t?.icon ?? 'file-text', color: t?.color, label: h.title, hint: 'Text match', html: h.snippet, run: () => app.go({ name: 'page', id: h.id }) });
     }
     const title = q.trim();
     const exact = app.pageByTitle.has(s);
     // Typing a new name offers to create it; typing a type name offers that type.
     const creatable = app.types.filter((t) => !s || t.name.toLowerCase().includes(s) || t.plural.toLowerCase().includes(s));
     const createTypes = creatable.length ? creatable : exact ? [] : app.types.slice(0, 4);
-    for (const t of createTypes) {
+    const actions:Item[]=[];
+    for (const t of s?createTypes:[]) {
       {
-        out.push({ key: 'new' + t.id, icon: 'plus', color: t.color, label: creatable.length || !title ? `New ${t.name}` : `New ${t.name}: “${title}”`, hint: 'Create', run: () => app.newPage(t.id, creatable.length ? '' : title) });
+        actions.push({ group:'Create',key: 'new' + t.id, icon: 'plus', color: t.color, label: creatable.length || !title ? `New ${t.name}` : `New ${t.name}: “${title}”`, hint: 'Create', run: () => app.newPage(t.id, creatable.length ? '' : title) });
       }
     }
     const nav: [string, string, () => void][] = [
-      ['Home', 'house', () => app.go({ name: 'home' })],
+      ['Dashboard · Home', 'house', () => app.go({ name: 'home' })],
+      ['Open Threads','git-fork',()=>{app.go({name:'home'});void app.setSetting('deskMode','Threads')}],
+      ['Session Planning','feather',()=>{app.go({name:'home'});void app.setSetting('deskMode','Prep')}],
+      ['Notepad','feather',()=>app.go({name:'notepad'})],
+      ['Free board', 'layout-dashboard', () => app.go({name:'home',board:true})],
+      ['Create card', 'plus', () => app.quickCreate()],
+      ['Canvas · Boards', 'shapes', () => app.go({name:'boards'})],
+      ['Relation tree','git-fork',()=>app.go({name:'graph',tab:'relations'})],
       ['Templates', 'layers', () => app.openGallery()],
       ['Timeline', 'chart-gantt', () => app.go({ name: 'timeline' })],
-      ['Boards', 'shapes', () => app.go({ name: 'boards' })],
-      ['Maps', 'map', () => app.go({ name: 'maps' })],
+      ['Cartography', 'map', () => app.go({ name: 'maps' })],
       ['Relationship graph', 'network', () => app.go({ name: 'graph' })],
-      ['DM Sidekick · Roll tables', 'list-ordered', () => app.go({ name: 'sidekick' })],
-      ['Table (VTT)', 'swords', () => app.go({ name: 'table' })],
+      ['Sidekick', 'feather', () => showTool('Sidekick')],
+      ['Roll tables', 'list-ordered', () => showTool('Roll Tables')],
+      ['Creatures','skull',()=>showTool('Creatures')],
+      ['Currency','coins',()=>showTool('Currency')],
+      ['Encounter Builder','layers',()=>showTool('Encounter Builder')],
+      ['Shops','store',()=>showTool('Shops')],
+      ['Statblock Builder','scroll-text',()=>showTool('Statblock Builder')],
+      ['Compendium','book-open',()=>showTool('Compendium')],
+      ['Travel','compass',()=>showTool('Travel')],
+      ['Rules','scale',()=>showTool('Rules')],
+      ['Dice','dices',()=>showTool('Dice')],
+      ['VTT', 'swords', () => app.go({ name: 'table' })],
       ['World settings', 'settings', () => app.go({ name: 'settings' })],
     ];
-    for (const [label, icon, run] of nav) if (!s || label.toLowerCase().includes(s)) out.push({ key: 'nav' + label, icon, label, hint: 'Go to', run });
-    return out.slice(0, 16);
+    for(const [label,icon,run] of nav){
+      if(s?!(label+(label==='Cartography'?' maps atlas':label==='VTT'?' battle table':'')).toLowerCase().includes(s):!['Create card','Notepad','Cartography','Timeline','VTT'].includes(label))continue;
+      out.push({group:'Shortcuts',key:'nav'+label,icon,label,hint:'',run:()=>{app.paletteOpen=false;run()}});
+    }
+    return [...out,...actions];
   });
-
+  let results:HTMLDivElement;
+  function reveal(){
+    void tick().then(()=>results?.querySelector('.on')?.scrollIntoView({block:'nearest'}));
+  }
   function key(e: KeyboardEvent) {
-    if (e.key === 'ArrowDown') (index = Math.min(index + 1, items.length - 1)), e.preventDefault();
+    if (e.key === 'ArrowDown') (index = Math.max(0, Math.min(index + 1, items.length - 1))), e.preventDefault();
     else if (e.key === 'ArrowUp') (index = Math.max(index - 1, 0)), e.preventDefault();
-    else if (e.key === 'Enter') items[index]?.run();
+    else if (e.key === 'Enter') {
+      const item = items[index];
+      if (item && e.shiftKey && item.page) {
+        app.openSplit(item.page);
+        app.paletteOpen = false;
+      } else item?.run();
+    }
     else if (e.key === 'Escape') app.paletteOpen = false;
+    if(e.key==='ArrowDown'||e.key==='ArrowUp')reveal();
   }
 </script>
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 <div class="scrim" onclick={() => (app.paletteOpen = false)}>
-  <div class="palette glass" onclick={(e) => e.stopPropagation()}>
+  <div class="palette" onclick={(e) => e.stopPropagation()}>
     <div class="search">
       <Icon name="search" size={17} />
-      <input bind:this={input} bind:value={q} oninput={() => (index = 0)} onkeydown={key} placeholder="Search your world, or type a name to create it" />
+      <input bind:this={input} bind:value={q} aria-label="Search your world" oninput={() => {index=0;results.scrollTop=0}} onkeydown={key} placeholder="Search notes, places and commands…" />
       <kbd>Esc</kbd>
     </div>
-    <div class="results">
+    <div class="results" bind:this={results}>
       {#each items as it, i (it.key)}
-        <button class="row" class:on={i === index} onmouseenter={() => (index = i)} onclick={it.run}>
+        {#if items[i-1]?.group!==it.group}<div class="group">{it.group}</div>{/if}
+        <button class="row" class:on={i === index} onmousemove={() => (index = i)} onclick={it.run}>
           <span class="ic" style:color={it.color}><Icon name={it.icon} size={15} /></span>
-          <span class="main">
+          <span class="result-copy">
             <span class="lbl">{it.label}</span>
             {#if it.html}<span class="snip">{@html it.html}</span>{/if}
           </span>
@@ -89,6 +127,7 @@
         </button>
       {/each}
     </div>
+    <footer><kbd>↑ ↓</kbd> Navigate <kbd>Enter</kbd> Open <kbd>Shift + Enter</kbd> Open beside</footer>
   </div>
 </div>
 
@@ -100,7 +139,7 @@
     background: rgba(0, 0, 0, 0.35);
     display: flex;
     justify-content: center;
-    padding-top: 14vh;
+    align-items:flex-start;padding-top:12vh;
     animation: fade 0.15s ease;
   }
   @keyframes fade {
@@ -110,10 +149,10 @@
   }
   .palette {
     width: min(640px, 92vw);
-    max-height: 62vh;
+    max-height:76vh;border:1px solid var(--line-strong);border-top:3px solid var(--accent);border-radius:var(--radius);
     display: flex;
     flex-direction: column;
-    background: color-mix(in srgb, var(--bg-app) 88%, transparent);
+    background:var(--bg-raised);
     box-shadow: 0 40px 100px -30px rgba(0, 0, 0, 0.9);
     overflow: hidden;
     animation: pop 0.18s ease;
@@ -129,7 +168,7 @@
     align-items: center;
     gap: 10px;
     padding: 0 16px;
-    height: 54px;
+    min-height:60px;background:var(--bg-input);
     border-bottom: 1px solid var(--line);
     color: var(--ink-3);
   }
@@ -143,7 +182,7 @@
   }
   .results {
     overflow-y: auto;
-    padding: 6px;
+    padding:0 12px 12px;
   }
   .row {
     display: flex;
@@ -151,24 +190,30 @@
     gap: 11px;
     width: 100%;
     padding: 8px 10px;
-    border-radius: 8px;
+    border-radius:var(--radius-sm);color:var(--ink);
     text-align: left;
   }
   .row.on {
-    background: color-mix(in srgb, var(--ink) 7%, transparent);
+    background:var(--bg-embed);box-shadow:inset 3px 0 var(--accent);
   }
   .ic {
     display: grid;
     color: var(--ink-3);
   }
-  .main {
+  .group{display:flex;align-items:center;gap:12px;margin:16px 10px 6px;text-transform:uppercase;font:650 10px var(--font-ui);letter-spacing:.13em;color:var(--accent)}
+  .group::after{content:'';flex:1;height:1px;background:var(--line)}
+  .search input::placeholder{color:var(--ink-3)}
+  footer{display:flex;align-items:center;gap:8px;border-top:1px solid var(--line);padding:10px 15px;font-size:12px;color:var(--ink-2)}
+  footer kbd:not(:first-child){margin-left:10px}
+  :global(.manuscript) .ic{color:var(--accent)!important}
+  .result-copy {
     flex: 1;
     min-width: 0;
     display: flex;
     flex-direction: column;
   }
   .lbl {
-    font-size: 14px;
+    font-size:14px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;
   }
   .snip {
     font-size: 12px;
@@ -184,6 +229,6 @@
   }
   .hint {
     font-size: 11.5px;
-    color: var(--ink-4);
+    color: var(--ink-2);
   }
 </style>

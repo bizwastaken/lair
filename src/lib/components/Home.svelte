@@ -16,12 +16,11 @@
   import InitiativeWidget from '../widgets/InitiativeWidget.svelte';
   import SoundWidget from '../widgets/SoundWidget.svelte';
   import RulesWidget from '../widgets/RulesWidget.svelte';
-  import Sidekick from '../tools/Sidekick.svelte';
   import DiceWidget from '../widgets/DiceWidget.svelte';
   import VttWidget from '../widgets/VttWidget.svelte';
 
   const saved = app.settings[BOARD_KEY] as Widget[] | undefined;
-  let layout = $state<Widget[]>(saved ? withoutDefaultBanner(saved) : defaultBoard());
+  let layout = $state<Widget[]>(saved ? withoutDefaultBanner(saved.filter(w=>String(w.kind)!=='sidekick')) : defaultBoard());
 
   /** The first table layout forced a banner across the top; take it out (once) and close the gap. */
   function withoutDefaultBanner(items: Widget[]): Widget[] {
@@ -263,8 +262,6 @@
                 <RulesWidget />
               {:else if w.kind === 'dice'}
                 <DiceWidget />
-              {:else if w.kind === 'sidekick'}
-                <Sidekick compact />
               {:else if w.kind === 'vtt'}
                 <VttWidget />
               {:else if w.kind === 'rest' || w.kind === 'weather'}

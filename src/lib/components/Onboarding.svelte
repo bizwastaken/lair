@@ -32,7 +32,7 @@
 <svelte:window onkeydown={onKey} />
 
 <div class="onboard">
-  <div class="brand display">Lair</div>
+  <div class="brand display"><img src="/wayfarer-logo.png" alt="" width="36" height="36" /> Gamemaster</div>
 
   {#key step}
     <section class="step fade-in">
@@ -97,7 +97,10 @@
     top: 22px;
     left: 26px;
     font-size: 22px;
-    letter-spacing: 0.06em;
+    display:flex;
+    gap:9px;
+    align-items:center;
+    font-weight:600;
     color: var(--ink-2);
   }
   .step {

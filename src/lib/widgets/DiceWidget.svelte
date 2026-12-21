@@ -1,14 +1,15 @@
 <script lang="ts">
   // Dice: quick buttons for each die, or type any roll (2d6+3, 4d6kh3, 2d20kl1).
-  import { roll, type Roll } from '../tools/dice';
+  import { app } from '../store.svelte';
+  import { roll } from '../tools/dice';
 
   let expr = $state('');
-  let log = $state<Roll[]>([]);
+  const log = $derived(app.sidekick.dice);
   const DICE = [4, 6, 8, 10, 12, 20, 100];
 
   function go(e: string) {
     const r = roll(e);
-    if (r) log = [r, ...log].slice(0, 30);
+    if (r) app.sidekick.dice = [r, ...log].slice(0, 30);
   }
 </script>
 
@@ -51,6 +52,7 @@
     font-size: 12.5px;
     color: var(--ink-2);
   }
+  .quick:first-child button { background:var(--bg-input); font-weight:550; color:var(--ink); }
   .quick button:hover {
     border-color: var(--accent);
     color: var(--ink);
@@ -59,7 +61,7 @@
     padding: 7px 9px;
     border: 1px solid var(--line);
     border-radius: var(--radius-sm);
-    background: none;
+    background: var(--bg-note);
     color: var(--ink);
     font: inherit;
     font-size: 13px;

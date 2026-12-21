@@ -1,58 +1,87 @@
 <script lang="ts">
   // Template gallery: start a page from a guided template (built in, or saved
   // from one of your own pages), or from a type's blank page.
+  import {toolkit} from '../toolkit.svelte';
   import { app } from '../store.svelte';
+  import {isWorldFact} from '../props/reference';
+  import { cardTypeIds, starterBody, SESSION_BODY } from '../seed';
+  import { isPartyMember, legacyRole } from '../noteFolders';
   import { calloutBlocks } from '../callouts';
   import { customiseTemplate, matchesTemplate, splitSections } from '../templates';
   import type { Template } from '../templates';
   import Icon from './Icon.svelte';
 
-  let filter = $state<string | null>(app.gallery?.typeId ?? null);
-  let customise = $state(false);
+  let filter = $state<string | null>(null);
+  let creating = $state(false);
   let chosen = $state<Template | null>(null);
   let sections = $state<number[]>([]);
   let fields = $state<string[]>([]);
   let blocks = $state<string[]>([]);
   let query = $state('');
   let mine = $state(false);
-  const list = $derived(app.templatesFor(filter).filter((t) => app.typeById.has(t.typeId) && (!mine || t.custom) && matchesTemplate(t, query)));
-  const close = () => (app.gallery = null);
+  const people = $derived(cardTypeIds(app.types).get('character'));
+  const list = $derived(app.templatesFor(filter === '_party' ? null : filter).filter(t => {
+    if (!app.typeById.has(t.typeId) || (mine && !t.custom) || !matchesTemplate(t,query)) return false;
+    const party = t.typeId === people && isPartyMember(t.subtype ?? '');
+    if (filter === '_party') return party;
+    if (filter && party) return false;
+    return t.custom || t.typeId !== people || !legacyRole(t.subtype ?? '') || !!query.trim();
+  }));
+  $effect(()=>{
+    if(!toolkit.templateFilter)return;
+    filter=toolkit.templateFilter.typeId;
+    toolkit.templateFilter=undefined;
+    chosen=null;query='';mine=false;selectedId='';
+  });
   const outline = (t: Template) => splitSections(t.body).filter((s) => s.heading);
 
-  function pick(t: Template) {
-    if (customise && !chosen) {
-      chosen = t;
-      sections = splitSections(t.body).map((_, i) => i);
-      fields = t.fields?.map((f) => f.key) ?? [];
-      blocks = [];
-      return;
+  let selectedId = $state('');
+  const options = $derived.by((): Template[] => {
+    const type = filter && app.typeById.get(filter);
+    if (!type || mine) return list;
+    const blank: Template = {
+      id: '_blank.' + type.id, typeId: type.id, icon: 'file',
+      name: 'Blank ' + type.name.toLowerCase(),
+      description: 'Use the standard page layout without guided prompts.',
+      body: starterBody(type,cardTypeIds(app.types).get('session')===type.id)
+    };
+    if (type.id===cardTypeIds(app.types).get('session')) {
+      if (blank.body.trim()===SESSION_BODY.trim()) return list;
+      blank.name='Default session';
+      blank.description='Use the session layout set in this campaign.';
+      return matchesTemplate(blank,query) ? [...list,blank] : list;
     }
-    close();
-    app.createFrom(t);
+    return matchesTemplate(blank,query) ? [blank,...list] : list;
+  });
+  const selected = $derived(options.find(t=>t.id===selectedId) ?? options[0]);
+  function configure(t: Template) {
+    chosen = t;
+    sections = splitSections(t.body).map((_, i) => i);
+    fields = t.fields?.map((f) => f.key) ?? [];
+    blocks = [];
   }
-  function blank(typeId: string) {
-    close();
-    app.newPage(typeId);
+  async function create(t: Template) {
+    if (creating) return;
+    creating = true;
+    try {
+      await app.createFrom(t);
+      chosen = null;
+    } catch { app.notify('Could not create the page.', 'error'); }
+    finally { creating = false; }
   }
-  function onKey(e: KeyboardEvent) {
-    if (e.key === 'Escape') {
-      if (chosen) chosen = null;
-      else close();
-    }
+  function properties(t: Template) {
+    const base=app.typeById.get(t.typeId)?.fields.filter(f=>!f.subtypes?.length||f.subtypes.includes(t.subtype??'')) ?? [];
+    return [...new Set([...base,...(t.fields??[])].filter(f=>isWorldFact(f.key,t.typeId)).map(f=>f.label))];
   }
 </script>
 
-<svelte:window onkeydown={onKey} />
-
-<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-<div class="scrim" onclick={close}>
-  <div class="gallery glass" onclick={(e) => e.stopPropagation()}>
+<div class="gallery">
     {#if chosen}
       {@const current = chosen}
       <section class="configure">
         <header>
           <button class="btn small ghost" onclick={() => (chosen = null)}><Icon name="arrow-left" size={14} /> Templates</button>
-          <button class="btn primary" onclick={() => pick(customiseTemplate(current, sections, fields, blocks))}>Create page</button>
+          <button class="btn primary" disabled={creating} onclick={() => create(customiseTemplate(current, sections, fields, blocks))}>Create page</button>
         </header>
         <h2 class="display">{current.name}</h2>
         <p class="muted">{current.description}</p>
@@ -84,215 +113,113 @@
       </section>
     {:else}
     <aside class="types">
-      <div class="label head">Templates</div>
+      <div class="label head">Category</div>
       <button class:on={filter === null} onclick={() => (filter = null)}><Icon name="layers" size={14} /> All</button>
       {#each app.types as t (t.id)}
         <button class:on={filter === t.id} onclick={() => (filter = t.id)}>
-          <span style:color={t.color}><Icon name={t.icon} size={14} /></span> {t.plural}
+          <Icon name={t.icon} size={14} /> {t.plural}
         </button>
       {/each}
+      {#if people}<button class:on={filter==='_party'} onclick={()=>filter='_party'}><Icon name="users" size={14}/> Party</button>{/if}
     </aside>
-    <div class="grid-wrap">
-      <header>
-        <h2 class="display">{filter ? `New ${app.typeById.get(filter)?.name.toLowerCase()}` : 'Start from a template'}</h2>
-        <button class="btn icon ghost" title="Close" onclick={close}><Icon name="x" size={16} /></button>
-      </header>
+    <section class="browse">
       <div class="find">
-        <input class="input" type="search" placeholder="Search names, sections and properties" aria-label="Search templates" bind:value={query} />
-        <button class="chip" class:on={mine} aria-pressed={mine} onclick={() => (mine = !mine)}>Yours</button>
-        <label class="mode"><input type="checkbox" bind:checked={customise} /> Customise before creating</label>
-        <span class="muted">{list.length}</span>
+        <input class="input" type="search" placeholder="Search templates…" aria-label="Search templates" bind:value={query} />
+        <button class="btn small" class:on={mine} aria-pressed={mine} onclick={() => (mine = !mine)}>Yours</button>
       </div>
-      <div class="grid">
-        {#if filter && !query && !mine}
-          {@const t = app.typeById.get(filter)}
-          <button class="card blank" onclick={() => blank(filter!)}>
-            <div class="card-top"><Icon name="plus" size={16} /> Blank {t?.name.toLowerCase()}</div>
-            <p class="muted">Starts with this type's own page template.</p>
-          </button>
-        {/if}
-        {#each list as tpl (tpl.id)}
-          {@const t = app.typeById.get(tpl.typeId)}
-          <button class="card" style:--c={t?.color} onclick={() => pick(tpl)}>
-            <div class="card-top">
-              <span class="ic"><Icon name={tpl.icon ?? t?.icon ?? 'file-text'} size={14} /></span>
-              <strong>{tpl.name}</strong>
-              {#if tpl.custom}<span class="mine">Yours</span>{/if}
-            </div>
-            <p class="desc">{tpl.description}</p>
-            {#if tpl.fields?.length}
-              <div class="facts">{tpl.fields.map((f) => f.label).join(' · ')}</div>
-            {/if}
-            <ul class="outline">
-              {#each outline(tpl).slice(0, 4) as s}
-                <li><span class="sh">{s.heading.replace(/^#+\s*/, '')}</span>{#if s.prompt}<em>{s.prompt}</em>{/if}</li>
-              {/each}
-            </ul>
+      <div class="choices" role="group" aria-label="Choose a template">
+        {#each options as t (t.id)}
+          <button class="choice" aria-pressed={selected.id===t.id} onclick={()=>selectedId=t.id}>
+            <span class="ic"><Icon name={t.icon??app.typeById.get(t.typeId)?.icon??'file-text'} size={17}/></span>
+            <span>
+              <strong>{t.name}</strong>
+              <span class="desc">{t.description}</span>
+            </span>
+            {#if selected.id===t.id}<Icon name="check" size={16}/>{/if}
           </button>
         {:else}
-          <p class="muted">{mine ? 'Save a page as a template from its menu to reuse its sections and properties.' : 'No matching templates.'}</p>
+          <p class="muted">{mine && !query ? 'Save a page as a template from its menu to reuse its sections and properties.' : 'No matching templates.'}</p>
         {/each}
       </div>
-    </div>
+    </section>
+    {#if selected}
+      {#key selected.id}
+        {@const type=app.typeById.get(selected.typeId)}
+        {@const headings=outline(selected)}
+        {@const props=properties(selected)}
+        <section class="preview" aria-label="Template preview">
+          <header>
+            <div>
+              <div class="label">{type?.name} · {selected.custom?'Your template':'Preview'}</div>
+              <h2>{selected.name}</h2>
+            </div>
+            <div class="actions">
+              <button class="btn small" disabled={creating} onclick={()=>configure(selected)}>Customise</button>
+              <button class="btn small primary" disabled={creating} onclick={()=>create(selected)}><Icon name="plus" size={14}/>Create page</button>
+            </div>
+          </header>
+          {#if props.length}
+            <h3>Infobox</h3>
+            <div class="props">{#each props as name}<span>{name}</span>{/each}</div>
+          {/if}
+          <h3>Sections</h3>
+          <ol>
+            {#each headings as s}
+              <li><strong>{s.heading.replace(/^#+\s*/, '')}</strong>
+                {#if s.prompt}<p>{s.prompt}</p>{/if}
+              </li>
+            {:else}
+              <li>Freeform note</li>
+            {/each}
+          </ol>
+        </section>
+      {/key}
     {/if}
-  </div>
+    {/if}
 </div>
 
 <style>
-  .configure { grid-column: 1 / -1; padding: 16px 32px 32px; overflow: auto; }
-  .configure header { padding: 0 0 22px; }
-  .options { display: grid; grid-template-columns: 1.5fr 1fr 1fr; gap: 24px; font-size: 14px; }
-  .options h3 { color: var(--gold); font: 600 20px var(--font-display); border-bottom: 1px solid var(--line); padding-bottom: 10px; }
-  .options label, .mode { display: flex; align-items: baseline; gap: 8px; padding: 6px 0; cursor: pointer; }
-  .options small { display: block; color: var(--ink-3); line-height: 1.5; margin-top: 3px; }
-  input[type=checkbox] { accent-color: var(--accent); }
-  @media (max-width: 800px) { .options { grid-template-columns: 1fr; } .find { flex-wrap: wrap; } }
-  .scrim {
-    position: fixed;
-    inset: 0;
-    z-index: 50;
-    background: rgba(0, 0, 0, 0.45);
-    display: grid;
-    place-items: center;
-    padding: 40px;
+  .gallery{height:100%;display:grid;grid-template-columns:165px minmax(300px,2fr) minmax(0,3fr);grid-template-rows:minmax(0,1fr);max-width:1370px;margin:auto;gap:20px;color:var(--ink)}
+  .configure{grid-area:1/1/-1/-1;overflow:auto;padding:6px 12px}
+  header,.actions,.find,.types button,.options label,.props{display:flex;gap:9px;align-items:center}
+  header{justify-content:space-between;flex-wrap:wrap;gap:14px}
+  .options{display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:24px;font-size:14px}
+  .options label{align-items:baseline;padding:6px 0;cursor:pointer}
+  .options small{display:block;color:var(--ink-2);line-height:1.5;margin-top:3px}
+  input[type=checkbox]{accent-color:var(--accent)}
+  .label{font:650 11px var(--font-ui);letter-spacing:.09em;text-transform:uppercase;color:var(--ink-2)}
+  .types{overflow:auto;border-right:1px solid var(--line);padding-right:12px;display:flex;flex-direction:column;gap:3px}
+  .head{padding:10px}
+  .types button{padding:9px 10px;border-radius:4px;font-size:13px;white-space:nowrap;color:var(--ink)}
+  .types button :global(svg),.ic,.choice[aria-pressed=true]{color:var(--h1)}
+  .types button:hover,.choice:hover{background:var(--bg-input)}
+  .types button.on,.find .on{background:var(--bg-raised);box-shadow:inset 3px 0 var(--h1);font-weight:600;color:var(--ink)}
+  .browse{display:flex;flex-direction:column;min-height:0;min-width:0;gap:12px}
+  .find input{flex:1;min-width:0;font-size:13px}
+  .choices{overflow:auto;padding:2px 4px 3px 2px}
+  .choice{min-height:106px;display:grid;width:100%;grid-template-columns:20px minmax(0,1fr) 16px;align-items:start;gap:10px;padding:16px 14px 14px;margin-bottom:9px;border-radius:5px;border:1px solid var(--line-strong);background:var(--bg-raised);text-align:left;overflow-wrap:anywhere;color:var(--ink)}
+  .choice[aria-pressed=true]{box-shadow:inset 3px 0 var(--h1);border-color:var(--h1);background:var(--bg-input)}
+  strong{font:600 19px/1.15 var(--font-display)}
+  .desc,li p{display:block;font:400 13px/1.5 var(--font-ui);margin:4px 0 0;color:var(--ink-2)}
+  .preview{min-width:0;overflow:auto;background:var(--bg-raised);border:1px solid var(--line-strong);border-top:3px solid var(--h1);border-radius:4px;padding:0 clamp(16px,2cqi,30px) 16px;align-self:start;width:100%;max-height:100%;overflow-wrap:anywhere}
+  .preview header{position:sticky;top:0;padding:20px 0 14px;border-bottom:1px solid var(--line-strong);background:var(--bg-raised)}
+  h2{font:600 30px/1.1 var(--font-display);color:var(--ink);margin:8px 0 0}
+  h3{font:650 11px var(--font-ui);letter-spacing:.1em;text-transform:uppercase;color:var(--h1);margin:24px 0 12px}
+  .props{flex-wrap:wrap;gap:5px}
+  .props span{font-size:12px;border:1px solid var(--line-strong);border-radius:4px;padding:4px 8px}
+  ol{list-style:none;padding:0;margin:0}
+  li{padding:12px 0;border-top:1px solid var(--line)}
+  @container(max-width:900px){
+    .gallery{grid-template-columns:minmax(260px,2fr) minmax(0,3fr);grid-template-rows:auto minmax(0,1fr);gap:12px}
+    .types{grid-column:1/-1;flex-direction:row;border:0;padding:0 0 5px}
+    .head{display:none}
+    .options{grid-template-columns:1fr}
   }
-  .gallery {
-    width: min(1100px, 100%);
-    height: min(720px, 100%);
-    display: grid;
-    grid-template-columns: 200px 1fr;
-    border-radius: 6px;
-    background: var(--glass-strong);
-    box-shadow: var(--shadow);
-    overflow: hidden;
-  }
-  .types {
-    border-right: 1px solid var(--line);
-    padding: 14px 8px;
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    overflow: auto;
-  }
-  .head {
-    padding: 0 10px 8px;
-  }
-  .types button {
-    display: flex;
-    align-items: center;
-    gap: 9px;
-    padding: 7px 10px;
-    border-radius: 8px;
-    font-size: 13px;
-    color: var(--ink-2);
-    text-align: left;
-  }
-  .types button:hover {
-    background: color-mix(in srgb, var(--ink) 5%, transparent);
-  }
-  .types button.on {
-    background: var(--accent-soft);
-    color: var(--ink);
-  }
-  .find { display: flex; gap: 12px; align-items: center; padding: 4px 20px 12px; font-size: 12px; }
-  .find input { flex: 1; min-width: 0; }
-  .facts { color: var(--c, var(--accent-lite)); font-size: 11.5px; line-height: 1.5; }
-  .grid-wrap {
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    min-height: 0;
-  }
-  header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 16px 20px 8px;
-  }
-  h2 {
-    margin: 0;
-    font-size: 26px;
-  }
-  .grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
-    gap: 12px;
-    padding: 8px 20px 20px;
-    overflow: auto;
-    align-content: start;
-  }
-  .card {
-    text-align: left;
-    padding: 14px;
-    border-radius: 6px;
-    border: 1px solid var(--line);
-    background: color-mix(in srgb, var(--ink) 2.5%, transparent);
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    color: var(--ink);
-    cursor: pointer;
-    transition: border-color 0.15s, transform 0.15s;
-  }
-  .card:hover {
-    border-color: color-mix(in srgb, var(--c, var(--accent)) 60%, transparent);
-    transform: translateY(-1px);
-  }
-  .blank {
-    border-style: dashed;
-    justify-content: center;
-    align-items: flex-start;
-  }
-  .card-top {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 14.5px;
-  }
-  .card-top strong { font: 600 20px/1.1 var(--font-display); }
-  .card, .outline li { min-width: 0; }
-  .outline { width: 100%; }
-  .ic {
-    color: var(--c);
-    display: flex;
-  }
-  .mine {
-    margin-left: auto;
-    font-size: 10.5px;
-    padding: 1px 7px;
-    border-radius: 99px;
-    background: var(--accent-soft);
-    color: var(--accent);
-  }
-  .desc {
-    margin: 0;
-    font-size: 12.5px;
-    color: var(--ink-2);
-  }
-  .outline {
-    list-style: none;
-    margin: 4px 0 0;
-    padding: 8px 0 0;
-    border-top: 1px solid var(--line);
-    display: flex;
-    flex-direction: column;
-    gap: 5px;
-  }
-  .outline li {
-    font-size: 12px;
-    display: flex;
-    flex-direction: column;
-  }
-  .sh {
-    font-family: var(--font-display);
-    font-size: 14px;
-    font-weight: 600;
-  }
-  .outline em {
-    color: var(--ink-3);
-    font-size: 11.5px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+  @container(max-width:620px){
+    .gallery{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(118px,35%) minmax(0,1fr)}
+    .preview header{position:static;padding:12px 0}
+    .choice{padding:9px 12px;min-height:auto}
+    .browse{gap:6px}
+    .actions{flex-wrap:wrap}
   }
 </style>
