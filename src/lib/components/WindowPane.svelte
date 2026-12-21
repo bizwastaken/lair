@@ -1,0 +1,82 @@
+<script lang="ts">
+  import {onMount,mount,unmount,type Snippet} from 'svelte';
+  import {panes,detached} from '../panes.svelte';
+  import {menu,closeMenu} from '../contextmenu.svelte';
+  import {drawer} from '../tools/reference.svelte';
+  import {app} from '../store.svelte';
+  import PaneContent from './PaneContent.svelte';
+
+  let {id,title=id,children,wide=false,onreturn,onpop}:{id:string;title?:string;children:Snippet;wide?:boolean;onpop?:()=>void;onreturn?:()=>void}=$props();
+  let anchor:HTMLDivElement;
+  onMount(()=>{
+    // Keep event delegation rooted in the moving host, including in WebView2.
+    const host=document.createElement('div');
+    host.style.display='contents';
+    anchor.append(host);
+    const component=mount(PaneContent,{target:host,props:{children,id}});
+    let child:Window|null=null;
+    let observer:MutationObserver|undefined;
+    let timer:number|undefined;
+    function restore(closing=false){
+      const win=child;
+      child=null;
+      clearInterval(timer);
+      observer?.disconnect();
+      if(menu.open?.pane===id)closeMenu();
+      if(drawer.owner===id)drawer.close();
+      anchor.append(host);
+      if(!closing&&detached[id])onreturn?.();
+      delete detached[id];
+      if(win&&!win.closed)win.close();
+    }
+    function toggle(){
+      if(child){restore();return}
+      try{
+        child=window.open('about:blank','_blank','popup,resizable=yes,width='+(wide?1180:id==='notes'?380:490)+',height=820');
+        if(!child)throw Error();
+        const win=child, doc=win.document;
+        doc.title=title+' · Gamemaster';
+        const base=doc.createElement('base');
+        base.href=document.baseURI;
+        doc.head.append(base);
+        for(const sheet of document.querySelectorAll('link[rel="stylesheet"],style'))doc.head.append(sheet.cloneNode(true));
+        const theme=()=>{
+          for(const from of [document.documentElement,document.body]){
+            const to=from===document.body?doc.body:doc.documentElement;
+            for(const attr of [...to.attributes])if(!from.hasAttribute(attr.name))to.removeAttribute(attr.name);
+            for(const attr of from.attributes)to.setAttribute(attr.name,attr.value);
+          }
+          doc.body.dataset.pane=id;
+          doc.body.style.cssText+=';display:flex;flex-direction:column;height:100dvh;margin:0;background:var(--bg-raised);overflow:hidden';
+        };
+        theme();
+        observer=new MutationObserver(theme);
+        for(const el of [document.documentElement,document.body])observer.observe(el,{attributes:true});
+        doc.body.append(host);
+        detached[id]=true;
+        const returned=()=>{if(child===win)restore()};
+        win.addEventListener('pagehide',returned,{once:true});
+        win.addEventListener('keydown',e=>{
+          if(e.key==='Escape'&&!e.defaultPrevented){
+            if(menu.open)closeMenu();
+            else if(drawer.owner===id)drawer.close();
+          }
+        });
+        win.addEventListener('blur',closeMenu);
+        timer=window.setInterval(()=>{if(win.closed)returned()},400);
+        onpop?.();
+        win.focus();
+      }catch{
+        restore();
+        app.notify('Could not open a second window. Check popup permissions.','error');
+      }
+    }
+    panes.set(id,{toggle,active:()=>!!child&&!child.closed&&child.document.hasFocus(),reset:()=>restore(true),focus:()=>child?.focus()});
+    return ()=>{
+      panes.delete(id);
+      restore(true);
+      void unmount(component);
+    };
+  });
+</script>
+<div bind:this={anchor} style="display:contents"></div>

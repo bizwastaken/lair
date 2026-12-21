@@ -1,10 +1,11 @@
 // Initiative tracker state, shared by the Home widget and (later) the VTT module.
 // Saved in the world's `initiative` setting so a paused fight survives a restart.
+import { wayfarer } from './wayfarer.svelte';
 import { api } from '../api';
 import { app } from '../store.svelte';
 import type { Page } from '../types';
 import { d } from './dice';
-import { compendium, vitals, type Entry } from './compendium.svelte';
+import { compendium, xpOf, vitals, type Entry } from './compendium.svelte';
 
 export type Side = 'party' | 'foe' | 'ally';
 export interface Combatant {
@@ -19,6 +20,9 @@ export interface Combatant {
   ac: number;
   conditions: string[];
   /** Compendium slug for the stat block, or the Lair page it came from. */
+  cr?:string;
+  xp?:number;
+  level?:number;
   slug?: string;
   page?: string;
   hidden?: boolean;
@@ -47,6 +51,8 @@ const prop = (p: Page, keys: string[]) => {
 
 class Initiative {
   combat = $state<Combat>(blank());
+  private last:Combat=blank();
+  previous=$state.raw<Combat>();
   private loadedFor: string | null = null;
 
   /** Read the saved fight for the open world (once per world). */
@@ -55,11 +61,27 @@ class Initiative {
     if (this.loadedFor === key) return;
     this.loadedFor = key;
     const saved = app.settings.initiative as Combat | undefined;
-    this.combat = saved?.list ? saved : blank();
+    this.combat = saved?.list ? $state.snapshot(saved) : blank();
+    this.last=$state.snapshot(this.combat);
+    this.previous=undefined;
+  }
+
+  undo(){
+    if(!this.previous)return;
+    const active=this.combat.started;
+    this.combat=this.previous;
+    this.previous=undefined;
+    this.last=$state.snapshot(this.combat);
+    app.setSetting('initiative',this.last);
+    if(active||this.last.started)wayfarer.update(this.last.started?this.last:blank());
   }
 
   private save() {
-    app.setSetting('initiative', $state.snapshot(this.combat));
+    const snapshot = $state.snapshot(this.combat);
+    this.previous=this.last;
+    this.last=snapshot;
+    app.setSetting('initiative', snapshot);
+    if (snapshot.started) wayfarer.update(snapshot);
   }
 
   get current(): Combatant | undefined {
@@ -73,34 +95,56 @@ class Initiative {
   }
 
   /** Everyone whose subtype is "Party member", with HP, AC and initiative from their page. */
-  async addParty() {
+  async addParty(save=true) {
+    const world=app.worldPath;
     const pages = app.pages.filter((p) => p.type_id === 'character' && p.subtype === 'Party member');
     const full = (await Promise.all(pages.map((p) => api.getPage(p.id)))).filter((p): p is Page => !!p);
+    if(world!==app.worldPath)return;
     for (const p of full) {
       if (this.combat.list.some((c) => c.page === p.id)) continue;
+      this.addFromPage(p,'party',false);
+    }
+    this.sort();
+    if(save)this.save();
+  }
+
+  addFromPage(p:Page,side:Side,save=true) {
       const max = prop(p, ['hp_max', 'max_hp', 'maxhp', 'hp']);
       const hp = prop(p, ['hp']);
       this.combat.list.push({
-        id: uid(), name: p.title, side: 'party', init: null, bonus: prop(p, ['init', 'init_bonus', 'initiative']) || 0,
-        max: max || 0, hp: Number.isFinite(hp) ? hp : max || 0, temp: 0, ac: prop(p, ['ac']) || 10, conditions: [], page: p.id,
+        id: uid(), name: p.title, side, init: null, bonus: prop(p, ['init', 'init_bonus', 'initiative']) || 0,
+        max: max || 0, hp: Number.isFinite(hp) ? hp : max || 0, temp: 0, ac: prop(p, ['ac']) || 10, conditions: [], page: p.id, level:prop(p,['level'])||1, cr:String(p.props.cr??''),
       });
-    }
-    this.sort();
-    this.save();
+      const added=this.combat.list.at(-1)!;
+      if(save){this.sort();this.save();}
+      return added;
   }
 
-  addCreature(e: Entry, count = 1, side: Side = 'foe') {
+  addCreature(e: Entry, count = 1, side: Side = 'foe',save=true) {
+    count=Math.max(1,Math.min(20,Math.trunc(count)||1));
     const v = vitals(e);
-    const same = this.combat.list.filter((c) => c.slug === e.slug).length;
+    const used=new Set(this.combat.list.map(c=>c.name));
+    let num=1;
     for (let i = 0; i < count; i++) {
-      const num = same + i + 1;
+      let name=e.name;
+      if(count>1||used.has(name))do{name=e.name+' '+num++}while(used.has(name));
+      used.add(name);
       this.combat.list.push({
-        id: uid(), name: count > 1 || same ? `${e.name} ${num}` : e.name, side, init: this.combat.started ? d(20) + v.init : null,
-        bonus: v.init, hp: v.hp, max: v.hp, temp: 0, ac: v.ac, conditions: [], slug: e.slug,
+        id: uid(), name, side, init: this.combat.started ? d(20) + v.init : null,
+        bonus: v.init, hp: v.hp, max: v.hp, temp: 0, ac: v.ac, conditions: [], slug: e.slug, cr:v.cr, xp:xpOf(e),
       });
     }
     this.sort();
-    this.save();
+    if(save)this.save();
+  }
+
+  async addEncounter(foes:{entry:Entry;count:number}[],start=false){
+    const world=app.worldPath;
+    if(start)await this.addParty(false);
+    if(world!==app.worldPath)return;
+    for(const {entry,count} of foes)this.addCreature(entry,count,'foe',false);
+    if(start&&!this.combat.started)this.start();
+    else this.save();
   }
 
   addCustom(name: string, side: Side = 'foe') {
@@ -110,14 +154,14 @@ class Initiative {
   }
 
   /** Roll for everyone without a number. Party members keep what their players said. */
-  rollMissing(includeParty = false) {
+  rollMissing(includeParty = false,save=true) {
     for (const c of this.combat.list) if (c.init == null && (includeParty || c.side !== 'party')) c.init = d(20) + c.bonus;
     this.sort();
-    this.save();
+    if(save)this.save();
   }
 
   start() {
-    this.rollMissing();
+    this.rollMissing(false,false);
     this.combat.started = true;
     this.combat.turn = 0;
     this.combat.round = 1;
@@ -178,11 +222,13 @@ class Initiative {
 
   /** End the fight: foes go, the party stays with their HP. */
   end() {
+    if (this.combat.started) wayfarer.update(blank());
     this.combat = { list: this.combat.list.filter((c) => c.side === 'party').map((c) => ({ ...c, init: null, conditions: [] })), turn: 0, round: 1, started: false };
     this.save();
   }
 
   clear() {
+    if (this.combat.started) wayfarer.update(blank());
     this.combat = blank();
     this.save();
   }

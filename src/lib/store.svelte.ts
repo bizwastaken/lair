@@ -1,58 +1,146 @@
 // App-wide state (Svelte 5 runes). Components read `app` directly and call
 // the actions below; all persistence goes through `api`.
 
+import {leavePreparation, showTool, toolkit} from './toolkit.svelte';
+import {emptyTabs, restoreTabs, selectTab, closeTab, mergeTabs, type Pane} from './noteTabs';
+import { wayfarer } from './tools/wayfarer.svelte';
 import { pageFields } from './props/fields';
-import type { Draw } from './tools/rollTables';
+import type { Roll } from './tools/dice';
+import type { Draw, Generator } from './tools/rollTables';
 import { api, type DeviceConfig } from './api';
 import type { Page, PageSummary, PageType, Settings } from './types';
-import { PARTY_FIELDS, STARTER_TYPES } from './seed';
-import { joinSections, splitSections, templateProps, templatesFor, type Template } from './templates';
-import { DEFAULT_CALENDAR, fmtIso, parseDate, type Calendar, type GDate } from './calendar';
+import { starterBody, missingAtlasKinds, cardTypeAdditions, cardTypeIds, PARTY_FIELDS, STARTER_TYPES } from './seed';
+import { joinSections, splitSections, sessionDefaults, templateProps, templatesFor, type Template } from './templates';
+import { resolveCalendar, fmtIso, parseDate, type Calendar, type GDate } from './calendar';
+
+function newSidekick() {
+  return {
+    tableDraft:null as null|{key:string;name:string;body:string},
+    source:'', dice:[] as Roll[], history:[] as Draw[], mode:'Tables' as Generator | 'Tables', option:'', query:'',
+    locked:{} as Record<string,string>, previous:undefined as { name:string; parts:Record<string,string> } | undefined,
+  };
+}
 
 export type View =
-  | { name: 'home' }
+  | { name: 'home'; board?: boolean }
   | { name: 'page'; id: string; edit?: boolean }
-  | { name: 'type'; id: string }
+  | { name: 'type'; id: string; subtype?:string }
   | { name: 'graph'; tab?: string }
   | { name: 'timeline' }
   | { name: 'boards' }
   | { name: 'board'; id: string }
-  | { name: 'maps' }
-  | { name: 'map'; id: string }
-  | { name: 'sidekick' }
+  | { name:'notepad' }
+  | { name: 'maps'; place?:string }
+  | { name: 'map'; id: string; via?:string[]; beside?:boolean; pin?:string; place?:string }
   | { name: 'table' }
   | { name: 'settings'; tab?: string };
 
 class AppState {
   ready = $state(false);
-  // Shared between Home and the full Sidekick screen, never written to a world.
-  sidekick = $state({ source: '', history: [] as Draw[] });
+  // Shared between Sidekick and its table library, never written to a world.
+  sidekick = $state(newSidekick());
   /** Folder of the open world, or null when none is open (desktop only). */
   worldPath = $state<string | null>(null);
   device = $state<DeviceConfig>({ last: null, recent: [], library: null });
   settings = $state<Settings>({});
+  // Give legacy Quiet worlds the new default without overwriting their saved palette.
+  parchment = $derived(this.settings.pageStyle === 'wayfarer' ||
+    ((!this.settings.pageStyle || this.settings.pageStyle === 'night') && (!this.settings.palette || this.settings.palette === 'quiet')));
   types = $state<PageType[]>([]);
   pages = $state<PageSummary[]>([]);
+  relationVersion=$state(0);
+  deleting=new Set<string>();
+  private writes=new Map<string, Promise<Page>>();
+  private drafts=new Map<string, Page>();
+  async readNote(id:string) {
+    // A pane move can remount an editor before its previous save reaches SQLite.
+    while(this.writes.has(id))await this.writes.get(id)!.catch(()=>undefined);
+    const draft=this.drafts.get(id);
+    return draft?structuredClone(draft):api.getPage(id);
+  }
+  hasDraft(id:string){return this.drafts.has(id)}
+  private async finishWrites(){
+    await Promise.all(this.writes.values());
+    if(this.drafts.size)throw Error('Save your unsaved notes before switching campaigns.');
+  }
   view = $state<View>({ name: 'home' });
   history = $state<View[]>([]);
+  forwardStack = $state<View[]>([]);
+  noteHistory = $state<{page?:string}|null>(null);
   paletteOpen = $state(false);
   /** Page shown full screen to players (secrets hidden), or null. */
   playerView = $state<string | null>(null);
   /** Page open in the right-hand split pane, if any. */
-  split = $state<string | null>(null);
-  /** Template gallery, optionally filtered to one type. */
-  gallery = $state<null | { typeId: string | null }>(null);
+  // Remember the note lock for the lifetime of each open tab on this device.
+  readonly lockedTabs=new Set<string>();
+  tabs = $state(emptyTabs());
+  split = $derived(this.tabs.beside);
+  private get tabKey() { return 'gamemaster.tabs.v1.'+this.worldPath; }
+  private keepTabs(){
+    if(!this.worldPath)return;
+    try { localStorage.setItem(this.tabKey,JSON.stringify({...this.tabs,closed:[]})); }
+    catch { this.notify('Could not remember the tab layout on this device.','error'); }
+  }
+  private syncTabs(){
+    if(this.view.name==='page' && this.view.id!==this.tabs.active){
+      this.view=this.tabs.active?{name:'page',id:this.tabs.active}:{name:'home'};
+    }
+    this.keepTabs();
+  }
+  moveTab(id:string,pane:Pane,before?:string|null){
+    if(!this.pageById.has(id))return;
+    leavePreparation();
+    if(pane==='main' && this.tabs.active!==id)this.rememberView();
+    selectTab(this.tabs,id,pane,before);
+    if(pane==='main')this.view={name:'page',id};
+    else if(this.view.name==='map')this.view.beside=true;
+    this.syncTabs();
+  }
+  closeTab(id:string){
+    if(this.tabs.locked.includes(id))return this.notify('Unpin this tab before closing it.');
+    this.lockedTabs.delete(id);
+    closeTab(this.tabs,id);
+    this.syncTabs();
+  }
+  pinTab(id:string){
+    const list=this.tabs.locked;
+    this.tabs.locked=list.includes(id)?list.filter(k=>k!==id):[...list,id];
+    this.keepTabs();
+  }
+  reopenTab(){
+    const entry=this.tabs.closed.at(-1);
+    if(entry)this.moveTab(entry.id,entry.pane);
+    else this.notify('No recently closed notes.');
+  }
+  joinPanes(){
+    mergeTabs(this.tabs);
+    this.keepTabs();
+  }
+  cycleTab(pane:Pane,step:number){
+    const list=this.tabs[pane];
+    if(!list.length)return;
+    const current=list.indexOf((pane==='main'?this.tabs.active:this.split)??'');
+    const next=current<0?(step>0?0:list.length-1):(current+step+list.length)%list.length;
+    this.moveTab(list[next],pane);
+  }
+  splitPad: { id: string; append(text: string): Promise<Page> } | null = null;
+  /** The quick-create dialog. The full template gallery has its own tab. */
+  gallery = $state<null | { typeId: string | null; quick?:boolean }>(null);
   toast = $state<{ text: string; kind: 'info' | 'error' } | null>(null);
 
   typeById = $derived(new Map(this.types.map((t) => [t.id, t])));
   pageById = $derived(new Map(this.pages.map((p) => [p.id, p])));
   pageByTitle = $derived(new Map(this.pages.map((p) => [p.title.toLowerCase(), p])));
+  visited = $derived.by(() => {
+    const ids = new Set([...this.history, this.view].reverse().flatMap(v => v.name === 'page' ? [v.id] : []));
+    return [...ids].flatMap(id => this.pageById.get(id) ?? []).slice(0, 7);
+  });
   recent = $derived([...this.pages].sort((a, b) => b.updated - a.updated).slice(0, 8));
   pinned = $derived(this.pages.filter((p) => p.pinned));
   /** The world's in-world calendar (imported from Calendarium or edited in Settings). */
-  calendar = $derived<Calendar>({ ...DEFAULT_CALENDAR, ...((this.settings.calendar as Partial<Calendar>) ?? {}) });
+  calendar = $derived<Calendar>(resolveCalendar(this.settings.calendar as Partial<Calendar>|undefined));
   /** The in-world "today". */
-  today = $derived<GDate>(parseDate(this.settings.today) ?? { year: 1, month: 0, day: 1 });
+  today = $derived<GDate>(parseDate(this.settings.today) ?? { year: this.calendar.harptos?1492:1, month: 0, day: 1 });
   /** Pages with an in-world date, for the calendar and timeline. */
   dated = $derived(
     this.pages
@@ -63,16 +151,29 @@ class AppState {
   customTemplates = $derived<Template[]>(((this.settings.templates as Template[]) ?? []).map((t) => ({ ...t, custom: true })));
 
   templatesFor(typeId: string | null) {
-    return templatesFor(typeId, this.customTemplates);
+    const ids=cardTypeIds(this.types);
+    return templatesFor(null,this.customTemplates).map(t=>{
+      if(t.custom)return t;
+      const id=ids.get(t.typeId)??t.typeId;
+      const subtype=this.typeById.get(id)?.subtypes.find(s=>s.toLowerCase()===t.subtype?.toLowerCase())??t.subtype;
+      return {...t,typeId:id,subtype,fields:t.fields?.map(f=>f.ref?{...f,ref:ids.get(f.ref)??f.ref}:f)};
+    }).filter(t=>!typeId||t.typeId===typeId);
+  }
+
+  quickCreate(){
+    this.paletteOpen=false;
+    this.gallery={typeId:null,quick:true};
   }
 
   openGallery(typeId: string | null = null) {
     this.paletteOpen = false;
-    this.gallery = { typeId };
+    this.gallery=null;
+    toolkit.templateFilter={typeId};
+    showTool('Templates');
   }
 
   createFrom(t: Template) {
-    return this.newPage(t.typeId, '', { subtype: t.subtype ?? '', body: t.body, props: templateProps(t) });
+    return this.newPage(t.typeId, '', { subtype: t.subtype ?? '', body: t.body, props: {...sessionDefaults(t,fmtIso(this.today)), ...templateProps(t)} });
   }
 
   /** Save a page's body as a reusable template. Prompts are kept; written text is dropped. */
@@ -105,20 +206,35 @@ class AppState {
     this.ready = true;
   }
 
-  async openWorld(folder: string) {
-    this.settings = await api.openWorld(folder);
-    this.sidekick = { source: '', history: [] };
+  async openWorld(folder: string, create = false) {
+    await this.finishWrites();
+    this.settings = await api.openWorld(folder, create);
+    wayfarer.reset();
+    this.lockedTabs.clear();
+    this.tabs=emptyTabs();
+    this.sidekick = newSidekick();
     this.worldPath = folder;
     this.view = { name: 'home' };
     this.history = [];
+    this.forwardStack=[];this.noteHistory=null;
     await this.refresh();
+    try { this.tabs=restoreTabs(localStorage.getItem(this.tabKey),this.pageById); }
+    catch { this.tabs=emptyTabs(); }
+    if(this.tabs.active)this.view={name:'page',id:this.tabs.active};
     this.device = await api.deviceConfig();
   }
 
   async closeWorld() {
+    try { await this.finishWrites(); }
+    catch { return this.notify('Save your unsaved notes before switching campaigns.','error'); }
     await api.closeWorld();
-    this.sidekick = { source: '', history: [] };
-    this.split = null;
+    wayfarer.reset();
+    this.history = [];
+    this.forwardStack=[];this.noteHistory=null;
+    this.sidekick = newSidekick();
+    this.lockedTabs.clear();
+    this.tabs=emptyTabs();
+    this.view={name:"home"};
     this.worldPath = null;
     this.types = [];
     this.pages = [];
@@ -128,6 +244,32 @@ class AppState {
 
   async refresh() {
     let [types, pages] = await Promise.all([api.listTypes(), api.listPages()]);
+    if(this.settings.onboarded && !this.settings.cardTypesV1){
+      const updates=cardTypeAdditions(types);
+      for(const type of updates)await api.saveType(type);
+      if(updates.length) types=await api.listTypes();
+      await this.setSetting('cardTypesV1',true);
+    }
+    if(this.settings.onboarded&&!this.settings.atlasKindsV2){
+      const location=types.find(t=>t.id===cardTypeIds(types).get('location'));
+      if(location){
+        const additions=missingAtlasKinds(location.subtypes,!!this.settings.atlasKindsV1);
+        if(additions.length){
+          await api.saveType({...location,subtypes:[...location.subtypes,...additions]});
+          types=await api.listTypes();
+        }
+        await this.setSetting('atlasKindsV2',true);
+      }
+    }
+    if(this.settings.onboarded&&!this.settings.notepadV1){
+      if(!types.some(t=>t.id==='notepad')){
+        await api.saveType({id:'notepad',name:'Notepad',plural:'Notepads',icon:'feather',
+          color:types.find(t=>t.id==='session')?.color??STARTER_TYPES[0].color,
+          subtypes:['Idea','Clue','Rumour','Reminder'],fields:[],body_template:'',sort:Math.max(0,...types.map(t=>t.sort))+1});
+        types=await api.listTypes();
+      }
+      await this.setSetting('notepadV1',true);
+    }
     // Worlds made before party cards existed get the party fields added once.
     const ch = types.find((t) => t.id === 'character');
     if (ch && !ch.fields.some((f) => f.key === 'player')) {
@@ -167,14 +309,28 @@ class AppState {
     await this.refresh();
   }
 
+  private navigate(v:View){
+    leavePreparation();
+    if(v.name==='page')selectTab(this.tabs,v.id,'main');
+    else this.tabs.active=null;
+    this.view=v;
+    this.paletteOpen=false;
+    this.keepTabs();
+  }
+  private rememberView(){
+    this.history=[...this.history.slice(-30),this.view];
+    this.forwardStack=[];
+  }
   go(v: View) {
-    this.history = [...this.history.slice(-30), this.view];
-    this.view = v;
-    this.paletteOpen = false;
+    if(v.name==='page' && (!this.pageById.has(v.id)||this.deleting.has(v.id)))return;
+    if(v.name!=='page'||this.tabs.active!==v.id)this.rememberView();
+    this.navigate(v);
   }
 
   openSplit(id: string) {
-    this.split = id;
+    leavePreparation();
+    if(this.tabs.active===id)return;
+    this.moveTab(id,'side');
   }
 
   /** Ctrl/Cmd or Shift click opens a page in the split pane instead. */
@@ -184,10 +340,19 @@ class AppState {
   }
 
   back() {
+    if(toolkit.current){leavePreparation();return}
     const prev = this.history.at(-1);
     if (!prev) return;
     this.history = this.history.slice(0, -1);
-    this.view = prev;
+    this.forwardStack.push(this.view);
+    this.navigate(prev);
+  }
+
+  forward(){
+    const next=this.forwardStack.pop();
+    if(!next)return;
+    this.history.push(this.view);
+    this.navigate(next);
   }
 
   openTitle(title: string) {
@@ -199,23 +364,53 @@ class AppState {
   async newPage(typeId: string, title = '', extra: Partial<Page> = {}) {
     const type = this.typeById.get(typeId);
     const name = title || `New ${type?.name ?? 'page'}`;
-    const p = await api.savePage({ type_id: typeId, title: name, body: type?.body_template ?? '', ...extra });
+    const p = await api.savePage({ type_id: typeId, title: name, body: starterBody(type,cardTypeIds(this.types).get('session')===typeId), ...extra });
     await this.refresh();
     this.go({ name: 'page', id: p.id, edit: true });
     return p;
   }
 
   async savePage(p: Partial<Page> & { type_id: string; title: string }) {
-    const saved = await api.savePage(p);
-    await this.refresh();
-    return saved;
+    const write=async()=>{
+      const saved=await api.savePage(p);
+      await this.refresh();
+      return saved;
+    };
+    if(!p.id)return write();
+    if(this.deleting.has(p.id)||!this.pageById.has(p.id))throw Error('This page has been deleted.');
+    const id=p.id, previous=this.writes.get(id);
+    const pending=previous?previous.then(write,write):write();
+    this.writes.set(id,pending);
+    try{
+      const saved=await pending;
+      this.drafts.delete(id);
+      return saved;
+    }catch(error){
+      if(p.body!==undefined && p.props!==undefined && p.created!==undefined)this.drafts.set(id,p as Page);
+      throw error;
+    }finally{
+      if(this.writes.get(id)===pending)this.writes.delete(id);
+    }
   }
 
   async deletePage(id: string) {
-    await api.deletePage(id);
-    if (this.split === id) this.split = null;
-    await this.refresh();
-    this.view = { name: 'home' };
+    if(this.deleting.has(id))return;
+    this.deleting.add(id);
+    try {
+      await this.writes.get(id)?.catch(()=>undefined);
+      await api.deletePage(id);
+      this.drafts.delete(id);
+    }
+    catch(error){this.deleting.delete(id); throw error}
+    this.lockedTabs.delete(id);
+    closeTab(this.tabs,id,true);
+    if(this.noteHistory?.page===id)this.noteHistory=null;
+    if(this.playerView===id)this.playerView=null;
+    this.pages=this.pages.filter(page=>page.id!==id);
+    this.forwardStack=this.forwardStack.filter(v=>v.name!=='page'||v.id!==id);
+    this.history=this.history.filter(v=>v.name!=='page'||v.id!==id);
+    this.syncTabs();
+    try { await this.refresh(); } finally {this.deleting.delete(id)}
   }
 
   /** Turn a stored image reference (data URL, web URL or world-relative path) into a loadable URL. */

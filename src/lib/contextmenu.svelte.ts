@@ -17,14 +17,14 @@ export interface MenuItem {
 }
 
 class MenuState {
-  open = $state<{ x: number; y: number; items: MenuItem[] } | null>(null);
+  open = $state<{ pane?: string; x: number; y: number; items: MenuItem[] } | null>(null);
 }
 export const menu = new MenuState();
 
 export function showMenu(e: MouseEvent, items: MenuItem[]) {
   e.preventDefault();
   e.stopPropagation();
-  menu.open = { x: e.clientX, y: e.clientY, items };
+  menu.open = { pane:(e.target as Node)?.ownerDocument?.body.dataset.pane, x: e.clientX, y: e.clientY, items };
 }
 
 export function closeMenu() {

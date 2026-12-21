@@ -2,7 +2,7 @@
   // Settings > Calendar: build a custom calendar (months, weekdays, moons,
   // eras) and set the in-world date. Saved as the `calendar` setting.
   import { app } from '../store.svelte';
-  import { DEFAULT_CALENDAR, daysPerYear, fmtIso, fmtLong, parseDate, type Calendar } from '../calendar';
+  import { DEFAULT_CALENDAR, STANDARD_CALENDAR, validDate, daysPerYear, fmtIso, fmtLong, parseDate, type Calendar } from '../calendar';
   import Icon from '../components/Icon.svelte';
 
   let cal = $state<Calendar>(structuredClone($state.snapshot(app.calendar)));
@@ -12,10 +12,10 @@
     timer = setTimeout(() => app.setSetting('calendar', $state.snapshot(cal)), 400);
   }
   let today = $state(fmtIso(app.today));
-  const todayOk = $derived(!!parseDate(today));
+  const todayOk = $derived(validDate(cal,parseDate(today)));
 
-  function reset() {
-    cal = structuredClone(DEFAULT_CALENDAR);
+  function reset(preset:Calendar) {
+    cal = structuredClone(preset);
     save();
   }
   function move<T>(arr: T[], i: number, by: number) {
@@ -28,7 +28,7 @@
 
 <h2>Calendar</h2>
 <p class="muted">
-  Lair dates use your calendar everywhere: the Home calendar, the timeline, and in-world date fields (written like {fmtIso(app.today)}).
+  Gamemaster dates use your calendar everywhere: the Home calendar, the timeline, and in-world date fields (written like {fmtIso(app.today)}).
   Importing an Obsidian vault brings over its Calendarium calendar.
 </p>
 
@@ -39,11 +39,16 @@
   <div class="row">
     <input class="input narrow" bind:value={today} />
     <button class="btn" disabled={!todayOk} onclick={() => app.setToday(parseDate(today)!)}>Set</button>
-    {#if todayOk}<span class="muted">{fmtLong(app.calendar, parseDate(today)!)}</span>{/if}
+    {#if todayOk}<span class="muted">{fmtLong(cal, parseDate(today)!)}</span>{/if}
   </div>
 </div>
 
+{#if cal.harptos}
+  <p>Faerûn · Three tendays per month, five festivals and Shieldmeet every fourth year. Use day 31 for the festival following a month and 07-32 for Shieldmeet.</p>
+  <button class="btn small" onclick={()=>{cal.harptos=false;save()}}>Customise months without festivals</button>
+{/if}
 <div class="cols">
+  {#if !cal.harptos}
   <section>
     <h3>Months <span class="muted">{cal.months.length} months, {daysPerYear(cal)} days a year</span></h3>
     {#each cal.months as m, i}
@@ -76,6 +81,7 @@
     </label>
   </section>
 
+  {/if}
   <section>
     <h3>Moons</h3>
     {#each cal.moons as m, i}
@@ -106,7 +112,8 @@
   </section>
 </div>
 
-<button class="btn danger reset" onclick={reset}>Start over with the standard calendar</button>
+<button class="btn reset" onclick={()=>reset(DEFAULT_CALENDAR)}>Use Faerûn · Calendar of Harptos</button>
+<button class="btn reset" onclick={()=>reset(STANDARD_CALENDAR)}>Use standard calendar</button>
 
 <style>
   h3 {

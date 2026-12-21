@@ -41,6 +41,8 @@ export interface PageSummary {
   end?: string;
   /** Original vault-relative filename, available on imported page summaries. */
   obsidian_path?: string;
+  /** Matching property keys on backlink results. */
+  via?: string[];
 }
 
 export interface Page extends PageSummary {
@@ -81,7 +83,7 @@ export interface Settings {
   showSecrets?: boolean;
   palette?: string; // id in src/lib/palettes.ts
   corners?: 'square' | 'soft' | 'round';
-  pageStyle?: 'night' | 'parchment' | 'codex';
+  pageStyle?: 'night' | 'parchment' | 'codex' | 'wayfarer' | 'dark';
   [key: string]: unknown;
 }
 
@@ -141,6 +143,8 @@ export interface BoardSummary {
 
 /** A pin on a map. x and y are fractions of the image (0..1). */
 export interface MapPin {
+  pageId?: string;
+  symbol?: string;
   id: string;
   x: number;
   y: number;
@@ -157,9 +161,11 @@ export interface WorldMap {
   id: string;
   name: string;
   image: string;
-  data: { pins: MapPin[]; view?: { x: number; y: number; k: number } };
+  data: { pins: MapPin[]; routes?: import('./maps/routes').MapRoute[]; scale?: import('./maps/routes').MapScale; view?: import('./maps/atlas').Camera; territories?:import('./maps/atlas').Territory[]; hideBorders?:boolean; hideNames?:boolean };
   updated: number;
 }
+
+export interface BattleMap {id:string; name:string; image:string}
 
 export interface MapSummary {
   id: string;

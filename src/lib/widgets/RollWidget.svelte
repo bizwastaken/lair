@@ -2,7 +2,7 @@
   // A one-button roll: long rest interruptions, weather and similar quick checks.
   import Icon from '../components/Icon.svelte';
 
-  let { kind }: { kind: 'rest' | 'weather' } = $props();
+  let { kind, compact=false }: { kind: 'rest' | 'weather'; compact?:boolean } = $props();
 
   // Generic weather; your own table can replace this once roll tables arrive.
   const WEATHER = [
@@ -26,8 +26,8 @@
 
 <div class="roll">
   <div class="top">
-    <span class="hint muted">{kind === 'rest' ? 'Roll a d100. 51 or higher, something happens.' : 'Roll for today’s weather.'}</span>
-    <button class="btn primary sm" onclick={roll}><Icon name="dices" size={14} /> Roll</button>
+    {#if compact}<strong class="hint">{kind==='rest'?'Long rest':'Weather'}</strong>{:else}<span class="hint muted">{kind === 'rest' ? 'Roll a d100. 51 or higher, something happens.' : 'Roll for today’s weather.'}</span>{/if}
+    <button title={kind==='rest'?'Roll for a long rest interruption (51+ on d100)':'Roll for weather'} class="btn primary sm" onclick={roll}><Icon name="dices" size={14} /> Roll</button>
   </div>
   {#if result}
     <div class="result fade-in" class:alert={kind === 'rest' && (die ?? 0) >= 51}>
@@ -51,6 +51,7 @@
     align-items: center;
     gap: 10px;
   }
+  strong.hint{font:600 17px var(--font-display);color:var(--h2)}
   .hint {
     flex: 1;
   }
@@ -69,8 +70,8 @@
     font-weight: 600;
   }
   .result.alert {
-    background: rgba(224, 139, 122, 0.12);
-    color: #f3c3b8;
+    background: var(--accent-soft);
+    color: var(--accent);
   }
   .result.empty {
     font-family: var(--font-ui);

@@ -3,7 +3,7 @@
 // and are hidden when secrets are switched off (for showing players).
 
 import { Marked, type Tokens } from 'marked';
-import { calloutIcons } from './callouts';
+import { calloutIcons,calloutKind } from './callouts';
 import DOMPurify from 'dompurify';
 
 export interface RenderOptions {
@@ -122,7 +122,7 @@ export function render(md: string, opts: RenderOptions): string {
           const token = {
             type: 'callout',
             raw: m[0],
-            kind: m[1].toLowerCase(),
+            kind: calloutKind(m[1]),
             fold: m[2],
             title: m[3],
             tokens: [] as Tokens.Generic[],

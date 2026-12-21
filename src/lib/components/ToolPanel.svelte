@@ -1,0 +1,71 @@
+<script lang="ts">
+  import Currency from '../tools/Currency.svelte';
+  import ReferenceBrowser from '../tools/ReferenceBrowser.svelte';
+  import StatBuilder from '../tools/StatBuilder.svelte';
+  import Encounters from '../tools/Encounters.svelte';
+  import Shops from '../tools/Shops.svelte';
+  import PaneButton from './PaneButton.svelte';
+  import {detached} from '../panes.svelte';
+  import {showTool,wideTool,toolkit,dock,parked,type Tool} from '../toolkit.svelte';
+  import TemplateGallery from './TemplateGallery.svelte';
+  import TableLibrary from '../tools/TableLibrary.svelte';
+  import CalendarWidget from '../widgets/CalendarWidget.svelte';
+  import TravelWidget from '../widgets/TravelWidget.svelte';
+  import RollWidget from '../widgets/RollWidget.svelte';
+  import { drawer } from '../tools/reference.svelte';
+  import { app } from '../store.svelte';
+  import Icon from './Icon.svelte';
+  import DiceWidget from '../widgets/DiceWidget.svelte';
+  import SoundWidget from '../widgets/SoundWidget.svelte';
+  import RulesWidget from '../widgets/RulesWidget.svelte';
+  let { tool, close }: {tool:Tool; close:()=>void} = $props();
+  const wide=$derived(wideTool(tool));
+  const popped=$derived(detached[tool.name]);
+</script>
+
+<aside hidden={wide?!popped&&toolkit.current?.name!==tool.name:parked.some(t=>t.name===tool.name)} class:wide class:popped aria-label={tool.name+' panel'}>
+  <header>
+    <Icon name={tool.icon} size={16}/><h2>{tool.name}</h2>
+    {#if !popped&&!wide&&!detached.combat&&(dock.tracker||dock.browser)}
+      <button class="btn icon ghost" title="Return to combat" onclick={()=>showTool(dock.tracker?'Initiative':'Creatures')}><Icon name="swords" size={15}/></button>
+    {/if}
+    <PaneButton id={tool.name}/>
+    <button class="btn icon ghost" title="Close tool" onclick={()=>{drawer.close();close()}}><Icon name="x" size={17}/></button>
+  </header>
+  <div class="body">
+    {#if tool.name==='Dice'}<DiceWidget />
+    {:else if tool.name==='Soundbar'}<SoundWidget />
+    {:else if tool.name==='Templates'}<TemplateGallery/>
+    {:else if tool.name==='Roll Tables'}<TableLibrary/>
+    {:else if tool.name==='Travel'}
+      <div class="journey">
+        <TravelWidget/>
+        <div class="checks"><RollWidget compact kind="weather"/><RollWidget compact kind="rest"/></div>
+        <button class="btn small" onclick={()=>{app.go({name:'maps'});close()}}><Icon name="map"/>Cartography</button>
+        <CalendarWidget/>
+      </div>
+    {:else if tool.name==='Currency'}<Currency/>
+    {:else if tool.name==='Compendium'}<ReferenceBrowser creatures={false}/>
+    {:else if tool.name==='Statblock Builder'}<StatBuilder/>
+    {:else if tool.name==='Encounter Builder'}<Encounters/>
+    {:else if tool.name==='Shops'}<Shops/>
+    {:else}<RulesWidget />{/if}
+  </div>
+</aside>
+
+<style>
+  aside[hidden]{display:none}
+  aside{display:flex;flex-direction:column;min-height:0;height:100%;min-width:0;padding:0 14px 12px;background:var(--bg-raised);container-type:inline-size}
+  aside.wide{background:var(--bg-note);padding:9px 22px 16px}
+  .wide:not(.popped){flex:1;height:auto}
+  header{flex:none;display:flex;align-items:center;gap:6px;min-height:45px;color:var(--accent);border-bottom:1px solid var(--line);margin-bottom:12px}
+  h2{flex:1;color:var(--h1);font:600 20px/1.1 var(--font-display);margin:3px 0 0 1px}
+  .wide h2{font-size:24px}
+  @container(max-width:380px){header{gap:2px}h2{font-size:18px}}
+  .body{min-height:0;flex:1;overflow:auto;overscroll-behavior:contain}
+  .journey{display:grid;gap:18px;padding:4px}
+  .checks{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .checks :global(button){font-size:12px}
+  .journey :global(.cal){min-height:330px}
+  .journey :global(.seg.on){background:var(--accent);color:var(--on-art)}
+</style>

@@ -1,0 +1,254 @@
+# Gamemaster
+
+On desktop, use Open folder for a campaign containing world.lair. New campaign starts a database in a folder you choose. Notes, links and Idea pad drafts live in its world.lair SQLite database. Keep the whole folder together when copying or backing up a campaign, including media. Close Gamemaster before copying. Click the folder at the bottom of the sidebar to check the location or switch worlds.
+
+The sidebar holds the Dashboard, Cartography and note index. Use the upper toolbar for search and tools while reading or writing. VTT, Timeline, Webs and Boards sit below the notes.
+
+## Create
+
+Click + Create beside Notes or press Alt + N. Canvas starts a new board. Card opens the template gallery, including your saved templates. Timeline opens the chronicle. Relation tree is also available in Webs. Choose a starting page and up to three levels of connections. You can exclude wiki links to focus on relationships and parent pages.
+
+Choose a category on the left to browse its templates, or search across all categories. Use Blank to start with the usual properties for that category. Event → Quest records a dated milestone. Quest log tracks the objective itself. Ecology groups Flora and Fauna. Existing plant and animal notes keep their original types.
+
+## Browsing a note
+
+Click text to edit it in place. A filled callout renders once you leave it. Click its body to edit it again. Use **Contents** to jump to a heading.
+
+Choose **Lock** or press **Ctrl + E** (**Cmd + E** on Mac) to prevent accidental edits in this tab. **Unlock** or the same shortcut restores editing. The lock lasts until you close the tab or leave the campaign. Links still open other notes. DM secrets stay visible. Use the eye button for the separate player view with secrets hidden.
+
+## Writing and recovery
+
+Hover over a Markdown heading and drag the dotted handle onto another heading at the same level under the same parent. Nested headings and their contents move with it. Use Alt + Shift + ↑ or ↓ to move the current section, and Ctrl / Cmd + Z to undo. The chevron folds the section while this editor is open. Ctrl / Cmd + Shift + . does the same from the keyboard. Contents opens folded sections as needed.
+
+Type / at the start of a line. Try /scene, /todo, /secret, /link or /roll table. Choose a suggestion with Enter or Tab. In the infobox, click the pencil beside a property label to edit its value in place. The linked name still opens the note.
+
+The toolbar clock opens **Note history**. Browse recent edits, revisit notes from this session or search **Recovery** by title. Use Alt + ← and Alt + → outside the editor to go back and forward.
+
+For a single note, open **More → Version history**. Preview the saved Markdown and properties, then choose **Recover a copy**. The new note has its own ID. Existing notes, incoming links and relationship records are left alone. Recovered copies do not recreate map pins or relationships. Earlier edits omit embedded portraits and banners to save space.
+
+From this update onwards, each campaign database keeps up to 24 snapshots per note, including a snapshot before deletion. Within each five-minute interval, the first and most recent pre-edit states are kept. Deleted content can therefore remain in the local campaign file. The desktop app also keeps the last 14 daily database backups on this device, taken when opening the campaign. Keep a separate copy of the full campaign folder for media and protection against drive failure.
+
+## Find a note
+
+World Encyclopedia holds the Atlas, Bestiary and other reference collections. Adventure Log groups the Quest Board, Session Notes and Party. Notepad sits below Cartography. Its Random section shares a draft with the Dashboard. Open **Party** under Adventure Log to add or browse party members. Characters holds NPCs, merchants and patrons. Older Hero, Villain and Mage notes keep their original labels under NPCs. To move a character into Party, change Kind to Party member on the note.
+
+### Party overview
+
+Open **Adventure Log → Party → Overview**. Choose a name to open the character, or use the split icon to keep the roster in view. Choose **Objectives** or **Background** to open a character’s journal. Switch between goals and relationships without moving the roster. Press Escape to return.
+
+- **Set party location** records the group's current position separately from each character’s Where field.
+- **Add objective** creates a personal goal. Choose **Track** beside a linked personal quest to add it to your list. Check off the first open goal directly on the roster, or reopen a completed goal in the journal. The original quest and character notes stay intact.
+- **Shared inventory** tracks quantities of supplies, treasure and property. Adding the same entry again increases its quantity.
+
+Type a name or select a matching note for a location, objective or asset. A unique exact match links to that note. Other entries stay as text. Use **Undo** immediately after removing an entry.
+
+### Note tables
+
+Choose **Table** in any collection. Filter by name, summary or visible property, and select a heading to sort. Click a linked place or faction to open it beside the table. Click a row to open its note, or Shift-click to keep the table open.
+
+Automatic columns prioritise populated worldbuilding fields and adapt to the pane width. Use **Columns** to choose specific fields, including combat stats if needed. **Restore automatic** brings back the default selection. Each collection remembers its view and columns. Party and Characters have independent settings.
+
+Expand a collection to browse its starter folders. Open Atlas → Settlements and click + to add a town, village or city. Atlas uses the same groups when you create a place from a map pin. Look under **Routes** for passes and portals, **Dungeons** for crypts and lairs, and **Planes** for demiplanes. **Worlds** holds the worlds themselves. The sidebar groups notes by subtype and keeps child pages with their parents. These folders are views of your campaign database. Changing a subtype can move a note between groups without moving files on disk.
+
+Ctrl-click a page or press Shift + Enter in search to open it alongside another note. Drag the divider to resize the panes. Double-click it to restore equal widths. In narrow panes, select Show infobox to reveal the picture and facts.
+
+Notes and map previews share a heading and a short list of worldbuilding facts. Edit the values directly in the note or open All properties for the full worldbuilding fields. Character references lead with role, ancestry, whereabouts and faction. Existing combat values stay in the campaign and are available to initiative.
+
+## Note tabs and connections
+
+Open a note to keep it in the tab strip. Right-click a tab to pin it, move it to the other pane or close the other unpinned tabs. Middle-click closes an unpinned tab. Drag tabs to reorder or move them between panes. Closing the split reunites the tabs. Pinned tabs and sidebar pins are independent. Open note IDs and the pane layout are remembered on this device for each campaign folder.
+
+Use Add linked note on a location, faction or character to create a related page in the other pane. Give the original note a unique title first. A character’s Where link, a guild’s Base link and a tavern’s Inside field put them in Residents, Local factions and Establishments on a settlement. Ordinary text mentions with wiki links appear in Connections. Property links use titles, so check them after renaming the target.
+
+### Link existing notes
+
+Choose **Add linked note → Link existing note** on a character, location or faction. Find the other note and select the relationship. For example, select **Has resident** on a town and the character will show **Lives in**. For a tavern, choose **Contains** on the town or **Located in** on the tavern. Use **Based in** on a guild to add it to a settlement’s local factions.
+
+The **Connections** tab lets you add or remove relationships for all note types. Choose **Custom** for your own label. A relationship uses note IDs and survives a rename. It does not change either note’s text or infobox. Removing a relationship leaves independent links in properties or text intact.
+
+Link a character in a session note with [[Character name]] to include that session in the character’s appearances. Dated sessions appear newest first using the campaign calendar. Scenes appear separately. Hover over a linked note for its summary or an extract and up to three worldbuilding facts.
+
+### Large locations
+
+Small locations list connected names on the page. When a location has more than six connections on the page, more than three groups or more than three entries in a group, it switches to **Local directory**. Select a count to browse that section in Connections. **Places** includes establishments, settlements and landmarks. Ordinary mentions stay off the main page.
+
+Search by name or summary and filter by kind, such as Tavern. Use the split button to open a result beside the directory without losing your search. There are eight results per page. **Reset** clears both the filters and the search. Open **Connections** for the full directory.
+
+## Shortcuts
+
+Press Ctrl or Cmd with / for the shortcut list. Alt is Option on Mac. Navigation shortcuts leave text fields alone.
+
+| Keys | Action |
+|---|---|
+| Ctrl or Cmd + P or K | Search, with recently viewed pages first |
+| Shift + Enter | Open a page result beside the main page |
+| Ctrl or Cmd + E | Lock or unlock the current note |
+| Ctrl or Cmd + Tab | Next note tab. Hold Shift for the previous tab |
+| Ctrl or Cmd + W | Close the current unpinned tab |
+| Ctrl or Cmd + Shift + T | Reopen a recently closed note tab |
+| Ctrl or Cmd + S | Save the note in the focused pane |
+| Alt + 1 through 7 | Dashboard, Boards, Cartography, Timeline, Webs, Roll Tables, VTT |
+| Alt + Left | Back |
+| Alt + N | Open Create |
+| Alt + F | Hide or show the sidebar |
+| Alt + S | Toggle Sidekick |
+| Alt + D | Dice |
+| Alt + I | Initiative |
+| Alt + T | Travel tools and calendar |
+| Alt + A | Soundbar |
+| Alt + G | Rules glossary |
+| Esc | Dismiss the active panel |
+| Alt + M | Stop music and ambience |
+| Alt + R | Reroll a Sidekick result or run the selected generator or single table in the library |
+
+Hover over a sidebar page or wiki link to preview it. Pin a page from its header. Click the 204 × 204 infobox square or drop a picture onto it. Pictures crop to fit. Right-click to replace or remove the picture. The More menu exports the current page as Markdown with properties. Artwork and related pages are separate.
+
+Save sound presets from the Soundbar. They remember the current background queue, ambience and channel levels using library-relative paths. Master volume stays local.
+
+## Dashboard
+
+Choose **New Session** under **Session Notes** for a Campaign session, One-shot or short Session log. Campaign sessions use the light prep structure from your TheBadDM vault. One-shots add setting, levels, duration and a scene timing table. Customise the outline to skip optional sections. In an empty Session Planning draft, use **Use a template** to start either adventure format.
+
+The Dashboard has three tabs. **Overview** keeps the Idea pad, recent or pinned notes, campaign details and a preview of up to four threads together. **Session Planning** holds your next session draft. **Open Threads** gathers unresolved work from across the campaign. The world remembers the tab you last chose. A saved Encounters or Travel layout opens on Overview.
+
+Open **Tools** and select **Initiative**, **Soundbar** or **Travel** without leaving the current note or map. Travel includes pace, weather, long rests and the campaign calendar. Use the VTT for encounters on a grid. Search for “Free board” with Ctrl or Cmd + P to use the original canvas, then choose Dashboard to return.
+
+### Open Threads
+
+Use the filters or search by text or source. Select a row to open its note beside the Dashboard. A party objective opens the character note. Use Party to finish an objective. **Add to plan** appends a linked reference to Session Planning. It keeps your existing draft and leaves the source intact. The eye with a slash sets the item aside for this campaign. Use **Set aside → Restore** to bring it back.
+
+- Active quests, quests on hold and quests without a status are included. Close them in the Quest Board. Done or failed quests disappear along with their checklists.
+- Open objectives come from the Party journal. A linked personal quest is listed once as a quest.
+- A checklist item such as `- [ ] Prepare the handout` appears as a task. Check the box in the source note to clear it.
+- Use bullets under **Promises** or **Loose ends**, or mark a line anywhere with `#promise` or `#thread`. Use one item per line. Check it off or strike through the bullet text when resolved. Plain narrative is left alone.
+- Current and upcoming events follow in-world dates, including festivals and ongoing date ranges. Advance the calendar under Travel to update them.
+
+The index uses your campaign notes. The set-aside list remembers each source and its matching thread, so a rewritten item may appear again.
+
+Parchment is the default for new and Quiet worlds. Use Settings → Look to switch to Dark or Light. Choose a campaign banner under Settings → Look. Each note has separate banner and infobox art. Use More to change or hide the banner, or restore the original painting. Dropping a picture on a note changes the infobox picture.
+
+Click Save to notepad or press Ctrl + Enter in the draft. Choose a new notepad and folder or append the text to an existing notepad. Saving clears the draft after the note is saved. Open **Notepad** below Cartography to browse saved ideas, track tasks and deadlines or add goals to the Party. Each of the three quick rolls has a table selector. Use Random Events to roll an event, complication or rumour.
+
+### Session Notes
+
+The campaign and one-shot templates start as Planned with today’s date and the current in-world date. Both dates can be edited. Open **Session Notes** for a chronological table of session titles, summaries and dates. Expand it in the sidebar for a single list. The short **Session log** uses **Log**, **Learned**, **Gained** and **Next Time**. The planner keeps the text of your draft intact.
+
+### Session Planning
+
+Write your plan just like a note. Use **Scene** for a heading, **Clue** or **Secret** for a callout, and **Task** for a checkbox. Type [[ to link a page, drag a note from the sidebar, or type / for more options.
+
+**Look back** shows the most recently edited session. Use the arrow beside its title to choose another session. Click the title or a linked note to open it beside your plan. Click **+** next to an unfinished task to copy it into the draft. The original stays unchanged. Tasks already in your plan are hidden from the list. On narrow screens, Look back starts closed.
+
+Choose **Create session note** to move the draft into Session Notes. The session number is suggested automatically and you can enter your own title. New drafts use the current in-world date. You can edit the date in the saved note.
+
+## Note tabs
+
+**Page** holds the note and its infobox. **Connections** brings together related notes, mentions and local directories. **Callouts** appears when you write content inside a callout. Use **Show in page** to return to that passage. With four or more callouts you can search by text or section and filter by type.
+
+## Sidekick
+
+Click the wizard in the upper-right corner or press Alt + S. Sidekick opens below the wizard and stays in place when you switch pages, resize the sidebar or move combat to another display. Click the wizard again or press Esc to close Sidekick. **Generators** opens the quick rolls. **Reference** shows common rules and pinned or recent notes. For dice, open **Tools → Dice** or press Alt + D. **Rules** searches the glossary. Use **History** for recent or saved results. Open **Roll Tables** or press Alt + 6 for campaign tables, standalone prompts and the tables that power Sidekick. Choose a folder to narrow the list. Follow a linked table to adjust a name, detail or outcome. You can add your own tables, pin favourites and restore a bundled table to its default. Your edits apply to this campaign. Stock updates leave edited tables intact.
+
+Use a bulleted list for equal chances, or a Markdown table with a die and inclusive roll ranges. Use `table: Tavern Names` between backticks to roll another table. Check the result in Library before using it at the table. A campaign note named “Roll Table: Tavern” can also supply a roll table. Pin generated results in History to keep them.
+
+## Table tools
+
+Open **Tools** at the top right for Play, Preparation and Reference. Use the arrow keys to browse, Enter to open and Escape to dismiss. Keyboard shortcuts also work outside text fields. Compact tools use the right sidebar. Shops, Templates, Roll Tables and both builders open in workspace tabs. Click a note or sidebar destination to switch away, then click the tool tab to resume. Save drafts before closing tabs or exiting. Open Templates with Alt + Y, select a layout to preview its infobox and sections, then choose Customise or Create page. Right-click a collection card or table row for page actions. Click Delete page twice to confirm.
+
+In the sidebar, **Assets** opens encounters, shops, roll tables and templates. **Library** opens the Compendium and Rules Glossary. To attach a reference to a Bestiary or item note, choose **Link compendium entry** on the Page tab. The card follows the referenced entry. Unlinking keeps the entry intact.
+
+### Combat sidebar
+
+Use the arrow in the corner of a tool, the VTT or the notes sidebar to open it in a separate window. Drag its title bar to another display. Use **Dock** or close the window to bring it back. The X inside a tool dismisses it. Choosing a detached tool from **Tools** brings its window forward. Keep Gamemaster open while using these windows.
+
+Initiative and Creatures travel together. Pop them out to keep combat visible while rolling dice or calculating shares in the main window. With combat docked, close a utility or click its crossed swords to bring the tracker back.
+
+Use the sidebar icon beside **Tools** or **Alt + J** to show or hide the right sidebar. Initiative and Creatures open together the first time you use Initiative. Close either pane to give the other more room. Use the remaining pane’s header to bring it back. You can keep both open beside notes, maps and Encounter Builder.
+
+Drag either sidebar’s inner edge or the divider between Initiative and Creatures. Double-click to restore the default size. You can also focus a divider and use the arrow keys or Enter. Gamemaster remembers all three sizes on this device. On smaller screens the notes index makes room for combat. Use **Alt + F** to return to the index.
+
+Creatures follows the current turn and shows the next creature during a party member’s turn. Select a monster in the tracker or search results to pin its card. Choose **Follow turns** to resume. Switch between traits and actions, or click an underlined roll. During combat, use **+ Creature** in Initiative to add several copies or a custom combatant.
+
+| Tool | Shortcut | At the table |
+| --- | --- | --- |
+| Initiative | Alt + I | Add the party, enter player rolls and start combat. Click a foe’s name to pin its statblock below the tracker. |
+| Creatures | Alt + B | Find a creature, select a trait or action tab and click a roll. Add it to initiative or edit a copy. |
+| Currency | Alt + C | Enter the coins and party size. Each share uses whole coins. The remainder stays separate. |
+| Encounter Builder | Alt + E | Enter one level per party member. Add foes, change quantities and check the 2024 XP budget. Save a named encounter to use again. |
+| Shops | Alt + H | Name the shop, choose a trade, roll a merchant and restock. Merchant attitude and haggling adjust the base percentage. Selling a unit updates stock and sales. Create a shop note for live inventory and a link back to the shop. |
+| Statblock Builder | Alt + K | Start blank or use Randomise to pick a creature by type and CR. Edit the copy with a live preview. Save to Bestiary creates a linked note. |
+| Compendium | Alt + L | Search creatures, spells, equipment and conditions. Click an entry to read its details. |
+
+In **Session Notes**, use **Link encounter** to attach a saved encounter. **Start Combat** adds the party and foes to the current roster. **Add to combat** adds only the foes, keeping the current turn during a fight. The tracker and VTT share the same combat. The builder uses planning levels. The tracker uses the participating characters’ levels, defaulting to level 1 if missing. Use **Edit combat stats** in the row menu to correct them without changing the character note.
+
+Type damage into the HP box and press Enter. Use `+5` to heal or `t5` for temporary HP. Undo restores the previous tracker change. The row menu also manages conditions. Type `/` in a note for callouts including Read aloud, Clue, Skill check, Hazard, NPC, Combat and Loot.
+
+**Currency** starts with standard D&D coins and splits the purse between party members. Change the number for a different group. Expand **Coin values** for conversions and electrum. Open **Currencies** to add a system, set a campaign default or assign Atlas locations. Each system has its own purse. Select **Pay out in** to convert the total and shares without moving coins between purses. A linked location opens its currency from the infobox. Rates use copper as a common unit. Any fraction smaller than the smallest payout coin stays in the remainder as CP. Shops continue to use standard D&D prices.
+
+Choose the shared assets folder in **Settings → This computer**. Keep one `compendium.json.gz` alongside the shared music and rules. Older campaign packs remain available as a fallback. Encounters and shop stock refer to catalogue entries by ID. Keep those IDs stable if you replace the pack. Custom creatures, shop records, encounter lists and purses belong to individual campaigns.
+
+## VTT and maps
+
+Open the VTT from the sidebar or press Alt + 7. Start with the blank mat or use **New battlemap** to import an image. Use the pencil to rename, replace the image or remove a battlemap. Cartography has a separate collection for world, regional and settlement maps. Each battlemap keeps its own tokens, walls, square grid and fog in the campaign. Initiative is shared across maps. This is a DM view. Tokens remain visible in fog.
+
+When opening an older campaign, unlinked maps with the original Battle map number and no annotations move to the VTT. Other maps stay in Cartography. Existing fights on those maps appear as recovered encounters on blank mats. Use the pencil to supply battle artwork.
+
+### Set up the battle map
+
+Open **Grid**, set the number of squares to trace and choose **Align grid**. Start on a printed grid corner and drag straight along one row or column for that many squares. A longer span improves accuracy. Use the X and Y sliders for fine adjustments. Set the feet per square and change the ink strength, or turn off Visible and keep Snap on for a map that already has lines. Calibration assumes an upright square grid. It leaves existing token centres and walls where you put them.
+
+Scroll to zoom. Drag the background in Move or use the middle mouse button to pan when zoomed in. F fits the map. Measure highlights the squares along your path, excluding your starting square. Set Feet per square and choose how diagonal steps count in Grid or Measure. By default each diagonal costs one square. Alternating counts successive diagonals as one, two, one, two. Radius and Cone use whole squares for their length and preserve the direction of the drag. The cone is as wide at its far end as it is long. Wall draws one segment per drag. Cover adds fog, then Reveal and Hide paint with an adjustable brush. Escape cancels a drag or returns to Move.
+
+### Run an encounter
+
+Drag a note from the sidebar to the table to place a linked token. You can also place a named token, search for a character or creature, or use + beside an existing combatant. Linked tokens use the note banner when available. Select a size from 1 × 1 to 4 × 4. Duplicate creates an independent token. Enable Show names on map for labels.
+
+Select a token and choose **Add to initiative**. Set current HP, maximum HP and AC. Enter the damage or healing amount between the two HP buttons, then click minus or plus. A gold dot marks a condition. Hover for details. Click the active combatant’s name to find its token. Alt + I opens the full tracker.
+
+Delete removes the selected token in Move. Use Ctrl + Z and Ctrl + Shift + Z to undo and redo up to 30 map edits while this battle map is open. On Mac use Command. Live combat, HP and conditions are separate from map history. Removing a token leaves its initiative entry intact.
+
+### Exploring linked maps
+
+Select a pin and choose **Edit pin**. Pick an existing map under **Nested map**, or choose **Create nested map** and select an image. Keep the location note attached so you can read it and use **Open map** from the same pin. Follow pins from the world to a region, town and building. The names across the top trace the path you took. Click one to go back.
+
+Choose **Auto** for a symbol based on the linked location, or pick a symbol and colour yourself. Toggle **Names** to clear labels from a crowded map. Gamemaster remembers the centre, zoom and label visibility for each map.
+
+Select a linked location to see its details. The **Residents**, **Factions** and **Places** tabs show counts and keep the visible list short. Search a busy district by name and open a result beside the map. The split button also opens the pin’s own note beside the map.
+
+### Territories
+
+Choose **Territories → Draw territory**. Click at least three corners around the boundary. Drag a corner to move it or click it to remove it. Name the territory, choose a colour and optionally select a faction under **Controlled by**. Tick **Disputed border** to draw a dashed line. Choose **Save territory**. Use the eye to hide one territory or **Hide layer** to hide all borders.
+
+### Travel in the atlas
+
+Right-click or double-click the map. Search for an existing note and select it, or enter a new name, choose a location kind and use **Create here**. Settlement is the default. You can also drag a sidebar note onto the map. Use Edit pin to change a symbol, unlink a note or attach a nested map. A pin can have both a note and a map.
+
+Open a settlement note and use **Place on map**. Choose a map and click the spot. Click the map name in the infobox to return to the pin. Newly linked pins follow a renamed note. Use **Pins → Settlements only** to narrow the index to inhabited places.
+
+Choose **Measure** and drag a line or click two points. A new map shows image pixels. With the line in place, select **Set scale** or **Adjust scale**, enter the known distance and unit, and save. Drag an endpoint to refine the line. Done clears the temporary ruler and keeps the scale.
+
+For a journey with several stops, use **Plot route** in Routes. If you still need to calibrate, open **Routes → Set scale** and click two places a known distance apart. Enter the distance in miles, kilometres, feet or metres. Save the scale, then choose **Plot route**. Click the map or existing pins for each stop. Drag a point to refine its position, click it to remove it or use Backspace for the last point. Name the route and choose **Save route**. Escape discards the draft. Click a saved route name to edit it or the eye to hide it. Routes keep their own points when a pin moves. Changing the atlas scale recalculates all journeys on that map and leaves the combat grid alone.
+
+Set the map scale to see a travel time. Adjust speed in miles or kilometres per hour and enter the number of hours the party travels each day. **Difficult terrain** halves speed for the whole route. A day in the estimate means a full day of travel at those settings. For example, 30 miles at 3 mph with eight hours of travel per day takes one day and two hours.
+
+## Calendar of Harptos
+
+Worlds without a saved calendar use Faerûn’s Calendar of Harptos. If no date is set, today starts on 1 Hammer 1492 DR. Imported or customised calendars take precedence. Use Settings → Calendar to switch presets. Changing the calendar changes how dates are read across the world.
+
+Each month has three tendays. Festivals appear below the month grid. For a date field, use day 31 after Hammer, Tarsakh, Flamerule, Eleint or Uktar. Shieldmeet follows Midsummer every fourth year, for example 1492-07-32.
+
+## Timeline and rules
+
+Chronicle groups dated pages by year. Click a date to see the calendar or a title to read the note. Search the title and summary, filter page types or use Today. Line keeps the zoomable time scale.
+
+Alt + G opens Rules. Browse the local rulebooks or search titles, sources and schools. Choose Spells to filter by level. Results open beside the search panel on wider screens.
+
+## Updates
+
+Settings → This computer checks the public bizwastaken/lair GitHub releases. On desktop the startup check runs once a day unless disabled here. Version tags are compared numerically. Rolling previews use publication time and the build commit when available. The check sends no world data. GitHub releases opens the downloads page. Installation is manual. Keep a backup of your campaign and current executable before switching builds.
+
+## Wayfarer
+
+Expand Wayfarer in Initiative, connect, open the displayed approval address in your browser and check approval. Choose a campaign where you are an owner or DM. Selecting a campaign while combat is active publishes that order immediately.
+
+Updates include round, active turn, party names, initiative and anonymous non-party rows. Hidden combatants are omitted. End the fight before disconnecting to clear the published order. Closing the app discards session credentials. A failed update can be retried without interrupting local combat.

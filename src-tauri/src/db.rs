@@ -46,6 +46,15 @@ CREATE TABLE IF NOT EXISTS pages (
   created INTEGER NOT NULL,
   updated INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS note_versions (
+  seq INTEGER PRIMARY KEY AUTOINCREMENT,
+  page_id TEXT NOT NULL,
+  title TEXT NOT NULL,
+  stamp INTEGER NOT NULL,
+  deleted INTEGER NOT NULL,
+  snapshot TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS version_page ON note_versions(page_id, seq);
 CREATE INDEX IF NOT EXISTS pages_type ON pages(type_id);
 CREATE INDEX IF NOT EXISTS pages_title ON pages(title COLLATE NOCASE);
 CREATE TABLE IF NOT EXISTS links (src TEXT NOT NULL, dst TEXT NOT NULL);
@@ -71,6 +80,11 @@ CREATE TABLE IF NOT EXISTS maps (
   image TEXT NOT NULL DEFAULT '',
   data TEXT NOT NULL DEFAULT '{}',
   updated INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS battlemaps (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  image TEXT NOT NULL DEFAULT ''
 );
 CREATE VIRTUAL TABLE IF NOT EXISTS pages_fts USING fts5(id UNINDEXED, title, summary, body, tokenize='porter unicode61');
 "#;
@@ -112,6 +126,9 @@ pub struct PageSummary {
     /// Original note path for folder-based tools. Empty for native pages.
     #[serde(default)]
     pub obsidian_path: String,
+    /// Property names that point at the requested note, on backlink results only.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub via: Vec<String>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -175,6 +192,15 @@ pub struct WorldMap {
     pub data: Value,
     #[serde(default)]
     pub updated: i64,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug)]
+pub struct BattleMap {
+    #[serde(default)]
+    pub id: String,
+    pub name: String,
+    #[serde(default)]
+    pub image: String,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -246,6 +272,20 @@ pub struct Db {
 }
 
 impl Db {
+    /// Only an explicit New campaign may create a database. A missing drive may return later.
+    pub fn campaign(dir: &Path, create: bool) -> Result<Db> {
+        let path = dir.join("world.lair");
+        if create {
+            if path.exists() {
+                return Err("This folder already holds a campaign. Use Open folder to continue it.".into());
+            }
+            std::fs::File::create_new(&path).map_err(e)?;
+        } else if !path.is_file() {
+            return Err("No world.lair found. Check the campaign folder or reconnect the drive.".into());
+        }
+        Self::open(&path)
+    }
+
     pub fn open(path: &Path) -> Result<Db> {
         if let Some(dir) = path.parent() {
             std::fs::create_dir_all(dir).map_err(e)?;
@@ -254,6 +294,7 @@ impl Db {
         // DELETE journal (not WAL) keeps the world a single file, which is safer on a USB stick.
         conn.execute_batch("PRAGMA journal_mode=DELETE; PRAGMA synchronous=FULL; PRAGMA foreign_keys=ON;").map_err(e)?;
         conn.execute_batch(SCHEMA).map_err(e)?;
+        Self::separate_battlemaps(&conn)?;
         Ok(Db { conn, path: path.to_path_buf() })
     }
 
@@ -383,9 +424,21 @@ impl Db {
                     date: r.get(10)?,
                     end: r.get(11)?,
                     obsidian_path: r.get(12)?,
+                    via: Vec::new(),
                 })
             })
             .map_err(e)?;
+        rows.collect::<std::result::Result<_, _>>().map_err(e)
+    }
+
+    // One local read for the Dashboard. Never haul portraits, custom banners
+    // or the remaining property bags through IPC to find a few checklists.
+    pub fn thread_sources(&self) -> Result<Vec<(String, String, String)>> {
+        let mut st = self.conn.prepare(
+            "SELECT id, COALESCE(CAST(json_extract(props,'$.status') AS TEXT),
+             CAST(json_extract(props,'$.Status') AS TEXT), ''), body FROM pages"
+        ).map_err(e)?;
+        let rows = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).map_err(e)?;
         rows.collect::<std::result::Result<_, _>>().map_err(e)
     }
 
@@ -416,7 +469,48 @@ impl Db {
             .map_err(e)
     }
 
+    // Keep the first and latest previous state per five-minute interval.
+    // The snapshot and the change share a transaction, including on deletion.
+    fn remember(tx: &rusqlite::Transaction<'_>, old: Option<Page>, next: Option<&Page>, stamp: i64) -> Result<()> {
+        let Some(mut p) = old else { return Ok(()) };
+        if let Some(n) = next {
+            if p.title == n.title && p.summary == n.summary && p.body == n.body && p.props == n.props
+                && p.subtype == n.subtype && p.type_id == n.type_id && p.parent_id == n.parent_id {
+                return Ok(());
+            }
+            // Don't multiply embedded artwork on every autosave.
+            if p.banner.starts_with("data:") { p.banner.clear(); }
+            if p.props.get("_gmBanner").and_then(Value::as_str).is_some_and(|v| v.starts_with("data:")) {
+                p.props.as_object_mut().unwrap().remove("_gmBanner");
+            }
+            tx.execute("DELETE FROM note_versions WHERE page_id=?1 AND stamp>=?2 AND deleted=0
+                AND seq<>(SELECT MIN(seq) FROM note_versions WHERE page_id=?1 AND stamp>=?2 AND deleted=0)",
+                params![p.id, stamp - stamp % 300000]).map_err(e)?;
+        }
+        tx.execute("INSERT INTO note_versions(page_id,title,stamp,deleted,snapshot) VALUES(?1,?2,?3,?4,?5)",
+            params![p.id,p.title,stamp,next.is_none(),serde_json::to_string(&p).map_err(e)?]).map_err(e)?;
+        tx.execute("DELETE FROM note_versions WHERE page_id=?1 AND seq NOT IN
+            (SELECT seq FROM note_versions WHERE page_id=?1 ORDER BY seq DESC LIMIT 24)", params![p.id]).map_err(e)?;
+        Ok(())
+    }
+
+    pub fn note_versions(&self) -> Result<Vec<Value>> {
+        let mut stmt = self.conn.prepare("SELECT seq,page_id,title,stamp,deleted FROM note_versions ORDER BY seq DESC").map_err(e)?;
+        let rows = stmt.query_map([], |r| Ok(serde_json::json!({
+            "seq":r.get::<_,i64>(0)?, "page":r.get::<_,String>(1)?, "title":r.get::<_,String>(2)?,
+            "stamp":r.get::<_,i64>(3)?, "deleted":r.get::<_,bool>(4)?
+        }))).map_err(e)?;
+        rows.collect::<std::result::Result<Vec<_>,_>>().map_err(e)
+    }
+
+    pub fn note_version(&self, seq:i64) -> Result<Page> {
+        let data:String = self.conn.query_row("SELECT snapshot FROM note_versions WHERE seq=?1",
+            params![seq], |r| r.get(0)).map_err(e)?;
+        serde_json::from_str(&data).map_err(e)
+    }
+
     pub fn save_page(&mut self, mut p: Page) -> Result<Page> {
+        let previous=if p.id.is_empty(){None}else{self.get_page(&p.id)?};
         let t = now();
         if p.id.is_empty() {
             p.id = uuid::Uuid::new_v4().to_string();
@@ -431,6 +525,7 @@ impl Db {
         }
         let links = extract_links(&p.body, &p.props);
         let tx = self.conn.transaction().map_err(e)?;
+        Self::remember(&tx,previous,Some(&p),t)?;
         tx.execute(
             "INSERT INTO pages(id, type_id, title, subtype, parent_id, icon, banner, summary, props, body, pinned, created, updated)
              VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)
@@ -455,7 +550,9 @@ impl Db {
     }
 
     pub fn delete_page(&mut self, id: &str) -> Result<()> {
+        let previous=self.get_page(id)?;
         let tx = self.conn.transaction().map_err(e)?;
+        Self::remember(&tx,previous,None,now())?;
         tx.execute("DELETE FROM pages WHERE id = ?1", params![id]).map_err(e)?;
         tx.execute("DELETE FROM links WHERE src = ?1", params![id]).map_err(e)?;
         tx.execute("DELETE FROM pages_fts WHERE id = ?1", params![id]).map_err(e)?;
@@ -469,17 +566,30 @@ impl Db {
     pub fn backlinks(&self, id: &str) -> Result<Vec<PageSummary>> {
         let title: Option<String> = self
             .conn
-            .query_row("SELECT lower(title) FROM pages WHERE id = ?1", params![id], |r| r.get(0))
+            .query_row("SELECT title FROM pages WHERE id = ?1", params![id], |r| r.get(0))
             .optional()
             .map_err(e)?;
         let Some(title) = title else { return Ok(vec![]) };
-        let ids: Vec<String> = {
-            let mut st = self.conn.prepare("SELECT DISTINCT src FROM links WHERE dst = ?1 AND src != ?2").map_err(e)?;
-            let rows = st.query_map(params![title, id], |r| r.get(0)).map_err(e)?;
-            rows.collect::<std::result::Result<_, _>>().map_err(e)?
-        };
-        let all = self.list_pages()?;
-        Ok(all.into_iter().filter(|p| ids.contains(&p.id)).collect())
+        let title = title.trim().to_lowercase();
+        // Fetch only properties for matching sources. A body mention alone carries no role.
+        let mut statement = self.conn.prepare(
+            "SELECT p.id, p.props FROM pages p JOIN links l ON l.src = p.id
+             WHERE l.dst = ?1 AND p.id != ?2"
+        ).map_err(e)?;
+        let rows = statement.query_map(params![title, id], |r| {
+            let json: String = r.get(1)?;
+            let props: Value = serde_json::from_str(&json).unwrap_or_default();
+            let keys: Vec<String> = props.as_object().into_iter().flatten()
+                .filter(|(k,v)| !k.starts_with('_') && extract_links("", v).contains(&title))
+                .map(|(k,_)| k.clone()).collect();
+            Ok((r.get::<_,String>(0)?,keys))
+        }).map_err(e)?;
+        let mut sources = rows.collect::<std::result::Result<HashMap<_,_>,_>>().map_err(e)?;
+        if sources.is_empty() { return Ok(vec![]); }
+        Ok(self.list_pages()?.into_iter().filter_map(|mut page| {
+            page.via = sources.remove(&page.id)?;
+            Some(page)
+        }).collect())
     }
 
     pub fn search(&self, q: &str, limit: i64) -> Result<Vec<SearchHit>> {
@@ -617,6 +727,93 @@ impl Db {
         Ok(())
     }
 
+    // Notes need reverse links without loading every atlas image or route.
+    pub fn map_pins(&self) -> Result<Vec<Value>> {
+        let mut st = self.conn.prepare(
+            "SELECT id, name, json_extract(data, '$.pins') FROM maps
+             WHERE json_array_length(data, '$.pins') > 0 ORDER BY name COLLATE NOCASE"
+        ).map_err(e)?;
+        let rows = st.query_map([], |r| {
+            let raw: String = r.get(2)?;
+            let pins: Value = serde_json::from_str(&raw).unwrap_or_default();
+            Ok(serde_json::json!({"id":r.get::<_,String>(0)?, "name":r.get::<_,String>(1)?, "pins":pins}))
+        }).map_err(e)?;
+        rows.collect::<std::result::Result<_, _>>().map_err(e)
+    }
+
+    // Old VTT uploads were automatically named "Battle map N". Never move
+    // annotated or linked atlas records, even if their name matches.
+    fn separate_battlemaps(conn: &Connection) -> Result<()> {
+        let tx = conn.unchecked_transaction().map_err(e)?;
+        if tx.query_row("SELECT EXISTS(SELECT 1 FROM settings WHERE key='battleLibraryV1')", [], |r| r.get::<_, bool>(0)).map_err(e)? {
+            return Ok(());
+        }
+        let mut linked = std::collections::HashSet::new();
+        let mut maps = Vec::new();
+        {
+            let mut st = tx.prepare("SELECT id,name,data FROM maps").map_err(e)?;
+            let rows = st.query_map([], |r| Ok((r.get::<_,String>(0)?,r.get::<_,String>(1)?,r.get::<_,String>(2)?))).map_err(e)?;
+            for row in rows {
+                let (id,name,json) = row.map_err(e)?;
+                let data: Value = serde_json::from_str(&json).unwrap_or_default();
+                if let Some(pins) = data["pins"].as_array() {
+                    for pin in pins {
+                        if let Some(target) = pin["map"].as_str() { linked.insert(target.to_owned()); }
+                    }
+                }
+                let plain = data.as_object().is_some_and(|obj| obj.keys().all(|k| k=="pins"))
+                    && data["pins"].as_array().is_some_and(Vec::is_empty);
+                maps.push((id,name,plain));
+            }
+        }
+        for (id,name,plain) in maps {
+            if plain && !linked.contains(&id) && name.strip_prefix("Battle map ").is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit())) {
+                tx.execute("INSERT INTO battlemaps SELECT id,name,image FROM maps WHERE id=?1", [&id]).map_err(e)?;
+                tx.execute("DELETE FROM maps WHERE id=?1", [&id]).map_err(e)?;
+            } else {
+                // Preserve a populated legacy fight as a separate, image-free mat.
+                // A grid calibration alone is left archived in settings.
+                let key = format!("battle.{id}");
+                let raw: Option<String> = tx.query_row("SELECT value FROM settings WHERE key=?1", [&key], |r| r.get(0)).optional().map_err(e)?;
+                if let Some(raw) = raw {
+                    let scene: Value = serde_json::from_str(&raw).unwrap_or_default();
+                    if scene["fog"]==true || ["tokens","walls","strokes"].iter().any(|k| scene[*k].as_array().is_some_and(|a| !a.is_empty())) {
+                        let new_id = uuid::Uuid::new_v4().to_string();
+                        tx.execute("INSERT INTO battlemaps(id,name) VALUES(?1,?2)", params![new_id,format!("Recovered encounter · {name}")]).map_err(e)?;
+                        tx.execute("INSERT INTO settings VALUES(?1,?2)",params![format!("battle.{new_id}"),raw]).map_err(e)?;
+                    }
+                }
+            }
+        }
+        tx.execute("DELETE FROM settings WHERE key='tableMap' AND value NOT IN (SELECT json_quote(id) FROM battlemaps)", []).map_err(e)?;
+        tx.execute("INSERT INTO settings VALUES('battleLibraryV1','true')", []).map_err(e)?;
+        tx.commit().map_err(e)
+    }
+
+    pub fn list_battlemaps(&self) -> Result<Vec<BattleMap>> {
+        let mut st = self.conn.prepare("SELECT id,name,image FROM battlemaps ORDER BY name COLLATE NOCASE").map_err(e)?;
+        let rows = st.query_map([], |r| Ok(BattleMap {id:r.get(0)?,name:r.get(1)?,image:r.get(2)?})).map_err(e)?;
+        rows.collect::<std::result::Result<_,_>>().map_err(e)
+    }
+
+    pub fn save_battlemap(&self, mut map: BattleMap) -> Result<BattleMap> {
+        if map.id.is_empty() {
+            map.id = uuid::Uuid::new_v4().to_string();
+            self.conn.execute("INSERT INTO battlemaps VALUES(?1,?2,?3)",params![map.id,map.name,map.image]).map_err(e)?;
+        } else if self.conn.execute("UPDATE battlemaps SET name=?2,image=?3 WHERE id=?1",params![map.id,map.name,map.image]).map_err(e)? == 0 {
+            return Err("Battlemap not found".into());
+        }
+        Ok(map)
+    }
+
+    pub fn delete_battlemap(&self, id: &str) -> Result<()> {
+        let tx = self.conn.unchecked_transaction().map_err(e)?;
+        if tx.execute("DELETE FROM battlemaps WHERE id=?1",[id]).map_err(e)? > 0 {
+            tx.execute("DELETE FROM settings WHERE key=?1 OR (key='tableMap' AND value=json_quote(?2))",params![format!("battle.{id}"),id]).map_err(e)?;
+        }
+        tx.commit().map_err(e)
+    }
+
     pub fn list_maps(&self) -> Result<Vec<MapSummary>> {
         let mut st = self
             .conn
@@ -671,6 +868,21 @@ impl Db {
 mod tests {
     use super::*;
 
+    #[test]
+    fn only_new_campaign_creates_a_world() {
+        let dir = std::env::temp_dir().join(format!("gm-test-{}", uuid::Uuid::new_v4()));
+        assert!(Db::campaign(&dir, false).is_err());
+        assert!(!dir.exists());
+        std::fs::create_dir(&dir).unwrap();
+        assert!(Db::campaign(&dir, false).is_err());
+        assert!(!dir.join("world.lair").exists());
+        drop(Db::campaign(&dir, true).unwrap());
+        assert!(Db::campaign(&dir, true).is_err());
+        drop(Db::campaign(&dir, false).unwrap());
+        std::fs::remove_file(dir.join("world.lair")).unwrap();
+        std::fs::remove_dir(dir).unwrap();
+    }
+
     fn temp_db() -> Db {
         let dir = std::env::temp_dir().join(format!("lair-test-{}", uuid::Uuid::new_v4()));
         Db::open(&dir.join("world.db")).unwrap()
@@ -695,6 +907,40 @@ mod tests {
     }
 
     #[test]
+    fn thread_sources_track_edits_and_deletion() {
+        let mut db = temp_db();
+        let mut p = page("Quest", "- [ ] Ask");
+        p.props = serde_json::json!({"status":"Active","_gmBanner":"omit"});
+        let mut p = db.save_page(p).unwrap();
+        assert_eq!(db.thread_sources().unwrap(), vec![(p.id.clone(), "Active".into(), "- [ ] Ask".into())]);
+        p.props = serde_json::json!({"Status":"Done"});
+        let saved = db.save_page(p).unwrap();
+        assert_eq!(db.thread_sources().unwrap()[0].1, "Done");
+        db.delete_page(&saved.id).unwrap();
+        assert!(db.thread_sources().unwrap().is_empty());
+    }
+
+    #[test]
+    fn version_history_survives_deletion() {
+        let mut db=temp_db();
+        let mut p=db.save_page(page("A", "first")).unwrap();
+        db.save_page(p.clone()).unwrap();
+        assert!(db.note_versions().unwrap().is_empty());
+        for body in ["second","third","fourth"] {
+            p.body=body.into();
+            db.save_page(p.clone()).unwrap();
+        }
+        db.delete_page(&p.id).unwrap();
+        let versions=db.note_versions().unwrap();
+        let read=|v:&Value| db.note_version(v["seq"].as_i64().unwrap()).unwrap().body;
+        assert_eq!(read(versions.last().unwrap()), "first");
+        assert_eq!(read(&versions[1]), "third");
+        assert_eq!(read(&versions[0]), "fourth");
+        assert_eq!(versions[0]["deleted"], true);
+        assert!(db.get_page(&p.id).unwrap().is_none());
+    }
+
+    #[test]
     fn summaries_expose_imported_paths_without_changing_native_pages() {
         let mut db = temp_db();
         let mut imported = page("A", "");
@@ -704,6 +950,20 @@ mod tests {
         let rows = db.list_pages().unwrap();
         assert_eq!(rows[0].obsidian_path, "Assets/Roll Tables/A.md");
         assert_eq!(rows[1].obsidian_path, "");
+    }
+
+    #[test]
+    fn backlinks_distinguish_fields_from_mentions() {
+        let mut db = temp_db();
+        let target = db.save_page(page("É", "")).unwrap();
+        let mut source = page("A", "[[É]]");
+        source.props = serde_json::json!({"location":"[[é|where]]","places":["[[É]]"],"other":"[[B]]"});
+        db.save_page(source).unwrap();
+        db.save_page(page("B", "See [[É]]")).unwrap();
+        let back = db.backlinks(&target.id).unwrap();
+        assert_eq!(back.len(), 2);
+        assert_eq!(back[0].via, vec!["location","places"]);
+        assert!(back[1].via.is_empty());
     }
 
     #[test]
@@ -751,11 +1011,45 @@ mod tests {
         let mut m2 = m.clone();
         m2.data = serde_json::json!({ "pins": [{ "id": "p", "x": 0.5, "y": 0.25, "title": "Yatamon" }] });
         db.save_map(m2).unwrap();
+        let directory = db.map_pins().unwrap();
+        assert_eq!(directory[0]["pins"][0]["id"], "p");
+        assert!(directory[0].get("image").is_none());
         let list = db.list_maps().unwrap();
         assert_eq!((list.len(), list[0].pins), (1, 1));
         assert_eq!(db.get_map(&m.id).unwrap().unwrap().data["pins"][0]["title"], "Yatamon");
         db.delete_map(&m.id).unwrap();
         assert!(db.list_maps().unwrap().is_empty());
+    }
+
+    #[test]
+    fn separate_map_libraries() {
+        let db = temp_db();
+        db.conn.execute("DELETE FROM settings WHERE key='battleLibraryV1'",[]).unwrap();
+        for (id,name,pins) in [("world","Map 1",serde_json::json!([{"map":"town"}])),("town","Battle map 1",serde_json::json!([])),("battle","Battle map 2",serde_json::json!([]))] {
+            db.save_map(WorldMap {id:id.into(),name:name.into(),image:id.into(),data:serde_json::json!({"pins":pins}),updated:0}).unwrap();
+        }
+        db.set_setting("tableMap",&serde_json::json!("world")).unwrap();
+        db.set_setting("battle.world",&serde_json::json!({"tokens":[{"x":3}]})).unwrap();
+        db.set_setting("battle.battle",&serde_json::json!({"grid":15})).unwrap();
+        Db::separate_battlemaps(&db.conn).unwrap();
+        Db::separate_battlemaps(&db.conn).unwrap();
+        assert_eq!(db.list_maps().unwrap().len(),2);
+        assert_eq!(db.map_pins().unwrap().len(),1);
+        assert!(db.get_map("battle").unwrap().is_none());
+        let list = db.list_battlemaps().unwrap();
+        assert_eq!(list.len(),2);
+        assert!(list.iter().all(|m| m.image=="battle"||m.image.is_empty()));
+        let recovered=list.iter().find(|m| m.image.is_empty()).unwrap();
+        assert_eq!(db.settings().unwrap()[&format!("battle.{}",recovered.id)]["tokens"][0]["x"],3);
+        assert!(!db.settings().unwrap().contains_key("tableMap"));
+        db.delete_battlemap("world").unwrap();
+        assert!(db.get_map("world").unwrap().is_some());
+        db.delete_battlemap("battle").unwrap();
+        assert!(!db.settings().unwrap().contains_key("battle.battle"));
+        let m=db.save_battlemap(BattleMap{id:String::new(),name:"Arena".into(),image:"test".into()}).unwrap();
+        assert!(db.get_map(&m.id).unwrap().is_none());
+        db.delete_map(&m.id).unwrap();
+        assert_eq!(db.list_battlemaps().unwrap().len(),2);
     }
 
     #[test]

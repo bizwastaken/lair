@@ -5,7 +5,7 @@
 import type { Field, FieldKind, Page, PageType } from '../types';
 
 /** Keys Lair keeps for itself and never shows as properties. */
-const HIDDEN = new Set(['_fields', 'obsidian_path', 'summary', 'title', 'type', 'kind', 'cssclasses', 'cssclass', 'banner', 'art', 'image', 'cover', 'icon', 'parent', 'fc-category', 'fc-display-name', 'aliases']);
+const HIDDEN = new Set(['_gmBanner', '_fields', 'obsidian_path', 'summary', 'title', 'type', 'kind', 'cssclasses', 'cssclass', 'banner', 'art', 'image', 'cover', 'icon', 'parent', 'fc-category', 'fc-display-name', 'aliases']);
 
 export const KIND_INFO: { kind: FieldKind; label: string; icon: string; ref?: boolean }[] = [
   { kind: 'text', label: 'Text', icon: 'file-text' },

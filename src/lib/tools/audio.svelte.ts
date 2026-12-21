@@ -27,6 +27,7 @@ function fade(a: HTMLAudioElement, to: number, ms: number, done?: () => void) {
 interface Layer {
   key: string;
   name: string;
+  url: string;
   audio: HTMLAudioElement;
 }
 
@@ -36,7 +37,7 @@ class Sound {
   ambienceVol = $state<number>(saved.ambience ?? 0.6);
   /** What the background channel is playing. */
   now = $state<null | { key: string; title: string; tracks: Track[]; index: number; paused: boolean }>(null);
-  layers = $state<{ key: string; name: string }[]>([]);
+  layers = $state<{ key: string; name: string; url: string }[]>([]);
   private bg: HTMLAudioElement | null = null;
   private amb = new Map<string, Layer>();
 
@@ -112,9 +113,9 @@ class Sound {
       a.volume = 0;
       a.play().catch(() => {});
       fade(a, this.ambLevel, FADE);
-      this.amb.set(key, { key, name, audio: a });
+      this.amb.set(key, { key, name, url: track.url, audio: a });
     }
-    this.layers = [...this.amb.values()].map((l) => ({ key: l.key, name: l.name }));
+    this.layers = [...this.amb.values()].map((l) => ({ key: l.key, name: l.name, url: l.url }));
   }
 
   stopAll() {

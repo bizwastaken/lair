@@ -5,6 +5,9 @@ export interface Source {
   folder: string;
   pageId?: string;
   url?: string;
+  body?:string;
+  original?:string;
+  edited?:boolean;
 }
 
 export interface Row {
@@ -21,6 +24,7 @@ export interface Table {
 }
 
 export interface Draw {
+  parts?: Record<string, string>;
   source: string;
   name: string;
   die: string;
@@ -190,4 +194,96 @@ export async function generate(
     return { ...hit, text: text + hit.text.slice(start) };
   }
   return expand(source, table, []);
+}
+
+export type Generator = 'NPC' | 'Encounter' | 'Weather';
+const skies: Record<string, string[]> = {
+  Spring: ['Cool mist', 'Light rain', 'Warm sunshine', 'Passing showers', 'Overcast', 'Thunderstorms'],
+  Summer: ['Hot and clear', 'Humid haze', 'Bright sunshine', 'Warm rain', 'High clouds', 'Thunderstorms'],
+  Autumn: ['Cold fog', 'Steady rain', 'Cool sunshine', 'Drizzle', 'Low clouds', 'Heavy rain'],
+  Winter: ['Frost and clear skies', 'Light snow', 'Cold sunshine', 'Sleet', 'Freezing fog', 'Heavy snow'],
+};
+
+export function choices(kind: Generator, catalog: Source[]) {
+  const recipe=catalog.find(s=>s.folder==='Generators'&&s.name===kind);
+  if(recipe?.body)return parseTables(recipe.body).map(t=>t.name);
+  if (kind === 'Weather') return Object.keys(skies);
+  const folder = kind === 'NPC' ? 'Names' : 'Details/Encounter';
+  const pattern = kind === 'NPC' ? /^(.+) First Names$/i : /^Places (.+)$/i;
+  return [...new Set(catalog.filter(s => s.folder.toLowerCase() === folder.toLowerCase())
+    .flatMap(s => s.name.match(pattern)?.slice(1) ?? []))];
+}
+
+export async function quickRoll(kind: Generator, option: string, catalog: Source[],
+  read: (source: Source) => Promise<Table[]>, roll: Parameters<typeof generate>[4], locked: Record<string, string> = {}): Promise<Draw> {
+  function pick(items: string[]) {
+    const result = roll('1d' + items.length);
+    if (!result || !items.length) throw new Error('No choices available.');
+    return items[result.total - 1];
+  }
+  const sub = option || pick(choices(kind, catalog));
+  const recipe=catalog.find(s=>s.folder==='Generators'&&s.name===kind);
+  if(recipe){
+    const tables=await read(recipe);
+    const table=tables.find(t=>t.name===sub)??tables[0];
+    if(!table)throw new Error('Empty generator: '+kind);
+    const hit=await generate(recipe,table,catalog,read,roll);
+    const parts:Record<string,string>={};
+    const text=hit.text.split(' · ').map(line=>{
+      const pair=/^([A-Za-z ]+): (.+)$/.exec(line);
+      if(!pair)return line;
+      parts[pair[1]]=locked[pair[1]]??pair[2];
+      return parts[pair[1]];
+    }).join(' · ');
+    return {...hit,parts,text};
+  }
+  const find = (path: string) => {
+    const matches = catalog.filter(s => [s.folder, s.name].filter(Boolean).join('/').toLowerCase() === path.toLowerCase());
+    const world = matches.filter(s => s.pageId);
+    if ((world.length || matches.length) > 1) throw new Error('Ambiguous table: ' + path);
+    return world[0] ?? matches[0];
+  };
+  async function get(path: string) {
+    const source = find(path);
+    if (!source) throw new Error('Missing table: ' + path);
+    const [table] = await read(source);
+    if (!table) throw new Error('Empty table: ' + path);
+    return (await generate(source, table, catalog, read, roll)).text;
+  }
+  let text: string;
+  const parts: Record<string,string> = {};
+  if (kind === 'NPC') {
+    const base = 'Names/' + sub;
+    const virtue = base + ' Virtue Names';
+    const family = base + ' Family Names';
+    parts.Name = locked.Name ?? (find(virtue) && pick(['yes', 'no']) === 'yes' ? await get(virtue)
+      : await get(base + ' First Names') + (find(family) ? ' ' + await get(family) : ''));
+    for (const [label,key] of Object.entries({ Job:'Jobs', Look:'Looks', Trait:'Moods', Quirk:'Quirks' })) {
+      const path = 'Details/NPC/' + key;
+      if (find(path)) parts[label] = locked[label] ?? await get(path);
+    }
+    text = Object.values(parts).join(' · ');
+  } else if (kind === 'Encounter') {
+    const special: Record<string, string> = { Spirit: 'Spirit Encounters', Corruption: 'Corruption Signs', 'Lantern Row': 'Lantern Row' };
+    const part = (key: string) => get('Details/Encounter/' + key);
+    let scene: string;
+    let twist: string;
+    if (Object.hasOwn(special, sub)) {
+      scene = (sub === 'Spirit' ? 'A spirit ' : '') + await part(special[sub]);
+      twist = sub + ' Twists';
+    } else {
+      const group = pick(['People', 'Creatures', 'Loners']);
+      const prefix = sub === 'Town' && group !== 'People' ? 'Town ' : '';
+      scene = await part(prefix + group) + ' ' + await part(group + ' Doing');
+      twist = group === 'People' ? 'Twists' : group.slice(0, -1) + ' Twists';
+    }
+    parts.Scene = locked.Scene ?? scene;
+    parts.Place = locked.Place ?? await part('Places ' + sub);
+    parts.Twist = locked.Twist ?? await part(twist);
+    text = Object.values(parts).join(' · ');
+  } else {
+    const custom = ['Details/Weather/' + sub, 'Weather/' + sub, 'Weather'].find(find);
+    text = custom ? await get(custom) : pick(skies[sub]) + ' · ' + pick(['Still air', 'Light breeze', 'Steady wind', 'Strong gusts']);
+  }
+  return { source: kind, name: sub, parts, text, die: '', total: 0 };
 }

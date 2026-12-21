@@ -38,7 +38,7 @@
     gap: 9px;
     padding: 0 10px 0 8px;
     border-radius: 6px;
-    background: #161d28;
+    background: var(--bg-raised);
     border: 1.5px solid color-mix(in srgb, var(--c, var(--ink)) 40%, transparent);
     box-shadow: 0 10px 26px -14px rgba(0, 0, 0, 0.9);
     text-align: left;
@@ -48,7 +48,7 @@
     border-color: var(--c, var(--ink));
   }
   .nc.focus {
-    border-color: var(--lantern);
+    border-color: var(--accent);
     box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent), 0 10px 26px -14px rgba(0, 0, 0, 0.9);
   }
   .av {

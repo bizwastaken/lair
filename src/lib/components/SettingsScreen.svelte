@@ -1,6 +1,9 @@
 <script lang="ts">
+  import { updates } from '../updates.svelte';
   import { app } from '../store.svelte';
   import { api, type ImportReport } from '../api';
+  import { compendium } from '../tools/compendium.svelte';
+  import { library } from '../tools/library.svelte';
   import { pickImage } from '../image';
   import { GENRES } from '../seed';
   import type { Field, FieldKind, PageType } from '../types';
@@ -18,7 +21,7 @@
 
   const TABS = [
     ['world', 'World', 'castle'],
-    ['types', 'Types & templates', 'layers'],
+    ['types', 'Types', 'layers'],
     ['calendar', 'Calendar', 'calendar-days'],
     ['look', 'Look', 'sparkles'],
     ['device', 'This computer', 'folder'],
@@ -58,6 +61,12 @@
   const slug = (s: string) => s.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
   const addField = () => editingType?.fields.push({ key: '', label: '', kind: 'text' } as Field);
 
+  async function setCampaignBanner() {
+    const world = app.worldPath;
+    const url = await pickImage(2400);
+    if (url && world === app.worldPath) await app.setSetting("banner", url);
+  }
+
   async function setBackdrop() {
     const url = await pickImage(2400);
     if (url) await app.setSetting('backdrop', url);
@@ -72,6 +81,8 @@
     report = null;
     try {
       report = await api.importObsidian(vault);
+      app.device = await api.deviceConfig();
+      void compendium.load(true);
       app.settings = await api.getSettings();
       await app.refresh();
     } catch (e) {
@@ -82,7 +93,11 @@
 
   async function chooseLibrary() {
     const p = await api.pickFolder('Choose your shared assets folder');
-    if (p) app.device = await api.setLibrary(p);
+    if (p) {
+      app.device = await api.setLibrary(p);
+      void compendium.load(true);
+      await library.load(true);
+    }
   }
 </script>
 
@@ -109,7 +124,7 @@
       </label>
       <div class="field import">
         <span>Import from Obsidian</span>
-        <p class="muted small-p">Brings in every note from a vault. The note's <code>type</code> picks its Lair type, frontmatter becomes properties, and banner art is copied into the world. Running it again updates pages instead of duplicating them.</p>
+        <p class="muted small-p">Brings in every note from a vault. The note's <code>type</code> picks its Gamemaster type, frontmatter becomes properties, and banner art is copied into the world. Running it again updates pages instead of duplicating them.</p>
         <button class="btn primary" onclick={importVault} disabled={importing || api.backend !== 'sqlite'}>
           <Icon name="book-open" size={14} /> {importing ? 'Importing…' : 'Choose vault folder'}
         </button>
@@ -175,7 +190,7 @@
           {#if editingType.id}<button class="btn danger right" onclick={() => deleteType(editingType!.id)}><Icon name="trash-2" size={14} /> Delete type</button>{/if}
         </div>
       {:else}
-        <h2>Types & templates</h2>
+        <h2>Types</h2>
         <p class="muted">Each type has its own properties and a template for new pages.</p>
         <div class="type-list">
           {#each app.types as t (t.id)}
@@ -191,6 +206,15 @@
       {/if}
     {:else if current === 'look'}
       <h2>Look</h2>
+      <div class="field">
+        <span>Appearance</span>
+        <div class="chips">
+          <button class="chip" class:on={app.parchment} onclick={() => app.setSetting('pageStyle','wayfarer')}>Parchment</button>
+          <button class="chip" class:on={!app.parchment && app.settings.pageStyle !== 'parchment' && app.settings.pageStyle !== 'codex'} onclick={() => app.setSetting('pageStyle','dark')}>Dark</button>
+          <button class="chip" class:on={app.settings.pageStyle === 'parchment' || app.settings.pageStyle === 'codex'} onclick={() => app.setSetting('pageStyle','codex')}>Light</button>
+        </div>
+      </div>
+      {#if !app.parchment}
       <div class="field">
         <span>Palette</span>
         <p class="muted small">The same palettes as Campaign look in your Obsidian vault. Importing the vault picks the one you use there.</p>
@@ -211,11 +235,12 @@
           <button class="chip" class:on={app.settings.corners === 'round'} onclick={() => app.setSetting('corners', 'round')}>Rounded</button>
         </div>
       </div>
+      {/if}
       <div class="field">
-        <span>Pages</span>
-        <div class="chips">
-          <button class="chip" class:on={app.settings.pageStyle !== 'parchment' && app.settings.pageStyle !== 'codex'} onclick={() => app.setSetting('pageStyle', 'night')}>Dark</button>
-          <button class="chip" class:on={app.settings.pageStyle === 'parchment' || app.settings.pageStyle === 'codex'} onclick={() => app.setSetting('pageStyle', 'codex')}>Light</button>
+        <span>Campaign banner</span>
+        <div class="row">
+          <button class="btn primary" onclick={setCampaignBanner}><Icon name="image" size={14} /> {app.settings.banner ? "Change banner" : "Choose banner"}</button>
+          {#if app.settings.banner}<button class="btn" onclick={() => app.setSetting("banner", "")}>Restore paintings</button>{/if}
         </div>
       </div>
       <div class="field">
@@ -230,20 +255,31 @@
       </div>
     {:else if current === 'device'}
       <h2>This computer</h2>
-      <p class="muted small">Lair version {__APP_VERSION__}</p>
+      <p class="muted small">Gamemaster {__APP_VERSION__} · Built {new Date(__BUILD_TIME__).toLocaleDateString()}</p>
+        <div class="field">
+          <h3>Software updates</h3>
+          <label><input type="checkbox" checked={updates.auto} onchange={e=>updates.enable(e.currentTarget.checked)} /> Check GitHub at startup, once a day</label>
+          <p class="muted small">Includes preview builds. You choose when to download and install.</p>
+          <div class="row">
+            <button class="btn primary" disabled={updates.checking} onclick={()=>updates.check()}>{updates.checking?'Checking…':'Check for updates'}</button>
+            <button class="btn" onclick={()=>api.openReleases().catch(()=>app.notify('Open github.com/bizwastaken/lair/releases in your browser.'))}>GitHub releases ↗</button>
+          </div>
+          <p role="status">{updates.error || (updates.available ? updates.available+' available' : updates.last ? 'No newer build found.' : '')}</p>
+          {#if updates.last}<small class="muted">Last checked {new Date(updates.last).toLocaleString()}</small>{/if}
+        </div>
       <div class="field">
-        <span>Open world</span>
-        <div class="path">{app.worldPath ?? 'Browser preview'}</div>
+        <span>Campaign folder</span>
+        <div class="path">{api.backend === 'sqlite' ? app.worldPath : 'Browser preview'}</div>
         {#if api.backend === 'sqlite'}
           <div class="row"><button class="btn" onclick={() => app.closeWorld()}><Icon name="folder" size={14} /> Switch world</button></div>
-          <p class="muted small">Daily backups of this world are kept on this computer's own drive (last 14 days).</p>
+          <p class="muted small">Keep the whole folder together when moving it. Daily database backups are kept for 14 days.</p>
         {/if}
       </div>
       <div class="field">
         <span>Shared assets folder</span>
         <div class="path">{app.device.library ?? 'Not set'}</div>
         <div class="row"><button class="btn" onclick={chooseLibrary} disabled={api.backend !== 'sqlite'}><Icon name="folder" size={14} /> Choose folder</button></div>
-        <p class="muted small">Point this at your Vault Assets folder. Images and audio there are used in place, not copied.</p>
+        <p class="muted small">Choose the folder containing compendium.json.gz, music, artwork and rules. All campaigns can use these assets.</p>
       </div>
     {/if}
   </section>

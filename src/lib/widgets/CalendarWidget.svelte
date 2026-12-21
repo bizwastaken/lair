@@ -2,7 +2,7 @@
   // Home dashboard calendar: the world calendar's current month, today, the
   // moon, and the dated pages (sessions, events, quests) on each day.
   import { app } from '../store.svelte';
-  import { absDay, addDays, fmtIso, fmtLong, moonPhase, sameDay, weekday, yearLabel, type GDate } from '../calendar';
+  import { absDay, addDays, fmtIso, fmtDay, moonPhase, sameDay, yearLabel, type GDate } from '../calendar';
   import MonthGrid from '../calendar-ui/MonthGrid.svelte';
   import Icon from '../components/Icon.svelte';
 
@@ -59,7 +59,7 @@
 
   <div class="detail">
     <div class="when">
-      <strong>{cal.weekdays[weekday(cal, focus)] ?? ''}, {fmtLong(cal, focus)}</strong>
+      <strong>{fmtDay(cal,focus)}</strong>
       {#if sameDay(focus, app.today)}<span class="tag">Today</span>{/if}
     </div>
     {#if moon}<div class="muted small"><Icon name="moon" size={12} /> {moon.name}: {moon.phase}</div>{/if}

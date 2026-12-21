@@ -1,7 +1,9 @@
+mod updates;
 mod db;
+mod wayfarer;
 mod import;
 
-use db::{Board, BoardSummary, Db, Graph, MapSummary, WorldMap, Page, PageSummary, PageType, Relation, SearchHit};
+use db::{BattleMap, Board, BoardSummary, Db, Graph, MapSummary, WorldMap, Page, PageSummary, PageType, Relation, SearchHit};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::HashMap;
@@ -15,6 +17,19 @@ pub struct AppState {
 }
 
 type R<T> = Result<T, String>;
+
+#[tauri::command]
+async fn export_markdown(app: AppHandle, name: String, text: String) -> R<bool> {
+    use tauri_plugin_dialog::DialogExt;
+    let Some(file) = app.dialog().file().add_filter("Markdown", &["md"])
+        .set_file_name(name).blocking_save_file() else { return Ok(false) };
+    let path = file.into_path().map_err(|e| e.to_string())?;
+    if path.extension().and_then(|s| s.to_str()) != Some("md") {
+        return Err("Choose a Markdown file".into());
+    }
+    std::fs::write(path, text).map_err(|e| e.to_string())?;
+    Ok(true)
+}
 
 /// Per-device settings, kept in the app's config folder (never on the USB).
 #[derive(Serialize, Deserialize, Default, Clone)]
@@ -77,9 +92,9 @@ fn set_library(app: AppHandle, path: Option<String>) -> R<DeviceConfig> {
 
 /// Open (or create) the world in `folder`. Returns the world's settings.
 #[tauri::command]
-fn open_world(app: AppHandle, s: State<AppState>, folder: String) -> R<HashMap<String, Value>> {
+fn open_world(app: AppHandle, s: State<AppState>, folder: String, create: bool) -> R<HashMap<String, Value>> {
     let dir = PathBuf::from(&folder);
-    let db = Db::open(&dir.join("world.lair"))?;
+    let db = Db::campaign(&dir, create)?;
     if let Err(err) = backup_dir(&app, &dir).and_then(|b| db.daily_backup(&b)) {
         log::warn!("backup failed: {err}");
     }
@@ -116,14 +131,7 @@ fn import_obsidian(app: AppHandle, s: State<AppState>, vault: String) -> R<impor
     let vault_dir = PathBuf::from(&vault);
     let mut report = with_db(&s, |db| {
         let world_dir = db.path.parent().map(Path::to_path_buf).unwrap_or_default();
-        let mut r = import::import_vault(db, &vault_dir, &world_dir)?;
-        // The Wayfarer compendium (creatures, spells, items) comes along so the
-        // initiative tracker and stat blocks work from the world folder alone.
-        let lib = vault_dir.join(".obsidian/plugins/wayfarer-compendium/library.json.gz");
-        if lib.is_file() {
-            r.compendium = std::fs::copy(&lib, world_dir.join(COMPENDIUM)).is_ok();
-        }
-        Ok(r)
+        import::import_vault(db, &vault_dir, &world_dir)
     })?;
     // The vault's shared assets folder (music, rules, art) becomes this device's library.
     let mut c = read_config(&app);
@@ -134,10 +142,27 @@ fn import_obsidian(app: AppHandle, s: State<AppState>, vault: String) -> R<impor
             report.library = c.library.clone();
         }
     }
+    // Keep a single reference pack alongside the shared music and rules. Never
+    // overwrite an existing pack or copy it into a campaign.
+    if let Some(dir) = c.library.as_deref().map(Path::new).filter(|p| p.is_dir()) {
+        let dest = dir.join(COMPENDIUM);
+        if !dest.exists() {
+            let source = vault_dir.join(".obsidian/plugins/wayfarer-compendium/library.json.gz");
+            if let Ok(mut reader) = std::fs::File::open(source) {
+                if let Ok(mut writer) = std::fs::File::create_new(&dest) {
+                    if std::io::copy(&mut reader, &mut writer).is_err() {
+                        drop(writer);
+                        let _ = std::fs::remove_file(&dest);
+                    }
+                }
+            }
+        }
+        report.compendium = dest.is_file();
+    }
     Ok(report)
 }
 
-/// File name of the copied compendium inside a world folder.
+/// File name used in shared assets and in older campaign folders.
 const COMPENDIUM: &str = "compendium.json.gz";
 
 /// USB drive letters change between computers. If the saved library folder is
@@ -230,8 +255,23 @@ fn list_pages(s: State<AppState>) -> R<Vec<PageSummary>> {
 }
 
 #[tauri::command]
+fn thread_sources(s: State<AppState>) -> R<Vec<(String, String, String)>> {
+    with_db(&s, |db| db.thread_sources())
+}
+
+#[tauri::command]
 fn get_page(s: State<AppState>, id: String) -> R<Option<Page>> {
     with_db(&s, |db| db.get_page(&id))
+}
+
+#[tauri::command]
+fn note_versions(s: State<AppState>) -> R<Vec<Value>> {
+    with_db(&s, |db| db.note_versions())
+}
+
+#[tauri::command]
+fn note_version(s: State<AppState>, seq: i64) -> R<Page> {
+    with_db(&s, |db| db.note_version(seq))
 }
 
 #[tauri::command]
@@ -290,6 +330,26 @@ fn save_board(s: State<AppState>, board: Board) -> R<Board> {
 }
 
 #[tauri::command]
+fn map_pins(s: State<AppState>) -> R<Vec<Value>> {
+    with_db(&s, |db| db.map_pins())
+}
+
+#[tauri::command]
+fn list_battlemaps(s: State<AppState>) -> R<Vec<BattleMap>> {
+    with_db(&s, |db| db.list_battlemaps())
+}
+
+#[tauri::command]
+fn save_battlemap(s: State<AppState>, map: BattleMap) -> R<BattleMap> {
+    with_db(&s, |db| db.save_battlemap(map))
+}
+
+#[tauri::command]
+fn delete_battlemap(s: State<AppState>, id: String) -> R<()> {
+    with_db(&s, |db| db.delete_battlemap(&id))
+}
+
+#[tauri::command]
 fn list_maps(s: State<AppState>) -> R<Vec<MapSummary>> {
     with_db(&s, |db| db.list_maps())
 }
@@ -316,23 +376,59 @@ fn delete_board(s: State<AppState>, id: String) -> R<()> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let mut context = tauri::generate_context!();
+    let main = context.config_mut().app.windows.remove(0);
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
-        .setup(|app| {
+        .setup(move |app| {
             if cfg!(debug_assertions) {
                 app.handle().plugin(
                     tauri_plugin_log::Builder::default().level(log::LevelFilter::Info).build(),
                 )?;
             }
             app.manage(AppState { db: Mutex::new(None) });
+            // A related WebView lets the main window move a live pane without
+            // starting another app instance or opening another world connection.
+            let handle = app.handle().clone();
+            let builder = tauri::WebviewWindowBuilder::from_config(app, &main)?;
+            #[cfg(desktop)]
+            let builder = builder.on_new_window(move |url, features| {
+                use tauri::webview::NewWindowResponse;
+                if url.as_str() != "about:blank" { return NewWindowResponse::Deny; }
+                let child = tauri::WebviewWindowBuilder::new(
+                    &handle, format!("pane-{}",uuid::Uuid::new_v4()), tauri::WebviewUrl::External(url)
+                ).window_features(features)
+                 .min_inner_size(370.0, 340.0)
+                 .disable_drag_drop_handler()
+                 .on_navigation(|url| url.as_str()=="about:blank")
+                 .on_document_title_changed(|window, title| { let _ = window.set_title(&title); })
+                 .build();
+                match child {
+                    Ok(window) => NewWindowResponse::Create { window },
+                    Err(_) => NewWindowResponse::Deny,
+                }
+            });
+            let window = builder.build()?;
+            let app_handle = app.handle().clone();
+            window.on_window_event(move |event| {
+                if let tauri::WindowEvent::Destroyed = event {
+                    for (label,child) in app_handle.webview_windows() {
+                        if label.starts_with("pane-") { let _ = child.destroy(); }
+                    }
+                }
+            });
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            updates::github_releases,
+            updates::open_releases,
             device_config,
             set_library,
             open_world,
             close_world,
             list_library,
+            export_markdown,
+            wayfarer::wayfarer,
             import_obsidian,
             world_info,
             get_settings,
@@ -341,7 +437,10 @@ pub fn run() {
             save_type,
             delete_type,
             list_pages,
+            thread_sources,
             get_page,
+            note_versions,
+            note_version,
             save_page,
             delete_page,
             backlinks,
@@ -354,13 +453,15 @@ pub fn run() {
             get_board,
             save_board,
             delete_board,
+            map_pins,
+            list_battlemaps, save_battlemap, delete_battlemap,
             list_maps,
             get_map,
             save_map,
             delete_map
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running Lair");
+        .run(context)
+        .expect("error while running Gamemaster");
 }
 
 #[cfg(test)]

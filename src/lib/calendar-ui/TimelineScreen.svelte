@@ -1,14 +1,17 @@
 <script lang="ts">
   // The world's timeline: every page with an in-world date (fc-date), with
-  // periods for pages that also have an end date (fc-end). Four views: a
+  // periods for pages that also have an end date (fc-end). Chronicle, a
   // zoomable line, and Years / Months / Days calendar views.
   import { app } from '../store.svelte';
-  import { absDay, addDays, daysPerYear, fmtIso, fmtLong, fromAbs, sameDay, yearLabel, type GDate } from '../calendar';
+  import { absDay, addDays, monthDays, daysPerYear, fmtIso, fmtLong, fromAbs, sameDay, yearLabel, type GDate } from '../calendar';
   import MonthGrid from './MonthGrid.svelte';
   import Icon from '../components/Icon.svelte';
 
-  type Mode = 'line' | 'years' | 'months' | 'days';
-  let mode = $state<Mode>('line');
+  type Mode = 'chronicle' | 'line' | 'years' | 'months' | 'days';
+  let mode = $state<Mode>('chronicle');
+  let chronicle=$state<HTMLDivElement>();
+  let query=$state('');
+  const needle=$derived(query.trim().toLowerCase());
   const cal = $derived(app.calendar);
   let cursor = $state<{ year: number; month: number }>({ year: app.today.year, month: app.today.month });
   let selected = $state<GDate | null>(null);
@@ -16,7 +19,7 @@
 
   const items = $derived(
     app.dated
-      .filter((d) => !hidden.has(d.page.type_id))
+      .filter((d) => !hidden.has(d.page.type_id) && (!needle || (d.page.title+' '+d.page.summary).toLowerCase().includes(needle)))
       .map((d) => {
         const s = absDay(cal, d.start);
         return { ...d, s, e: d.end ? Math.max(s, absDay(cal, d.end)) : s };
@@ -50,6 +53,7 @@
     cursor = { year: app.today.year, month: app.today.month };
     selected = null;
     if (mode === 'line') scrollToAbs(todayAbs);
+    if(mode==='chronicle')chronicle?.querySelector('.present')?.scrollIntoView({block:'center'});
   }
   const yearsFrom = $derived(cursor.year - 11);
   const navLabel = $derived(
@@ -80,12 +84,12 @@
   });
   const ppd = $derived(Math.max(0.0005, ((width - 40) / Math.max(1, range.hi - range.lo)) * zoom));
   const x = (n: number) => (n - range.lo) * ppd;
-  const LANE = 34;
+  const LANE = 48;
   const lanes = $derived.by(() => {
     const ends: number[] = [];
     return items.map((it) => {
       const left = x(it.s);
-      const right = Math.max(x(it.e + 1), left + it.page.title.length * 7 + 34);
+      const right = Math.max(x(it.e + 1), left + 210);
       let lane = ends.findIndex((end) => end < left - 6);
       if (lane < 0) lane = ends.push(right) - 1;
       else ends[lane] = right;
@@ -128,7 +132,7 @@
   }
   function newPeriod() {
     const from = selected ?? app.today;
-    app.newPage(eventType, 'New period', { subtype: 'Era', props: { 'fc-date': fmtIso(from), 'fc-end': fmtIso(addDays(cal, from, dpy)) } });
+    app.newPage(eventType, 'New period', { subtype: 'Era', props: { 'fc-date': fmtIso(from), 'fc-end': fmtIso(addDays(cal, from, yearStart(from.year+1)-yearStart(from.year))) } });
   }
   const dayItems = $derived(selected ? inRange(absDay(cal, selected), absDay(cal, selected)) : []);
 </script>
@@ -148,11 +152,13 @@
 
   <div class="controls glass">
     <div class="seg">
-      {#each [['line', 'Line'], ['years', 'Years'], ['months', 'Months'], ['days', 'Days']] as [m, label]}
-        <button class:on={mode === m} onclick={() => (mode = m as Mode)}>{label}</button>
+      {#each [['chronicle','Chronicle'], ['line', 'Line'], ['years', 'Years'], ['months', 'Months'], ['days', 'Days']] as [m, label]}
+        <button class:on={mode === m} onclick={() => {mode=m as Mode;query="";if(mode!=="days")selected=null}}>{label}</button>
       {/each}
     </div>
-    {#if mode !== 'line'}
+    {#if mode==='chronicle'}
+      <input class="input find" placeholder="Search the chronicle" bind:value={query}/>
+    {:else if mode !== 'line'}
       <div class="nav">
         <button class="btn icon small ghost" onclick={() => step(-1)}><Icon name="chevron-left" size={15} /></button>
         <span class="nav-label">{navLabel}</span>
@@ -182,6 +188,35 @@
       <p class="muted">Pages show up here when they have an in-world date. Events, sessions and quests have a date field; events can also have an end date to become a period, like a war or a reign.</p>
       <button class="btn primary" onclick={() => newEvent()}><Icon name="plus" size={14} /> Add an event today</button>
     </div>
+  {:else if !items.length}
+    <div class="empty glass"><h2>No matching entries</h2><button class="btn" onclick={()=>{hidden=new Set();query=''}}>Reset filters</button></div>
+  {:else if mode==='chronicle'}
+    <div class="chronicle" bind:this={chronicle}>
+      {#each items as it,i (it.page.id)}
+        {@const t=app.typeById.get(it.page.type_id)}
+        {#if it.s>=todayAbs && (!i||items[i-1].s<todayAbs)}
+          <div class="present">Today · {fmtLong(cal,app.today)}</div>
+        {/if}
+        {#if !i || items[i-1].start.year!==it.start.year}
+          <h2>{yearLabel(cal,it.start.year)}</h2>
+        {/if}
+        <div class="entry" style:--tone={t?.color||'var(--accent)'}>
+          <button class="when" title="Show in calendar" onclick={()=>{cursor={year:it.start.year,month:it.start.month};selected=it.start;mode='days'}}>
+            {fmtLong(cal,it.start)}
+            {#if it.end}<small>to {fmtLong(cal,it.end)}</small>{/if}
+          </button>
+          <span class="seal"><Icon name={t?.icon||'scroll-text'} size={16}/></span>
+          <button class="record" onclick={()=>app.go({name:'page',id:it.page.id})}>
+            <small>{it.page.subtype||t?.name||'Page'}{#if it.e>it.s} · {it.e-it.s+1} days{/if}
+              {#if it.s<=todayAbs && it.e>=todayAbs} · {it.e===it.s?'Today':'Ongoing'}{/if}
+            </small>
+            <strong>{it.page.title}</strong>
+            {#if it.page.summary}<span>{it.page.summary}</span>{/if}
+          </button>
+        </div>
+      {/each}
+      {#if items[items.length-1].s<todayAbs}<div class="present">Today · {fmtLong(cal,app.today)}</div>{/if}
+    </div>
   {:else if mode === 'line'}
     <div class="line glass" bind:clientWidth={width} bind:this={scroller} onwheel={onWheel}>
       <div class="canvas" style:width={`${x(range.hi) + 220}px`} style:height={`${laneCount * LANE + 70}px`}>
@@ -210,7 +245,7 @@
     <div class="cards years">
       {#each { length: 24 } as _, i}
         {@const y = yearsFrom + i}
-        {@const evs = inRange(yearStart(y), yearStart(y) + dpy - 1)}
+        {@const evs = inRange(yearStart(y), yearStart(y+1)-1)}
         <button class="card glass" class:now={y === app.today.year} class:dim={!evs.length} onclick={() => ((cursor = { year: y, month: 0 }), (mode = 'months'))}>
           <div class="card-head"><strong>{yearLabel(cal, y)}</strong>{#if evs.length}<span class="count">{evs.length}</span>{/if}</div>
           {#each evs.slice(0, 4) as e (e.page.id)}<div class="mini" style:--c={color(e.page.type_id)}>{e.page.title}</div>{/each}
@@ -222,7 +257,7 @@
     <div class="cards months">
       {#each cal.months as m, i}
         {@const from = monthStart(cursor.year, i)}
-        {@const evs = inRange(from, from + m.length - 1)}
+        {@const evs = inRange(from, from+monthDays(cal,cursor.year,i)-1)}
         <button class="card glass" class:now={cursor.year === app.today.year && i === app.today.month} class:dim={!evs.length} onclick={() => ((cursor = { year: cursor.year, month: i }), (mode = 'days'))}>
           <div class="card-head"><strong>{m.name}</strong>{#if evs.length}<span class="count">{evs.length}</span>{/if}</div>
           {#each evs.slice(0, 5) as e (e.page.id)}
@@ -265,7 +300,7 @@
     min-height: 0;
   }
   .top {
-    padding-left: 34px;
+    padding-bottom:14px;border-bottom:1px solid var(--line-strong);
     display: flex;
     justify-content: space-between;
     align-items: flex-end;
@@ -293,7 +328,7 @@
   }
   .seg {
     display: flex;
-    background: rgba(0, 0, 0, 0.25);
+    background: var(--bg-input);
     border-radius: 9px;
     padding: 3px;
   }
@@ -417,7 +452,7 @@
     display: flex;
     align-items: center;
     gap: 6px;
-    height: 26px;
+    height: 34px;
     white-space: nowrap;
     color: var(--ink);
     font-size: 12.5px;
@@ -540,4 +575,24 @@
     margin-top: 10px;
     flex-wrap: wrap;
   }
+
+  .find{max-width:210px;flex:1;min-width:150px}
+  .seg button.on{background:var(--accent);color:var(--accent-ink,var(--on-art))}
+  .chronicle{overflow:auto;min-height:0;padding:0 max(12px,calc(50% - 470px)) 50px;flex:1;--date:clamp(112px,18%,200px)}
+  .chronicle h2{margin:24px 0 8px;padding-left:calc(var(--date) + 14px);font:600 28px var(--font-display);color:var(--accent)}
+  .present{display:flex;align-items:center;gap:12px;color:var(--accent);font-size:12px;font-weight:600;letter-spacing:.06em;margin:14px 0}
+  .present::before,.present::after{content:'';height:1px;background:var(--line-strong);flex:1}
+  .entry{display:grid;grid-template-columns:var(--date) 56px minmax(0,1fr);align-items:center;position:relative;padding:7px 0}
+  .entry::before{content:'';position:absolute;left:calc(var(--date) + 27px);top:0;bottom:0;border-left:2px solid var(--line-strong)}
+  .when{color:var(--ink-2);text-align:right;font:500 16px/1.3 var(--font-display)}
+  .when:hover{color:var(--accent)}
+  .seal{position:relative;display:grid;place-items:center;justify-self:center;width:34px;height:34px;border-radius:50%;border:2px solid var(--tone);background:var(--bg-note);color:var(--ink)}
+  .record{background:var(--bg-raised);padding:13px 18px;text-align:left;border:1px solid var(--line);border-left:3px solid var(--tone);color:var(--ink);overflow-wrap:anywhere}
+  .record:hover{border-color:var(--accent)}
+  .record strong{display:block;font:550 22px/1.16 var(--font-display);margin-top:5px}
+  .entry small{display:block;font:600 10px/1.4 var(--font-ui);color:var(--ink-2);letter-spacing:.08em;text-transform:uppercase}
+  .record span{display:-webkit-box;line-clamp:2;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:13px;color:var(--ink-2);margin-top:4px}
+  .item .ttl{position:relative;background:var(--bg-note);max-width:185px;overflow:hidden;text-overflow:ellipsis;padding:4px 7px;border:1px solid var(--line);border-radius:var(--radius-sm)}
+  .item.period .ttl{margin-left:5px}
+  @media(max-width:1100px){.timeline{padding:16px}.top{align-items:center}.actions{flex-wrap:wrap}}
 </style>

@@ -3,9 +3,11 @@
 // browser (npm run dev) it falls back to localStorage, so the UI can be
 // developed and previewed without building Rust.
 
-import type { Board, BoardSummary, Graph, MapSummary, WorldMap, Page, PageSummary, PageType, Relation, SearchHit, Settings } from '../types';
+import type { BattleMap, Board, BoardSummary, Graph, MapSummary, WorldMap, Page, PageSummary, PageType, Relation, SearchHit, Settings } from '../types';
 import { tauriApi } from './tauri';
 import { localApi } from './local';
+
+export interface NoteVersion {seq:number;page:string;title:string;stamp:number;deleted:boolean}
 
 export interface DeviceConfig {
   last: string | null;
@@ -27,7 +29,7 @@ export interface ImportReport {
   imported: number;
   updated: number;
   skipped: number;
-  /** The Wayfarer compendium came across into the world folder. */
+  /** A compendium is available in shared assets. */
   compendium?: boolean;
   /** Shared library folder set from the vault's Vault Assets. */
   library?: string | null;
@@ -38,10 +40,12 @@ export interface ImportReport {
 
 export interface LairApi {
   backend: 'sqlite' | 'browser';
+  githubReleases(): Promise<unknown>;
+  openReleases(): Promise<void>;
   /** Per-device settings: last and recent world folders, shared library. */
   deviceConfig(): Promise<DeviceConfig>;
   /** Open or create the world in a folder; returns its settings. */
-  openWorld(folder: string): Promise<Settings>;
+  openWorld(folder: string, create?: boolean): Promise<Settings>;
   closeWorld(): Promise<void>;
   /** Ask the user for a folder. Null if cancelled or unsupported. */
   pickFolder(title: string): Promise<string | null>;
@@ -49,6 +53,10 @@ export interface LairApi {
   listLibrary(): Promise<LibraryFile[]>;
   /** One-time import of an Obsidian vault folder into the open world. */
   importObsidian(vault: string): Promise<ImportReport>;
+  wayfarer(action:'start'|'poll'|'campaigns'|'publish'|'disconnect', params?: Record<string,unknown>): Promise<{
+    userCode?:string; deviceSecret?:string; pending?:boolean; token?:string; campaigns?:{id:string;name:string;role:string}[]; ok?:boolean
+  }>;
+  exportMarkdown(name: string, text: string): Promise<boolean>;
   /** URL for an image stored as a path relative to the world folder. */
   assetUrl(worldPath: string, rel: string): string;
   getSettings(): Promise<Settings>;
@@ -57,6 +65,9 @@ export interface LairApi {
   saveType(t: PageType): Promise<PageType>;
   deleteType(id: string): Promise<void>;
   listPages(): Promise<PageSummary[]>;
+  threadSources(): Promise<[id:string,status:string,body:string][]>;
+  noteVersions():Promise<NoteVersion[]>;
+  noteVersion(seq:number):Promise<Page>;
   getPage(id: string): Promise<Page | null>;
   savePage(p: Partial<Page> & { type_id: string; title: string }): Promise<Page>;
   deletePage(id: string): Promise<void>;
@@ -70,6 +81,10 @@ export interface LairApi {
   getBoard(id: string): Promise<Board | null>;
   saveBoard(b: Partial<Board> & { name: string }): Promise<Board>;
   deleteBoard(id: string): Promise<void>;
+  mapPins(): Promise<{id:string;name:string;pins:import('../types').MapPin[]}[]>;
+  listBattlemaps(): Promise<BattleMap[]>;
+  saveBattlemap(map: BattleMap): Promise<BattleMap>;
+  deleteBattlemap(id:string): Promise<void>;
   listMaps(): Promise<MapSummary[]>;
   getMap(id: string): Promise<WorldMap | null>;
   saveMap(m: Partial<WorldMap> & { name: string }): Promise<WorldMap>;

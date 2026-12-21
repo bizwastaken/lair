@@ -1,0 +1,17 @@
+<script lang="ts">
+  import type {Snippet} from 'svelte';
+  import {detached} from '../panes.svelte';
+  import {app} from '../store.svelte';
+  import Drawer from '../tools/Drawer.svelte';
+  import ContextMenu from './ContextMenu.svelte';
+  let {children,id}:{children:Snippet;id:string}=$props();
+</script>
+{@render children()}
+{#if detached[id]}
+  <ContextMenu pane={id}/>
+  <Drawer pane={id}/>
+  {#if app.toast}<div role="status">{app.toast.text}</div>{/if}
+{/if}
+<style>
+  div{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);max-width:90%;width:max-content;background:var(--binding);color:var(--on-art);padding:8px 14px;box-shadow:var(--shadow);border-radius:var(--radius);z-index:950;pointer-events:none}
+</style>

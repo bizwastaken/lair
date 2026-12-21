@@ -12,7 +12,7 @@ export function fileToDataUrl(file: File, max = 1800): Promise<string> {
       URL.revokeObjectURL(url);
       resolve(c.toDataURL('image/webp', 0.86));
     };
-    img.onerror = reject;
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("Invalid image")); };
     img.src = url;
   });
 }
@@ -22,9 +22,10 @@ export function pickImage(max?: number): Promise<string | null> {
     const input = document.createElement('input');
     input.type = 'file';
     input.accept = 'image/*';
+    input.oncancel = () => resolve(null);
     input.onchange = async () => {
       const f = input.files?.[0];
-      resolve(f ? await fileToDataUrl(f, max) : null);
+      resolve(f ? await fileToDataUrl(f, max).catch(() => null) : null);
     };
     input.click();
   });

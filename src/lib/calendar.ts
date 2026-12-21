@@ -3,6 +3,7 @@
 // the same as Calendarium's fc-date.
 
 export interface Calendar {
+  harptos?: boolean;
   name: string;
   weekdays: string[];
   months: { name: string; length: number }[];
@@ -20,7 +21,7 @@ export interface GDate {
   day: number; // 1-based
 }
 
-export const DEFAULT_CALENDAR: Calendar = {
+export const STANDARD_CALENDAR: Calendar = {
   name: 'Standard',
   weekdays: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'],
   months: [
@@ -33,9 +34,34 @@ export const DEFAULT_CALENDAR: Calendar = {
   overflow: true,
 };
 
+export const DEFAULT_CALENDAR:Calendar={
+  name:'Calendar of Harptos', harptos:true,
+  weekdays:Array.from({length:10},(_,i)=>String(i+1)),
+  months:'Hammer Alturiak Ches Tarsakh Mirtul Kythorn Flamerule Eleasis Eleint Marpenoth Uktar Nightal'.split(' ').map(name=>({name,length:30})),
+  moons:[],eras:[{name:'Dale Reckoning',start:1,format:'{{year}} DR'}],firstWeekDay:0,overflow:false,
+};
+
+// Keep numbered months stable in existing date fields. Festivals occupy the
+// slots after day 30, outside the three tendays of their preceding month.
+const festivals:Record<number,string>={0:'Midwinter',3:'Greengrass',6:'Midsummer',8:'Highharvestide',10:'Feast of the Moon'};
+export function festival(c:Calendar,d:GDate){
+  if(!c.harptos)return;
+  if(d.day===31)return festivals[d.month];
+  if(d.day===32&&d.month===6&&d.year%4===0)return 'Shieldmeet';
+}
+export function monthDays(c:Calendar,year:number,month:number){
+  const base=c.months[month]?.length??30;
+  return base+(c.harptos&&festivals[month]?1+Number(month===6&&year%4===0):0);
+}
+export function validDate(c:Calendar,d:GDate|null):d is GDate{
+  return !!d&&d.month>=0&&d.month<c.months.length&&d.day>0&&d.day<=monthDays(c,d.year,d.month);
+}
+export function resolveCalendar(saved?:Partial<Calendar>):Calendar{
+  return saved?{...STANDARD_CALENDAR,...saved}:DEFAULT_CALENDAR;
+}
 const mod = (a: number, n: number) => ((a % n) + n) % n;
 
-export const daysPerYear = (c: Calendar) => c.months.reduce((s, m) => s + m.length, 0);
+export const daysPerYear = (c: Calendar) => c.months.reduce((s, m) => s + m.length, 0)+(c.harptos?5:0);
 
 export function parseDate(s: unknown): GDate | null {
   if (typeof s !== 'string') return null;
@@ -49,16 +75,19 @@ export const fmtIso = (d: GDate) => `${d.year}-${String(d.month + 1).padStart(2,
 /** Days since the start of year 1 (negative before it). */
 export function absDay(c: Calendar, d: GDate): number {
   let before = 0;
-  for (let i = 0; i < d.month && i < c.months.length; i++) before += c.months[i].length;
-  return (d.year - 1) * daysPerYear(c) + before + d.day - 1;
+  for (let i = 0; i < d.month && i < c.months.length; i++) before += monthDays(c,d.year,i);
+  return (d.year - 1) * daysPerYear(c) + (c.harptos?Math.floor((d.year-1)/4):0) + before + d.day - 1;
 }
 
 export function fromAbs(c: Calendar, n: number): GDate {
   const dpy = daysPerYear(c);
-  const year = Math.floor(n / dpy) + 1;
-  let rest = mod(n, dpy);
+  const cycle = c.harptos?4*dpy+1:dpy;
+  const offset=mod(n,cycle);
+  const index=c.harptos?Math.min(3,Math.floor(offset/dpy)):0;
+  const year=Math.floor(n/cycle)*(c.harptos?4:1)+index+1;
+  let rest=offset-index*dpy;
   let month = 0;
-  while (month < c.months.length - 1 && rest >= c.months[month].length) rest -= c.months[month++].length;
+  while (month < c.months.length - 1 && rest >= monthDays(c,year,month)) rest -= monthDays(c,year,month++);
   return { year, month, day: rest + 1 };
 }
 
@@ -77,7 +106,13 @@ export function yearLabel(c: Calendar, year: number): string {
 }
 
 export const fmtLong = (c: Calendar, d: GDate) =>
+  festival(c,d)?festival(c,d)+' '+yearLabel(c,d.year):
   `${d.day} ${c.months[d.month]?.name ?? `Month ${d.month + 1}`} ${yearLabel(c, d.year)}`;
+
+export function fmtDay(c:Calendar,d:GDate){
+  const label=c.harptos?(festival(c,d)?'':'Tenday '+Math.ceil(d.day/10)):c.weekdays[weekday(c,d)];
+  return (label?label+', ':'')+fmtLong(c,d);
+}
 
 const PHASES = ['New moon', 'Waxing crescent', 'First quarter', 'Waxing gibbous', 'Full moon', 'Waning gibbous', 'Last quarter', 'Waning crescent'];
 const PHASE_ICONS = ['●', '◔', '◑', '◕', '○', '◕', '◐', '◔'];

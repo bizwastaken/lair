@@ -2,10 +2,11 @@
   // Named relationships between pages (ally, rival, family...), shown on both pages.
   import { app } from '../store.svelte';
   import { api } from '../api';
-  import { linkTitle } from '../links';
+  import { describeRelation } from '../connections';
+  import { cardTypeIds } from '../seed';
   import type { Relation } from '../types';
   import Icon from './Icon.svelte';
-  import LinkInput from './LinkInput.svelte';
+  import RelationForm from './RelationForm.svelte';
 
   let { pageId, relations = $bindable([]) }: { pageId: string; relations?: Relation[] } = $props();
 
@@ -20,64 +21,63 @@
   const att = (id: string) => ATTITUDES.find((a) => a.id === id) ?? ATTITUDES[3];
 
   let adding = $state(false);
-  let target = $state('');
-  let label = $state('');
-  let attitude = $state('neutral');
-
-  async function add() {
-    const t = app.pageByTitle.get(linkTitle(target).toLowerCase());
-    if (!t) return app.notify('Pick an existing page to relate to.', 'error');
-    const r = await api.saveRelation({ a: pageId, b: t.id, label: label.trim(), attitude });
-    relations = [...relations, r];
-    adding = false;
-    target = label = '';
-    attitude = 'neutral';
-  }
+  let filtering=$state('');
+  let expanded=$state(false);
+  const many=$derived(relations.length>6);
+  const matches=$derived(!many||!filtering.trim()?relations:relations.filter(r=>{
+    const other=app.pageById.get(r.a===pageId?r.b:r.a);
+    if(!other)return false;
+    const role=describeRelation(r,kind(pageId),kind(other.id),r.b===pageId).text;
+    return [other.title,r.attitude,role].join(' ').toLowerCase().includes(filtering.trim().toLowerCase());
+  }));
+  const kinds=$derived(new Map([...cardTypeIds(app.types)].map(([key,id])=>[id,key])));
+  const kind=(id:string)=>kinds.get(app.pageById.get(id)?.type_id??'')??'';
 
   async function remove(id: string) {
-    await api.deleteRelation(id);
+    try{await api.deleteRelation(id)}catch{return app.notify('Could not remove the relationship.','error')}
     relations = relations.filter((r) => r.id !== id);
+    app.relationVersion++;
   }
 </script>
 
 <section class="panel glass">
   <div class="head">
-    <span class="label">Relationships</span>
+    {#if many}
+      <button class="toggle" aria-expanded={expanded} onclick={()=>expanded=!expanded}>
+        <Icon name={expanded?'chevron-down':'chevron-right'} size={14}/>Manage relationships ({relations.length})
+      </button>
+    {:else}<span class="label">Relationships</span>{/if}
     <button class="btn icon sm" title="Add relationship" onclick={() => (adding = !adding)}><Icon name={adding ? 'x' : 'plus'} size={13} /></button>
   </div>
 
-  {#each relations as r (r.id)}
+  {#if !many||expanded}
+    {#if many}<input class="input" type="search" aria-label="Filter relationships" placeholder="Find a name or relationship…" bind:value={filtering}/>{/if}
+    <div class="list">
+  {#each matches as r (r.id)}
     {@const other = app.pageById.get(r.a === pageId ? r.b : r.a)}
     {@const a = att(r.attitude)}
     {#if other}
       <div class="rel">
         <span class="dot" style:background={a.color} title={a.label}></span>
-        <button class="name" onclick={() => app.go({ name: 'page', id: other.id })}>{other.title}</button>
-        <span class="rl">{r.label || a.label}</span>
+        <button class="name" data-preview={other.id} onclick={e => app.openPage(other.id,e)}>{other.title}</button>
+        <span class="rl">{r.label ? describeRelation(r,kind(pageId),kind(other.id),r.b===pageId).text : a.label}</span>
         <button class="del" title="Remove" onclick={() => remove(r.id)}><Icon name="x" size={12} /></button>
       </div>
     {/if}
   {:else}
-    {#if !adding}<p class="none">No relationships yet.</p>{/if}
+    {#if !adding}<p class="none">{many?'No matching relationships.':'No relationships yet.'}</p>{/if}
   {/each}
+    </div>
+  {/if}
 
   {#if adding}
-    <div class="form">
-      <LinkInput bind:value={target} placeholder="Page" />
-      <input class="input" bind:value={label} placeholder="Label, e.g. sister, owes money" />
-      <div class="atts">
-        {#each ATTITUDES as a}
-          <button class="chip sm" class:on={attitude === a.id} onclick={() => (attitude = a.id)}>
-            <span class="dot" style:background={a.color}></span>{a.label}
-          </button>
-        {/each}
-      </div>
-      <button class="btn primary" onclick={add}>Add</button>
-    </div>
+    <RelationForm {pageId} {relations} close={()=>adding=false}/>
   {/if}
 </section>
 
 <style>
+  .toggle{display:flex;align-items:center;gap:6px;color:var(--accent);font-size:13px}
+  .list{max-height:245px;overflow:auto;overflow-wrap:anywhere}
   .panel {
     padding: 14px;
   }
@@ -124,28 +124,12 @@
     display: grid;
     opacity: 0;
   }
-  .rel:hover .del {
+  .rel:focus-within .del, .rel:hover .del {
     opacity: 1;
   }
   .none {
     margin: 0;
     font-size: 12.5px;
     color: var(--ink-4);
-  }
-  .form {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    margin-top: 8px;
-  }
-  .atts {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 5px;
-  }
-  .chip.sm {
-    height: 24px;
-    padding: 0 9px;
-    font-size: 11.5px;
   }
 </style>
