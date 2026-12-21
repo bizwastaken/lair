@@ -378,8 +378,12 @@ fn delete_board(s: State<AppState>, id: String) -> R<()> {
 pub fn run() {
     let mut context = tauri::generate_context!();
     let main = context.config_mut().app.windows.remove(0);
-    tauri::Builder::default()
-        .plugin(tauri_plugin_dialog::init())
+    let builder = tauri::Builder::default().plugin(tauri_plugin_dialog::init());
+    // macOS: Tauri's stock menu binds Cmd+W to "Close Window", which would close the
+    // whole app instead of the current note tab. Keep everything else it offers.
+    #[cfg(target_os = "macos")]
+    let builder = builder.menu(mac_menu);
+    builder
         .setup(move |app| {
             if cfg!(debug_assertions) {
                 app.handle().plugin(
@@ -462,6 +466,44 @@ pub fn run() {
         ])
         .run(context)
         .expect("error while running Gamemaster");
+}
+
+#[cfg(target_os = "macos")]
+fn mac_menu<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> tauri::Result<tauri::menu::Menu<R>> {
+    use tauri::menu::{AboutMetadata, Menu, PredefinedMenuItem as Item, Submenu};
+    let info = app.package_info();
+    let about = AboutMetadata {
+        name: Some(info.name.clone()),
+        version: Some(info.version.to_string()),
+        ..Default::default()
+    };
+    Menu::with_items(app, &[
+        &Submenu::with_items(app, info.name.clone(), true, &[
+            &Item::about(app, None, Some(about))?,
+            &Item::separator(app)?,
+            &Item::services(app, None)?,
+            &Item::separator(app)?,
+            &Item::hide(app, None)?,
+            &Item::hide_others(app, None)?,
+            &Item::separator(app)?,
+            &Item::quit(app, None)?,
+        ])?,
+        // Cut, copy and paste only work in a macOS web view when the menu offers them.
+        &Submenu::with_items(app, "Edit", true, &[
+            &Item::undo(app, None)?,
+            &Item::redo(app, None)?,
+            &Item::separator(app)?,
+            &Item::cut(app, None)?,
+            &Item::copy(app, None)?,
+            &Item::paste(app, None)?,
+            &Item::select_all(app, None)?,
+        ])?,
+        &Submenu::with_items(app, "View", true, &[&Item::fullscreen(app, None)?])?,
+        &Submenu::with_items(app, "Window", true, &[
+            &Item::minimize(app, None)?,
+            &Item::maximize(app, None)?,
+        ])?,
+    ])
 }
 
 #[cfg(test)]
