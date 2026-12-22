@@ -63,7 +63,7 @@
 
 <nav aria-label={pane==='main'?'Open notes':'Notes beside'} class="rail">
   <!-- svelte-ignore a11y_no_static_element_interactions -->
-  <div class="strip" bind:this={strip} bind:clientWidth={stripWidth} class:atEnd={marker===''} data-tabs={pane}
+  <div class="strip" bind:this={strip} bind:clientWidth={stripWidth} class:atEnd={marker===''} data-tab-bar={pane}
     onwheel={e=>{if(Math.abs(e.deltaY)>Math.abs(e.deltaX)&&strip.scrollWidth>strip.clientWidth){e.preventDefault();strip.scrollLeft+=e.deltaY}}}>
     {#if !ids.length&&!workspaces.length}<span class="empty">Drop a note tab here</span>{/if}
     {#each ids as id (id)}

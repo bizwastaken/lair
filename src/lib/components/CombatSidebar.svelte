@@ -66,7 +66,7 @@
       <section class:bottom={slot==='bottom'} class:landing={paired&&landing===slot} aria-label={slot+' tools'}>
         <!-- svelte-ignore a11y_no_static_element_interactions -->
         <header oncontextmenu={e=>tabMenu(e,current,slot)}>
-          <nav aria-label={slot+' tabs'} data-tabs={slot} class:at-end={markerIn(slot)===''}>
+          <nav aria-label={slot+' tabs'} data-tab-bar={slot} class:at-end={markerIn(slot)===''}>
             {#each sidebarOrder().filter(t=>!detached[t.name]&&dock.tabs.some(v=>v.slot===slot&&v.name===t.name)) as tool (tool.name)}
               {@const pinned=dock.tabs.find(v=>v.name===tool.name)?.pinned}
               <button class="tab" data-tab={tool.name} class:target={markerIn(slot)===tool.name} onpointerdown={e=>grab(e,{tool,title:label(tool),icon:tool.icon})} aria-label={label(tool)} title={label(tool)+(pinned?' · Pinned':'')+' · Drag to move, or right-click for more'} aria-pressed={current===tool}

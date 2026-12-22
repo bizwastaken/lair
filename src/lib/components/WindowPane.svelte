@@ -39,11 +39,16 @@
       delete detached[id];
       if(win&&!win.closed){win.close();void api.closePane(name).catch(()=>{})}
     }
+    /** Dropped low on the screen, the window moves up so all of it shows. Other displays are left alone. */
+    function top({x,y}:{x:number;y:number}){
+      const {availLeft:l=0,availTop:t=0,availWidth:w,availHeight:h}=screen as Screen&{availLeft?:number;availTop?:number};
+      return x<l||x>=l+w||y<t||y>=t+h?y-14:Math.max(t,Math.min(y-14,t+h-860));
+    }
     /** Open the window, with its title bar under `at` on the screen when it was dragged out. */
     function toggle(at?:{x:number;y:number}){
       if(child){restore();return}
       try{
-        child=window.open('about:blank','_blank','popup,resizable=yes,width='+(width??(wide?1180:id==='notes'?380:490))+',height=820'+(at?',left='+Math.round(at.x-90)+',top='+Math.round(at.y-14):''));
+        child=window.open('about:blank','_blank','popup,resizable=yes,width='+(width??(wide?1180:id==='notes'?380:490))+',height=820'+(at?',left='+Math.round(at.x-90)+',top='+Math.round(top(at)):''));
         if(!child)throw Error();
         const win=child, doc=win.document;
         doc.title=opened=title+' · Gamemaster';

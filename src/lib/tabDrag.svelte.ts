@@ -31,8 +31,8 @@ function targetAt(x:number,y:number,item:Dragged):Target{
   const away:Target={to:'window',before:null,bar:false};
   if(x<0||y<0||x>=innerWidth||y>=innerHeight)return away;
   const el=document.elementFromPoint(x,y);
-  const bar=el?.closest<HTMLElement>('[data-tabs]');
-  const place=bar?.dataset.tabs as Pane|Slot|undefined;
+  const bar=el?.closest<HTMLElement>('[data-tab-bar]');
+  const place=bar?.dataset.tabBar as Pane|Slot|undefined;
   const forNotes=place==='main'||place==='side';
   if(bar&&place&&('note' in item?forNotes:!forNotes||place==='main'&&wideTool(item.tool))){
     const next=[...bar.querySelectorAll<HTMLElement>('[data-tab]')].find(t=>{const r=t.getBoundingClientRect();return x<r.left+r.width/2});
