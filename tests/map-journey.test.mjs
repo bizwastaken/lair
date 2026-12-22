@@ -79,7 +79,7 @@ test('every land, climate and find rolls from the tables that ship with the app'
 });
 test('the log reads as notes',()=>{
   const j={...trip([]),days:[{day:1,date:'1492-01-02',from:0,x:0,y:0,weather:'Sleet',passed:['inn'],road:{roll:19,need:18,text:'Wolves'},night:{roll:3,need:18}}]};
-  assert.equal(journeyNotes(j,d=>d,()=>'The Inn'),'## To the coast\n\n### Day 1, 1492-01-02\n- Weather: Sleet\n- Passed The Inn\n- On the road: Wolves (d20: 19)\n- At night: nothing happens (d20: 3)\n');
+  assert.equal(journeyNotes(j,d=>d,()=>'The Inn'),'## To the coast\n\n### Day 1, 1492-01-02\n- Weather: Sleet\n- Passed The Inn\n- On the way: Wolves (d20: 19)\n- At night: nothing happens (d20: 3)\n');
 });
 test('camps on a straight road are evenly spaced',()=>{
   const at=camps([{x:0,y:0},{x:1,y:0}],1,scale).map(c=>c.x);

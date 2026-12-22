@@ -278,7 +278,7 @@ Choose the shared assets folder in **Settings → Campaign**. Keep one `compendi
 
 Press **Alt + 3** to open Cartography. It opens on your world map: the only map that isn't inside another, or the one you picked. Choose **All maps** at the top left for the whole atlas, and right-click a map there to choose **Open Cartography here**.
 
-The bar over a map has five things. **Add** marks a place, route or territory. **Measure** reads a distance. **Show players** puts the map on the TV. **Contents** lists everything on the map. **⋯** holds undo, moving places, the map's style and its picture.
+The bar over a map has five things. **Add** marks a place, route or territory, or writes text. **Measure** reads a distance. **Show players** puts the map on the TV. **Contents** lists everything on the map. **⋯** holds undo, moving places, the map's style and its picture.
 
 In the atlas, search for a map, its parent region, a place or a pin layer. Select a place in the results to centre its pin. Choose **⋯ → Map style** on an open map to give it a category such as Realm or Settlement, or enter your own. A caption appears on its atlas card.
 
@@ -373,6 +373,12 @@ Select a linked location to see its details. The **Residents**, **Factions** and
 
 Choose **Add → Territory**. Click at least three corners around the boundary. Drag a corner to move it or click it to remove it. Name the territory, choose a colour and optionally select a faction under **Controlled by**. Tick **Disputed border** to draw a dashed line. Choose **Save territory**. In **Contents**, use the menu on a territory to hide or delete it, or **Hide** to hide all borders.
 
+### Text and zoom
+
+**Add → Text**, or right-click and choose **Write here**, puts writing straight on the map, for a sea, a range of hills or a kingdom. It grows and shrinks with the picture. Choose a size, tilt and colour, and drag it to move it. Click it again to change it.
+
+**Show it** on text, places, routes and territories sets when they appear: at every zoom, only zoomed out, zoomed in, or zoomed in close. Kingdoms can show from afar and villages up close. For a place, it is under **Marker, colour and layer**. The TV shows the whole map at once, so things set to show zoomed in stay off it.
+
 ### Travel in the atlas
 
 Double-click the map, or right-click it and choose **Add a place here**. Search for an existing note and select it, or enter a new name, choose a location kind and use **Create here**. Settlement is the default. You can also drag a sidebar note onto the map. Use the pencil to change a symbol, unlink a note or attach a map. A pin can have both a note and a map.
@@ -390,6 +396,15 @@ Set the map scale to see a travel time. Adjust speed in miles or kilometres per 
 Set the map scale, then right-click a route in **Contents** and choose **Travel this route**, or select a place and choose **Travel there**. The party sets out from where they stand. If they are nearer the far end, the route turns round.
 
 **Travel for a day** moves the party along the way, turns the calendar when they make camp, and rolls the weather plus one encounter check on the road and one at night. Pick **Slow**, **Normal** or **Fast** for each day. Each hexagon is the d20 roll: on 18 or higher something happens, rolled from your Encounter tables. Use **Roll again**, or **Roll one** when you want trouble anyway. Click the weather to roll it again. A campfire marks each camp, red when something happened. **Take back a day** undoes the day, the calendar included. **Copy log** copies the journey for a session note.
+
+Tick **Track food and getting lost** for harder travel. It works like this:
+
+- **Rations:** everyone eats one a day. The day's entry says when someone goes hungry. Food carries over to the next journey.
+- **Guide:** rolls when there is no road or the ground is difficult, needing 10, or 15 on difficult ground. Failing loses 1d6 hours. Slow travel adds 5 and fast travel takes 5 away.
+- **Lookout:** rolls when an encounter happens, needing 12. Fast travel takes 5 away. The log says whether they saw it coming.
+- **Forager:** rolls each day unless the party travels fast. Success adds 1d6 rations plus their bonus. A territory's **Food to forage** sets how hard it is.
+
+Type who has each job and their bonus. Point at a result to see the roll. **Take back a day** gives the food back too.
 
 Give a territory a **Danger**, its own encounter table and its own weather when you draw or edit it. The smallest territory under the party counts, so a haunted wood can sit inside a safe kingdom. Tables you made yourself are in the list too.
 

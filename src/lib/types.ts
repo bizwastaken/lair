@@ -168,6 +168,7 @@ export interface MapPin {
   secret?: boolean;
   /** Players see a question mark where it is, without its name. */
   rumour?: boolean;
+  range?:import('./maps/cartography').Range;
 }
 
 export interface WorldMap {
@@ -189,7 +190,9 @@ export interface WorldMap {
     journey?:import('./maps/journey').Journey;
     /** Where the party has been on this map, oldest first. A break starts a new line. */
     trail?:{x:number;y:number;break?:true}[]; hideTrail?:boolean;
-    light?:'dusk'|'night' };
+    light?:'dusk'|'night';
+    /** Text written straight on the map. */
+    words?:import('./maps/cartography').MapText[] };
   updated: number;
 }
 

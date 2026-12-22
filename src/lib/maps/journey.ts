@@ -1,18 +1,25 @@
 // Travelling a route a day at a time: how far the party gets, and what the dice say on the way.
 import {lengthOf,effortOf,pointAt,dayReach,walking,type MapScale,type Pace,type Waypoint} from './routes.ts';
 import type {Territory} from './atlas.ts';
+import {passed as made,type Meal,type Test} from './survival.ts';
 
-export type Check={roll:number;need:number;text?:string};
+export type Check={roll:number;need:number;text?:string;
+  /** Whether the lookout saw it coming. */
+  seen?:Test};
 export type Day={
   day:number;date:string;
   /** Where the day began, so it can be taken back. */
   from:number;trail?:number;x:number;y:number;
   weather?:string;passed?:string[];road?:Check;night?:Check;
+  /** Finding the way, and the hours lost when it went wrong. */
+  way?:{test:Test;lost:number};meal?:Meal;
 };
 export type Journey={
   name:string;points:Waypoint[];pace?:Pace;
   /** How much of the way is behind them, in the same measure as effortOf. */
   gone:number;days:Day[];
+  /** Across open country, with no road to follow. */
+  wild?:boolean;
 };
 
 export const speeds={slow:{name:'Slow',rate:.75,note:'Can travel stealthily'},normal:{name:'Normal',rate:1,note:''},fast:{name:'Fast',rate:1.25,note:'Worse at noticing danger'}} as const;
@@ -31,8 +38,8 @@ export function walked(j:Pick<Journey,'points'|'pace'>,aspect:number,from:number
 }
 
 /** How far one day takes them. Travel ends at the last stop. */
-export function dayOn(j:Journey,aspect:number,scale:MapScale|undefined,speed:Speed){
-  const total=effort(j,aspect),reach=dayReach(scale,j.pace??walking(scale))*speeds[speed].rate;
+export function dayOn(j:Journey,aspect:number,scale:MapScale|undefined,speed:Speed,lost=0){
+  const total=effort(j,aspect),pace=j.pace??walking(scale),reach=dayReach(scale,pace)*speeds[speed].rate*Math.max(.1,1-lost/pace.hours);
   if(!reach||j.gone>=total)return;
   // A few steps short is as good as there.
   const to=j.gone+reach>=total-reach*.02?total:j.gone+reach;
@@ -42,6 +49,11 @@ export function dayOn(j:Journey,aspect:number,scale:MapScale|undefined,speed:Spe
     if(at>j.gone+1e-9&&at<=to&&j.points[i].pin)passed.push(j.points[i].pin!);
   }
   return {to,arrived:to===total,passed,...spotOn(j,aspect,to)};
+}
+/** Whether the ground at a point on the way is marked as difficult. */
+export function roughAt(j:Pick<Journey,'points'|'pace'>,aspect:number,at:number){
+  const i=j.points.findIndex((_,n)=>n>0&&effortOf(j.points.slice(0,n+1),aspect,j.pace?.rough)>=at-1e-9);
+  return !!j.pace?.rough||!!j.points[i]?.rough;
 }
 export function daysLeft(j:Journey,aspect:number,scale:MapScale|undefined,speed:Speed='normal'){
   const reach=dayReach(scale,j.pace??walking(scale))*speeds[speed].rate;
@@ -80,13 +92,18 @@ export function seasonOf(month:number,months=12){
   return m<2||m===11?'Winter':m<5?'Spring':m<8?'Summer':'Autumn';
 }
 
-const line=(label:string,c:Check|undefined)=>c?'- '+label+': '+(c.text??'nothing happens')+' (d20: '+c.roll+')':'';
+const sum=(t:Test)=>t.roll+t.bonus;
+const line=(label:string,c:Check|undefined)=>c?'- '+label+': '+(c.text??'nothing happens')+' (d20: '+c.roll+')'+(c.text&&c.seen?', '+(made(c.seen)?'seen coming':'a surprise')+' ('+sum(c.seen)+')':''):'';
+export const lostText=(way:{lost:number})=>way.lost?'Lost for '+way.lost+(way.lost===1?' hour':' hours'):'Kept to the way';
+export const mealText=(m:Meal)=>[m.test?(m.found?'Foraged '+m.found:'Found nothing to eat'):'',m.short?(m.ate?m.short+(m.short===1?' goes':' go')+' hungry':'Everyone goes hungry'):'Ate '+m.ate].filter(Boolean).join('. ');
 /** The journey as Markdown, for session notes. */
 export function journeyNotes(j:Journey,date:(iso:string)=>string,name:(pin:string)=>string){
   return ['## '+j.name,...j.days.map(d=>[
     '### Day '+d.day+', '+date(d.date),
     d.weather&&'- Weather: '+d.weather,
     d.passed?.some(name)&&'- Passed '+d.passed.map(name).filter(Boolean).join(', '),
-    line('On the road',d.road),line('At night',d.night)
+    d.way&&'- '+lostText(d.way)+' ('+sum(d.way.test)+')',
+    line('On the way',d.road),line('At night',d.night),
+    d.meal&&'- Food: '+mealText(d.meal)
   ].filter(Boolean).join('\n'))].join('\n\n')+'\n';
 }

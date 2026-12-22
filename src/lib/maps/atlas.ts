@@ -3,7 +3,9 @@ import type {Waypoint} from './routes';
 
 export type Territory={id:string;name:string;points:Waypoint[];color:string;owner?:string;hidden?:boolean;dashed?:boolean;secret?:boolean;
   /** Travel through here: how likely trouble is, which table it comes from, and the weather. */
-  danger?:import('./journey').Danger;encounters?:string;climate?:string};
+  danger?:import('./journey').Danger;encounters?:string;climate?:string;
+  /** How easily a forager finds food here. */
+  food?:import('./survival').Larder;range?:import('./cartography').Range};
 export type MapIndex={id:string;name:string;pins:MapPin[]}[];
 export type Camera={x:number;y:number;k:number;w?:number;h?:number};
 

@@ -3,15 +3,18 @@ import type {MapPin,WorldMap} from '../types';
 import {curve} from './routes.ts';
 import {labelPoint} from './atlas.ts';
 import {drawMist,explored,toneOf} from './mist.ts';
-import {labelLayout,type finishes} from './cartography.ts';
+import {inRange,labelLayout,textEdge,textInk,textSizes,type finishes} from './cartography.ts';
 
 /** The parts of a map the players may see. */
 export function forPlayers(data:WorldMap['data']){
   const off=new Set(data.hiddenLayers??[]);
+  // The TV shows the whole map at once, so it gets what you see zoomed out.
+  const wide=(item:{range?:Parameters<typeof inRange>[0]})=>inRange(item.range,0);
   return {
-    pins:data.pins.filter(p=>!p.secret&&!off.has(p.layer?.trim()??'')),
-    routes:(data.routes??[]).filter(r=>!r.hidden&&!r.secret),
-    territories:data.hideBorders?[]:(data.territories??[]).filter(t=>!t.hidden&&!t.secret),
+    pins:data.pins.filter(p=>!p.secret&&wide(p)&&!off.has(p.layer?.trim()??'')),
+    routes:(data.routes??[]).filter(r=>!r.hidden&&!r.secret&&wide(r)),
+    territories:data.hideBorders?[]:(data.territories??[]).filter(t=>!t.hidden&&!t.secret&&wide(t)),
+    words:(data.words??[]).filter(t=>!t.hidden&&!t.secret&&wide(t)&&t.text.trim()),
     mist:data.mist?.on?data.mist:undefined,
     trail:data.hideTrail?[]:data.trail??[],
     light:data.light
@@ -36,7 +39,7 @@ export async function playerMap(src:string,data:WorldMap['data'],party:{x:number
   const u=Math.max(w,h)/1600,css=getComputedStyle(document.documentElement);
   // Palettes hand out colours as variables, which a canvas can't read.
   const ink=(value:string)=>/^var\((--[\w-]+)\)$/.exec(value)?css.getPropertyValue(value.slice(4,-1)).trim()||'#888':value;
-  const {pins:known,routes,territories,mist,trail,light}=forPlayers(data);
+  const {pins:known,routes,territories,mist,trail,light,words}=forPlayers(data);
   const pins=known.filter(p=>explored(mist,p,h/w));
   pen.lineJoin=pen.lineCap='round';
   for(const t of territories){
@@ -80,6 +83,15 @@ export async function playerMap(src:string,data:WorldMap['data'],party:{x:number
   }
   pen.textAlign='center';pen.textBaseline='middle';
   const font=(px:number)=>`600 ${px}px ${css.getPropertyValue('--font-display')||'serif'}`;
+  for(const t of words){
+    if(!explored(mist,t,h/w))continue;
+    const px=textSizes[t.size??'medium']*w;
+    pen.save();pen.translate(t.x*w,t.y*h);pen.rotate((t.turn??0)*Math.PI/180);
+    pen.font=font(px).replace('600','500');pen.letterSpacing=px*.06+'px';
+    pen.lineWidth=px*.1;pen.strokeStyle=textEdge(t.color);pen.strokeText(t.text,0,0);
+    pen.fillStyle=ink(t.color??textInk);pen.fillText(t.text,0,0);
+    pen.restore();
+  }
   const plate=(text:string,x:number,y:number,px:number)=>{
     pen.font=font(px);
     const half=pen.measureText(text).width/2+px*.6;
