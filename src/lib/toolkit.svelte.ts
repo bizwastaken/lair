@@ -1,5 +1,7 @@
 import {activeTab,destination,restoreTabs,type DockTab,type Slot} from './dockLayout';
 import {detached,focusPane,panes} from './panes.svelte';
+import {app} from './store.svelte';
+import {moduleForTool} from './modules/core';
 export const tools = [
   {name:'Initiative',group:'Play',key:'I',icon:'swords'},
   {name:'Creatures',group:'Play',key:'B',icon:'skull'},
@@ -16,7 +18,16 @@ export const tools = [
   {name:'Templates',group:'Preparation',key:'Y',icon:'scroll-text'},
   {name:'Roll Tables',group:'Reference',key:'6',icon:'list-ordered'},
 ] as const;
-export type Tool=typeof tools[number];
+export type Tool=typeof tools[number]|{name:string;group:'Modules';key:'';icon:string;module:string};
+/** Panels added by running community modules. */
+export const moduleTools=$state<Extract<Tool,{module:string}>[]>([]);
+/** Every tool that is switched on, core first. */
+export function availableTools():Tool[]{return [...tools.filter(t=>toolOn(t.name)),...moduleTools]}
+export function toolOn(name:string){
+  const core=moduleForTool(name);
+  return !core||app.moduleOn(core.id);
+}
+export function findTool(name:string):Tool|undefined{return tools.find(t=>t.name===name)??moduleTools.find(t=>t.name===name)}
 export const toolkit=$state<{sidekick:boolean; currencyTarget?:string; tableTarget?:string; templateFilter?:{typeId:string|null}; current?:Tool; editSlug?:string; shop?:string; encounter?:string; creature?:string}>({sidekick:false});
 
 // Keep a builder mounted while its tab is in the background. Drafts belong to
@@ -29,7 +40,7 @@ function activate(tool:Tool){
   toolkit.current=tool;
 }
 export function wideTool(t:Tool){return t.group==='Preparation'||t.name==='Roll Tables'}
-export const sidebarTools=tools.filter(t=>t.name!=='Sidekick');
+export function sidebarTools(){return availableTools().filter(t=>t.name!=='Sidekick')}
 export function inDock(tool:Tool){return dock.tabs.some(t=>t.name===tool.name)}
 export function workspace(tool:Tool){
   dock.tabs=dock.tabs.filter(t=>t.name!==tool.name);
@@ -40,8 +51,8 @@ const pinKey='gm-sidebar-pins-v1';
 export const dock=$state({tabs:[] as DockTab[],hidden:false,query:''});
 export function resetDock(){
   dock.query='';
-  dock.tabs=restoreTabs(localStorage.getItem(pinKey),sidebarTools.map(t=>t.name));
-  preparation.splice(0,preparation.length,...sidebarTools.filter(t=>wideTool(t)&&inDock(t)));
+  dock.tabs=restoreTabs(localStorage.getItem(pinKey),sidebarTools().map(t=>t.name));
+  preparation.splice(0,preparation.length,...sidebarTools().filter(t=>wideTool(t)&&inDock(t)));
   dock.hidden=localStorage.getItem('gm-sidebar-hidden')==='true';
 }
 function rememberPins(){
@@ -73,12 +84,16 @@ export function placeTool(tool:Tool,slot?:Slot){
   if(old?.pinned)rememberPins();
 }
 export function showTool(name:Tool['name']){
+  const tool=findTool(name);
+  if(!tool)return;
+  if(!toolOn(name)){app.moduleIsOff(moduleForTool(name)!.name);return}
   if(name==='Sidekick'){toolkit.sidekick=true;return}
   if(name==='Roll Tables')toolkit.sidekick=false;
-  if(!focusPane(name))placeTool(tools.find(t=>t.name===name)!);
+  if(!focusPane(name))placeTool(tool);
 }
 export function dismiss(name:Tool['name']){
-  const t=tools.find(t=>t.name===name)!;
+  const t=findTool(name);
+  if(!t)return;
   if(detached[name])panes.get(name)?.reset();
   closeTool(t);
 }
@@ -101,7 +116,7 @@ export function inspectCreature(slug:string){
 }
 export function toggleDock(){
   if(!active('top')&&!active('bottom')){
-    const available=sidebarTools.find(t=>!detached[t.name]);
+    const available=sidebarTools().find(t=>!detached[t.name]);
     if(available)showTool(available.name);
   }else dock.hidden=!dock.hidden;
 }

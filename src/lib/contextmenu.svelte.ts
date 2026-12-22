@@ -61,7 +61,7 @@ export function pageMenu(id: string): MenuItem[] {
     },
     { label: 'Copy link', icon: 'link', hint: `[[${p.title}]]`, run: () => copy(`[[${p.title}]]`) },
     { sep: true },
-    { label: 'Delete page', icon: 'trash-2', danger: true, confirm: true, run: () => app.deletePage(id) },
+    { label: 'Delete page', icon: 'trash-2', danger: true, confirm: app.prefs.confirmDelete, run: () => app.deletePage(id) },
   ];
 }
 

@@ -9,7 +9,7 @@
 
   function go(e: string) {
     const r = roll(e);
-    if (r) app.sidekick.dice = [r, ...log].slice(0, 30);
+    if (r) app.logRoll(r);
   }
 </script>
 

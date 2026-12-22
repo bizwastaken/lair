@@ -2,8 +2,10 @@
 // plus any number of looping ambience layers. Keeps playing while you move
 // around Lair. Volumes are saved on this device.
 import type { Track } from './library.svelte';
+import { app } from '../store.svelte';
 
-const FADE = 800;
+const fadeTime = () => app.prefs.fadeSeconds * 1000;
+
 const saved = (() => {
   try {
     return JSON.parse(localStorage.getItem('lair-sound') ?? '{}');
@@ -16,7 +18,7 @@ function fade(a: HTMLAudioElement, to: number, ms: number, done?: () => void) {
   const from = a.volume;
   const start = performance.now();
   const step = (t: number) => {
-    const k = Math.min(1, (t - start) / ms);
+    const k = ms > 0 ? Math.min(1, Math.max(0, (t - start) / ms)) : 1;
     a.volume = Math.max(0, Math.min(1, from + (to - from) * k));
     if (k < 1) requestAnimationFrame(step);
     else done?.();
@@ -66,13 +68,13 @@ class Sound {
     const n = this.now;
     if (!n) return;
     const old = this.bg;
-    if (old) fade(old, 0, FADE, () => old.pause());
+    if (old) fade(old, 0, fadeTime(), () => old.pause());
     const a = new Audio(n.tracks[n.index].url);
     a.volume = 0;
     a.loop = n.tracks.length === 1;
     a.onended = () => this.skip(1);
     a.play().catch(() => {});
-    fade(a, this.bgLevel, FADE);
+    fade(a, this.bgLevel, fadeTime());
     this.bg = a;
   }
 
@@ -96,7 +98,7 @@ class Sound {
 
   stopMusic() {
     const old = this.bg;
-    if (old) fade(old, 0, FADE, () => old.pause());
+    if (old) fade(old, 0, fadeTime(), () => old.pause());
     this.bg = null;
     this.now = null;
   }
@@ -105,14 +107,14 @@ class Sound {
   toggleLayer(key: string, name: string, track: Track) {
     const have = this.amb.get(key);
     if (have) {
-      fade(have.audio, 0, FADE, () => have.audio.pause());
+      fade(have.audio, 0, fadeTime(), () => have.audio.pause());
       this.amb.delete(key);
     } else {
       const a = new Audio(track.url);
       a.loop = true;
       a.volume = 0;
       a.play().catch(() => {});
-      fade(a, this.ambLevel, FADE);
+      fade(a, this.ambLevel, fadeTime());
       this.amb.set(key, { key, name, url: track.url, audio: a });
     }
     this.layers = [...this.amb.values()].map((l) => ({ key: l.key, name: l.name, url: l.url }));
@@ -120,7 +122,7 @@ class Sound {
 
   stopAll() {
     this.stopMusic();
-    for (const l of this.amb.values()) fade(l.audio, 0, FADE, () => l.audio.pause());
+    for (const l of this.amb.values()) fade(l.audio, 0, fadeTime(), () => l.audio.pause());
     this.amb.clear();
     this.layers = [];
   }

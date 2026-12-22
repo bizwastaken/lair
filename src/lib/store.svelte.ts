@@ -9,6 +9,8 @@ import { pageFields } from './props/fields';
 import type { Roll } from './tools/dice';
 import type { Draw, Generator } from './tools/rollTables';
 import type { Rolled } from './tools/widgetRolls';
+import {readPrefs,type Prefs} from './prefs';
+import {moduleForView,readOff} from './modules/core';
 import { api, type DeviceConfig } from './api';
 import type { Page, PageSummary, PageType, Settings } from './types';
 import { creationFolders } from './noteFolders';
@@ -49,6 +51,10 @@ class AppState {
   device = $state<DeviceConfig>({ last: null, recent: [], library: null });
   settings = $state<Settings>({});
   style = $derived(campaignStyle(this.settings));
+  prefs = $derived(readPrefs(this.settings));
+  private modulesOff = $derived(readOff(this.settings.modulesOff));
+  /** The settings window, and which page it shows. Null when closed. */
+  settingsOpen = $state<{tab:string}|null>(null);
   parchment = $derived(this.style.theme==='parchment');
   paintings = $derived(this.style.artwork==='always'||(this.style.artwork==='theme'&&this.parchment));
   types = $state<PageType[]>([]);
@@ -62,6 +68,24 @@ class AppState {
     while(this.writes.has(id))await this.writes.get(id)!.catch(()=>undefined);
     const draft=this.drafts.get(id);
     return draft?structuredClone(draft):api.getPage(id);
+  }
+  setPref<K extends keyof Prefs>(key:K,value:Prefs[K]){return this.setSetting('prefsV1',{...this.prefs,[key]:value})}
+  moduleOn(id:string){return !this.modulesOff.includes(id)}
+  moduleIsOff(name:string){this.notify(`${name} is switched off in Settings › Core modules.`)}
+  async setModule(id:string,on:boolean){
+    await this.setSetting('modulesOff',on?this.modulesOff.filter(m=>m!==id):[...this.modulesOff,id]);
+  }
+  /** The type used for a note made from a link to nowhere. */
+  noteType = $derived(this.types.find(t=>t.id===this.prefs.newNoteType)?.id??this.types[0]?.id??'lore');
+  logRoll(r:Roll){this.sidekick.dice=[r,...this.sidekick.dice].slice(0,this.prefs.diceLog)}
+  /** Open editors, so text added from elsewhere joins what is being typed instead of racing it. */
+  readonly editors=new Map<string,(text:string)=>Promise<void>>();
+  async appendToNote(id:string,text:string){
+    const open=this.editors.get(id);
+    if(open)return open(text);
+    const p=await this.readNote(id);
+    if(!p)throw Error('That note does not exist.');
+    await this.savePage({...p,body:p.body+(p.body?'\n\n':'')+text});
   }
   hasDraft(id:string){return this.drafts.has(id)}
   private async finishWrites(){
@@ -96,10 +120,15 @@ class AppState {
     if(!this.pageById.has(id))return;
     leavePreparation();
     if(pane==='main' && this.tabs.active!==id)this.rememberView();
+    this.lockNew(id);
     selectTab(this.tabs,id,pane,before);
     if(pane==='main')this.view={name:'page',id};
     else if(this.view.name==='map')this.view.beside=true;
     this.syncTabs();
+  }
+  /** With "Open notes locked" on, a note that wasn't in a tab opens for reading. */
+  private lockNew(id:string){
+    if(this.prefs.openLocked&&!this.tabs.main.includes(id)&&!this.tabs.side.includes(id))this.lockedTabs.add(id);
   }
   closeTab(id:string){
     if(this.tabs.locked.includes(id))return this.notify('Unpin this tab before closing it.');
@@ -187,6 +216,10 @@ class AppState {
   openGallery(typeId: string | null = null) {
     this.paletteOpen = false;
     this.gallery=null;
+    if(!this.moduleOn('templates')){
+      if(typeId)void this.newPage(typeId);else this.moduleIsOff('Templates');
+      return;
+    }
     toolkit.templateFilter={typeId};
     showTool('Templates');
   }
@@ -245,6 +278,7 @@ class AppState {
     await this.refresh();
     try { this.tabs=restoreTabs(localStorage.getItem(this.tabKey),this.pageById); }
     catch { this.tabs=emptyTabs(); }
+    if(this.tabs.active&&this.prefs.startView==='home')this.tabs.active=null;
     if(this.tabs.active)this.view={name:'page',id:this.tabs.active};
     this.device = await api.deviceConfig();
   }
@@ -253,6 +287,7 @@ class AppState {
     try { await this.finishWrites(); }
     catch { return this.notify('Save your unsaved notes before switching campaigns.','error'); }
     await api.closeWorld();
+    this.settingsOpen=null;
     wayfarer.reset();
     this.history = [];
     this.forwardStack=[];this.noteHistory=null;
@@ -335,8 +370,13 @@ class AppState {
   }
 
   private navigate(v:View){
+    const core=moduleForView(v.name);
+    if(core&&!this.moduleOn(core.id))v={name:'home'};
     leavePreparation();
-    if(v.name==='page')selectTab(this.tabs,v.id,'main');
+    if(v.name==='page'){
+      if(!v.edit)this.lockNew(v.id);
+      selectTab(this.tabs,v.id,'main');
+    }
     else this.tabs.active=null;
     this.view=v;
     this.paletteOpen=false;
@@ -347,6 +387,9 @@ class AppState {
     this.forwardStack=[];
   }
   go(v: View) {
+    if(v.name==='settings'){this.paletteOpen=false;this.settingsOpen={tab:v.tab??'general'};return}
+    const core=moduleForView(v.name);
+    if(core&&!this.moduleOn(core.id)){this.paletteOpen=false;return this.moduleIsOff(core.name)}
     if(v.name==='page' && (!this.pageById.has(v.id)||this.deleting.has(v.id)))return;
     if(v.name!=='page'||this.tabs.active!==v.id)this.rememberView();
     this.navigate(v);
@@ -383,7 +426,7 @@ class AppState {
   openTitle(title: string) {
     const p = this.pageByTitle.get(title.trim().toLowerCase());
     if (p) this.go({ name: 'page', id: p.id });
-    else this.newPage(this.types[0]?.id ?? 'lore', title.trim());
+    else this.newPage(this.noteType, title.trim());
   }
 
   async newPage(typeId: string, title = '', extra: Partial<Page> = {}) {
@@ -449,7 +492,7 @@ class AppState {
     this.toast = { text, kind };
     setTimeout(() => {
       if (this.toast?.text === text) this.toast = null;
-    }, 3200);
+    }, this.prefs.toastSeconds*1000+(kind==='error'?1000:200));
   }
 }
 

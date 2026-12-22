@@ -38,6 +38,8 @@ export interface ImportReport {
   by_type: Record<string, number>;
 }
 
+export interface ModuleFiles {folder:string;manifest:string;code:string;hash:string}
+
 export interface LairApi {
   backend: 'sqlite' | 'browser';
   githubReleases(): Promise<unknown>;
@@ -61,6 +63,10 @@ export interface LairApi {
   exportMarkdown(name: string, text: string): Promise<boolean>;
   /** URL for an image stored as a path relative to the world folder. */
   assetUrl(worldPath: string, rel: string): string;
+  /** Community modules in <world>/modules. Only their files: running them is src/lib/modules. */
+  listModules(): Promise<ModuleFiles[]>;
+  saveModule(id: string, manifest: string, code: string): Promise<void>;
+  deleteModule(id: string): Promise<void>;
   getSettings(): Promise<Settings>;
   setSetting(key: string, value: unknown): Promise<void>;
   listTypes(): Promise<PageType[]>;

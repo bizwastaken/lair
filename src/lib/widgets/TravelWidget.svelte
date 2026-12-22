@@ -1,5 +1,7 @@
 <script lang="ts">
   // 5e travel pace (PHB): speeds, daily distance, and time for a given distance.
+  import {untrack} from 'svelte';
+  import {app} from '../store.svelte';
   const PACES = {
     Slow: { mph: 2, day: 18, note: 'Able to use stealth.' },
     Normal: { mph: 3, day: 24, note: '' },
@@ -7,7 +9,7 @@
   } as const;
   type Pace = keyof typeof PACES;
 
-  let pace = $state<Pace>('Normal');
+  let pace = $state<Pace>(untrack(()=>app.prefs.travelPace));
   let difficult = $state(false);
   let miles = $state<number | null>(null);
 

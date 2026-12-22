@@ -41,6 +41,9 @@ export const tauriApi: LairApi = {
     const files = await invoke<Omit<LibraryFile, 'url'>[]>('list_library');
     return files.map((f) => ({ ...f, url: convertFileSrc(f.path) }));
   },
+  listModules: () => invoke('list_modules'),
+  saveModule: (id, manifest, code) => invoke('save_module', { id, manifest, code }),
+  deleteModule: (id) => invoke('delete_module', { id }),
   getSettings: () => invoke('get_settings'),
   setSetting: (key, value) => invoke('set_setting', { key, value }),
   listTypes: () => invoke('list_types'),

@@ -44,6 +44,12 @@ src/lib/tools/             Table tools ported from the Wayfarer Obsidian plugins
 src/lib/board/             Boards: infinite canvases (JSON Canvas data, table `boards`)
 src/lib/maps/              Maps with pins (table `maps`); a pin links a page by title and/or opens another map
 src/lib/webs/              Family trees, diplomacy web, hierarchy (derived from relations and parent_id)
+src/lib/settings/          Settings window: pages, and options.ts, the list of simple options
+src/lib/prefs.ts           Behaviour options (setting `prefsV1`), read as app.prefs
+src/lib/hotkeys.ts, shortcuts.svelte.ts   Changeable shortcuts and their labels
+src/lib/modules/           core.ts = built-in tools that can be switched off (setting `modulesOff`);
+                           the rest runs community modules in a sandbox (see docs/MODULES.md)
+src-tauri/src/modules.rs   Stores community modules in <world>/modules
 src/lib/autolink.ts        Unlinked mentions
 src/lib/components/        Screens and shared components
 src/modules/vtt/           VTT battle maps: Battlefield.svelte (grid, walls, fog, tokens), scene.ts (see docs/VTT.md)
@@ -63,6 +69,8 @@ src-tauri/src/import.rs, updates.rs, wayfarer.rs                                
 - **Page links are by title.** `[[Title]]` links resolve case-insensitively against page titles. Both `extract_links` (Rust) and `extractLinks` (TS) must agree.
 - **Secrets:** `> [!secret]` callouts are DM-only. Anything shown to players (the VTT player view, handouts) must render with `showSecrets: false`.
 - **Styling:** use the CSS variables and primitives in `src/app.css` (`.chip`, `.btn`, `.input`, `.label`, `--bg-*`, `--ink-*`, `--accent`, `--radius`, `--font-display`). Never hard-code colours: palettes swap the variables. Headings use the serif. Keep motion subtle.
+- **Trim colours:** use `--brass`, `--binding` and `--art-accent` for trim, leather and lettering on pictures. They follow the chosen look (`trim` in palettes.ts), so never hard-code gold or blue.
+- **New tools and screens** need an entry in `src/lib/modules/core.ts`, so they can be switched off. A new option needs a field in `prefs.ts` and a row in `settings/options.ts`, and must do something.
 - **Icons:** add Lucide icons to the map in `src/lib/components/Icon.svelte`, then use `<Icon name="..." />`.
 - **Content:** don't invent campaign lore in seeds or examples. Use structure only.
 - **In-world dates** are `YYYY-MM-DD` strings with 1-based months (Calendarium `fc-date`). Periods add `fc-end`. Use `app.calendar` and the helpers in `calendar.ts`; never assume Gregorian months.

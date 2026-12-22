@@ -4,11 +4,11 @@
   import { mount,unmount,onMount } from 'svelte';
   import {headingTools,reveal} from './headingTools';
   import { Annotation, Compartment, EditorState, Prec } from '@codemirror/state';
-  import { EditorView, keymap, placeholder as ph, drawSelection } from '@codemirror/view';
+  import { EditorView, keymap, lineNumbers, placeholder as ph, drawSelection } from '@codemirror/view';
   import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
   import { markdown, markdownLanguage, markdownKeymap } from '@codemirror/lang-markdown';
   import { syntaxHighlighting, HighlightStyle,syntaxTree } from '@codemirror/language';
-  import { acceptCompletion,startCompletion,autocompletion, type CompletionContext, type Completion } from '@codemirror/autocomplete';
+  import { acceptCompletion,closeBrackets,closeBracketsKeymap,startCompletion,autocompletion, type CompletionContext, type Completion } from '@codemirror/autocomplete';
   import { tags as t } from '@lezer/highlight';
   import { calloutBlocks } from '../callouts';
   import { app } from '../store.svelte';
@@ -47,7 +47,7 @@
 
   const selectionBar=showTooltip.compute(['selection','doc',focusField,EditorState.readOnly],state=>{
     const {from,to,empty}=state.selection.main;
-    if(empty||!state.field(focusField)||state.readOnly||to-from>16000)return null;
+    if(!app.prefs.formatBar||empty||!state.field(focusField)||state.readOnly||to-from>16000)return null;
     const text=state.sliceDoc(from,to);
     if(!text.trim()||/^%%\?.*%%\s*$/.test(text))return null;
     return {pos:from,above:true,create(v){
@@ -190,6 +190,20 @@
   ]);
 
   const permissions=new Compartment();
+  // Settings › Editor, applied to open notes as they change.
+  const options=new Compartment();
+  function editing(){
+    const {spellcheck,lineNumbers:numbers,autoPair}=app.prefs;
+    return [
+      EditorView.contentAttributes.of({spellcheck:String(spellcheck)}),
+      numbers?lineNumbers():[],
+      autoPair?[closeBrackets(),markdownLanguage.data.of({closeBrackets:{brackets:['(','[','{','"','*','_','`']}}),keymap.of(closeBracketsKeymap)]:[]
+    ];
+  }
+  $effect(()=>{
+    const next=editing();
+    view?.dispatch({effects:options.reconfigure(next)});
+  });
   const external=Annotation.define<boolean>();
   function access(readOnly:boolean){
     return [
@@ -211,7 +225,7 @@
       state: EditorState.create({
         doc: value,
         extensions: [
-          permissions.of(access(locked)),history(),headingTools,
+          permissions.of(access(locked)),options.of(editing()),history(),headingTools,
           Prec.highest(keymap.of([{key:'Tab',run:acceptCompletion},{key:'Enter',run:acceptCompletion}])),
           drawSelection(),selectionBar,
           tooltips({tooltipSpace:v=>{
@@ -285,7 +299,11 @@
   // The body changed from outside (a template applied, a mention linked).
   $effect(() => {
     const v = value;
-    if (view && v !== view.state.doc.toString()) view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: v }, annotations:external.of(true) });
+    const old=view?.state.doc.toString();
+    if(!view||old===undefined||v===old)return;
+    // Text added to the end leaves the caret where it is.
+    const from=v.startsWith(old)?old.length:0;
+    view.dispatch({ changes: { from, to: old.length, insert: v.slice(from) }, annotations:external.of(true) });
   });
 
   // A toolbar action inserts after the current line without replacing selected text.
@@ -325,6 +343,7 @@
     padding-bottom: 120px;
     cursor: text;
   }
+  .live :global(.cm-gutters){background:none;border:0;color:var(--ink-3);font:12px/inherit var(--font-ui);padding-right:12px}
   .live.locked :global(.cm-content){user-select:text}
   .live.locked :global(.cm-scroller:focus){outline:none}
   .live.locked :global(.cm-scroller:focus-visible){outline:1px solid var(--line-strong);outline-offset:3px}

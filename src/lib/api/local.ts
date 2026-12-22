@@ -13,6 +13,7 @@ interface Store {
   boards?: Board[];
   maps?: WorldMap[];
   battlemaps?:BattleMap[];
+  modules?:{id:string;manifest:string;code:string}[];
   versions?:(NoteVersion & {snapshot:Page})[];
 }
 
@@ -125,6 +126,20 @@ export const localApi: LairApi = {
     } catch {
       return [];
     }
+  },
+  async listModules(){
+    return Promise.all((db.modules??[]).toSorted((a,b)=>a.id.localeCompare(b.id)).map(async m=>{
+      const sum=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(m.manifest.length+':'+m.manifest+m.code));
+      return {folder:m.id,manifest:m.manifest,code:m.code,hash:[...new Uint8Array(sum)].map(b=>b.toString(16).padStart(2,'0')).join('')};
+    }));
+  },
+  async saveModule(id,manifest,code){
+    db.modules=(db.modules??[]).filter(m=>m.id!==id).concat({id,manifest,code});
+    save();
+  },
+  async deleteModule(id){
+    db.modules=(db.modules??[]).filter(m=>m.id!==id);
+    save();
   },
   async getSettings() {
     return structuredClone(db.settings);

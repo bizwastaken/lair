@@ -1,0 +1,13 @@
+{
+  "id": "loot-splitter",
+  "name": "Loot Splitter",
+  "version": "1.0.0",
+  "api": 1,
+  "description": "Split coins between the party and see what's left over.",
+  "author": "Gamemaster",
+  "icon": "coins",
+  "permissions": ["notes:read"],
+  "settings": [
+    { "key": "partyFund", "label": "Set aside a share for the party", "description": "Counts the party fund as one more person.", "type": "toggle", "default": false }
+  ]
+}

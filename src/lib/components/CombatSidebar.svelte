@@ -29,14 +29,14 @@
   const ratio=$derived(Math.min(100-min,Math.max(min,split)));
   const slots=['top','bottom'] as const;
   const label=(tool:Tool)=>tool.name==='Creatures'?'Creature Pane':tool.name;
-  const opened=$derived(sidebarTools.filter(t=>dock.tabs.some(tab=>tab.name===t.name)));
+  const opened=$derived(sidebarTools().filter(t=>dock.tabs.some(tab=>tab.name===t.name)));
   $effect(()=>{localStorage.setItem('gm-sidebar-hidden',String(dock.hidden))});
   function resize(value:number){
     split=value;
     localStorage.setItem('gm-combat-divider',String(value));
   }
   function choose(e:MouseEvent,slot:Slot){
-    showMenu(e,sidebarTools.map(tool=>({
+    showMenu(e,sidebarTools().map(tool=>({
       label:label(tool),icon:tool.icon,disabled:!!detached[tool.name],
       hint:dock.tabs.find(t=>t.name===tool.name)?.slot,
       run:()=>placeTool(tool,slot)
@@ -51,7 +51,7 @@
       <section class:bottom={slot==='bottom'} aria-label={slot+' tools'}>
         <header>
           <nav aria-label={slot+' tabs'}>
-            {#each sidebarTools.filter(t=>!detached[t.name]&&dock.tabs.some(v=>v.slot===slot&&v.name===t.name)) as tool (tool.name)}
+            {#each sidebarTools().filter(t=>!detached[t.name]&&dock.tabs.some(v=>v.slot===slot&&v.name===t.name)) as tool (tool.name)}
               {@const pinned=dock.tabs.find(v=>v.name===tool.name)?.pinned}
               <button class="tab" aria-label={label(tool)} title={label(tool)+(pinned?' · Pinned':'')} aria-pressed={current===tool}
                 onclick={()=>placeTool(tool,slot)}>
