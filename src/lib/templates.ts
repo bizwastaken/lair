@@ -39,12 +39,37 @@ function card(typeId:string, subtype:string, icon:string, fields:Field[], sectio
   };
 }
 
-const cardTemplates:Template[]=[
-  card('character','Party member','shield',[text('calling','Calling'),links('bonds','Bonds','character')],[
-    ['At the Table','What does this character want to do next?'],
-    ['Connections','Who can call on them for a favour?'],
+// Adapted from the full Player template in TheBadDM's Campaign vault. The hooks
+// sit in a secret callout so player view leaves them out.
+const partyMember:Template={
+  id:'card-character-party-member', name:'Party member', typeId:'character', subtype:'Party member', icon:'shield',
+  description:'A full character note: table reminders, personality, private hooks, goals, ties and backstory.',
+  fields:[text('played_by','Played by'),text('calling','Calling'),{key:'fc-date',label:'Birthday',kind:'gamedate'},links('bonds','Bonds','character')],
+  body:g([
+    ['At the Table','What do you need to remember during play? Include a spell or ability they forget.'],
+  ])+'- **Looks like:** \n- **Plays like:** \n- **Remind them about:** \n\n'+g([
+    ['Appearance','What do other people notice first?'],
+  ])+'- **Build:** \n- **Features:** \n- **Clothes:** \n\n'+g([
+    ['Personality','What drives them? Take this from their sheet or Session Zero.'],
+  ])+'- **Ideal:** \n- **Bond:** \n- **Flaw:** \n\n'+g([
+    ['Hooks for the DM','Who do they love, who do they hate, and which question from their past is still open?'],
+  ])+'> [!secret] Hooks\n> - **Loves:** \n> - **Hates:** \n> - **Wants to know:** \n\n'+g([
+    ['Faith','Who or what do they believe in, and why?'],
+    ['Goals','What does the player want for this character? Tick a goal when it is met.'],
+  ])+'**Short-term**\n\n- [ ] \n\n**Long-term**\n\n- [ ] \n\n'+g([
+    ['Connections','Which people, places and factions are they tied to? Who can call on them for a favour?'],
+  ])+'| Who | Tie | Notes |\n| --- | --- | --- |\n| | | |\n\n'+g([
     ['Unfinished Business','Which choice could come back to haunt them?'],
-  ]),
+    ['Backstory','What was their life before the campaign? Add a heading for each new chapter.'],
+  ])+[
+    ['Birth','Where were they born, and to whom?'],
+    ['Childhood','Who raised them, and what did they learn early?'],
+    ['Chapter 1','What set them on the road to the party?'],
+  ].map(([h,p])=>`### ${h}\n%%? ${p} %%\n\n`).join(''),
+};
+
+const cardTemplates:Template[]=[
+  partyMember,
   card('character','Merchant','store',[text('trade','Trade'),links('shop','Shop','location')],[
     ['Stock','What brings people to this merchant?'],['Bargaining','What would they accept in place of coin?'],['Local news','What have they heard from travellers?']]),
   card('character','Patron','coins',[text('offer','Offer'),links('work','Commissions','quest')],[
