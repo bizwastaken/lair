@@ -13,7 +13,7 @@ export const CORE_MODULES:CoreModule[]=[
   {id:'soundbar',name:'Soundbar',icon:'music',group:'Table',tools:['Soundbar'],options:true,text:'Play music and ambience from your shared assets.'},
   {id:'travel',name:'Travel',icon:'compass',group:'Table',tools:['Travel'],options:true,text:'Work out pace and travel time, and roll weather.'},
   {id:'currency',name:'Currency',icon:'coins',group:'Table',tools:['Currency'],text:'Convert between the coins of each nation.'},
-  {id:'sidekick',name:'Sidekick',icon:'feather',group:'Table',tools:['Sidekick'],text:'Improvise names, people and scenes.'},
+  {id:'sidekick',name:'Sidekick',icon:'feather',group:'Table',tools:['Sidekick'],text:'Roll names, people and places from your tables, with a DM Screen.'},
   {id:'encounters',name:'Encounter Builder',icon:'layers',group:'Preparation',tools:['Encounter Builder'],text:'Balance fights against your party.'},
   {id:'statblocks',name:'Statblock Builder',icon:'scroll-text',group:'Preparation',tools:['Statblock Builder'],text:'Make and edit your own creatures.'},
   {id:'shops',name:'Shops',icon:'store',group:'Preparation',tools:['Shops'],text:'Stock shops and record sales.'},

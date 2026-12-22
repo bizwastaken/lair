@@ -167,15 +167,16 @@ Choose **Create session note** to move the draft into Session Notes. The session
 
 Click the Sidekick icon in the upper-right corner or press Alt + S. Sidekick opens below it and stays in place when you switch pages, resize the sidebar or move combat to another display. Click the icon again or press Esc to close Sidekick. It reopens where you left it.
 
-Finish the sentence, “Give me **a scene** from a **horror** story”, and choose **Draw it**. Click the first blank to pick what you need. Common choices come first, **Show everything** lists the rest, and typing finds any of them. Click the second blank to pick the tone. It only appears when the tone changes the result.
+Sidekick never writes a story. Every result is drawn from roll tables you can read and change.
 
-- **Tell the table** holds what the players may hear. **Only you know** holds the rest. Lines from your own tables that Sidekick does not recognise stay on your side.
-- Click a line to swap it. **Undo** brings the last line back.
-- **What happens next?** draws a follow-up, such as the person in the scene or the fight it turns into. **Earlier tonight** reopens previous cards.
-- **Keep as note** makes a note of the right type, with everything in a secret callout until you decide what players may see. Results without a note type can be saved to History instead.
-- **Rules**, **All tables** and **History** are at the bottom. Rules also keeps your pinned or recent notes close by.
+- **Roll** has a button for each thing you can roll. One click rolls it. Pick a type, such as an ancestry or a kind of shop, from the list beside the result. Click a line to roll only that line again, and **Undo** brings it back. Results do not repeat until a table runs out.
+- **Copy** takes the whole result. **Insert** puts it at the cursor in the note you are writing. **Create note** makes a note of the right type with everything in a secret callout. The pin saves a result to History.
+- **Edit table** opens the table behind a result. Right-click a button for the same choice, or to take it off Sidekick. Right-click the Sidekick icon to roll the last button again.
+- **DM Screen** has quick rules for checks, environment, combat, tavern games and prices, with one search across them all. **Rules** is the full glossary.
 
-The tones are Classic, Horror, Intrigue, Mystery, Mythic, Survival, War and Whimsy. The first choice follows the genre you gave the world. **Surprise me** picks a tone for each roll. To write your own, choose **Add your own tone**, or name a roll table “Tone: Heist” with any of the headings Places, Signs, Trouble, Twists and Wants. Missing headings use Classic.
+Choose the sliders at the top, or **Add your own**, to make Sidekick yours. Type a name and one result on each line to make a roll table with its own button. Drag buttons into any order, rename them, change their icons or take them off. Search to add a button for any other roll table. Extra prompts such as Fight, Puzzle and Villain are off until you add them. You can also set how many buttons sit in a row, the panel's width, what it opens on and what the DM Screen shows. These choices are saved with the campaign.
+
+In **Roll Tables**, **Add to Sidekick** gives the open table a button, and **Delete** removes a table you made.
 
 To change the icon, open Style Settings and choose one under **Sidekick icon**. The crystal ball is the default. Every icon takes its colours from your palette and accent.
 

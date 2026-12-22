@@ -123,7 +123,7 @@
   .grid button:hover,.grid [aria-pressed=true],.over:hover { border-color:var(--accent); }
   .grid [aria-pressed=true] { background:var(--accent-soft); border-style:solid; }
   .lifted { opacity:.45; }
-  .edit { display:grid; gap:8px; margin-top:8px; padding:10px; border:1px solid var(--line-strong); border-radius:var(--radius-sm); }
+  .edit { display:grid; grid-template-columns:minmax(0,1fr); gap:8px; margin-top:8px; padding:10px; border:1px solid var(--line-strong); border-radius:var(--radius-sm); }
   .row { display:flex; align-items:center; gap:6px; }
   .row > :first-child { flex:1; min-width:0; }
   .icons { display:flex; flex-wrap:wrap; gap:3px; }
@@ -131,7 +131,8 @@
   .icons button:hover,.icons [aria-pressed=true] { color:var(--accent); border-color:var(--accent); }
   form { display:grid; gap:7px; }
   .input { width:100%; }
-  .row .input { width:auto; }
+  .row .input { width:0; }
+  .row .btn { flex:none; }
   textarea { padding:8px 10px; line-height:1.5; resize:vertical; }
   form .btn { justify-self:start; }
   .offers { max-height:210px; overflow:auto; margin-top:6px; }

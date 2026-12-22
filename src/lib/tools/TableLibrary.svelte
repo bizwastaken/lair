@@ -3,7 +3,7 @@
   import {isOpen,toolkit} from '../toolkit.svelte';
   import Icon from '../components/Icon.svelte';
   import {catalogFor,tableKey,type Edits} from './tableLibrary';
-  import {nameProblem,saveTable} from './saveTable';
+  import {deleteTable,nameProblem,saveTable} from './saveTable';
   import {layoutKey,readLayout,tableId,builtInId} from './sidekickLayout';
   import {builtIn} from './widgetRolls';
   import {generate,parseTables,type Source,type Table,type Draw} from './rollTables';
@@ -74,6 +74,17 @@
     if('error' in saved){error=saved.error;return}
     session.tableDraft=null;session.locked={};session.previous=undefined;focus(saved.source);revision++;
   }
+  async function drop(){
+    if(busy||!selected)return;
+    const s=selected,session=tool;
+    busy=true;
+    const problem=await deleteTable(s);
+    busy=false;
+    if(session!==app.sidekick)return;
+    if(problem){error=problem;reset=false;return}
+    if(layout.tiles.some(t=>t.id===tableId(s)))void app.setSetting(layoutKey,{...layout,tiles:layout.tiles.filter(t=>t.id!==tableId(s))});
+    app.notify('Deleted '+s.name+'.');
+  }
   const layout=$derived(readLayout(app.settings[layoutKey]));
   /** The Sidekick button for a table: a bundled recipe uses its own button. */
   const buttonId=(s:Source)=>s.folder==='Generators'&&builtIn(s.name)?builtInId(s.name):tableId(s);
@@ -129,11 +140,15 @@
         {:else}
           {#if selected.edited&&selected.original}
             <button class="btn" onclick={()=>reset=!reset}>Restore</button>
+          {:else if selected.edited}
+            <button class="btn" onclick={()=>reset=!reset}>Delete</button>
           {/if}
           <button class="btn" disabled={busy} onclick={()=>tool.tableDraft={key:selected!.key,name:selected!.name,body:selected!.body??''}}><Icon name="pencil" size={14}/>Edit</button>
         {/if}
       </div>
-      {#if reset}
+      {#if reset&&!selected.original}
+        <div class="line"><small>Delete this table for good?</small><button class="btn" onclick={()=>reset=false}>Cancel</button><button class="btn primary" disabled={busy} onclick={drop}>Delete table</button></div>
+      {:else if reset}
         <div class="line"><small>Replace your edits with the current default?</small><button class="btn" onclick={()=>reset=false}>Cancel</button><button class="btn primary" disabled={busy} onclick={()=>apply(true)}>Restore default</button></div>
       {/if}
       {#if hit}<div class="hit">{#if hit.die!=='d1'}<b>{hit.die} · {hit.total}</b>{/if} {hit.text.replace(/\*\*/g,'')}</div>{/if}
