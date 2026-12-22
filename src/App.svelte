@@ -232,7 +232,7 @@
       <button class="glyph dock-toggle" aria-expanded={combatOpen} onclick={toggleDock}
         title={hinted((combatOpen?'Hide':'Show')+' right sidebar','sidebar:right')}><Icon name="panel-right" size={17}/></button>
       {#if !app.playerView&&app.prefs.sidekickButton&&toolOn('Sidekick')}
-        <button class="sidekick-launcher wizard" title={hinted('Sidekick · Reference, generators and rules','tool:Sidekick')} aria-label="Sidekick"
+        <button class="sidekick-launcher" title={hinted('Sidekick · Reference, generators and rules','tool:Sidekick')} aria-label="Sidekick"
           aria-expanded={toolkit.sidekick} aria-controls={toolkit.sidekick?'sidekick-widget':undefined}
           onclick={()=>toggleTool(sidekick)}>
           <SidekickMascot/>
@@ -241,12 +241,7 @@
     </div>
     {#if toolkit.sidekick && !app.playerView}
       <aside id="sidekick-widget" aria-label="Sidekick panel">
-        <header>
-          <Icon name="feather" size={16}/><h2>Sidekick</h2>
-          {#if toolOn('Roll Tables')}<button class="btn small ghost" title={hinted('Roll Tables','tool:Roll Tables')} onclick={()=>showTool('Roll Tables')}><Icon name="book-open" size={14}/>Roll Tables</button>{/if}
-          <button class="btn icon ghost" title="Close Sidekick (Esc)" aria-label="Close Sidekick" onclick={()=>closeTool(sidekick)}><Icon name="x" size={16}/></button>
-        </header>
-        <div class="sidekick-body"><SidekickWidget floating/></div>
+        <SidekickWidget close={()=>closeTool(sidekick)}/>
       </aside>
     {/if}
     {#if app.noteHistory}<NoteHistory pageId={app.noteHistory.page}/>{/if}
@@ -396,16 +391,13 @@
   }
   .toolbar .sidekick-launcher:hover:not(:disabled){background:transparent}
   .sidekick-launcher:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+  /* The icon sits on the top edge, so the panel starts lower and lets it overflow. */
   #sidekick-widget {
-    position:fixed;z-index:45;top:55px;right:12px;
-    width:min(374px,calc(100vw - 24px));max-height:calc(100dvh - 67px);
+    position:fixed;z-index:45;top:78px;right:12px;
+    width:min(410px,calc(100vw - 24px));max-height:calc(100dvh - 90px);
     display:flex;flex-direction:column;color:var(--ink);background:var(--bg-raised);
-    border:1px solid var(--line-strong);border-top:3px solid var(--accent);
-    border-radius:var(--radius);box-shadow:var(--shadow);
+    border:1px solid var(--line-strong);border-radius:max(var(--radius),6px);box-shadow:var(--shadow);
   }
-  #sidekick-widget header{display:flex;align-items:center;gap:7px;padding:6px 8px 5px 14px;border-bottom:1px solid var(--line);color:var(--accent)}
-  #sidekick-widget h2{margin:3px auto 0 0;font:600 20px/1.2 var(--font-display);color:var(--h1)}
-  .sidekick-body{overflow:auto;overscroll-behavior:contain;padding:2px 12px 10px}
   @media(prefers-reduced-motion:no-preference){
     #sidekick-widget{animation:unfold .15s ease-out;transform-origin:top right}
     @keyframes unfold{from{opacity:0;transform:translateY(-5px) scale(.98)}}

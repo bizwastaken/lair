@@ -44,7 +44,7 @@ Tauri 2 (Rust, SQLite) with a Svelte 5 + TypeScript interface. AGENTS.md has the
 | Organising | Sidebar groups: World Encyclopedia (Characters, Atlas, Factions, Items, Bestiary, Events, Lore, Ecology, Species), Adventure Log (Quest Board, Session Notes, Notepad, Party), Assets, Library. Collections have card and table views. Relationships by note ID, local directories for big locations. |
 | Dashboard | One page: tool bar, party, next and last session, today and coming events, recent and pinned notes, Idea pad, and Threads with replies. Plan a session opens the planner (draft with Look back, becomes a session note). Threads come from the notes (quests, objectives, `- [ ]` tasks, Promises / Loose ends, `#thread`, upcoming dated events). |
 | Party | Roster, objectives, journal, party location, shared inventory. |
-| Table tools | Initiative + Creatures combat sidebar (pops out to its own window), Encounter Builder (2024 XP budget), Statblock Builder, Compendium, Shops, Currency, Soundbar with presets, Rules glossary, Dice, Travel (pace, weather, long rest, calendar), Sidekick wizard and Roll Tables library. |
+| Table tools | Initiative + Creatures combat sidebar (pops out to its own window), Encounter Builder (2024 XP budget), Statblock Builder, Compendium, Shops, Currency, Soundbar with presets, Rules glossary, Dice, Travel (pace, weather, long rest, calendar), Sidekick (setting `sidekickIcon`) and Roll Tables library. |
 | Maps | Cartography (atlas maps with pins, nested maps, territories, routes with travel time) and VTT battle maps (grid calibration, measure, walls, fog, tokens linked to notes, shared initiative), with a player screen for a TV and a hidden party marker that clears fog. |
 | Calendar | Imported Calendarium calendars win. Worlds without one use the Calendar of Harptos. |
 | Obsidian import | Settings › Campaign. Notes, frontmatter, images, canvases and the Calendarium calendar. Re-running updates instead of duplicating. Tested 21 Dec on a copy of the real world with ~100 vault notes: Lantern Calendar and today (1989-10-11) came through. |
@@ -108,7 +108,7 @@ The ideas doc "Gamemaster: what comes next" (21 Dec) has the reasoning. In order
 1. **Try the Mac build at the table.** Check Alt (Option) shortcuts, Cmd+W closing a tab, the pop-out combat window, dragging notes onto maps, and dropping pictures on an infobox.
 2. **Run session mode.** One button on a session note: lock it, dock Initiative + Creatures, show Look back, keep the Soundbar handy; a short Wrap-up offers unfinished tasks to Open Threads. No new tracking.
 3. **Scene sound.** Link a Soundbar preset to a scene heading or location (the vault already uses `music:`). Click to play; nothing autoplays.
-4. ~~**Sidekick → note.**~~ Done. The page icon on a result creates the note. Rolling alone never writes.
+4. ~~**Sidekick → note.**~~ Done. **Keep as note** on a card creates the note. Rolling alone never writes.
 5. **Player screen.** The TV window, true-size squares and hidden party marker are built (see VTT.md). Still to add: a pushed handout or picture. Test full screen on the Mac with the TV connected. Offline only.
 6. **Whole-campaign Markdown export**, optionally mirrored into the campaign folder on close.
 7. Split the large JS bundle (VTT, compendium) for faster start-up.

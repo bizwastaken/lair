@@ -21,7 +21,7 @@ import { resolveCalendar, fmtIso, parseDate, type Calendar, type GDate } from '.
 function newSidekick() {
   return {
     // Where the panel was left, so closing it mid-scene loses nothing.
-    tab:'Play', page:'grid' as 'grid'|'result'|'tables'|'history', last:'', choice:'', result:undefined as Rolled|undefined,
+    page:'card' as 'card'|'thing'|'tone'|'tables'|'history'|'rules', thing:'Scene', choice:'', result:undefined as Rolled|undefined, undo:[] as Rolled[],
     tableDraft:null as null|{key:string;name:string;body:string},
     source:'', dice:[] as Roll[], history:[] as Draw[], mode:'Tables' as Generator | 'Tables', option:'', query:'',
     locked:{} as Record<string,string>, previous:undefined as { name:string; parts:Record<string,string> } | undefined,

@@ -112,7 +112,6 @@
   import UserRound from '@lucide/svelte/icons/user-round';
   import X from '@lucide/svelte/icons/x';
 
-  import Puzzle from '@lucide/svelte/icons/puzzle';
   import Shuffle from '@lucide/svelte/icons/shuffle';
   import CloudSun from '@lucide/svelte/icons/cloud-sun';
   import FilePlus from '@lucide/svelte/icons/file-plus';
@@ -142,7 +141,7 @@
     'mountain': IcMountain,
     'coins': IcCoins,
     'message-square': IcMessageSquare,
-    keyboard:Keyboard, puzzle:Puzzle, toolbox:Toolbox,
+    keyboard:Keyboard, toolbox:Toolbox,
     'flag': IcFlag,
     'flask-conical': IcFlaskConical,
     'sprout': IcSprout,
