@@ -11,20 +11,22 @@
   import {WIKILINK,extractLinks} from '../links';
   import {render} from '../markdown';
   import {readDraft,type Draft,type SessionPlan} from '../sessionPlan';
-  import type {Thread} from '../threads';
-  import {LOG_KEY,addPost,buildTopics,continues,editPost,removePost,removeThread,startThread,topicGroups,topicPlanLine,
+  import {finishLine,type Kind,type Thread} from '../threads';
+  import type {PartyDesk} from '../party';
+  import {LOG_KEY,about,addPost,buildTopics,continues,editPost,removePost,removeThread,startThread,topicGroups,topicPlanLine,
     type Logs,type Post,type Topic,type TopicKind} from '../threadLog';
   import {linkMenu,pageMenu,showMenu,type MenuItem} from '../contextmenu.svelte';
   import type {PageSummary} from '../types';
   import Icon from './Icon.svelte';
 
-  let {items,loaded,failed,retry,full=false}:{
-    items:Thread[];loaded:boolean;failed:boolean;retry:()=>void;full?:boolean
+  let {items,loaded,failed,retry,full=false,docked=false}:{
+    items:Thread[];loaded:boolean;failed:boolean;retry:()=>void;full?:boolean;docked?:boolean
   }=$props();
 
   const FEW=6;
   const kinds=Object.keys(topicGroups) as TopicKind[];
   const logs=$derived((app.settings[LOG_KEY] as Logs|undefined)??{});
+  const pins=$derived(new Set((app.settings.threadPinsV1 as string[]|undefined)??[]));
   const tucked=$derived(new Set((app.settings.setAsideV1 as string[]|undefined)??[]));
   const topics=$derived(buildTopics(items,logs,app.pageById,loaded));
   const isArchived=(t:Topic)=>t.gone||tucked.has(t.key);
@@ -35,15 +37,26 @@
   const narrow=$derived(width>0&&width<620);
   let archive=$state(false);
   let search=$state('');
-  let folded=$state<Partial<Record<TopicKind,boolean>>>({});
-  let more=$state<Partial<Record<TopicKind,boolean>>>({});
+  let folded=$state<Record<string,boolean>>({});
+  let more=$state<Record<string,boolean>>({});
   const query=$derived(search.trim().toLowerCase());
   const visible=$derived((archive?archived:open).filter(t=>!query||
     [t.title,t.detail,t.note?.title,t.note?.summary,...t.posts.map(p=>p.text)].some(s=>s?.toLowerCase().includes(query))));
-  const sections=$derived(kinds.flatMap(kind=>{
-    const list=visible.filter(t=>t.kind===kind);
-    return list.length?[{kind,list}]:[];
-  }));
+  // Beside a note, its own threads come first. Pinned ones follow, then the rest by kind.
+  const here=$derived(docked&&app.view.name==='page'?app.pageById.get(app.view.id):undefined);
+  const sections=$derived.by(()=>{
+    let rest=visible;
+    const take=(id:string,label:string,test:(t:Topic)=>boolean)=>{
+      const list=rest.filter(test);
+      rest=rest.filter(t=>!list.includes(t));
+      return list.length?[{id,label,list}]:[];
+    };
+    return [
+      ...(here?take('here','On this note',t=>about(t,here)):[]),
+      ...take('pinned','Pinned',t=>pins.has(t.key)),
+      ...kinds.flatMap(kind=>take(kind,topicGroups[kind][0],t=>t.kind===kind))
+    ];
+  });
 
   let selected=$state('');
   // Beside the list there is always a thread open; on its own, the list comes first.
@@ -52,6 +65,7 @@
 
   let starting=$state(false);
   let title=$state('');
+  let attach=$state(true);
   let text=$state('');
   let editing=$state('');
   let edit=$state('');
@@ -100,7 +114,7 @@
     e.preventDefault();
     if(!title.trim())return;
     const id=crypto.randomUUID();
-    if(!await change(LOG_KEY,startThread(logs,title,id,Date.now())))return;
+    if(!await change(LOG_KEY,startThread(logs,title,id,Date.now(),attach?here?.id:undefined)))return;
     title='';starting=false;archive=false;search='';
     selected='own:'+id;
     await tick();
@@ -127,6 +141,72 @@
   }
   async function removeOwn(t:Topic){
     if(await change(LOG_KEY,removeThread(logs,t.key))&&selected===t.key)selected='';
+  }
+
+  function togglePin(t:Topic){
+    const next=new Set(pins);
+    if(next.has(t.key))next.delete(t.key);else next.add(t.key);
+    void change('threadPinsV1',[...next]);
+  }
+
+  // Finishing a thread closes it at its source, so the notes stay the only record.
+  let undo=$state<{title:string;where:string;run:()=>Promise<unknown>}>();
+  const canFinish=(t:Topic)=>!t.gone&&!tucked.has(t.key)&&t.kind!=='Event';
+  const finishTitle=(t:Topic)=>t.own?'Close this thread':t.kind==='Quest'?'Set this quest to Done':
+    t.kind==='Objective'?'Tick off this objective':'Tick this off in '+t.note?.title;
+  const moved=()=>app.notify('This has changed since, so it was left as it is.');
+  async function finish(t:Topic){
+    if(saving||!canFinish(t))return;
+    const world=app.worldPath,note=t.note;
+    let back:()=>Promise<unknown>;
+    if(t.own){
+      if(!await change('setAsideV1',[...tucked,t.key]))return;
+      back=()=>change('setAsideV1',[...tucked].filter(k=>k!==t.key));
+    }else if(t.kind==='Objective'&&note){
+      const desk=app.settings.partyDeskV1 as PartyDesk,before=desk.objectives[note.id]??[];
+      const name=(g:typeof before[number])=>g.note?app.pageById.get(g.note)?.title??g.name:g.name;
+      const after=before.map(g=>!g.done&&name(g)===t.title?{...g,done:true}:g);
+      if(!await change('partyDeskV1',{...desk,objectives:{...desk.objectives,[note.id]:after}}))return;
+      back=async()=>{
+        const now=app.settings.partyDeskV1 as PartyDesk;
+        if(JSON.stringify(now.objectives[note.id])!==JSON.stringify(after))return moved();
+        await change('partyDeskV1',{...now,objectives:{...now.objectives,[note.id]:before}});
+      };
+    }else if(note){
+      const quest=t.kind==='Quest';
+      let key='status',before:unknown,after='',found=false;
+      if(!await editNote(note.id,p=>{
+        if(quest){
+          if(!('status' in p.props)&&'Status' in p.props)key='Status';
+          before=p.props[key];p.props[key]='Done';found=true;
+        }else{
+          const body=finishLine(p.body,t.kind as Kind,t.title);
+          if(body===undefined)return;
+          before=p.body;p.body=after=body;found=true;
+        }
+      }))return;
+      if(!found)return app.notify('That line is no longer in the note.');
+      back=()=>editNote(note.id,p=>{
+        if(quest){
+          if(p.props[key]!=='Done')return moved();
+          if(before===undefined)delete p.props[key];else p.props[key]=before;
+        }else if(p.body!==after)moved();
+        else p.body=before as string;
+      });
+    }else return;
+    if(selected===t.key||!narrow)selected='';
+    undo={title:plain(t.title),where:t.own?'Archived':quietly(t),run:async()=>{
+      undo=undefined;
+      if(app.worldPath===world)await back();
+    }};
+  }
+  const quietly=(t:Topic)=>t.kind==='Quest'?'Quest set to Done':t.kind==='Objective'?'Objective ticked off':'Ticked off in '+t.note?.title;
+  async function editNote(id:string,edit:Parameters<typeof app.editNote>[1]){
+    if(saving)return false;
+    saving=true;
+    try{await app.editNote(id,edit);return true}
+    catch{app.notify('Could not update the note. Check the campaign folder.','error');return false}
+    finally{saving=false}
   }
 
   // Add to the session plan
@@ -218,6 +298,8 @@
 
   function topicMenu(t:Topic):MenuItem[]{
     return [
+      ...(canFinish(t)?[{label:'Mark as done',icon:'check',run:()=>finish(t)}]:[]),
+      ...(t.gone?[]:[{label:pins.has(t.key)?'Unpin':'Pin to top',icon:'pin',run:()=>togglePin(t)}]),
       ...(t.note?[{label:'Open note beside',icon:'columns-2',run:()=>app.openSplit(t.note!.id)}]:[]),
       {label:planned(t)?'In session plan':'Add to session plan',icon:planned(t)?'check':'plus',disabled:planned(t),run:()=>addToPlan(t)},
       ...(t.gone?[]:[{label:tucked.has(t.key)?'Restore thread':'Archive thread',icon:tucked.has(t.key)?'rotate-ccw':'archive',run:()=>toggleArchive(t)}]),
@@ -235,10 +317,10 @@
   const focus=(el:HTMLElement)=>el.focus();
 </script>
 
-<section class="threads" class:full class:narrow class:reading={narrow&&!!current} aria-label="Threads" bind:clientWidth={width}>
+<section class="threads" class:full class:docked class:narrow class:reading={narrow&&!!current} aria-label="Threads" bind:clientWidth={width}>
   <div class="index">
     <header>
-      <h2>{archive?'Archived':'Threads'}</h2>
+      <h2>{archive?'Archived':docked?open.length+' open':'Threads'}</h2>
       <button class="glyph" class:on={archive} title={archive?'Back to open threads':'Archived threads'+(archived.length?' · '+archived.length:'')}
         aria-pressed={archive} onclick={()=>{archive=!archive;selected=''}}><Icon name={archive?'arrow-left':'archive'} size={16}/></button>
       <button class="glyph" title={full?'Back to Dashboard':'Expand threads'} onclick={()=>app.go(full?{name:'home'}:{name:'home',desk:'threads'})}>
@@ -250,21 +332,27 @@
         <input class="input" aria-label="Thread name" placeholder="Name the thread" maxlength="120" bind:value={title} use:focus
           onkeydown={e=>{if(e.key==='Escape'){e.stopPropagation();starting=false}}}/>
         <button class="btn primary" disabled={!title.trim()||saving}>Start</button>
+        {#if here}<label class="attach"><input type="checkbox" bind:checked={attach}/>About {here.title}</label>{/if}
       </form>
+    {/if}
+    {#if undo}
+      <div class="undo" role="status"><Icon name="check" size={14}/><span title={undo.title}><b>{undo.title}</b>{undo.where}</span>
+        <button class="text" disabled={saving} onclick={()=>undo?.run()}>Undo</button>
+        <button class="glyph" title="Dismiss" onclick={()=>undo=undefined}><Icon name="x" size={13}/></button></div>
     {/if}
     <label class="find"><Icon name="search" size={14}/><input type="search" aria-label="Search threads" placeholder="Search threads" bind:value={search}/></label>
     <div class="list">
       {#if failed}<p>Couldn’t read all your notes. <button class="text" onclick={retry}>Try again</button></p>{/if}
-      {#each sections as {kind,list} (kind)}
-        {@const closed=!query&&folded[kind]}
-        <button class="group" aria-expanded={!closed} onclick={()=>folded[kind]=!folded[kind]}>
-          <Icon name={closed?'chevron-right':'chevron-down'} size={12}/>{topicGroups[kind][0]}<small>{list.length}</small>
+      {#each sections as {id,label,list} (id)}
+        {@const closed=!query&&folded[id]}
+        <button class="group" aria-expanded={!closed} onclick={()=>folded[id]=!folded[id]}>
+          <Icon name={closed?'chevron-right':'chevron-down'} size={12}/>{label}<small>{list.length}</small>
         </button>
         {#if !closed}
-          {#each more[kind]||query?list:list.slice(0,FEW) as t (t.key)}
+          {#each more[id]||query?list:list.slice(0,FEW) as t (t.key)}
             {@const reply=t.posts.at(-1)}
             <button class="topic" class:on={current?.key===t.key} aria-current={current?.key===t.key} onclick={()=>pick(t)} oncontextmenu={e=>showMenu(e,topicMenu(t))}>
-              <Icon name={topicGroups[kind][1]} size={15}/>
+              <Icon name={topicGroups[t.kind][1]} size={15}/>
               <span class="line"><b>{plain(t.title)}</b>{#if reply}<time>{ago(reply.at)}</time>{/if}</span>
               <span class="line sub">
                 <span>{reply?plain(reply.text):t.detail||'No replies yet'}</span>
@@ -273,7 +361,7 @@
             </button>
           {/each}
           {#if !query&&list.length>FEW}
-            <button class="text rest" onclick={()=>more[kind]=!more[kind]}>{more[kind]?'Show fewer':'Show '+(list.length-FEW)+' more'}</button>
+            <button class="text rest" onclick={()=>more[id]=!more[id]}>{more[id]?'Show fewer':'Show '+(list.length-FEW)+' more'}</button>
           {/if}
         {/if}
       {:else}
@@ -296,8 +384,9 @@
         {#if narrow}<button class="glyph" title="All threads" onclick={()=>selected=''}><Icon name="arrow-left" size={16}/></button>{/if}
         <Icon name={topicGroups[t.kind][1]} size={17}/>
         <h3>{plain(t.title)}</h3>
+        {#if canFinish(t)}<button class="act" disabled={saving} title={finishTitle(t)} onclick={()=>finish(t)}><Icon name="check" size={14}/><span>Done</span></button>{/if}
         <button class="act" disabled={inPlan||saving} title={inPlan?'In your session plan':'Add to your session plan'} onclick={()=>addToPlan(t)}>
-          <Icon name={inPlan?'check':'plus'} size={14}/><span>{inPlan?'In plan':'Plan'}</span></button>
+          <Icon name={inPlan?'calendar-days':'plus'} size={14}/><span>{inPlan?'In plan':'Plan'}</span></button>
         {#if t.note}<button class="act" title={'Open '+t.note.title+' beside'} data-preview={t.note.id} onclick={()=>app.openSplit(t.note!.id)}>
           <Icon name="columns-2" size={14}/><span>Note</span></button>{/if}
         <button class="glyph" title="More" onclick={e=>showMenu(e,topicMenu(t))}><Icon name="ellipsis" size={16}/></button>
@@ -308,7 +397,7 @@
           <span class="badge"><Icon name={topicGroups[t.kind][1]} size={22}/></span>
           <h4>{plain(t.title)}</h4>
           <p>
-            {#if t.own}Started {stamp(logs[t.key]?.at??t.active)}
+            {#if t.own}Started {stamp(logs[t.key]?.at??t.active)}{#if t.note}{' '}on <button class="text" data-preview={t.note.id} onclick={()=>app.openSplit(t.note!.id)}>{t.note.title}</button>{/if}
             {:else if t.note&&t.note.title!==t.title}{t.kind} in <button class="text" data-preview={t.note.id} onclick={()=>app.openSplit(t.note!.id)} oncontextmenu={e=>showMenu(e,pageMenu(t.note!.id))}>{t.note.title}</button>
             {:else}{t.detail||t.kind}{/if}
           </p>
@@ -368,6 +457,18 @@
   .threads.narrow{grid-template-columns:minmax(0,1fr)}
   .narrow .talk,.reading .index{display:none}
   .reading .talk{display:flex}
+  /* The sidebar already frames it. */
+  .docked{height:100%;border:0;border-radius:0;background:none}
+  .docked.narrow .index{background:none}
+  .docked h2{font:600 13px var(--font-ui);color:var(--ink-2)}
+  .docked header{height:40px;padding:0 2px 0 6px}
+  .docked .find,.docked .new{margin-inline:4px}
+  .docked .list{padding-inline:0}
+  .docked .feed{padding:16px 8px 8px}
+  .docked article{margin:0 -8px;padding-left:8px}
+  .docked .composer{margin:6px 2px 4px}
+  .narrow .act span{display:none}
+  .narrow .act{padding:0 7px}
   .index,.talk{display:flex;flex-direction:column;min-width:0;min-height:0}
   .index{background:color-mix(in srgb,var(--bg-note) 65%,var(--bg-raised));border-right:1px solid var(--line-strong)}
   .narrow .index{border:0}
@@ -382,8 +483,13 @@
   .act:disabled{color:var(--ink-2)}
   .text{color:var(--link);font:inherit}
   .text:hover{text-decoration:underline;text-underline-offset:3px}
-  .new{display:flex;gap:6px;padding:10px 12px 0}
+  .new{display:flex;flex-wrap:wrap;gap:6px;padding:10px 12px 0}
   .new .input{flex:1;min-width:0}
+  .attach{display:flex;align-items:center;gap:6px;flex-basis:100%;font-size:12px;color:var(--ink-2)}
+  .undo{display:flex;align-items:center;gap:8px;margin:10px 12px 0;padding:5px 4px 5px 10px;font-size:12px;color:var(--ink-2);background:var(--accent-soft);border-radius:var(--radius-sm);flex:none}
+  .undo>:global(svg){color:var(--accent);flex:none}
+  .undo span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .undo b{display:block;font-weight:550;color:var(--ink);overflow:hidden;text-overflow:ellipsis}
   .find{display:flex;align-items:center;gap:8px;margin:10px 12px 4px;padding:0 10px;height:30px;color:var(--ink-3);background:var(--bg-input);border:1px solid var(--line);border-radius:var(--radius-sm);flex:none}
   .find:focus-within{border-color:var(--accent)}
   .find input{flex:1;min-width:0;border:0;outline:0;background:none;color:var(--ink);font-size:13px}

@@ -2,13 +2,13 @@
   // The Dashboard: one page with the party, the next session, threads, dates and recent notes.
   // Planning a session and reading threads at full width open over it (`desk` in the view).
   import {app} from '../store.svelte';
-  import {api} from '../api';
   import {cardTypeIds} from '../seed';
   import {isPartyMember} from '../noteFolders';
   import {addDays,fmtDay,fmtIso,fmtLong,moonPhase,parseDate} from '../calendar';
   import {pageMenu,showMenu} from '../contextmenu.svelte';
-  import {isOpen,showTool,toggleTool,tools,type Tool} from '../toolkit.svelte';
-  import {collectThreads,type Source} from '../threads';
+  import {isOpen,showTool,toggleTool,toolOn,tools} from '../toolkit.svelte';
+  import {shortcut} from '../shortcuts.svelte';
+  import {threadFeed} from '../threadFeed.svelte';
   import {glance,readDraft,sessionDesk,sessionTitle,type Draft,type SessionPlan} from '../sessionPlan';
   import type {PartyDesk} from '../party';
   import Icon from './Icon.svelte';
@@ -26,31 +26,16 @@
   const people=$derived(ids.get('character')??'character');
   const sessions=$derived(app.pages.filter(p=>p.type_id===sessionId&&p.subtype!=='Scene').sort((a,b)=>b.updated-a.updated));
   const party=$derived(app.pages.filter(p=>p.type_id===people&&isPartyMember(p.subtype)));
-  const members=$derived(new Set(party.map(p=>p.id)));
   const partyDesk=$derived(app.settings.partyDeskV1 as PartyDesk|undefined);
   const place=$derived(partyDesk?.location?.note?app.pageById.get(partyDesk.location.note):undefined);
 
-  let sources=$state.raw<Source[]>([]);
-  let loaded=$state(false);
-  let failed=$state(false);
-  let retry=$state(0);
-  $effect(()=>{
-    void retry;
-    void app.pages;
-    void app.worldPath;
-    if(app.view.name!=='home'||app.view.board)return;
-    let current=true;
-    api.threadSources().then(data=>{
-      if(current){sources=data;failed=false;loaded=true}
-    }).catch(()=>{if(current)failed=true});
-    return ()=>{current=false};
-  });
-  const threads=$derived(collectThreads(sources,app.pageById,ids,members,partyDesk,app.calendar,app.today));
-  const coming=$derived(threads.filter(t=>t.kind==='Event').slice(0,4));
+  const feed=threadFeed(()=>app.view.name==='home'&&!app.view.board);
+  const threadsOn=$derived(app.moduleOn('threads'));
+  const coming=$derived(feed.threads.filter(t=>t.kind==='Event').slice(0,4));
 
   const draft=$derived(readDraft(app.settings.sessionPlanV1 as Draft|SessionPlan|null,app.pageById,fmtIso(app.today)));
   const drafting=$derived(!!draft.body.trim());
-  const played=$derived(sessionDesk(sessions,sources));
+  const played=$derived(sessionDesk(sessions,feed.sources));
   const scenes=$derived(glance(drafting?draft.body:played.next?.body??''));
   const moon=$derived(moonPhase(app.calendar,app.today));
 
@@ -59,9 +44,10 @@
   let scroller=$state<HTMLElement>();
   $effect(()=>{void desk;if(scroller)scroller.scrollTop=0});
 
-  const launch=(['Initiative','Encounter Builder','Soundbar','Dice','Travel','Shops','Rules','Compendium'] as const)
-    .map(name=>tools.find(t=>t.name===name)!);
-  const names:Partial<Record<Tool['name'],string>>={'Encounter Builder':'Encounters'};
+  // Only what a DM reaches for mid-session, and only tools that open in the right sidebar.
+  // Pages and builders have their place in the notes sidebar.
+  const launch=$derived((['Initiative','Creatures','Rules','Compendium','Dice','Soundbar'] as const)
+    .filter(toolOn).map(name=>tools.find(t=>t.name===name)!));
   const step=(n:number)=>app.setToday(addDays(app.calendar,app.today,n));
 </script>
 
@@ -84,11 +70,9 @@
       </header>
 
       <nav aria-label="Quick tools">
-        <button class="make" onclick={()=>app.quickCreate()}><Icon name="plus" size={16}/>Create</button>
         {#each launch as tool (tool.name)}
-          <button aria-pressed={isOpen(tool.name)} title={tool.name+' (Alt + '+tool.key+')'} onclick={()=>toggleTool(tool)}><Icon name={tool.icon} size={16}/>{names[tool.name]??tool.name}</button>
+          <button aria-pressed={isOpen(tool.name)} title={[tool.name==='Creatures'?'Creature Pane':tool.name,shortcut('tool:'+tool.name)].filter(Boolean).join(' · ')} onclick={()=>toggleTool(tool)}><Icon name={tool.icon} size={16}/>{tool.name}</button>
         {/each}
-        <button title="Battle maps (Alt + 7)" onclick={()=>app.go({name:'table'})}><Icon name="map" size={16}/>VTT</button>
       </nav>
 
       {#if desk}
@@ -96,11 +80,11 @@
       {/if}
       {#if desk==='plan'}
         <SessionPlanning/>
-      {:else if desk==='threads'}
-        <ThreadsPanel full items={threads} {loaded} {failed} retry={()=>retry++}/>
+      {:else if desk==='threads'&&threadsOn}
+        <ThreadsPanel full items={feed.threads} loaded={feed.loaded} failed={feed.failed} retry={feed.retry}/>
       {:else}
         <PartyStrip members={party} typeId={people}/>
-        <div class="desk">
+        <div class="desk" class:pair={!threadsOn}>
           <div class="col lead">
             <section class="card" aria-label="Next session">
               <h2><Icon name="feather" size={16}/>Next session</h2>
@@ -151,7 +135,7 @@
             </section>
           </div>
 
-          <div class="middle"><ThreadsPanel items={threads} {loaded} {failed} retry={()=>retry++}/></div>
+          {#if threadsOn}<div class="middle"><ThreadsPanel items={feed.threads} loaded={feed.loaded} failed={feed.failed} retry={feed.retry}/></div>{/if}
 
           <div class="col tail">
             <section class="card" aria-label={pins?'Pinned pages':'Recent pages'}>
@@ -191,14 +175,13 @@
   nav button{display:flex;align-items:center;gap:7px;height:34px;padding:0 12px;font-size:13px;font-weight:500;color:var(--ink-2);border-radius:var(--radius-sm)}
   nav button :global(svg){color:var(--accent)}
   nav button:hover,nav button[aria-pressed=true]{color:var(--ink);background:var(--accent-soft)}
-  nav .make{background:var(--accent);color:var(--accent-ink);margin-right:6px}
-  nav .make :global(svg){color:inherit}
-  nav .make:hover{background:var(--accent-lite);color:var(--accent-ink)}
 
   .back{display:flex;align-items:center;gap:7px;margin:0 0 14px;font-size:13px;color:var(--accent)}
   .back:hover{text-decoration:underline}
 
   .desk{display:grid;gap:18px;margin-top:18px;align-items:start;grid-template-columns:minmax(260px,300px) minmax(0,1fr) minmax(270px,320px)}
+  .desk.pair{grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));grid-template-rows:none}
+  .desk.pair .col{grid-area:auto}
   .col{display:grid;gap:18px;min-width:0}
   .middle{min-width:0}
   .card{min-width:0;padding:15px 17px;background:var(--bg-raised);border:1px solid var(--line-strong);border-radius:var(--radius)}

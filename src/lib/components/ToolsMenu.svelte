@@ -2,14 +2,18 @@
   import {slide} from 'svelte/transition';
   import {cubicOut} from 'svelte/easing';
   import {tick} from 'svelte';
-  import {isOpen,availableTools,showTool,type Tool} from '../toolkit.svelte';
+  import {isOpen,availableTools,showTool,wideTool,type Tool} from '../toolkit.svelte';
   import {shortcut} from '../shortcuts.svelte';
   import {app} from '../store.svelte';
   import {drawer} from '../tools/reference.svelte';
   import {detached} from '../panes.svelte';
   import Icon from './Icon.svelte';
 
-  const sections=$derived([...new Set(availableTools().map(tool=>tool.group))]);
+  // Grouped by where a tool opens, so the menu says what a click will do.
+  const sections=$derived([
+    {title:'Beside your page',list:availableTools().filter(t=>!wideTool(t))},
+    {title:'As a page',list:availableTools().filter(wideTool)}
+  ].filter(s=>s.list.length));
   let root:HTMLElement, trigger:HTMLButtonElement;
   let open=$state(false);
   function select(t:Tool){
@@ -39,10 +43,10 @@
   </button>
   {#if open}
     <div class="menu" inert={!open} transition:slide={{duration:window.matchMedia('(prefers-reduced-motion: reduce)').matches?0:185,easing:cubicOut}}>
-      {#each sections as title}
+      {#each sections as {title,list} (title)}
         <section>
           <h3>{title}</h3>
-          {#each availableTools().filter(t=>t.group===title) as tool (tool.name)}
+          {#each list as tool (tool.name)}
             {@const name=tool.name}
             <button class="choice" aria-label={name==='Creatures'?'Creature Pane':name} aria-current={isOpen(name)?'true':undefined} onclick={()=>select(tool)}>
               <Icon name={tool.icon} size={15}/>{name==='Creatures'?'Creature Pane':name}

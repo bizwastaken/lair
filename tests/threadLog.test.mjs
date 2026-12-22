@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {addPost,buildTopics,continues,editPost,removePost,startThread,topicPlanLine} from '../src/lib/threadLog.ts';
+import {about,addPost,buildTopics,continues,editPost,removePost,startThread,topicPlanLine} from '../src/lib/threadLog.ts';
 
 const note={id:'N',title:'Note',updated:50};
 const pages=new Map([['N',note]]);
@@ -51,4 +51,14 @@ test('Replies close together share a heading, but not across in-world days',()=>
   assert.equal(continues(post('1',0),post('2',60_000)),true);
   assert.equal(continues(post('1',0),post('2',11*60_000)),false);
   assert.equal(continues(post('1',0),{...post('2',60_000),day:'1492-01-02'}),false);
+});
+test('A thread belongs to the note it was started on, or one its replies link to',()=>{
+  const other={id:'O',title:'Harbour',updated:1};
+  const [t]=buildTopics([],startThread({},'The locked door','1',10,'N'),pages,true);
+  assert.equal(t.note,note);
+  assert.equal(topicPlanLine(t),'- The locked door — [[Note]]');
+  assert.equal(about(t,note),true);
+  assert.equal(about(t,other),false);
+  assert.equal(about({...t,posts:[post('1',1,'Ask at [[Harbour|the docks]]')]},other),true);
+  assert.equal(about({...t,posts:[post('1',1,'Ask at [[Harbour Inn]]')]},other),false);
 });

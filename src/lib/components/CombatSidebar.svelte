@@ -2,11 +2,10 @@
   import Icon from './Icon.svelte';
   import {tick} from 'svelte';
   import WindowPane from './WindowPane.svelte';
-  import PaneButton from './PaneButton.svelte';
   import ToolPanel from './ToolPanel.svelte';
   import ResizeHandle from './ResizeHandle.svelte';
-  import {detached} from '../panes.svelte';
-  import {showMenu} from '../contextmenu.svelte';
+  import {detached,panes} from '../panes.svelte';
+  import {showMenu,type MenuItem} from '../contextmenu.svelte';
   import {wideTool,workspace,active,dismiss,dock,pinTab,placeTool,sidebarTools,type Tool} from '../toolkit.svelte';
   import {opposite,type Slot} from '../dockLayout';
 
@@ -42,6 +41,19 @@
       run:()=>placeTool(tool,slot)
     })));
   }
+  /** Everything a tab can do except pinning, which stays on the bar. */
+  function tabMenu(e:MouseEvent,tool:Tool,slot:Slot){
+    const other=opposite(slot);
+    const items:MenuItem[]=[
+      {label:'Move to '+other,icon:slot==='top'?'arrow-down':'arrow-up',run:()=>placeTool(tool,other)},
+      {label:'Open in its own window',icon:'popout',run:()=>panes.get(tool.name)?.toggle()}
+    ];
+    if(wideTool(tool))items.push({label:'Open as a page',icon:'columns-2',run:()=>workspace(tool)});
+    items.push({sep:true},{label:'Add a tool here',icon:'plus',run:()=>choose(e,slot)});
+    if(!paired)items.push({label:'Add a tool '+(other==='top'?'above':'below'),icon:'rows-2',run:()=>choose(e,other)});
+    items.push({sep:true},{label:'Close '+label(tool),icon:'x',run:()=>dismiss(tool.name)});
+    showMenu(e,items);
+  }
 </script>
 <aside bind:this={frame} aria-label="Right sidebar" bind:clientHeight={height} class:paired style:--split={ratio+'%'}>
   {#each slots as slot}
@@ -49,30 +61,19 @@
     {@const current=opened.find(t=>t.name===tab?.name)}
     {#if current&&tab}
       <section class:bottom={slot==='bottom'} aria-label={slot+' tools'}>
-        <header>
+        <!-- svelte-ignore a11y_no_static_element_interactions -->
+        <header oncontextmenu={e=>tabMenu(e,current,slot)}>
           <nav aria-label={slot+' tabs'}>
             {#each sidebarTools().filter(t=>!detached[t.name]&&dock.tabs.some(v=>v.slot===slot&&v.name===t.name)) as tool (tool.name)}
               {@const pinned=dock.tabs.find(v=>v.name===tool.name)?.pinned}
-              <button class="tab" aria-label={label(tool)} title={label(tool)+(pinned?' · Pinned':'')} aria-pressed={current===tool}
-                onclick={()=>placeTool(tool,slot)}>
+              <button class="tab" aria-label={label(tool)} title={label(tool)+(pinned?' · Pinned':'')+' · Right-click for more'} aria-pressed={current===tool}
+                onclick={()=>placeTool(tool,slot)} oncontextmenu={e=>tabMenu(e,tool,slot)}>
                 <Icon name={tool.icon} size={15}/>
                 {#if current===tool}<span>{label(tool)}</span>{:else if pinned}<Icon name="pin" size={10}/>{/if}
               </button>
             {/each}
           </nav>
-          <button title={'Add a tool to the '+slot} onclick={e=>choose(e,slot)}><Icon name="plus" size={15}/></button>
-          {#if !paired}
-            <button title={'Add a tool to the '+opposite(slot)} onclick={e=>choose(e,opposite(slot))}><Icon name="rows-2" size={15}/></button>
-          {/if}
           <button title={(tab.pinned?'Unpin ':'Pin ')+label(current)} aria-pressed={tab.pinned} onclick={()=>pinTab(tab.name)}><Icon name="pin" size={14}/></button>
-          <button title={'Move '+label(current)+' to '+opposite(slot)} onclick={()=>placeTool(current,opposite(slot))}>
-            <Icon name={slot==='top'?'arrow-down':'arrow-up'} size={15}/>
-          </button>
-          {#if wideTool(current)}
-            <button title="Move to workspace" onclick={()=>workspace(current)}><Icon name="columns-2" size={15}/></button>
-          {/if}
-          <PaneButton id={current.name} label={label(current)}/>
-          <button title={'Close '+label(current)} onclick={()=>dismiss(current.name)}><Icon name="x" size={15}/></button>
         </header>
         {#if slot==='top'&&paired}
           <ResizeHandle edge="bottom" label="Resize sidebar panes" value={ratio} {min} max={100-min}

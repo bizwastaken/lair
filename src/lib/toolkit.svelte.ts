@@ -10,6 +10,7 @@ export const tools = [
   {name:'Soundbar',group:'Play',key:'A',icon:'music'},
   {name:'Travel',group:'Play',key:'T',icon:'compass'},
   {name:'Sidekick',group:'Play',key:'S',icon:'feather'},
+  {name:'Threads',group:'Play',key:'O',icon:'message-square'},
   {name:'Encounter Builder',group:'Preparation',key:'E',icon:'layers'},
   {name:'Shops',group:'Preparation',key:'H',icon:'store'},
   {name:'Statblock Builder',group:'Preparation',key:'K',icon:'scroll-text'},
@@ -62,7 +63,7 @@ export function pinTab(name:string){
   const tab=dock.tabs.find(t=>t.name===name);
   if(tab){tab.pinned=!tab.pinned;rememberPins()}
 }
-export function active(slot:Slot){return activeTab(dock.tabs,slot,detached)}
+export function active(slot:Slot){return activeTab(dock.tabs.filter(t=>toolOn(t.name)),slot,detached)}
 export function dockVisible(){
   return !dock.hidden && !!(active('top')||active('bottom'));
 }

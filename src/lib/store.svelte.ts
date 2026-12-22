@@ -80,14 +80,18 @@ class AppState {
   /** The type used for a note made from a link to nowhere. */
   noteType = $derived(this.types.find(t=>t.id===this.prefs.newNoteType)?.id??this.types[0]?.id??'lore');
   logRoll(r:Roll){this.sidekick.dice=[r,...this.sidekick.dice].slice(0,this.prefs.diceLog)}
-  /** Open editors, so text added from elsewhere joins what is being typed instead of racing it. */
-  readonly editors=new Map<string,(text:string)=>Promise<void>>();
-  async appendToNote(id:string,text:string){
+  /** Open editors, so a change made from elsewhere joins what is being typed instead of racing it. */
+  readonly editors=new Map<string,(change:(page:Page)=>void)=>Promise<void>>();
+  async editNote(id:string,change:(page:Page)=>void){
     const open=this.editors.get(id);
-    if(open)return open(text);
+    if(open)return open(change);
     const p=await this.readNote(id);
     if(!p)throw Error('That note does not exist.');
-    await this.savePage({...p,body:p.body+(p.body?'\n\n':'')+text});
+    change(p);
+    await this.savePage(p);
+  }
+  appendToNote(id:string,text:string){
+    return this.editNote(id,p=>{p.body+=(p.body?'\n\n':'')+text});
   }
   hasDraft(id:string){return this.drafts.has(id)}
   private async finishWrites(){

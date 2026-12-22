@@ -1,4 +1,5 @@
 import type {PageSummary} from './types';
+import {extractLinks} from './links.ts';
 import {groups,planLine,type Kind,type Thread} from './threads.ts';
 
 // Replies to threads. Open threads are read from the notes, so only what the DM
@@ -41,15 +42,15 @@ export function buildTopics(threads:Thread[],logs:Logs,pages:ReadonlyMap<string,
     const own=log.kind==='Thread';
     if(!own&&(!loaded||!log.posts.length))continue;
     const note=log.note?pages.get(log.note):undefined;
-    topics.push({key,kind:log.kind,title:log.title,detail:own?'':note?.title??'',note,posts:log.posts,
+    topics.push({key,kind:log.kind,title:log.title,detail:note?.title??'',note,posts:log.posts,
       active:Math.max(last(log.posts),log.at),own,gone:!own});
   }
   // Events stay in date order. Everything else puts the latest activity first.
   return topics.sort((a,b)=>(a.days??Infinity)-(b.days??Infinity)||b.active-a.active||a.title.localeCompare(b.title));
 }
 
-export function startThread(logs:Logs,title:string,id:string,at:number):Logs{
-  return {...logs,['own:'+id]:{title:title.trim(),kind:'Thread',at,posts:[]}};
+export function startThread(logs:Logs,title:string,id:string,at:number,note?:string):Logs{
+  return {...logs,['own:'+id]:{title:title.trim(),kind:'Thread',at,posts:[],...(note?{note}:{})}};
 }
 export function addPost(logs:Logs,topic:Topic,post:Post):Logs{
   const log=logs[topic.key]??{title:topic.title,kind:topic.kind,note:topic.note?.id,at:post.at,posts:[]};
@@ -76,5 +77,11 @@ export function removeThread(logs:Logs,key:string):Logs{
 /** Keep replies written minutes apart under one heading, the way a chat does. */
 export function continues(previous:Post|undefined,post:Post){
   return !!previous&&previous.day===post.day&&post.at-previous.at<10*60_000;
+}
+/** Threads that belong to a note: read from it, started on it, or linking to it. */
+export function about(t:Topic,note:PageSummary){
+  if(t.note?.id===note.id)return true;
+  const name=note.title.toLowerCase();
+  return [t.title,...t.posts.map(p=>p.text)].some(s=>extractLinks(s,{}).includes(name));
 }
 export const topicPlanLine=(t:Topic)=>t.source?planLine(t.source):'- '+t.title+(t.note?' — [['+t.note.title+']]':'');

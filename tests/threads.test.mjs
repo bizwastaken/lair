@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {collectThreads,noteThreads,planLine} from '../src/lib/threads.ts';
+import {collectThreads,finishLine,noteThreads,planLine} from '../src/lib/threads.ts';
 import {DEFAULT_CALENDAR,parseDate} from '../src/lib/calendar.ts';
 
 test('Promises and loose ends can be captured inline or in a section',()=>{
@@ -48,4 +48,18 @@ test('Identical task text from separate sources remains distinct and keys surviv
   assert.equal(threads.length,2);
   assert.notEqual(threads[0].key,threads[1].key);
   assert.equal(threads[0].key,collect([{id:'A',title:'New',body}])[0].key);
+});
+test('Finishing a thread ticks its line and nothing else',()=>{
+  const md=['%%? Ask','twice %%','## Promises','- Return the compass','1. [ ] Deliver the ledger','> - [ ] Quoted','Promise: Write home','The seal #promise','## Next','- [ ] Return the compass'].join('\r\n');
+  const cases=[['Promise','Return the compass',3,'- [x] Return the compass'],['Promise','Deliver the ledger',4,'1. [x] Deliver the ledger'],
+    ['Promise','Quoted',5,'> - [x] Quoted'],['Promise','Write home',6,'- [x] Promise: Write home'],['Promise','The seal',7,'- [x] The seal #promise'],
+    ['Task','Return the compass',9,'- [x] Return the compass']];
+  const before=md.split('\r\n');
+  for(const [kind,text,line,expected] of cases){
+    const after=finishLine(md,kind,text).split('\r\n');
+    assert.equal(after[line],expected);
+    assert.deepEqual(after.filter((_,i)=>i!==line),before.filter((_,i)=>i!==line));
+    assert.equal(noteThreads(after.join('\n')).some(t=>t.kind===kind&&t.text===text),false);
+  }
+  assert.equal(finishLine(md,'Task','Gone'),undefined);
 });

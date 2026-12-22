@@ -3,6 +3,7 @@
   import ReferenceBrowser from '../tools/ReferenceBrowser.svelte';
   import StatBuilder from '../tools/StatBuilder.svelte';
   import Encounters from '../tools/Encounters.svelte';
+  import ThreadsTool from '../tools/ThreadsTool.svelte';
   import Shops from '../tools/Shops.svelte';
   import PaneButton from './PaneButton.svelte';
   import {detached} from '../panes.svelte';
@@ -60,6 +61,7 @@
         </div>
       {/if}
       <ReferenceBrowser creatures bind:q={dock.query} turn={following?.slug}/>
+    {:else if tool.name==='Threads'}<ThreadsTool/>
     {:else if tool.name==='Dice'}<DiceWidget />
     {:else if tool.name==='Soundbar'}<SoundWidget />
     {:else if tool.name==='Templates'}<TemplateGallery/>

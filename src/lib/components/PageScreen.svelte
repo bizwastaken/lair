@@ -139,12 +139,12 @@
     finally{creating=false}
   }
 
-  // Text added by a community module joins what is being typed.
+  // Changes from a community module or the Threads panel join what is being typed.
   $effect(()=>{
     const pid=id;
-    app.editors.set(pid,async text=>{
+    app.editors.set(pid,async change=>{
       if(!page||page.id!==pid)throw Error('That note is still opening.');
-      page.body+=(page.body?'\n\n':'')+text;
+      change(page);
       touch();
       await flush();
     });

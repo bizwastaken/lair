@@ -102,6 +102,7 @@ Press Ctrl or Cmd with / for the shortcut list. Alt is Option on Mac. Navigation
 | Alt + N | Open Create |
 | Alt + F | Hide or show the sidebar |
 | Alt + S | Toggle Sidekick |
+| Alt + O | Toggle Threads |
 | Alt + D | Dice |
 | Alt + I | Initiative |
 | Alt + T | Travel tools and calendar |
@@ -119,7 +120,7 @@ Save sound presets from the Soundbar. They remember the current background queue
 
 Choose **New Session** under **Session Notes** for a Campaign session, One-shot or short Session log. Campaign sessions use the light prep structure from your TheBadDM vault. One-shots add setting, levels, duration and a scene timing table. Customise the outline to skip optional sections. In an empty Session Planning draft, use **Use a template** to start either adventure format.
 
-The Dashboard is one page. Under the campaign name, the tool bar opens Create, Initiative, Encounters, Soundbar, Dice, Travel, Shops, Rules, Compendium and the VTT. Below it sit the party with hit points, armour class, initiative and passive Perception, taken from their notes. **Next session** shows your draft or the session marked Planned, with the last session you played underneath. **Today** has the in-world date, arrows to move it a day, and the next dated events. Recent or pinned pages and the Idea pad are on the right. **Plan a session** opens Session Planning, and Back or **Dashboard** returns.
+The Dashboard is one page. Under the campaign name, the tool bar has the tools you need mid-session: Initiative, Creatures, Rules, Compendium, Dice and Soundbar. Each one opens in the right sidebar, and a second click closes it. Everything that opens as a page is in the notes sidebar: Create at the top, Encounters and Shops under Assets, and the VTT at the bottom. Travel is under **Weather and rest** on the Dashboard and in **Tools**. Below it sit the party with hit points, armour class, initiative and passive Perception, taken from their notes. **Next session** shows your draft or the session marked Planned, with the last session you played underneath. **Today** has the in-world date, arrows to move it a day, and the next dated events. Recent or pinned pages and the Idea pad are on the right. **Plan a session** opens Session Planning, and Back or **Dashboard** returns.
 
 Open **Tools** and select **Initiative**, **Soundbar** or **Travel** without leaving the current note or map. Travel includes pace, weather, long rests and the campaign calendar. Use the VTT for encounters on a grid. Search for “Free board” with Ctrl or Cmd + P to use the original canvas, then choose Dashboard to return.
 
@@ -127,11 +128,15 @@ Open **Tools** and select **Initiative**, **Soundbar** or **Travel** without lea
 
 Threads work like a chat with yourself. The list on the left gathers unresolved work from your notes. Select a thread to open it, then type in the box at the bottom and press Enter to add a reply. Shift + Enter starts a new line and [[ links a note. Replies are grouped by in-world day. Right-click a reply, or use its dots, to edit or delete it. Quests and events also list the sessions that link to them.
 
-Use **+** to start a thread of your own that isn't in any note. The corner button expands threads to the full width. **Plan** appends the thread to Session Planning, and **Note** opens its source beside the Dashboard. Right-click a thread to archive it. The box button lists archived threads, where you can restore them. Replies are optional and never change your notes. Use Party to finish an objective.
+Use **+** to start a thread of your own that isn't in any note. The corner button expands threads to the full width. **Plan** appends the thread to Session Planning, and **Note** opens its source beside the Dashboard. Right-click a thread to archive it. The box button lists archived threads, where you can restore them. Replies are optional and never change your notes.
+
+**Done** finishes a thread where it came from: it ticks the line in its note, sets the quest to Done or ticks off the party objective. Choose **Undo** above the list to take it back. Threads you started yourself move to Archived. Events clear on their own date. Right-click a thread to pin it to the top.
+
+Open **Tools → Threads** or press Alt + O to use threads in the right sidebar beside any page. While a note is open, its own threads and the ones that link to it are listed first under **On this note**, and a new thread is attached to that note unless you untick the box.
 
 - Active quests, quests on hold and quests without a status are included. Close them in the Quest Board. Done or failed quests disappear along with their checklists.
 - Open objectives come from the Party journal. A linked personal quest is listed once as a quest.
-- A checklist item such as `- [ ] Prepare the handout` appears as a task. Check the box in the source note to clear it.
+- A checklist item such as `- [ ] Prepare the handout` appears as a task. Choose **Done**, or check the box in the source note, to clear it.
 - Use bullets under **Promises** or **Loose ends**, or mark a line anywhere with `#promise` or `#thread`. Use one item per line. Check it off or strike through the bullet text when resolved. Plain narrative is left alone.
 - Current and upcoming events follow in-world dates, including festivals and ongoing date ranges. Advance the calendar under Travel to update them.
 
@@ -186,17 +191,17 @@ Use a bulleted list for equal chances, or a Markdown table with a die and inclus
 
 ## Table tools
 
-Open **Tools** at the top right for Play, Preparation and Reference. Use the arrow keys to browse, Enter to open and Escape to dismiss. Keyboard shortcuts also work outside text fields. Compact tools use the right sidebar. Shops, Templates, Roll Tables and both builders open in workspace tabs. Click a note or sidebar destination to switch away, then click the tool tab to resume. Save drafts before closing tabs or exiting. Open Templates with Alt + Y, select a layout to preview its infobox and sections, then choose Customise or Create page. Right-click a collection card or table row for page actions. Click Delete page twice to confirm.
+Open **Tools** at the top right. The first group opens beside your page and the second opens as a page. Use the arrow keys to browse, Enter to open and Escape to dismiss. Keyboard shortcuts also work outside text fields. Compact tools use the right sidebar. Shops, Templates, Roll Tables and both builders open in workspace tabs. Click a note or sidebar destination to switch away, then click the tool tab to resume. Save drafts before closing tabs or exiting. Open Templates with Alt + Y, select a layout to preview its infobox and sections, then choose Customise or Create page. Right-click a collection card or table row for page actions. Click Delete page twice to confirm.
 
 In the sidebar, **Assets** opens encounters, shops, roll tables and templates. **Library** opens the Compendium and Rules Glossary. To attach a reference to a Bestiary or item note, choose **Link compendium entry** on the Page tab. The card follows the referenced entry. Unlinking keeps the entry intact.
 
 ### Right sidebar
 
-Use the arrow in the corner of a tool, the VTT or the notes sidebar to open it in a separate window. Drag its title bar to another display. Use **Dock** or close the window to bring it back. The X inside a tool dismisses it. Choosing a detached tool from **Tools** brings its window forward. Keep Gamemaster open while using these windows.
+Right-click a tool's tab and choose **Open in its own window**, or use the arrow in the corner of a builder, the VTT or the notes sidebar. Drag its title bar to another display. Use **Dock** or close the window to bring it back. The X inside a tool dismisses it. Choosing a detached tool from **Tools** brings its window forward. Keep Gamemaster open while using these windows.
 
 **Initiative** and **Creature Pane** open independently. Press Alt + I for the tracker and Alt + B for a creature card. Open both to see them together. Either tool can move to its own window.
 
-Use the sidebar icon beside **Tools** or **Alt + J** to show or hide the right sidebar. Click **+** to add a tool as a tab in that pane. The split button opens a tool in the other half. Use the up or down arrow to move a tab. Choose **Pin** to reopen a tool in that position next time. Closing a tab removes its pin. You can also put a builder in the sidebar and use **Move to workspace** to continue in a wider tab. Sidekick stays with its icon.
+Use the sidebar icon beside **Tools** or **Alt + J** to show or hide the right sidebar. Right-click a tab to move it to the other half, open it in its own window, add another tool or close it. Choose **Pin** at the end of the bar to reopen a tool in that position next time. Closing a tab removes its pin. You can also put a builder in the sidebar and use **Open as a page** in the same menu to continue in a wider tab. Sidekick stays with its icon.
 
 Drag either sidebar’s inner edge or the divider between the top and bottom panes. Double-click to restore the default size. You can also focus a divider and use the arrow keys or Enter. Gamemaster remembers all three sizes on this device. On smaller screens the notes index makes room for combat. Use **Alt + F** to return to the index.
 
