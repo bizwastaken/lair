@@ -3,17 +3,19 @@
   import {app} from '../store.svelte';
   import {pickImage} from '../image';
   import {coverOf,LEATHERS,leatherOf} from '../books';
-  import {ALIGNS,BEHINDS,BORDERS,COVER_FONTS,coverDesign,LIMITS,PLAIN_COVER,type CoverDesign} from '../coverDesign';
+  import {ALIGNS,BEHINDS,BORDERS,COVER_FONTS,coverDesign,LIMITS,LOOKS,PLAIN_COVER,wear,type CoverDesign} from '../coverDesign';
   import BookCover from '../components/BookCover.svelte';
   import BookSpine from '../components/BookSpine.svelte';
   import Icon from '../components/Icon.svelte';
 
   const title=$derived(app.settings.name||'Gamemaster');
   const leather=$derived(leatherOf(app.settings,title));
+  const picture=$derived(coverOf(app.settings,title,p=>app.asset(p)));
   // What is on screen while a slider or the picture is being moved. It is saved on letting go.
   let moving=$state.raw<CoverDesign|null>(null);
   const design=$derived(moving??coverDesign(app.settings.coverText));
   const touched=$derived((Object.keys(PLAIN_COVER) as (keyof CoverDesign)[]).some(k=>design[k]!==PLAIN_COVER[k]));
+  const same=(d:CoverDesign)=>(Object.keys(d) as (keyof CoverDesign)[]).every(k=>d[k]===design[k]);
   const show=(part:Partial<CoverDesign>)=>{moving={...design,...part}};
   function save(){
     if(!moving)return;
@@ -50,11 +52,20 @@
 <div class="editor">
   <div class="preview">
     <div class="both"><BookSpine {title} kind={app.kind} {leather} {design} scale={1.6}/>
-    <BookCover {title} kind={app.kind} {leather} picture={coverOf(app.settings,title,p=>app.asset(p))} {design} scale={1.6} change={show} done={save}/></div>
+    <BookCover {title} kind={app.kind} {leather} {picture} {design} scale={1.6} change={show} done={save}/></div>
     <p>Drag the title or the picture to move it.</p>
     {#if touched}<button class="btn" onclick={()=>set(PLAIN_COVER)}>Start over</button>{/if}
   </div>
   <div class="controls">
+    <h3>Looks</h3>
+    <div class="looks">
+      {#each LOOKS as l (l.id)}
+        {@const worn=wear(l.design,design)}
+        <button class="look" aria-pressed={same(worn)} onclick={()=>set(worn)}>
+          <BookCover {title} kind={app.kind} {leather} {picture} design={worn} scale={.5}/>{l.name}
+        </button>
+      {/each}
+    </div>
     <h3>Title</h3>
     <label class="line top"><span>Words</span><textarea class="input" rows="2" maxlength="200" placeholder={title} value={design.text} oninput={e=>show({text:e.currentTarget.value})} onchange={save}></textarea></label>
     <label class="line"><span>Small line</span><input class="input" maxlength="200" placeholder="The kind of book" value={design.small} disabled={!design.showSmall} oninput={e=>show({small:e.currentTarget.value})} onchange={save}/></label>
@@ -111,6 +122,10 @@
   .line input[type=range]{width:100%;min-width:0}
   output{width:44px;text-align:right;font-size:12px;color:var(--ink-2);font-variant-numeric:tabular-nums}
   textarea{resize:vertical;height:auto;min-height:52px;line-height:1.4}
+  .looks{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:10px 6px;margin-bottom:18px}
+  .look{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:6px;padding:7px 2px;border:1px solid transparent;font-size:12.5px;color:var(--ink-2)}
+  .look:hover{background:var(--accent-soft);color:var(--ink)}
+  .look[aria-pressed=true]{border-color:var(--accent);background:var(--accent-soft);color:var(--ink)}
   .chips{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
   .font{font-size:16px;line-height:1.2}
   .own{flex:1 1 200px}

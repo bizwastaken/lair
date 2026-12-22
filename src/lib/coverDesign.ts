@@ -11,12 +11,12 @@ export const COVER_FONTS=[
   {id:'hand',name:'Handwritten',css:"'Caveat Variable',cursive"},
   {id:'typewriter',name:'Typewriter',css:"'Special Elite',monospace"},
   {id:'western',name:'Western',css:"'Rye',serif"},
-  {id:'horror',name:'Horror',css:"'Creepster',fantasy"},
+  {id:'horror',name:'Gothic',css:"'Grenze Gotisch Variable',serif"},
   {id:'future',name:'Future',css:"'Orbitron Variable',sans-serif"},
   {id:'plain',name:'Plain',css:"'Inter Variable',sans-serif"},
 ] as const;
 export const ALIGNS=['left','center','right'] as const;
-export const BEHINDS=[{id:'none',name:'Nothing'},{id:'shadow',name:'Shadow'},{id:'outline',name:'Outline'},{id:'band',name:'Band'},{id:'plate',name:'Plate'}] as const;
+export const BEHINDS=[{id:'none',name:'Nothing'},{id:'shade',name:'Shade'},{id:'shadow',name:'Shadow'},{id:'outline',name:'Outline'},{id:'band',name:'Band'},{id:'plate',name:'Label'}] as const;
 export const BORDERS=[{id:'none',name:'None'},{id:'line',name:'Line'},{id:'double',name:'Double'}] as const;
 
 export interface CoverDesign {
@@ -37,7 +37,7 @@ export interface CoverDesign {
 export const PLAIN_COVER:CoverDesign={
   text:'',showText:true,small:'',showSmall:true,
   font:'book',ownFont:'',size:100,smallSize:100,bold:true,italic:false,caps:false,spacing:0,line:105,align:'center',
-  x:50,y:88,color:'#fff6e4',behind:'shadow',behindColor:'',border:'none',spineColor:'',dim:10,zoom:100,px:50,py:50,
+  x:50,y:88,color:'#fff6e4',behind:'shade',behindColor:'',border:'none',spineColor:'',dim:0,zoom:100,px:50,py:50,
 };
 /** The least and most each number can be. */
 export const LIMITS={size:[40,260],smallSize:[50,250],spacing:[-8,40],line:[75,180],x:[0,100],y:[0,100],dim:[0,85],zoom:[100,300],px:[0,100],py:[0,100]} as const;
@@ -67,6 +67,26 @@ export function fontOf(d:CoverDesign){
   if(d.font==='own'&&own)return `"${own}",${COVER_FONTS[0].css}`;
   return (COVER_FONTS.find(f=>f.id===d.font)??COVER_FONTS[0]).css;
 }
+/** Decorative lettering is hard to read small, so the small line under it uses the book font. */
+const DECORATIVE=['blackletter','uncial','script','hand','western','horror'];
+export const smallFontOf=(d:CoverDesign)=>DECORATIVE.includes(d.font)?COVER_FONTS[0].css:fontOf(d);
+
+/** Finished looks to start from. The words and the picture stay as they are. */
+const LOOK=PLAIN_COVER;
+export const LOOKS:{id:string;name:string;design:Partial<CoverDesign>}[]=[
+  {id:'classic',name:'Classic',design:{}},
+  {id:'epic',name:'Epic',design:{font:'carved',caps:true,spacing:6,size:105,y:12}},
+  {id:'label',name:'Label',design:{font:'print',bold:false,color:'#2b2318',behind:'plate',behindColor:'#efe4c8',y:16,size:92}},
+  {id:'gilded',name:'Gilded',design:{font:'carved',bold:false,spacing:3,color:'#e8b46e',border:'double',dim:12,y:50}},
+  {id:'gothic',name:'Gothic',design:{font:'horror',size:135,line:88,y:90}},
+  {id:'folk',name:'Folk tale',design:{font:'storybook',size:115,behind:'band',y:86}},
+  {id:'letter',name:'Letter',design:{font:'script',bold:false,size:135,y:45}},
+  {id:'modern',name:'Modern',design:{font:'plain',caps:true,spacing:14,size:66,smallSize:80,align:'left',x:0,y:4}},
+];
+/** This look, keeping the DM's words, picture position and spine. */
+export const wear=(look:Partial<CoverDesign>,d:CoverDesign):CoverDesign=>({...LOOK,...look,
+  text:d.text,showText:d.showText,small:d.small,showSmall:d.showSmall,ownFont:d.ownFont,zoom:d.zoom,px:d.px,py:d.py,spineColor:d.spineColor});
+
 /** Capitals and the broad fonts take more room for the same words. */
 const broad=(d:CoverDesign)=>(d.caps?1.2:1)*({carved:1.2,uncial:1.15,western:1.15,future:1.25,typewriter:1.1}[d.font]??1);
 /** Title size as a share of the cover's width: large for short names, and small enough that the longest word fits. */

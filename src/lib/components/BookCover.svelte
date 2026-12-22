@@ -3,7 +3,7 @@
   // leather volume, a mini adventure a slimmer one, and a one-shot a stitched booklet.
   // With `change` set, the words and the picture can be dragged into place.
   import {kindName,type Kind,type Leather} from '../books';
-  import {fontOf,PLAIN_COVER,titleShare,type CoverDesign} from '../coverDesign';
+  import {fontOf,PLAIN_COVER,smallFontOf,titleShare,type CoverDesign} from '../coverDesign';
   let {title,kind,leather,picture='',note='',design=PLAIN_COVER,scale=1,change,done}:{
     title:string;kind:Kind;leather:Leather;picture?:string;
     /** Shown in place of the small line. */
@@ -46,7 +46,7 @@
     <span class="front" onpointerdown={change&&(e=>drag(e,'picture'))}>
       {#if picture}<img src={picture} alt="" draggable="false" style:object-position={design.px+'% '+design.py+'%'} style:transform={'scale('+design.zoom/100+')'} style:transform-origin={design.px+'% '+design.py+'%'}/>{/if}
       {#if design.dim}<span class="dim" style:opacity={design.dim/100}></span>{/if}
-      {#if design.border!=='none'}<span class="border {design.border}" style:color={design.color}></span>{/if}
+      {#if design.behind==='shade'&&(design.showText||small)}<span class="shade" style:--at={design.y+'%'} style:--behind={design.behindColor||undefined}></span>{/if}
       <span class="area" class:wide={design.behind==='band'} bind:this={area}>
         {#if design.showText&&words||small}
           <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
@@ -57,10 +57,11 @@
             style:--behind={design.behindColor||undefined}>
             {#if design.showText&&words}<span class="name" style:--share={titleShare(words,design)*design.size/100} style:font-weight={design.bold?700:400} style:font-style={design.italic?'italic':'normal'}
               style:text-transform={design.caps?'uppercase':'none'} style:letter-spacing={design.spacing/100+'em'} style:line-height={design.line/100}>{words}</span>{/if}
-            {#if small}<span class="kind" style:--share={.066*design.smallSize/100}>{small}</span>{/if}
+            {#if small}<span class="kind" style:font-family={smallFontOf(design)} style:--share={.066*design.smallSize/100}>{small}</span>{/if}
           </span>
         {/if}
       </span>
+      {#if design.border!=='none'}<span class="border {design.border}" style:color={design.behind==='plate'?'var(--on-art)':design.color}></span>{/if}
     </span>
   </span>
 </span>
@@ -75,9 +76,11 @@
   /* The spine, with raised bands on a campaign. */
   .cover::before{content:'';position:absolute;inset:0 auto 0 0;width:var(--spine);background:color-mix(in srgb,var(--leather),#000 24%);border-right:1px solid color-mix(in srgb,var(--leather),#000 48%)}
   .campaign .cover::after{content:'';position:absolute;left:0;top:14%;width:var(--spine);height:72%;border-block:4px double var(--brass)}
-  /* A booklet has no spine: the picture runs to the fold, with the stitches over it. */
+  /* A booklet has no spine: the picture runs to the fold, held by three stitches. */
   .oneshot .front{left:0}
-  .oneshot .cover::before{z-index:1;width:calc(var(--spine)*.6);background:none;border-right:2px dashed var(--parchment);pointer-events:none}
+  .oneshot .cover::before{z-index:1;width:calc(var(--spine)*.6);background:linear-gradient(var(--parchment) 0 0) right 22%/2px 9% no-repeat,linear-gradient(var(--parchment) 0 0) right 50%/2px 9% no-repeat,linear-gradient(var(--parchment) 0 0) right 78%/2px 9% no-repeat;border-right:1px solid #0005;pointer-events:none}
+  .oneshot .area{left:calc(var(--w)*.11)}
+  .oneshot .area.wide{left:0}
   .front{position:absolute;inset:0 0 0 var(--spine);overflow:hidden}
   img,.dim{position:absolute;inset:0;width:100%;height:100%}
   img{object-fit:cover;user-select:none}
@@ -87,15 +90,19 @@
   .area{position:absolute;inset:calc(var(--w)*.075)}
   .area.wide{inset-inline:0}
   .words{--behind:color-mix(in srgb,var(--leather),#000 30%);position:absolute;box-sizing:border-box;width:max-content;max-width:100%}
-  .name,.kind{display:block;font-size:calc(var(--w)*var(--share));overflow-wrap:break-word;white-space:pre-line}
+  .name,.kind{display:block;font-size:calc(var(--w)*var(--share));overflow-wrap:break-word;white-space:pre-line;text-wrap:balance}
   /* Many of the fonts have one weight, and a faked bold clogs up. */
   .words{font-synthesis-weight:none}
   .kind{line-height:1.25}
   .name + .kind{margin-top:calc(var(--w)*.03)}
-  .shadow{text-shadow:0 1px 2px var(--behind),0 0 calc(var(--w)*.03) var(--behind)}
+  /* Darkens the picture where the words are, as the app's painted banners do. */
+  .words.shade{text-shadow:0 1px calc(var(--w)*.02) #0007}
+  span.shade:not(.words){--behind:#120c08;position:absolute;inset:0;background:linear-gradient(transparent calc(var(--at) - 48%),color-mix(in srgb,var(--behind) 60%,transparent) calc(var(--at) - 8%) calc(var(--at) + 8%),transparent calc(var(--at) + 48%))}
+  .shadow{text-shadow:0 calc(var(--w)*.006) calc(var(--w)*.012) color-mix(in srgb,var(--behind) 85%,transparent),0 calc(var(--w)*.01) calc(var(--w)*.05) color-mix(in srgb,var(--behind) 60%,transparent)}
   .outline{-webkit-text-stroke:calc(var(--w)*.02) var(--behind);paint-order:stroke fill}
-  .band,.plate{background:var(--behind);padding:calc(var(--w)*.045) calc(var(--w)*.06)}
-  .band{width:100%}
+  /* A paper label with a ruled edge, and a cloth band between two rules. */
+  .plate{background:var(--behind);padding:calc(var(--w)*.075) calc(var(--w)*.09);outline:max(1px,calc(var(--w)*.005)) solid color-mix(in srgb,currentColor 55%,transparent);outline-offset:calc(var(--w)*-.03);box-shadow:0 1px 3px #0006}
+  .band{width:100%;background:var(--behind);padding:calc(var(--w)*.055) calc(var(--w)*.09);border-block:max(1px,calc(var(--w)*.007)) solid var(--brass);box-shadow:0 1px 3px #0005}
   .editing .front{cursor:grab;touch-action:none}
   .editing .words{cursor:move;touch-action:none}
   .editing .words:hover,.editing .words:focus-visible{outline:1px dashed currentColor;outline-offset:3px}
