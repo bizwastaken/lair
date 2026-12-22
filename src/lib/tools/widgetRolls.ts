@@ -8,6 +8,8 @@ export interface Tile {
   icon: string;
   /** Card type and kind for Create note. */
   note?: [type: string, subtype: string];
+  /** How many results one click gives. */
+  count?: number;
   /** Left off the grid until the DM adds it. */
   extra?: boolean;
 }
@@ -31,7 +33,7 @@ export const tiles: Tile[] = [
   { name:'Rumour', icon:'message-square' },
   { name:'Quest', icon:'flag' },
   { name:'Locations', icon:'map-pin' },
-  { name:'Explore', icon:'compass' },
+  { name:'Explore', icon:'compass', count:3 },
   { name:'Weather', icon:'wind' },
   { name:'Wild Magic Surge', label:'Wild magic', icon:'sparkles' },
   { name:'Fight', icon:'sword', note:beat, extra:true },
@@ -78,6 +80,8 @@ export interface Rolled extends Draw {
   loose: string[];
   /** The button that made this, so History can bring it back. */
   tile?: string;
+  /** The separate results, when one click gives several. */
+  set?: Rolled[];
 }
 type Read = (source: Source) => Promise<Table[]>;
 type Roller = Parameters<typeof generate>[4];
@@ -135,6 +139,18 @@ export async function fresh(make: () => Promise<Rolled>, seen: string[]): Promis
     if (at > age) { best = hit; age = at; }
   }
   return best!;
+}
+
+/** Several results as one roll, so they are copied, saved and reopened together. */
+export function together(set: Rolled[]): Rolled {
+  return { source: set[0].source, name: set[0].source, die: '', total: 0, loose: [], set,
+    text: set.map(h => { const { name, lines } = card(h); return [name, ...lines.map(l => (l.heading ? l.heading + ': ' : '') + l.text)].filter(Boolean).join('\n'); }).join('\n\n') };
+}
+/** Roll `count` results that differ from each other and from recent ones. */
+export async function several(count: number, make: () => Promise<Rolled>, seen: string[]): Promise<Rolled> {
+  const set: Rolled[] = [];
+  for (let i = 0; i < count; i++) set.push(await fresh(make, [...set.map(seenKey), ...seen]));
+  return together(set);
 }
 
 /** Labels that add nothing next to their own line. */
