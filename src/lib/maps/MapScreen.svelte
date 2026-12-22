@@ -1199,7 +1199,7 @@
           </div>
         {/if}
       </div>
-      <div class="dock float">
+      <div class="dock float" class:aired={tv.open&&!!tv.card}>
         {#if look.compass}<Rose size={40}/>{/if}
         {#if scaleBar}<div class="scale" style:width={scaleBar.pixels+'px'}>{scaleBar.text}<span></span></div>{/if}
         <button title="Zoom out" aria-label="Zoom out" onclick={() => step(200)}><Icon name="minus" size={14} /></button>
@@ -1355,6 +1355,7 @@
   button.where:hover{text-decoration:underline}
   .where i{font-style:normal;margin:0 6px;opacity:.6}
   .dock{position:absolute;z-index:5;bottom:14px;right:var(--pet-clearance,14px);display:flex;align-items:center;gap:2px;padding:4px 6px;min-height:40px}
+  .dock.aired{bottom:84px}
   .dock button{padding:7px;border-radius:6px;color:var(--ink)}
   .dock button:hover{background:color-mix(in srgb,var(--ink) 9%,transparent)}
   .dock .zoom{font-size:13px;min-width:50px;font-variant-numeric:tabular-nums}
