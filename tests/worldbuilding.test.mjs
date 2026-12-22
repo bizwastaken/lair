@@ -142,7 +142,7 @@ test('locking an NPC name keeps it and rolls a new job', async () => {
 });
 
 import {sidekickIcon,sidekickIcons} from '../src/lib/tools/sidekickIcons.ts';
-import {tiles,lookup,compose,optionsFor,fresh,several,seenKey,card,noteFrom,asTable} from '../src/lib/tools/widgetRolls.ts';
+import {tiles,lookup,compose,originOf,optionsFor,fresh,several,seenKey,card,noteFrom,asTable} from '../src/lib/tools/widgetRolls.ts';
 import {readLayout,defaultLayout,buttons,moveTile,tableId} from '../src/lib/tools/sidekickLayout.ts';
 import {catalogFor,checkTable} from '../src/lib/tools/tableLibrary.ts';
 const stock=catalogFor([]);
@@ -219,17 +219,42 @@ test('every Sidekick button rolls from its table, for every type it offers',asyn
   assert.ok(optionsFor(await readStock(lookup(stock,'NPC'))).includes('Elf'));
   assert.deepEqual(optionsFor(await readStock(lookup(stock,'Street'))),[]);
 });
-test('rerolling one line keeps the others and stays on the same row',async()=>{
+test('rolling one piece again keeps the others and stays on the same row',async()=>{
   for(let i=0;i<20;i++){
     const first=await rollTile('Shop');
-    assert.deepEqual(first.loose,['Name','Run by']);
-    const next=await rollTile('Shop','',{hit:first,label:'Name'});
+    assert.deepEqual(first.loose,[0,2,3,4,5]);
+    const next=await rollTile('Shop','',{hit:first,slots:[0]});
     assert.equal(next.total,first.total);
-    assert.deepEqual({...next.parts,Name:''},{...first.parts,Name:''});
+    assert.deepEqual(next.slots.slice(1),first.slots.slice(1));
+    // Holding a line is rolling every other piece again.
+    const held=await rollTile('Shop','',{hit:first,slots:[2,3,4,5]});
+    assert.equal(held.parts.Name,first.parts.Name);assert.equal(held.parts.Kind,first.parts.Kind);
   }
   const elf=await rollTile('NPC','Elf');
   assert.equal(elf.name,'Elf');
-  assert.equal((await rollTile('NPC','',{hit:elf,label:'Job'})).name,'Elf');
+  assert.equal((await rollTile('NPC','',{hit:elf,slots:[1]})).name,'Elf');
+  await assert.rejects(rollTile('NPC','',{hit:{...elf,slots:['Old']},slots:[0]}),/changed/);
+});
+test('a line leads back to the table it was rolled from',async()=>{
+  const shop=lookup(stock,'Shop');
+  const hit=await rollTile('Shop','Bakery');
+  assert.equal((await originOf(shop,hit,2,stock,readStock)).name,'Looks');
+  assert.equal((await originOf(shop,{...hit,slots:[...hit.slots.slice(0,5),'Deal: x']},5,stock,readStock)).name,'Deals');
+  assert.equal(await originOf(shop,hit,1,stock,readStock),shop);
+});
+test('every button has thousands of possible results and rarely repeats a line',async()=>{
+  const linked=/\x60table:\s*([^\x60#]+)(?:#([^\x60]+))?\x60/g;
+  const find=(name,from)=>{const n=name.trim().toLowerCase();const all=stock.filter(s=>(s.folder+'/'+s.name).toLowerCase()===n||s.name.toLowerCase()===n);return all.find(s=>s.folder===from.folder)??all[0]};
+  const cache=new Map();const parsed=s=>cache.get(s.key)??cache.set(s.key,parseTables(s.body)).get(s.key);
+  const sizes=new Map();
+  const size=(s,t)=>{const key=s.key+'#'+t.name;if(!sizes.has(key))sizes.set(key,t.rows.reduce((n,r)=>n+[...r.text.matchAll(linked)].reduce((m,[,name,section])=>{
+    const next=find(name,s);return m*size(next,section?parsed(next).find(x=>x.name.toLowerCase()===section.trim().toLowerCase()):parsed(next)[0])},1),0));return sizes.get(key)};
+  for(const tile of tiles.filter(t=>!t.extra)){
+    const s=lookup(stock,tile.name);
+    const count=parsed(s).reduce((n,t)=>n+size(s,t),0);
+    if(process.env.SIZES)console.log(tile.name,count.toExponential(1));
+    assert.ok(count>10_000,tile.name+' only has '+count);
+  }
 });
 test('results do not repeat until a table runs out, then the oldest comes back',async()=>{
   const own=catalogFor([],{'Custom/Three':'- A\n- B\n- C'});
@@ -245,7 +270,7 @@ test('Explore gives three different places of the chosen kind',async()=>{
   for(let i=0;i<10;i++){
     const hit=await several(3,()=>rollTile('Explore','Wilds'),[]);
     assert.equal(new Set(hit.set.map(h=>h.parts.Name)).size,3);
-    for(const h of hit.set){assert.equal(h.name,'Wilds');assert.ok(h.parts['Who is there']&&(h.parts.Happening||h.parts.Overheard));assert.ok(hit.text.includes(h.parts.Name))}
+    for(const h of hit.set){assert.equal(h.name,'Wilds');assert.ok(h.parts['Who is there']&&(h.parts.Happening||h.parts.Overheard||h.parts.Notice));assert.ok(hit.text.includes(h.parts.Name))}
   }
 });
 test('a DM can add, arrange and lose their own table buttons',()=>{

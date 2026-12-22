@@ -76,8 +76,10 @@ const labelled = /^([A-Za-z][A-Za-z' ]*): (.+)$/;
 const capital = (s: string) => s.replace(/^(\W*)([a-z])/, (_, lead, c) => lead + c.toUpperCase());
 
 export interface Rolled extends Draw {
-  /** Lines that can be rerolled on their own. */
-  loose: string[];
+  /** The result piece by piece, in the order of the table's row. One piece can hold several lines. */
+  slots?: string[];
+  /** Which pieces come from another table, so they can be rolled again on their own. */
+  loose: number[];
   /** The button that made this, so History can bring it back. */
   tile?: string;
   /** The separate results, when one click gives several. */
@@ -86,9 +88,21 @@ export interface Rolled extends Draw {
 type Read = (source: Source) => Promise<Table[]>;
 type Roller = Parameters<typeof generate>[4];
 
-/** Roll a table. Pass a previous roll and a label to replace that line and keep the rest. */
+function assemble(slots: string[]) {
+  const parts: Record<string, string> = {};
+  const plain: string[] = [];
+  for (const segment of slots.join(' · ').split(' · ')) {
+    const pair = labelled.exec(segment);
+    if (pair) parts[pair[1]] = capital(pair[2]);
+    else plain.push(capital(segment));
+  }
+  return { text: [...plain, ...Object.entries(parts).map(([label, value]) => label + ': ' + value)].join('\n'),
+    ...(Object.keys(parts).length ? { parts } : {}) };
+}
+
+/** Roll a table. Pass a previous roll and the pieces to replace, and the rest stays as it is. */
 export async function compose(source: Source, option: string, catalog: Source[], read: Read, roll: Roller,
-  again?: { hit: Draw; label: string }): Promise<Rolled> {
+  again?: { hit: Rolled; slots: number[] }): Promise<Rolled> {
   const pick = <T>(items: T[]) => {
     const n = roll('1d' + items.length);
     if (!items.length || !n) throw new Error('No choices available.');
@@ -99,31 +113,49 @@ export async function compose(source: Source, option: string, catalog: Source[],
   const heading = tables.length > 1 && option ? tables.find(t => t.name === option) : undefined;
   const table = again ? tables.find(t => t.name === again.hit.name) : heading ?? (tables.length > 1 ? pick(tables) : tables[0]);
   if (!table) throw new Error(source.name + ' has changed. Roll it again.');
-  // Rerolling a line stays on the same row, so a bakery keeps a bakery's name.
-  let fixed = again?.hit.total;
+  if (table.error) throw new Error(table.error);
+  // Rolling a piece again stays on the same row, so a bakery keeps a bakery's name.
+  let total = again?.hit.total;
   if (!again && option && !heading) {
     const rows = table.rows.filter(r => kindOf(r.text) === option);
-    if (rows.length) fixed = pick(rows).low;
+    if (rows.length) total = pick(rows).low;
   }
-  const hit = await generate(source, table, catalog, read, expr => {
-    if (fixed === undefined) return roll(expr);
-    const total = fixed;
-    fixed = undefined;
-    return { total };
-  });
+  total ??= roll(table.die)?.total;
+  const row = table.rows.find(r => total! >= r.low && total! <= r.high);
+  if (!row) throw new Error('Unable to roll ' + source.name + '.');
+  const pieces = row.text.split(' · ');
+  if (again && again.hit.slots?.length !== pieces.length) throw new Error(source.name + ' has changed. Roll it again.');
+  const slots: string[] = [];
+  for (const [i, text] of pieces.entries()) {
+    if (again && !again.slots.includes(i)) { slots.push(again.hit.slots![i]); continue; }
+    let first = true;
+    const one: Table = { name: table.name, die: 'd1', rows: [{ low: 1, high: 1, text }] };
+    slots.push((await generate(source, one, catalog, read, expr => {
+      if (!first) return roll(expr);
+      first = false;
+      return { total: 1 };
+    })).text);
+  }
+  return { source: source.name, name: table.name, die: table.die, total: total!, slots,
+    loose: pieces.flatMap((text, i) => /\x60table:/i.test(text) ? [i] : []), ...assemble(slots) };
+}
 
-  const parts: Record<string, string> = {};
-  const plain: string[] = [];
-  for (const segment of hit.text.split(' · ')) {
-    const pair = labelled.exec(segment);
-    if (pair) parts[pair[1]] = capital(pair[2]);
-    else plain.push(segment);
+/** The table a piece came from, and its text before rolling. */
+export async function originOf(source: Source, hit: Rolled, slot: number, catalog: Source[], read: Read): Promise<Source> {
+  const table = (await read(source)).find(t => t.name === hit.name);
+  const text = table?.rows.find(r => hit.total >= r.low && hit.total <= r.high)?.text.split(' · ')[slot] ?? '';
+  let name = /\x60table:\s*([^\x60#]+)/i.exec(text)?.[1].trim().toLowerCase();
+  // An extra such as "Voice" is chosen by one table and filled in by another.
+  const label = labelled.exec(hit.slots?.[slot] ?? '')?.[1];
+  const find = (n?: string) => n ? catalog.find(s => (s.folder + '/' + s.name).toLowerCase() === n) ?? catalog.find(s => s.name.toLowerCase() === n) : undefined;
+  const found = find(name);
+  if (!found) return source;
+  if (label && !labelled.test(text)) {
+    const inner = (await read(found)).flatMap(t => t.rows).find(r => r.text.startsWith(label + ': '));
+    name = /\x60table:\s*([^\x60#]+)/i.exec(inner?.text ?? '')?.[1].trim().toLowerCase();
+    return find(name) ?? found;
   }
-  const row = table.rows.find(r => hit.total >= r.low && hit.total <= r.high);
-  const loose = (row?.text ?? '').split(' · ').flatMap(s => s.includes('`table:') ? labelled.exec(s)?.[1] ?? [] : []);
-  if (again) for (const [label, value] of Object.entries(again.hit.parts ?? {})) if (label !== again.label) parts[label] = value;
-  const text = [...plain.map(capital), ...Object.entries(parts).map(([label, value]) => label + ': ' + value)].join('\n');
-  return { source: source.name, name: table.name, die: hit.die, total: hit.total, text, loose, ...(Object.keys(parts).length ? { parts } : {}) };
+  return found;
 }
 
 /** What makes two results the same: the name when there is one, else the whole text. */
@@ -144,7 +176,7 @@ export async function fresh(make: () => Promise<Rolled>, seen: string[]): Promis
 /** Several results as one roll, so they are copied, saved and reopened together. */
 export function together(set: Rolled[]): Rolled {
   return { source: set[0].source, name: set[0].source, die: '', total: 0, loose: [], set,
-    text: set.map(h => { const { name, lines } = card(h); return [name, ...lines.map(l => (l.heading ? l.heading + ': ' : '') + l.text)].filter(Boolean).join('\n'); }).join('\n\n') };
+    text: set.map(h => { const { name, lines } = card(h); return [name, ...lines.map(l => (l.label ? l.label + ': ' : '') + l.text)].filter(Boolean).join('\n'); }).join('\n\n') };
 }
 /** Roll `count` results that differ from each other and from recent ones. */
 export async function several(count: number, make: () => Promise<Rolled>, seen: string[]): Promise<Rolled> {
@@ -153,16 +185,19 @@ export async function several(count: number, make: () => Promise<Rolled>, seen: 
   return together(set);
 }
 
-/** Labels that add nothing next to their own line. */
-const plainLabels = new Set(['Kind','Detail','Scene','Event','Loot','Land','Quest','Job']);
-export interface Line { label: string; heading: string; text: string }
+/** One line of a result. `slot` is the piece to roll again, or -1 when it cannot be. */
+export interface Line { label: string; text: string; slot: number }
 /** The name, and every other line under it. */
-export function card(hit: Draw): { name: string; lines: Line[] } {
-  const parts = hit.parts ?? {};
-  const lines: Line[] = hit.text.split('\n').filter(line => { const pair = labelled.exec(line); return line && !(pair && pair[1] in parts); })
-    .map(text => ({ label:'', heading:'', text }));
-  for (const [label, text] of Object.entries(parts)) if (label !== 'Name') lines.push({ label, heading: plainLabels.has(label) ? '' : label, text });
-  return { name: parts.Name ?? '', lines };
+export function card(hit: Draw & { slots?: string[]; loose?: number[] }): { name: string; lines: Line[]; slot: number } {
+  const line = (text: string, slot: number): Line => {
+    const pair = labelled.exec(text);
+    return pair ? { label: pair[1], text: capital(pair[2]), slot } : { label: '', text: capital(text), slot };
+  };
+  // Rolls saved before pieces were kept still show, but only as a whole.
+  const all = hit.slots ? hit.slots.flatMap((s, i) => s.split(' · ').map(text => line(text, hit.loose?.includes(i) ? i : -1)))
+    : hit.text.split('\n').filter(Boolean).map(text => line(text, -1));
+  const name = all.find(l => l.label === 'Name');
+  return { name: name?.text ?? '', slot: name?.slot ?? -1, lines: all.filter(l => l !== name) };
 }
 
 /** Title and body for a note made from a roll. Everything starts DM-only, so a handout never leaks a secret. */

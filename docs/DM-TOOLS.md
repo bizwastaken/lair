@@ -174,9 +174,12 @@ Click the Sidekick icon in the upper-right corner or press Alt + S. Sidekick ope
 
 Sidekick never writes a story. Every result is drawn from roll tables you can read and change.
 
-- **Roll** has a button for each thing you can roll. One click rolls it. Pick a type, such as an ancestry or a kind of shop, from the list beside the result. Click a line to roll only that line again, and **Undo** brings it back. **Explore** rolls three places at once, each with someone there and something happening. Results do not repeat until a table runs out.
-- **Copy** takes the whole result. **Insert** puts it at the cursor in the note you are writing. **Create note** makes a note of the right type with everything in a secret callout. The pin saves a result to History.
-- **Edit table** opens the table behind a result. Right-click a button for the same choice, or to take it off Sidekick. Right-click the Sidekick icon to roll the last button again.
+- **Roll** has a button for each thing you can roll. One click rolls it. The buttons then shrink to a row of icons above the result, so you can roll something else, or the same thing again, without going back. Choose **Roll** at the top to see the full buttons.
+- Pick a type, such as an ancestry or a kind of shop, from the list beside the Roll button. The arrows step back and forward through your rolls.
+- Click any line to roll only that line again. Click its lock to keep it, then roll to change everything else. **Explore** rolls three places at once, each with someone there and something happening. Results do not repeat until a table runs out.
+- **Copy** takes the whole result. **Insert** puts it at the cursor in the note you are writing. **Create note** makes a note of the right type with everything in a secret callout. **Save** keeps a result in History.
+- The pencil opens the table behind a result. Right-click a line to copy it or to edit the table that line came from. Right-click a button to edit its table or take it off Sidekick. Right-click the Sidekick icon to roll the last button again.
+- **Wild magic** has the standard d100 table and a longer list of strange effects. Pick **Standard** to roll only the usual one.
 - **DM Screen** has quick rules for checks, environment, combat, tavern games and prices, with one search across them all. **Rules** is the full glossary.
 
 Choose the sliders at the top, or **Add your own**, to make Sidekick yours. Type a name and one result on each line to make a roll table with its own button. Drag buttons into any order, rename them, change their icons or take them off. Search to add a button for any other roll table. Extra prompts such as Fight, Puzzle and Villain are off until you add them. You can also set how many buttons sit in a row, the panel's width, what it opens on and what the DM Screen shows. These choices are saved with the campaign.

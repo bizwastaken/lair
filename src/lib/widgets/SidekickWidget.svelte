@@ -1,9 +1,8 @@
 <script lang="ts">
-  import { untrack } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import { app } from '../store.svelte';
   import { showMenu } from '../contextmenu.svelte';
   import Icon from '../components/Icon.svelte';
-  import SidekickMascot from '../components/SidekickMascot.svelte';
   import Sidekick from '../tools/Sidekick.svelte';
   import DmScreen from '../tools/DmScreen.svelte';
   import RulesWidget from './RulesWidget.svelte';
@@ -14,7 +13,7 @@
   import { roll } from '../tools/dice';
   import type { Draw, Source, Table } from '../tools/rollTables';
   import { read } from '../tools/readTable';
-  import { builtIn, card, compose, fresh, lookup, noteFrom, optionsFor, seenKey, seenLimit, several, together, type Line, type Rolled } from '../tools/widgetRolls';
+  import { builtIn, card, compose, fresh, lookup, noteFrom, optionsFor, originOf, seenKey, seenLimit, several, together, type Line, type Rolled } from '../tools/widgetRolls';
   import { builtInId, button, buttons, layoutKey, readLayout, tableId, type Button } from '../tools/sidekickLayout';
   import { cardTypeIds } from '../seed';
   import { fmtIso } from '../calendar';
@@ -32,6 +31,7 @@
   let busy = $state(false);
   let error = $state('');
   let viewingSaved = $state(false);
+  let rollButton = $state<HTMLButtonElement>();
   let options = $state.raw<string[]>([]);
   const matches = (a:Draw,b:Draw) => a.name===b.name && a.source===b.source && a.text===b.text;
   const plain = (s:string) => s.replace(/\*\*/g,'');
@@ -70,10 +70,21 @@
 
   function go(page:typeof tool.page) { tool.page=page; tool.topic=''; error=''; }
   const seenAll = () => (app.settings.sidekickSeenV1 as Record<string,string[]> | undefined) ?? {};
-  async function run(b:Button, choice='', again?:string, at=0) {
+  const spot = (at:number,slot:number) => at+':'+slot;
+  const isHeld = (at:number,slot:number) => tool.held.includes(spot(at,slot));
+  function hold(at:number,slot:number) {
+    const id=spot(at,slot);
+    tool.held=tool.held.includes(id) ? tool.held.filter(h=>h!==id) : [...tool.held,id];
+  }
+  const shows = (hit:Rolled) => (hit.set ?? [hit]).map(h=>h.slots ?? []);
+  /** Roll a button. `line` rolls one line of the result again. Held lines stay as they are. */
+  async function run(b:Button, choice='', line?:{ at:number; slot:number }) {
     if (busy) return;
     const session=app.sidekick;
-    const previous=again ? session.result : undefined;
+    const opening=session.page!=='result';
+    const same=session.thing===b.id && session.choice===choice && !!session.result?.loose;
+    if (!same) session.held=[];
+    const previous=same && (line || session.held.length) ? $state.snapshot(session.result) as Rolled : undefined;
     if (session.thing!==b.id) session.result=undefined;
     Object.assign(session,{ thing:b.id, choice, page:'result' });
     error='';
@@ -81,36 +92,59 @@
     try {
       const source=sourceOf(b);
       const seen=seenAll()[b.id] ?? [];
-      const old=previous && (previous.set?.[at] ?? previous);
-      const make=() => compose(source,choice,catalog,read,roll,again && old ? { hit:old,label:again } : undefined);
+      const make=(again?:{ hit:Rolled; slots:number[] }) => compose(source,choice,catalog,read,roll,again);
+      /** Roll some pieces of one result, trying a few times for something that is not already there. */
+      const change=async(hit:Rolled,slots:number[]) => {
+        let next=hit;
+        for (let i=0;i<8 && slots.length && slots.some(n=>next.slots![n]===hit.slots![n]);i++) next=await make({ hit,slots });
+        return next;
+      };
+      const count=b.tile?.count;
       let next:Rolled;
-      if (previous?.set) { const line=await make(); next=together(previous.set.map((h,i)=>i===at ? line : h)); }
-      else if (previous) next=await make();
-      else next=b.tile?.count ? await several(b.tile.count,make,seen) : await fresh(make,seen);
+      if (previous) {
+        const old=previous.set ?? [previous];
+        const set:Rolled[]=[];
+        for (const [at,hit] of old.entries()) {
+          if (line) set.push(at===line.at ? await change(hit,[line.slot]) : hit);
+          else if (hit.loose.some(n=>isHeld(at,n))) set.push(await change(hit,hit.loose.filter(n=>!isHeld(at,n))));
+          else set.push(await fresh(make,[...old.map(seenKey),...seen]));
+        }
+        next=previous.set ? together(set) : set[0];
+      }
+      else next=count ? await several(count,make,seen) : await fresh(make,seen);
       const hit={ ...next,tile:b.id };
       if (app.sidekick!==session) return;
+      const now=session.result;
       session.result=hit;
-      session.undo=previous ? [...session.undo,previous].slice(-30) : [];
+      session.trail=[...session.trail.slice(0,session.at+1),hit].slice(-60);
+      session.at=session.trail.length-1;
       // Swapping one line refines the same roll, so it keeps one place in the history.
-      const rest=previous ? session.history.filter(r=>!matches(r,previous)) : session.history;
+      const rest=line && now ? session.history.filter(r=>!matches(r,now)) : session.history;
       session.history=[hit,...rest].slice(0,30);
       const keys=(hit.set ?? [hit]).map(seenKey);
       void app.setSetting('sidekickSeenV1',{ ...seenAll(),[b.id]:[...keys,...seen.filter(k=>!keys.includes(k))].slice(0,seenLimit) });
     } catch (e) {
       error=e instanceof Error ? e.message : String(e);
-      if (!again) session.result=undefined;
+      if (!line) session.result=undefined;
     } finally { busy=false; }
+    // Enter or Space rolls again straight after picking a button.
+    if (opening) { await tick(); rollButton?.focus({ preventScroll:true }); }
   }
-  function undo() {
-    const back=tool.undo.at(-1);
-    if (!back || !tool.result) return;
+  /** Walk through the rolls made since the panel first opened. */
+  function step(by:number) {
+    const hit=tool.trail[tool.at+by];
+    if (!hit) return;
+    const from=madeBy(hit);
+    if (from && from.id!==tool.thing) Object.assign(tool,{ thing:from.id,choice:'' });
     const now=tool.result;
-    tool.history=[back,...tool.history.filter(r=>!matches(r,now))];
-    tool.result=back;
-    tool.undo=tool.undo.slice(0,-1);
+    if (!now || shows(now).some((r,i)=>r.length!==shows(hit)[i]?.length)) tool.held=[];
+    Object.assign(tool,{ result:hit,at:tool.at+by });
+    error='';
   }
   function reopen(hit:Draw, b:Button) {
-    Object.assign(tool,{ page:'result', thing:b.id, choice:'', undo:[], result:{ loose:[],...hit } });
+    const result={ loose:[],...hit } as Rolled;
+    Object.assign(tool,{ page:'result', thing:b.id, choice:'', held:[], result, trail:[...tool.trail.slice(0,tool.at+1),result].slice(-60) });
+    tool.at=tool.trail.length-1;
     error='';
   }
   function save(hit:Draw) {
@@ -127,6 +161,22 @@
   function editTable(b:Button) {
     try { toolkit.tableTarget=sourceOf(b).key; showTool('Roll Tables'); }
     catch (e) { app.notify(e instanceof Error ? e.message : String(e),'error'); }
+  }
+  function lineMenu(e:MouseEvent,l:Line,from:Rolled,at:number) {
+    const b=current;
+    if (!b || getSelection()?.toString()) return;
+    const loose=l.slot>=0;
+    showMenu(e,[
+      ...(loose ? [
+        { label:'Roll this line again',icon:'rotate-ccw',run:()=>void run(b,tool.choice,{ at,slot:l.slot }) },
+        { label:isHeld(at,l.slot) ? 'Let this line change' : 'Keep this line',icon:isHeld(at,l.slot) ? 'lock-open' : 'lock',run:()=>hold(at,l.slot) },
+      ] : []),
+      { label:'Copy this line',icon:'copy',run:()=>void copy(l.text) },
+      ...(loose ? [{ label:'Edit the table behind it',icon:'pencil',run:async()=>{
+        try { toolkit.tableTarget=(await originOf(sourceOf(b),from,l.slot,catalog,read)).key; showTool('Roll Tables'); }
+        catch (e) { app.notify(e instanceof Error ? e.message : String(e),'error'); }
+      } }] : []),
+    ]);
   }
   function takeOff(b:Button) {
     void app.setSetting(layoutKey,$state.snapshot({ ...layout,tiles:layout.tiles.filter(t=>t.id!==b.id) }));
@@ -177,18 +227,24 @@
 </script>
 
 <svelte:window onkeydown={shortcut} />
-{#snippet line(l:Line,from:Rolled,at:number)}
-  {#if from.loose.includes(l.label)}
-    <button class="line" title="Roll this line again" disabled={busy} onclick={()=>run(current!,tool.choice,l.label,at)}>
-      <span>{#if l.heading}<small>{l.heading}</small>{/if}{plain(l.text)}</span><Icon name="rotate-ccw" size={14}/>
-    </button>
-  {:else}
-    <div class="line"><span>{#if l.heading}<small>{l.heading}</small>{/if}{plain(l.text)}</span></div>
-  {/if}
+{#snippet line(l:Line,from:Rolled,at:number,i:number,name=false)}
+  {@const loose=l.slot>=0}
+  {@const kept=loose && isHeld(at,l.slot)}
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
+  <div class="line" class:name class:kept oncontextmenu={e=>lineMenu(e,l,from,at)}>
+    {#if loose}
+      <button class="text" title="Roll this line again" onclick={()=>run(current!,tool.choice,{ at,slot:l.slot })}>
+        {#if l.label && !name}<small>{l.label}</small>{/if}
+        {#key l.text}<span class="new" style:animation-delay={i*18+'ms'}>{plain(l.text)}</span>{/key}
+      </button>
+      <button class="hold" aria-pressed={kept} title={kept ? 'Kept. Click to let it change' : 'Keep this line when you roll'} aria-label={'Keep '+(l.label || 'this line')} onclick={()=>hold(at,l.slot)}><Icon name={kept ? 'lock' : 'lock-open'} size={14}/></button>
+    {:else}
+      <div class="text">{#if l.label && !name}<small>{l.label}</small>{/if}{#key l.text}<span class="new">{plain(l.text)}</span>{/key}</div>
+    {/if}
+  </div>
 {/snippet}
 
 <header>
-  <span class="mascot"><SidekickMascot/></span>
   <nav aria-label="Sidekick">
     {#each tabs as [id,label,icon]}
       <button aria-pressed={tool.page===id || (id==='roll' && (tool.page==='result' || !!subpages[tool.page]))} onclick={()=>go(id)}><Icon name={icon} size={15}/>{label}</button>
@@ -228,45 +284,45 @@
       {:else}<p class="muted">{viewingSaved ? 'Pin a result to save it here.' : 'No rolls yet.'}</p>{/each}
     {/if}
   {:else if tool.page==='result' && current}
-    <div class="head">
-      <button class="link" onclick={()=>go('roll')}><Icon name="chevron-left" size={16}/>{current.label}</button>
+    <div class="strip" role="group" aria-label="What to roll">
+      {#each grid as b (b.id)}
+        <button title={b.label} aria-label={'Roll '+b.label} aria-pressed={b.id===current.id} onclick={()=>run(b,b.id===current!.id ? tool.choice : '')} oncontextmenu={e=>menu(e,b)}><Icon name={b.icon} size={17}/></button>
+      {/each}
+    </div>
+    <div class="actions">
+      <button class="btn primary" title="Alt + R" bind:this={rollButton} onclick={()=>run(current!,tool.choice)}><Icon name="dices" size={16}/><span>{tool.held.length ? 'Roll the rest' : 'Roll '+current.label}</span></button>
       {#if options.length}
-        <select class="input" aria-label={'Type of '+current.label} disabled={busy} value={tool.choice} onchange={e=>run(current!,e.currentTarget.value)}>
-          <option value="">Any</option>
+        <select class="input" aria-label={'Type of '+current.label} value={tool.choice} onchange={e=>run(current!,e.currentTarget.value)}>
+          <option value="">Any type</option>
           {#each options as o}<option>{o}</option>{/each}
         </select>
       {/if}
+      <button class="btn icon" title="Previous roll" aria-label="Previous roll" disabled={tool.at<1} onclick={()=>step(-1)}><Icon name="chevron-left" size={16}/></button>
+      <button class="btn icon" title="Next roll" aria-label="Next roll" disabled={tool.at>=tool.trail.length-1} onclick={()=>step(1)}><Icon name="chevron-right" size={16}/></button>
     </div>
     <div class="show" aria-live="polite">
       {#if error}<p role="alert">{error}</p>{/if}
       {#each results as from,at}
         {@const shown=card(from)}
         <div class:one={results.length>1}>
-        {#if shown.name}
-          {#if from.loose.includes('Name')}<button class="name" title="Roll the name again" disabled={busy} onclick={()=>run(current!,tool.choice,'Name',at)}>{plain(shown.name)}</button>
-          {:else}<div class="name">{plain(shown.name)}</div>{/if}
-        {/if}
-        {#each shown.lines as l}{@render line(l,from,at)}{/each}
+          {#if shown.name}{@render line({ label:'Name',text:shown.name,slot:shown.slot },from,at,0,true)}{/if}
+          {#each shown.lines as l,i}{@render line(l,from,at,i+1)}{/each}
         </div>
       {/each}
     </div>
-    <div class="actions">
-      <button class="btn primary" title="Alt + R" disabled={busy} onclick={()=>run(current!,tool.choice)}><Icon name="dices" size={16}/>Roll</button>
-      {#if tool.result}
-        <button class="btn" onclick={()=>copy(tool.result!.text)}><Icon name="copy" size={15}/>Copy</button>
-        <button class="btn" title="Put this in the note you are writing" onclick={()=>insert(tool.result!)}><Icon name="file-text" size={15}/>Insert</button>
-        <button class="btn icon" title={kept ? 'Remove saved roll' : 'Save roll to this world'} aria-label="Save roll" aria-pressed={kept} onclick={()=>save(tool.result!)}><Icon name={kept?'check':'pin'} size={15}/></button>
-      {/if}
-    </div>
     <div class="after">
-      {#if tool.result && current.tile?.note}<button class="link" title="Everything starts hidden from players" disabled={busy} onclick={()=>createNote(tool.result!,current!.tile!.note!,current!.label)}><Icon name="file-plus" size={15}/>Create note</button>{/if}
-      {#if tool.undo.length}<button class="link" disabled={busy} onclick={undo}><Icon name="undo-2" size={15}/>Undo</button>{/if}
-      <button class="link" onclick={()=>editTable(current!)}><Icon name="pencil" size={14}/>Edit table</button>
+      {#if tool.result}
+        <button class="link" onclick={()=>copy(tool.result!.text)}><Icon name="copy" size={14}/>Copy</button>
+        <button class="link" title="Put this in the note you are writing" onclick={()=>insert(tool.result!)}><Icon name="file-text" size={14}/>Insert</button>
+        {#if current.tile?.note}<button class="link" title="Everything starts hidden from players" disabled={busy} onclick={()=>createNote(tool.result!,current!.tile!.note!,current!.label)}><Icon name="file-plus" size={14}/>Create note</button>{/if}
+        <button class="link" title={kept ? 'Remove saved roll' : 'Save roll to this world'} aria-pressed={kept} onclick={()=>save(tool.result!)}><Icon name={kept?'check':'pin'} size={14}/>{kept ? 'Saved' : 'Save'}</button>
+      {/if}
+      <button class="link edit" title="Edit table" aria-label="Edit table" onclick={()=>editTable(current!)}><Icon name="pencil" size={14}/></button>
     </div>
   {:else}
     <div class="grid" style:--columns={layout.columns} role="group" aria-label="What to roll">
       {#each grid as b (b.id)}
-        <button class:mine={!!b.key} disabled={busy} onkeydown={move} onclick={()=>run(b)} oncontextmenu={e=>menu(e,b)}><Icon name={b.icon} size={18}/><span>{b.label}</span></button>
+        <button class:mine={!!b.key} onkeydown={move} onclick={()=>run(b)} oncontextmenu={e=>menu(e,b)}><Icon name={b.icon} size={18}/><span>{b.label}</span></button>
       {:else}<p class="muted">No buttons yet. Choose Customise to add some.</p>{/each}
     </div>
     <footer>
@@ -278,8 +334,7 @@
 </div>
 
 <style>
-  header { display:flex; align-items:center; gap:4px; padding:0 8px 0 10px; min-height:50px; border-bottom:1px solid var(--line); }
-  .mascot { width:60px; height:60px; margin-top:-26px; flex:none; pointer-events:none; }
+  header { display:flex; align-items:center; gap:4px; padding:0 8px; min-height:46px; border-bottom:1px solid var(--line); }
   nav { display:flex; flex:1; min-width:0; align-self:stretch; }
   nav button { display:flex; align-items:center; justify-content:center; gap:5px; flex:auto; padding:0 6px; font-size:13px; white-space:nowrap; color:var(--ink-2); border-bottom:2px solid transparent; margin-bottom:-1px; }
   nav button:hover,nav [aria-pressed=true] { color:var(--accent); }
@@ -295,25 +350,43 @@
   footer,.after { display:flex; flex-wrap:wrap; justify-content:space-between; gap:4px 14px; margin-top:12px; }
   .after { justify-content:flex-start; margin-top:8px; }
   .link { display:inline-flex; align-items:center; gap:5px; min-height:32px; font-size:13px; font-weight:500; color:var(--accent); }
+  .edit { margin-left:auto; min-width:28px; justify-content:center; }
   .link:hover { text-decoration:underline; text-underline-offset:3px; }
   .head { display:flex; align-items:center; gap:12px; margin-bottom:8px; }
   .head h3 { margin:0; font:600 20px/1.2 var(--font-display); color:var(--h1); }
-  .head .input { margin-left:auto; width:auto; max-width:60%; }
-  .show { min-height:110px; }
-  .name { display:block; padding:4px 0 8px; font:600 28px/1.2 var(--font-display); color:var(--h1); text-align:left; overflow-wrap:anywhere; }
-  .one + .one { margin-top:10px; padding-top:10px; border-top:1px solid var(--line-strong); }
-  .one .name { font-size:21px; padding-bottom:2px; }
-  .line { display:flex; justify-content:space-between; gap:12px; width:100%; padding:5px 0; font-size:15px; line-height:1.45; color:var(--ink); text-align:left; }
-  .line span { min-width:0; overflow-wrap:anywhere; }
-  div.line,div.name,.old p { user-select:text; }
-  .line small { display:block; }
-  .line :global(svg) { flex:none; margin-top:4px; color:var(--ink-3); }
-  button.line:hover,button.line:hover :global(svg),button.name:hover { color:var(--accent); }
+  .strip { display:flex; flex-wrap:wrap; gap:2px; max-height:102px; overflow:auto; margin:-4px -4px 10px; }
+  .strip button { display:grid; place-items:center; flex:0 0 calc(10% - 2px); min-width:32px; height:32px; color:var(--ink-2); border-radius:var(--radius-sm); }
+  .strip button:hover { color:var(--accent); background:var(--accent-soft); }
+  .strip [aria-pressed=true] { color:var(--bg-raised); background:var(--accent); }
+  .strip [aria-pressed=true]:hover { color:var(--bg-raised); background:var(--accent); }
+  .actions { display:flex; gap:6px; margin-bottom:10px; }
+  .actions .btn { height:38px; justify-content:center; }
+  .actions .btn.icon { width:34px; flex:none; padding:0; }
+  .actions .primary { flex:1; min-width:0; font-weight:600; }
+  .actions .primary span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .actions .primary:active { transform:translateY(1px); }
+  .actions .input { flex:0 1 31%; min-width:0; height:38px; }
+  .show { min-height:120px; margin:0 -8px; }
+  .one + .one { margin-top:8px; padding-top:8px; border-top:1px solid var(--line-strong); }
+  .line { display:flex; align-items:flex-start; border-radius:var(--radius-sm); }
+  .line .text { display:flex; gap:10px; flex:1; min-width:0; padding:5px 8px; font-size:14.5px; line-height:1.4; color:var(--ink); text-align:left; }
+  .line small { flex:0 0 88px; padding-top:2px; }
+  .line .text span { flex:1; min-width:0; overflow-wrap:anywhere; }
+  .line:has(button.text):hover { background:var(--accent-soft); }
+  button.text:hover { color:var(--accent); }
+  .name .text { padding:2px 8px 6px; font:600 26px/1.2 var(--font-display); color:var(--h1); }
+  .one .name .text { font-size:20px; padding-bottom:2px; }
+  .hold { display:grid; place-items:center; flex:none; width:32px; min-height:30px; color:var(--ink-3); opacity:0; }
+  .line:hover .hold,.line:focus-within .hold,.kept .hold { opacity:1; }
+  @media (hover:none) { .hold { opacity:.7; } }
+  .hold:hover,.kept .hold { color:var(--accent); }
+  .kept { background:var(--accent-soft); }
+  div.text,.old p { user-select:text; }
+  @media (prefers-reduced-motion:no-preference) {
+    .new { animation:land .16s ease-out backwards; }
+    @keyframes land { from { opacity:0; transform:translateY(-6px); } }
+  }
   small { font:400 12px/1.4 var(--font-ui); color:var(--ink-2); }
-  .actions { display:flex; gap:7px; margin-top:12px; }
-  .actions .btn { height:40px; justify-content:center; }
-  .actions .btn.icon { width:40px; flex:none; }
-  .actions .primary { flex:1; font-weight:600; }
   .pair { display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-bottom:8px; }
   .pair button { min-height:36px; border:1px solid var(--line-strong); border-radius:var(--radius-sm); background:var(--bg-input); color:var(--ink); font-size:13px; }
   .pair button:hover,.pair button[aria-pressed=true] { color:var(--accent); border-color:var(--accent); }

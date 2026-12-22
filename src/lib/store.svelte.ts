@@ -21,7 +21,9 @@ import { resolveCalendar, fmtIso, parseDate, type Calendar, type GDate } from '.
 function newSidekick() {
   return {
     // Where the panel was left, so closing it mid-scene loses nothing.
-    page:'' as ''|'roll'|'screen'|'rules'|'result'|'tables'|'history'|'customise', thing:'', choice:'', topic:'', result:undefined as Rolled|undefined, undo:[] as Rolled[],
+    page:'' as ''|'roll'|'screen'|'rules'|'result'|'tables'|'history'|'customise', thing:'', choice:'', topic:'', result:undefined as Rolled|undefined, 
+    // Every roll this session, for the back and forward arrows, and the lines held while the rest is rolled again.
+    trail:[] as Rolled[], at:-1, held:[] as string[],
     /** Counts right-clicks on the icon, which roll the last button again. */
     again:0,
     tableDraft:null as null|{key:string;name:string;body:string},
