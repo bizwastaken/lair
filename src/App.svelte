@@ -26,6 +26,7 @@
   import PlayerView from './lib/components/PlayerView.svelte';
   import ContextMenu from './lib/components/ContextMenu.svelte';
   import SidekickWidget from './lib/widgets/SidekickWidget.svelte';
+  import {layoutKey,readLayout} from './lib/tools/sidekickLayout';
   import SidekickMascot from './lib/components/SidekickMascot.svelte';
   import {tools,toolkit,toggleTool,dock,dockVisible,toggleDock,resetDock,preparation,preparationTabs,leavePreparation,placeTool,closeTool,showTool,dismiss,toolOn} from './lib/toolkit.svelte';
   import WindowPane from './lib/components/WindowPane.svelte';
@@ -232,15 +233,16 @@
       <button class="glyph dock-toggle" aria-expanded={combatOpen} onclick={toggleDock}
         title={hinted((combatOpen?'Hide':'Show')+' right sidebar','sidebar:right')}><Icon name="panel-right" size={17}/></button>
       {#if !app.playerView&&app.prefs.sidekickButton&&toolOn('Sidekick')}
-        <button class="sidekick-launcher" title={hinted('Sidekick · Reference, generators and rules','tool:Sidekick')} aria-label="Sidekick"
+        <button class="sidekick-launcher" title={hinted('Sidekick · Right-click to roll again','tool:Sidekick')} aria-label="Sidekick"
           aria-expanded={toolkit.sidekick} aria-controls={toolkit.sidekick?'sidekick-widget':undefined}
-          onclick={()=>toggleTool(sidekick)}>
+          onclick={()=>toggleTool(sidekick)}
+          oncontextmenu={e=>{e.preventDefault();app.sidekick.again++;toolkit.sidekick=true}}>
           <SidekickMascot/>
         </button>
       {/if}
     </div>
     {#if toolkit.sidekick && !app.playerView}
-      <aside id="sidekick-widget" aria-label="Sidekick panel">
+      <aside id="sidekick-widget" aria-label="Sidekick panel" class:wide={readLayout(app.settings[layoutKey]).wide}>
         <SidekickWidget close={()=>closeTool(sidekick)}/>
       </aside>
     {/if}
@@ -398,6 +400,7 @@
     display:flex;flex-direction:column;color:var(--ink);background:var(--bg-raised);
     border:1px solid var(--line-strong);border-radius:max(var(--radius),6px);box-shadow:var(--shadow);
   }
+  #sidekick-widget.wide{width:min(560px,calc(100vw - 24px))}
   @media(prefers-reduced-motion:no-preference){
     #sidekick-widget{animation:unfold .15s ease-out;transform-origin:top right}
     @keyframes unfold{from{opacity:0;transform:translateY(-5px) scale(.98)}}

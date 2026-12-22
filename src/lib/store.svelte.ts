@@ -21,7 +21,9 @@ import { resolveCalendar, fmtIso, parseDate, type Calendar, type GDate } from '.
 function newSidekick() {
   return {
     // Where the panel was left, so closing it mid-scene loses nothing.
-    page:'card' as 'card'|'thing'|'tone'|'tables'|'history'|'rules', thing:'Scene', choice:'', result:undefined as Rolled|undefined, undo:[] as Rolled[],
+    page:'' as ''|'roll'|'screen'|'rules'|'result'|'tables'|'history'|'customise', thing:'', choice:'', topic:'', result:undefined as Rolled|undefined, undo:[] as Rolled[],
+    /** Counts right-clicks on the icon, which roll the last button again. */
+    again:0,
     tableDraft:null as null|{key:string;name:string;body:string},
     source:'', dice:[] as Roll[], history:[] as Draw[], mode:'Tables' as Generator | 'Tables', option:'', query:'',
     locked:{} as Record<string,string>, previous:undefined as { name:string; parts:Record<string,string> } | undefined,

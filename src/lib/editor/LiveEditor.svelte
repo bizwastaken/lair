@@ -19,6 +19,7 @@
   import SelectionBar from './SelectionBar.svelte';
   import {format,type Action} from './format';
   import { livePreview,focusField } from './livePreview';
+  import { rememberEditor } from './insertPoint';
   import { linkMenu, showMenu } from '../contextmenu.svelte';
   import { undo, redo } from '@codemirror/commands';
 
@@ -254,6 +255,7 @@
             }
           }),
           EditorView.domEventHandlers({
+            focus(_e, v) { rememberEditor(v); return false; },
             contextmenu(e, v) {
               return !v.state.readOnly && editorMenu(e, v);
             },

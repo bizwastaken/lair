@@ -1,4 +1,32 @@
 <script lang="ts" module>
+  import DmActivity from '@lucide/svelte/icons/activity';
+  import DmAnchor from '@lucide/svelte/icons/anchor';
+  import DmArrowDownToLine from '@lucide/svelte/icons/arrow-down-to-line';
+  import DmBatteryLow from '@lucide/svelte/icons/battery-low';
+  import DmBed from '@lucide/svelte/icons/bed';
+  import DmBicepsFlexed from '@lucide/svelte/icons/biceps-flexed';
+  import DmBone from '@lucide/svelte/icons/bone';
+  import DmBox from '@lucide/svelte/icons/box';
+  import DmCloudLightning from '@lucide/svelte/icons/cloud-lightning';
+  import DmCrosshair from '@lucide/svelte/icons/crosshair';
+  import DmDice5 from '@lucide/svelte/icons/dice-5';
+  import DmFootprints from '@lucide/svelte/icons/footprints';
+  import DmGrid3x3 from '@lucide/svelte/icons/grid-3x3';
+  import DmHammer from '@lucide/svelte/icons/hammer';
+  import DmHand from '@lucide/svelte/icons/hand';
+  import DmHeartCrack from '@lucide/svelte/icons/heart-crack';
+  import DmLamp from '@lucide/svelte/icons/lamp';
+  import DmMessageCircleQuestion from '@lucide/svelte/icons/message-circle-question';
+  import DmMoveHorizontal from '@lucide/svelte/icons/move-horizontal';
+  import DmPiggyBank from '@lucide/svelte/icons/piggy-bank';
+  import DmRabbit from '@lucide/svelte/icons/rabbit';
+  import DmSailboat from '@lucide/svelte/icons/sailboat';
+  import DmShieldHalf from '@lucide/svelte/icons/shield-half';
+  import DmSpade from '@lucide/svelte/icons/spade';
+  import DmTarget from '@lucide/svelte/icons/target';
+  import DmUtensils from '@lucide/svelte/icons/utensils';
+  import DmArmchair from '@lucide/svelte/icons/armchair';
+  import DmSlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
   import DoorOpen from '@lucide/svelte/icons/door-open';
   import Archive from '@lucide/svelte/icons/archive';
   import Keyboard from '@lucide/svelte/icons/keyboard';
@@ -129,6 +157,7 @@
   import Grid2X2 from '@lucide/svelte/icons/grid-2x2';
 
   export const ICONS = {
+    'activity':DmActivity, 'anchor':DmAnchor, 'arrow-down-to-line':DmArrowDownToLine, 'battery-low':DmBatteryLow, 'bed':DmBed, 'biceps-flexed':DmBicepsFlexed, 'bone':DmBone, 'box':DmBox, 'cloud-lightning':DmCloudLightning, 'crosshair':DmCrosshair, 'dice-5':DmDice5, 'footprints':DmFootprints, 'grid-3x3':DmGrid3x3, 'hammer':DmHammer, 'hand':DmHand, 'heart-crack':DmHeartCrack, 'lamp':DmLamp, 'message-circle-question':DmMessageCircleQuestion, 'move-horizontal':DmMoveHorizontal, 'piggy-bank':DmPiggyBank, 'rabbit':DmRabbit, 'sailboat':DmSailboat, 'shield-half':DmShieldHalf, 'spade':DmSpade, 'target':DmTarget, 'utensils':DmUtensils, 'armchair':DmArmchair, 'sliders-horizontal':DmSlidersHorizontal,
     archive:Archive, 'door-open':DoorOpen, lock:Lock, 'lock-open':LockOpen, waves:Waves, orbit:Orbit, route: Route, ruler: Ruler, 'brick-wall': BrickWall, circle: Circle, triangle: Triangle, 'grid-2x2': Grid2X2,
     puzzle:Puzzle, shuffle:Shuffle, 'cloud-sun':CloudSun, 'file-plus':FilePlus,
     dna:Dna, crown:Crown, wand:Wand, star:Star, tent:Tent, sword:Sword,

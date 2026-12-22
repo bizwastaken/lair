@@ -142,7 +142,8 @@ test('locking an NPC name keeps it and rolls a new job', async () => {
 });
 
 import {sidekickIcon,sidekickIcons} from '../src/lib/tools/sidekickIcons.ts';
-import {tiles,lookup,compose,tonesFor,currentTone,noteFrom,halves,surprise} from '../src/lib/tools/widgetRolls.ts';
+import {tiles,lookup,compose,optionsFor,fresh,seenKey,card,noteFrom,asTable} from '../src/lib/tools/widgetRolls.ts';
+import {readLayout,defaultLayout,buttons,moveTile,tableId} from '../src/lib/tools/sidekickLayout.ts';
 import {catalogFor,checkTable} from '../src/lib/tools/tableLibrary.ts';
 const stock=catalogFor([]);
 const readStock=async s=>parseTables(s.body);
@@ -201,74 +202,67 @@ test('callout tab skips empty prompts and keeps exact source positions across co
   assert.deepEqual(noteCallouts('> [!read-aloud] Opening\n> %% Leave blank %%'),[]);
 });
 
-const tileNamed=name=>tiles.find(t=>t.name===name);
-const tableRows=(name,section)=>parseTables(stock.find(s=>s.folder==='Tones'&&s.name===name).body).find(t=>t.name===section).rows.map(r=>r.text);
-test('every Sidekick tile rolls in every tone, and each tone fills every section',async()=>{
-  const tones=tonesFor(stock);
-  assert.equal(tones[0].name,'Classic');
-  for(const {name,source} of tones){
-    assert.deepEqual(parseTables(source.body).map(t=>t.name),['Places','Signs','Trouble','Twists','Wants'],name);
-    for(const tile of tiles)for(let i=0;i<4;i++){
-      const hit=await compose(tile,name,'',stock,readStock,roll);
-      assert.ok(hit.text&&!/table:|undefined|\x60/.test(hit.text),name+' '+tile.name);
+const rollTile=(name,option='',again,catalog=stock)=>compose(lookup(catalog,name),option,catalog,readStock,roll,again);
+test('every Sidekick button rolls from its table, for every type it offers',async()=>{
+  for(const tile of tiles){
+    const options=optionsFor(await readStock(lookup(stock,tile.name)));
+    for(const option of ['',...options])for(let i=0;i<5;i++){
+      const hit=await rollTile(tile.name,option);
+      assert.ok(hit.text&&!/table:|undefined|\x60/.test(hit.text),tile.name+': '+hit.text);
+      const {name,lines}=card(hit);
+      assert.ok(name||lines.length);
+      const kind=hit.parts?.Kind??hit.parts?.Land??hit.parts?.Quest;
+      if(option)assert.ok(hit.name===option||kind===option||hit.text.includes(option),tile.name+' '+option);
     }
   }
-});
-test('the chosen tone replaces Classic in recipes and adds one line elsewhere',async()=>{
-  for(let i=0;i<10;i++){
-    const scene=await compose(tileNamed('Scene'),'Horror','',stock,readStock,roll);
-    assert.ok(tableRows('Horror','Twists').includes(scene.parts.Twist));
-    assert.ok(tableRows('Horror','Places').includes(scene.parts.Where));
-    const tavern=await compose(tileNamed('Tavern'),'Whimsy','',stock,readStock,roll);
-    assert.ok(tableRows('Whimsy','Signs').includes(tavern.parts.Sign));
-  }
-  assert.equal((await compose(tileNamed('Tavern'),'Classic','',stock,readStock,roll)).parts.Sign,undefined);
-  assert.ok((await compose(tileNamed('Scene'),surprise,'',stock,readStock,roll)).parts.Twist);
+  assert.ok(optionsFor(await readStock(lookup(stock,'Shop'))).includes('Bakery'));
+  assert.ok(optionsFor(await readStock(lookup(stock,'NPC'))).includes('Elf'));
+  assert.deepEqual(optionsFor(await readStock(lookup(stock,'Street'))),[]);
 });
 test('rerolling one line keeps the others and stays on the same row',async()=>{
   for(let i=0;i<20;i++){
-    const first=await compose(tileNamed('Shop'),'Horror','',stock,readStock,roll);
-    assert.deepEqual(first.loose,['Name','Owner','Sign']);
-    const next=await compose(tileNamed('Shop'),'Horror','',stock,readStock,roll,{hit:first,label:'Name'});
+    const first=await rollTile('Shop');
+    assert.deepEqual(first.loose,['Name','Run by']);
+    const next=await rollTile('Shop','',{hit:first,label:'Name'});
     assert.equal(next.total,first.total);
     assert.deepEqual({...next.parts,Name:''},{...first.parts,Name:''});
   }
-  const elf=await compose(tileNamed('NPC'),'Classic','Elf',stock,readStock,roll);
+  const elf=await rollTile('NPC','Elf');
   assert.equal(elf.name,'Elf');
-  assert.equal((await compose(tileNamed('NPC'),'Classic','',stock,readStock,roll,{hit:elf,label:'Job'})).name,'Elf');
+  assert.equal((await rollTile('NPC','',{hit:elf,label:'Job'})).name,'Elf');
 });
-test('campaign tones join the list, borrow missing sections and follow the world genre',async()=>{
-  const own=catalogFor([],{'Custom/Tone: Heist':'## Twists\n- The vault is empty'});
-  const tones=tonesFor(own);
-  assert.ok(tones.some(t=>t.name==='Heist'));
-  const hit=await compose(tileNamed('Scene'),'Heist','',own,readStock,roll);
-  assert.equal(hit.parts.Twist,'The vault is empty');
-  assert.ok(tableRows('Classic','Places').includes(hit.parts.Where));
-  assert.equal(currentTone(undefined,'Cozy',tones),'Whimsy');
-  assert.equal(currentTone('Heist','Cozy',tones),'Heist');
-  assert.equal(currentTone('Deleted','Fantasy',tones),'Classic');
+test('results do not repeat until a table runs out, then the oldest comes back',async()=>{
+  const own=catalogFor([],{'Custom/Three':'- A\n- B\n- C'});
+  let seen=[];
+  const next=async()=>{const hit=await fresh(()=>rollTile('Three','',undefined,own),seen);const key=seenKey(hit);seen=[key,...seen.filter(k=>k!==key)];return hit.text};
+  assert.deepEqual([await next(),await next(),await next()].sort(),['A','B','C']);
+  const oldest=seen.at(-1);
+  // 25 tries can miss one of three results about once in 25,000 runs.
+  assert.equal((await next()).toLowerCase(),oldest);
+});
+test('a DM can add, arrange and lose their own table buttons',()=>{
+  const own=catalogFor([],{'Custom/Gossip':asTable('The baker is late\n\nThe well is dry')});
+  const source=own.find(s=>s.name==='Gossip');
+  assert.equal(source.body,'- The baker is late\n- The well is dry');
+  const id=tableId(source);
+  const saved={tiles:[{id:'gen:NPC',label:'Person'},{id,icon:'star'},{id},{id:'gen:Nothing'},null,{id:5}],columns:9,open:'x',screenOff:['Cover',2]};
+  const layout=readLayout(saved);
+  assert.deepEqual([layout.columns,layout.open,layout.wide,layout.screenOff],[4,'last',false,['Cover']]);
+  assert.deepEqual(buttons(layout,own).map(b=>[b.label,b.icon]),[['Person','user-round'],['Gossip','star']]);
+  assert.deepEqual(buttons(layout,stock).map(b=>b.label),['Person']);
+  assert.equal(layout.tiles.length,3);
+  assert.deepEqual(moveTile(layout.tiles,id,'gen:NPC').map(t=>t.id),[id,'gen:NPC','gen:Nothing']);
+  assert.deepEqual(readLayout(undefined),defaultLayout());
+  assert.deepEqual(readLayout({tiles:[]}).tiles,[]);
+});
+test('pasted Markdown tables are kept as they are',()=>{
+  const table='| d2 | Result |\n| --- | --- |\n| 1 | A |\n| 2 | B |';
+  assert.equal(asTable(table),table);
 });
 test('notes made from a roll take its name and keep the rest DM-only',()=>{
   const note=noteFrom({parts:{Name:'The Bell',Twist:'A'},text:'Loose line\nName: The Bell\nTwist: A'});
   assert.equal(note.title,'The Bell');
   assert.equal(note.body,'> [!secret] From Sidekick\n> Loose line\n>\n> **Twist:** A');
-});
-test('a Sidekick card keeps secrets apart and always leads somewhere',async()=>{
-  for(const tile of tiles){
-    assert.ok(tile.next.length,tile.name);
-    for(const [,name] of tile.next)assert.ok(tileNamed(name)&&name!==tile.name,tile.name+' to '+name);
-    for(let i=0;i<6;i++){
-      const hit=await compose(tile,'Horror','',stock,readStock,roll);
-      const {name,aloud,secret}=halves(tile,hit);
-      assert.ok(name||aloud.length||secret.length,tile.name);
-      const lines=[...aloud,...secret].filter(l=>l.label).map(l=>l.label);
-      assert.deepEqual(lines.sort(),Object.keys(hit.parts??{}).filter(l=>l!=='Name').sort(),tile.name);
-      for(const l of aloud)assert.ok(!['Twist','Wants','Trouble','Goal','Weakness','Reveals','Way in','Way past','If they lose'].includes(l.label),tile.name+' '+l.label);
-    }
-  }
-  const custom=halves(tileNamed('Tavern'),{source:'Tavern',name:'Tavern',die:'d1',total:1,text:'The cook is a spy\nKnown for: Stew\nPlot: Poison',parts:{'Known for':'Stew',Plot:'Poison'}});
-  assert.deepEqual(custom.aloud.map(l=>l.text),['Stew']);
-  assert.deepEqual(custom.secret.map(l=>l.text),['The cook is a spy','Poison']);
 });
 test('Sidekick wears the crystal ball until a known icon is chosen',()=>{
   assert.equal(sidekickIcon(undefined),'orb');
