@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {ancestors,blockedMaps,landmark,validBorder,labelPoint,restoreCamera} from '../src/lib/maps/atlas.ts';
-import {journey,walking,validPace} from '../src/lib/maps/routes.ts';
+import {journey,walking,validPace,linkStops,followPins} from '../src/lib/maps/routes.ts';
 
 const edge=(id,...children)=>({id,name:id,pins:children.map(map=>({map}))});
 test('atlas shows the path entered and blocks indirect cycles across multiple parents',()=>{
@@ -43,4 +43,22 @@ test('travel plans use the map scale, stored pace, daily limits and terrain',()=
   assert.equal(journey(points,.5,{unit:'mi',perWidth:30},{...plan,hours:0}),'');
   assert(!validPace({...plan,hours:25}));
   assert(!validPace({...plan,speed:0}));
+});
+
+test('stops follow their pin, and only rough stretches slow the journey',()=>{
+  const pins=[{id:'town',x:.5,y:0}];
+  const routes=[{id:'r',name:'Road',points:[{x:0,y:0},{x:.5,y:0},{x:1,y:0}]}];
+  linkStops(routes,pins);
+  assert.deepEqual(routes[0].points.map(p=>p.pin),[undefined,'town',undefined]);
+  const scale={perWidth:48,unit:'mi'},pace={speed:3,unit:'mi',hours:8,rough:false};
+  assert.equal(journey(routes[0].points,1,scale,pace),'2 days');
+  routes[0].points[2].rough=true;
+  assert.equal(journey(routes[0].points,1,scale,pace),'3 days');
+  assert.equal(journey(routes[0].points,1,scale,{...pace,rough:true}),'4 days');
+  pins[0].x=.25;
+  followPins(routes,pins);
+  assert.equal(routes[0].points[1].x,.25);
+  assert.equal(journey(routes[0].points,1,scale,pace),'3 days 4 hr');
+  followPins(routes,[]);
+  assert.deepEqual(routes[0].points[1],{x:.25,y:0});
 });

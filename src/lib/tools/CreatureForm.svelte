@@ -6,7 +6,7 @@
   import Icon from '../components/Icon.svelte';
   import ReferenceCard from './ReferenceCard.svelte';
   import {cardTypeIds} from '../seed';
-  import {bestAttack,benchmark,challengeCheck,hitPoints,attackText,damageTypes,splitTags,toggleDefence} from './creatureBuilder';
+  import {roundOfAttacks,saveDamage,benchmark,challengeCheck,hitPoints,attackText,damageTypes,splitTags,toggleDefence} from './creatureBuilder';
   import {mod,signed} from './dice';
   import {profBonus,xpOf} from './compendium.svelte';
   import {cap,words} from './referenceFormat';
@@ -104,7 +104,10 @@
   const target=$derived(benchmark(cr));
   let roundDamage=$state<number|undefined>();
   let attackBonus=$state<number|undefined>();
-  const strike=$derived(bestAttack(rows.filter(r=>r.kind==='actions').map(r=>r.text)));
+  const deeds=$derived(rows.filter(r=>r.kind==='actions'));
+  const stats=$derived({abilities,proficiency:pb});
+  const strike=$derived(roundOfAttacks(deeds,stats));
+  const effects=$derived(saveDamage(deeds,stats));
   const estimate=$derived(challengeCheck(effectiveHP,ac,roundDamage??strike.damage,attackBonus??strike.bonus));
   let busy=$state(false);
   async function save(e:SubmitEvent){
@@ -260,7 +263,15 @@
             <label>Damage per round<input type="number" class="input" min="0" placeholder={String(strike.damage)} bind:value={roundDamage}/></label>
             <label>Attack bonus<input type="number" class="input" placeholder={signed(strike.bonus)} bind:value={attackBonus}/></label>
           </div>
-          <small>Uses one recognised attack. Adjust for multiple attacks or area effects. This estimate leaves the selected rating unchanged.</small>
+          {#if effects.length}
+            <div class="row effects">
+              {#each effects as e}
+                <button class="btn small" type="button" title="Use as damage per round" aria-pressed={roundDamage===e.damage} onclick={()=>roundDamage=roundDamage===e.damage?undefined:e.damage}>{e.name||'Saving throw'} · {e.damage}</button>
+              {/each}
+            </div>
+            <small>Saving throw effects assume one target that fails. Choose one to use its damage instead.</small>
+          {/if}
+          <small>{strike.attacks>1?'Counts '+strike.attacks+' attacks from Multiattack.':'Counts one attack.'} Adjust for area effects or anything unusual. This estimate leaves the selected rating unchanged.</small>
         </details>
       </div>
     {/if}

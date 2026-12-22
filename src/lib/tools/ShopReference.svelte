@@ -3,12 +3,15 @@
   import {toolkit,showTool} from '../toolkit.svelte';
   import {drawer} from './reference.svelte';
   import {compendium} from './compendium.svelte';
-  import {marketPrice,stockPrice,type Shop} from './tableMath';
+  import {stockPrice,type Shop} from './tableMath';
+  import {localPrice} from './currency';
+  import {shopCurrency} from './shopCurrency.svelte';
   import Icon from '../components/Icon.svelte';
 
   let {id}:{id:string}=$props();
   compendium.load();
   const stock=$derived((app.settings.shopsV1 as Shop[]).find(s=>s.id===id));
+  const money=shopCurrency(()=>stock);
   function open(){
     toolkit.shop=id;
 
@@ -31,7 +34,7 @@
             <button class="item" disabled={!item} onclick={()=>item&&drawer.showEntry(item)}>
               <span>{row.name??item?.name}</span>
               <small>{row.qty?row.qty+' in stock':'Sold out'}</small>
-              <b>{marketPrice(cp)}</b>
+              <b>{localPrice(cp,money.current)}</b>
             </button>
           {:else}<p>Item unavailable · {row.slug}</p>{/if}
         {/each}

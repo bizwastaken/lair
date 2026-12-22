@@ -38,6 +38,11 @@ export function budget(levels:number[],xp:number){
   const [low,moderate,high]=[0,1,2].map(i=>levels.reduce((n,l)=>n+(budgets[l]?.[i]??0),0));
   return {low,moderate,high,label:!high?'Add a party':!xp?'No foes':xp<=low?'Low':xp<=moderate?'Moderate':xp<=high?'High':'Over budget'};
 }
+// A budget made from levels alone matches a party with the same levels in any order.
+export function sameLevels(a:number[],b:number[]){
+  const sort=(list:number[])=>[...list].sort((x,y)=>x-y).join();
+  return sort(a)===sort(b);
+}
 export interface Encounter {id:string;name:string;levels:number[];memberIds?:string[];foes:{slug:string;count:number}[]}
 
 export interface ShopPricing {percent:number; attitude?:number; haggle?:number}
@@ -51,7 +56,9 @@ export function asking(gold:number,shop:ShopPricing,haggle?:number){
 
 export interface StockLine {slug:string;qty:number;name?:string;baseCp?:number;variation?:number}
 export interface Shop extends ShopPricing {
-  id:string;name:string;kind:string;detail?:string;keeper?:string;page?:string;till:number;stock:StockLine[];
+  id:string;name:string;kind:string;detail?:string;keeper?:string;page?:string;
+  /** Currency id for displayed prices. Unset follows the shop's location. */
+  currency?:string;till:number;stock:StockLine[];
 }
 
 // Bare prices are gold, while saved overrides and transactions are whole copper.

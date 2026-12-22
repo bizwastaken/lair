@@ -84,17 +84,96 @@ export function challengeCheck(hp:number,ac:number,damage:number,attack:number){
   return {defence:ratings[defence],offence:ratings[offence],estimate:ratings[closest]};
 }
 
-// Estimate one attack. A DM can override the per-round total for multiattack or area effects.
-export function bestAttack(actions:string[]){
+export type Stats={abilities:Record<string,number>;proficiency:number};
+export type ActionRow={name:string;text:string};
+
+// Compendium rolls can name an ability or PB, as in atk:STR+PB.
+function modifier(text:string,stats?:Stats){
+  let total=0;
+  for(const [,sign,term] of text.matchAll(/([+-]?)\s*(\d+|[a-z]+)/gi)){
+    const key=term.toLowerCase();
+    const value=/^\d+$/.test(term)?Number(term):key==='pb'?stats?.proficiency
+      :stats&&key in stats.abilities?Math.floor((stats.abilities[key]-10)/2):undefined;
+    if(value===undefined)return;
+    total+=sign==='-'?-value:value;
+  }
+  return total;
+}
+function rolledDamage(text:string,stats?:Stats){
+  // Versatile weapons list a second roll. Count only the first.
+  const main=text.replace(/\bor\s+(?:\d+\s*)?[(`]*(?:(?:damage|dmg):)?\d+d\d+[^)`]*[)`]*/gi,'');
+  let damage=0;
+  for(const m of main.matchAll(/(?:(?:damage|dmg):|\()(\d+)d(\d+)((?:\s*[+-]\s*(?:\d+|str|dex|con|int|wis|cha|pb)\b)*)/gi))
+    damage+=Math.floor(Number(m[1])*(Number(m[2])+1)/2+(modifier(m[3],stats)??0));
+  return damage;
+}
+function strikeOf(text:string,stats?:Stats){
+  const hit=/atk:([+-]?\s*\w+(?:\s*[+-]\s*\w+)*)|([+-]\d+)\s+to hit/i.exec(text);
+  const bonus=hit?modifier(hit[1]??hit[2],stats):undefined;
+  return bonus===undefined?undefined:{damage:rolledDamage(text,stats),bonus};
+}
+
+export function bestAttack(actions:string[],stats?:Stats){
   let best={damage:0,bonus:0};
   for(const text of actions){
-    const hit=/atk:([+-]?\d+)|([+-]\d+)\s+to hit/i.exec(text);
-    if(!hit)continue;
-    let damage=0;
-    for(const m of text.matchAll(/(?:damage:|\()(\d+)d(\d+)\s*([+-]\s*\d+)?/gi)){
-      damage+=Math.floor(Number(m[1])*(Number(m[2])+1)/2+Number(m[3]?.replace(/\s/g,'')??0));
-    }
-    if(damage>best.damage)best={damage,bonus:Number(hit[1]??hit[2])};
+    const found=strikeOf(text,stats);
+    if(found&&found.damage>best.damage)best=found;
   }
   return best;
+}
+
+const counts=['zero','one','two','three','four','five','six','seven','eight','nine','ten'];
+const number='('+counts.slice(1).join('|')+'|\\d+)';
+const amount=(word:string)=>/^\d+$/.test(word)?Number(word):counts.indexOf(word.toLowerCase());
+
+// Damage in one round of attacks, following the wording of Multiattack. A DM can override it.
+export function roundOfAttacks(rows:ActionRow[],stats?:Stats){
+  const best={...bestAttack(rows.map(r=>r.text),stats),attacks:1};
+  const multi=rows.find(r=>/^multiattack/i.test(r.name.trim()));
+  if(!multi)return best;
+  const attacks=rows.flatMap(r=>{
+    const found=r===multi?undefined:strikeOf(r.text,stats);
+    const name=r.name.replace(/\(.*?\)/g,'').trim().toLowerCase();
+    return found&&name?[{...found,name,text:r.text,pattern:name.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?:e?s)?'}]:[];
+  }).sort((a,b)=>b.name.length-a.name.length);
+  if(!attacks.length)return best;
+  const top=(list:typeof attacks)=>list.reduce((a,b)=>b.damage>a.damage?b:a);
+  let result=best;
+  const options=multi.text.toLowerCase().split(/[.\n]+/).map(s=>s.split(/,? each of which|\b(?:it )?can replace|\binstead of\b/)[0])
+    .flatMap(s=>s.split(new RegExp('\\bor (?='+number+'\\b)')).filter((_,i,all)=>all.length===1||i%2===0));
+  for(const option of options){
+    const total=new RegExp('\\b'+number+"\\s+(?:[\\w'’-]+\\s+){0,6}?attacks?\\b").exec(option);
+    if(!total)continue;
+    let named=0,damage=0,lead={damage:0,bonus:0},rest=option;
+    const mentioned:typeof attacks=[];
+    for(const a of attacks){
+      const count=new RegExp('\\b'+number+'\\s+(?:(?:attacks?\\s+)?with\\s+(?:its|his|her|their)\\s+)?'+a.pattern+'\\b').exec(rest);
+      if(new RegExp('\\b'+a.pattern+'\\b').test(rest))mentioned.push(a);
+      rest=rest.replace(new RegExp('\\b'+a.pattern+'\\b','g'),'·');
+      // "one Vine Lash or Thorn Burst attack" is a choice, settled below.
+      if(!count||/^\s*or\b/.test(option.slice(option.indexOf(count[0])+count[0].length)))continue;
+      named+=amount(count[1]);
+      damage+=amount(count[1])*a.damage;
+      if(a.damage>lead.damage)lead=a;
+    }
+    const left=Math.max(0,amount(total[1])-named);
+    if(left){
+      const reach=/\bmelee\b/.test(total[0])?'melee':/\branged\b/.test(total[0])?'ranged':'';
+      const kind=attacks.filter(a=>a.text.slice(0,20).toLowerCase().includes(reach));
+      const pick=top(mentioned.length?mentioned:kind.length?kind:attacks);
+      damage+=left*pick.damage;
+      if(pick.damage>lead.damage)lead=pick;
+    }
+    if(damage>result.damage)result={damage,bonus:lead.bonus,attacks:named+left};
+  }
+  return result;
+}
+
+// Failed-save damage to one target. Offered to the DM, since recharge and area vary.
+export function saveDamage(rows:ActionRow[],stats?:Stats){
+  return rows.flatMap(r=>{
+    if(strikeOf(r.text,stats)||!/saving throw|\bdc\b|fail/i.test(r.text))return [];
+    const damage=rolledDamage(r.text.split(/\*{0,2}success/i)[0],stats);
+    return damage?[{name:r.name.replace(/\(.*?\)/g,'').trim(),damage}]:[];
+  });
 }

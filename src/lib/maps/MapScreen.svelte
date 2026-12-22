@@ -19,7 +19,7 @@
   import {referenceRows} from '../props/reference';
   import type {PageSummary} from '../types';
   import { linkTitle } from '../links';
-  import {describe,scaleFor,lengthOf,type Waypoint,type MapScale,type MapRoute} from './routes';
+  import {describe,scaleFor,lengthOf,linkStops,followPins,allRough,type Waypoint,type MapScale,type MapRoute} from './routes';
   import { pickImage } from '../image';
 
   let { id,focus,place,via }: { id: string;via?:string[];focus?:string;place?:string } = $props();
@@ -131,14 +131,16 @@
   function begin(kind?:'route'|'scale',route?:MapRoute){
     compact=false;territory=undefined;pace=route?.pace?{...route.pace}:walking(map?.data.scale);
     adjusting=false;drawing=kind;draft=route?structuredClone($state.snapshot(route.points)):[];
+    // Older routes kept one terrain setting for the whole journey.
+    if(pace.rough){for(const p of draft.slice(1))p.rough=true;pace.rough=false}
     routeName=route?.name??'';routeId=route?.id??'';pendingRemoval='';
     if(kind==='scale')unit=map?.data.scale?.unit??'mi';
   }
-  function plot({x,y}:Waypoint){
+  function plot({x,y}:Waypoint,pin?:string){
     if(x<0||x>1||y<0||y>1||!drawing)return;
     if(ruler&&draft.length===2)draft=[];
     const last=draft.at(-1);
-    if(!last||x!==last.x||y!==last.y)draft.push({x,y});
+    if(!last||x!==last.x||y!==last.y)draft.push(drawing==='route'?{x,y,...(pin&&{pin}),...(allRough(draft)&&{rough:true})}:{x,y});
   }
   function commit(){
     if(!map||draft.length<2||measuring)return;
@@ -204,6 +206,8 @@
     if(mid!==id)return;
     if (!m) return app.go({ name: 'maps' });
     m.data = { ...(m.data ?? {}), pins: m.data?.pins ?? [] };
+    linkStops(m.data.routes??[],m.data.pins);
+    followPins(m.data.routes??[],m.data.pins);
     labels=!m.data.hideNames;
     map = m;
     const list=await api.listMaps();
@@ -274,6 +278,7 @@
   }
   let drag:{origin?:Waypoint;previous?:Waypoint[];pointer:number;sx:number;sy:number;ox:number;oy:number;target?:Waypoint;moved:boolean}|undefined;
   let movedPin=false;
+  function carryStops(){if(map)followPins(map.data.routes??[],map.data.pins)}
   function down(e:PointerEvent,target?:Waypoint){
     if(drag||(e.button!==0&&!(ruler&&e.button===1)))return;
     if(target){
@@ -297,6 +302,7 @@
     }else if(drag.target){
       drag.target.x=Math.min(1,Math.max(0,drag.ox+dx/view.k/nat.w));
       drag.target.y=Math.min(1,Math.max(0,drag.oy+dy/view.k/nat.h));
+      if(!drawing)carryStops();
     }else view={...view,x:drag.ox+dx,y:drag.oy+dy};
   }
   function up(e:PointerEvent){
@@ -312,8 +318,11 @@
       if(target && e.type!=='pointerup'){
         target.x=dragStartX;
         target.y=dragStartY;
+        if(!drawing)carryStops();
         return;
       }
+      // Dragging a stop by hand takes it off its pin.
+      if(target&&drawing)delete target.pin;
       if(!target||!drawing)touch();
       movedPin=!!target;
     }else if(!target&&e.type==='pointerup'&&e.button===0){
@@ -355,7 +364,7 @@
     styling=false;
     e.stopPropagation();
     if(movedPin&&e.detail){movedPin=false;return}
-    if(drawing)return plot(pin);
+    if(drawing)return plot(pin,pin.id);
     if(placing)return;
     routesOpen=false;gazetteer=false;
     borders=false;
@@ -365,6 +374,7 @@
   function removePin(pid: string) {
     if (!map) return;
     map.data.pins = map.data.pins.filter((p) => p.id !== pid);
+    carryStops();
     sel = null;
     touch();
   }
@@ -409,6 +419,10 @@
   }
   const colorOf = (pin: MapPin) => pin.color || landmark(pageOf(pin)?.subtype)?.color || (pageOf(pin) ? app.typeById.get(pageOf(pin)!.type_id)?.color : '') || 'var(--accent)';
   const nameOf = (pin: MapPin) => pageOf(pin)?.title || (pin.title ? linkTitle(pin.title) : '') || pin.label || all.find((m) => m.id === pin.map)?.name || '';
+  const stopName=(p:Waypoint,i:number)=>{
+    const pin=p.pin&&map?.data.pins.find(v=>v.id===p.pin);
+    return pin&&nameOf(pin)||'Stop '+(i+1);
+  };
   const presets=$derived(app.templatesFor(null));
   function symbolOf(pin:MapPin){
     const p=pageOf(pin);
@@ -538,6 +552,11 @@
                   <polyline points={line} fill="none" stroke="var(--bg-note)" stroke-width={5/view.k} stroke-linejoin="round"/>
                   <polyline points={line} fill="none" stroke={path===draft&&ruler?'var(--accent)':'var(--route-ink)'} stroke-width={3/view.k}
                     stroke-linecap="round" stroke-dasharray={path===draft&&ruler||look.line==='solid'?undefined:look.line==='dotted'?0.3/view.k+' '+7/view.k:9/view.k+' '+6/view.k} stroke-linejoin="round"/>
+                {/if}
+                {#if !ruler||path!==draft}
+                  {#each path as p,i}
+                    {#if i&&p.rough}<line x1={path[i-1].x*nat.w} y1={path[i-1].y*nat.h} x2={p.x*nat.w} y2={p.y*nat.h} stroke="var(--brass)" stroke-opacity=".55" stroke-width={9/view.k} stroke-linecap="round"/>{/if}
+                  {/each}
                 {/if}
                 {#each path as p,i}
                   <circle cx={p.x*nat.w} cy={p.y*nat.h} r={(i===0||i===path.length-1?6:3)/view.k} fill={path===draft?'var(--brass)':'var(--route-ink)'} stroke="var(--bg-note)" stroke-width={2/view.k}/>
@@ -701,7 +720,7 @@
               <strong>{measured||draft.length+' of 2 points'}</strong>
             {:else}
               <input class="input" placeholder="Route name" bind:value={routeName}/>
-              <p>Click the map or a pin for each stop. Drag a point to adjust it or click to remove it.</p>
+              <p>Click the map or a pin for each stop. Stops on a pin move with it. Drag a point to adjust it or click to remove it.</p>
               <div class="estimate">
                 <strong>{describe(draft,aspect,map.data.scale)}</strong>
                 {#if map.data.scale}
@@ -712,7 +731,18 @@
                 <label>Speed ({pace.unit}/hr)<input class="input" aria-label="Travel speed" type="number" min=".001" step="any" bind:value={pace.speed}/></label>
                 <label>Hours per day<input class="input" type="number" min="1" max="24" bind:value={pace.hours}/></label>
               </div>
-              <label class="settlements"><input type="checkbox" bind:checked={pace.rough}/>Difficult terrain · half speed</label>
+              {#if draft.length>1}
+                <label class="settlements"><input type="checkbox" checked={allRough(draft)} indeterminate={!allRough(draft)&&draft.slice(1).some(p=>p.rough)}
+                  onchange={e=>{for(const p of draft.slice(1))p.rough=e.currentTarget.checked}}/>Difficult terrain throughout · half speed</label>
+                {#if draft.length>2}
+                  <div class="stretches">
+                    {#each draft.slice(1) as p,i}
+                      <label class="settlements"><input type="checkbox" checked={!!p.rough} onchange={e=>p.rough=e.currentTarget.checked}/>
+                        {stopName(draft[i],i)} to {stopName(p,i+1)}<small>{map.data.scale?describe([draft[i],p],aspect,map.data.scale):''}</small></label>
+                    {/each}
+                  </div>
+                {/if}
+              {/if}
               {#if !validPace(pace)}<p role="alert">Enter a positive speed and 1–24 whole hours.</p>{/if}
             {/if}
             <div class="row">
@@ -916,6 +946,8 @@
   .name:focus {
     outline: 1px solid var(--line-strong);
   }
+  .stretches{display:grid;gap:4px;max-height:150px;overflow:auto;padding-left:14px}
+  .stretches small{margin-left:auto;color:var(--ink-2);white-space:nowrap}
   .routes .row{align-items:center;justify-content:space-between}
   .routes p{font-size:14px;margin:4px 0;color:var(--ink-2)}
   .routes strong{font:600 21px var(--font-display);color:var(--accent)}

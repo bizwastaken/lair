@@ -3,7 +3,9 @@
   import {showMenu} from '../contextmenu.svelte';
   import {compendium,type Entry} from './compendium.svelte';
   import {drawer} from './reference.svelte';
-  import {marketPrice,pricePercent,shopCatalogue,copper,priceText,stockPrice,basePrice,type Shop,type StockLine} from './tableMath';
+  import {pricePercent,shopCatalogue,copper,priceText,stockPrice,basePrice,type Shop,type StockLine} from './tableMath';
+  import {localPrice} from './currency';
+  import {shopCurrency} from './shopCurrency.svelte';
   import {cardTypeIds} from '../seed';
   import {toolkit,dismiss,showTool} from '../toolkit.svelte';
   import {catalogFor,tableKey,type Edits} from './tableLibrary';
@@ -24,6 +26,8 @@
   };
   const initialShop=initial();
   let shop=$state<Shop>(initialShop),q=$state('');
+  const money=shopCurrency(()=>shop);
+  const price=(cp:number)=>localPrice(cp,money.current);
   $effect(()=>{if(toolkit.shop)choose(initial())});
   const catalog=$derived(catalogFor(app.pages,app.settings[tableKey] as Edits));
   let trade=$state('General goods'),count=$state(8);
@@ -59,10 +63,10 @@
     shop.stock.push({slug:'custom-'+crypto.randomUUID(),name:q.trim(),baseCp:cp,qty:1});
     q='';customPrice='';persist();
   }
-  function sell(line:StockLine,price:number,name:string){
-    if(!price||!line.qty)return;
-    line.qty--;shop.till+=price;
-    sale={shopId:shop.id,slug:line.slug,price,name};
+  function sell(line:StockLine,cp:number,name:string){
+    if(!cp||!line.qty)return;
+    line.qty--;shop.till+=cp;
+    sale={shopId:shop.id,slug:line.slug,price:cp,name};
     persist();
   }
   function undoSale(){
@@ -95,7 +99,7 @@
     finally{rolling=false}
   }
   async function copyStock(){
-    const lines=inventory.filter(r=>r.name&&r.price&&r.line.qty>0).map(r=>r.name+' × '+r.line.qty+' · '+marketPrice(r.price)+' each');
+    const lines=inventory.filter(r=>r.name&&r.price&&r.line.qty>0).map(r=>r.name+' × '+r.line.qty+' · '+price(r.price)+' each');
     try{await navigator.clipboard.writeText([shop.name,...lines].join('\n'));app.notify('Stock list copied.')}
     catch{app.notify('Could not copy the stock list.','error')}
   }
@@ -220,13 +224,20 @@
   </div>
   <div class="line">
     <h3>Stock</h3>
-    <span>{shop.stock.reduce((n,r)=>n+r.qty,0)} items · {marketPrice(value)} in stock</span>
-    <strong>Sales · {marketPrice(shop.till)}</strong>
+    {#if money.all.length>1}
+      <select class="input" aria-label="Shop currency" title="Currency for asking prices. Base prices stay in standard coins." value={money.all.some(c=>c.id===shop.currency)?shop.currency:''}
+        onchange={e=>{shop.currency=e.currentTarget.value||undefined;persist()}}>
+        <option value="">Local · {money.automatic.name}</option>
+        {#each money.all as c (c.id)}<option value={c.id}>{c.name}</option>{/each}
+      </select>
+    {/if}
+    <span>{shop.stock.reduce((n,r)=>n+r.qty,0)} items · {price(value)} in stock</span>
+    <strong>Sales · {price(shop.till)}</strong>
     <button class="btn small ghost" disabled={!value} onclick={copyStock}><Icon name="copy" size={14}/>Copy player list</button>
     <button class="btn small primary" disabled={!shop.name.trim()||!stockOptions(shop.kind).length} onclick={()=>restock()}>Restock</button>
   </div>
   {#if sale?.shopId===shop.id&&sale&&shop.stock.some(r=>r.slug===sale?.slug)}
-    <div class="line receipt">Sold {sale.name} · {marketPrice(sale.price)}
+    <div class="line receipt">Sold {sale.name} · {price(sale.price)}
       <button class="btn small ghost" onclick={undoSale}><Icon name="rotate-ccw" size={13}/>Undo sale</button>
     </div>
   {/if}
@@ -239,7 +250,7 @@
     </div>
     <section>
       {#each goods.filter(e=>e.name.toLowerCase().includes(q.trim().toLowerCase())).slice(0,30) as item}
-        <button onclick={()=>add(item)}>{item.name}<span>{marketPrice(copper(item.data.cost)!)} ＋</span></button>
+        <button onclick={()=>add(item)}>{item.name}<span>{price(copper(item.data.cost)!)} ＋</span></button>
       {:else}No priced matches. Enter a price to add this item.{/each}
     </section>
   {/if}
@@ -252,8 +263,8 @@
         {:else}<span class="name">{row.name}</span>{/if}
         <input class="input" type="number" aria-label={row.name+' in stock'} min="0" value={r.qty} onchange={e=>{r.qty=Math.max(0,Math.floor(+e.currentTarget.value));e.currentTarget.value=String(r.qty);persist()}}/>
         <input class="input cost" aria-label={row.name+' base price'} value={priceText(row.base)} onchange={e=>editPrice(r,e.currentTarget,row.base!)}/>
-        <b title={'Market variation '+(r.variation??0)+'%'}>{marketPrice(row.price)}</b>
-        <span class="range">{marketPrice(stockPrice(r,row.cost,shop,-15))} – {marketPrice(stockPrice(r,row.cost,shop,15))}</span>
+        <b title={'Market variation '+(r.variation??0)+'%'}>{price(row.price)}</b>
+        <span class="range">{price(stockPrice(r,row.cost,shop,-15))} – {price(stockPrice(r,row.cost,shop,15))}</span>
         <button class="btn small" disabled={!r.qty||!shop.name.trim()} onclick={()=>sell(r,row.price,row.name!)}>Sell</button>
       {:else}<span class="missing">Unavailable · {r.slug}</span>{/if}
       <button class="btn icon ghost" aria-label="Remove from stock" onclick={()=>{shop.stock.splice(i,1);persist()}}><Icon name="x" size={14}/></button>

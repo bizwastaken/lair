@@ -1,4 +1,5 @@
-import {coins,change} from './tableMath.ts';
+import {coins,change,marketPrice} from './tableMath.ts';
+import {linkTitle} from '../links.ts';
 
 export interface Denomination { id:string; code:string; name:string; rate:number }
 export interface Currency { id:string; name:string; coins:Denomination[]; nations:string[] }
@@ -57,4 +58,32 @@ export function exchange(value:number,currency:Currency,people:number,electrum=f
   }
   const remainder=value-each*size;
   return {each,remainder,share:format(each),total:format(value),left:format(remainder)};
+}
+
+// Shops store copper. This only changes how a price reads.
+export function localPrice(copper:number,currency:Currency){
+  return currency.id===standard.id?marketPrice(copper):exchange(copper,currency,1).total;
+}
+export interface Place { id:string; parent_id:string|null; props:Record<string,unknown> }
+// Walk outwards from a place to the closest one with its own currency.
+export async function currencyNear(id:string|undefined,currencies:Currency[],
+  getPlace:(id:string)=>Promise<Place|null>,idOf:(title:string)=>string|undefined){
+  const seen=new Set<string>();
+  let ring=id?[id]:[];
+  while(ring.length&&seen.size<60){
+    for(const at of ring){
+      const found=currencies.find(c=>c.nations.includes(at));
+      if(found)return found;
+      seen.add(at);
+    }
+    const next:string[]=[];
+    for(const at of ring){
+      const place=await getPlace(at);
+      if(!place)continue;
+      const linked=['settlement','location','region','nation'].flatMap(key=>[place.props[key]??[]].flat())
+        .map(value=>idOf(linkTitle(String(value)).toLowerCase()));
+      for(const near of [place.parent_id,...linked])if(near&&!seen.has(near)&&!next.includes(near))next.push(near);
+    }
+    ring=next;
+  }
 }

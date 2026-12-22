@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {referenceFacts,referenceType,speedLine} from "../src/lib/tools/referenceFormat.ts";
-import {asking,award,budget,change,marketPrice,splitPurse} from '../src/lib/tools/tableMath.ts';
-import {standard,validateCurrency,exchange,purseValue} from '../src/lib/tools/currency.ts';
+import {asking,award,budget,change,marketPrice,splitPurse,sameLevels} from '../src/lib/tools/tableMath.ts';
+import {standard,validateCurrency,exchange,purseValue,localPrice,currencyNear} from '../src/lib/tools/currency.ts';
 import {calloutKind} from '../src/lib/callouts.ts';
 
 test('Currency splits in whole copper and accounts for every coin',()=>{
@@ -67,4 +67,28 @@ test('A custom purse and split conserve value even with no single-copper coin',(
   assert.match(validateCurrency(currency,[]),/multiples/);
   currency.coins[1].code='sc';
   assert.ok(validateCurrency(currency,[]));
+});
+
+test('shops quote the closest currency without changing the copper price',async()=>{
+  const coin=(id,nations,rate)=>({id,name:id,nations,coins:[{id:'c',name:'Crown',code:'CR',rate}]});
+  const realm=coin('realm',['kingdom'],50),port=coin('port',['harbour'],20);
+  assert.equal(localPrice(125,standard),'1 GP · 2 SP · 5 CP');
+  assert.equal(localPrice(125,realm),'2 CR · 25 CP');
+  const places={
+    shop:{id:'shop',parent_id:'harbour',props:{}},harbour:{id:'harbour',parent_id:'kingdom',props:{}},
+    kingdom:{id:'kingdom',parent_id:null,props:{}},
+    stall:{id:'stall',parent_id:null,props:{region:'[[The Kingdom]]'}},
+    a:{id:'a',parent_id:'b',props:{}},b:{id:'b',parent_id:'a',props:{}},
+  };
+  const near=(id,list)=>currencyNear(id,list,async key=>places[key]??null,title=>title==='the kingdom'?'kingdom':undefined);
+  assert.equal((await near('shop',[realm,port])).id,'port');
+  assert.equal((await near('shop',[realm])).id,'realm');
+  assert.equal((await near('stall',[realm])).id,'realm');
+  assert.equal(await near('a',[realm]),undefined);
+  assert.equal(await near(undefined,[realm]),undefined);
+});
+test('a level budget matches a party in any order, but not a different size',()=>{
+  assert.ok(sameLevels([3,5,3],[5,3,3]));
+  assert.ok(!sameLevels([3,3],[3,3,3]));
+  assert.ok(!sameLevels([],[1]));
 });

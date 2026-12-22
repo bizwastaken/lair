@@ -8,11 +8,12 @@
   import {drawer} from './reference.svelte';
   import {budget,type Encounter} from './tableMath';
   import Budget from './Budget.svelte';
+  import JoinParty from './JoinParty.svelte';
   import Icon from '../components/Icon.svelte';
   initiative.sync();
   compendium.load();
   let id=$state(''),name=$state(''),q=$state(''),levels=$state(''),foes=$state<Encounter['foes']>([]);
-  let details=$state(false);
+  let details=$state(false),joining=$state(false);
   const saved=$derived((app.settings.encountersV1 as Encounter[]|undefined)??[]);
   let selected=$state<string[]|undefined>();
   let ranks=$state<Record<string,number>>({});
@@ -72,7 +73,7 @@
   $effect(()=>{if(toolkit.encounter){load(initial());toolkit.encounter=undefined}});
   function load(e?:Encounter){
     id=e?.id??'';name=e?.name??'';foes=e?.foes.map(f=>({...f}))??[];levels=e?.levels.join(', ')??'';q='';page=0;
-    revision++;
+    revision++;joining=false;
     selected=e?.memberIds?.slice();
     ranks=Object.fromEntries((selected??[]).map((member,i)=>[member,levelOf(e?.levels[i])]));
     if(!e&&members.length)void fromParty();
@@ -88,9 +89,11 @@
     await app.setSetting('encountersV1',[enc,...saved.filter(s=>s.id!==id)]);
     app.notify('Encounter updated');
   }
-  async function deploy(start=false){
+  async function deploy(start=false,joined=selected){
     if(!ready)return;
-    await initiative.addEncounter(roster.map(r=>({entry:r.entry!,count:r.count})),start,selected,party);
+    if(start&&!joined&&members.length){joining=true;return}
+    joining=false;
+    await initiative.addEncounter(roster.map(r=>({entry:r.entry!,count:r.count})),start,joined,selected?party:undefined);
     drawer.close();showTool('Initiative');
   }
 </script>
@@ -121,9 +124,12 @@
   <div class="line">
     <button class="btn small" disabled={!name.trim()||invalid||!ready} onclick={save}>Save encounter</button>
     <button class="btn small" disabled={!ready} onclick={()=>deploy()}>Add to combat</button>
-    {#if !initiative.combat.started}<button class="btn primary small" disabled={!ready} onclick={()=>deploy(true)}>Start Combat</button>{/if}
+    {#if !initiative.combat.started}<button class="btn primary small" disabled={!ready||invalid} onclick={()=>deploy(true)}>Start Combat</button>{/if}
   </div>
-  <small>{initiative.combat.started?'Adds reinforcements to the current round.':selected?'Start Combat adds the selected players and keeps everyone already in initiative.':'Manual levels set the budget. Start Combat includes your campaign party.'}</small>
+  {#if joining&&!selected&&!initiative.combat.started}
+    {#key party.join()}<JoinParty levels={party} start={ids=>deploy(true,ids)} cancel={()=>joining=false}/>{/key}
+  {/if}
+  <small>{initiative.combat.started?'Adds reinforcements to the current round.':selected?'Start Combat adds the selected players and keeps everyone already in initiative.':'Manual levels set the budget. Start Combat checks them against your campaign party and lets you choose who joins.'}</small>
   <h3>Find creatures
     {#if q||source||type||size||low||high}<button class="btn small ghost" onclick={resetFilters}>Clear filters</button>{/if}
   </h3>
