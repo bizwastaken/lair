@@ -169,7 +169,7 @@ Click the Sidekick icon in the upper-right corner or press Alt + S. Sidekick ope
 
 Sidekick never writes a story. Every result is drawn from roll tables you can read and change.
 
-- **Roll** has a button for each thing you can roll. One click rolls it. Pick a type, such as an ancestry or a kind of shop, from the list beside the result. Click a line to roll only that line again, and **Undo** brings it back. Results do not repeat until a table runs out.
+- **Roll** has a button for each thing you can roll. One click rolls it. Pick a type, such as an ancestry or a kind of shop, from the list beside the result. Click a line to roll only that line again, and **Undo** brings it back. **Explore** rolls three places at once, each with someone there and something happening. Results do not repeat until a table runs out.
 - **Copy** takes the whole result. **Insert** puts it at the cursor in the note you are writing. **Create note** makes a note of the right type with everything in a secret callout. The pin saves a result to History.
 - **Edit table** opens the table behind a result. Right-click a button for the same choice, or to take it off Sidekick. Right-click the Sidekick icon to roll the last button again.
 - **DM Screen** has quick rules for checks, environment, combat, tavern games and prices, with one search across them all. **Rules** is the full glossary.

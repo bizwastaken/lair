@@ -14,7 +14,7 @@
   import { roll } from '../tools/dice';
   import type { Draw, Source, Table } from '../tools/rollTables';
   import { read } from '../tools/readTable';
-  import { builtIn, card, compose, fresh, lookup, noteFrom, optionsFor, seenKey, seenLimit, type Line } from '../tools/widgetRolls';
+  import { builtIn, card, compose, fresh, lookup, noteFrom, optionsFor, seenKey, seenLimit, several, together, type Line, type Rolled } from '../tools/widgetRolls';
   import { builtInId, button, buttons, layoutKey, readLayout, tableId, type Button } from '../tools/sidekickLayout';
   import { cardTypeIds } from '../seed';
   import { fmtIso } from '../calendar';
@@ -39,7 +39,7 @@
   /** Rolls saved before buttons had ids are matched by the table they came from. */
   const madeBy = (hit:Draw) => find((hit as Draw & { tile?:string }).tile ?? (builtIn(hit.source) ? builtInId(hit.source) : ''));
   const current = $derived(find(tool.thing));
-  const shown = $derived(tool.result && card(tool.result));
+  const results = $derived<Rolled[]>(tool.result ? tool.result.set ?? [tool.result] : []);
   const kept = $derived(!!tool.result && saved.some(r=>matches(tool.result!,r)));
 
   untrack(() => {
@@ -70,7 +70,7 @@
 
   function go(page:typeof tool.page) { tool.page=page; tool.topic=''; error=''; }
   const seenAll = () => (app.settings.sidekickSeenV1 as Record<string,string[]> | undefined) ?? {};
-  async function run(b:Button, choice='', again?:string) {
+  async function run(b:Button, choice='', again?:string, at=0) {
     if (busy) return;
     const session=app.sidekick;
     const previous=again ? session.result : undefined;
@@ -81,16 +81,21 @@
     try {
       const source=sourceOf(b);
       const seen=seenAll()[b.id] ?? [];
-      const make=() => compose(source,choice,catalog,read,roll,again && previous ? { hit:previous,label:again } : undefined);
-      const hit={ ...(again ? await make() : await fresh(make,seen)), tile:b.id };
+      const old=previous && (previous.set?.[at] ?? previous);
+      const make=() => compose(source,choice,catalog,read,roll,again && old ? { hit:old,label:again } : undefined);
+      let next:Rolled;
+      if (previous?.set) { const line=await make(); next=together(previous.set.map((h,i)=>i===at ? line : h)); }
+      else if (previous) next=await make();
+      else next=b.tile?.count ? await several(b.tile.count,make,seen) : await fresh(make,seen);
+      const hit={ ...next,tile:b.id };
       if (app.sidekick!==session) return;
       session.result=hit;
       session.undo=previous ? [...session.undo,previous].slice(-30) : [];
       // Swapping one line refines the same roll, so it keeps one place in the history.
       const rest=previous ? session.history.filter(r=>!matches(r,previous)) : session.history;
       session.history=[hit,...rest].slice(0,30);
-      const key=seenKey(hit);
-      void app.setSetting('sidekickSeenV1',{ ...seenAll(),[b.id]:[key,...seen.filter(k=>k!==key)].slice(0,seenLimit) });
+      const keys=(hit.set ?? [hit]).map(seenKey);
+      void app.setSetting('sidekickSeenV1',{ ...seenAll(),[b.id]:[...keys,...seen.filter(k=>!keys.includes(k))].slice(0,seenLimit) });
     } catch (e) {
       error=e instanceof Error ? e.message : String(e);
       if (!again) session.result=undefined;
@@ -172,9 +177,9 @@
 </script>
 
 <svelte:window onkeydown={shortcut} />
-{#snippet line(l:Line)}
-  {#if tool.result?.loose.includes(l.label)}
-    <button class="line" title="Roll this line again" disabled={busy} onclick={()=>run(current!,tool.choice,l.label)}>
+{#snippet line(l:Line,from:Rolled,at:number)}
+  {#if from.loose.includes(l.label)}
+    <button class="line" title="Roll this line again" disabled={busy} onclick={()=>run(current!,tool.choice,l.label,at)}>
       <span>{#if l.heading}<small>{l.heading}</small>{/if}{plain(l.text)}</span><Icon name="rotate-ccw" size={14}/>
     </button>
   {:else}
@@ -234,13 +239,16 @@
     </div>
     <div class="show" aria-live="polite">
       {#if error}<p role="alert">{error}</p>{/if}
-      {#if shown}
+      {#each results as from,at}
+        {@const shown=card(from)}
+        <div class:one={results.length>1}>
         {#if shown.name}
-          {#if tool.result?.loose.includes('Name')}<button class="name" title="Roll the name again" disabled={busy} onclick={()=>run(current!,tool.choice,'Name')}>{plain(shown.name)}</button>
+          {#if from.loose.includes('Name')}<button class="name" title="Roll the name again" disabled={busy} onclick={()=>run(current!,tool.choice,'Name',at)}>{plain(shown.name)}</button>
           {:else}<div class="name">{plain(shown.name)}</div>{/if}
         {/if}
-        {#each shown.lines as l}{@render line(l)}{/each}
-      {/if}
+        {#each shown.lines as l}{@render line(l,from,at)}{/each}
+        </div>
+      {/each}
     </div>
     <div class="actions">
       <button class="btn primary" title="Alt + R" disabled={busy} onclick={()=>run(current!,tool.choice)}><Icon name="dices" size={16}/>Roll</button>
@@ -293,6 +301,8 @@
   .head .input { margin-left:auto; width:auto; max-width:60%; }
   .show { min-height:110px; }
   .name { display:block; padding:4px 0 8px; font:600 28px/1.2 var(--font-display); color:var(--h1); text-align:left; overflow-wrap:anywhere; }
+  .one + .one { margin-top:10px; padding-top:10px; border-top:1px solid var(--line-strong); }
+  .one .name { font-size:21px; padding-bottom:2px; }
   .line { display:flex; justify-content:space-between; gap:12px; width:100%; padding:5px 0; font-size:15px; line-height:1.45; color:var(--ink); text-align:left; }
   .line span { min-width:0; overflow-wrap:anywhere; }
   div.line,div.name,.old p { user-select:text; }

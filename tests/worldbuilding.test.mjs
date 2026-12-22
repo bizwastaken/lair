@@ -142,7 +142,7 @@ test('locking an NPC name keeps it and rolls a new job', async () => {
 });
 
 import {sidekickIcon,sidekickIcons} from '../src/lib/tools/sidekickIcons.ts';
-import {tiles,lookup,compose,optionsFor,fresh,seenKey,card,noteFrom,asTable} from '../src/lib/tools/widgetRolls.ts';
+import {tiles,lookup,compose,optionsFor,fresh,several,seenKey,card,noteFrom,asTable} from '../src/lib/tools/widgetRolls.ts';
 import {readLayout,defaultLayout,buttons,moveTile,tableId} from '../src/lib/tools/sidekickLayout.ts';
 import {catalogFor,checkTable} from '../src/lib/tools/tableLibrary.ts';
 const stock=catalogFor([]);
@@ -239,6 +239,14 @@ test('results do not repeat until a table runs out, then the oldest comes back',
   const oldest=seen.at(-1);
   // 25 tries can miss one of three results about once in 25,000 runs.
   assert.equal((await next()).toLowerCase(),oldest);
+});
+test('Explore gives three different places of the chosen kind',async()=>{
+  assert.equal(tiles.find(t=>t.name==='Explore').count,3);
+  for(let i=0;i<10;i++){
+    const hit=await several(3,()=>rollTile('Explore','Wilds'),[]);
+    assert.equal(new Set(hit.set.map(h=>h.parts.Name)).size,3);
+    for(const h of hit.set){assert.equal(h.name,'Wilds');assert.ok(h.parts['Who is there']&&(h.parts.Happening||h.parts.Overheard));assert.ok(hit.text.includes(h.parts.Name))}
+  }
 });
 test('a DM can add, arrange and lose their own table buttons',()=>{
   const own=catalogFor([],{'Custom/Gossip':asTable('The baker is late\n\nThe well is dry')});
