@@ -69,6 +69,7 @@ export const localApi: LairApi = {
     return res.json();
   },
   async openReleases() { window.open('https://github.com/bizwastaken/lair/releases','_blank','noopener'); },
+  async openWayfarer(code) { window.open('https://wayfarerclient.party/'+(code?'play.html?device='+encodeURIComponent(code):''),'_blank','noopener'); },
   async deviceConfig() {
     return { last: 'browser', recent: ['browser'], library: null };
   },

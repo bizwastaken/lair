@@ -55,10 +55,29 @@ export function asking(gold:number,shop:ShopPricing,haggle?:number){
 }
 
 export interface StockLine {slug:string;qty:number;name?:string;baseCp?:number;variation?:number}
+export interface Sale {id:string;at:number;name:string;price:number;line:StockLine}
 export interface Shop extends ShopPricing {
+  /** Newest first. */
+  sales?:Sale[];
   id:string;name:string;kind:string;detail?:string;keeper?:string;page?:string;
   /** Currency id for displayed prices. Unset follows the shop's location. */
   currency?:string;till:number;stock:StockLine[];
+}
+
+export function sellOne(shop:Shop,line:StockLine,price:number,name:string,id:string,at:number){
+  if(!price||!line.qty)return;
+  line.qty--;shop.till+=price;
+  shop.sales=[{id,at,name,price,line:{...line,qty:0}},...shop.sales??[]].slice(0,500);
+}
+// Return the item to its row, or bring the row back if it has been removed since.
+export function reverseSale(shop:Shop,id:string){
+  const sale=shop.sales?.find(s=>s.id===id);
+  if(!sale)return;
+  const row=shop.stock.find(r=>r.slug===sale.line.slug);
+  if(row)row.qty++;
+  else shop.stock.push({...sale.line,qty:1});
+  shop.till-=sale.price;
+  shop.sales=shop.sales!.filter(s=>s.id!==id);
 }
 
 // Bare prices are gold, while saved overrides and transactions are whole copper.

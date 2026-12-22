@@ -42,6 +42,8 @@ export interface LairApi {
   backend: 'sqlite' | 'browser';
   githubReleases(): Promise<unknown>;
   openReleases(): Promise<void>;
+  /** The Wayfarer website, or its approval page for a pairing code. */
+  openWayfarer(code?: string): Promise<void>;
   /** Per-device settings: last and recent world folders, shared library. */
   deviceConfig(): Promise<DeviceConfig>;
   /** Open or create the world in a folder; returns its settings. */

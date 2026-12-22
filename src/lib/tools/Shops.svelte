@@ -3,7 +3,7 @@
   import {showMenu} from '../contextmenu.svelte';
   import {compendium,type Entry} from './compendium.svelte';
   import {drawer} from './reference.svelte';
-  import {pricePercent,shopCatalogue,copper,priceText,stockPrice,basePrice,type Shop,type StockLine} from './tableMath';
+  import {sellOne,reverseSale,pricePercent,shopCatalogue,copper,priceText,stockPrice,basePrice,type Shop,type StockLine} from './tableMath';
   import {localPrice} from './currency';
   import {shopCurrency} from './shopCurrency.svelte';
   import {cardTypeIds} from '../seed';
@@ -14,7 +14,7 @@
   import {roll} from './dice';
   import Icon from '../components/Icon.svelte';
   let customPrice=$state(''),rolling=$state(false);
-  let sale=$state<{shopId:string;slug:string;price:number;name:string}>();
+  let latest=$state('');
   compendium.load();
   const kinds=['General goods','Armoury','Herbalist','Supplies','Outfitter','Curios'];
   const saved=$derived((app.settings.shopsV1 as Shop[]|undefined)??[]);
@@ -65,15 +65,13 @@
   }
   function sell(line:StockLine,cp:number,name:string){
     if(!cp||!line.qty)return;
-    line.qty--;shop.till+=cp;
-    sale={shopId:shop.id,slug:line.slug,price:cp,name};
+    latest=crypto.randomUUID();
+    sellOne(shop,line,cp,name,latest,Date.now());
     persist();
   }
-  function undoSale(){
-    const line=shop.stock.find(r=>r.slug===sale?.slug);
-    if(!sale||sale.shopId!==shop.id||!line)return;
-    line.qty++;shop.till-=sale.price;sale=undefined;persist();
-  }
+  const sale=$derived(shop.sales?.find(s=>s.id===latest));
+  const soldAt=(at:number)=>new Date(at).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'});
+  function undoSale(id:string){reverseSale(shop,id);persist()}
   const shopNames:Record<string,string>={'General goods':'General Store',Armoury:'Blacksmith',Supplies:'General Store',Herbalist:'Alchemist',Outfitter:'Tailor',Curios:'Magic Shop'};
   async function rollShop(){
     const current=shop;
@@ -154,7 +152,7 @@
   ] as const;
   function choose(next?:Shop){
     shop=next?$state.snapshot(next):blank();
-    generator=!next?.id; sale=undefined;customPrice='';
+    generator=!next?.id; latest='';customPrice='';
     q='';
   }
 </script>
@@ -236,9 +234,9 @@
     <button class="btn small ghost" disabled={!value} onclick={copyStock}><Icon name="copy" size={14}/>Copy player list</button>
     <button class="btn small primary" disabled={!shop.name.trim()||!stockOptions(shop.kind).length} onclick={()=>restock()}>Restock</button>
   </div>
-  {#if sale?.shopId===shop.id&&sale&&shop.stock.some(r=>r.slug===sale?.slug)}
+  {#if sale}
     <div class="line receipt">Sold {sale.name} · {price(sale.price)}
-      <button class="btn small ghost" onclick={undoSale}><Icon name="rotate-ccw" size={13}/>Undo sale</button>
+      <button class="btn small ghost" onclick={()=>undoSale(sale.id)}><Icon name="rotate-ccw" size={13}/>Undo sale</button>
     </div>
   {/if}
   <input class="input" type="search" placeholder="Find goods or type a custom item"  disabled={!shop.name.trim()} bind:value={q}/>
@@ -270,6 +268,17 @@
       <button class="btn icon ghost" aria-label="Remove from stock" onclick={()=>{shop.stock.splice(i,1);persist()}}><Icon name="x" size={14}/></button>
     </div>
   {/each}
+  {#if shop.sales?.length}
+    <details class="sales">
+      <summary>Sales history <small>{shop.sales.length} {shop.sales.length===1?'sale':'sales'}</small></summary>
+      <div>
+        {#each shop.sales as s (s.id)}
+          <p><b>{s.name}</b><span>{soldAt(s.at)}</span><span class="paid">{price(s.price)}</span>
+            <button class="btn small ghost" aria-label={'Undo sale of '+s.name} onclick={()=>undoSale(s.id)}><Icon name="rotate-ccw" size={13}/>Undo</button></p>
+        {/each}
+      </div>
+    </details>
+  {/if}
   </article>
 </div>
 <style>
@@ -277,6 +286,14 @@
   .generate summary{cursor:pointer;padding:9px 12px;font-weight:600;color:var(--accent)}
   .generate small{display:inline;color:var(--ink-2);margin-left:8px}
   .generate .line{padding:3px 12px 12px}
+  .sales summary{cursor:pointer;color:var(--accent);font-weight:600;padding:6px 0}
+  .sales summary small{display:inline;margin-left:8px;color:var(--ink-2)}
+  .sales div{max-height:230px;overflow:auto}
+  .sales p{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin:0;padding:5px 4px;border-top:1px solid var(--line)}
+  .sales p b{flex:1;min-width:110px;overflow-wrap:anywhere}
+  .sales p button{margin-left:auto}
+  .sales span{color:var(--ink-2);font-size:12px}
+  .sales .paid{color:var(--ink);font-variant-numeric:tabular-nums}
   .receipt{border-bottom:1px solid var(--line);padding-bottom:10px}
   .receipt button{margin-left:auto}
   .missing{grid-column:1/-2}

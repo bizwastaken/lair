@@ -433,6 +433,7 @@ pub fn run() {
             list_library,
             export_markdown,
             wayfarer::wayfarer,
+            wayfarer::open_wayfarer,
             import_obsidian,
             world_info,
             get_settings,

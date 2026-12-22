@@ -14,6 +14,8 @@
 
   import {showTool} from '../toolkit.svelte';
   import Budget from '../tools/Budget.svelte';
+  import WayfarerPanel from '../tools/WayfarerPanel.svelte';
+  import {describeChange} from '../tools/combatLog';
   import {type Encounter} from '../tools/tableMath';
   import {tick} from 'svelte';
   import {award} from '../tools/tableMath';
@@ -44,7 +46,8 @@
   let change=$state('');
   let dragged=$state('');
   let search=$state<HTMLInputElement>();
-  let sync=$state(false);
+  let sync=$state(false),syncHidden=$state(false);
+  const changes=$derived((c.log??[]).filter(v=>c.list.some(x=>x.id===v.member)));
   let starting=$state(false);
   const party=$derived(app.pages.filter(p=>p.subtype==='Party member'));
   async function start(){
@@ -90,7 +93,7 @@
           app.notify('Encounter copied.');
         }catch{app.notify('Could not copy the encounter.','error')}
       }},
-      ...(api.backend==='sqlite'?[{label:'Wayfarer sync',run:()=>{sync=!sync}}]:[]),
+      ...(api.backend==='sqlite'?[{label:'Wayfarer sync',run:()=>{sync=!(sync||wayfarer.linked&&!syncHidden);syncHidden=!sync}}]:[]),
       {sep:true},
       {label:'End combat',disabled:!c.started,confirm:true,run:()=>initiative.end()},
       {label:'New encounter',hint:'Keep party',confirm:true,run:()=>initiative.end(true)},
@@ -206,29 +209,8 @@
   {#if c.paused}<div class="paused" role="status">Paused · Round {c.round} · {initiative.current?.name}’s turn</div>{/if}
   <Budget levels={c.list.filter(x=>x.side==='party').map(x=>x.level||1)} xp={c.list.reduce((n,x)=>n+(x.side==='foe'?xp(x):0),0)}/>
 
-  {#if api.backend === 'sqlite' && (sync||wayfarer.linked)}
-    <details class="sync" open={sync}>
-      <summary>Wayfarer · {wayfarer.linked ? wayfarer.status : 'Initiative sync'}</summary>
-      {#if wayfarer.linked}
-        <p>{wayfarer.campaigns.find(x => x.id === wayfarer.linked)?.name} · End the fight to clear the published order.</p>
-        {#if wayfarer.status.startsWith('Sync failed')}<button class="btn sm" onclick={() => wayfarer.update(c)}>Retry</button>{/if}
-      {:else}
-        <p>Share turns, round, party names and initiative for this session. Other combatants are anonymous. Hidden rows are skipped.</p>
-        {#if wayfarer.code}
-          <input aria-label="Wayfarer approval URL" class="input" readonly value={'https://wayfarerclient.party/play.html?device='+wayfarer.code} onfocus={e => e.currentTarget.select()} />
-          <p>Open this address in your browser. Code <strong>{wayfarer.code}</strong></p>
-        {/if}
-        <p aria-live="polite">{wayfarer.status}</p>
-        {#if wayfarer.campaigns.length}
-          {#each wayfarer.campaigns as campaign}
-            <button class="btn sm" onclick={() => wayfarer.link(campaign.id,c)}>Sync to {campaign.name}</button>
-          {/each}
-        {:else}
-          <button class="btn sm" disabled={wayfarer.busy} onclick={() => wayfarer.connect()}>{wayfarer.code ? 'Check approval' : 'Connect Wayfarer'}</button>
-        {/if}
-      {/if}
-      {#if wayfarer.status}<button class="btn sm ghost" onclick={() => wayfarer.reset()}>Disconnect</button>{/if}
-    </details>
+  {#if api.backend === 'sqlite' && (sync||wayfarer.linked&&!syncHidden)}
+    <WayfarerPanel combat={c} close={()=>{sync=false;syncHidden=true}}/>
   {/if}
   {#if !paired||adding}
   <div class="add">
@@ -348,6 +330,17 @@
       <li class="empty muted">Add your party and a few creatures, then press Start. Right-click anyone for conditions.</li>
     {/each}
   </ol>
+  {#if changes.length}
+    <details class="changes">
+      <summary>HP and conditions <small>{changes.length} {changes.length===1?'change':'changes'}</small></summary>
+      <div>
+        {#each changes as v (v.id)}
+          <p><b>{v.name}</b><span>{describeChange(v)}</span>{#if v.round}<small>Round {v.round}</small>{/if}
+            <button class="btn sm ghost" title="Undo only this change" aria-label={'Undo '+describeChange(v)+' for '+v.name} onclick={()=>initiative.reverse(v.id)}><Icon name="rotate-ccw" size={13}/>Undo</button></p>
+        {/each}
+      </div>
+    </details>
+  {/if}
   <div class="bar bottom">
     <button class="btn sm ghost" aria-label="Add creature" title="Add creature" aria-expanded={adding} onclick={toggleSearch}><Icon name="plus" size={15}/>{#if !c.list.length}Creature{/if}</button>
     <button class="btn sm ghost" aria-label="Players in this fight" title="Players in this fight" onclick={players}><Icon name="users" size={15}/>{#if !c.list.length}Party{/if}</button>
@@ -390,9 +383,15 @@
   .row .ini:hover,.row .ini:focus{border-color:var(--line-strong)}
   .row .name{white-space:normal;overflow-wrap:anywhere}
   .row button{color:var(--ink)}
-  .sync { font-size:12px; color:var(--ink-2); max-height:165px; overflow:auto; flex-shrink:0; }
-  .sync summary { cursor:pointer; }
-  .sync p { margin:5px 0; }
+  .changes{flex-shrink:0;font-size:12px;border-top:1px solid var(--line);padding-top:6px}
+  .changes summary{cursor:pointer;color:var(--accent);font-weight:600}
+  .changes small{color:var(--ink-2);font-weight:400;font-size:11px}
+  .changes summary small{margin-left:5px}
+  .changes div{max-height:min(150px,20dvh);overflow:auto;margin-top:4px}
+  .changes p{display:flex;align-items:center;gap:8px;margin:0;padding:3px 0;border-top:1px solid var(--line)}
+  .changes .btn{font-size:12px;padding:4px 6px}
+  .changes b{overflow-wrap:anywhere}
+  .changes span{flex:1;color:var(--ink-2)}
   .init {
     display: flex;
     flex-direction: column;

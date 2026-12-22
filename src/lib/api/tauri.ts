@@ -21,6 +21,7 @@ export const tauriApi: LairApi = {
   backend: 'sqlite',
   githubReleases: () => invoke('github_releases'),
   openReleases: () => invoke('open_releases'),
+  openWayfarer: (code) => invoke('open_wayfarer', { code: code ?? null }),
   deviceConfig: () => invoke('device_config'),
   openWorld: (folder, create = false) => invoke('open_world', { folder, create }),
   closeWorld: () => invoke('close_world'),

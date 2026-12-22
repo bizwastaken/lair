@@ -1,5 +1,6 @@
 // Initiative tracker state, shared by the Home widget and (later) the VTT module.
 // Saved in the world's `initiative` setting so a paused fight survives a restart.
+import {changesBetween,reverseChange,type Change} from './combatLog';
 import {tickConditions,type TurnEdge,type Timers} from './conditionTimers';
 import { wayfarer } from './wayfarer.svelte';
 import { api } from '../api';
@@ -36,6 +37,8 @@ export interface Combat {
   round: number;
   started: boolean;
   paused?: boolean;
+  /** Newest first. Cleared when the fight ends. */
+  log?: Change[];
 }
 
 export const CONDITIONS = ['Blinded', 'Charmed', 'Concentrating', 'Deafened', 'Exhaustion', 'Frightened', 'Grappled', 'Incapacitated', 'Invisible', 'Paralyzed', 'Petrified', 'Poisoned', 'Prone', 'Restrained', 'Stunned', 'Unconscious'];
@@ -81,12 +84,24 @@ class Initiative {
     if(active||this.last.started)wayfarer.update(this.last.started?this.last:blank());
   }
 
-  private save() {
+  private save(record=true) {
     const snapshot = $state.snapshot(this.combat);
+    const changes=record?changesBetween(this.last.list,snapshot.list,uid,snapshot.started?snapshot.round:undefined):[];
+    if(changes.length)this.combat.log=snapshot.log=[...changes,...snapshot.log??[]].slice(0,60);
     this.history=[...this.history.slice(-29),this.last];
     this.last=snapshot;
     app.setSetting('initiative', snapshot);
     if (snapshot.started) wayfarer.update(snapshot);
+  }
+
+  /** Undo a single HP or condition change without rewinding turns. */
+  reverse(id:string){
+    const change=this.combat.log?.find(c=>c.id===id);
+    const member=this.combat.list.find(c=>c.id===change?.member);
+    if(!change||!member)return;
+    reverseChange(member,change);
+    this.combat.log=this.combat.log!.filter(c=>c.id!==id);
+    this.save(false);
   }
 
   get current(): Combatant | undefined {
@@ -286,13 +301,13 @@ class Initiative {
   end(keepPartyOnly=false) {
     if (this.combat.started) wayfarer.update(blank());
     this.combat = { list: this.combat.list.filter((c) => !keepPartyOnly||c.side === 'party').map(({order,timers,...c}) => ({ ...c, init: null, conditions: [] })), turn: 0, round: 1, started: false };
-    this.save();
+    this.save(false);
   }
 
   clear() {
     if (this.combat.started) wayfarer.update(blank());
     this.combat = blank();
-    this.save();
+    this.save(false);
   }
 
   entry(c: Combatant) {

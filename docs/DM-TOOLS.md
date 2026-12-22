@@ -201,7 +201,7 @@ In **Session Notes**, use **Link encounter** to attach a saved encounter. **Star
 
 ### Shops
 
-Expand **Roll a new shop**, choose a trade and stock count, then roll. Use **Stock table** to edit the available goods and maximum quantities. Each generated line keeps its own market adjustment of up to 10% in either direction. Changes to attitude, haggling and base percentage update the asking price. For custom goods, type the name into the stock search and enter a price like `1 gp 5 sp`. A bare number means gold. **Undo sale** reverses the most recent sale while the shop stays open. **Copy player list** includes only available stock, quantities and asking prices.
+Expand **Roll a new shop**, choose a trade and stock count, then roll. Use **Stock table** to edit the available goods and maximum quantities. Each generated line keeps its own market adjustment of up to 10% in either direction. Changes to attitude, haggling and base percentage update the asking price. For custom goods, type the name into the stock search and enter a price like `1 gp 5 sp`. A bare number means gold. **Undo sale** reverses the sale you just made. Open **Sales history** to reverse any earlier sale, including after reopening the shop. Each shop keeps its last 500 sales. **Copy player list** includes only available stock, quantities and asking prices.
 
 ### Statblock Builder
 
@@ -211,7 +211,7 @@ Turn on **Calculate HP** to use size and Constitution. Select damage types under
 
 Use the players button to select participants, or **Start Combat** to include the whole party if no players were selected. **Saved Encounters** adds foes directly. Drag a name to reorder, or hold Alt and press an arrow key in the initiative field. **Pause** keeps the current round and turn for **Resume Combat**. In the options menu, **End combat** keeps the roster and HP. **New encounter** keeps only the party.
 
-Click an HP value, type damage and press Enter. Use `+5` to heal or `t5` for temporary HP. Undo steps back through up to 30 changes in the current session. Use **Condition timer** in a row’s menu to expire an effect after a number of that combatant’s turns. Pick the start or end of the turn. Zero keeps the condition until removed. Click the condition to adjust it or right-click to remove it. Type `/` in a note for callouts including Read aloud, Clue, Skill check, Hazard, NPC, Combat and Loot.
+Click an HP value, type damage and press Enter. Use `+5` to heal or `t5` for temporary HP. Undo steps back through up to 30 changes in the current session. To fix one mistake without rewinding turns, open **HP and conditions** below the roster and choose **Undo** beside that change. The list is saved with the fight and clears when it ends. Use **Condition timer** in a row’s menu to expire an effect after a number of that combatant’s turns. Pick the start or end of the turn. Zero keeps the condition until removed. Click the condition to adjust it or right-click to remove it. Type `/` in a note for callouts including Read aloud, Clue, Skill check, Hazard, NPC, Combat and Loot.
 
 **Currency** starts with standard D&D coins and splits the purse between party members. Change the number for a different group. Expand **Coin values** for conversions and electrum. Open **Currencies** to add a system, set a campaign default or assign Atlas locations. Each system has its own purse. Select **Pay out in** to convert the total and shares without moving coins between purses. A linked location opens its currency from the infobox. Rates use copper as a common unit. Any fraction smaller than the smallest payout coin stays in the remainder as CP. Shops quote the currency of their location. Gamemaster looks at the shop note, then the places it sits inside, then the campaign default. Use the currency list beside **Stock** to choose another. Base prices are still entered in standard coins, and any part too small for the local coins is shown as CP.
 
@@ -291,6 +291,6 @@ Settings → This computer checks the public bizwastaken/lair GitHub releases. O
 
 ## Wayfarer
 
-Choose **Wayfarer sync** from Initiative’s options menu, connect, open the displayed approval address in your browser and check approval. Choose a campaign where you are an owner or DM. Selecting a campaign while combat is active publishes that order immediately.
+Choose **Wayfarer sync** from Initiative’s options menu and select **Connect Wayfarer**. **Open approval page** takes you to the website in your browser. Approve the code there, then choose **Check approval**. **Website** opens Wayfarer at any time. Choose a campaign where you are an owner or DM. Selecting a campaign while combat is active publishes that order immediately.
 
 Updates include round, active turn, party names, initiative and anonymous non-party rows. Hidden combatants are omitted. End the fight before disconnecting to clear the published order. Closing the app discards session credentials. A failed update can be retried without interrupting local combat.

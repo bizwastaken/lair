@@ -10,6 +10,21 @@ fn campaign_url(id: &str) -> Result<String, String> {
     Ok(format!("{API}/campaigns/{id}/initiative"))
 }
 
+fn page_url(code: Option<&str>) -> Result<String, String> {
+    match code {
+        None => Ok("https://wayfarerclient.party/".into()),
+        Some(c) if c.len() == 10 && c.bytes().all(|b| b.is_ascii_hexdigit()) =>
+            Ok(format!("https://wayfarerclient.party/play.html?device={c}")),
+        Some(_) => Err("Invalid pairing code".into()),
+    }
+}
+
+/// Open the Wayfarer website, or its approval page for a pairing code.
+#[tauri::command]
+pub fn open_wayfarer(code: Option<String>) -> Result<(), String> {
+    crate::updates::open_in_browser(&page_url(code.as_deref())?)
+}
+
 // Never take a URL, arbitrary HTTP verb or account operation from the webview.
 #[tauri::command]
 pub async fn wayfarer(action: String, params: Value) -> Result<Value, String> {
@@ -42,6 +57,14 @@ pub async fn wayfarer(action: String, params: Value) -> Result<Value, String> {
         return Err(format!("Wayfarer returned {}", response.status()));
     }
     response.json().await.map_err(|_| "Invalid Wayfarer response".into())
+}
+
+#[test]
+fn pages_only_accept_a_pairing_code() {
+    assert_eq!(page_url(None).unwrap(), "https://wayfarerclient.party/");
+    assert!(page_url(Some("A1B2C3D4E5")).unwrap().ends_with("?device=A1B2C3D4E5"));
+    assert!(page_url(Some("A1B2&x=1..")).is_err());
+    assert!(page_url(Some("")).is_err());
 }
 
 #[test]
