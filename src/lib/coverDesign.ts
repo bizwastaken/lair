@@ -30,12 +30,14 @@ export interface CoverDesign {
   x:number; y:number;
   color:string; behind:typeof BEHINDS[number]['id']; behindColor:string;
   border:typeof BORDERS[number]['id'];
+  /** Lettering on the spine. Empty is cream. */
+  spineColor:string;
   dim:number; zoom:number; px:number; py:number;
 }
 export const PLAIN_COVER:CoverDesign={
   text:'',showText:true,small:'',showSmall:true,
   font:'book',ownFont:'',size:100,smallSize:100,bold:true,italic:false,caps:false,spacing:0,line:105,align:'center',
-  x:50,y:88,color:'#fff6e4',behind:'shadow',behindColor:'',border:'none',dim:10,zoom:100,px:50,py:50,
+  x:50,y:88,color:'#fff6e4',behind:'shadow',behindColor:'',border:'none',spineColor:'',dim:10,zoom:100,px:50,py:50,
 };
 /** The least and most each number can be. */
 export const LIMITS={size:[40,260],smallSize:[50,250],spacing:[-8,40],line:[75,180],x:[0,100],y:[0,100],dim:[0,85],zoom:[100,300],px:[0,100],py:[0,100]} as const;
@@ -56,7 +58,7 @@ export function coverDesign(raw:unknown):CoverDesign{
   d.align=among(v.align,ALIGNS,d.align);
   d.behind=among(v.behind,BEHINDS.map(b=>b.id),d.behind);
   d.border=among(v.border,BORDERS.map(b=>b.id),d.border);
-  d.color=hex(v.color,d.color);d.behindColor=hex(v.behindColor,'');
+  d.color=hex(v.color,d.color);d.behindColor=hex(v.behindColor,'');d.spineColor=hex(v.spineColor,'');
   return d;
 }
 /** A CSS font list. A font of the DM's own is any name installed on this computer. */
@@ -65,11 +67,18 @@ export function fontOf(d:CoverDesign){
   if(d.font==='own'&&own)return `"${own}",${COVER_FONTS[0].css}`;
   return (COVER_FONTS.find(f=>f.id===d.font)??COVER_FONTS[0]).css;
 }
+/** Capitals and the broad fonts take more room for the same words. */
+const broad=(d:CoverDesign)=>(d.caps?1.2:1)*({carved:1.2,uncial:1.15,western:1.15,future:1.25,typewriter:1.1}[d.font]??1);
 /** Title size as a share of the cover's width: large for short names, and small enough that the longest word fits. */
 export function titleShare(text:string,d:CoverDesign=PLAIN_COVER){
-  // Capitals and the broad fonts take more room for the same words.
-  const broad=(d.caps?1.2:1)*({carved:1.2,uncial:1.15,western:1.15,future:1.25,typewriter:1.1}[d.font]??1);
   const word=Math.max(1,...text.split(/\s+/).map(w=>w.length));
   const all=text.length<=12?.17:text.length<=24?.145:text.length<=40?.12:.1;
-  return Math.max(.05,Math.min(all,1.35/word)/broad);
+  return Math.max(.05,Math.min(all,1.35/word)/broad(d));
+}
+/** Spine lettering as a share of the cover's width. A name too long for one line takes two, where the spine is thick enough. */
+export function spineShare(name:string,kind:'campaign'|'adventure'|'oneshot',d:CoverDesign=PLAIN_COVER){
+  const [most,two]={campaign:[.13,.1],adventure:[.11,.085],oneshot:[.09,0]}[kind];
+  // The lettering may run 78% of a height of 1.42 widths, and a letter is about half as wide as it is tall.
+  const one=1.1/(Math.max(1,name.length)*.55*broad(d));
+  return Math.max(.062,one>=two?Math.min(most,one):Math.min(two,one*1.8));
 }

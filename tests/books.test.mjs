@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {besideOthers,coverOf,joinPath,kindOf,leatherOf,listsGroup,modulesWithout,safeFolder,titleOf} from '../src/lib/books.ts';
-import {COVER_FONTS,coverDesign,fontOf,PLAIN_COVER,titleShare} from '../src/lib/coverDesign.ts';
+import {COVER_FONTS,coverDesign,fontOf,PLAIN_COVER,spineShare,titleShare} from '../src/lib/coverDesign.ts';
 import {CORE_MODULES,readOff} from '../src/lib/modules/core.ts';
 import {written} from '../src/lib/sessionPlan.ts';
 
@@ -58,4 +58,10 @@ test('Cover lettering has defaults, limits and no way to break the page',()=>{
   assert.equal(fontOf(coverDesign({font:'own'})),COVER_FONTS[0].css);
   assert.ok(titleShare('Dune')>titleShare('The Long Road Home Again and Back'));
   assert.ok(titleShare('Unquestionableness')<titleShare('Two short words ok'));
+});
+test('A name on the spine shrinks to fit, but stays readable',()=>{
+  assert.ok(spineShare('Dune','campaign')>spineShare('Dune','oneshot'));
+  assert.ok(spineShare('The Long Road Home Again','campaign')<spineShare('Dune','campaign'));
+  assert.ok(spineShare('x'.repeat(60),'oneshot')*146*1.2>=10);
+  assert.ok(spineShare('The Long Road','campaign',{...PLAIN_COVER,font:'future',caps:true})<=spineShare('The Long Road','campaign'));
 });

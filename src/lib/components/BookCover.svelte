@@ -88,6 +88,8 @@
   .area.wide{inset-inline:0}
   .words{--behind:color-mix(in srgb,var(--leather),#000 30%);position:absolute;box-sizing:border-box;width:max-content;max-width:100%}
   .name,.kind{display:block;font-size:calc(var(--w)*var(--share));overflow-wrap:break-word;white-space:pre-line}
+  /* Many of the fonts have one weight, and a faked bold clogs up. */
+  .words{font-synthesis-weight:none}
   .kind{line-height:1.25}
   .name + .kind{margin-top:calc(var(--w)*.03)}
   .shadow{text-shadow:0 1px 2px var(--behind),0 0 calc(var(--w)*.03) var(--behind)}
