@@ -14,16 +14,16 @@ import {moduleForView,readOff} from './modules/core';
 import { api, type DeviceConfig } from './api';
 import type { Page, PageSummary, PageType, Settings } from './types';
 import { creationFolders } from './noteFolders';
-import { starterBody, missingAtlasKinds, cardTypeAdditions, cardTypeIds, PARTY_FIELDS, STARTER_TYPES } from './seed';
+import { starterBody, missingAtlasKinds,missingCharacterKinds, cardTypeAdditions, cardTypeIds, PARTY_FIELDS, STARTER_TYPES } from './seed';
 import { joinSections, splitSections, sessionDefaults, templateProps, templatesFor, type Template } from './templates';
 import { resolveCalendar, fmtIso, parseDate, type Calendar, type GDate } from './calendar';
 
 function newSidekick() {
   return {
     // Where the panel was left, so closing it mid-scene loses nothing.
-    page:'' as ''|'roll'|'screen'|'rules'|'result'|'tables'|'history'|'customise', thing:'', choice:'', topic:'', result:undefined as Rolled|undefined, 
-    // Every roll this session, for the back and forward arrows, and the lines held while the rest is rolled again.
-    trail:[] as Rolled[], at:-1, held:[] as string[],
+    page:'' as ''|'roll'|'screen'|'rules'|'tables'|'history'|'customise', thing:'', choice:'', topic:'', result:undefined as Rolled|undefined, 
+    // Every roll this session, so Back can return to one.
+    trail:[] as Rolled[], at:-1,
     /** Counts right-clicks on the icon, which roll the last button again. */
     again:0,
     tableDraft:null as null|{key:string;name:string;body:string},
@@ -35,7 +35,7 @@ function newSidekick() {
 export type View =
   | { name: 'home'; board?: boolean; desk?: 'plan' | 'threads' }
   | { name: 'page'; id: string; edit?: boolean }
-  | { name: 'type'; id: string; subtype?:string }
+  | { name: 'type'; id: string; subtype?:string; folder?:string; find?:string }
   | { name: 'graph'; tab?: string }
   | { name: 'timeline' }
   | { name: 'boards' }
@@ -327,6 +327,17 @@ class AppState {
           types=await api.listTypes();
         }
         await this.setSetting('atlasKindsV2',true);
+      }
+    }
+    if(this.settings.onboarded&&!this.settings.characterKindsV1){
+      const people=types.find(t=>t.id===cardTypeIds(types).get('character'));
+      if(people){
+        const additions=missingCharacterKinds(people.subtypes);
+        if(additions.length){
+          await api.saveType({...people,subtypes:[...people.subtypes,...additions]});
+          types=await api.listTypes();
+        }
+        await this.setSetting('characterKindsV1',true);
       }
     }
     if(this.settings.onboarded&&!this.settings.notepadV1){

@@ -12,6 +12,8 @@
 
   import {foldersFor,isPartyMember} from '../noteFolders';
   import { cardTypeIds } from '../seed';
+  import {peopleFeed} from '../peopleFeed.svelte';
+  import {findPeople,describePerson} from '../people';
   let { help }:{help:()=>void} = $props();
   const viewOn=(view:string)=>app.moduleOn(moduleForView(view)?.id??'');
   const atlas = [
@@ -39,6 +41,16 @@
     if(tool==='Encounter Builder')toolkit.encounter=id;
     showTool(tool);
   }
+  // The filter also finds people by role, place or faction, so a forgotten name isn't a dead end.
+  const feed=peopleFeed(()=>!!filter.trim());
+  const ties=$derived(new Map(filter.trim()?feed.people.map(p=>[p.page.id,describePerson(p)]):[]));
+  const LONG=30,RECENT=10;
+  /** A long folder lists who was edited last, plus the open note. The rest are one click away in the full list. */
+  function shortlist(pages:PageSummary[]){
+    const recent=[...pages].sort((a,b)=>b.updated-a.updated).slice(0,RECENT);
+    const open=pages.find(p=>p.id===activeId);
+    return open&&!recent.includes(open)?[open,...recent]:recent;
+  }
   const titleOrder=new Intl.Collator(undefined,{numeric:true,sensitivity:'base'});
   const groups=$derived.by(()=>{
     const ids=cardTypeIds(app.types);
@@ -54,7 +66,7 @@
     }
     const splitParty=result.some(g=>g.party);
     return result.filter(g=>g.key!=='notepad'||filter.trim()).map(g=>{
-      const pages=app.pages.filter(p=>p.type_id===g.type.id&&
+      const pages=g.key==='character'&&!g.party&&filter.trim()?findPeople(feed.people,filter).map(p=>p.page):app.pages.filter(p=>p.type_id===g.type.id&&
         (g.key!=='character'||!splitParty||g.party===isPartyMember(p.subtype))&&
         p.title.toLowerCase().includes(filter.toLowerCase()));
       if(g.key==='session')pages.sort((a,b)=>titleOrder.compare(a.title,b.title));
@@ -100,7 +112,8 @@
 {#snippet leaf(p: PageSummary, depth: number)}
   <button class="item leaf" data-preview={p.id} class:active={activeId === p.id} style:padding-left={`${8 + depth * 14}px`} onclick={(e) => app.openPage(p.id, e)} oncontextmenu={(e) => showMenu(e, pageMenu(p.id))} title={p.title+' · Ctrl click to open beside, or drag onto a board, map or VTT'} draggable="true" ondragstart={(e) => e.dataTransfer?.setData('text/lair-page', p.title)}>
     <span class="t">{p.title}</span>
-    {#if p.subtype&&!isPartyMember(p.subtype)&&p.type_id!==sessionType}<span class="sub">{p.subtype}</span>{/if}
+    {#if ties.has(p.id)}<span class="sub">{ties.get(p.id)}</span>
+    {:else if p.subtype&&!isPartyMember(p.subtype)&&p.type_id!==sessionType}<span class="sub">{p.subtype}</span>{/if}
   </button>
 {/snippet}
 
@@ -133,7 +146,7 @@
   <div class="find">
     <div class="filter">
       <Icon name="search" size={13}/>
-      <input placeholder="Filter by title" aria-label="Filter notes by title" bind:value={filter} />
+      <input placeholder="Filter notes" aria-label="Filter notes by title, or people by role, place or faction" bind:value={filter} />
       {#if filter}<button title="Clear filter" onclick={() => filter=''}><Icon name="x" size={14}/></button>{/if}
     </div>
     <button title={hinted('Create a note','note:new')} aria-label="Create" onclick={() => app.quickCreate()}><Icon name="plus" size={14}/> Create</button>
@@ -186,7 +199,9 @@
         {#if open}
           <div class="children">
             {#if filter}
-              {#each g.pages as p (p.id)}{@render leaf(p, 0)}{/each}
+              {@const some=g.key==='character'&&!g.party&&g.pages.length>LONG}
+              {#each some?g.pages.slice(0,LONG):g.pages as p (p.id)}{@render leaf(p, 0)}{/each}
+              {#if some}<button class="empty-folder" onclick={()=>app.go({name:'type',id:g.type.id,find:filter})}>See all {g.pages.length}</button>{/if}
             {:else if g.key==='session'}
               {#each g.pages as p (p.id)}{@render leaf(p, 0)}
               {:else}<button class="empty-folder" onclick={()=>create(g)}>+ New session</button>{/each}
@@ -205,7 +220,9 @@
                   <button class="folder-add" title={'Add to '+folder.label} onclick={()=>addIn(g,folder)}><Icon name="plus" size={13}/></button>
                 </div>
                 {#if expanded}
-                  {#each folder.pages as p (p.id)}{@render branch(p, 1,g.pages)}
+                  {@const long=g.key==='character'&&folder.pages.length>LONG}
+                  {#if long}<button class="empty-folder" onclick={()=>app.go({name:'type',id:g.type.id,folder:folder.label})}>Find among all {folder.pages.length}</button>{/if}
+                  {#each long?shortlist(folder.pages):folder.pages as p (p.id)}{@render branch(p, 1,g.pages)}
                   {:else}<button class="empty-folder" onclick={()=>addIn(g,folder)}>+ Add {folder.kinds.length===1?folder.kinds[0]||g.type.name:g.type.name}</button>{/each}
                 {/if}
               {/each}

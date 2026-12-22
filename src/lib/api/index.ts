@@ -7,6 +7,7 @@ import type { BattleMap, Board, BoardSummary, Graph, MapSummary, WorldMap, Page,
 import { tauriApi } from './tauri';
 import { localApi } from './local';
 
+export type FactRow=[id:string,key:string,value:unknown];
 export interface NoteVersion {seq:number;page:string;title:string;stamp:number;deleted:boolean}
 
 export interface DeviceConfig {
@@ -74,6 +75,8 @@ export interface LairApi {
   deleteType(id: string): Promise<void>;
   listPages(): Promise<PageSummary[]>;
   threadSources(): Promise<[id:string,status:string,body:string][]>;
+  /** Role, place, faction and the like for every note, one row per property (lower-case key). */
+  noteFacts(): Promise<FactRow[]>;
   noteVersions():Promise<NoteVersion[]>;
   noteVersion(seq:number):Promise<Page>;
   getPage(id: string): Promise<Page | null>;

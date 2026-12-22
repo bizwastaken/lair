@@ -51,6 +51,7 @@ export const tauriApi: LairApi = {
   deleteType: (id) => invoke('delete_type', { id }),
   listPages: () => invoke('list_pages'),
   threadSources: () => invoke('thread_sources'),
+  noteFacts: () => invoke('note_facts'),
   noteVersions: () => invoke('note_versions'),
   noteVersion: (seq) => invoke('note_version',{seq}),
   getPage: (id) => invoke('get_page', { id }),

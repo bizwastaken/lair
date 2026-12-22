@@ -35,7 +35,7 @@ function card(typeId:string, subtype:string, icon:string, fields:Field[], sectio
   return {
     id:'card-'+typeId+'-'+name.toLowerCase().replaceAll(' ','-'), typeId, name,
     subtype:subtype || undefined, icon, fields, body:g(sections),
-    description:sections[0][1],
+    description:(sections.find(([h])=>h!=='At the Table')??sections[0])[1],
   };
 }
 
@@ -74,6 +74,46 @@ const cardTemplates:Template[]=[
     ['Stock','What brings people to this merchant?'],['Bargaining','What would they accept in place of coin?'],['Local news','What have they heard from travellers?']]),
   card('character','Patron','coins',[text('offer','Offer'),links('work','Commissions','quest')],[
     ['Request','What do they need the party to do?'],['Terms','What can they promise in return?'],['Motive','Why are they asking outsiders?']]),
+  card('character','Ally','heart',[text('offers','Can help with')],[
+    ['At the Table','How do they look and sound?'],['Help','What can the party ask of them?'],['Limits','What would they refuse to do?']]),
+  card('character','Companion','users',[text('calling','Calling')],[
+    ['At the Table','How do they look and sound?'],['In a fight','What do they do on their turn?'],['Reason','Why do they travel with the party, and what would make them leave?']]),
+  card('character','Hireling','hand',[text('wage','Wage')],[
+    ['At the Table','How do they look and sound?'],['Work','What are they paid to do?'],['Limits','What was not part of the deal?']]),
+  card('character','Henchman','skull',[links('serves','Serves','character')],[
+    ['At the Table','How do they look and sound?'],['Orders','What have they been told to do?'],['Breaking point','What would make them run, talk or switch sides?']]),
+  card('character','Rival','swords',[text('contest','Competing for')],[
+    ['At the Table','How do they look and sound?'],['Contest','What do they want that the party wants too?'],['Next move','What do they do if the party is slow?']]),
+  card('character','Ruler','crown',[links('rules','Rules over','location')],[
+    ['At the Table','How do they look and sound?'],['Rule','What do their people say about them?'],['Pressure','Who or what threatens their position?']]),
+  card('character','Noble','gem',[text('title','Title')],[
+    ['At the Table','How do they look and sound?'],['Influence','What can they arrange with a word?'],['Scandal','What would they pay to keep quiet?']]),
+  card('character','Official','scale',[text('office','Office')],[
+    ['At the Table','How do they look and sound?'],['Authority','What needs their permission?'],['Way around','What makes them bend the rules?']]),
+  card('character','Innkeeper','beer',[links('inn','Inn','location')],[
+    ['At the Table','How do they look and sound?'],['The house','What do a bed and a meal cost?'],['Overheard','What have they heard this week?']]),
+  card('character','Artisan','hammer',[text('craft','Craft')],[
+    ['At the Table','How do they look and sound?'],['Work','What can they make or mend, and how long does it take?'],['Materials','What are they short of?']]),
+  card('character','Guard','shield',[text('post','Post')],[
+    ['At the Table','How do they look and sound?'],['Orders','Who are they watching for?'],['Off duty','What gets them talking?']]),
+  card('character','Soldier','sword',[text('rank','Rank')],[
+    ['At the Table','How do they look and sound?'],['Orders','Who do they answer to, and where are they headed?'],['Doubt','Which order would they not follow?']]),
+  card('character','Priest','church',[text('office','Office')],[
+    ['At the Table','How do they look and sound?'],['Services','What can they offer, and what do they ask for it?'],['Belief','Where do they and their faith disagree?']]),
+  card('character','Scholar','book-open',[text('field','Field')],[
+    ['At the Table','How do they look and sound?'],['Knowledge','What can they answer?'],['Obsession','What are they trying to find out?']]),
+  card('character','Criminal','lock',[text('trade','Trade')],[
+    ['At the Table','How do they look and sound?'],['Business','What do they deal in, and who protects them?'],['Leverage','Who is after them?']]),
+  card('character','Spy','eye',[text('cover','Cover')],[
+    ['At the Table','How do they look and sound in their cover?'],['Employer','Who do they really work for?'],['Slip','What could give them away?']]),
+  card('character','Guide','compass',[text('knows','Knows the way through')],[
+    ['At the Table','How do they look and sound?'],['Route','Where will they take the party, and for how much?'],['Refusal','Where will they not go?']]),
+  card('character','Sailor','ship',[text('ship','Ship')],[
+    ['At the Table','How do they look and sound?'],['Voyage','Where are they bound next?'],['Cargo','What are they carrying?']]),
+  card('character','Performer','music',[text('act','Act')],[
+    ['At the Table','How do they look and sound?'],['Show','What do people come to see?'],['Travels','Where were they last, and what did they see there?']]),
+  card('character','Deity','sparkles',[text('domains','Domains'),text('symbol','Symbol')],[
+    ['Presence','How do they appear or make themselves known?'],['Worship','What do they ask of followers?'],['Favour','What earns their help or their anger?']]),
   card('character','Hero','star',[text('calling','Calling'),links('allies','Allies','character')],[
     ['First impression','What do people recognise this hero for?'],['Vow','Who are they sworn to protect?'],['Dilemma','What might make them break that promise?']]),
   card('character','Mage','wand',[text('tradition','Arcane tradition'),links('spells','Spells','item')],[
