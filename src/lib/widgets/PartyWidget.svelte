@@ -30,7 +30,7 @@
   };
 
   async function addMember() {
-    await app.newPage('character', '', { subtype: 'Party member' });
+    await app.newPartyMember();
   }
 </script>
 
