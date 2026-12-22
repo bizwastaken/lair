@@ -4,22 +4,19 @@
   import {cap,words as list,speedLine} from './referenceFormat';
   import { crOf, xpOf, profBonus, vitals, type Entry } from './compendium.svelte';
   import { mod, signed } from './dice';
+  import {featureName,ruleText} from './statblockText';
 
   let { entry }: { entry: Entry } = $props();
   const s = $derived(entry.data);
   const v = $derived(vitals(entry));
 
+  const scores = $derived({ abilities: s.abilities, pb: profBonus(crOf(entry)) });
   const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   function rich(t: unknown): string {
     const text = typeof t === 'string' ? t : Array.isArray((t as any)?.items) ? (t as any).items.map((i: any) => (typeof i === 'string' ? i : `${i.name ?? ''} ${i.entry ?? (i.entries ?? []).join(' ')}`)).join('\n') : typeof (t as any)?.entries === 'object' ? (t as any).entries.join(' ') : '';
-    return esc(text)
-      .replace(/`(atk|dmg|damage):([\w+\- ]+)`/g, (_,k,v)=> {
-        const value=v.replace(/\b(STR|DEX|CON|INT|WIS|CHA|PB)\b/g, (a:string)=>String(a==='PB'?profBonus(crOf(entry)):mod(Number(s.abilities?.[a.toLowerCase()]??10)))).replace(/\+\-/g,'-');
-        const bonus=k==='atk' && /^[+\-]?\d+([+\-]\d+)*$/.test(value);
-        return '`'+(k==='dmg'?'damage':k)+':'+(bonus?String(value.match(/[+\-]?\d+/g).reduce((n:number,x:string)=>n+Number(x),0)):value)+'`';
-      })
+    return esc(ruleText(text,scores))
       .replace(/`atk:([+-]?\d+)`/g, (_, b) => `<button type="button" class="r" data-roll="1d20${b.startsWith('-') ? b : '+' + b.replace('+', '')}">${b.startsWith('-') ? b : '+' + b.replace('+', '')}</button>`)
-      .replace(/`damage:([0-9dD+\s-]+)`/g, (_, x) => `<button type="button" class="r" data-roll="${x.replace(/\s/g, '')}">${x}</button>`)
+      .replace(/`(?:damage|dice):([0-9dD+\s-]+)`/g, (_, x) => `<button type="button" class="r" data-roll="${x.replace(/\s/g, '')}">${x}</button>`)
       .replace(/`[a-z]+:([^`]+)`/g, '$1')
       .replace(/\{@\w+ ([^}|]+)[^}]*\}/g, '$1')
       .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
@@ -33,7 +30,7 @@
   const typeLine = $derived(
     [
       (Array.isArray(s.size)?s.size:[s.size??'']).map((x: string) => SIZE[x] ?? x).join(' or '),
-      typeof s.type === 'string' ? cap(s.type)+(s.subtype?' ('+list(s.subtype)+')':'') : s.type?.type ? `${s.type.type}${s.type.tags?.length ? ` (${s.type.tags.join(', ')})` : ''}` : '',
+      s.type?.type?.choose ? s.type.type.choose.join(' or ') : typeof s.type === 'string' ? cap(s.type)+(s.subtype?' ('+list(s.subtype)+')':'') : s.type?.type ? `${s.type.type}${s.type.tags?.length ? ` (${s.type.tags.join(', ')})` : ''}` : '',
     ].filter(Boolean).join(' ') + (s.alignment ? `, ${align(s.alignment)}` : ''),
   );
   const speed=$derived(speedLine(s.speed));
@@ -59,15 +56,15 @@
   <div class="rule"></div>
   <div class="top">
     <div><strong>Armor Class.</strong> {v.ac}{armor?' ('+armor+')':''}</div>
-    <div><strong>Initiative</strong> <button type="button" class="r" data-roll={'1d20'+signed(v.init)}>{signed(v.init)}</button> ({10+v.init})</div>
+    <div><strong>Initiative</strong> <button type="button" class="r" data-label="Initiative" data-roll={'1d20'+signed(v.init)}>{signed(v.init)}</button> ({10+v.init})</div>
   </div>
-  <div class="fact"><strong>Hit Points.</strong> {v.hp}{#if v.formula}{" "}(<button type="button" class="r" data-roll={v.formula.replace(/\s/g,'')}>{v.formula}</button>){/if}</div>
+  <div class="fact"><strong>Hit Points.</strong> {v.hp}{#if v.formula}{" "}(<button type="button" class="r" data-label="Hit points" data-roll={v.formula.replace(/\s/g,'')}>{v.formula}</button>){/if}</div>
   <div class="fact"><strong>Speed.</strong> {speed||'—'}</div>
   <div class="rule"></div>
   <div class="abil">
     {#each ABIL as a}
       {@const score=Number(s.abilities?.[a]??10)}
-      <button type="button" title={'Roll '+a.toUpperCase()} data-roll={'1d20'+signed(mod(score))}><strong>{a.toUpperCase()}</strong>{score} ({signed(mod(score))})</button>
+      <button type="button" title={'Roll '+a.toUpperCase()} data-label={a.toUpperCase()} data-roll={'1d20'+signed(mod(score))}><strong>{a.toUpperCase()}</strong>{score} ({signed(mod(score))})</button>
     {/each}
   </div>
   <div class="rule"></div>
@@ -91,14 +88,15 @@
   {#each sections as [title, items]}
     {#if items?.length && title===(tabs.includes(tab)?tab:tabs[0])}
       {#each items as it}
-        <p><b class="nm">{it.name}.</b> {@html rich({ entries: it.entries ?? [] })}</p>
+        {@const feature=featureName(it)}
+        <p><b class="nm">{feature.name}{#if feature.limit}{" "}({#if feature.rolls}<button type="button" class="r" title="Roll to recharge" data-label={feature.name+' recharge'} data-roll="1d6">{feature.limit}</button>{:else}{feature.limit}{/if}){/if}.</b> {@html rich({ entries: it.entries ?? [] })}</p>
       {/each}
     {/if}
   {/each}
   {#if spells.length}
     <h4>Spellcasting</h4>
     {#each spells as sp}
-      <p><b class="nm">{sp.name}.</b> {(sp.headerEntries ?? []).join(' ')}</p>
+      <p><b class="nm">{sp.name}.</b> {@html rich({ entries: sp.headerEntries ?? [] })}</p>
       {#if sp.will?.length}<p class="spells">At will: {sp.will.join(', ')}</p>{/if}
       {#each Object.entries(sp.daily ?? {}) as [k, list]}
         <p class="spells">{k.replace('e', '')}/day{k.endsWith('e') ? ' each' : ''}: {(list as string[]).join(', ')}</p>

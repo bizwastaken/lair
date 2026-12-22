@@ -1,6 +1,8 @@
 // Initiative tracker state, shared by the Home widget and (later) the VTT module.
 // Saved in the world's `initiative` setting so a paused fight survives a restart.
 import {changesBetween,reverseChange,type Change} from './combatLog';
+import {applyAmount,type Amount} from './damage';
+import {firstTurn,stepTurn} from './turns';
 import {tickConditions,type TurnEdge,type Timers} from './conditionTimers';
 import { wayfarer } from './wayfarer.svelte';
 import { followOwners, linkParty, mergeSummons, summonKey, type SummonLink } from './webParty';
@@ -67,6 +69,8 @@ class Initiative {
   combat = $state<Combat>(blank());
   /** Start was pressed while players were still rolling. */
   holding = $state(false);
+  /** Concentration saves owed since the turn began, by combatant. A reminder only, so not saved. */
+  saves = $state<Record<string,number>>({});
 
   constructor() {
     wayfarer.listener = {
@@ -88,12 +92,14 @@ class Initiative {
     const saved = app.settings.initiative as Combat | undefined;
     this.combat = saved?.list ? $state.snapshot(saved) : blank();
     this.last=$state.snapshot(this.combat);
+    this.saves={};
     this.history=[];
   }
 
   undo(){
     if(!this.previous)return;
     const active=this.combat.started;
+    this.saves={};
     this.combat=$state.snapshot(this.previous);
     this.history=this.history.slice(0,-1);
     this.last=$state.snapshot(this.combat);
@@ -352,7 +358,7 @@ class Initiative {
     this.holding=false;
     this.rollMissing(false,false);
     this.combat.started = true;
-    this.combat.turn = 0;
+    this.combat.turn = firstTurn(this.combat.list,app.prefs.skipFallen);
     this.combat.round = 1;
     this.save();
   }
@@ -364,18 +370,15 @@ class Initiative {
     if (this.combat.paused) return this.resume();
     // Immediately stepping back restores effects that expired on the last advance.
     const prior=this.previous;
-    if(dir===-1&&prior?.started&&prior.round*len+prior.turn===this.combat.round*len+this.combat.turn-1&&
-       prior.list.length===len&&prior.list.every((x,i)=>x.id===this.combat.list[i].id))return this.undo();
-    if(dir===1)this.tick('end');
-    let t = this.combat.turn + dir;
-    if (t >= len) {
-      t = 0;
-      this.combat.round++;
-    } else if (t < 0) {
-      t = len - 1;
-      this.combat.round = Math.max(1, this.combat.round - 1);
+    const skip=app.prefs.skipFallen;
+    if(dir===-1&&prior?.started&&prior.list.length===len&&prior.list.every((x,i)=>x.id===this.combat.list[i].id)){
+      const led=stepTurn(prior.list,prior.turn,prior.round,1,skip);
+      const moved=prior.turn!==this.combat.turn||prior.round!==this.combat.round;
+      if(moved&&led.turn===this.combat.turn&&led.round===this.combat.round)return this.undo();
     }
-    this.combat.turn = t;
+    if(dir===1)this.tick('end');
+    this.saves={};
+    Object.assign(this.combat,stepTurn(this.combat.list,this.combat.turn,this.combat.round,dir,skip));
     if(dir===1)this.tick('start');
     this.save();
   }
@@ -395,14 +398,25 @@ class Initiative {
 
   /** Damage comes off temporary HP first. Negative heals. */
   hurt(id: string, amount: number) {
-    const c = this.combat.list.find((x) => x.id === id);
-    if (!c || !amount) return;
-    if (amount > 0) {
-      const fromTemp = Math.min(c.temp, amount);
-      c.temp -= fromTemp;
-      c.hp = Math.max(0, c.hp - (amount - fromTemp));
-    } else c.hp = Math.min(c.max || Infinity, c.hp - amount);
+    if(amount)this.affect([id],{kind:amount>0?'damage':'heal',value:Math.abs(amount)});
+  }
+
+  /** The same damage, healing or temporary HP for several at once, as a single step in Undo. */
+  affect(ids:string[],amount:Amount,halved:string[]=[]){
+    const owed:string[]=[],lost:string[]=[];
+    let found=false;
+    for(const c of this.combat.list){
+      if(!ids.includes(c.id))continue;
+      found=true;
+      const holding=c.conditions.includes('Concentrating');
+      const dc=applyAmount(c,{...amount,value:halved.includes(c.id)?Math.floor(amount.value/2):amount.value});
+      if(dc){this.saves[c.id]=Math.max(dc,this.saves[c.id]??0);owed.push(c.name+' DC '+dc)}
+      else if(holding&&!c.conditions.includes('Concentrating')){delete this.saves[c.id];lost.push(c.name)}
+    }
+    if(!found)return;
     this.save();
+    const news=[owed.length&&'Concentration save: '+owed.join(', ')+'.',lost.length&&lost.join(', ')+' lost concentration.'].filter(Boolean);
+    if(news.length)app.notify(news.join(' '));
   }
 
   private tick(edge:TurnEdge){
@@ -427,6 +441,7 @@ class Initiative {
     const c = this.combat.list.find((x) => x.id === id);
     if (!c) return;
     if(c.timers)delete c.timers[cond];
+    if(cond==='Concentrating')delete this.saves[id];
     c.conditions = c.conditions.includes(cond) ? c.conditions.filter((x) => x !== cond) : [...c.conditions, cond];
     this.save();
   }
@@ -451,6 +466,7 @@ class Initiative {
   end(keepPartyOnly=false) {
     if (this.combat.started) wayfarer.update(blank());
     this.holding=false;
+    this.saves={};
     wayfarer.close();
     this.combat = { list: this.combat.list.filter((c) => !keepPartyOnly||c.side === 'party').map(({order,timers,summon,...c}) => ({ ...c, init: null, conditions: [], ...(summon&&{summon:{owner:summon.owner,key:summon.key,...(summon.follows&&{follows:true})}}) })), turn: 0, round: 1, started: false };
     this.save(false);
@@ -459,6 +475,7 @@ class Initiative {
   clear() {
     if (this.combat.started) wayfarer.update(blank());
     this.holding=false;
+    this.saves={};
     wayfarer.close();
     this.combat = blank();
     this.save(false);

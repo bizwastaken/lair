@@ -228,12 +228,17 @@ Creature Pane follows the current turn and shows the next creature during a part
 | Tool | Shortcut | At the table |
 | --- | --- | --- |
 | Initiative | Alt + I | Add the party, enter player rolls and start combat. Click a foe’s name to inspect its stat block. |
+| Dice | Alt + D | Click a die, or right-click it to roll several. Type a roll and press Enter; the up arrow brings back earlier ones. Click a result to roll it again, or right-click to save it as a button. Stat block rolls land in the same log. |
 | Creature Pane | Alt + B | Find a creature, select a trait or action tab and click a roll. Add it to initiative or edit a copy. |
 | Currency | Alt + C | Enter the coins and party size. Each share uses whole coins. The remainder stays separate. |
 | Encounter Builder | Alt + E | Enter one level per party member. Add foes, change quantities and check the 2024 XP budget. Save a named encounter to use again. |
 | Shops | Alt + H | Name the shop, choose a trade, roll a merchant and restock. Merchant attitude and haggling adjust the base percentage. Selling a unit updates stock and sales. Create a shop note for live inventory and a link back to the shop. |
 | Statblock Builder | Alt + K | Start blank or use Randomise to pick a creature by type and CR. Edit the copy with a live preview. Save to Bestiary creates a linked note. |
 | Compendium | Alt + L | Search creatures, spells, equipment and conditions. Click an entry to read its details. |
+
+Compendium and Creature Pane search by what a thing is as well as its name: try `cr 3 undead`, `level 3 fire` or `rare ring`. The lists below the box narrow by challenge, type, place, level, class, school, kind or rarity. **Pick one** opens a random match. Each name is listed once in its newest version; choose **Every version** or a book to see the others. Right-click a creature to add up to eight to initiative.
+
+In a stat block, right-click an attack for advantage or disadvantage, or damage for a critical hit. Click **Recharge** to roll for it.
 
 ### Preparing encounters
 
@@ -253,7 +258,13 @@ Turn on **Calculate HP** to use size and Constitution. Select damage types under
 
 Use the players button to select participants, or **Start Combat** to include the whole party if no players were selected. **Saved Encounters** adds foes directly. Drag a name to reorder, or hold Alt and press an arrow key in the initiative field. **Pause** keeps the current round and turn for **Resume Combat**. In the options menu, **End combat** keeps the roster and HP. **New encounter** keeps only the party.
 
-Click an HP value, type damage and press Enter. Use `+5` to heal or `t5` for temporary HP. Undo steps back through up to 30 changes in the current session. To fix one mistake without rewinding turns, open **HP and conditions** below the roster and choose **Undo** beside that change. The list is saved with the fight and clears when it ends. Use **Condition timer** in a row’s menu to expire an effect after a number of that combatant’s turns. Pick the start or end of the turn. Zero keeps the condition until removed. Click the condition to adjust it or right-click to remove it. Type `/` in a note for callouts including Read aloud, Clue, Skill check, Hazard, NPC, Combat and Loot.
+Click an HP value, type damage and press Enter. Sums work too, such as `8+5` or `27/2`. Use `+5` to heal or `t5` for temporary HP. HP turns red at half or below.
+
+**Hit several** is for a fireball or a mass heal. Type the amount, click everyone affected, and click again for half. **Apply** changes them all as one step in Undo.
+
+When someone who is Concentrating takes damage, their condition shows the save DC until the next turn. Dropping to 0 HP ends concentration. Creatures at 0 HP are skipped, while players at 0 HP still get their turn. Turn skipping off in **Settings → Core modules → Initiative**. Click a condition for a one-line reminder of what it does.
+
+Undo steps back through up to 30 changes in the current session. To fix one mistake without rewinding turns, open **HP and conditions** below the roster and choose **Undo** beside that change. The list is saved with the fight and clears when it ends. Use **Condition timer** in a row’s menu to expire an effect after a number of that combatant’s turns. Pick the start or end of the turn. Zero keeps the condition until removed. Click the condition to adjust it or right-click to remove it. Type `/` in a note for callouts including Read aloud, Clue, Skill check, Hazard, NPC, Combat and Loot.
 
 **Currency** starts with standard D&D coins and splits the purse between party members. Change the number for a different group. Expand **Coin values** for conversions and electrum. Open **Currencies** to add a system, set a campaign default or assign Atlas locations. Each system has its own purse. Select **Pay out in** to convert the total and shares without moving coins between purses. A linked location opens its currency from the infobox. Rates use copper as a common unit. Any fraction smaller than the smallest payout coin stays in the remainder as CP. Shops quote the currency of their location. Gamemaster looks at the shop note, then the places it sits inside, then the campaign default. Use the currency list beside **Stock** to choose another. Base prices are still entered in standard coins, and any part too small for the local coins is shown as CP.
 
