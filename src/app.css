@@ -610,6 +610,13 @@ details.callout[open] > summary::after { content: '−'; }
   --brass:#e8b46e;
   --art-accent:#ffda97;
   --copper:#984123;
+  /* Book covers (src/lib/books.ts). */
+  --leather-oxblood:#5b241f;
+  --leather-forest:#2d3f2f;
+  --leather-navy:#26344a;
+  --leather-umber:#4a3323;
+  --leather-plum:#452a3d;
+  --leather-slate:#34383b;
   --paper-shadow:0 2px 4px #452a1008;
 }
 html.still *,html.still *::before,html.still *::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}

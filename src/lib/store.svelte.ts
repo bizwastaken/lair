@@ -2,6 +2,7 @@ import {campaignStyle} from './styleSettings';
 // App-wide state (Svelte 5 runes). Components read `app` directly and call
 // the actions below; all persistence goes through `api`.
 
+import {kindOf,type Kind} from './books';
 import {leavePreparation, showTool, toolkit} from './toolkit.svelte';
 import {emptyTabs, restoreTabs, selectTab, closeTab, mergeTabs, type Pane} from './noteTabs';
 import { wayfarer } from './tools/wayfarer.svelte';
@@ -56,7 +57,9 @@ class AppState {
   settings = $state<Settings>({});
   style = $derived(campaignStyle(this.settings));
   prefs = $derived(readPrefs(this.settings));
-  private modulesOff = $derived(readOff(this.settings.modulesOff));
+  /** A campaign, a mini adventure or a one-shot. */
+  kind = $derived(kindOf(this.settings));
+  private modulesOff = $derived(readOff(this.settings.modulesOff,this.kind));
   /** The settings window, and which page it shows. Null when closed. */
   settingsOpen = $state<{tab:string}|null>(null);
   parchment = $derived(this.style.theme==='parchment');
@@ -379,11 +382,11 @@ class AppState {
   }
 
   /** Finish onboarding: save answers and seed starter types once. */
-  async createWorld(answers: { name: string; genre: string; purpose: string }) {
+  async createWorld(answers: { name: string; genre: string; kind?: Kind }) {
     if (!this.types.length) for (const t of STARTER_TYPES) await api.saveType(t);
     await this.setSetting('name', answers.name);
     await this.setSetting('genre', answers.genre);
-    await this.setSetting('purpose', answers.purpose);
+    await this.setSetting('kind', answers.kind ?? 'campaign');
     await this.setSetting('onboarded', true);
     await this.refresh();
   }

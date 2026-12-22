@@ -25,6 +25,8 @@ export const tauriApi: LairApi = {
   deviceConfig: () => invoke('device_config'),
   openWorld: (folder, create = false) => invoke('open_world', { folder, create }),
   closeWorld: () => invoke('close_world'),
+  shelf: () => invoke('shelf'),
+  forgetWorld: (folder) => invoke('forget_world', { folder }),
   pickFolder: async (title) => {
     const r = await open({ directory: true, multiple: false, title });
     return typeof r === 'string' ? r : null;

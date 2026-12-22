@@ -271,4 +271,3 @@ export const GENRES = [
   'Solarpunk', 'Steampunk', 'Cozy', 'Dark Academia', 'Gaslamp',
 ];
 
-export const PURPOSES = ['Running a TTRPG campaign', 'Worldbuilding', 'Writing fiction', 'A game or one-shot', 'Something else'];

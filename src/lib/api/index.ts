@@ -4,6 +4,7 @@
 // developed and previewed without building Rust.
 
 import type { BattleMap, Board, BoardSummary, Graph, MapSummary, WorldMap, Page, PageSummary, PageType, Relation, SearchHit, Settings } from '../types';
+import type { Book } from '../books';
 import type { WebMember } from '../tools/webParty';
 import { tauriApi } from './tauri';
 import { localApi } from './local';
@@ -53,6 +54,10 @@ export interface LairApi {
   /** Open or create the world in a folder; returns its settings. */
   openWorld(folder: string, create?: boolean): Promise<Settings>;
   closeWorld(): Promise<void>;
+  /** Every known world on this device, read without opening it. */
+  shelf(): Promise<Book[]>;
+  /** Take a world off this device's shelf. Its files stay where they are. */
+  forgetWorld(folder: string): Promise<DeviceConfig>;
   /** Ask the user for a folder. Null if cancelled or unsupported. */
   pickFolder(title: string): Promise<string | null>;
   setLibrary(path: string | null): Promise<DeviceConfig>;

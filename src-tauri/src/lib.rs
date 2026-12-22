@@ -95,6 +95,10 @@ fn set_library(app: AppHandle, path: Option<String>) -> R<DeviceConfig> {
 #[tauri::command]
 fn open_world(app: AppHandle, s: State<AppState>, folder: String, create: bool) -> R<HashMap<String, Value>> {
     let dir = PathBuf::from(&folder);
+    // A new book may name a folder that doesn't exist yet. Opening never makes one.
+    if create {
+        std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    }
     let db = Db::campaign(&dir, create)?;
     if let Err(err) = backup_dir(&app, &dir).and_then(|b| db.daily_backup(&b)) {
         log::warn!("backup failed: {err}");
@@ -108,9 +112,39 @@ fn open_world(app: AppHandle, s: State<AppState>, folder: String, create: bool) 
     c.last = Some(folder.clone());
     c.recent.retain(|r| r != &folder);
     c.recent.insert(0, folder);
-    c.recent.truncate(8);
+    c.recent.truncate(SHELF);
     write_config(&app, &c)?;
     Ok(settings)
+}
+
+/// The most books the shelf remembers.
+const SHELF: usize = 200;
+
+#[derive(Serialize)]
+struct Book {
+    folder: String,
+    /// False when the drive is unplugged or the folder has moved.
+    found: bool,
+    settings: HashMap<String, Value>,
+}
+
+/// Every world this device knows, with what its cover needs. Reads the files and never changes them.
+#[tauri::command]
+async fn shelf(app: AppHandle) -> Vec<Book> {
+    let read = |folder: String| {
+        let settings = Db::cover(Path::new(&folder));
+        Book { found: settings.is_some(), settings: settings.unwrap_or_default(), folder }
+    };
+    read_config(&app).recent.into_iter().map(read).collect()
+}
+
+/// Take a world off the shelf. Its folder is left alone.
+#[tauri::command]
+fn forget_world(app: AppHandle, folder: String) -> R<DeviceConfig> {
+    let mut c = read_config(&app);
+    c.recent.retain(|r| r != &folder);
+    write_config(&app, &c)?;
+    Ok(c)
 }
 
 #[tauri::command]
@@ -486,6 +520,8 @@ pub fn run() {
             set_library,
             open_world,
             close_world,
+            shelf,
+            forget_world,
             list_library,
             export_markdown,
             wayfarer::wayfarer,
