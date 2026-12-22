@@ -19,13 +19,14 @@ export type MapLook={
   routeInk:string;
   line:'dashed'|'solid'|'dotted';
   tint:number;
+  wash:'none'|'aged'|'ink';
   frame:boolean;
   compass:boolean;
   previews:boolean;
 };
 export const original:MapLook={
   finish:'vellum',marker:'seal',markerSize:32,names:'smart',lettering:'plate',textSize:14,
-  routeInk:'',line:'dashed',tint:20,frame:true,compass:true,previews:true
+  routeInk:'',line:'dashed',tint:20,wash:'none',frame:true,compass:true,previews:true
 };
 export const sliders=[['markerSize','Marker size',22,46],['textSize','Name size',11,20],['tint','Territory fill',0,65]] as const;
 export function mapLook(campaign?:Partial<MapLook>,map?:Partial<MapLook>):MapLook{
@@ -33,7 +34,7 @@ export function mapLook(campaign?:Partial<MapLook>,map?:Partial<MapLook>):MapLoo
   for(const patch of [campaign,map]){
     if(!patch||typeof patch!=='object')continue;
     if(patch.finish&&Object.hasOwn(finishes,patch.finish))look.finish=patch.finish;
-    const allowed={marker:['seal','drop','shield','dot'],names:['smart','all','hover'],lettering:['plate','ink','smallcaps'],line:['dashed','solid','dotted']};
+    const allowed={marker:['seal','drop','shield','dot'],names:['smart','all','hover'],lettering:['plate','ink','smallcaps'],line:['dashed','solid','dotted'],wash:['none','aged','ink']};
     for(const key of Object.keys(allowed) as (keyof typeof allowed)[]){
       const v=patch[key];
       if(v&&allowed[key].includes(v))Object.assign(look,{[key]:v});
@@ -49,6 +50,22 @@ export function mapLook(campaign?:Partial<MapLook>,map?:Partial<MapLook>):MapLoo
     if(typeof patch.routeInk==='string'&&/^(?:#[0-9a-f]{6})?$/i.test(patch.routeInk))look.routeInk=patch.routeInk;
   }
   return look;
+}
+/** Grid squares for the lettered border: ten along the longer side. */
+export function mapGrid(w:number,h:number){
+  const cell=Math.max(w,h)/10||1;
+  return {cols:Math.max(1,Math.round(w/cell)),rows:Math.max(1,Math.round(h/cell))};
+}
+export function gridRef({x,y}:{x:number;y:number},{cols,rows}:{cols:number;rows:number}){
+  const at=(v:number,n:number)=>Math.max(0,Math.min(n-1,Math.floor(v*n)));
+  return String.fromCharCode(65+at(x,cols))+(at(y,rows)+1);
+}
+/** Dark or light lettering, whichever reads on a pin's own colour. */
+export function inkOn(colour:string){
+  const hex=/^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(colour);
+  if(!hex)return 'light';
+  const [r,g,b]=hex.slice(1).map(v=>{const n=parseInt(v,16)/255;return n<=.04045?n/12.92:((n+.055)/1.055)**2.4});
+  return .2126*r+.7152*g+.0722*b>.3?'dark':'light';
 }
 export function distanceBar(width:number,scale?:MapScale){
   if(!scale||!(width>0&&scale.perWidth>0))return;

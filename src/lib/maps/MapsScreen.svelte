@@ -7,6 +7,7 @@
   import Icon from '../components/Icon.svelte';
   import {ancestors,type MapIndex} from './atlas';
   import { pickImage } from '../image';
+  import {liveSpot} from './whereabouts';
   import type {PartyDesk} from '../party';
 
   let {place}:{place?:string}=$props();
@@ -36,8 +37,11 @@
     return list.sort((a,b)=>sort==='recent'?b.updated-a.updated:a.name.localeCompare(b.name));
   });
   // The map that shows the party's place itself, not the ones it is nested in.
-  const partyAt=$derived((app.settings.partyDeskV1 as PartyDesk|undefined)?.location);
-  const partyMaps=$derived(new Set(partyAt?.note?directory.filter(m=>m.pins.some(p=>(p.pageId??app.pageByTitle.get(linkTitle(p.title??'').toLowerCase())?.id)===partyAt.note)).map(m=>m.id):[]));
+  const desk=$derived(app.settings.partyDeskV1 as PartyDesk|undefined);
+  const partyAt=$derived(desk?.location);
+  const spot=$derived.by(()=>{const at=liveSpot(desk);return at&&maps.some(m=>m.id===at.map)?at:undefined});
+  const partyName=$derived(app.pageById.get((spot?.note??(spot?.name?'':partyAt?.note))??'')?.title??spot?.name??partyAt?.name);
+  const partyMaps=$derived(new Set(spot?[spot.map]:partyAt?.note?directory.filter(m=>m.pins.some(p=>(p.pageId??app.pageByTitle.get(linkTitle(p.title??'').toLowerCase())?.id)===partyAt.note)).map(m=>m.id):[]));
   async function load() {
     [maps,directory]=await Promise.all([api.listMaps(),api.mapPins()]);
   }
@@ -105,7 +109,7 @@
             <strong class="display">{m.name}</strong>
             {#if m.caption}<span class="caption">{m.caption}</span>{/if}
             <span class="muted"><Icon name="map-pin" size={13}/> {m.pins === 1 ? '1 pin' : `${m.pins} pins`}{#if m.children} · {m.children} nested {m.children===1?'map':'maps'}{/if}</span>
-            {#if partyMaps.has(m.id)}<span class="party"><Icon name="users" size={13}/> The party is here, at {partyAt!.name}</span>{/if}
+            {#if partyMaps.has(m.id)}<span class="party"><Icon name="flag" size={13}/> The party is here: {partyName}</span>{/if}
           </div>
         </button>
         {#if !note&&m.hits.length}
