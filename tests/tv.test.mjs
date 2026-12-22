@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {sightOutline,crosses,cutWalls} from '../src/modules/vtt/sight.ts';
-import {defaultSetup,pixelsPerInch,tvBox} from '../src/modules/vtt/tvView.ts';
+import {camera,defaultSetup,pixelsPerInch,readSetup,squaresShown,tvBox,zoomRange} from '../src/modules/vtt/tvView.ts';
 
 const p=(x,y)=>({x,y});
 function sees(from,to,walls,radius=0){
@@ -60,4 +60,25 @@ test('mini scale makes one square one inch on the TV',()=>{
 test('a turned full map swaps its sides',()=>{
   const box=tvBox({...defaultSetup(),rotation:90},{width:1,height:1},{width:1,height:1},24,800);
   assert.deepEqual([box.width,box.height],[800,1200]);
+});
+test('the screen is 55 inches until someone says otherwise',()=>{
+  assert.equal(defaultSetup().diagonal,55);
+  assert.equal(readSetup({}).diagonal,55);
+  assert.equal(readSetup({diagonal:43,calibration:1,mode:'real'}).diagonal,55);
+  assert.equal(readSetup({diagonal:43,calibration:1,mode:'real'}).mode,'real');
+  // Measured with the test bar, picked since, or never the default: all are choices.
+  assert.equal(readSetup({diagonal:43,calibration:1.03}).diagonal,43);
+  assert.equal(readSetup({diagonal:43,calibration:1,v:2}).diagonal,43);
+  assert.equal(readSetup({diagonal:65,calibration:1}).diagonal,65);
+});
+test('a 55 inch screen holds 47 by 26 one inch squares',()=>{
+  const tv={width:1920,height:1080};
+  assert.deepEqual(squaresShown(defaultSetup(),tv,tv),{across:47,down:26});
+  assert.deepEqual(squaresShown({...defaultSetup(),rotation:90},tv,tv),{across:26,down:47});
+});
+test('the map can be far smaller than the view, but never lost',()=>{
+  assert.ok(zoomRange.min<=.2);
+  assert.deepEqual(camera(.25,{x:-1800,y:-1200},800),{x:-1800,y:-1200});
+  const far=camera(.25,{x:9999,y:-9999},800);
+  assert.deepEqual([far.x+600/.25,far.y+400/.25],[1200,0]);
 });

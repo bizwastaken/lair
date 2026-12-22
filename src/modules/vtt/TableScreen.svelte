@@ -5,6 +5,7 @@
   import Icon from '../../lib/components/Icon.svelte';
   import type {BattleMap} from '../../lib/types';
   import Battlefield from './Battlefield.svelte';
+  import TvSize from './TvSize.svelte';
   import TvControls from './TvControls.svelte';
   import {tv} from './tv.svelte';
   import {pickImage} from '../../lib/image';
@@ -71,6 +72,7 @@
     {/if}
     <button class="btn small primary" disabled={!maps||busy} onclick={add}><Icon name="plus" size={14}/>New battlemap</button>
     {#if !tv.open}<button class="btn small" title="Open the players' screen for your TV" onclick={()=>{tv.show();if(tv.open)tv.key=mapKey}}><Icon name="monitor" size={14}/>Player screen</button>{/if}
+    <button class="btn small" title="How big the players' screen is" aria-expanded={tv.sizing} onclick={()=>{tv.sizing=!tv.sizing;tv.ruler=false}}>Screen size {tv.setup.diagonal}″</button>
     <PaneButton id="vtt" label="VTT"/>
   </header>
   {#if editing&&selected}
@@ -88,6 +90,7 @@
       {/if}
     </form>
   {/if}
+  {#if tv.sizing}<TvSize/>{/if}
   {#if tv.open}<TvControls id={mapKey} name={selected?.name??'the blank mat'}/>{/if}
   {#if maps}
     {#key selected?.id}<Battlefield map={selected}/>{/key}

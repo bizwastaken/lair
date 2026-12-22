@@ -8,7 +8,8 @@
   import type {BattleMap} from '../../lib/types';
   import {newScene,place,calibrate,distance,squareCenter,squares,pathCells,areaInks,areaStart,areaEnd,areaSize,slideArea,roomWalls,type Area,type AreaKind,type MapNote,type Scene,type Point,type Token,type Stroke} from './scene';
   import {sightOutline,outlinePath,crosses,cutWalls} from './sight';
-  import {tvBox} from './tvView';
+  import {camera,tvBox,zoomRange} from './tvView';
+  import MapBackdrop from '../../lib/maps/MapBackdrop.svelte';
   import {tv} from './tv.svelte';
   import Mist from './Mist.svelte';
   import AreaMark from './AreaMark.svelte';
@@ -18,6 +19,10 @@
   let scene=$state<Scene>({...newScene(),...structuredClone($state.snapshot(app.settings[key] as Scene|undefined))});
   initiative.sync();
   let height=$state(800), zoom=$state(1), pan=$state({x:0,y:0});
+  let picture=$state.raw<HTMLImageElement>(),room=$state({w:0,h:0});
+  /** Screen pixels to one map unit, and where the map's corner is. */
+  const unit=$derived(Math.min(room.w/1200,room.h/height)*zoom);
+  const corner0=$derived({x:room.w/2-(pan.x+600/zoom)*unit,y:room.h/2-(pan.y+height/2/zoom)*unit});
   let board:SVGSVGElement;
   let panel:HTMLElement;
   let current=$state(''), name=$state(''), foe=$state(true), query=$state('');
@@ -59,10 +64,19 @@
   $effect(()=>()=>{if(tv.key===key){tv.live=undefined;tv.shape=undefined}});
   const drawn=$derived<Area|undefined>(tool==='Area'&&line?{kind,ink,...line}:undefined);
   const frame=$derived.by(()=>{
-    if(!onTv||tv.setup.mode!=='real')return;
-    const {center,width,height:h}=tvBox(tv.setup,tv.window,tv.screen,scene.grid,height,tv.center[key]);
+    if(!tv.sizing&&(!onTv||tv.setup.mode!=='real'))return;
+    const {center,width,height:h}=tvBox({...tv.setup,mode:'real'},tv.fullSize,tv.screen,scene.grid,height,tv.center[key]);
     const [w,t]=tv.setup.rotation%180?[h,width]:[width,h];
     return {x:center.x-w/2,y:center.y-t/2,width:w,height:t,center};
+  });
+  // Checking the size is pointless if the frame is out of sight, so step back far enough to see it.
+  $effect(()=>{
+    if(!tv.sizing||!frame)return;
+    const {width,height:h,center}=frame,reach=Math.max(zoomRange.min,.9*Math.min(1200/Math.max(1200,width),height/Math.max(height,h)));
+    untrack(()=>{
+      if(drag||zoom<=reach)return;
+      zoom=reach;pan=camera(zoom,{x:center.x-600/zoom,y:center.y-height/2/zoom},height);
+    });
   });
   const glance=(p:Point)=>outlinePath(sightOutline(p,scene.walls,height,scene.sight/scene.feet*size));
   const roomView=(p:Point)=>outlinePath(sightOutline(p,scene.walls,height));
@@ -167,11 +181,11 @@
     const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(board.getScreenCTM()!.inverse());
     return {x:p.x,y:p.y};
   }
-  function fit(){zoom=1;pan={x:0,y:0};}
+  function fit(){zoom=zoomRange.fit;pan={x:600-600/zoom,y:height/2-height/2/zoom}}
   function scale(factor:number,p:Point={x:pan.x+600/zoom,y:pan.y+height/2/zoom}){
     const before=zoom;
-    zoom=Math.max(1,Math.min(10,zoom*factor));
-    pan=zoom===1?{x:0,y:0}:{x:p.x-(p.x-pan.x)*before/zoom,y:p.y-(p.y-pan.y)*before/zoom};
+    zoom=Math.max(zoomRange.min,Math.min(zoomRange.max,zoom*factor));
+    pan=camera(zoom,{x:p.x-(p.x-pan.x)*before/zoom,y:p.y-(p.y-pan.y)*before/zoom},height);
   }
   function add(label:string,enemy:boolean,page?:string,c?:Combatant,at?:Point,cells=1){
     if(!label.trim())return;
@@ -310,7 +324,7 @@
       chain=undefined;line={a:corner(drag.start,e.altKey),b:line.b};
     }
     if(drag.pan){
-      if(zoom>1)pan={x:pan.x+drag.start.x-p.x,y:pan.y+drag.start.y-p.y};
+      pan=camera(zoom,{x:pan.x+drag.start.x-p.x,y:pan.y+drag.start.y-p.y},height);
     }else if(drag.party&&scene.party){
       const to=place(p,scene,height);
       // Walls hold the marker back, so a slip never uncovers the next room.
@@ -430,6 +444,7 @@
   let gridOpen=$state(false);
   let tokensOpen=$state(untrack(()=>!!scene.tokens.length));
   let unreadable=$state(false);
+  untrack(fit);
 </script>
 
 
@@ -515,9 +530,12 @@
       </div>
     {/if}
     {#if map?.image}
-      <img hidden alt="" src={app.asset(map.image)} onerror={()=>unreadable=true} onload={e=>{unreadable=false;ready=true;height=1200*(e.currentTarget as HTMLImageElement).naturalHeight/(e.currentTarget as HTMLImageElement).naturalWidth;fit()}}/>
+      <img hidden alt="" src={app.asset(map.image)} onerror={()=>unreadable=true} onload={e=>{unreadable=false;ready=true;picture=e.currentTarget as HTMLImageElement;height=1200*(e.currentTarget as HTMLImageElement).naturalHeight/(e.currentTarget as HTMLImageElement).naturalWidth;fit()}}/>
     {/if}
     {#if unreadable}<span>Map image unavailable. Replace the image in battlemap settings.</span>{/if}
+    <div class="ground" bind:clientWidth={room.w} bind:clientHeight={room.h}>
+    <MapBackdrop {picture} x={corner0.x} y={corner0.y}/>
+    <div class="lift" style:left={corner0.x+'px'} style:top={corner0.y+'px'} style:width={1200*unit+'px'} style:height={height*unit+'px'}></div>
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <svg class="mat" class:aim={(tool!=='Move'||aligning)&&!spacebar} class:panning={spacebar||drag?.pan} class:building={tool==='Wall'||tool==='Door'} bind:this={board} viewBox={[pan.x,pan.y,1200/zoom,height/zoom].join(' ')}
       onpointerleave={()=>hover=undefined} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={cancel} onlostpointercapture={e=>{if(drag?.pointer===e.pointerId)cancel()}}
@@ -634,6 +652,7 @@
         </g>
       {/if}
     </svg>
+    </div>
     <footer>
       <button title="Zoom out" onclick={()=>scale(.8)}>−</button>
       <button onclick={fit}>Fit</button>
@@ -641,7 +660,7 @@
       {#if aligning}<b>Drag from a grid corner across {span} squares in one row or column.</b>
       {:else if drag?.origin&&selected}<b>{readout(drag.origin,selected)} moved</b>
       {:else if line&&tool!=='Wall'&&tool!=='Door'}<b>{readout(line.a,line.b)} </b>
-      {:else}<span>{scene.feet} ft per square · {tool==='Move'?(zoom>1?'Drag to pan':'Scroll to zoom'):'Hold Space to pan · Esc to stop'}</span>{/if}
+      {:else}<span>{scene.feet} ft per square · {tool==='Move'?'Drag to pan, scroll to zoom':'Hold Space to pan · Esc to stop'}</span>{/if}
       {#if failed}<button onclick={persist}>Save failed · Retry</button>{/if}
     </footer>
   </div>
@@ -755,7 +774,9 @@
 <style>
 .field{--foe:#892e24;--ally:#264866;--mat-dark:#211912;min-height:0;flex:1;display:grid;grid-template-columns:minmax(0,1fr) clamp(218px,23%,292px)}
 .surface{min-height:0;display:flex;flex-direction:column;background:var(--bg-app)}
-.mat{flex:1;width:100%;min-height:0;touch-action:none;cursor:grab;user-select:none;border:1px solid var(--line-strong);background:color-mix(in srgb,var(--binding) 90%,var(--on-art))}
+.ground{position:relative;flex:1;min-height:0;overflow:hidden;border-block:1px solid var(--line-strong)}
+.lift{position:absolute;pointer-events:none;box-shadow:0 10px 40px #0006,0 2px 8px #0005}
+.mat{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;user-select:none}
 .mat.aim{cursor:crosshair}
 nav,footer,.config{display:flex;align-items:center;gap:4px;flex-wrap:wrap;padding:7px 10px;background:var(--bg-raised)}
 button{font:inherit;color:inherit}

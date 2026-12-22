@@ -2,14 +2,14 @@
 import {mount,unmount} from 'svelte';
 import {app} from '../../lib/store.svelte';
 import {api} from '../../lib/api';
-import {defaultSetup,type TvSetup} from './tvView';
+import {defaultSetup,readSetup,type TvSetup} from './tvView';
 import type {Area,Point,Scene,Stroke} from './scene';
 import TvScreen from './TvScreen.svelte';
 
 const KEY='gamemaster-tv';
 export const TV_TITLE='Player screen · Gamemaster';
 function stored():TvSetup{
-  try{return {...defaultSetup(),...JSON.parse(localStorage.getItem(KEY)??'{}')}}catch{return defaultSetup()}
+  try{return readSetup(JSON.parse(localStorage.getItem(KEY)??'{}'))}catch{return defaultSetup()}
 }
 
 /** What the DM is drawing right now: a ruler, or a spell area. */
@@ -34,6 +34,10 @@ class Tv {
   setup=$state<TvSetup>(stored());
   window=$state({width:1280,height:720});
   screen=$state({width:1920,height:1080});
+  /** The size settings are open, so the map shows what would fit. */
+  sizing=$state(false);
+  /** The player window, or the whole screen while there is no window yet. */
+  get fullSize(){return this.open?this.window:this.screen}
   #win:Window|null=null;
   #stop=()=>{};
 

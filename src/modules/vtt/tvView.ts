@@ -5,9 +5,15 @@ export interface TvSetup {
   /** Width of one map square on the table, in millimetres. */ square:number;
   /** Correction from the on-screen ruler. */ calibration:number;
   mode:'full'|'real'; rotation:number; dim:number;
+  /** Which defaults it was saved under. */ v?:number;
   /** Which way a picture or handout faces, in degrees. Separate from the map. */ cardTurn:number;
 }
-export const defaultSetup=():TvSetup=>({diagonal:43,square:25.4,calibration:1,mode:'full',rotation:0,dim:0,cardTurn:0});
+export const defaultSetup=():TvSetup=>({v:2,diagonal:55,square:25.4,calibration:1,mode:'full',rotation:0,dim:0,cardTurn:0});
+/** What was saved on this device. An untouched 43 inches was the old default, not a choice. */
+export function readSetup(saved:Partial<TvSetup>):TvSetup{
+  const old=!saved.v&&saved.diagonal===43&&(saved.calibration??1)===1;
+  return {...defaultSetup(),...saved,...(old&&{diagonal:55}),v:2};
+}
 
 /** CSS pixels in one real inch of the screen. */
 export function pixelsPerInch(screen:{width:number;height:number},setup:TvSetup){
@@ -20,4 +26,19 @@ export function tvBox(setup:TvSetup,window:{width:number;height:number},screen:{
   if(setup.mode==='full')return {center:{x:600,y:height/2},width:turned?height:1200,height:turned?1200:height};
   const units=1200/columns/(pixelsPerInch(screen,setup)*setup.square/25.4);
   return {center:center??{x:600,y:height/2},width:window.width*units,height:window.height*units};
+}
+
+/** Whole map squares that fit on the TV at mini scale. */
+export function squaresShown(setup:TvSetup,window:{width:number;height:number},screen:{width:number;height:number}){
+  const cell=pixelsPerInch(screen,setup)*setup.square/25.4;
+  const [across,down]=[window.width,window.height].map(px=>Math.floor(px/cell+1e-6));
+  return setup.rotation%180?{across:down,down:across}:{across,down};
+}
+
+/** How far you can zoom out: the map ends up a sixth of the view, with room all round it. */
+export const zoomRange={min:1/6,max:10,fit:.94} as const;
+/** Zoom keeping one spot still. The middle of the view stays over the map, so it can't be lost. */
+export function camera(zoom:number,pan:Point,height:number){
+  const hold=(at:number,half:number,limit:number)=>Math.max(0,Math.min(limit,at+half))-half;
+  return {x:hold(pan.x,600/zoom,1200),y:hold(pan.y,height/2/zoom,height)};
 }
