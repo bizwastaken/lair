@@ -107,7 +107,7 @@ The ideas doc "Gamemaster: what comes next" (21 Dec) has the reasoning. In order
 1. **Try the Mac build at the table.** Check Alt (Option) shortcuts, Cmd+W closing a tab, the pop-out combat window, dragging notes onto maps, and dropping pictures on an infobox.
 2. **Run session mode.** One button on a session note: lock it, dock Initiative + Creatures, show Look back, keep the Soundbar handy; a short Wrap-up offers unfinished tasks to Open Threads. No new tracking.
 3. **Scene sound.** Link a Soundbar preset to a scene heading or location (the vault already uses `music:`). Click to play; nothing autoplays.
-4. **Sidekick → note.** Save a rolled NPC, shop or rumour as a note in one click. Rolling alone never writes.
+4. ~~**Sidekick → note.**~~ Done. The page icon on a result creates the note. Rolling alone never writes.
 5. **Player screen.** The TV window, true-size squares and hidden party marker are built (see VTT.md). Still to add: a pushed handout or picture. Test full screen on the Mac with the TV connected. Offline only.
 6. **Whole-campaign Markdown export**, optionally mirrored into the campaign folder on close.
 7. Split the large JS bundle (VTT, compendium) for faster start-up.
