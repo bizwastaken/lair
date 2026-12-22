@@ -296,7 +296,7 @@ Type a layer name such as Trade or Ruins on a pin. Reuse that name on other pins
 
 Under **Contents → Over the map** you can lay a hex or square grid over the picture, and draw rings around the party for one, two and three days' walk. The rings need a map scale.
 
-Use **Measure → Set scale** to calibrate the map. The distance bar updates as you zoom. You can hide the compass rose on artwork that already has one. **Map frame** draws a border outside the artwork with letters and numbers, and pin pop-ups name the square, such as G3. **Map artwork** can show the picture as aged paper or sepia ink. The original image is never changed.
+Use **Measure → Set scale** to calibrate the map. The distance bar updates as you zoom. You can hide the compass rose on artwork that already has one. Pins, names and routes get smaller as you zoom out. **Map artwork** can show the picture as aged paper or sepia ink. The original image is never changed.
 
 ## VTT and maps
 
@@ -380,6 +380,22 @@ Choose **Measure** and drag a line or click two points. A new map shows image pi
 For a journey with several stops, use **Add → Route**, or right-click where it starts. If you still need to calibrate, open **Contents → Set scale** and click two places a known distance apart. Enter the distance in miles, kilometres, feet or metres. Save the scale, then start the route. Click the map or existing pins for each stop. Drag a point to refine its position, click it to remove it or use Backspace for the last point. Name the route and choose **Save route**. Escape discards the draft. Click a saved route in **Contents** to edit it, or use its menu to hide or delete it. Numbered marks along a route show where each day's travel ends. A stop placed on a pin moves with it. Drag the stop to take it off the pin. If the pin is removed, the stop stays where it was. Changing the atlas scale recalculates all journeys on that map and leaves the combat grid alone.
 
 Set the map scale to see a travel time. Adjust speed in miles or kilometres per hour and enter the number of hours the party travels each day. **Difficult terrain** halves speed. Set it for the whole route, or tick single stretches on a route with several stops. Rough stretches are highlighted on the map. A day in the estimate means a full day of travel at those settings. For example, 30 miles at 3 mph with eight hours of travel per day takes one day and two hours.
+
+### Journeys
+
+Set the map scale, then right-click a route in **Contents** and choose **Travel this route**, or select a place and choose **Travel there**. The party sets out from where they stand. If they are nearer the far end, the route turns round.
+
+**Travel for a day** moves the party along the way, turns the calendar when they make camp, and rolls the weather plus one encounter check on the road and one at night. Pick **Slow**, **Normal** or **Fast** for each day. Each hexagon is the d20 roll: on 18 or higher something happens, rolled from your Encounter tables. Use **Roll again**, or **Roll one** when you want trouble anyway. Click the weather to roll it again. A campfire marks each camp, red when something happened. **Take back a day** undoes the day, the calendar included. **Copy log** copies the journey for a session note.
+
+Give a territory a **Danger**, its own encounter table and its own weather when you draw or edit it. The smallest territory under the party counts, so a haunted wood can sit inside a safe kingdom. Tables you made yourself are in the list too.
+
+Right-click anywhere and choose **Roll an encounter here** or **Roll something to find here**. **Mark on the map** keeps the result as a place only you can see.
+
+### Exploration
+
+**Contents → Mist over unexplored land** covers the map. The party clears it as they move. You see through it, but on the TV it is solid and hides the places under it. **Paint** clears or covers it by hand.
+
+A place can show players a question mark instead of its name, for rumours. Set **Players see** on the place. **Where the party has been** draws their footprints. **Light** turns the map to dusk or night, with a lantern around the party. The TV shows both.
 
 ## Calendar of Harptos
 

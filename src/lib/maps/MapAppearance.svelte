@@ -56,7 +56,7 @@
     <button class="btn small ghost" disabled={!value.routeInk} onclick={()=>change({routeInk:''})}>Default</button>
     <input type="color" aria-label="Route ink" value={value.routeInk||defaultInk} onchange={e=>change({routeInk:e.currentTarget.value})}/>
   </div>
-  {#each [['frame','Map frame'],['compass','Compass rose'],['previews','Place previews']] as [key,title]}
+  {#each [['compass','Compass rose'],['previews','Place previews']] as [key,title]}
     <label class="tick"><input type="checkbox" checked={!!value[key as keyof MapLook]} onchange={e=>change({[key]:e.currentTarget.checked})}/>{title}</label>
   {/each}
 </div>

@@ -15,7 +15,7 @@
   const theme=$derived(colours(style));
   let search=$state('');
   const query=$derived(search.trim().toLowerCase());
-  const showMaps=$derived(matches('Cartography maps pins lettering names route line ink marker compass territory size frame previews vellum woodland midnight'));
+  const showMaps=$derived(matches('Cartography maps pins lettering names route line ink marker compass territory size previews vellum woodland midnight'));
   const showSidekick=$derived(matches('Sidekick icon mascot',...Object.values(sidekickIcons)));
   function saveMaps(patch:Partial<MapLook> | null){
     set('cartography',patch?mapLook(style.cartography,{...patch,v:2}):mapLook());

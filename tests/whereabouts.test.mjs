@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {homePin,liveSpot,moveTo,nearest,partyOn} from '../src/lib/maps/whereabouts.ts';
 import {emptyParty} from '../src/lib/party.ts';
-import {gridRef,inkOn,mapGrid} from '../src/lib/maps/cartography.ts';
+import {inkOn} from '../src/lib/maps/cartography.ts';
 
 const pin=(id,x,y,extra={})=>({id,x,y,...extra});
 const index=[
@@ -62,9 +62,6 @@ test('loops of maps end',()=>{
   const loop=[{id:'a',name:'',pins:[pin('p',0,0,{map:'b'})]},{id:'b',name:'',pins:[pin('q',0,0,{map:'a'})]}];
   assert.equal(partyOn('a',loop[0].pins,loop,{map:'elsewhere',x:0,y:0,of:'x'},()=>false),undefined);
 });
-test('map squares and pin lettering',()=>{
-  const grid=mapGrid(1000,650);
-  assert.deepEqual(grid,{cols:10,rows:7});
-  assert.deepEqual([gridRef({x:0,y:0},grid),gridRef({x:1,y:1},grid),gridRef({x:.45,y:.5},grid)],['A1','J7','E4']);
+test('pin lettering',()=>{
   assert.deepEqual([inkOn('#f3e2a0'),inkOn('#335d89'),inkOn('var(--accent)')],['dark','light','light']);
 });

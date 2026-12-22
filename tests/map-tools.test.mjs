@@ -13,15 +13,15 @@ test('a campaign that never chose a map look gets the new one, and real choices 
   const picked=campaignStyle({styleV1:{cartography:{...oldDefault,finish:'woodland',tint:40}}}).cartography;
   assert.equal(picked.finish,'woodland');
   assert.equal(picked.tint,40);
-  assert.equal(picked.frame,false);
   // Vellum chosen since the change is a choice.
   assert.equal(campaignStyle({styleV1:{cartography:{...original,finish:'vellum',frame:true}}}).cartography.finish,'vellum');
 });
-test('a map keeps its own frame and lettering from before',()=>{
+test('a map keeps its own lettering from before',()=>{
   const map={finish:'vellum',frame:false,lettering:'ink',marker:'seal',markerSize:32};
   const look=mapLook(original,map);
-  assert.deepEqual([look.finish,look.marker,look.frame,look.lettering],['clear','drop',false,'ink']);
-  assert.equal(mapLook(original,{frame:true}).frame,true);
+  assert.deepEqual([look.finish,look.marker,look.lettering],['clear','drop','ink']);
+  // The border round the map is gone, also where it was switched on.
+  assert.equal('frame' in mapLook(original,{frame:true}),false);
   assert.equal(mapLook(original,{finish:'vellum',v:2}).finish,'vellum');
   assert.deepEqual(chosen(undefined),{});
 });

@@ -16,7 +16,7 @@
     top: 4px;
     transform: translateX(-50%);
     white-space: nowrap;
-    font:600 var(--name-size)/1.3 var(--font-ui);
+    font:600 calc(var(--name-size) + 1px)/1.3 var(--font-display);
     color:var(--chart-ink);background:color-mix(in srgb,var(--chart-paper) 88%,transparent);border-radius:99px;
     padding:2px 9px;pointer-events:none;
   }

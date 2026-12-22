@@ -162,6 +162,8 @@ export interface MapPin {
   color?: string;
   /** Only the DM sees it. Left off the players' map. */
   secret?: boolean;
+  /** Players see a question mark where it is, without its name. */
+  rumour?: boolean;
 }
 
 export interface WorldMap {
@@ -176,7 +178,14 @@ export interface WorldMap {
     pins: MapPin[]; routes?: import('./maps/routes').MapRoute[]; scale?: import('./maps/routes').MapScale; view?: import('./maps/atlas').Camera; territories?:import('./maps/atlas').Territory[]; hideBorders?:boolean; hideNames?:boolean;
     grid?:import('./maps/cartography').MapGridStyle;
     /** Rings around the party for one, two and three days' travel. */
-    reach?:boolean };
+    reach?:boolean;
+    /** Land the players haven't seen yet. */
+    mist?:import('./maps/mist').Mist;
+    /** The journey the party is on, a day at a time. */
+    journey?:import('./maps/journey').Journey;
+    /** Where the party has been on this map, oldest first. A break starts a new line. */
+    trail?:{x:number;y:number;break?:true}[]; hideTrail?:boolean;
+    light?:'dusk'|'night' };
   updated: number;
 }
 

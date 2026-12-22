@@ -13,7 +13,7 @@ export function lengthOf(points:Waypoint[],aspect:number){
   return total;
 }
 // Half speed takes as long as covering the stretch twice.
-function effortOf(points:Waypoint[],aspect:number,rough=false){
+export function effortOf(points:Waypoint[],aspect:number,rough=false){
   let total=0;
   for(let i=1;i<points.length;i++)total+=stretch(points[i-1],points[i],aspect)*(rough||points[i].rough?2:1);
   return total;
@@ -160,25 +160,38 @@ export function journey(points:Waypoint[],aspect:number,scale?:MapScale,pace=wal
   return [days?days+(days===1?' day':' days'):'',hours?hours+' hr':'',mins?mins+' min':''].filter(Boolean).join(' ');
 }
 
+/** The spot on the drawn line after this much effort. */
+export function pointAt(points:Waypoint[],aspect:number,effort:number,rough=false):Dot{
+  const lines=bends(points.map(p=>({x:p.x,y:p.y*aspect})));
+  let gone=0;
+  for(let i=1;i<points.length;i++){
+    const length=stretch(points[i-1],points[i],aspect)*(rough||points[i].rough?2:1);
+    if(length&&effort<=gone+length){
+      // Steps along a curve bunch up near its ends, so measure along it.
+      const [a,c,d,b]=lines[i-1],line=Array.from({length:33},(_,k)=>{
+        const t=k/32,u=1-t,mix=(v:'x'|'y')=>u*u*u*a[v]+3*u*u*t*c[v]+3*u*t*t*d[v]+t*t*t*b[v];
+        return {x:mix('x'),y:mix('y')};
+      });
+      const parts=line.slice(1).map((p,k)=>Math.hypot(p.x-line[k].x,p.y-line[k].y));
+      let left=parts.reduce((n,v)=>n+v,0)*Math.max(0,(effort-gone)/length),k=0;
+      while(k<31&&left>parts[k])left-=parts[k++];
+      const t=parts[k]?Math.min(1,left/parts[k]):0;
+      return {x:line[k].x+(line[k+1].x-line[k].x)*t,y:(line[k].y+(line[k+1].y-line[k].y)*t)/aspect};
+    }
+    gone+=length;
+  }
+  const {x,y}=points.at(-1)!;
+  return {x,y};
+}
 /** Where each day on the road ends, on the drawn line. The last stop is the arrival, so it isn't a camp. */
 export function camps(points:Waypoint[],aspect:number,scale?:MapScale,pace=walking(scale)):{x:number;y:number;day:number}[]{
   const day=dayReach(scale,pace);
   if(!day||points.length<2)return [];
   const out:{x:number;y:number;day:number}[]=[];
-  const lines=bends(points.map(p=>({x:p.x,y:p.y*aspect})));
-  let gone=0;
-  for(let i=1;i<points.length;i++){
-    const effort=stretch(points[i-1],points[i],aspect)*(pace.rough||points[i].rough?2:1);
-    while(effort&&(out.length+1)*day<gone+effort-day*.02){
-      if(out.length>=200)return out;
-      const t=((out.length+1)*day-gone)/effort,u=1-t,[a,c,d,b]=lines[i-1];
-      const mix=(k:'x'|'y')=>u*u*u*a[k]+3*u*u*t*c[k]+3*u*t*t*d[k]+t*t*t*b[k];
-      out.push({x:mix('x'),y:mix('y')/aspect,day:out.length+1});
-    }
-    gone+=effort;
-  }
   // A camp a few steps from the end is only rounding.
-  if(out.length&&gone-out.length*day<day*.02)out.pop();
+  const total=effortOf(points,aspect,pace.rough);
+  while(out.length<200&&(out.length+1)*day<total-day*.02)
+    out.push({...pointAt(points,aspect,(out.length+1)*day,pace.rough),day:out.length+1});
   return out;
 }
 /** How far one day's travel reaches, as a fraction of the map's width. */
