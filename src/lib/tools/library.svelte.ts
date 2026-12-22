@@ -1,6 +1,7 @@
 // The shared library folder (for example F:\Obsidian\Vault Assets): music for the
 // soundbar and the rules glossary, read in place and never copied into a world.
 import { api, type LibraryFile } from '../api';
+import { plain, ruleBody } from './ruleSearch';
 
 export type Channel = 'background' | 'ambience';
 export interface Track {
@@ -31,6 +32,37 @@ const natural = (a: string, b: string) => a.localeCompare(b, undefined, { numeri
 class Library {
   files = $state.raw<LibraryFile[]>([]);
   status = $state<'idle' | 'loading' | 'ready'>('idle');
+
+  /** Plain text of each rule by url, for searching. Filled in by readRules. */
+  ruleText = $state.raw<Map<string, string>>(new Map());
+  reading = $state(false);
+  private readFor: LibraryFile[] | null = null;
+
+  /** Read every rule note once. One that can't be read is still found by name. */
+  async readRules() {
+    await this.load();
+    const files = this.files;
+    if (this.status !== 'ready' || this.readFor === files) return;
+    this.readFor = files;
+    this.reading = true;
+    const found = new Map<string, string>();
+    const queue = [...this.rules];
+    const worker = async () => {
+      for (let rule = queue.pop(); rule; rule = queue.pop()) {
+        try {
+          const response = await fetch(rule.url);
+          const text = response.ok ? await response.text() : '';
+          // An index page only lists the names of other rules.
+          if (text && !/^---\r?\n(?:(?!---).*\n)*?type: reference\b/.test(text)) found.set(rule.url, plain(ruleBody(text)));
+        } catch { /* found by name only */ }
+      }
+    };
+    await Promise.all(Array.from({ length: 8 }, worker));
+    // Another library may have been opened while this one was being read.
+    if (this.readFor !== files) return;
+    this.ruleText = found;
+    this.reading = false;
+  }
 
   async load(force = false) {
     if (this.status !== 'idle' && !force) return;

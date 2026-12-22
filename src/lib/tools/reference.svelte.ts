@@ -1,6 +1,7 @@
 // A reference drawer on the right of the window: a stat block, a rule or a spell.
 import {isOpen,inspectCreature} from '../toolkit.svelte';
 import {activePane} from '../panes.svelte';
+import {ruleBody} from './ruleSearch';
 import type { Entry } from './compendium.svelte';
 
 class Drawer {
@@ -26,12 +27,7 @@ class Drawer {
       text = 'This rule could not be read from the library folder.';
     }
     if(ticket!==this.request)return;
-    // Drop the frontmatter, the repeated title and the vault's breadcrumb callout.
-    const body = text
-      .replace(/^---[\s\S]*?---\s*/, '')
-      .replace(/^#\s+.*\n+/, '')
-      .replace(/^> \[!rules[^\n]*\n(?:>[^\n]*\n)*\s*/, '');
-    this.item = { kind: 'rule', title, category, text: body };
+    this.item = { kind: 'rule', title, category, text: ruleBody(text) };
   }
   close() {
     this.request++;
