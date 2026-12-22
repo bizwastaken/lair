@@ -174,15 +174,14 @@ Click the Sidekick icon in the upper-right corner or press Alt + S. Sidekick ope
 
 Sidekick never writes a story. Every result is drawn from roll tables you can read and change.
 
-- **Roll** has a button for each thing you can roll. One click rolls it. The buttons then shrink to a row of icons above the result, so you can roll something else, or the same thing again, without going back. Choose **Roll** at the top to see the full buttons.
-- Pick a type, such as an ancestry or a kind of shop, from the list beside the Roll button. The arrows step back and forward through your rolls.
-- Click any line to roll only that line again. Click its lock to keep it, then roll to change everything else. **Explore** rolls three places at once, each with someone there and something happening. Results do not repeat until a table runs out.
-- **Copy** takes the whole result. **Insert** puts it at the cursor in the note you are writing. **Create note** makes a note of the right type with everything in a secret callout. **Save** keeps a result in History.
-- The pencil opens the table behind a result. Right-click a line to copy it or to edit the table that line came from. Right-click a button to edit its table or take it off Sidekick. Right-click the Sidekick icon to roll the last button again.
-- **Wild magic** has the standard d100 table and a longer list of strange effects. Pick **Standard** to roll only the usual one.
+- **Roll** has a button for each thing you can roll, in plain words. Click one for a name and a short line. Click it again, or **Roll again**, for another. Results do not repeat until a table runs out.
+- Pick a type, such as an ancestry or a kind of shop, from the list beside **Roll again**. **Back** returns to earlier rolls.
+- Click the name or the line to change only that part. Right-click it to copy it or to edit any table it came from. Right-click a button to edit its table or take it off Sidekick. Right-click the Sidekick icon to roll the last button again.
+- **Copy** takes the whole result. **Insert** puts it at the cursor in the note you are writing. **Create note** makes a note of the right type with the details in a secret callout. **Save** keeps a result in History.
+- **Explore** rolls three places at once, each with something going on. **Wild magic** has the standard d100 table and a longer list of strange effects. Pick **Standard** to roll only the usual one.
 - **DM Screen** has quick rules for checks, environment, combat, tavern games and prices, with one search across them all. **Rules** is the full glossary.
 
-Choose the sliders at the top, or **Add your own**, to make Sidekick yours. Type a name and one result on each line to make a roll table with its own button. Drag buttons into any order, rename them, change their icons or take them off. Search to add a button for any other roll table. Extra prompts such as Fight, Puzzle and Villain are off until you add them. You can also set how many buttons sit in a row, the panel's width, what it opens on and what the DM Screen shows. These choices are saved with the campaign.
+Choose **Customise** at the bottom to make Sidekick yours. Type a name and one result on each line to make a roll table with its own button. Drag buttons into any order, rename them or take them off. Search to add a button for any other roll table. Extra prompts such as Fight, Puzzle and Villain are off until you add them. You can also set how many buttons sit in a row, the panel's width, what it opens on and what the DM Screen shows. These choices are saved with the campaign.
 
 In **Roll Tables**, **Add to Sidekick** gives the open table a button, and **Delete** removes a table you made.
 
@@ -190,7 +189,7 @@ To change the icon, open Style Settings and choose one under **Sidekick icon**. 
 
 For dice, open **Tools → Dice** or press Alt + D. Use **History** for recent or saved results. Open **Roll Tables** or press Alt + 6 for campaign tables, standalone prompts and the tables that power Sidekick. Choose a folder to narrow the list. Follow a linked table to adjust a name, detail or outcome. You can add your own tables, pin favourites and restore a bundled table to its default. Your edits apply to this campaign. Stock updates leave edited tables intact.
 
-Use a bulleted list for equal chances, or a Markdown table with a die and inclusive roll ranges. Use `table: Tavern Names` between backticks to roll another table. Check the result in Library before using it at the table. A campaign note named “Roll Table: Tavern” can also supply a roll table. Pin generated results in History to keep them.
+Use a bulleted list for equal chances, or a Markdown table with a die and inclusive roll ranges. Use `table: Tavern Names` between backticks to roll another table. Check the result in Library before using it at the table. A campaign note named “Roll Table: Tavern” can also supply a roll table. Save generated results to keep them in History.
 
 ## Table tools
 
