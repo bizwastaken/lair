@@ -1,7 +1,9 @@
 import type {MapPin} from '../types';
 import type {Waypoint} from './routes';
 
-export type Territory={id:string;name:string;points:Waypoint[];color:string;owner?:string;hidden?:boolean;dashed?:boolean;secret?:boolean};
+export type Territory={id:string;name:string;points:Waypoint[];color:string;owner?:string;hidden?:boolean;dashed?:boolean;secret?:boolean;
+  /** Travel through here: how likely trouble is, which table it comes from, and the weather. */
+  danger?:import('./journey').Danger;encounters?:string;climate?:string};
 export type MapIndex={id:string;name:string;pins:MapPin[]}[];
 export type Camera={x:number;y:number;k:number;w?:number;h?:number};
 

@@ -4,9 +4,9 @@ import {original,mapLook,distanceBar,labelLayout} from '../src/lib/maps/cartogra
 import {defaults,importStyle} from '../src/lib/styleSettings.ts';
 
 test('an old map inherits the campaign, with only explicit map overrides taking priority',()=>{
-  const campaign=mapLook({finish:'woodland',marker:'drop',frame:false,previews:false});
-  const map=mapLook(campaign,{marker:'shield',tint:0,frame:true});
-  assert.deepEqual(map,{...campaign,marker:'shield',tint:0,frame:true});
+  const campaign=mapLook({finish:'woodland',marker:'drop',compass:false,previews:false});
+  const map=mapLook(campaign,{marker:'shield',tint:0,compass:true});
+  assert.deepEqual(map,{...campaign,marker:'shield',tint:0,compass:true});
   assert.equal(campaign.marker,'drop');
   assert.deepEqual(mapLook(),original);
   const style=importStyle(JSON.parse(JSON.stringify({gamemasterStyle:1,style:{cartography:campaign}})),defaults);

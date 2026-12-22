@@ -2,8 +2,8 @@
   // The heading shared by both pin pop-ups, with the place's picture above it.
   import Icon from '../components/Icon.svelte';
   import {inkOn} from './cartography';
-  let {kind,title,icon,colour,at='',picture='',small=false}:
-    {kind:string;title:string;icon:string;colour:string;at?:string;picture?:string;small?:boolean}=$props();
+  let {kind,title,icon,colour,picture='',small=false}:
+    {kind:string;title:string;icon:string;colour:string;picture?:string;small?:boolean}=$props();
 </script>
 
 <div class="place-head" class:small style:--pc={colour} data-ink={inkOn(colour)}>
@@ -11,7 +11,6 @@
   <div class="plate">
     <span class="crest"><Icon name={icon} size={small?17:21}/></span>
     <span class="who"><small>{kind}</small><strong>{title}</strong></span>
-    {#if at}<span class="ref" title="Map square">{at}</span>{/if}
   </div>
 </div>
 
@@ -30,5 +29,4 @@
   .who small{font:13px/1.3 var(--font-ui);color:var(--ink-2)}
   .who strong{font:600 21px/1.15 var(--font-display)}
   .small .who strong{font-size:18px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden}
-  .ref{flex:none;font:600 13px var(--font-ui);color:var(--ink-2)}
 </style>

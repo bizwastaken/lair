@@ -1,12 +1,10 @@
 <script lang="ts">
   import './mapMarks.css';
   import {finishes,type MapLook} from './cartography';
-  import MapFrame from './MapFrame.svelte';
   import {inkOn} from './cartography';
   import Rose from './Rose.svelte';
   import Icon from '../components/Icon.svelte';
   let {look}:{look:MapLook}=$props();
-  let width=$state(0);
   const finish=$derived(finishes[look.finish]);
   // Clear names sit on any artwork, so the sample keeps a paper map under them.
   const art=$derived(look.finish==='clear'?finishes.vellum:finish);
@@ -14,10 +12,9 @@
   const towns=[{name:'Highwatch',x:29,y:33,icon:'castle'},{name:'Seagate',x:67,y:65,icon:'ship'}];
 </script>
 
-<div class="mat chart-marks" class:frame={look.frame} aria-label="Cartography preview" bind:clientWidth={width}
+<div class="mat chart-marks" aria-label="Cartography preview"
   data-lettering={look.lettering} data-wash={look.wash} style:--chart-paper={finish.paper} style:--chart-edge={finish.edge} style:--art-paper={art.paper} style:--art-ink={art.ink}
   style:--chart-ink={finish.ink} style:--name-size={look.textSize+'px'} style:--size={look.markerSize+'px'}>
-  {#if look.frame&&width}<div class="border"><MapFrame w={width-40} h={180} margin={20}/></div>{/if}
   <div class="sample">
   <svg class="land" viewBox="0 0 250 220" preserveAspectRatio="none" fill="none" stroke="currentColor" aria-hidden="true">
     <path d={coast+' V-5 H-8Z'} fill="var(--land)" stroke-width="1.5"/>
@@ -50,8 +47,6 @@
   }
   .land{width:100%;height:100%}
   .mat{position:relative;height:220px}
-  .mat.frame{padding:20px}
-  .border{position:absolute;inset:0}
   [data-wash=aged] .land{filter:sepia(.5) saturate(.85)}
   [data-wash=ink] .land{filter:grayscale(1) sepia(.42)}
   .rose{position:absolute;bottom:14px;left:16px;color:var(--chart-ink)}

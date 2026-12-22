@@ -5,12 +5,13 @@
   import {showMenu,type MenuItem} from '../contextmenu.svelte';
   import {describe,journey,type MapRoute} from './routes';
   import type {Territory} from './atlas';
+  import {dangers} from './journey';
 
-  let {data=$bindable(),names=$bindable(),aspect,selected,nameOf,kindOf,colourOf,ownerOf,locate,pinMenu,route,territory,scale,touch,close}:{
+  let {data=$bindable(),names=$bindable(),aspect,selected,nameOf,kindOf,colourOf,ownerOf,locate,pinMenu,route,territory,travel,mist,paint,scale,touch,close}:{
     data:WorldMap['data'];names:boolean;aspect:number;selected?:string|null;
     nameOf:(pin:MapPin)=>string;kindOf:(pin:MapPin)=>string;colourOf:(pin:MapPin)=>string;ownerOf:(t:Territory)=>string;
     locate:(pin:MapPin)=>void;pinMenu:(e:MouseEvent,pin:MapPin)=>void;
-    route:(r?:MapRoute)=>void;territory:(t?:Territory)=>void;scale:()=>void;touch:()=>void;close:()=>void;
+    travel:(r:MapRoute)=>void;mist:(on:boolean)=>void;paint:()=>void;route:(r?:MapRoute)=>void;territory:(t?:Territory)=>void;scale:()=>void;touch:()=>void;close:()=>void;
   }=$props();
 
   let query=$state('');
@@ -34,8 +35,9 @@
     touch();
   }
   /** Routes and territories are looked after the same way. */
-  function rowMenu(e:MouseEvent,item:MapRoute|Territory,edit:()=>void,remove:()=>void){
+  function rowMenu(e:MouseEvent,item:MapRoute|Territory,edit:()=>void,remove:()=>void,go?:()=>void){
     const items:MenuItem[]=[
+      ...(go?[{label:'Travel this route',icon:'footprints',run:go}]:[]),
       {label:'Edit',icon:'pencil',run:edit},
       {label:item.hidden?'Show on the map':'Hide from the map',icon:item.hidden?'eye':'eye-off',run:()=>{item.hidden=!item.hidden;touch()}},
       {label:item.secret?'Let players see it':'Keep from players',icon:item.secret?'lock-open':'lock',run:()=>{item.secret=!item.secret||undefined;touch()}},
@@ -62,7 +64,7 @@
     <ul class:off={off.has(layer)}>
       {#each pins as pin (pin.id)}
         <li><button class="row" class:on={pin.id===selected} onclick={()=>locate(pin)} oncontextmenu={e=>pinMenu(e,pin)}>
-          <i style:background={colourOf(pin)}></i><span>{nameOf(pin)||'Unnamed place'}</span><small>{pin.secret?'DM only':kindOf(pin)}</small>
+          <i style:background={colourOf(pin)}></i><span>{nameOf(pin)||'Unnamed place'}</span><small>{pin.secret?'DM only':pin.rumour?'Rumour':kindOf(pin)}</small>
         </button></li>
       {/each}
     </ul>
@@ -74,9 +76,9 @@
   <div class="head"><span class="label">Routes {#if data.routes?.length}<b>{data.routes.length}</b>{/if}</span><button onclick={()=>route()}>New</button></div>
   <ul>
     {#each routes as r (r.id)}
-      {@const menu=(e:MouseEvent)=>rowMenu(e,r,()=>route(r),()=>data.routes=data.routes?.filter(v=>v.id!==r.id))}
+      {@const menu=(e:MouseEvent)=>rowMenu(e,r,()=>route(r),()=>data.routes=data.routes?.filter(v=>v.id!==r.id),()=>travel(r))}
       <li class:off={r.hidden}><button class="row" title="Edit route" onclick={()=>route(r)} oncontextmenu={menu}><span>{r.name}</span>
-        <small>{r.secret?'DM only':data.scale?journey(r.points,aspect,data.scale,r.pace):describe(r.points,aspect)}</small></button>
+        <small>{r.secret?'DM only':data.scale?journey(r.points,aspect,data.scale,r.pace).replace(/(day.*) \d+ min$/,'$1'):describe(r.points,aspect)}</small></button>
         <button class="more" title={'More for '+r.name} aria-label={'More for '+r.name} onclick={menu}>⋯</button></li>
     {/each}
   </ul>
@@ -88,7 +90,7 @@
     {#each lands as t (t.id)}
       {@const menu=(e:MouseEvent)=>rowMenu(e,t,()=>territory(t),()=>data.territories=data.territories?.filter(v=>v.id!==t.id))}
       <li class:off={t.hidden}><button class="row" title="Edit territory" onclick={()=>territory(t)} oncontextmenu={menu}><i class="land" style:background={t.color}></i><span>{t.name}</span>
-        <small>{t.secret?'DM only':ownerOf(t)}</small></button>
+        <small>{t.secret?'DM only':ownerOf(t)||(t.danger?dangers[t.danger].name:'')}</small></button>
         <button class="more" title={'More for '+t.name} aria-label={'More for '+t.name} onclick={menu}>⋯</button></li>
     {/each}
   </ul>
@@ -96,6 +98,15 @@
   <div class="head"><span class="label">Over the map</span></div>
   <label class="tick"><input type="checkbox" bind:checked={names} onchange={touch}/>Names</label>
   <label class="tick" title={data.scale?undefined:'Set a scale first'}><input type="checkbox" disabled={!data.scale} checked={!!data.reach} onchange={e=>{data.reach=e.currentTarget.checked;touch()}}/>Rings for 1, 2 and 3 days' walk from the party</label>
+  {#if data.trail?.length}
+    <div class="setting"><label class="tick"><input type="checkbox" checked={!data.hideTrail} onchange={e=>{data.hideTrail=!e.currentTarget.checked;touch()}}/>Where the party has been</label>
+      <button class="link" onclick={()=>{data.trail=undefined;touch()}}>Clear</button></div>
+  {/if}
+  <div class="setting"><label class="tick"><input type="checkbox" checked={!!data.mist?.on} onchange={e=>mist(e.currentTarget.checked)}/>Mist over unexplored land</label>
+    {#if data.mist?.on}<button class="link" onclick={paint}>Paint</button>{/if}</div>
+  <div class="setting"><span>Light</span>
+    <select class="input" aria-label="Light" value={data.light??''} onchange={e=>{data.light=(e.currentTarget.value||undefined) as 'dusk';touch()}}><option value="">Day</option><option value="dusk">Dusk</option><option value="night">Night</option></select>
+  </div>
   <div class="setting"><span>Grid</span>
     <select class="input" aria-label="Grid" value={data.grid?.kind??''} onchange={e=>grid(e.currentTarget.value)}><option value="">None</option><option value="hex">Hexes</option><option value="square">Squares</option></select>
   </div>
@@ -131,6 +142,9 @@
   p{margin:6px;color:var(--ink-2)}
   .tick{padding:6px 0 2px;cursor:pointer}
   .setting{justify-content:space-between;margin-top:8px}
+  .setting .tick{padding:0}
+  .link{color:var(--accent);font-size:13px;padding:2px 4px}
+  .link:hover{text-decoration:underline}
   .setting .input{width:112px;height:30px;padding:0 8px;font-size:13px}
   .setting input[type=range]{width:112px}
   .setting small{display:block;color:var(--ink-2);font-size:12.5px}

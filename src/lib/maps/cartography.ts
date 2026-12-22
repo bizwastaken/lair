@@ -23,16 +23,15 @@ export type MapLook={
   line:'dashed'|'solid'|'dotted';
   tint:number;
   wash:'none'|'aged'|'ink';
-  frame:boolean;
   compass:boolean;
   previews:boolean;
 };
 export const original:MapLook={
   v:2,finish:'clear',marker:'drop',markerSize:30,names:'smart',lettering:'plate',textSize:13,
-  routeInk:'',line:'dashed',tint:20,wash:'none',frame:false,compass:false,previews:true
+  routeInk:'',line:'dashed',tint:20,wash:'none',compass:false,previews:true
 };
 // The first default. Campaigns stored it whole, so a value that still equals it was never a choice.
-const first:Partial<MapLook>={
+const first:Partial<MapLook>&{frame:boolean}={
   finish:'vellum',marker:'seal',markerSize:32,textSize:14,frame:true,compass:true
 };
 /** What was really chosen in a saved look. Maps only ever stored their own changes. */
@@ -40,7 +39,7 @@ export function chosen(patch:Partial<MapLook>|undefined,forMap=false):Partial<Ma
   if(!patch||typeof patch!=='object')return {};
   if(patch.v===2)return patch;
   const dropped=forMap?['finish','marker','markerSize']:Object.keys(first);
-  return Object.fromEntries(Object.entries(patch).filter(([k,v])=>!dropped.includes(k)||first[k as keyof MapLook]!==v));
+  return Object.fromEntries(Object.entries(patch).filter(([k,v])=>!dropped.includes(k)||first[k as keyof typeof first]!==v));
 }
 export const sliders=[['markerSize','Marker size',22,46],['textSize','Name size',11,20],['tint','Territory fill',0,65]] as const;
 export function mapLook(campaign?:Partial<MapLook>,map?:Partial<MapLook>):MapLook{
@@ -56,7 +55,7 @@ export function mapLook(campaign?:Partial<MapLook>,map?:Partial<MapLook>):MapLoo
       const v=patch[key];
       if(typeof v==='number'&&Number.isFinite(v))look[key]=Math.max(min,Math.min(max,Math.round(v)));
     }
-    for(const key of ['frame','compass','previews'] as const){
+    for(const key of ['compass','previews'] as const){
       const v=patch[key];
       if(typeof v==='boolean')look[key]=v;
     }
@@ -64,15 +63,8 @@ export function mapLook(campaign?:Partial<MapLook>,map?:Partial<MapLook>):MapLoo
   }
   return look;
 }
-/** Grid squares for the lettered border: ten along the longer side. */
-export function mapGrid(w:number,h:number){
-  const cell=Math.max(w,h)/10||1;
-  return {cols:Math.max(1,Math.round(w/cell)),rows:Math.max(1,Math.round(h/cell))};
-}
-export function gridRef({x,y}:{x:number;y:number},{cols,rows}:{cols:number;rows:number}){
-  const at=(v:number,n:number)=>Math.max(0,Math.min(n-1,Math.floor(v*n)));
-  return String.fromCharCode(65+at(x,cols))+(at(y,rows)+1);
-}
+/** Markers are at full size once the map fills a window, and shrink with it from there. */
+export const pinScale=(width:number)=>width>0?Math.max(.26,Math.min(1,(width/1500)**.8)):1;
 /** Dark or light lettering, whichever reads on a pin's own colour. */
 export function inkOn(colour:string){
   const hex=/^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(colour);

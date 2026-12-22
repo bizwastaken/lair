@@ -2,6 +2,7 @@
 import type {MapPin,WorldMap} from '../types';
 import {curve} from './routes.ts';
 import {labelPoint} from './atlas.ts';
+import {drawMist,explored,toneOf} from './mist.ts';
 import {labelLayout,type finishes} from './cartography.ts';
 
 /** The parts of a map the players may see. */
@@ -10,7 +11,10 @@ export function forPlayers(data:WorldMap['data']){
   return {
     pins:data.pins.filter(p=>!p.secret&&!off.has(p.layer?.trim()??'')),
     routes:(data.routes??[]).filter(r=>!r.hidden&&!r.secret),
-    territories:data.hideBorders?[]:(data.territories??[]).filter(t=>!t.hidden&&!t.secret)
+    territories:data.hideBorders?[]:(data.territories??[]).filter(t=>!t.hidden&&!t.secret),
+    mist:data.mist?.on?data.mist:undefined,
+    trail:data.hideTrail?[]:data.trail??[],
+    light:data.light
   };
 }
 
@@ -27,11 +31,13 @@ export async function playerMap(src:string,data:WorldMap['data'],party:{x:number
   canvas.width=w;canvas.height=h;
   const pen=canvas.getContext('2d')!;
   pen.drawImage(picture,0,0,w,h);
+  const tone=toneOf(picture);
   picture.close();
   const u=Math.max(w,h)/1600,css=getComputedStyle(document.documentElement);
   // Palettes hand out colours as variables, which a canvas can't read.
   const ink=(value:string)=>/^var\((--[\w-]+)\)$/.exec(value)?css.getPropertyValue(value.slice(4,-1)).trim()||'#888':value;
-  const {pins,routes,territories}=forPlayers(data);
+  const {pins:known,routes,territories,mist,trail,light}=forPlayers(data);
+  const pins=known.filter(p=>explored(mist,p,h/w));
   pen.lineJoin=pen.lineCap='round';
   for(const t of territories){
     const path=new Path2D('M'+t.points.map(p=>p.x*w+' '+p.y*h).join('L')+'Z');
@@ -44,9 +50,36 @@ export async function playerMap(src:string,data:WorldMap['data'],party:{x:number
     pen.setLineDash([]);pen.strokeStyle=ink(look.finish.paper);pen.globalAlpha=.75;pen.lineWidth=7*u;pen.stroke(path);
     pen.setLineDash([10*u,8*u]);pen.strokeStyle=ink(look.routeInk);pen.globalAlpha=1;pen.lineWidth=3.5*u;pen.stroke(path);
   }
+  if(trail.length){
+    const path=new Path2D(trail.map((p,i)=>(p.break||!i?'M':'L')+p.x*w+' '+p.y*h).join(''));
+    pen.setLineDash([0,11*u]);
+    pen.strokeStyle=ink(look.finish.paper);pen.lineWidth=7*u;pen.stroke(path);
+    pen.strokeStyle=ink(look.finish.ink);pen.lineWidth=4*u;pen.stroke(path);
+  }
   pen.setLineDash([]);
+  if(mist){
+    // Solid here: the players can't see through it.
+    const veil=document.createElement('canvas');
+    veil.width=1000;veil.height=Math.round(1000*h/w);
+    drawMist(veil.getContext('2d')!,veil.width,veil.height,mist.dabs,tone);
+    pen.drawImage(veil,0,0,w,h);
+  }
+  if(light){
+    pen.globalCompositeOperation='multiply';
+    if(light==='night'){
+      const x=(party?.x??-9)*w,y=(party?.y??-9)*h,lamp=pen.createRadialGradient(x,y,0,x,y,w*.1);
+      lamp.addColorStop(0,'#fff');lamp.addColorStop(.3,'#ffd9a0');lamp.addColorStop(.68,'#a08698');lamp.addColorStop(1,'#666fa6');
+      pen.fillStyle=lamp;
+    }else{
+      const sky=pen.createLinearGradient(w,0,0,h);
+      sky.addColorStop(0,'#f2b888');sky.addColorStop(.6,'#cba6b6');sky.addColorStop(1,'#a9a6cc');
+      pen.fillStyle=sky;
+    }
+    pen.fillRect(0,0,w,h);
+    pen.globalCompositeOperation='source-over';
+  }
   pen.textAlign='center';pen.textBaseline='middle';
-  const font=(px:number)=>`600 ${px}px ${css.getPropertyValue('--font-ui')||'sans-serif'}`;
+  const font=(px:number)=>`600 ${px}px ${css.getPropertyValue('--font-display')||'serif'}`;
   const plate=(text:string,x:number,y:number,px:number)=>{
     pen.font=font(px);
     const half=pen.measureText(text).width/2+px*.6;
@@ -57,6 +90,7 @@ export async function playerMap(src:string,data:WorldMap['data'],party:{x:number
   };
   for(const pin of pins){
     const x=pin.x*w,y=pin.y*h,r=(pin.major?11:8)*u;
+    if(pin.rumour){plate('?',x,y,22*u);continue}
     pen.beginPath();pen.arc(x,y,r,0,Math.PI*2);
     pen.fillStyle=ink(colour(pin));pen.fill();
     pen.strokeStyle='#fff';pen.lineWidth=2.5*u;pen.stroke();
@@ -65,13 +99,15 @@ export async function playerMap(src:string,data:WorldMap['data'],party:{x:number
     const px=22*u;
     pen.font=font(px);pen.lineWidth=5*u;pen.strokeStyle='#1d1a17';pen.fillStyle='#fff';
     for(const t of territories){
-      const at=labelPoint(t.points),text=t.name.toUpperCase();
+      const at=labelPoint(t.points);
+      if(!explored(mist,at,h/w))continue;
+      const text=t.name.toUpperCase();
       pen.strokeText(text,at.x*w,at.y*h);pen.fillText(text,at.x*w,at.y*h);
     }
   }
   // Where names would cover each other, the more important place keeps its own.
-  const room=labelLayout(pins.map(p=>({id:p.id,x:p.x*w/u,y:p.y*h/u+9,size:18,title:name(p),priority:p.major?2:p.map?1:0})),18);
-  if(look.names)for(const pin of pins)if(name(pin)&&room.has(pin.id))plate(name(pin),pin.x*w,pin.y*h+(pin.major?29:25)*u,(pin.major?19:16)*u);
+  const room=labelLayout(pins.map(p=>({id:p.id,x:p.x*w/u,y:p.y*h/u+9,size:18,title:p.rumour?'':name(p),priority:p.major?2:p.map?1:0})),18);
+  if(look.names)for(const pin of pins)if(!pin.rumour&&name(pin)&&room.has(pin.id))plate(name(pin),pin.x*w,pin.y*h+(pin.major?29:25)*u,(pin.major?19:16)*u);
   if(party){
     const x=party.x*w+10*u,y=party.y*h;
     pen.strokeStyle='#fff';pen.lineWidth=7*u;pen.beginPath();pen.moveTo(x,y);pen.lineTo(x,y-48*u);pen.stroke();
