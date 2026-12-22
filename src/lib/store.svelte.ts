@@ -41,7 +41,7 @@ export type View =
   | { name: 'boards' }
   | { name: 'board'; id: string }
   | { name:'notepad' }
-  | { name: 'maps'; place?:string }
+  | { name: 'maps'; place?:string; list?:boolean }
   | { name: 'map'; id: string; via?:string[]; beside?:boolean; pin?:string; place?:string }
   | { name: 'table' }
   | { name: 'settings'; tab?: string };

@@ -1,5 +1,5 @@
 import {PALETTES, fromStyleSettings} from './palettes.ts';
-import {mapLook,type MapLook} from './maps/cartography.ts';
+import {chosen,mapLook,type MapLook} from './maps/cartography.ts';
 import type {Settings} from './types';
 
 export interface VaultStyle {
@@ -47,7 +47,7 @@ export const limits={
 } as const;
 
 function validStyle(values:Record<string,unknown>, fallback:VaultStyle):VaultStyle {
-  const output={...fallback,cartography:mapLook(fallback.cartography,values.cartography as Partial<MapLook>)};
+  const output={...fallback,cartography:mapLook(fallback.cartography,chosen(values.cartography as Partial<MapLook>))};
   for(const k of Object.keys(defaults) as (keyof VaultStyle)[]){
     if(typeof defaults[k]==='boolean' && typeof values[k]==='boolean')Object.assign(output,{[k]:values[k]});
   }

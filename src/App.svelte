@@ -293,7 +293,7 @@
       {:else if app.view.name === 'notepad'}
         <Notepad/>
       {:else if app.view.name === 'maps'}
-        <MapsScreen place={app.view.place} />
+        <MapsScreen place={app.view.place} list={app.view.list} />
       {:else if app.view.name === 'map'}
         {#key app.view.id}
           <MapScreen via={app.view.via} id={app.view.id} focus={app.view.pin} place={app.view.place} />

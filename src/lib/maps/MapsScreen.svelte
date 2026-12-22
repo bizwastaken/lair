@@ -5,12 +5,14 @@
   import { api } from '../api';
   import type { MapSummary } from '../types';
   import Icon from '../components/Icon.svelte';
-  import {ancestors,type MapIndex} from './atlas';
+  import {ancestors,homeMap,type MapIndex} from './atlas';
+  import {showMenu} from '../contextmenu.svelte';
   import { pickImage } from '../image';
   import {liveSpot} from './whereabouts';
   import type {PartyDesk} from '../party';
 
-  let {place}:{place?:string}=$props();
+  let {place,list=false}:{place?:string;list?:boolean}=$props();
+  let ready=$state(false);
   const note=$derived(place?app.pageById.get(place):undefined);
   let maps = $state<MapSummary[]>([]);
   let confirm = $state<string | null>(null);
@@ -44,8 +46,14 @@
   const partyMaps=$derived(new Set(spot?[spot.map]:partyAt?.note?directory.filter(m=>m.pins.some(p=>(p.pageId??app.pageByTitle.get(linkTitle(p.title??'').toLowerCase())?.id)===partyAt.note)).map(m=>m.id):[]));
   async function load() {
     [maps,directory]=await Promise.all([api.listMaps(),api.mapPins()]);
+    ready=true;
   }
-  load();
+  // Cartography opens on the world itself. The list of maps is one step back.
+  const home=$derived(homeMap(maps,directory,app.settings.homeMap));
+  load().then(()=>{
+    if(!list&&!place&&home&&app.view.name==='maps')app.view={name:'map',id:home};
+  }).catch(()=>{ready=true;app.notify('Could not load your maps. Check the campaign folder.','error')});
+  const setHome=(id:string)=>app.setSetting('homeMap',id).catch(()=>app.notify('Could not save that choice.','error'));
 
   async function create() {
     const image = await pickImage(4096);
@@ -63,6 +71,7 @@
   }
 </script>
 
+{#if ready&&(list||place||!home)}
 <div class="maps fade-in">
   <header>
     <div class="crest"><Rose size={82}/></div>
@@ -98,7 +107,10 @@
   {/if}
   <div class="grid">
     {#each catalogue as m (m.id)}
-      <div class="tile">
+      <div class="tile" role="group" aria-label={m.name} oncontextmenu={e=>showMenu(e,[
+        {label:home===m.id?'Cartography opens here':'Open Cartography here',icon:'house',disabled:home===m.id&&app.settings.homeMap===m.id,run:()=>setHome(m.id)},
+        {label:'Delete map',icon:'trash-2',danger:true,confirm:true,run:()=>del(m.id)}
+      ])}>
         <button class="open" onclick={() => app.go({ name: 'map', id: m.id,place })}>
           <div class="thumb" style:background-image={m.image ? `url("${app.asset(m.image)}")` : ''}>
             {#if m.category?.trim()}<span class="badge">{m.category}</span>{/if}
@@ -108,7 +120,7 @@
             {#if m.parents}<small title={m.parents}>{m.parents}</small>{/if}
             <strong class="display">{m.name}</strong>
             {#if m.caption}<span class="caption">{m.caption}</span>{/if}
-            <span class="muted"><Icon name="map-pin" size={13}/> {m.pins === 1 ? '1 pin' : `${m.pins} pins`}{#if m.children} · {m.children} nested {m.children===1?'map':'maps'}{/if}</span>
+            <span class="muted"><Icon name="map-pin" size={13}/> {m.pins === 1 ? '1 pin' : `${m.pins} pins`}{#if m.children} · {m.children} nested {m.children===1?'map':'maps'}{/if}{#if home===m.id&&maps.length>1} · Opens first{/if}</span>
             {#if partyMaps.has(m.id)}<span class="party"><Icon name="flag" size={13}/> The party is here: {partyName}</span>{/if}
           </div>
         </button>
@@ -128,6 +140,7 @@
     {/each}
   </div>
 </div>
+{/if}
 
 <style>
   .maps{max-width:1320px;margin:auto;padding:clamp(16px,3vw,42px);container-type:inline-size}

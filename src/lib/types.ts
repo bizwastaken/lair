@@ -160,6 +160,8 @@ export interface MapPin {
   /** Text shown when there's no page. */
   label?: string;
   color?: string;
+  /** Only the DM sees it. Left off the players' map. */
+  secret?: boolean;
 }
 
 export interface WorldMap {
@@ -171,7 +173,10 @@ export interface WorldMap {
     caption?:string;
     look?:Partial<import('./maps/cartography').MapLook>;
     hiddenLayers?:string[];
-    pins: MapPin[]; routes?: import('./maps/routes').MapRoute[]; scale?: import('./maps/routes').MapScale; view?: import('./maps/atlas').Camera; territories?:import('./maps/atlas').Territory[]; hideBorders?:boolean; hideNames?:boolean };
+    pins: MapPin[]; routes?: import('./maps/routes').MapRoute[]; scale?: import('./maps/routes').MapScale; view?: import('./maps/atlas').Camera; territories?:import('./maps/atlas').Territory[]; hideBorders?:boolean; hideNames?:boolean;
+    grid?:import('./maps/cartography').MapGridStyle;
+    /** Rings around the party for one, two and three days' travel. */
+    reach?:boolean };
   updated: number;
 }
 

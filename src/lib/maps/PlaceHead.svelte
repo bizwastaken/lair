@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The painted heading shared by both pin pop-ups, with the place's picture above it.
+  // The heading shared by both pin pop-ups, with the place's picture above it.
   import Icon from '../components/Icon.svelte';
   import {inkOn} from './cartography';
   let {kind,title,icon,colour,at='',picture='',small=false}:
@@ -16,21 +16,19 @@
 </div>
 
 <style>
-  .place-head{--on:var(--on-art);display:block;color:var(--on)}
-  .place-head[data-ink=dark]{--on:var(--binding)}
-  .picture{height:148px;background-size:cover;background-position:center;border-bottom:3px solid var(--pc);position:relative}
-  .picture::after{content:"";position:absolute;inset:7px;border:1px solid var(--on-art);opacity:.75}
-  .small .picture{height:92px}
-  .plate{position:relative;display:flex;align-items:center;gap:12px;background:var(--pc);padding:15px 17px 15px 15px;min-height:74px}
-  .plate::after{content:"";position:absolute;inset:4px;border:1px solid var(--on);opacity:.45;pointer-events:none}
-  .small .plate{padding:10px 13px 11px 11px;min-height:0;gap:9px}
-  .crest{flex:none;width:40px;height:40px;display:grid;place-items:center;border-radius:50%;background:var(--on);color:var(--pc);box-shadow:0 0 0 2px var(--pc),0 0 0 3px var(--on)}
-  .small .crest{width:31px;height:31px}
-  .picture+.plate .crest{margin-top:-36px;align-self:flex-start}
-  .small .picture+.plate .crest{margin-top:-25px}
-  .who{flex:1;min-width:0;display:grid;gap:3px;overflow-wrap:anywhere}
-  .who small{font:600 10.5px/1.2 var(--font-ui);letter-spacing:.11em;text-transform:uppercase}
-  .who strong{font:600 23px/1.08 var(--font-display)}
-  .small .who strong{font-size:19px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden}
-  .ref{flex:none;align-self:center;font:600 14px var(--font-display);border:1px solid var(--on);padding:2px 6px;z-index:1}
+  .place-head{display:block;color:var(--ink)}
+  .picture{height:140px;background-size:cover;background-position:center}
+  .small .picture{height:96px}
+  .plate{display:flex;align-items:center;gap:11px;padding:14px 16px 6px}
+  .small .plate{padding:11px 14px 9px;gap:9px}
+  .plate:first-child{padding-right:76px}
+  .small .plate:first-child{padding-right:14px}
+  .crest{flex:none;width:36px;height:36px;display:grid;place-items:center;border-radius:50%;background:var(--pc);color:var(--on-art);border:2px solid var(--on-art);box-shadow:0 1px 4px #0005}
+  [data-ink=dark] .crest{color:var(--binding)}
+  .small .crest{width:29px;height:29px}
+  .who{flex:1;min-width:0;display:grid;gap:1px;overflow-wrap:anywhere}
+  .who small{font:13px/1.3 var(--font-ui);color:var(--ink-2)}
+  .who strong{font:600 21px/1.15 var(--font-display)}
+  .small .who strong{font-size:18px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden}
+  .ref{flex:none;font:600 13px var(--font-ui);color:var(--ink-2)}
 </style>

@@ -272,13 +272,17 @@ Choose the shared assets folder in **Settings → Campaign**. Keep one `compendi
 
 ## Cartography
 
-Press **Alt + 3** to browse the atlas. Search for a map, its parent region, a place or a pin layer. Select a place in the results to centre its pin. Choose **Map style** on an open map to give it a category such as Realm or Settlement, or enter your own. A caption appears on its atlas card.
+Press **Alt + 3** to open Cartography. It opens on your world map: the only map that isn't inside another, or the one you picked. Choose **All maps** at the top left for the whole atlas, and right-click a map there to choose **Open Cartography here**.
+
+The bar over a map has five things. **Add** marks a place, route or territory. **Measure** reads a distance. **Show players** puts the map on the TV. **Contents** lists everything on the map. **⋯** holds undo, moving places, the map's style and its picture.
+
+In the atlas, search for a map, its parent region, a place or a pin layer. Select a place in the results to centre its pin. Choose **⋯ → Map style** on an open map to give it a category such as Realm or Settlement, or enter your own. A caption appears on its atlas card.
 
 In **Settings → Appearance → Cartography**, set the campaign’s colours, marker shape, lettering, sizes, route lines and territory shading. The campaign style export includes these choices. **Map style** overrides individual choices on one map. **Use campaign style** clears those overrides while keeping the artwork, caption and pins.
 
-Double-click to place a pin, right-click for a menu, or drag a note onto the map. Edit a pin to give it a custom colour, shape or name visibility. Mark a capital as **Prominent** to give its name priority as you zoom out. **Avoid overlaps** hides crowded names until you zoom in or hover.
+Double-click to mark a place, right-click for a menu, or drag a note onto the map. Drop a picture from your computer on a place to make it the map inside, or on open ground for a new place with its own map. Places stay put until you choose **⋯ → Move places around**. Use the pencil on a place to give it a custom colour, shape or name visibility. Mark a capital as **Prominent** to give its name priority as you zoom out. **Avoid overlaps** hides crowded names until you zoom in or hover. Zoomed out, lesser places on a busy map shrink to dots, and places too close to tell apart share one marker with a count. Click the count to zoom in on them.
 
-**Undo** and **Redo** in the map's toolbar (Ctrl + Z, Ctrl + Shift + Z, or Cmd on a Mac) step through the last 40 changes to pins, routes, territories, scale and style while the map is open. While you draw, Ctrl + Z removes the last point.
+**Undo** and **Redo** under **⋯** (Ctrl + Z, Ctrl + Shift + Z, or Cmd on a Mac) step through the last 40 changes to pins, routes, territories, scale and style while the map is open. While you draw, Ctrl + Z removes the last point.
 
 The party's flag marks where they are, and the plate at the bottom of the map says it in words. Drag the flag to move them. Let go on a pin to put them at that place, or on open ground to leave them between places. The distance and walking time show as you drag. You can also right-click a pin or any spot and choose **Move the party here**. **Undo** on the plate puts them back.
 
@@ -286,7 +290,11 @@ When the party reaches a place with its own nested map, choose **Place them insi
 
 With a scale set, pointing at or selecting another place shows the time and distance from the party, straight there and along your saved routes. Routes join up where they share a pin. Times are on foot at 8 hours a day, and difficult terrain counts double.
 
-Type a layer name such as Trade or Ruins on a pin. Reuse that name on other pins and open **Pins** to toggle the whole layer. Editing reveals all layers. Finding a hidden place in the index temporarily shows its pin. Layer visibility is a viewing preference and does not control player access.
+Type a layer name such as Trade or Ruins on a pin. Reuse that name on other pins and open **Contents** to show or hide the whole layer. Moving places reveals all layers. Finding a hidden place in Contents shows its pin while it is selected.
+
+**Show players** puts a picture of the map on the TV with its places, routes, territories and the party. It leaves out hidden layers and anything marked **Keep from players**, which you can set on a place, route or territory. The map stays up to date while it is on the TV, so moving the party moves their flag there too. Names already painted on the artwork are always visible.
+
+Under **Contents → Over the map** you can lay a hex or square grid over the picture, and draw rings around the party for one, two and three days' walk. The rings need a map scale.
 
 Use **Measure → Set scale** to calibrate the map. The distance bar updates as you zoom. You can hide the compass rose on artwork that already has one. **Map frame** draws a border outside the artwork with letters and numbers, and pin pop-ups name the square, such as G3. **Map artwork** can show the picture as aged paper or sepia ink. The original image is never changed.
 
@@ -351,25 +359,25 @@ Delete removes the selected token in Move. Use Ctrl + Z and Ctrl + Shift + Z to 
 
 ### Exploring linked maps
 
-Select a pin and choose **Edit pin**. Pick an existing map under **Nested map**, or choose **Create nested map** and select an image. Keep the location note attached so you can read it and use **Open map** from the same pin. Follow pins from the world to a region, town and building. The names across the top trace the path you took. Click one to go back.
+Select a place and use the pencil. Pick an existing map under **Map inside**, or choose **Add a new map inside** and select an image. Keep the location note attached so you can read it and go into its map from the same card. Zooming right in on such a place offers the way in, and zooming right out offers the way back up. Follow pins from the world to a region, town and building. The names across the top trace the path you took. Click one to go back.
 
-Choose **Auto** for a symbol based on the linked location, or pick a symbol and colour yourself. Toggle **Names** to clear labels from a crowded map. Gamemaster remembers the centre, zoom and label visibility for each map.
+Choose **Auto** for a symbol based on the linked location, or pick a symbol and colour yourself. Toggle **Contents → Names** to clear labels from a crowded map. Gamemaster remembers the centre, zoom and label visibility for each map.
 
-Select a linked location to see its details. The **Residents**, **Factions** and **Places** tabs show counts and keep the visible list short. Search a busy district by name and open a result beside the map. The split button also opens the pin’s own note beside the map.
+Select a linked location to see its details. The **Residents**, **Factions** and **Places** tabs show counts and keep the visible list short. Search a busy district by name and open a result beside the map. **Open beside** opens the place's own note beside the map.
 
 ### Territories
 
-Choose **Territories → Draw territory**. Click at least three corners around the boundary. Drag a corner to move it or click it to remove it. Name the territory, choose a colour and optionally select a faction under **Controlled by**. Tick **Disputed border** to draw a dashed line. Choose **Save territory**. Use the eye to hide one territory or **Hide layer** to hide all borders.
+Choose **Add → Territory**. Click at least three corners around the boundary. Drag a corner to move it or click it to remove it. Name the territory, choose a colour and optionally select a faction under **Controlled by**. Tick **Disputed border** to draw a dashed line. Choose **Save territory**. In **Contents**, use the menu on a territory to hide or delete it, or **Hide** to hide all borders.
 
 ### Travel in the atlas
 
-Double-click the map, or right-click it and choose **Add a place here**. Search for an existing note and select it, or enter a new name, choose a location kind and use **Create here**. Settlement is the default. You can also drag a sidebar note onto the map. Use Edit pin to change a symbol, unlink a note or attach a nested map. A pin can have both a note and a map.
+Double-click the map, or right-click it and choose **Add a place here**. Search for an existing note and select it, or enter a new name, choose a location kind and use **Create here**. Settlement is the default. You can also drag a sidebar note onto the map. Use the pencil to change a symbol, unlink a note or attach a map. A pin can have both a note and a map.
 
-Open a settlement note and use **Place on map**. Choose a map and click the spot. Click the map name in the infobox to return to the pin. Newly linked pins follow a renamed note. Use **Pins → Settlements only** to narrow the index to inhabited places.
+Open a settlement note and use **Place on map**. Choose a map and click the spot. Click the map name in the infobox to return to the pin. Newly linked pins follow a renamed note. Search **Contents** for a kind such as village to narrow the list.
 
 Choose **Measure** and drag a line or click two points. A new map shows image pixels. With the line in place, select **Set scale** or **Adjust scale**, enter the known distance and unit, and save. Drag an endpoint to refine the line. Done clears the temporary ruler and keeps the scale.
 
-For a journey with several stops, use **Plot route** in Routes. If you still need to calibrate, open **Routes → Set scale** and click two places a known distance apart. Enter the distance in miles, kilometres, feet or metres. Save the scale, then choose **Plot route**. Click the map or existing pins for each stop. Drag a point to refine its position, click it to remove it or use Backspace for the last point. Name the route and choose **Save route**. Escape discards the draft. Click a saved route name to edit it or the eye to hide it. A stop placed on a pin moves with it. Drag the stop to take it off the pin. If the pin is removed, the stop stays where it was. Changing the atlas scale recalculates all journeys on that map and leaves the combat grid alone.
+For a journey with several stops, use **Add → Route**, or right-click where it starts. If you still need to calibrate, open **Contents → Set scale** and click two places a known distance apart. Enter the distance in miles, kilometres, feet or metres. Save the scale, then start the route. Click the map or existing pins for each stop. Drag a point to refine its position, click it to remove it or use Backspace for the last point. Name the route and choose **Save route**. Escape discards the draft. Click a saved route in **Contents** to edit it, or use its menu to hide or delete it. Numbered marks along a route show where each day's travel ends. A stop placed on a pin moves with it. Drag the stop to take it off the pin. If the pin is removed, the stop stays where it was. Changing the atlas scale recalculates all journeys on that map and leaves the combat grid alone.
 
 Set the map scale to see a travel time. Adjust speed in miles or kilometres per hour and enter the number of hours the party travels each day. **Difficult terrain** halves speed. Set it for the whole route, or tick single stretches on a route with several stops. Rough stretches are highlighted on the map. A day in the estimate means a full day of travel at those settings. For example, 30 miles at 3 mph with eight hours of travel per day takes one day and two hours.
 

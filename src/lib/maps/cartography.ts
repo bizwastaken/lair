@@ -4,12 +4,15 @@ export const categories=['World','Continent','Realm','Region','Settlement','Dist
 
 // Presets affect the overlays only. Coordinates and original artwork are untouched.
 export const finishes={
+  clear:{name:'Clear',paper:'#171a1f',ink:'#fbf5e8',edge:'#4a4f58',route:'#ffcb62'},
   vellum:{name:'Vellum',paper:'#fff2d4',ink:'#40271c',edge:'#a57a44',route:'#973729'},
   midnight:{name:'Midnight',paper:'#192938',ink:'#f6e7c5',edge:'#bd9654',route:'#ffe092'},
   woodland:{name:'Woodland',paper:'#203c36',ink:'#f7edd2',edge:'#c4b184',route:'#e6bd63'},
   campaign:{name:'Campaign',paper:'var(--bg-raised)',ink:'var(--ink)',edge:'var(--line-strong)',route:'var(--accent)'}
 };
 export type MapLook={
+  /** Set on looks chosen since the plain dark nameplates became the default. */
+  v?:2;
   finish:keyof typeof finishes;
   marker:'seal'|'drop'|'shield'|'dot';
   markerSize:number;
@@ -25,14 +28,24 @@ export type MapLook={
   previews:boolean;
 };
 export const original:MapLook={
-  finish:'vellum',marker:'seal',markerSize:32,names:'smart',lettering:'plate',textSize:14,
-  routeInk:'',line:'dashed',tint:20,wash:'none',frame:true,compass:true,previews:true
+  v:2,finish:'clear',marker:'drop',markerSize:30,names:'smart',lettering:'plate',textSize:13,
+  routeInk:'',line:'dashed',tint:20,wash:'none',frame:false,compass:false,previews:true
 };
+// The first default. Campaigns stored it whole, so a value that still equals it was never a choice.
+const first:Partial<MapLook>={
+  finish:'vellum',marker:'seal',markerSize:32,textSize:14,frame:true,compass:true
+};
+/** What was really chosen in a saved look. Maps only ever stored their own changes. */
+export function chosen(patch:Partial<MapLook>|undefined,forMap=false):Partial<MapLook>{
+  if(!patch||typeof patch!=='object')return {};
+  if(patch.v===2)return patch;
+  const dropped=forMap?['finish','marker','markerSize']:Object.keys(first);
+  return Object.fromEntries(Object.entries(patch).filter(([k,v])=>!dropped.includes(k)||first[k as keyof MapLook]!==v));
+}
 export const sliders=[['markerSize','Marker size',22,46],['textSize','Name size',11,20],['tint','Territory fill',0,65]] as const;
 export function mapLook(campaign?:Partial<MapLook>,map?:Partial<MapLook>):MapLook{
   const look={...original};
-  for(const patch of [campaign,map]){
-    if(!patch||typeof patch!=='object')continue;
+  for(const patch of [chosen(campaign),chosen(map,true)]){
     if(patch.finish&&Object.hasOwn(finishes,patch.finish))look.finish=patch.finish;
     const allowed={marker:['seal','drop','shield','dot'],names:['smart','all','hover'],lettering:['plate','ink','smallcaps'],line:['dashed','solid','dotted'],wash:['none','aged','ink']};
     for(const key of Object.keys(allowed) as (keyof typeof allowed)[]){
@@ -106,4 +119,25 @@ export function labelLayout(marks:Mark[],textSize:number,smallcaps=false){
     if(reserve({l:m.x-half,r:m.x+half,t:m.y+4,b:m.y+textSize*1.2+11},m.priority===3))keep.add(m.id);
   }
   return keep;
+}
+
+type Spot={id:string;x:number;y:number;priority:number};
+/** Pins that would sit on top of each other share one marker, led by the most important.
+ *  Returns the ids each leader stands in for. Works in screen pixels. */
+export function gather(spots:Spot[],reach:number){
+  const leaders:Spot[]=[],held=new Map<string,string[]>();
+  for(const s of [...spots].sort((a,b)=>b.priority-a.priority)){
+    const lead=s.priority>=2?undefined:leaders.find(l=>Math.hypot(l.x-s.x,l.y-s.y)<reach);
+    if(!lead)leaders.push(s);
+    else held.set(lead.id,[...held.get(lead.id)??[],s.id]);
+  }
+  return held;
+}
+
+export type MapGridStyle={kind:'square'|'hex';size:number;opacity:number};
+/** One repeating tile of a grid whose cells are `cell` wide, as an SVG path. */
+export function gridTile(kind:MapGridStyle['kind'],cell:number){
+  if(kind==='square')return {w:cell,h:cell,d:`M${cell} 0H0V${cell}`};
+  const s=cell/Math.sqrt(3),n=(v:number)=>+v.toFixed(3);
+  return {w:cell,h:n(3*s),d:`M0 ${n(s/2)}L${n(cell/2)} 0L${cell} ${n(s/2)}M0 ${n(s/2)}V${n(1.5*s)}L${n(cell/2)} ${n(2*s)}L${cell} ${n(1.5*s)}M${n(cell/2)} ${n(2*s)}V${n(3*s)}`};
 }
