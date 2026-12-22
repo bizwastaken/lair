@@ -47,8 +47,8 @@ src/lib/webs/              Family trees, diplomacy web, hierarchy (derived from 
 src/lib/autolink.ts        Unlinked mentions
 src/lib/components/        Screens and shared components
 src/modules/vtt/           VTT battle maps: Battlefield.svelte (grid, walls, fog, tokens), scene.ts (see docs/VTT.md)
-src/lib/components/CampaignDesk.svelte, SessionPlanning.svelte, OpenThreads.svelte   Dashboard tabs
-src/lib/threads.ts, sessionPlan.ts, party.ts, partyGoals.ts                          Open Threads index, session drafts, party
+src/lib/components/CampaignDesk.svelte, PartyStrip.svelte, ThreadsPanel.svelte, SessionPlanning.svelte   Dashboard (one page; view.desk opens the planner or full-width threads)
+src/lib/threads.ts, threadLog.ts, sessionPlan.ts, party.ts, partyGoals.ts            Threads read from notes, replies (setting `threadLogV1`), session drafts, party
 src/lib/noteTabs.ts, panes.svelte.ts, components/NoteTabs.svelte, WindowPane.svelte   Note tabs, split panes, pop-out windows
 src/lib/toolkit.svelte.ts, components/ToolsMenu.svelte, CombatSidebar.svelte          Tools menu, right sidebar, shortcuts
 src/lib/maps/atlas.ts, routes.ts                                                      Atlas kinds, routes and travel time

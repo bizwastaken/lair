@@ -1,5 +1,6 @@
 <script lang="ts" module>
   import DoorOpen from '@lucide/svelte/icons/door-open';
+  import Archive from '@lucide/svelte/icons/archive';
   import Rows2 from '@lucide/svelte/icons/rows-2';
   import ArrowDown from '@lucide/svelte/icons/arrow-down';
   import ArrowUp from '@lucide/svelte/icons/arrow-up';
@@ -109,7 +110,6 @@
   import X from '@lucide/svelte/icons/x';
 
   import Puzzle from '@lucide/svelte/icons/puzzle';
-  import Flame from '@lucide/svelte/icons/flame';
   import Shuffle from '@lucide/svelte/icons/shuffle';
   import CloudSun from '@lucide/svelte/icons/cloud-sun';
   import FilePlus from '@lucide/svelte/icons/file-plus';
@@ -127,8 +127,8 @@
   import Grid2X2 from '@lucide/svelte/icons/grid-2x2';
 
   export const ICONS = {
-    'door-open':DoorOpen, lock:Lock, 'lock-open':LockOpen, waves:Waves, orbit:Orbit, route: Route, ruler: Ruler, 'brick-wall': BrickWall, circle: Circle, triangle: Triangle, 'grid-2x2': Grid2X2,
-    puzzle:Puzzle, flame:Flame, shuffle:Shuffle, 'cloud-sun':CloudSun, 'file-plus':FilePlus,
+    archive:Archive, 'door-open':DoorOpen, lock:Lock, 'lock-open':LockOpen, waves:Waves, orbit:Orbit, route: Route, ruler: Ruler, 'brick-wall': BrickWall, circle: Circle, triangle: Triangle, 'grid-2x2': Grid2X2,
+    puzzle:Puzzle, shuffle:Shuffle, 'cloud-sun':CloudSun, 'file-plus':FilePlus,
     dna:Dna, crown:Crown, wand:Wand, star:Star, tent:Tent, sword:Sword,
     'beer': IcBeer,
     'store': IcStore,

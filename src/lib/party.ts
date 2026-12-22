@@ -23,3 +23,14 @@ export function addAsset(stock:Asset[],entry:Entry,quantity:number):Asset[]{
   if(!Number.isSafeInteger(stock[i].quantity+quantity))return stock;
   return stock.map((a,j)=>i===j?{...a,quantity:a.quantity+quantity}:a);
 }
+
+// Gamemaster's own keys first, then the names the Obsidian party notes use.
+const STAT_NAMES:Record<string,string[]>={hp_max:['hp_max','max_hp','maxhp'],init:['init','init_bonus','initiative'],
+  pp:['pp','passive_perception'],pins:['pins','passive_insight'],pinv:['pinv','passive_investigation']};
+export function partyStat(props:Record<string,unknown>,key:string){
+  for(const name of STAT_NAMES[key]??[key]){
+    const value=props[name];
+    if(value!==undefined&&value!==null&&value!=='')return value;
+  }
+  return undefined;
+}

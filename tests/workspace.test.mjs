@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { emptyTabs, selectTab, mergeTabs, restoreTabs, closeTab } from '../src/lib/noteTabs.ts';
 import { collectLinks, rolesFor, describeRelation, suggestedRole, directoryCounts, needsDirectory, matchesDirectory } from '../src/lib/connections.ts';
-import { readDraft, sessionTitle, planNote, openTasks } from '../src/lib/sessionPlan.ts';
+import { readDraft, sessionTitle, planNote, openTasks, outline, glance, sessionDesk } from '../src/lib/sessionPlan.ts';
 import { cues } from '../src/lib/callouts.ts';
 
 test('reorder, move across panes and merge without duplicate editors',()=>{
@@ -187,4 +187,18 @@ test('an untouched party member note adds no goals or threads, and hooks stay ou
   const hooks=body.split('## Hooks for the DM')[1].split('\n## ')[0];
   assert.ok(hooks.includes('Loves:'));
   assert.ok(hooks.trim().split('\n').slice(1).filter(Boolean).every(line=>line.startsWith('>')));
+});
+test('A session outline lists only headings with writing under them',()=>{
+  const body='Opening\n## Quest Board\n%%? Which quest? %%\n\n## Strong Start\n%%? What interrupts? %%\nA knock\n\n> [!read-aloud] Opening\n> \n\n## Scenes\n| | |\n| --- | --- |\n\n### The gate\n- Guards\n```\n## Code\n```\n## NPCs\n> [!secret] Truth\n> Hidden';
+  assert.deepEqual(outline(body),['Strong Start','The gate','NPCs']);
+  assert.deepEqual(outline(''),[]);
+  assert.deepEqual(glance('- [[The gate|Gate]]\n\n- [ ] Print the map\n%%? Prompt %%'),['Gate','Print the map']);
+  assert.deepEqual(glance('Loose line\n## Scene\nText'),['Scene']);
+});
+test('The next session is the planned one, and the last is the latest already played',()=>{
+  const pages=['C','B','A'].map(id=>({id,title:id}));
+  const desk=sessionDesk(pages,[['A','Done',''],['B','',''],['C',' Planned ','## X']]);
+  assert.equal(desk.next.page.id,'C');
+  assert.equal(desk.last.page.id,'B');
+  assert.deepEqual(sessionDesk(pages,[]),{next:undefined,last:undefined});
 });

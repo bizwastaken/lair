@@ -102,17 +102,6 @@ export function collectThreads(sources:Source[],pages:ReadonlyMap<string,PageSum
   return [...entries.values()].sort((a,b)=>(a.days??Infinity)-(b.days??Infinity)||b.note.updated-a.note.updated||a.note.title.localeCompare(b.note.title));
 }
 
-// Give each kind a chance on the Overview, even in a campaign with years of events.
-export function highlights(all:Thread[],limit=4){
-  const seen=new Set<Kind>();
-  const first:Thread[]=[],rest:Thread[]=[];
-  for(const t of all){
-    (seen.has(t.kind)?rest:first).push(t);
-    seen.add(t.kind);
-  }
-  return [...first,...rest].slice(0,limit);
-}
-
 export function planLine(t:Thread){
   const link='[['+t.note.title+']]';
   return '- '+(t.kind==='Quest'||t.kind==='Event'?link:t.text+' — '+link);
