@@ -14,7 +14,7 @@
 
   import {showTool} from '../toolkit.svelte';
   import Budget from '../tools/Budget.svelte';
-  import WayfarerPanel from '../tools/WayfarerPanel.svelte';
+  import WayfarerDialog from '../tools/WayfarerDialog.svelte';
   import {describeChange} from '../tools/combatLog';
   import {type Encounter} from '../tools/tableMath';
   import {tick} from 'svelte';
@@ -46,7 +46,7 @@
   let change=$state('');
   let dragged=$state('');
   let search=$state<HTMLInputElement>();
-  let sync=$state(false),syncHidden=$state(false);
+  let sync=$state(false);
   const changes=$derived((c.log??[]).filter(v=>c.list.some(x=>x.id===v.member)));
   let starting=$state(false);
   const party=$derived(app.pages.filter(p=>p.subtype==='Party member'));
@@ -93,7 +93,7 @@
           app.notify('Encounter copied.');
         }catch{app.notify('Could not copy the encounter.','error')}
       }},
-      ...(api.backend==='sqlite'?[{label:'Wayfarer sync',run:()=>{sync=!(sync||wayfarer.linked&&!syncHidden);syncHidden=!sync}}]:[]),
+      ...(api.backend==='sqlite'?[{label:'Wayfarer sync',run:()=>{sync=true}}]:[]),
       {sep:true},
       {label:'End combat',disabled:!c.started,confirm:true,run:()=>initiative.end()},
       {label:'New encounter',hint:'Keep party',confirm:true,run:()=>initiative.end(true)},
@@ -209,8 +209,12 @@
   {#if c.paused}<div class="paused" role="status">Paused · Round {c.round} · {initiative.current?.name}’s turn</div>{/if}
   <Budget levels={c.list.filter(x=>x.side==='party').map(x=>x.level||1)} xp={c.list.reduce((n,x)=>n+(x.side==='foe'?xp(x):0),0)}/>
 
-  {#if api.backend === 'sqlite' && (sync||wayfarer.linked&&!syncHidden)}
-    <WayfarerPanel combat={c} close={()=>{sync=false;syncHidden=true}}/>
+  {#if wayfarer.linked}
+    {@const trouble=wayfarer.status.startsWith('Sync failed')}
+    <button class="linked" class:trouble aria-haspopup="dialog" onclick={()=>sync=true}>{trouble?'Wayfarer sync problem':'Wayfarer connected'}</button>
+  {/if}
+  {#if sync}
+    <WayfarerDialog combat={c} close={()=>sync=false}/>
   {/if}
   {#if !paired||adding}
   <div class="add">
@@ -350,6 +354,8 @@
 </div>
 
 <style>
+  .linked{align-self:flex-start;padding:2px 0;color:var(--ally);font-size:12px;text-decoration:underline;text-underline-offset:3px}
+  .linked.trouble{color:var(--danger);font-weight:600}
   .init.paired{gap:6px;min-height:255px}
   .paired .row{padding-block:3px}
   .paired .row .ini{padding-block:2px;font-size:14px}
