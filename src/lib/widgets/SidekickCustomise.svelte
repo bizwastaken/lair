@@ -1,11 +1,10 @@
 <script lang="ts">
   import { app } from '../store.svelte';
-  import Icon from '../components/Icon.svelte';
   import groups from '../tools/dmScreen.json';
   import type { Source } from '../tools/rollTables';
   import { asTable, tiles } from '../tools/widgetRolls';
   import { nameProblem, saveTable } from '../tools/saveTable';
-  import { builtInId, button, buttons, defaultLayout, layoutKey, moveTile, tableIcons, tableId, type Layout, type Placed } from '../tools/sidekickLayout';
+  import { builtInId, buttons, defaultLayout, layoutKey, moveTile, tableId, type Layout, type Placed } from '../tools/sidekickLayout';
 
   let { layout, catalog }: { layout: Layout; catalog: Source[] } = $props();
   let picked = $state(''), dragging = $state(''), query = $state('');
@@ -50,27 +49,22 @@
 </script>
 
 <h4>Your buttons</h4>
-<p class="hint">Drag to reorder. Click one to rename it, change its icon or take it off.</p>
+<p class="hint">Drag to reorder. Click one to rename it or take it off.</p>
 <div class="grid" style:--columns={layout.columns}>
   {#each placed as b (b.id)}
     <button draggable="true" aria-pressed={b.id === picked} class:over={dragging && dragging !== b.id} class:lifted={dragging === b.id}
       ondragstart={e => { dragging = b.id; e.dataTransfer?.setData('text/plain', b.label); }} ondragend={() => dragging = ''}
       ondragover={e => e.preventDefault()} ondrop={e => { e.preventDefault(); drop(b.id); }}
-      onclick={() => picked = picked === b.id ? '' : b.id}><Icon name={b.icon} size={18}/><span>{b.label}</span></button>
+      onclick={() => picked = picked === b.id ? '' : b.id}>{b.label}</button>
   {/each}
 </div>
 {#if current}
   <div class="edit">
     <div class="row">
       <input class="input" aria-label="Button name" maxlength="40" value={current.label} onchange={e => change(current!.id, { label: e.currentTarget.value.trim() || undefined })}/>
-      <button class="btn icon" title="Move earlier" disabled={placed[0] === current} onclick={() => step(current!.id, -1)}><Icon name="arrow-left" size={15}/></button>
-      <button class="btn icon" title="Move later" disabled={placed.at(-1) === current} onclick={() => step(current!.id, 1)}><Icon name="chevron-right" size={15}/></button>
+      <button class="btn" disabled={placed[0] === current} onclick={() => step(current!.id, -1)}>Earlier</button>
+      <button class="btn" disabled={placed.at(-1) === current} onclick={() => step(current!.id, 1)}>Later</button>
       <button class="btn" onclick={() => remove(current!.id)}>Take off</button>
-    </div>
-    <div class="icons" role="group" aria-label="Icon">
-      {#each new Set([button({ id: current.id }, catalog)!.icon, ...tableIcons]) as icon}
-        <button title={icon.replaceAll('-', ' ')} aria-pressed={icon === current.icon} onclick={() => change(current!.id, { icon })}><Icon name={icon} size={17}/></button>
-      {/each}
     </div>
   </div>
 {/if}
@@ -86,7 +80,7 @@
 <h4>Add another button</h4>
 <input class="input" type="search" aria-label="Find a roll table to add" placeholder="Search every roll table" bind:value={query}/>
 <div class="offers">
-  {#each offers as o (o.id)}<button onclick={() => add(o.id)}><Icon name="plus" size={14}/><b>{o.name}</b><small>{o.from}</small></button>
+  {#each offers as o (o.id)}<button onclick={() => add(o.id)}><b>{o.name}</b><small>{o.from}</small></button>
   {:else}<p class="hint">{query.trim() ? 'No table by that name.' : 'Everything is on. Search to add any other table.'}</p>{/each}
 </div>
 
@@ -117,18 +111,13 @@
   h4:first-child { margin-top:0; }
   .hint { margin:0 0 8px; font-size:13px; color:var(--ink-2); }
   .grid { display:grid; grid-template-columns:repeat(var(--columns),minmax(0,1fr)); gap:6px; }
-  .grid button { display:grid; justify-items:center; align-content:center; gap:5px; min-height:58px; padding:8px 3px; font-size:12px; line-height:1.2; cursor:grab; color:var(--ink); background:var(--bg-input); border:1px dashed var(--line-strong); border-radius:var(--radius-sm); }
-  .grid button :global(svg) { color:var(--accent); pointer-events:none; }
-  .grid span { max-width:100%; overflow-wrap:anywhere; text-align:center; pointer-events:none; }
+  .grid button { min-height:36px; padding:6px 4px; font-size:13px; line-height:1.2; overflow-wrap:anywhere; cursor:grab; color:var(--ink); background:var(--bg-input); border:1px dashed var(--line-strong); border-radius:var(--radius-sm); }
   .grid button:hover,.grid [aria-pressed=true],.over:hover { border-color:var(--accent); }
   .grid [aria-pressed=true] { background:var(--accent-soft); border-style:solid; }
   .lifted { opacity:.45; }
   .edit { display:grid; grid-template-columns:minmax(0,1fr); gap:8px; margin-top:8px; padding:10px; border:1px solid var(--line-strong); border-radius:var(--radius-sm); }
   .row { display:flex; align-items:center; gap:6px; }
   .row > :first-child { flex:1; min-width:0; }
-  .icons { display:flex; flex-wrap:wrap; gap:3px; }
-  .icons button { display:grid; place-items:center; width:32px; height:32px; color:var(--ink-2); border:1px solid transparent; border-radius:var(--radius-sm); }
-  .icons button:hover,.icons [aria-pressed=true] { color:var(--accent); border-color:var(--accent); }
   form { display:grid; gap:7px; }
   .input { width:100%; }
   .row .input { width:0; }

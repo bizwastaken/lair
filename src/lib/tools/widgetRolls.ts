@@ -5,7 +5,6 @@ export interface Tile {
   name: string;
   /** Shown instead of the table name. */
   label?: string;
-  icon: string;
   /** Card type and kind for Create note. */
   note?: [type: string, subtype: string];
   /** How many results one click gives. */
@@ -16,39 +15,39 @@ export interface Tile {
 const beat: [string, string] = ['session','Scene'];
 
 export const tiles: Tile[] = [
-  { name:'NPC', icon:'user-round', note:['character','NPC'] },
-  { name:'Tavern', icon:'beer', note:['location','Tavern'] },
-  { name:'Shop', icon:'store', note:['location','Shop'] },
-  { name:'Town', icon:'castle', note:['location','Town'] },
-  { name:'Street', icon:'signpost', note:['location','District'] },
-  { name:'Temple', icon:'church', note:['location','Temple'] },
-  { name:'Dungeon', icon:'skull', note:['location','Dungeon'] },
-  { name:'Wilds', icon:'trees', note:['location','Landmark'] },
-  { name:'Group', icon:'users', note:['faction',''] },
-  { name:'Ship', icon:'ship', note:['location',''] },
-  { name:'Book', icon:'book-open', note:['item','Mundane'] },
-  { name:'Land', icon:'mountain' },
-  { name:'Encounter', icon:'swords' },
-  { name:'Loot', icon:'coins' },
-  { name:'Rumour', icon:'message-square' },
-  { name:'Quest', icon:'flag' },
-  { name:'Locations', icon:'map-pin' },
-  { name:'Explore', icon:'compass', count:3 },
-  { name:'Weather', icon:'wind' },
-  { name:'Wild Magic Surge', label:'Wild magic', icon:'sparkles' },
-  { name:'Fight', icon:'sword', note:beat, extra:true },
-  { name:'Talk', icon:'feather', note:beat, extra:true },
-  { name:'Puzzle', icon:'puzzle', note:beat, extra:true },
-  { name:'Chase', icon:'route', note:beat, extra:true },
-  { name:'Hazard', icon:'flame', note:beat, extra:true },
-  { name:'Exploration', label:'Obstacle', icon:'tent', note:beat, extra:true },
-  { name:'Clue', icon:'search', extra:true },
-  { name:'Twist', icon:'shuffle', extra:true },
-  { name:'Villain', icon:'crown', note:['character','NPC'], extra:true },
-  { name:'Region', icon:'map', extra:true },
-  { name:'Scene', icon:'image', note:beat, extra:true },
-  { name:'Opening', icon:'play', note:beat, extra:true },
-  { name:'Session Outline', label:'Session', icon:'list-checks', note:['session',''], extra:true },
+  { name:'NPC', note:['character','NPC'] },
+  { name:'Tavern', note:['location','Tavern'] },
+  { name:'Shop', note:['location','Shop'] },
+  { name:'Town', note:['location','Town'] },
+  { name:'Street', note:['location','District'] },
+  { name:'Temple', note:['location','Temple'] },
+  { name:'Dungeon', note:['location','Dungeon'] },
+  { name:'Wilds', note:['location','Landmark'] },
+  { name:'Group', note:['faction',''] },
+  { name:'Ship', note:['location',''] },
+  { name:'Book', note:['item','Mundane'] },
+  { name:'Land' },
+  { name:'Encounter' },
+  { name:'Loot' },
+  { name:'Rumour' },
+  { name:'Quest' },
+  { name:'Locations' },
+  { name:'Explore', count:3 },
+  { name:'Weather' },
+  { name:'Wild Magic Surge', label:'Wild magic' },
+  { name:'Fight', note:beat, extra:true },
+  { name:'Talk', note:beat, extra:true },
+  { name:'Puzzle', note:beat, extra:true },
+  { name:'Chase', note:beat, extra:true },
+  { name:'Hazard', note:beat, extra:true },
+  { name:'Exploration', label:'Obstacle', note:beat, extra:true },
+  { name:'Clue', extra:true },
+  { name:'Twist', extra:true },
+  { name:'Villain', note:['character','NPC'], extra:true },
+  { name:'Region', extra:true },
+  { name:'Scene', note:beat, extra:true },
+  { name:'Opening', note:beat, extra:true },
+  { name:'Session Outline', label:'Session', note:['session',''], extra:true },
 ];
 export const builtIn = (name: string) => tiles.find(t => t.name === name);
 
@@ -96,7 +95,8 @@ function assemble(slots: string[]) {
     if (pair) parts[pair[1]] = capital(pair[2]);
     else plain.push(capital(segment));
   }
-  return { text: [...plain, ...Object.entries(parts).map(([label, value]) => label + ': ' + value)].join('\n'),
+  const { Name, ...rest } = parts;
+  return { text: [...(Name ? [Name] : []), ...plain, ...Object.entries(rest).map(([label, value]) => label + ': ' + value)].join('\n'),
     ...(Object.keys(parts).length ? { parts } : {}) };
 }
 
@@ -140,22 +140,15 @@ export async function compose(source: Source, option: string, catalog: Source[],
     loose: pieces.flatMap((text, i) => /\x60table:/i.test(text) ? [i] : []), ...assemble(slots) };
 }
 
-/** The table a piece came from, and its text before rolling. */
-export async function originOf(source: Source, hit: Rolled, slot: number, catalog: Source[], read: Read): Promise<Source> {
+/** The tables a piece was rolled from, in the order they appear in it. */
+export async function behind(source: Source, hit: Rolled, slot: number, catalog: Source[], read: Read): Promise<Source[]> {
   const table = (await read(source)).find(t => t.name === hit.name);
   const text = table?.rows.find(r => hit.total >= r.low && hit.total <= r.high)?.text.split(' · ')[slot] ?? '';
-  let name = /\x60table:\s*([^\x60#]+)/i.exec(text)?.[1].trim().toLowerCase();
-  // An extra such as "Voice" is chosen by one table and filled in by another.
-  const label = labelled.exec(hit.slots?.[slot] ?? '')?.[1];
-  const find = (n?: string) => n ? catalog.find(s => (s.folder + '/' + s.name).toLowerCase() === n) ?? catalog.find(s => s.name.toLowerCase() === n) : undefined;
-  const found = find(name);
-  if (!found) return source;
-  if (label && !labelled.test(text)) {
-    const inner = (await read(found)).flatMap(t => t.rows).find(r => r.text.startsWith(label + ': '));
-    name = /\x60table:\s*([^\x60#]+)/i.exec(inner?.text ?? '')?.[1].trim().toLowerCase();
-    return find(name) ?? found;
-  }
-  return found;
+  const found = [...text.matchAll(/\x60table:\s*([^\x60#]+)/gi)].flatMap(m => {
+    const name = m[1].trim().toLowerCase();
+    return catalog.find(s => (s.folder + '/' + s.name).toLowerCase() === name) ?? catalog.find(s => s.name.toLowerCase() === name) ?? [];
+  });
+  return [...new Set(found)];
 }
 
 /** What makes two results the same: the name when there is one, else the whole text. */
@@ -205,7 +198,7 @@ export function noteFrom(hit: Draw) {
   const lines = hit.text.split('\n').filter(Boolean).map(line => {
     const pair = labelled.exec(line);
     return pair ? '**' + pair[1] + ':** ' + pair[2] : line;
-  }).filter(line => !hit.parts?.Name || line !== '**Name:** ' + hit.parts.Name);
+  }).filter(line => !hit.parts?.Name || line !== hit.parts.Name && line !== '**Name:** ' + hit.parts.Name);
   return { title: hit.parts?.Name ?? '', body: ['> [!secret] From Sidekick', lines.map(line => '> ' + line).join('\n>\n')].join('\n') };
 }
 
