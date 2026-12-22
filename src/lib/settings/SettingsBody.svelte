@@ -14,6 +14,7 @@
   import ModuleOptions from './ModuleOptions.svelte';
   import NoteTypes from './NoteTypes.svelte';
   import OptionRow from './OptionRow.svelte';
+  import SongLevels from './SongLevels.svelte';
   import {OPTIONS} from './options';
   import {SETTINGS_TABS} from './tabs';
   let {close,pop}:{close:()=>void;pop:()=>void}=$props();
@@ -97,6 +98,7 @@
           {#if section}<h3>{section}</h3>{/if}
           {#each options.filter(o=>o.section===section) as o (o.key)}<OptionRow option={o}/>{/each}
         {/each}
+        {#if tab==='core:soundbar'}<SongLevels/>{/if}
       {/if}
     </section>
   </div>

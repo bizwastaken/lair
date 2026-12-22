@@ -114,7 +114,13 @@ Press Ctrl or Cmd with / for the shortcut list. Alt is Option on Mac. Navigation
 
 Hover over a sidebar page or wiki link to preview it. Pin a page from its header. Click the 204 × 204 infobox square or drop a picture onto it. Pictures crop to fit. Right-click to replace or remove the picture. The More menu exports the current page as Markdown with properties. Artwork and related pages are separate.
 
-Save sound presets from the Soundbar. They remember the current background queue, ambience and channel levels using library-relative paths. Master volume stays local.
+### Soundbar
+
+- **Volume.** Background and Ambience each have a slider. **Level** plays every song in that channel at the same loudness, whatever its source. It starts on for background music and off for ambience.
+- **Measuring.** A song is measured the first time it plays, so it may settle in the first second or two. **Settings → Soundbar → Measure all** does the whole library ahead of time. Measurements are saved in the campaign and travel with it.
+- **Even out loud and quiet parts** (same settings page, off at first) also narrows the swing inside each song.
+- **Playing.** Click a song, playlist or ambience track to start it, and again to stop it. One background song plays at a time; ambience layers. **Now playing** has seek, pause, loop, stop and a volume for each track, which is remembered.
+- **Presets** remember the current background queue, ambience and both volumes, using paths inside the shared library.
 
 ## Dashboard
 

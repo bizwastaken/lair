@@ -6,6 +6,8 @@ export type Channel = 'background' | 'ambience';
 export interface Track {
   name: string;
   url: string;
+  /** Path inside the shared library, the same on every computer. */
+  rel: string;
 }
 /** A group folder, such as "Boss - Combat" or "Town & Indoors". Subfolders are playlists. */
 export interface MusicGroup {
@@ -56,7 +58,7 @@ class Library {
       const key = `${channel}/${gname}`;
       const g = groups.get(key) ?? { key, name: gname, channel, tracks: [], playlists: [] };
       groups.set(key, g);
-      const track = { name: stem(f.rel), url: f.url };
+      const track = { name: stem(f.rel), url: f.url, rel: f.rel };
       if (parts.length <= 3) g.tracks.push(track);
       else {
         const pkey = `${key}/${parts[2]}`;

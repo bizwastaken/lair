@@ -1,5 +1,5 @@
 // Behaviour options (setting `prefsV1`). Looks live in styleSettings.ts.
-// Every default matches how Gamemaster behaved before the option existed.
+// Defaults match how Gamemaster behaved before the option existed, unless noted.
 import type {Settings} from './types';
 
 export interface Prefs {
@@ -26,6 +26,11 @@ export interface Prefs {
   previewDelay:number;
   diceLog:number;
   fadeSeconds:number;
+  levelMusic:boolean;
+  levelAmbience:boolean;
+  soundTarget:number;
+  soundEven:boolean;
+  oneBackground:boolean;
   travelPace:'Slow'|'Normal'|'Fast';
   hotkeys:Record<string,string>;
 }
@@ -36,11 +41,14 @@ export const prefDefaults:Prefs={
   linkTarget:'here',newNoteType:'',confirmDelete:true,unlinked:true,
   settingsWindow:false,navButtons:true,sidekickButton:true,showPinned:true,showAssets:true,showLibrary:true,
   showCounts:true,shortcutHints:true,reduceMotion:false,
-  previewDelay:400,diceLog:30,fadeSeconds:0.8,travelPace:'Normal',hotkeys:{}
+  previewDelay:400,diceLog:30,fadeSeconds:0.8,
+  // As in the owner's Obsidian soundboard: music is levelled, ambience plays as recorded.
+  levelMusic:true,levelAmbience:false,soundTarget:-18,soundEven:false,oneBackground:true,
+  travelPace:'Normal',hotkeys:{}
 };
 
 export const prefLimits={
-  toastSeconds:[2,10,1],previewDelay:[100,1500,100],diceLog:[10,100,10],fadeSeconds:[0,5,0.2]
+  toastSeconds:[2,10,1],previewDelay:[100,1500,100],diceLog:[10,100,10],fadeSeconds:[0,5,0.2],soundTarget:[-26,-12,1]
 } as const;
 export const prefChoices={
   startView:['last','home'],linkTarget:['here','beside'],travelPace:['Slow','Normal','Fast']

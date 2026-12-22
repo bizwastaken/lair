@@ -30,7 +30,12 @@ export const OPTIONS:Option[]=[
   {tab:'interface',section:'Motion',key:'reduceMotion',label:'Reduce motion',hint:'Turn off fades and slides.'},
 
   {tab:'core:dice',module:'dice',key:'diceLog',label:'Rolls to keep in the log'},
-  {tab:'core:soundbar',module:'soundbar',key:'fadeSeconds',label:'Fade between tracks',unit:' s'},
+  {tab:'core:soundbar',module:'soundbar',section:'Volume levelling',key:'levelMusic',label:'Level background music',hint:'Songs from different sources all play at the same loudness.'},
+  {tab:'core:soundbar',module:'soundbar',section:'Volume levelling',key:'levelAmbience',label:'Level ambience',hint:'Off to begin with, so quiet ambience stays quiet.'},
+  {tab:'core:soundbar',module:'soundbar',section:'Volume levelling',key:'soundTarget',label:'Loudness to aim for',hint:'Lower is quieter.',unit:' LUFS'},
+  {tab:'core:soundbar',module:'soundbar',section:'Volume levelling',key:'soundEven',label:'Even out loud and quiet parts',hint:'Also brings the peaks and quiet stretches inside each levelled song closer together.'},
+  {tab:'core:soundbar',module:'soundbar',section:'Playback',key:'oneBackground',label:'One background song at a time',hint:'A new song fades out the old one. Ambience always layers.'},
+  {tab:'core:soundbar',module:'soundbar',section:'Playback',key:'fadeSeconds',label:'Fade between tracks',unit:' s'},
   {tab:'core:travel',module:'travel',key:'travelPace',label:'Usual pace',hint:'Travel starts here each time it opens.',choices:[['Slow','Slow'],['Normal','Normal'],['Fast','Fast']]},
   {tab:'core:previews',module:'previews',key:'previewDelay',label:'Wait before showing a preview',unit:' ms'}
 ];

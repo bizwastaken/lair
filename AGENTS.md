@@ -41,6 +41,8 @@ src/lib/widgets/           Home widgets (party, calendar, initiative, soundbar, 
 src/lib/tools/             Table tools ported from the Wayfarer Obsidian plugins: initiative (setting `initiative`),
                            compendium (<world>/compendium.json.gz, copied from the vault on import; never commit it),
                            shared library music + Rules/*.md (read in place), audio, dice, stat blocks, reference drawer
+src/lib/tools/loudness.ts, leveller.svelte.ts   Soundbar volume levelling (ported from the vault's soundboard); measured LUFS in setting `soundLoudness`,
+                           per-track volume and loop in `soundPrefsV1`
 src/lib/board/             Boards: infinite canvases (JSON Canvas data, table `boards`)
 src/lib/maps/              Maps with pins (table `maps`); a pin links a page by title and/or opens another map
 src/lib/webs/              Family trees, diplomacy web, hierarchy (derived from relations and parent_id)
