@@ -6,8 +6,9 @@
   import {pathCells} from './scene';
   import Mist from './Mist.svelte';
   import AreaMark from './AreaMark.svelte';
+  import TvCard from './TvCard.svelte';
 
-  const scene=$derived(tv.black?undefined:tv.scene);
+  const scene=$derived(tv.black||tv.card?undefined:tv.scene);
   const box=$derived(tvBox(tv.setup,tv.window,tv.screen,tv.scene?.grid??24,tv.height,tv.center[tv.key]));
   const size=$derived(1200/(tv.scene?.grid??24));
   const inch=$derived(pixelsPerInch(tv.screen,tv.setup));
@@ -48,8 +49,9 @@
         </g>
       </g>
     </svg>
-    {#if tv.setup.dim}<div class="dim" style:opacity={tv.setup.dim}></div>{/if}
   {/if}
+  {#if tv.card}{#key tv.card}<TvCard card={tv.card}/>{/key}{/if}
+  {#if tv.setup.dim&&(scene||tv.card)}<div class="dim" style:opacity={tv.setup.dim}></div>{/if}
   {#if tv.ruler}
     <div class="ruler"><i style:width={6*inch+'px'}></i><span>This bar should measure 6 inches (152 mm)</span></div>
   {/if}

@@ -15,7 +15,7 @@ const definitions = [
   ['npc','NPC','Voice, manner and motive','♟'],
   ['combat','Combat','Tactics and reinforcements','⚔'],
   ['loot','Loot','Coins, gear and rewards','✧'],
-  ['handout','Handout','Material to share at the table','✉'],
+  ['handout','Handout','Show it to players on the TV','✉'],
   ['spell','Spell','Casting details and effects','✦'],
   ['lore','Lore','History or legend','❖'],
   ['rules','Rules','Rulings and quick references','§'],

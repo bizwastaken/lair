@@ -31,6 +31,7 @@
   import WindowPane from './lib/components/WindowPane.svelte';
   import {detached,panes,returnPanes} from './lib/panes.svelte';
   import {tv} from './modules/vtt/tv.svelte';
+  import TvCardBar from './modules/vtt/TvCardBar.svelte';
   import CombatSidebar from './lib/components/CombatSidebar.svelte';
   import ResizeHandle from './lib/components/ResizeHandle.svelte';
   import {sidebarLayout,minIndex,minCombat} from './lib/sidebarLayout';
@@ -336,6 +337,7 @@
 {/if}
 
 <ContextMenu />
+<TvCardBar offset={layout.right}/>
 <Drawer offset={layout.right}/>
 
 {#if app.toast}

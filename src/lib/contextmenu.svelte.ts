@@ -2,6 +2,7 @@
 // handler; <ContextMenu /> in App.svelte draws it.
 import { app } from './store.svelte';
 import { api } from './api';
+import { tv } from '../modules/vtt/tv.svelte';
 
 export interface MenuItem {
   label?: string;
@@ -40,6 +41,11 @@ async function copy(text: string) {
   }
 }
 
+/** Put a picture on the players' TV. Empty while the VTT is switched off. */
+export function tvPicture(src: string, title = ''): MenuItem[] {
+  return src && app.moduleOn('vtt') ? [{ label: 'Show picture on TV', icon: 'monitor', run: () => tv.push({ kind: 'picture', src, title }) }] : [];
+}
+
 /** The menu for a page wherever it appears: sidebar rows, links, cards. */
 export function pageMenu(id: string): MenuItem[] {
   const p = app.pageById.get(id);
@@ -49,6 +55,7 @@ export function pageMenu(id: string): MenuItem[] {
     { label: 'Open', icon: 'file-text', run: () => app.go({ name: 'page', id }) },
     { label: 'Open beside', icon: 'columns-2', hint: 'Ctrl click', run: () => app.openSplit(id) },
     { label: 'Show to players', icon: 'eye', run: () => void (app.playerView = id) },
+    ...tvPicture(app.asset(p.banner), p.title),
     { sep: true },
     { label: `New ${type?.name.toLowerCase() ?? 'page'} inside`, icon: 'plus', run: () => void app.newPage(p.type_id, '', { parent_id: id }) },
     {

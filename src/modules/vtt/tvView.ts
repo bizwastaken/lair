@@ -5,8 +5,9 @@ export interface TvSetup {
   /** Width of one map square on the table, in millimetres. */ square:number;
   /** Correction from the on-screen ruler. */ calibration:number;
   mode:'full'|'real'; rotation:number; dim:number;
+  /** Which way a picture or handout faces, in degrees. Separate from the map. */ cardTurn:number;
 }
-export const defaultSetup=():TvSetup=>({diagonal:43,square:25.4,calibration:1,mode:'full',rotation:0,dim:0});
+export const defaultSetup=():TvSetup=>({diagonal:43,square:25.4,calibration:1,mode:'full',rotation:0,dim:0,cardTurn:0});
 
 /** CSS pixels in one real inch of the screen. */
 export function pixelsPerInch(screen:{width:number;height:number},setup:TvSetup){

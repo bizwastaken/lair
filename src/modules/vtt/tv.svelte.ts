@@ -14,6 +14,8 @@ function stored():TvSetup{
 
 /** What the DM is drawing right now: a ruler, or a spell area. */
 export type Shape={area?:Area;a:Point;b:Point;label:string};
+/** A picture or handout shown over the map. `title` on a picture is only for the DM. */
+export type TvCard={kind:'picture';src:string;title:string}|{kind:'handout';title:string;body:string};
 class Tv {
   open=$state(false);
   black=$state(true);
@@ -25,6 +27,9 @@ class Tv {
   live=$state<Stroke>();
   shape=$state<Shape>();
   ruler=$state(false);
+  card=$state.raw<TvCard>();
+  /** The handout doesn't fit even in small type. */
+  crowded=$state(false);
   center=$state<Record<string,Point>>({});
   setup=$state<TvSetup>(stored());
   window=$state({width:1280,height:720});
@@ -39,6 +44,16 @@ class Tv {
   clear(){
     this.key='';this.scene=undefined;this.image='';this.live=undefined;this.shape=undefined;this.black=true;
   }
+  /** Put a picture or handout over the map. The map underneath stays as it was. */
+  push(card:TvCard){
+    if(!this.open)this.show();
+    if(!this.open)return;
+    this.crowded=false;
+    this.card=card.kind==='picture'?{...card,src:new URL(card.src,document.baseURI).href}:card;
+  }
+  take(){this.card=undefined}
+  showMap(){this.card=undefined;this.black=false}
+  blackout(){this.card=undefined;this.black=true}
   show(){
     if(this.#win&&!this.#win.closed){this.#win.focus();return}
     const win=window.open('about:blank','_blank','popup,resizable=yes,width=1100,height=660');
@@ -68,7 +83,7 @@ class Tv {
     win.addEventListener('pagehide',()=>{if(this.#win===win)this.close()},{once:true});
     win.addEventListener('keydown',e=>{
       if(e.key.toLowerCase()==='f'){e.preventDefault();void this.fullscreen()}
-      if(e.key.toLowerCase()==='b'){e.preventDefault();this.black=!this.black}
+      if(e.key.toLowerCase()==='b'){e.preventDefault();if(this.black&&!this.card)this.showMap();else this.blackout()}
     });
     win.addEventListener('dblclick',()=>void this.fullscreen());
     // Moving between displays changes the screen without always resizing the window.
@@ -89,7 +104,7 @@ class Tv {
     const win=this.#win;
     this.#win=null;
     this.#stop();this.#stop=()=>{};
-    this.open=false;this.ruler=false;this.clear();
+    this.open=false;this.ruler=false;this.card=undefined;this.clear();
     if(win&&!win.closed){win.close();void api.closePane(TV_TITLE).catch(()=>{})}
   }
 }

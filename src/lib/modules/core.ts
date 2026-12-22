@@ -8,7 +8,7 @@ export interface CoreModule {
 export const CORE_MODULES:CoreModule[]=[
   {id:'initiative',name:'Initiative',icon:'swords',group:'Table',tools:['Initiative'],text:'Track turns, hit points and conditions.'},
   {id:'creatures',name:'Creature Pane',icon:'skull',group:'Table',tools:['Creatures'],text:'Show statblocks beside the fight and follow the current turn.'},
-  {id:'vtt',name:'VTT',icon:'swords',group:'Table',views:['table'],text:'Battle maps with walls and fog.'},
+  {id:'vtt',name:'VTT',icon:'swords',group:'Table',views:['table'],text:'Battle maps with walls and fog, and the player screen for a TV.'},
   {id:'dice',name:'Dice',icon:'dices',group:'Table',tools:['Dice'],options:true,text:'Roll any dice and keep a log.'},
   {id:'soundbar',name:'Soundbar',icon:'music',group:'Table',tools:['Soundbar'],options:true,text:'Play music and ambience from your shared assets.'},
   {id:'travel',name:'Travel',icon:'compass',group:'Table',tools:['Travel'],options:true,text:'Work out pace and travel time, and roll weather.'},

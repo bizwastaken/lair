@@ -20,6 +20,8 @@
   import {format,type Action} from './format';
   import { livePreview,focusField } from './livePreview';
   import { linkMenu, showMenu } from '../contextmenu.svelte';
+  import { tv } from '../../modules/vtt/tv.svelte';
+  import { handoutOf } from '../handout';
   import { undo, redo } from '@codemirror/commands';
 
 
@@ -61,6 +63,12 @@
       return {dom,offset:{x:0,y:8},destroy(){void unmount(component)}};
     }};
   });
+
+  function showOnTv(what:{src:string}|{callout:string}){
+    if('src' in what)return tv.push({kind:'picture',src:what.src,title:''});
+    const handout=handoutOf(what.callout);
+    if(handout)tv.push({kind:'handout',...handout});
+  }
 
   function editorMenu(e: MouseEvent, v: EditorView) {
     const link = (e.target as HTMLElement).closest('.cm-wikilink') as HTMLElement | null;
@@ -246,6 +254,7 @@
             exists: (title) => app.pageByTitle.has(title.toLowerCase()),
             asset: (src) => app.asset(src),
             renderBlock,
+            onTv: app.moduleOn('vtt') ? showOnTv : undefined,
           }),
           EditorView.updateListener.of((u) => {
             if (u.docChanged && !u.transactions.some(tr=>tr.annotation(external))) {
@@ -541,8 +550,13 @@
   .live :global(.cm-img) {
     max-width: 100%;
     display: block;
-    margin: 6px 0;
   }
+  .live :global(.cm-shot){position:relative;display:block;width:fit-content;max-width:100%;margin:6px 0}
+  .live :global(.cm-rendered-callout){position:relative}
+  .live :global(.show-tv){position:absolute;top:8px;right:8px;padding:4px 9px;font:600 12px var(--font-ui);color:var(--accent);background:var(--bg-raised);border:1px solid var(--line-strong);border-radius:var(--radius-sm);cursor:pointer}
+  .live :global(.cm-rendered-callout > .show-tv){top:14px}
+  .live :global(.cm-shot .show-tv){opacity:0}
+  .live :global(.cm-shot:hover .show-tv),.live :global(.show-tv:focus-visible){opacity:1}
   .live.locked :global(.section-tools .grip){display:none}
   .live :global(.cm-rendered-callout){white-space:normal;padding:7px 0;line-height:1.5}
   .live :global(.cm-rendered-callout > .callout){margin:0}

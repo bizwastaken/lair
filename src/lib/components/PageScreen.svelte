@@ -15,7 +15,7 @@
   import {collectLinks} from '../connections';
   import ConnectedNotes from './ConnectedNotes.svelte';
   import { fileToDataUrl, pickImage } from '../image';
-  import { linkMenu, pageMenu, showMenu } from '../contextmenu.svelte';
+  import { linkMenu, pageMenu, showMenu, tvPicture } from '../contextmenu.svelte';
   import type { Page, PageSummary, Relation } from '../types';
   import FactHeading from './FactHeading.svelte';
   import Icon from './Icon.svelte';
@@ -386,6 +386,17 @@
     openTitle(link.dataset.title,e);
   }
 
+  // Right-click any picture in the text, in both the reader and the editor.
+  function pictureMenu(e:MouseEvent){
+    const img=(e.target as Element).closest?.<HTMLImageElement>('img.cm-img,img.embed-img');
+    const items=img?tvPicture(img.src):[];
+    if(items.length)showMenu(e,items);
+  }
+  function infoboxMenu(e:MouseEvent){
+    const items=tvPicture(image,page?.title);
+    if(items.length)showMenu(e,items);
+  }
+
   function onKey(e: KeyboardEvent) {
     if(root?.closest('[hidden]'))return;
     if ((e.ctrlKey||e.metaKey)&&['e','f'].includes(e.key.toLowerCase())&&!e.shiftKey&&!e.altKey
@@ -444,7 +455,7 @@
 <svelte:window onkeydown={onKey} />
 
 {#if page}
-  <div class="pg" bind:this={root} class:paired={secondary||!!app.split&&app.view.name==='page'&&app.view.id!==app.split} role="region" aria-label="Page" ondragover={(e) => { if (e.dataTransfer?.types.includes('Files')) e.preventDefault(); }} ondrop={e=>locked?e.preventDefault():dropImage(e)}>
+  <div class="pg" bind:this={root} class:paired={secondary||!!app.split&&app.view.name==='page'&&app.view.id!==app.split} role="region" aria-label="Page" oncontextmenucapture={pictureMenu} ondragover={(e) => { if (e.dataTransfer?.types.includes('Files')) e.preventDefault(); }} ondrop={e=>locked?e.preventDefault():dropImage(e)}>
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <header class="crumbs" oncontextmenu={(e) => {if(!locked)showMenu(e, pageMenu(page!.id))}}>
       <button class="crumb" onclick={() => app.go({ name: 'type', id: page!.type_id, subtype: partyNote ? 'Party member' : undefined })}>
@@ -587,12 +598,12 @@
             <FactHeading icon={template?.icon||type?.icon||'book-open'} kind={visibleSubtype||type?.name||'Note'}
               title={page.title||'Untitled'}/>
             {#if locked}
-              {#if image}<div class="ib-img"><img src={image} alt={page.title} style:object-position={kind==='character'?'50% 25%':'center'} /></div>{:else}<div class="ib-img"><span class="drop"><Icon name="image" size={26}/>No picture</span></div>{/if}
+              {#if image}<div class="ib-img" role="presentation" oncontextmenu={infoboxMenu}><img src={image} alt={page.title} style:object-position={kind==='character'?'50% 25%':'center'} /></div>{:else}<div class="ib-img"><span class="drop"><Icon name="image" size={26}/>No picture</span></div>{/if}
             {:else}
             <button class="ib-img" class:overImage title={image?'Change picture':'Add a picture'} onclick={setBanner}
               ondragover={e=>{if(e.dataTransfer?.types.includes('Files')){e.preventDefault();overImage=true}}}
               ondragleave={()=>overImage=false} ondrop={e=>{overImage=false;e.stopPropagation();void dropImage(e)}}
-              oncontextmenu={(e) => showMenu(e, [{ label: 'Change picture', icon: 'image', run: setBanner }, ...(image?[{ label: 'Remove picture', icon: 'x', danger: true, run: () => ((page!.banner = ''), touch()) }]:[])])}>
+              oncontextmenu={(e) => showMenu(e, [...tvPicture(image,page!.title),{ label: 'Change picture', icon: 'image', run: setBanner }, ...(image?[{ label: 'Remove picture', icon: 'x', danger: true, run: () => ((page!.banner = ''), touch()) }]:[])])}>
               {#if image}<img src={image} alt={page.title} draggable="false" style:object-position={page.type_id==='character'?'50% 25%':'center'}/>
               {:else}
                 <span class="drop"><Icon name="image-plus" size={26}/>Drop an image<small>or click to choose</small></span>
