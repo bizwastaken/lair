@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {besideOthers,coverOf,joinPath,kindOf,leatherOf,listsGroup,modulesWithout,safeFolder,titleOf} from '../src/lib/books.ts';
+import {COVER_FONTS,coverDesign,fontOf,PLAIN_COVER,titleShare} from '../src/lib/coverDesign.ts';
 import {CORE_MODULES,readOff} from '../src/lib/modules/core.ts';
 import {written} from '../src/lib/sessionPlan.ts';
 
@@ -45,4 +46,16 @@ test('Only sections with writing in them are read from a one-shot',()=>{
   assert.equal(written('Just text'),'Just text');
   assert.equal(written('## A\n\n%% x %%'),'');
   assert.equal(written('## Loot\n\n| Item | Cost |\n| --- | --- |\n| Rope | 1 |'),'## Loot\n\n| Item | Cost |\n| --- | --- |\n| Rope | 1 |');
+});
+test('Cover lettering has defaults, limits and no way to break the page',()=>{
+  assert.deepEqual(coverDesign(undefined),PLAIN_COVER);
+  assert.deepEqual(coverDesign('nonsense'),PLAIN_COVER);
+  const d=coverDesign({font:'carved',size:9999,y:-4,dim:NaN,color:'red;x',behindColor:'#123456',align:'up',bold:'yes',text:'A\nB'});
+  assert.deepEqual([d.font,d.size,d.y,d.dim,d.color,d.behindColor,d.align,d.bold,d.text],['carved',260,0,PLAIN_COVER.dim,PLAIN_COVER.color,'#123456','center',true,'A\nB']);
+  assert.deepEqual(coverDesign(JSON.parse(JSON.stringify(d))),d);
+  assert.equal(coverDesign({font:'gone'}).font,'book');
+  assert.match(fontOf(coverDesign({font:'own',ownFont:'Pap"yrus;}'})),/^"Papyrus",/);
+  assert.equal(fontOf(coverDesign({font:'own'})),COVER_FONTS[0].css);
+  assert.ok(titleShare('Dune')>titleShare('The Long Road Home Again and Back'));
+  assert.ok(titleShare('Unquestionableness')<titleShare('Two short words ok'));
 });

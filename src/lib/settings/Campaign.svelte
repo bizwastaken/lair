@@ -4,19 +4,12 @@
   import {compendium} from '../tools/compendium.svelte';
   import {library} from '../tools/library.svelte';
   import {GENRES} from '../seed';
-  import {pickImage} from '../image';
-  import {coverOf,KINDS,LEATHERS,leatherOf} from '../books';
-  import BookCover from '../components/BookCover.svelte';
+  import {KINDS} from '../books';
+  import CoverEditor from './CoverEditor.svelte';
   import Icon from '../components/Icon.svelte';
   import Row from './Row.svelte';
   import Switch from './Switch.svelte';
 
-  const title=$derived(app.settings.name||'Gamemaster');
-  async function setCover(){
-    const world=app.worldPath;
-    const url=await pickImage(700);
-    if(url&&world===app.worldPath)await app.setSetting('cover',url);
-  }
   async function chooseLibrary() {
     const p = await api.pickFolder('Choose your shared assets folder');
     if (p) {
@@ -44,18 +37,7 @@
       </div>
       <div class="field">
         <span>Book cover</span>
-        <div class="book-row">
-          <BookCover {title} kind={app.kind} leather={leatherOf(app.settings,title)} picture={coverOf(app.settings,title,p=>app.asset(p))}/>
-          <div>
-            <div class="chips">
-              {#each LEATHERS as l}<button class="swatch" style:background={'var(--leather-'+l+')'} title={l[0].toUpperCase()+l.slice(1)} aria-label={l+' cover'} aria-pressed={leatherOf(app.settings,title)===l} onclick={()=>app.setSetting('leather',l)}></button>{/each}
-            </div>
-            <div class="row">
-              <button class="btn" onclick={setCover}><Icon name="image" size={14}/> Choose picture</button>
-              {#if app.settings.cover}<button class="btn" onclick={()=>app.setSetting('cover','')}>Use the banner</button>{/if}
-            </div>
-          </div>
-        </div>
+        <CoverEditor/>
       </div>
       <Row label="Show DM secrets on pages" hint="Turn off when players can see your screen. Clicking into a hidden secret to edit it still shows its text, so lock the note too.">
         <Switch on={app.settings.showSecrets !== false} label="Show DM secrets on pages" change={on=>app.setSetting('showSecrets',on)}/>
@@ -76,9 +58,6 @@
       </div>
 
 <style>
-  .book-row{display:flex;flex-wrap:wrap;align-items:center;gap:20px 28px}
-  .swatch{width:34px;height:34px;border:1px solid var(--line-strong)}
-  .swatch[aria-pressed=true]{outline:2px solid var(--accent);outline-offset:2px}
   .chips{display:flex;flex-wrap:wrap;gap:6px}
   .row {
     display: flex;

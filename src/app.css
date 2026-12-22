@@ -1,6 +1,21 @@
 @import '@fontsource-variable/inter/opsz.css';
 @import '@fontsource-variable/newsreader/opsz.css';
 @import '@fontsource-variable/newsreader/opsz-italic.css';
+/* Lettering for book covers. Each file loads only when a cover uses it. */
+@import '@fontsource-variable/cinzel/index.css';
+@import '@fontsource-variable/orbitron/index.css';
+@import '@fontsource-variable/caveat/index.css';
+@import '@fontsource/im-fell-english/latin.css';
+@import '@fontsource/im-fell-english/latin-italic.css';
+@import '@fontsource/unifrakturcook/latin.css';
+@import '@fontsource/uncial-antiqua/latin.css';
+@import '@fontsource/almendra/latin-400.css';
+@import '@fontsource/almendra/latin-700.css';
+@import '@fontsource/almendra/latin-400-italic.css';
+@import '@fontsource/great-vibes/latin.css';
+@import '@fontsource/special-elite/latin.css';
+@import '@fontsource/rye/latin.css';
+@import '@fontsource/creepster/latin.css';
 
 /*
   Lair's look follows the owner's Obsidian vault (ITS theme + the "Campaign look" snippet):

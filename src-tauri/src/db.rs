@@ -299,7 +299,7 @@ impl Db {
         let read = || -> rusqlite::Result<HashMap<String, Value>> {
             let conn = Connection::open_with_flags(&path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
             conn.busy_timeout(std::time::Duration::from_millis(500))?;
-            let mut st = conn.prepare("SELECT key, value FROM settings WHERE key IN ('name','kind','genre','cover','banner','leather')")?;
+            let mut st = conn.prepare("SELECT key, value FROM settings WHERE key IN ('name','kind','genre','cover','coverText','banner','leather')")?;
             let rows = st.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?;
             rows.map(|row| row.map(|(k, v)| (k, serde_json::from_str(&v).unwrap_or(Value::String(v))))).collect()
         };
@@ -928,9 +928,10 @@ mod tests {
         std::fs::create_dir(&dir).unwrap();
         let db = Db::campaign(&dir, true).unwrap();
         db.set_setting("name", &serde_json::json!("The Well")).unwrap();
+        db.set_setting("coverText", &serde_json::json!({"font": "carved"})).unwrap();
         db.set_setting("prefsV1", &serde_json::json!({"a": 1})).unwrap();
         // Readable while it is open, and unchanged afterwards.
-        assert_eq!(Db::cover(&dir).unwrap().len(), 1);
+        assert_eq!(Db::cover(&dir).unwrap().len(), 2);
         drop(db);
         let before = std::fs::read(dir.join("world.lair")).unwrap();
         assert_eq!(Db::cover(&dir).unwrap()["name"], serde_json::json!("The Well"));

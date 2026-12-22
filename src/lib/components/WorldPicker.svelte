@@ -4,6 +4,7 @@
   import { app } from '../store.svelte';
   import { api } from '../api';
   import { coverOf, KINDS, kindOf, leatherOf, titleOf, type Book } from '../books';
+  import { coverDesign } from '../coverDesign';
   import { showMenu } from '../contextmenu.svelte';
   import BookCover from './BookCover.svelte';
   import Icon from './Icon.svelte';
@@ -68,7 +69,7 @@
           {@const title = titleOf(b)}
           <button class="place" class:away={!b.found} title={b.folder} aria-label={'Open ' + title + ', ' + KINDS.find((k) => k.id === kindOf(b.settings))!.name}
             onclick={() => open(b.folder)} oncontextmenu={(e) => menu(e, b)}>
-            <BookCover {title} kind={kindOf(b.settings)} leather={leatherOf(b.settings, title)} picture={coverOf(b.settings, title, asset(b))} note={b.found ? '' : 'Not connected'} />
+            <BookCover {title} kind={kindOf(b.settings)} leather={leatherOf(b.settings, title)} picture={coverOf(b.settings, title, asset(b))} design={coverDesign(b.settings.coverText)} note={b.found ? '' : 'Not connected'} />
           </button>
         {/each}
       </div>
