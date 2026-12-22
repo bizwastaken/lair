@@ -3,11 +3,11 @@ use std::time::Duration;
 
 const API: &str = "https://wayfarerclient.party/api/v2";
 
-fn campaign_url(id: &str) -> Result<String, String> {
+fn campaign_url(id: &str, part: &str) -> Result<String, String> {
     if id.is_empty() || id.len() > 200 || !id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_') {
         return Err("Invalid campaign ID".into());
     }
-    Ok(format!("{API}/campaigns/{id}/initiative"))
+    Ok(format!("{API}/campaigns/{id}/{part}"))
 }
 
 fn page_url(code: Option<&str>) -> Result<String, String> {
@@ -17,6 +17,32 @@ fn page_url(code: Option<&str>) -> Result<String, String> {
             Ok(format!("https://wayfarerclient.party/play.html?device={c}")),
         Some(_) => Err("Invalid pairing code".into()),
     }
+}
+
+/// The body for one initiative action, rebuilt from the fields it is allowed to carry.
+fn initiative_body(action: &str, params: &Value) -> Result<Value, String> {
+    if action == "ask" {
+        return Ok(json!({"action":"start", "characters":params["characters"]}));
+    }
+    let request = params["requestId"].as_str().ok_or("Missing initiative request")?;
+    match action {
+        "rolls" => Ok(json!({"action":"poll", "requestId":request})),
+        "commit" => Ok(json!({"action":"commit", "requestId":request, "values":params["values"]})),
+        "cancel" => Ok(json!({"action":"cancel", "requestId":request})),
+        _ => Err("Unsupported Wayfarer operation".into()),
+    }
+}
+
+/// Only what the tracker needs from the party: no portraits, money or notes.
+fn party_view(party: &Value) -> Value {
+    let members: Vec<Value> = party["party"].as_array().into_iter().flatten()
+        .filter(|m| m["characterId"].is_string())
+        .map(|m| json!({
+            "characterId":m["characterId"], "name":m["name"], "connected":m["connected"],
+            "summons":m["stats"]["summons"]
+        }))
+        .collect();
+    json!({"revision":party["revision"], "party":members})
 }
 
 /// Open the Wayfarer website, or its approval page for a pairing code.
@@ -40,10 +66,23 @@ pub async fn wayfarer(action: String, params: Value) -> Result<Value, String> {
         "publish" => {
             let id = params["id"].as_str().ok_or("Missing campaign")?;
             let order = &params["order"];
-            client.post(campaign_url(id)?).json(&json!({
+            client.post(campaign_url(id, "initiative")?).json(&json!({
                 "id":id, "action":"publish", "running":order["running"],
                 "rows":order["rows"], "round":order["round"], "turn":order["turn"]
             }))
+        }
+        "ask" | "rolls" | "commit" | "cancel" => {
+            let id = params["id"].as_str().ok_or("Missing campaign")?;
+            client.post(campaign_url(id, "initiative")?).json(&initiative_body(&action, &params)?)
+        }
+        "party" => {
+            let id = params["id"].as_str().ok_or("Missing campaign")?;
+            let request = client.get(campaign_url(id, "party")?);
+            match params["revision"].as_str() {
+                Some(r) if !r.is_empty() && r.bytes().all(|b| b.is_ascii_alphanumeric()) =>
+                    request.header("If-None-Match", format!("\"{r}\"")),
+                _ => request,
+            }
         }
         _ => return Err("Unsupported Wayfarer operation".into()),
     };
@@ -53,10 +92,14 @@ pub async fn wayfarer(action: String, params: Value) -> Result<Value, String> {
         request.bearer_auth(params["token"].as_str().ok_or("Sign in to Wayfarer")?)
     };
     let response = request.send().await.map_err(|_| "Wayfarer is unreachable")?;
+    if action == "party" && response.status().as_u16() == 304 {
+        return Ok(json!({"unchanged":true}));
+    }
     if !response.status().is_success() {
         return Err(format!("Wayfarer returned {}", response.status()));
     }
-    response.json().await.map_err(|_| "Invalid Wayfarer response".into())
+    let body: Value = response.json().await.map_err(|_| "Invalid Wayfarer response")?;
+    Ok(if action == "party" { party_view(&body) } else { body })
 }
 
 #[test]
@@ -69,6 +112,26 @@ fn pages_only_accept_a_pairing_code() {
 
 #[test]
 fn campaign_path_is_one_segment() {
-    assert!(campaign_url("../other").is_err());
-    assert!(campaign_url("game-1_2").unwrap().ends_with("/game-1_2/initiative"));
+    assert!(campaign_url("../other", "party").is_err());
+    assert!(campaign_url("game-1_2", "initiative").unwrap().ends_with("/game-1_2/initiative"));
+}
+
+#[test]
+fn initiative_actions_only_send_their_own_fields() {
+    let params = json!({"id":"game", "token":"secret", "requestId":"r1", "characters":["a"], "values":{"a":12}});
+    assert_eq!(initiative_body("ask", &params).unwrap(), json!({"action":"start", "characters":["a"]}));
+    assert_eq!(initiative_body("rolls", &params).unwrap(), json!({"action":"poll", "requestId":"r1"}));
+    assert_eq!(initiative_body("commit", &params).unwrap(), json!({"action":"commit", "requestId":"r1", "values":{"a":12}}));
+    assert_eq!(initiative_body("cancel", &params).unwrap(), json!({"action":"cancel", "requestId":"r1"}));
+    assert!(initiative_body("rolls", &json!({})).is_err());
+    assert!(initiative_body("delete", &params).is_err());
+}
+
+#[test]
+fn party_keeps_only_names_and_summons() {
+    let view = party_view(&json!({"revision":"abc", "party":[
+        {"characterId":"a", "name":"Ari", "connected":true, "portrait":{"url":"x"}, "currency":{"gp":9}, "stats":{"hp":3, "summons":[{"id":"w"}]}},
+        {"characterId":null, "name":"Offline"}
+    ]}));
+    assert_eq!(view, json!({"revision":"abc", "party":[{"characterId":"a", "name":"Ari", "connected":true, "summons":[{"id":"w"}]}]}));
 }

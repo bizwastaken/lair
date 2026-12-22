@@ -9,7 +9,9 @@ export function turnOrder(c: Combat) {
   return {
     running:true, round:c.round, turn:current && !current.hidden ? current.id : null,
     rows:visible.map(row => row.side === 'party'
-      ? { id:row.id, kind:'party', name:row.name, init:row.init }
-      : { id:row.id, kind:'enemy', faction:row.side === 'ally' ? 'friendly' : 'hostile', enemyNumber:enemies.indexOf(row.id)+1 }),
+      ? { id:row.id, kind:'party', name:row.name, init:row.init, ...(row.character && { characterId:row.character }) }
+      : { id:row.id, kind:'enemy', faction:row.side === 'ally' ? 'friendly' : 'hostile', enemyNumber:enemies.indexOf(row.id)+1,
+          // Players already know their own summons. Health and armour still stay here.
+          ...(row.summon && { name:row.name, revealName:true, init:row.init, revealDetails:true, revealHp:false, revealAc:false, summonOf:row.summon.owner }) }),
   };
 }

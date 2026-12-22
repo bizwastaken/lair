@@ -1,0 +1,126 @@
+// Wayfarer's party inside a fight: whose rolls belong to which row, and the
+// creatures players have summoned. Kept free of app state so it can be tested.
+import type { Combatant } from './initiative.svelte';
+
+export interface WebSummon {
+  id: string;
+  name: string;
+  /** Acts on its owner's initiative instead of rolling. */
+  shares?: boolean;
+  init?: number;
+  /** The player's total, once they send one. */
+  roll?: number;
+  hp?: number;
+  hpMax?: number;
+  temp?: number;
+  ac?: number;
+  conditions?: string[];
+}
+export interface WebMember { characterId: string; name: string; connected?: boolean; summons?: WebSummon[] }
+export interface SummonLink {
+  owner: string;
+  key: string;
+  /** Takes its owner's initiative and the place right after them. */
+  follows?: boolean;
+  /** The number came from Gamemaster, so the player's own roll may still replace it. */
+  auto?: boolean;
+  /** The last player roll and health received, so the DM's own edits are kept. */
+  roll?: number;
+  seen?: string;
+}
+type Row = Combatant;
+
+const plain = (s: string) => s.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+const first = (s: string) => plain(s).split(' ')[0];
+
+/** Give party rows their website character: a remembered link, the same name, then a first name only one of each has. */
+export function linkParty(rows: Row[], members: WebMember[], remembered: Record<string, string> = {}) {
+  const party = rows.filter((r) => r.side === 'party');
+  const taken = new Set(party.map((r) => r.character).filter(Boolean));
+  let changed = false;
+  const link = (row: Row, member?: WebMember) => {
+    if (!member || taken.has(member.characterId)) return;
+    row.character = member.characterId;
+    taken.add(member.characterId);
+    changed = true;
+  };
+  const open = () => party.filter((r) => !r.character);
+  const free = () => members.filter((m) => !taken.has(m.characterId));
+  for (const r of open()) if (r.page) link(r, free().find((m) => m.characterId === remembered[r.page!]));
+  for (const pick of [plain, first]) {
+    const rowNames = open().map((r) => pick(r.name)), names = free().map((m) => pick(m.name));
+    const once = (list: string[], name: string) => !!name && list.filter((x) => x === name).length === 1;
+    for (const r of open()) {
+      const name = pick(r.name);
+      if (once(rowNames, name) && once(names, name)) link(r, free().find((m) => pick(m.name) === name));
+    }
+  }
+  return changed;
+}
+
+/** Rows that share an initiative sit right after their owner, with the owner's number. */
+export function followOwners(list: Row[]) {
+  const owners = new Set(list.filter((r) => r.side === 'party' && r.character).map((r) => r.character));
+  const follows = (r: Row) => !!r.summon?.follows && owners.has(r.summon.owner);
+  const followers = list.filter(follows);
+  if (!followers.length) return list;
+  return list.filter((r) => !follows(r)).flatMap((r) => {
+    if (r.side !== 'party' || !r.character) return [r];
+    const own = followers.filter((f) => f.summon!.owner === r.character);
+    for (const f of own) f.init = r.init;
+    return [r, ...own];
+  });
+}
+
+export const summonKey = (s: { owner: string; key: string }) => s.owner + ' ' + s.key;
+
+/** Bring each player's summons up to date. Mutates the list and says whether anything changed. */
+export function mergeSummons(list: Row[], members: WebMember[], opts: { uid: () => string; conditions: string[]; removed: string[]; rolls: boolean }) {
+  let changed = false;
+  for (const m of members) {
+    const owner = list.find((r) => r.side === 'party' && r.character === m.characterId);
+    if (!owner || !m.summons) continue;
+    const here = new Set(m.summons.map((s) => s.id));
+    for (let i = list.length - 1; i >= 0; i--) {
+      if (list[i].summon?.owner === m.characterId && !here.has(list[i].summon!.key)) {
+        list.splice(i, 1);
+        changed = true;
+      }
+    }
+    for (const s of m.summons) {
+      const link = { owner: m.characterId, key: s.id };
+      let row = list.find((r) => r.summon?.owner === link.owner && r.summon.key === link.key);
+      if (!row) {
+        if (opts.removed.includes(summonKey(link))) continue;
+        const taken = list.some((r) => r.name === s.name);
+        list.push({
+          id: opts.uid(), name: taken ? `${s.name} (${owner.name})` : s.name, side: 'ally',
+          init: s.shares ? owner.init : null, bonus: s.init ?? 0, hp: 0, max: 0, temp: 0, ac: 10, conditions: [],
+          summon: { ...link, ...(s.shares && { follows: true }) },
+        });
+        row = list.at(-1)!;
+        changed = true;
+      }
+      const summon = row.summon!;
+      // Health and conditions follow the player's sheet, but only when the sheet changes.
+      const conditions = (s.conditions ?? []).flatMap((c) => opts.conditions.find((k) => plain(k) === plain(c)) ?? []);
+      const seen = JSON.stringify([s.hp, s.hpMax, s.temp, s.ac, conditions]);
+      if (seen !== summon.seen) {
+        const max = s.hpMax ?? s.hp ?? row.max;
+        Object.assign(row, { max, hp: s.hp ?? max, temp: s.temp ?? 0, ac: s.ac ?? row.ac, conditions });
+        summon.seen = seen;
+        changed = true;
+      }
+      if (opts.rolls && s.roll !== undefined && s.roll !== summon.roll) {
+        summon.roll = s.roll;
+        if (!summon.follows && (row.init == null || summon.auto)) {
+          row.init = s.roll;
+          delete row.order;
+          delete summon.auto;
+        }
+        changed = true;
+      }
+    }
+  }
+  return changed;
+}

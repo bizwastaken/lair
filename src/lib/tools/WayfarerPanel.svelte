@@ -4,10 +4,13 @@
   import {app} from '../store.svelte';
   import Icon from '../components/Icon.svelte';
   import {wayfarer} from './wayfarer.svelte';
-  import type {Combat} from './initiative.svelte';
+  import {initiative,type Combat} from './initiative.svelte';
   let {combat,close}:{combat:Combat;close:()=>void}=$props();
   const campaign=$derived(wayfarer.campaigns.find(c=>c.id===wayfarer.linked));
   const failed=$derived(wayfarer.status.startsWith('Sync failed'));
+  // Website characters nobody in the fight has been matched to, and the party members still free.
+  const loose=$derived(wayfarer.party.filter(m=>!combat.list.some(x=>x.character===m.characterId)));
+  const free=$derived(combat.list.filter(x=>x.side==='party'&&!x.character));
   const step=$derived(wayfarer.linked?'linked':wayfarer.campaigns.length?'choose':wayfarer.code?'approve':'start');
   const address=$derived('https://wayfarerclient.party/play.html?device='+wayfarer.code);
   function visit(code?:string){
@@ -22,13 +25,23 @@
   <header>
     <img src="/wayfarer-logo.png" alt="" width="34" height="34"/>
     <div><h3>Wayfarer</h3>
-      <small class:live={step==='linked'&&!failed} class:failed>{step==='linked'?(failed?'Sync problem':'Connected'):'Share the turn order online'}</small></div>
+      <small class:live={step==='linked'&&!failed} class:failed>{step==='linked'?(failed?'Sync problem':'Connected'):'Player rolls and turn order'}</small></div>
     <button class="btn small ghost" onclick={()=>visit()}>Website <Icon name="popout" size={13}/></button>
     <button class="btn icon ghost" title="Hide Wayfarer" aria-label="Hide Wayfarer" onclick={close}><Icon name="x" size={14}/></button>
   </header>
   {#if step==='linked'}
     <p class="campaign"><strong>{campaign?.name}</strong><span role="status">{wayfarer.status}</span></p>
-    <p>End the fight before you disconnect to clear the shared order.</p>
+    {#if wayfarer.trouble}<p role="status" class="failed">{wayfarer.trouble}</p>{/if}
+    {#if loose.length&&free.length}
+      {#each loose as m (m.characterId)}
+        <label class="match"><span>Who is <b>{m.name}</b>?</span>
+          <select class="input" value="" onchange={e=>initiative.assign(e.currentTarget.value,m.characterId)}>
+            <option value="" disabled>Choose</option>
+            {#each free as x (x.id)}<option value={x.id}>{x.name}</option>{/each}
+          </select></label>
+      {/each}
+    {/if}
+    <p>Start Combat asks players without a number to roll. Their summons join by themselves.</p>
   {:else if step==='choose'}
     <p>Choose the campaign that receives the turn order.</p>
     <div class="choices">
@@ -41,7 +54,7 @@
     <output class="code" aria-label="Pairing code">{wayfarer.code}</output>
     <p role="status">{wayfarer.status}</p>
   {:else}
-    <p>Shares the round, turn, party names and initiative. Everyone else is anonymous and hidden rows are left out.</p>
+    <p>Asks players to roll, brings in their totals and summons, and shares the turn order. Creatures stay anonymous and hidden rows are left out.</p>
     {#if wayfarer.status}<p role="status" class="failed">{wayfarer.status}</p>{/if}
   {/if}
   <footer>
@@ -71,6 +84,8 @@
   .campaign{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px}
   strong{color:var(--ink);font-size:14px}
   .code{justify-self:start;padding:6px 12px;border:1px dashed var(--line-strong);border-radius:var(--radius-sm);background:var(--bg-raised);color:var(--ink);font:600 20px var(--font-ui);letter-spacing:.14em;font-variant-numeric:tabular-nums;user-select:all}
+  .match{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .match select{max-width:55%;padding:4px;font-size:12px}
   .choices{display:grid;gap:5px}
   .choices button{display:flex;align-items:center;justify-content:space-between;padding:8px 10px;border:1px solid var(--line);border-radius:var(--radius-sm);color:var(--ink);font-weight:600;text-align:left}
   .choices button:hover{border-color:var(--accent);background:var(--accent-soft)}
