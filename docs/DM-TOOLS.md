@@ -91,7 +91,7 @@ Press Ctrl or Cmd with / for the shortcut list. Alt is Option on Mac. Navigation
 | Ctrl or Cmd + P or K | Search, with recently viewed pages first |
 | Shift + Enter | Open a page result beside the main page |
 | Ctrl or Cmd + E | Lock or unlock the current note |
-| Ctrl or Cmd + Tab | Next note tab. Hold Shift for the previous tab |
+| Ctrl + Tab | Next note tab. Hold Shift for the previous tab. On a Mac use Control, since Cmd + Tab switches apps |
 | Ctrl or Cmd + W | Close the current unpinned tab |
 | Ctrl or Cmd + Shift + T | Reopen a recently closed note tab |
 | Ctrl or Cmd + S | Save the note in the focused pane |

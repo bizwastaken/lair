@@ -190,7 +190,7 @@
 <dialog bind:this={shortcuts} class="keys">
   <h2 class="display">Keyboard shortcuts</h2>
   <p>Search and recent pages <kbd>Ctrl / Cmd + P or K</kbd></p>
-  <p>Switch note tabs <kbd>Ctrl / Cmd + Tab</kbd></p>
+  <p>Switch note tabs <kbd>Ctrl + Tab</kbd></p>
   <p>Close note tab <kbd>Ctrl / Cmd + W</kbd></p>
   <p>Reopen closed tab <kbd>Ctrl / Cmd + Shift + T</kbd></p>
   <p>Open search result beside page <kbd>Shift + Enter</kbd></p>
@@ -207,6 +207,7 @@
   <p>Fold or expand section <kbd>Ctrl / Cmd + Shift + .</kbd></p>
   <p>Stop all sound <kbd>Alt + M</kbd></p>
   <p>Shortcuts <kbd>Ctrl / Cmd + /</kbd></p>
+  {#if navigator.platform.includes("Mac")}<p class="note">On a Mac, Alt is the Option (⌥) key.</p>{/if}
   <button class="btn" onclick={() => shortcuts.close()}>Close</button>
 </dialog>
 {#if !needsWorld && !onboarding && !app.playerView}<LinkPreview />{/if}
