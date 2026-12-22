@@ -107,6 +107,7 @@ class Leveller {
   stop() {
     this.queue = this.queue.filter((j) => !j.bulk);
     this.count();
+    if (this.timer) { clearTimeout(this.timer); void this.save(); }
   }
 
   async forget() {
