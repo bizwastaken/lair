@@ -3,7 +3,7 @@
 // A stop can follow a pin. Rough marks difficult terrain on the stretch that ends at this stop.
 export type Waypoint={x:number;y:number;pin?:string;rough?:boolean};
 export type Pace={speed:number;unit:"mi"|"km";hours:number;rough:boolean};
-export type MapRoute={pace?:Pace;id:string;name:string;points:Waypoint[];hidden?:boolean};
+export type MapRoute={pace?:Pace;id:string;name:string;points:Waypoint[];hidden?:boolean;secret?:boolean};
 export type MapScale={perWidth:number;unit:'mi'|'km'|'ft'|'m'};
 
 const stretch=(a:Waypoint,b:Waypoint,aspect:number)=>Math.hypot(b.x-a.x,(b.y-a.y)*aspect);
@@ -158,4 +158,32 @@ export function journey(points:Waypoint[],aspect:number,scale?:MapScale,pace=wal
   const hours=Math.floor(total/60)%pace.hours;
   const mins=total%60;
   return [days?days+(days===1?' day':' days'):'',hours?hours+' hr':'',mins?mins+' min':''].filter(Boolean).join(' ');
+}
+
+/** Where each day on the road ends, on the drawn line. The last stop is the arrival, so it isn't a camp. */
+export function camps(points:Waypoint[],aspect:number,scale?:MapScale,pace=walking(scale)):{x:number;y:number;day:number}[]{
+  const day=dayReach(scale,pace);
+  if(!day||points.length<2)return [];
+  const out:{x:number;y:number;day:number}[]=[];
+  const lines=bends(points.map(p=>({x:p.x,y:p.y*aspect})));
+  let gone=0;
+  for(let i=1;i<points.length;i++){
+    const effort=stretch(points[i-1],points[i],aspect)*(pace.rough||points[i].rough?2:1);
+    while(effort&&(out.length+1)*day<gone+effort-day*.02){
+      if(out.length>=200)return out;
+      const t=((out.length+1)*day-gone)/effort,u=1-t,[a,c,d,b]=lines[i-1];
+      const mix=(k:'x'|'y')=>u*u*u*a[k]+3*u*u*t*c[k]+3*u*t*t*d[k]+t*t*t*b[k];
+      out.push({x:mix('x'),y:mix('y')/aspect,day:out.length+1});
+    }
+    gone+=effort;
+  }
+  // A camp a few steps from the end is only rounding.
+  if(out.length&&gone-out.length*day<day*.02)out.pop();
+  return out;
+}
+/** How far one day's travel reaches, as a fraction of the map's width. */
+export function dayReach(scale?:MapScale,pace=walking(scale)){
+  if(!scale||!validPace(pace))return 0;
+  const reach=pace.speed*metres[pace.unit]*pace.hours/(scale.perWidth*metres[scale.unit]);
+  return Number.isFinite(reach)?reach:0;
 }

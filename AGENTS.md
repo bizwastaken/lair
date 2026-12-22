@@ -44,7 +44,8 @@ src/lib/tools/             Table tools ported from the Wayfarer Obsidian plugins
 src/lib/tools/loudness.ts, leveller.svelte.ts   Soundbar volume levelling (ported from the vault's soundboard); measured LUFS in setting `soundLoudness`,
                            per-track volume and loop in `soundPrefsV1`
 src/lib/board/             Boards: infinite canvases (JSON Canvas data, table `boards`)
-src/lib/maps/              Maps with pins (table `maps`); a pin links a page by title and/or opens another map
+src/lib/maps/              Maps with pins (table `maps`); a pin links a page by title and/or opens another map.
+                           MapContents = the one list of what is on a map, playerMap.ts = the TV picture (skips `secret`)
 src/lib/webs/              Family trees, diplomacy web, hierarchy (derived from relations and parent_id)
 src/lib/settings/          Settings window: pages, and options.ts, the list of simple options
 src/lib/prefs.ts           Behaviour options (setting `prefsV1`), read as app.prefs

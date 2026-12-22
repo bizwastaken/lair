@@ -8,12 +8,14 @@
   let {look}:{look:MapLook}=$props();
   let width=$state(0);
   const finish=$derived(finishes[look.finish]);
+  // Clear names sit on any artwork, so the sample keeps a paper map under them.
+  const art=$derived(look.finish==='clear'?finishes.vellum:finish);
   const coast='M-8 172L23 164 30 145 68 149 84 139 75 125 103 116 135 126 139 143 157 156 182 149 193 124 212 112 202 94 226 82 217 57 264 48';
   const towns=[{name:'Highwatch',x:29,y:33,icon:'castle'},{name:'Seagate',x:67,y:65,icon:'ship'}];
 </script>
 
 <div class="mat chart-marks" class:frame={look.frame} aria-label="Cartography preview" bind:clientWidth={width}
-  data-lettering={look.lettering} data-wash={look.wash} style:--chart-paper={finish.paper} style:--chart-edge={finish.edge}
+  data-lettering={look.lettering} data-wash={look.wash} style:--chart-paper={finish.paper} style:--chart-edge={finish.edge} style:--art-paper={art.paper} style:--art-ink={art.ink}
   style:--chart-ink={finish.ink} style:--name-size={look.textSize+'px'} style:--size={look.markerSize+'px'}>
   {#if look.frame&&width}<div class="border"><MapFrame w={width-40} h={180} margin={20}/></div>{/if}
   <div class="sample">
@@ -41,10 +43,10 @@
 <style>
   .sample{
     --pc:var(--accent);--rose-ground:var(--chart-paper);
-    --land:color-mix(in srgb,var(--chart-paper) 92%,var(--chart-edge));
+    --land:color-mix(in srgb,var(--art-paper) 92%,var(--chart-edge));
     --ridge:var(--accent);
-    position:relative;overflow:hidden;height:100%;color:color-mix(in srgb,var(--chart-ink) 73%,var(--chart-edge));
-    background:color-mix(in srgb,var(--chart-paper) 48%,#699397)
+    position:relative;overflow:hidden;height:100%;color:color-mix(in srgb,var(--art-ink) 73%,var(--chart-edge));
+    background:color-mix(in srgb,var(--art-paper) 48%,#699397)
   }
   .land{width:100%;height:100%}
   .mat{position:relative;height:220px}

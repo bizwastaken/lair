@@ -1,7 +1,7 @@
 import type {MapPin} from '../types';
 import type {Waypoint} from './routes';
 
-export type Territory={id:string;name:string;points:Waypoint[];color:string;owner?:string;hidden?:boolean;dashed?:boolean};
+export type Territory={id:string;name:string;points:Waypoint[];color:string;owner?:string;hidden?:boolean;dashed?:boolean;secret?:boolean};
 export type MapIndex={id:string;name:string;pins:MapPin[]}[];
 export type Camera={x:number;y:number;k:number;w?:number;h?:number};
 
@@ -138,4 +138,14 @@ export function partyPin(pins:MapPin[],index:MapIndex,here:(pin:MapPin)=>boolean
     return !!index.find(m=>m.id===id)?.pins.some(p=>here(p)||!!p.map&&inside(p.map,seen));
   };
   return pins.find(p=>p.map&&inside(p.map,new Set()));
+}
+
+/** The map Cartography opens on: the one the DM chose, or the only one that isn't inside another. */
+export function homeMap(maps:{id:string;category?:string}[],index:MapIndex,picked?:unknown){
+  if(maps.some(m=>m.id===picked))return picked as string;
+  const inside=new Set(index.flatMap(m=>m.pins.flatMap(p=>p.map&&p.map!==m.id?[p.map]:[])));
+  const top=maps.filter(m=>!inside.has(m.id));
+  if(top.length===1)return top[0].id;
+  const worlds=top.filter(m=>m.category?.trim().toLowerCase()==='world');
+  return worlds.length===1?worlds[0].id:undefined;
 }

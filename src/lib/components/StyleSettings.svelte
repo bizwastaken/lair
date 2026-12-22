@@ -18,7 +18,7 @@
   const showMaps=$derived(matches('Cartography maps pins lettering names route line ink marker compass territory size frame previews vellum woodland midnight'));
   const showSidekick=$derived(matches('Sidekick icon mascot',...Object.values(sidekickIcons)));
   function saveMaps(patch:Partial<MapLook> | null){
-    set('cartography',patch?mapLook(style.cartography,patch):mapLook());
+    set('cartography',patch?mapLook(style.cartography,{...patch,v:2}):mapLook());
   }
   let file:HTMLInputElement;
   let previous=$state<VaultStyle>();

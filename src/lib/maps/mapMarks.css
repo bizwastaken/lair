@@ -2,25 +2,26 @@
   .pin .seal{
     display:grid;place-items:center;position:absolute;left:0;bottom:0;
     width:var(--size);height:var(--size);transform:translateX(-50%);
-    background:var(--pc);color:var(--on-art);border:2px solid var(--chart-paper);
-    border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--pc),inset 0 0 0 2.5px color-mix(in srgb,currentColor 55%,transparent),0 0 0 1px var(--chart-ink),0 2px 4px #0006
+    background:var(--pc);color:var(--on-art);border:2px solid var(--on-art);
+    border-radius:50%;box-shadow:0 0 0 .5px #0006,0 3px 7px #0007
   }
   .pin[data-ink=dark] .seal{color:var(--binding)}
-  .pin[data-shape=drop] .seal{border-bottom-left-radius:0;transform:translate(-50%,-19%) rotate(-45deg)}
+  .pin[data-shape=drop] .seal{border-bottom-left-radius:2px;transform:translate(-50%,-19%) rotate(-45deg)}
   .pin[data-shape=drop] .seal svg{transform:rotate(45deg)}
   .pin[data-shape=shield] .seal{border-radius:12% 12% 55% 55%}
-  .pin[data-shape=dot] .seal{width:calc(.46*var(--size));height:calc(.46*var(--size));background:var(--pc);border:2px solid var(--chart-paper);box-shadow:0 0 0 1px var(--chart-ink)}
+  .pin[data-shape=dot] .seal{bottom:calc(var(--size)*-.5);border-radius:50%;transform:translateX(-50%)}
   .pl {
     position: absolute;
     left: 0;
     top: 4px;
     transform: translateX(-50%);
     white-space: nowrap;
-    font:600 var(--name-size)/1.2 var(--font-display);
-    color:var(--chart-ink);background:var(--chart-paper);border:1px solid var(--chart-edge);
-    padding:2px 7px;box-shadow:0 2px 4px #0004;pointer-events:none;
+    font:600 var(--name-size)/1.3 var(--font-ui);
+    color:var(--chart-ink);background:color-mix(in srgb,var(--chart-paper) 88%,transparent);border-radius:99px;
+    padding:2px 9px;pointer-events:none;
   }
-  &[data-lettering=ink] .pl{border-color:transparent;background:none;box-shadow:none;-webkit-text-stroke:3px var(--chart-paper);paint-order:stroke fill}
-  &[data-lettering=smallcaps] .pl{font-variant:small-caps;letter-spacing:.07em}
+  .pin[data-shape=dot] .pl{top:calc(var(--size)*.5 + 4px)}
+  &[data-lettering=ink] .pl{background:none;-webkit-text-stroke:3px var(--chart-paper);paint-order:stroke fill}
+  &[data-lettering=smallcaps] .pl{font-family:var(--font-display);font-variant:small-caps;letter-spacing:.07em}
   .pl{max-width:180px;overflow:hidden;text-overflow:ellipsis}
 }
