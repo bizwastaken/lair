@@ -43,7 +43,7 @@
       </span>
     </button>
   {/each}
-  <button class="add" title="Add party member" onclick={()=>app.newPage(typeId,'',{subtype:'Party member'})}>
+  <button class="add" title="Add party member" onclick={()=>app.newPartyMember(typeId)}>
     <Icon name="plus" size={17}/>{#if !members.length}Add your first party member{/if}
   </button>
 </div>
