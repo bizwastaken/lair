@@ -127,8 +127,10 @@ Hover over a sidebar page or wiki link to preview it. Pin a page from its header
 - **Volume.** Background and Ambience each have a slider. **Level** plays every song in that channel at the same loudness, whatever its source. It starts on for background music and off for ambience.
 - **Measuring.** A song is measured the first time it plays, so it may settle in the first second or two. **Settings → Soundbar → Measure all** does the whole library ahead of time. Measurements are saved in the campaign and travel with it.
 - **Even out loud and quiet parts** (same settings page, off at first) also narrows the swing inside each song.
-- **Playing.** Click a song, playlist or ambience track to start it, and again to stop it. One background song plays at a time; ambience layers. **Now playing** has seek, pause, loop, stop and a volume for each track, which is remembered.
-- **Presets** remember the current background queue, ambience and both volumes, using paths inside the shared library.
+- **Moods.** Each music folder is a mood, under **Calm**, **Combat** or **Ambience**. Click a name to shuffle it, or its number to see the songs. Folders ending in “- Background” or “- Combat” are sorted by that ending.
+- **To battle!** switches to the combat side of the mood that's playing (Pirate to Pirate), or to a skirmish if it has none. **Stand down** picks the earlier song up where it stopped. **Bard's choice** plays something at random from the open tab, and **Silence** stops everything.
+- **The stage.** Everything playing has a string that swings with the sound. Slide the peg on the song's string to move through it, and on an ambience string to change its volume. **More** has loop and volume for the song. Volumes are remembered per track. Reduce motion keeps the strings still.
+- **Set lists** remember the current background queue, ambience and both volumes, using paths inside the shared library.
 
 ## Dashboard
 

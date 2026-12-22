@@ -1,71 +1,102 @@
 <script lang="ts">
-  // Soundbar: the Music Player folder from the shared library, laid out like the
-  // owner's Obsidian soundboard: two levelled volumes, what's playing, then the music.
+  // Soundbar: a small stage with a string for everything that's playing, then the
+  // music folders as moods. One click strikes up a mood; one more takes it into battle.
   import { app } from '../store.svelte';
   import { songLength, sound, type Playing } from '../tools/audio.svelte';
   import { formatTime } from '../tools/loudness';
+  import { battleFor, calmFor, moodName, sideOf, type Side } from '../tools/moods';
   import { library, type Channel, type MusicGroup, type Track } from '../tools/library.svelte';
+  import LuteString from './LuteString.svelte';
 
-  const CHANNELS: { id: Channel; name: string }[] = [{ id: 'background', name: 'Background' }, { id: 'ambience', name: 'Ambience' }];
+  const VOLUMES: { id: Channel; name: string }[] = [{ id: 'background', name: 'Music' }, { id: 'ambience', name: 'Ambience' }];
+  const TABS: { id: Side | 'sets'; name: string }[] = [{ id: 'calm', name: 'Calm' }, { id: 'combat', name: 'Combat' }, { id: 'ambience', name: 'Ambience' }, { id: 'sets', name: 'Set lists' }];
   const PAGE = 48;
   library.load();
-  let channel = $state<Channel>('background');
-  let folder = $state<Record<Channel, string>>({ background: '', ambience: '' });
+  let tab = $state<Side | 'sets'>('calm');
+  let open = $state('');
   let q = $state('');
   let shown = $state(PAGE);
+  let more = $state('');
   let tick = $state(0);
   $effect(() => {
     if (!sound.playing.length) return;
     const t = setInterval(() => tick++, 500);
     return () => clearInterval(t);
   });
-
-  const inChannel = $derived(library.music.filter((g) => g.channel === channel));
-  // A folder that has gone from the drive falls back to showing everything.
-  const chosen = $derived(inChannel.some((g) => g.key === folder[channel]) ? folder[channel] : '');
-  const wanted = $derived(q.trim().toLowerCase());
-  const all = (g: MusicGroup) => [...g.tracks, ...g.playlists.flatMap((p) => p.tracks)];
-  const matching = $derived(inChannel.filter((g) => !chosen || g.key === chosen).map((g) => {
-    const hit = (name: string) => !wanted || (g.name + ' ' + name).toLowerCase().includes(wanted);
-    return { g, playlists: g.playlists.filter((p) => hit(p.name) || p.tracks.some((t) => hit(t.name))), tracks: g.tracks.filter((t) => hit(t.name)) };
-  }).filter((m) => m.playlists.length + m.tracks.length));
-  const total = $derived(matching.reduce((n, m) => n + m.playlists.length + m.tracks.length, 0));
-  const visible = $derived.by(() => {
-    let room = shown;
-    return matching.flatMap((m) => {
-      if (room <= 0) return [];
-      const playlists = m.playlists.slice(0, room);
-      room -= playlists.length;
-      const tracks = m.tracks.slice(0, Math.max(0, room));
-      room -= tracks.length;
-      return [{ g: m.g, playlists, tracks }];
-    });
-  });
   /** Read again on every tick. */
   const position = (key: string, _tick: number) => sound.position(key);
-  const reset = () => (shown = PAGE);
-  const signed = (db: number) => (db < 0 ? '−' : '+') + Math.abs(db).toFixed(1);
-  const about = (p: Playing) => [
-    p.list ? `${p.title}, ${p.list.index + 1} of ${p.list.tracks.length}` : CHANNELS.find((c) => c.id === p.channel)!.name,
-    p.level && (p.level.measuring ? 'levelling…' : `levelled ${signed(p.level.db)} dB`),
-  ].filter(Boolean).join(' · ');
+
+  const all = (g: MusicGroup) => [...g.tracks, ...g.playlists.flatMap((p) => p.tracks)];
+  const songs = $derived(sound.playing.filter((p) => p.channel === 'background'));
+  const layers = $derived(sound.playing.filter((p) => p.channel === 'ambience'));
+  const homes = $derived(new Map(library.music.flatMap((g) => all(g).map((t) => [t.rel, g] as const))));
+  const home = $derived(songs[0] && homes.get(songs[0].track.rel));
+  const fighting = $derived(!!home && sideOf(home) === 'combat');
+
+  const strike = (g: MusicGroup) => sound.toggleList('all:' + g.key, moodName(g), all(g), g.channel, true);
+  function pick(g: MusicGroup) {
+    if (g.channel === 'ambience') show(g.key);
+    else strike(g);
+  }
+  function show(key: string) { open = key; shown = PAGE; }
+  function battle() {
+    const next = battleFor(home, library.music);
+    if (!next) return app.notify('No combat music found. Name a music folder like “Pirate - Combat”.');
+    sound.keepPlace(songs[0]);
+    strike(next);
+  }
+  function standDown() {
+    const calm = calmFor(home, library.music);
+    if (sound.resumePlace()) return;
+    if (calm) strike(calm);
+    else for (const p of songs) sound.stop(p.key);
+  }
+  const random = <T,>(list: T[]) => list[Math.floor(Math.random() * list.length)];
+  function surprise() {
+    if (tab === 'ambience') {
+      const t = random(library.music.filter((g) => g.channel === 'ambience').flatMap(all).filter((t) => !sound.isOn(t.rel)));
+      if (t) sound.toggleTrack(t, 'ambience');
+      return;
+    }
+    const g = random(library.music.filter((g) => sideOf(g) === (tab === 'combat' ? 'combat' : 'calm') && !sound.isOn('all:' + g.key) && all(g).length));
+    if (g) strike(g);
+  }
+
+  const wanted = $derived(q.trim().toLowerCase());
+  const moods = $derived(library.music.filter((g) => sideOf(g) === tab));
+  // Searching looks through everything; an opened mood shows only its own songs.
+  const rows = $derived.by(() => {
+    if (!wanted && !open) return [];
+    return library.music.filter((g) => wanted || g.key === open).flatMap((g) => {
+      const hit = (name: string) => !wanted || (g.name + ' ' + name).toLowerCase().includes(wanted);
+      return [
+        ...g.playlists.filter((p) => hit(p.name) || p.tracks.some((t) => hit(t.name))).map((list) => ({ g, key: list.key, name: list.name, list, track: undefined })),
+        ...g.tracks.filter((t) => hit(t.name)).map((track) => ({ g, key: track.rel, name: track.name, list: undefined, track })),
+      ];
+    });
+  });
+  const opened = $derived(library.music.find((g) => g.key === open));
+
+  const about = (p: Playing) => {
+    const from = homes.get(p.track.rel);
+    return [p.list ? p.title : from ? moodName(from) : '', p.list && `${p.list.index + 1} of ${p.list.tracks.length}`].filter(Boolean).join(', ');
+  };
+  const levelled = (p: Playing) => !p.level ? 'Playing at its own loudness' : p.level.measuring ? 'Levelling…' : `Levelled ${p.level.db < 0 ? '−' : '+'}${Math.abs(p.level.db).toFixed(1)} dB`;
 
   type Mix = { name: string; music: string[]; ambience: string[]; musicVol: number; ambienceVol: number };
   let mixName = $state('');
-  let presetsOpen = $state(false);
   const mixes = $derived((app.settings.soundMixes as Mix[] | undefined) ?? []);
   function saveMix() {
     const name = mixName.trim();
-    if (!name || mixes.some((m) => m.name.toLowerCase() === name.toLowerCase())) return app.notify('Choose a new preset name.', 'error');
-    const music = sound.playing.find((p) => p.channel === 'background');
+    if (!name || mixes.some((m) => m.name.toLowerCase() === name.toLowerCase())) return app.notify('Choose a new name for this set list.', 'error');
+    const music = songs[0];
     const queue = !music ? [] : music.list ? [...music.list.tracks.slice(music.list.index), ...music.list.tracks.slice(0, music.list.index)] : [music.track];
-    const ambience = sound.playing.filter((p) => p.channel === 'ambience').map((p) => p.track.rel);
-    app.setSetting('soundMixes', [...mixes, { name, music: queue.map((t) => t.rel), ambience, musicVol: sound.volumes.background, ambienceVol: sound.volumes.ambience }]);
+    app.setSetting('soundMixes', [...mixes, { name, music: queue.map((t) => t.rel), ambience: layers.map((p) => p.track.rel), musicVol: sound.volumes.background, ambienceVol: sound.volumes.ambience }]);
     mixName = '';
   }
   function recall(mix: Mix) {
     const tracks = new Map(library.music.flatMap(all).map((t) => [t.rel, t]));
-    if ([...mix.music, ...mix.ambience].some((rel) => !tracks.has(rel))) return app.notify('A preset track is missing. Check your library.', 'error');
+    if ([...mix.music, ...mix.ambience].some((rel) => !tracks.has(rel))) return app.notify('A song in this set list is missing. Check your library.', 'error');
     const music = mix.music.map((rel) => tracks.get(rel)!);
     const keep = new Set(mix.ambience);
     for (const p of sound.playing) if (!keep.has(p.key)) sound.stop(p.key);
@@ -75,142 +106,165 @@
     else sound.toggleList('mix/' + mix.name, mix.name, music, 'background', false);
     for (const rel of keep) if (!sound.isOn(rel)) sound.toggleTrack(tracks.get(rel)!, 'ambience');
   }
+  const play = (r: (typeof rows)[number]) => r.list ? sound.toggleList(r.key, r.name, r.list.tracks, r.g.channel) : sound.toggleTrack(r.track!, r.g.channel);
 </script>
 
-{#snippet row(t: Track, c: Channel)}
-  {@const on = sound.isOn(t.rel)}
-  <button class="track" class:on aria-pressed={!!on} title={on ? 'Stop' : 'Play'} onclick={() => sound.toggleTrack(t, c)}>
-    <span>{t.name}</span>
-    <small>{#if on}{on.paused ? 'Paused' : 'Playing'}{:else}{#await songLength(t) then s}{s ? formatTime(s) : ''}{/await}{/if}</small>
-  </button>
-{/snippet}
+{#snippet length(t: Track)}{#await songLength(t) then s}{s ? formatTime(s) : ''}{/await}{/snippet}
 
 <div class="snd">
-  <div class="mixer">
-    {#each CHANNELS as c (c.id)}
-      <label for={'vol-' + c.id}>{c.name}</label>
-      <input id={'vol-' + c.id} type="range" min="0" max="1" step="0.01" value={sound.volumes[c.id]} oninput={(e) => sound.setVolume(c.id, e.currentTarget.valueAsNumber)} />
-      <output>{Math.round(sound.volumes[c.id] * 100)}</output>
-      <button class="chip" class:on={sound.levelled(c.id)} aria-pressed={sound.levelled(c.id)} aria-label={'Level ' + c.name.toLowerCase()}
-        title={sound.levelled(c.id) ? `Every ${c.name.toLowerCase()} track plays at the same loudness. Click to turn off.` : `${c.name} tracks play at their own loudness. Click to level them.`}
-        onclick={() => sound.setLevelled(c.id, !sound.levelled(c.id)).catch(() => app.notify('Could not save that setting.', 'error'))}>Level</button>
-    {/each}
-  </div>
-
-  {#if sound.playing.length}
-    <div class="playing">
-      <div class="head"><h4>Now playing</h4><button class="btn small" onclick={() => sound.stopAll()}>Stop all</button></div>
-      {#each sound.playing as p (p.key)}
-        {@const at = position(p.key, tick)}
-        <div class="card" class:paused={p.paused}>
-          <div class="title"><strong title={p.track.name}>{p.track.name}</strong><small>{formatTime(at.time)}{at.length ? ' / ' + formatTime(at.length) : ''}</small></div>
-          <small>{about(p)}</small>
-          {#if p.channel === 'background'}
-            <input type="range" aria-label={'Position in ' + p.track.name} min="0" max={at.length || 1} step="1" value={at.time} onchange={(e) => sound.seek(p.key, e.currentTarget.valueAsNumber)} />
-          {/if}
-          <div class="controls">
-            {#if p.list}<button class="btn small" onclick={() => sound.skip(p.key, -1)}>Back</button>{/if}
-            <button class="btn small" onclick={() => sound.togglePause(p.key)}>{p.paused ? 'Resume' : 'Pause'}</button>
-            {#if p.list}<button class="btn small" onclick={() => sound.skip(p.key, 1)}>Next</button>{/if}
-            <button class="btn small" class:lit={p.loop} aria-pressed={p.loop} onclick={() => sound.setLoop(p.key, !p.loop)}>Loop</button>
-            <button class="btn small" onclick={() => sound.stop(p.key)}>Stop</button>
-            <input type="range" title="Volume of this track" aria-label={p.track.name + ' volume'} min="0" max="1" step="0.01" value={p.volume}
+  <section class="stage" aria-label="Now playing">
+    {#each songs as p (p.key)}
+      {@const at = position(p.key, tick)}
+      <div class="song" class:paused={p.paused}>
+        <div class="line"><strong title={p.track.name}>{p.track.name}</strong><small>{formatTime(at.time)}{at.length ? ' / ' + formatTime(at.length) : ''}</small></div>
+        <LuteString id={p.key} label={'Position in ' + p.track.name} thick={2.5} value={at.time} max={at.length || 1} step={1} set={(v) => sound.seek(p.key, v)} />
+        <div class="line"><small class="from">{about(p)}</small>
+          {#if p.list}<button onclick={() => sound.skip(p.key, -1)}>Back</button>{/if}
+          <button onclick={() => sound.togglePause(p.key)}>{p.paused ? 'Resume' : 'Pause'}</button>
+          {#if p.list}<button onclick={() => sound.skip(p.key, 1)}>Next</button>{/if}
+          <button onclick={() => sound.stop(p.key)}>Stop</button>
+          <button aria-expanded={more === p.key} onclick={() => (more = more === p.key ? '' : p.key)}>More</button>
+        </div>
+        {#if more === p.key}
+          <div class="line"><small class="from">{levelled(p)}</small>
+            <button aria-pressed={p.loop} onclick={() => sound.setLoop(p.key, !p.loop)}>{p.loop ? 'Loops' : 'Plays once'}</button>
+            <input type="range" aria-label={p.track.name + ' volume'} title="Volume of this one" min="0" max="1" step="0.01" value={p.volume}
               oninput={(e) => sound.setTrackVolume(p.key, e.currentTarget.valueAsNumber, false)} onchange={(e) => sound.setTrackVolume(p.key, e.currentTarget.valueAsNumber)} />
           </div>
-        </div>
-      {/each}
+        {/if}
+      </div>
+    {:else}
+      <p>{layers.length ? 'Only the ambience is playing.' : 'The stage is quiet. Pick a mood to strike up a tune.'}</p>
+    {/each}
+    {#each layers as p (p.key)}
+      <div class="layer" class:paused={p.paused}>
+        <span title={p.track.name}>{p.track.name}</span>
+        <LuteString id={p.key} label={p.track.name + ' volume'} value={p.volume} live={(v) => sound.setTrackVolume(p.key, v, false)} set={(v) => sound.setTrackVolume(p.key, v)} />
+        <button aria-label={'Stop ' + p.track.name} onclick={() => sound.stop(p.key)}>Stop</button>
+      </div>
+    {/each}
+    <div class="cues">
+      {#if fighting}<button class="cue" title="Go back to what was playing before the fight" onclick={standDown}>Stand down</button>
+      {:else}<button class="cue" title="Switch to battle music that fits the mood" onclick={battle}>To battle!</button>{/if}
+      <button class="cue plain" title="Play something at random from the open tab" onclick={surprise}>Bard's choice</button>
+      <button class="cue plain" disabled={!sound.playing.length} onclick={() => sound.stopAll()}>Silence</button>
     </div>
-  {/if}
+  </section>
 
-  <div class="tabs">
-    {#each CHANNELS as c (c.id)}<button class:on={channel === c.id} aria-pressed={channel === c.id} onclick={() => { channel = c.id; reset(); }}>{c.name}</button>{/each}
-    <button class="presets" class:on={presetsOpen} aria-expanded={presetsOpen} onclick={() => (presetsOpen = !presetsOpen)}>Presets{mixes.length ? ` (${mixes.length})` : ''}</button>
+  <div class="mixer">
+    {#each VOLUMES as c (c.id)}
+      <div>
+        <label for={'vol-' + c.id}>{c.name}</label>
+        <button class="level" class:on={sound.levelled(c.id)} aria-pressed={sound.levelled(c.id)} aria-label={'Level ' + c.name.toLowerCase()}
+          title={sound.levelled(c.id) ? `Every ${c.name.toLowerCase()} track plays at the same loudness. Click to turn off.` : `${c.name} tracks play at their own loudness. Click to level them.`}
+          onclick={() => sound.setLevelled(c.id, !sound.levelled(c.id)).catch(() => app.notify('Could not save that setting.', 'error'))}>{sound.levelled(c.id) ? 'Levelled' : 'Level'}</button>
+        <input id={'vol-' + c.id} type="range" min="0" max="1" step="0.01" value={sound.volumes[c.id]} oninput={(e) => sound.setVolume(c.id, e.currentTarget.valueAsNumber)} />
+      </div>
+    {/each}
   </div>
-  {#if presetsOpen}
-    <div class="mixes">
-      <form onsubmit={(e) => { e.preventDefault(); saveMix(); }}>
-        <input class="input" placeholder="Name what's playing" aria-label="Preset name" bind:value={mixName} />
-        <button class="btn" disabled={!mixName.trim() || !sound.playing.length}>Save</button>
-      </form>
-      {#each mixes as mix (mix.name)}
-        <div><button class="btn" onclick={() => recall(mix)}>{mix.name}</button>
-          <button class="btn" aria-label={'Remove ' + mix.name} onclick={() => app.setSetting('soundMixes', mixes.filter((m) => m !== mix))}>Remove</button></div>
-      {/each}
-    </div>
-  {/if}
 
   {#if library.status !== 'ready'}
     <p class="muted">Reading your music folder…</p>
   {:else if !library.music.length}
     <p class="muted">No music found. Set your shared library folder (the one with <b>Music Player</b> in it) in <button class="lnk" onclick={() => (app.settingsOpen = { tab: 'campaign' })}>Settings</button>.</p>
   {:else}
-    <div class="find">
-      <select class="input" aria-label="Folder" value={chosen} onchange={(e) => { folder[channel] = e.currentTarget.value; reset(); }}>
-        <option value="">All folders</option>
-        {#each inChannel as g (g.key)}<option value={g.key}>{g.name}</option>{/each}
-      </select>
-      <input class="input" type="search" placeholder="Find music" aria-label="Find music" bind:value={q} oninput={reset} />
+    <div class="tabs">
+      {#each TABS as t (t.id)}<button class:on={!wanted && tab === t.id} aria-pressed={!wanted && tab === t.id} onclick={() => { tab = t.id; q = ''; show(''); }}>{t.name}</button>{/each}
+      <input type="search" placeholder="Find a song" aria-label="Find a song" bind:value={q} oninput={() => (shown = PAGE)} />
     </div>
-    <div class="groups">
-      {#each visible as { g, playlists, tracks } (g.key)}
-        {@const everything = 'all:' + g.key}
-        <div class="head">
-          <h4>{g.name} <span class="muted">{all(g).length}</span></h4>
-          {#if channel === 'background'}<button class="btn small" title="Plays this folder shuffled" onclick={() => sound.toggleList(everything, g.name, all(g), channel, true)}>{sound.isOn(everything) ? 'Stop' : 'Shuffle all'}</button>{/if}
-        </div>
-        {#each playlists as pl (pl.key)}
-          {@const on = sound.isOn(pl.key)}
-          <button class="track list" class:on aria-pressed={!!on} title={on ? 'Stop' : 'Play'} onclick={() => sound.toggleList(pl.key, pl.name, pl.tracks, channel)}>
-            <span>{pl.name}</span><small>{on?.list ? `${on.list.index + 1} of ${pl.tracks.length}` : `Playlist, ${pl.tracks.length}`}</small>
+    <div class="book">
+      {#if wanted || open}
+        {#if !wanted && opened}
+          <div class="line top"><button class="btn small" onclick={() => show('')}>All moods</button><strong>{moodName(opened)}</strong>
+            {#if opened.channel === 'background'}<button class="btn small" onclick={() => strike(opened)}>{sound.isOn('all:' + opened.key) ? 'Stop' : 'Shuffle'}</button>{/if}</div>
+        {/if}
+        {#each rows.slice(0, shown) as r (r.key)}
+          {@const on = sound.isOn(r.key)}
+          <button class="track" class:on aria-pressed={!!on} title={on ? 'Stop' : 'Play'} onclick={() => play(r)}>
+            <span>{r.name}</span>
+            <small>{#if on}{on.paused ? 'Paused' : 'Playing'}{:else if wanted}{r.g.name}{:else if r.list}{r.list.tracks.length} songs{:else}{@render length(r.track!)}{/if}</small>
           </button>
-        {/each}
-        {#each tracks as t (t.rel)}{@render row(t, channel)}{/each}
+        {:else}<p class="muted">Nothing here matches.</p>{/each}
+        {#if rows.length > shown}<button class="btn small" onclick={() => (shown += PAGE)}>Show more ({(rows.length - shown).toLocaleString()} left)</button>{/if}
+      {:else if tab === 'sets'}
+        <form onsubmit={(e) => { e.preventDefault(); saveMix(); }}>
+          <input class="input" placeholder="Name what's playing now" aria-label="Set list name" bind:value={mixName} />
+          <button class="btn" disabled={!mixName.trim() || !sound.playing.length}>Save</button>
+        </form>
+        {#each mixes as mix (mix.name)}
+          <div class="mood" class:on={!!sound.isOn('mix/' + mix.name)}><button onclick={() => recall(mix)}>{mix.name}</button>
+            <button class="count" aria-label={'Remove ' + mix.name} onclick={() => app.setSetting('soundMixes', mixes.filter((m) => m !== mix))}>Remove</button></div>
+        {:else}<p class="muted">Get music and ambience going together, then save the mix here to bring it back in one click.</p>{/each}
       {:else}
-        <p class="muted">Nothing here matches.</p>
-      {/each}
-      {#if total > shown}<button class="btn small more" onclick={() => (shown += PAGE)}>Show more ({(total - shown).toLocaleString()} left)</button>{/if}
+        <div class="moods">
+          {#each moods as g (g.key)}
+            {@const on = g.channel === 'ambience' ? layers.some((p) => homes.get(p.track.rel) === g) : songs.some((p) => homes.get(p.track.rel) === g)}
+            <div class="mood" class:on>
+              <button title={g.channel === 'ambience' ? `See ${moodName(g)}` : sound.isOn('all:' + g.key) ? 'Stop' : `Shuffle ${moodName(g)}`} onclick={() => pick(g)}>{moodName(g)}</button>
+              <button class="count" title="See the songs" aria-label={`See the ${all(g).length} songs in ${g.name}`} onclick={() => show(g.key)}>{all(g).length}</button>
+            </div>
+          {:else}<p class="muted">{tab === 'combat' ? 'Music folders named like “Pirate - Combat” show up here.' : 'No folders here yet.'}</p>{/each}
+        </div>
+      {/if}
     </div>
   {/if}
 </div>
 
 <style>
-  .snd { display: flex; flex-direction: column; gap: 10px; height: 100%; font-size: 13px; }
-  input[type='range'] { min-width: 0; width: 100%; accent-color: var(--accent); }
-  small, output { font-size: 12px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
-  .mixer { flex: none; display: grid; grid-template-columns: auto minmax(0, 1fr) 24px auto; align-items: center; gap: 6px 8px; }
-  .mixer label { font-weight: 550; color: var(--ink); }
-  .mixer output { text-align: right; }
-  .playing { flex: 0 1 auto; min-height: 96px; max-height: 45%; overflow: auto; display: flex; flex-direction: column; gap: 6px; }
-  .head { display: flex; align-items: center; gap: 8px; }
-  h4 { flex: 1; min-width: 0; margin: 0; font: 600 13px var(--font-ui); color: var(--ink-2); }
-  h4 span { font-weight: 400; }
-  .card { flex: none; display: flex; flex-direction: column; gap: 3px; padding: 8px 10px; border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: var(--radius-sm); }
-  .card.paused { opacity: 0.75; }
-  .title { display: flex; align-items: baseline; gap: 8px; }
-  .title strong { flex: 1; min-width: 0; font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .controls { display: flex; align-items: center; gap: 4px; margin-top: 3px; }
-  .controls .btn { padding-inline: 7px; }
-  .controls input { flex: 1; margin-left: 4px; }
-  .lit { color: var(--accent); border-color: var(--accent); }
-  .tabs { flex: none; display: flex; border-bottom: 1px solid var(--line); }
-  .tabs button { padding: 6px 10px; margin-bottom: -1px; color: var(--ink-3); border-bottom: 2px solid transparent; }
-  .tabs button.on { color: var(--ink); border-bottom-color: var(--accent); }
-  .tabs .presets { margin-left: auto; }
-  .mixes { max-height: 150px; overflow: auto; flex: none; }
-  .mixes div, .mixes form { display: flex; gap: 6px; margin-bottom: 4px; }
-  .mixes input, .mixes div button:first-child { min-width: 0; flex: 1; }
-  .find { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-  .find .input { min-width: 0; width: 100%; }
-  .groups { flex: 1; min-height: 120px; overflow: auto; }
-  .groups .head { padding: 10px 0 4px; }
-  .groups .head:first-child { padding-top: 0; }
+  .snd { display: flex; flex-direction: column; gap: 8px; height: 100%; font-size: 13px; }
   p { margin: 0; }
-  .lnk { color: var(--accent); text-decoration: underline; }
-  .track { display: flex; align-items: baseline; gap: 10px; width: 100%; padding: 5px 8px; border-radius: 6px; color: var(--ink-2); text-align: left; }
+  small { font-size: 11.5px; font-variant-numeric: tabular-nums; }
+  .line { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+  .line strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* The stage: leather and brass, like the body of an instrument. */
+  .stage { flex: 0 1 auto; min-height: 84px; max-height: 50%; overflow: auto; display: flex; flex-direction: column; gap: 3px; padding: 9px 11px; border-radius: var(--radius-sm); background: var(--binding); color: var(--on-art); }
+  .stage strong { font: 600 17px/1.2 var(--font-display); }
+  .stage p { padding: 3px 0; font: italic 14px/1.35 var(--font-display); }
+  .stage small { color: color-mix(in srgb, var(--on-art) 80%, transparent); }
+  .stage .line button, .layer button { padding: 2px 3px; font-size: 12px; color: var(--brass); }
+  .stage button:hover { text-decoration: underline; }
+  .stage input[type='range'] { flex: 1; min-width: 50px; accent-color: var(--brass); }
+  .from { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .paused { opacity: 0.65; }
+  .layer { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) auto; align-items: center; gap: 8px; }
+  .layer span { font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cues { display: flex; gap: 6px; margin-top: 5px; }
+  .stage .cue { flex: 1; height: 26px; border: 1px solid var(--brass); border-radius: var(--radius-sm); background: var(--brass); color: var(--binding); font: 600 13px var(--font-display); white-space: nowrap; }
+  .stage .cue.plain { background: none; color: var(--brass); }
+  .stage .cue:hover { text-decoration: none; filter: brightness(1.1); }
+  .cue:active:not(:disabled) { transform: translateY(1px); }
+  .cue:disabled { opacity: 0.45; }
+  .mixer { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .mixer div { display: grid; grid-template-columns: 1fr auto; align-items: baseline; }
+  .mixer label { font-weight: 550; }
+  .mixer input { grid-column: 1 / -1; width: 100%; min-width: 0; height: 18px; margin: 0; accent-color: var(--accent); }
+  .level { font-size: 11.5px; color: var(--ink-3); }
+  .level.on { color: var(--accent); }
+  .level:hover { text-decoration: underline; }
+  .tabs { flex: none; display: flex; flex-wrap: wrap; align-items: center; border-bottom: 1px solid var(--line); }
+  .tabs button { padding: 5px 8px; margin-bottom: -1px; color: var(--ink-3); border-bottom: 2px solid transparent; white-space: nowrap; }
+  .tabs button.on { color: var(--ink); border-bottom-color: var(--accent); }
+  .tabs input { flex: 1 1 84px; min-width: 0; height: 26px; margin-left: 4px; padding: 0 6px; border: 0; background: none; color: var(--ink); font: inherit; outline-offset: -2px; }
+  .book { flex: 1; min-height: 120px; overflow: auto; }
+  .moods { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 5px; }
+  .mood { display: flex; min-width: 0; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--glass-soft); transition: border-color 0.15s ease; }
+  form + .mood, .mood + .mood { margin-top: 5px; }
+  .moods .mood { margin: 0; }
+  .mood:hover { border-color: var(--accent); }
+  .mood button { padding: 5px 8px; text-align: left; }
+  .mood button:first-child { flex: 1; min-width: 0; font: 550 13.5px/1.25 var(--font-display); color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mood .count { font-size: 11.5px; color: var(--ink-3); }
+  .mood .count:hover { color: var(--accent); text-decoration: underline; }
+  .mood.on { background: var(--accent); border-color: var(--accent); }
+  .mood.on button:first-child, .mood.on .count { color: var(--accent-ink); }
+  .top { align-items: center; margin-bottom: 4px; }
+  .top strong { font: 600 15px var(--font-display); }
+  form { display: flex; gap: 6px; margin-bottom: 6px; }
+  form .input { flex: 1; min-width: 0; }
+  .track { display: flex; align-items: baseline; gap: 10px; width: 100%; padding: 4px 8px; border-radius: 6px; color: var(--ink-2); text-align: left; }
   .track span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .track small { flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-3); }
   .track:hover { background: color-mix(in srgb, var(--ink) 5%, transparent); color: var(--ink); }
-  .track.list span { font-weight: 550; color: var(--ink); }
-  .track.on, .track.on span, .track.on small { color: var(--accent); }
-  .track.on { background: var(--accent-soft); }
-  .more { margin: 10px 0; }
+  .track.on, .track.on small { color: var(--accent); }
+  .lnk { color: var(--accent); text-decoration: underline; }
 </style>

@@ -42,6 +42,7 @@ interface Live {
   norm?: GainNode;
   even?: { input: AudioNode; output: AudioNode };
   vol?: GainNode;
+  meter?: AnalyserNode;
   blob?: string;
   fader?: ReturnType<typeof setInterval>;
   probe?: ReturnType<typeof setInterval>;
@@ -67,6 +68,8 @@ const master = typeof saved.master === 'number' ? saved.master : 1;
 class Sound {
   volumes = $state<Record<Channel, number>>({ background: clamp((saved.music ?? 0.7) * master), ambience: clamp((saved.ambience ?? 0.6) * master) });
   playing = $state.raw<Playing[]>([]);
+  /** What was playing before the fight, to go back to afterwards. */
+  before = $state.raw<{ key: string; title: string; tracks: Track[]; index: number; at: number; single: boolean } | null>(null);
   private live = new Map<string, Live>();
   private ctx: AudioContext | null = null;
   private buses: Record<Channel, GainNode> | null = null;
@@ -221,6 +224,9 @@ class Sound {
       i.vol = ctx.createGain();
       i.source.connect(i.norm);
       i.vol.connect(this.buses[i.channel]);
+      i.meter = ctx.createAnalyser();
+      i.meter.fftSize = 512;
+      i.vol.connect(i.meter);
       this.wire(i);
       if (ctx.state === 'suspended') void ctx.resume();
     }
@@ -376,6 +382,29 @@ class Sound {
   position(key: string) {
     const a = this.live.get(key)?.audio;
     return { time: a?.currentTime ?? 0, length: a && Number.isFinite(a.duration) ? a.duration : 0 };
+  }
+  /** Remember this song and its place in it. */
+  keepPlace(p: Playing | undefined) {
+    this.before = p ? { key: p.key, title: p.title, tracks: p.list?.tracks ?? [p.track], index: p.list?.index ?? 0, at: this.position(p.key).time, single: !p.list } : null;
+  }
+  /** Pick up where keepPlace left off. */
+  resumePlace() {
+    const b = this.before;
+    this.before = null;
+    if (!b) return false;
+    this.clearChannel('background', b.key);
+    const { volume, loop, shuffle } = this.pref(b.key);
+    void this.start({ key: b.key, title: b.title, track: b.tracks[b.index], tracks: b.single ? undefined : b.tracks, index: b.index, channel: 'background', loop, shuffle, volume }, this.fadeMs, b.at);
+    return true;
+  }
+  /** How hard a track is playing right now, 0 to 1, for the strings in the panel. */
+  swing(key: string) {
+    const i = this.live.get(key);
+    if (!i || i.state !== 'playing') return 0;
+    if (!i.meter) return 0.4 * i.volume;
+    const buf = new Float32Array(i.meter.fftSize);
+    i.meter.getFloatTimeDomainData(buf);
+    return Math.min(1, Math.sqrt(buf.reduce((s, v) => s + v * v, 0) / buf.length) * 6);
   }
   seek(key: string, seconds: number) {
     const a = this.live.get(key)?.audio;
