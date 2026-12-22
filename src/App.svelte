@@ -23,7 +23,7 @@
   import ContextMenu from './lib/components/ContextMenu.svelte';
   import SidekickWidget from './lib/widgets/SidekickWidget.svelte';
   import SidekickMascot from './lib/components/SidekickMascot.svelte';
-  import {tools,toolkit,toggleTool,dock,dockVisible,toggleDock,wideTool,utility,preparation,preparationTabs,leavePreparation,parked,parkOrReturn,closeTool,showTool,dismiss} from './lib/toolkit.svelte';
+  import {tools,toolkit,toggleTool,dock,dockVisible,toggleDock,resetDock,preparation,preparationTabs,leavePreparation,placeTool,closeTool,showTool,dismiss} from './lib/toolkit.svelte';
   import WindowPane from './lib/components/WindowPane.svelte';
   import {detached,panes,returnPanes} from './lib/panes.svelte';
   import CombatSidebar from './lib/components/CombatSidebar.svelte';
@@ -33,6 +33,7 @@
   const sidekick=tools.find(t=>t.name==='Sidekick')!;
   import Drawer from './lib/tools/Drawer.svelte';
   import { applyPalette } from './lib/palettes';
+  import FolderPicker from './lib/components/FolderPicker.svelte';
   import QuickCreate from './lib/components/QuickCreate.svelte';
   import Icon from './lib/components/Icon.svelte';
   import TableScreen from './modules/vtt/TableScreen.svelte';
@@ -44,7 +45,7 @@
   import MapScreen from './lib/maps/MapScreen.svelte';
 
   let onboardGenre = $state('Fantasy');
-  $effect(() => applyPalette(app.settings.palette as string | undefined, app.settings.corners as string | undefined, app.settings.pageStyle === 'codex' || app.settings.pageStyle === 'parchment', app.parchment));
+  $effect(() => applyPalette(app.style));
 
   onMount(() => {
     app.init();
@@ -68,6 +69,7 @@
   let viewport=$state(window.innerWidth);
   let focus=$state(false);
   let leftPref=$state(Number(localStorage.getItem('gm-index-width'))||0);
+  let sidebarHosts=$state<Record<string,HTMLElement|undefined>>({});
   let rightPref=$state(Number(localStorage.getItem('gm-combat-width'))||0);
   const combatOpen=$derived(dockVisible()&&!app.playerView);
   const layout=$derived(sidebarLayout(viewport,!focus&&!detached.notes,combatOpen,leftPref,rightPref));
@@ -107,10 +109,9 @@
   $effect(() => {
     void app.worldPath;
     untrack(()=>{returnPanes();drawer.close()});
-    parked.length=0;
-    preparation.length=0;
+    untrack(resetDock);
     toolkit.creature=toolkit.editSlug=toolkit.shop=toolkit.encounter=undefined;
-    Object.assign(dock,{tracker:false,browser:false,hidden:false,query:'',tool:undefined});
+
     focus = false;
     toolkit.currencyTarget=undefined;
     toolkit.tableTarget=undefined;
@@ -150,7 +151,7 @@
     }
     if (key === 'escape' && (!drawer.item||drawer.owner) && (toolkit.sidekick||panel||combatOpen) && !document.querySelector('dialog[open]')) {
       if(toolkit.sidekick)closeTool(sidekick);
-      else if(combatOpen&&utility())closeTool(utility()!);
+
       else if(panel)leavePreparation();
       else dock.hidden=true;
       return;
@@ -259,31 +260,18 @@
       <WindowPane id="notes" title="Notes"><Sidebar help={() => shortcuts.showModal()} /></WindowPane>
       <ResizeHandle edge="right" label="Resize notes sidebar" value={layout.left} min={minIndex} max={layout.maxLeft} change={sizeIndex} reset={()=>sizeIndex(0)}/>
     </div>
-    {#if !app.playerView}
       <div class="combat-sidebar" hidden={!combatOpen}>
         <ResizeHandle edge="left" label="Resize right sidebar" value={layout.right} min={minCombat} max={layout.maxRight} change={sizeCombat} reset={()=>sizeCombat(0)}/>
-        {#if dock.tracker||dock.browser}
-          <div class="combat-stack" hidden={!!utility()}>
-            <WindowPane id="combat" title="Combat" onreturn={()=>{dock.hidden=false}}>
-              <CombatSidebar/>
-            </WindowPane>
-          </div>
-        {/if}
-        {#each tools.filter(t=>!wideTool(t)&&(t.name===dock.tool?.name||detached[t.name]||parked.some(p=>p.name===t.name))) as tool (tool.name)}
-          <WindowPane id={tool.name} wide={wideTool(tool)} onreturn={()=>parkOrReturn(tool)}>
-            <ToolPanel {tool} close={()=>dismiss(tool.name)}/>
-          </WindowPane>
-        {/each}
+        {#key app.worldPath}<CombatSidebar bind:hosts={sidebarHosts}/>{/key}
       </div>
-    {/if}
 
     <div class="work" class:split={showSplit} style:--split-w={splitW?splitW+'px':'calc(50% - 3px)'}>
     <div class="pane-stack">
     {#if app.tabs.main.length||app.split||tabTools.length}
       <NoteTabs pane="main" includeSide={!showSplit}/>
     {/if}
-    {#each preparation as tool (tool.name)}
-      <WindowPane id={tool.name} wide onpop={leavePreparation} onreturn={()=>parkOrReturn(tool)}>
+    {#each preparation as tool (app.worldPath+'-'+tool.name)}
+      <WindowPane id={tool.name} wide target={sidebarHosts[tool.name]} onpop={()=>{if(toolkit.current?.name===tool.name)leavePreparation()}} onreturn={()=>placeTool(tool)}>
         <ToolPanel {tool} close={()=>dismiss(tool.name)}/>
       </WindowPane>
     {/each}
@@ -352,8 +340,10 @@
   {#if app.playerView}
     {#key app.playerView}<PlayerView id={app.playerView} />{/key}
   {/if}
-  {#if app.gallery}
+  {#if app.gallery?.quick}
     <QuickCreate />
+  {:else if app.gallery}
+    <FolderPicker request={app.gallery}/>
   {/if}
 {/if}
 
@@ -391,7 +381,6 @@
     grid-template-rows:48px minmax(0,1fr);
   }
   .side-wrap { position:relative; grid-area:1/1/3/2; min-height:0; min-width:0; display:flex; }
-  .combat-stack{height:100%}
   .combat-sidebar{grid-area:2/3;min-width:0;min-height:0;position:relative;background:var(--bg-raised);border-left:1px solid var(--line-strong)}
   .dock-toggle[aria-expanded=true]{color:var(--accent);background:var(--accent-soft)}
   .vtt-away{display:grid;justify-items:center;gap:14px;align-content:center;height:100%}

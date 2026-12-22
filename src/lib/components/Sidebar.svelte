@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { app } from '../store.svelte';
   import PaneButton from './PaneButton.svelte';
   import {toolkit,showTool,isOpen,toggleTool,tools,type Tool} from '../toolkit.svelte';
@@ -57,8 +58,9 @@
       return {...g,pages,folders:foldersFor(g.key,g.type,pages,g.party)};
     }).filter(g=>!filter||g.pages.length);
   });
-  function create(g:typeof groups[number],kind=g.party?'Party member':''){
+  function create(g:typeof groups[number],kind:string|undefined=g.party?'Party member':undefined){
     if(g.key==='session'&&!kind)return app.openGallery(g.type.id);
+    if(kind===undefined)return app.chooseNote(g.type.id);
     const t=kind&&app.templatesFor(g.type.id).find(t=>t.subtype===kind);
     return t?app.createFrom(t):app.newPage(g.type.id,'',{subtype:kind});
   }
@@ -66,10 +68,26 @@
     if(g.key==='notepad')return app.go({name:'notepad'});
     app.go({name:'type',id:g.type.id,subtype:g.party?'Party member':undefined});
   }
-  function addIn(e:MouseEvent,g:typeof groups[number],kinds:string[]){
-    if(kinds.length===1)return void create(g,kinds[0]);
-    showMenu(e,kinds.map(s=>({label:'New '+s,icon:'plus',run:()=>void create(g,s)})));
+  function addIn(g:typeof groups[number],folder:{kinds:string[];label:string}){
+    if(folder.kinds.length===1)return void create(g,folder.kinds[0]);
+    app.chooseNote(g.type.id,{folder:folder.label});
   }
+
+  // Reveal the destination once, leaving subsequent folding up to the user.
+  $effect(()=>{
+    const view=app.view;
+    if(view.name!=='page'||!view.edit)return;
+    untrack(()=>{
+      for(const g of groups){
+        const folder=g.folders.find(f=>f.pages.some(p=>p.id===view.id));
+        if(!folder)continue;
+        collapsed[g.log?'Adventure Log':'World Encyclopedia']=false;
+        collapsed[g.id]=false;
+        collapsed[g.id+'/'+folder.label]=false;
+        break;
+      }
+    });
+  });
 
   const sessionType=$derived(cardTypeIds(app.types).get('session'));
   const activeId = $derived(!toolkit.current && app.view.name === 'page' ? app.view.id : null);
@@ -181,11 +199,11 @@
                     <Icon name={expanded?'chevron-down':'chevron-right'} size={11}/><Icon name="folder" size={13}/>
                     <span class="t">{folder.label}</span><span class="count">{folder.pages.length||''}</span>
                   </button>
-                  <button class="folder-add" title={'Add to '+folder.label} onclick={e=>addIn(e,g,folder.kinds)}><Icon name="plus" size={13}/></button>
+                  <button class="folder-add" title={'Add to '+folder.label} onclick={()=>addIn(g,folder)}><Icon name="plus" size={13}/></button>
                 </div>
                 {#if expanded}
                   {#each folder.pages as p (p.id)}{@render branch(p, 1,g.pages)}
-                  {:else}<button class="empty-folder" onclick={e=>addIn(e,g,folder.kinds)}>+ Add {folder.kinds.length===1?folder.kinds[0]||g.type.name:g.type.name}</button>{/each}
+                  {:else}<button class="empty-folder" onclick={()=>addIn(g,folder)}>+ Add {folder.kinds.length===1?folder.kinds[0]||g.type.name:g.type.name}</button>{/each}
                 {/if}
               {/each}
             {/if}
@@ -240,24 +258,24 @@
 <style>
   .sidebar {
     display:flex; flex-direction:column; min-height:0; width:100%; min-width:0;
-    background:var(--binding); color:var(--on-art); padding:0 12px;
-    --ink:var(--on-art); --ink-2:#f1dfbf; --ink-3:#d9be99; --ink-4:#ceb594;
-    --line:color-mix(in srgb,var(--on-art) 15%,transparent); --accent:var(--brass);
-    --lantern:var(--brass); --bg-input:color-mix(in srgb,var(--on-art) 5%,transparent);
+    background:var(--nav-bg); color:var(--nav-ink); padding:0 12px;
+    --ink:var(--nav-ink); --ink-2:color-mix(in srgb,var(--nav-ink) 90%,var(--nav-bg)); --ink-3:color-mix(in srgb,var(--nav-ink) 76%,var(--nav-bg)); --ink-4:var(--ink-3);
+    --line:color-mix(in srgb,var(--nav-ink) 15%,transparent); --accent:var(--nav-accent);
+    --lantern:var(--nav-accent); --bg-input:color-mix(in srgb,var(--nav-ink) 5%,transparent);
   }
   .masthead{display:flex;align-items:center;justify-content:space-between;container-type:inline-size}
-  .masthead :global(.btn){color:var(--brass)}
+  .masthead :global(.btn){color:var(--nav-accent)}
   @container(max-width:221px){.masthead .brand{font-size:18px;gap:4px}.brand img{width:27px;height:27px}}
   .brand { display:flex; align-items:center; gap:8px; padding:13px 4px 11px; font:650 clamp(20px,1.75vw,25px)/1 var(--font-display); letter-spacing:-.025em; }
   .shortcuts { padding-bottom:9px; }
-  .shortcuts button { display:flex; align-items:center; gap:9px; width:100%; padding:8px 9px; font-size:13.5px; font-weight:500; color:var(--ink-2); border-radius:5px; }
-  .shortcuts button :global(svg), .atlas button :global(svg), footer button :global(svg) { color:var(--brass); }
-  .sidebar .chosen, .shortcuts button:hover, .atlas button:hover { background:color-mix(in srgb,var(--on-art) 10%, transparent); color:var(--on-art); }
-  .sidebar .chosen { box-shadow:inset 2px 0 var(--brass); }
+  .shortcuts button { display:flex; align-items:center; gap:9px; width:100%; padding:8px 9px; font-size:13.5px; font-weight:500; color:var(--ink-2); border-radius:var(--radius-sm); }
+  .shortcuts button :global(svg), .atlas button :global(svg), footer button :global(svg) { color:var(--nav-accent); }
+  .sidebar .chosen, .shortcuts button:hover, .atlas button:hover { background:color-mix(in srgb,var(--nav-ink) 10%, transparent); color:var(--nav-ink); }
+  .sidebar .chosen { box-shadow:inset 2px 0 var(--nav-accent); }
   .find { display:flex; align-items:center; gap:10px; padding:0 3px 6px; }
-  .find > button { display:flex; align-items:center; gap:3px; font:550 12px var(--font-ui); color:var(--brass); padding:6px 0 }
+  .find > button { display:flex; align-items:center; gap:3px; font:550 12px var(--font-ui); color:var(--nav-accent); padding:6px 0 }
   .find > button:hover { color:var(--ink) }
-  .filter { flex:1; min-width:0; display:flex; align-items:center; gap:6px; padding:0 9px; height:30px; color:var(--ink-3); border:1px solid var(--line); border-radius:4px; background:var(--bg-input); }
+  .filter { flex:1; min-width:0; display:flex; align-items:center; gap:6px; padding:0 9px; height:30px; color:var(--ink-3); border:1px solid var(--line); border-radius:var(--radius-sm); background:var(--bg-input); }
   .filter input::placeholder { color:var(--ink-4); }
   .filter input {
     flex: 1;
@@ -272,7 +290,7 @@
     display:flex; align-items:center; justify-content:space-between; padding:8px 6px 6px;
     font:600 10px/1.6 var(--font-ui); letter-spacing:.15em; text-transform:uppercase; color:var(--ink-2);
   }
-  .division{display:flex;font-family:var(--font-ui);font-style:normal;text-transform:uppercase;align-items:center;gap:6px;color:var(--brass);width:100%;padding:11px 2px 6px;letter-spacing:.12em;font-size:10px;font-weight:600}
+  .division{display:flex;font-family:var(--font-ui);font-style:normal;text-transform:uppercase;align-items:center;gap:6px;color:var(--nav-accent);width:100%;padding:11px 2px 6px;letter-spacing:.12em;font-size:10px;font-weight:600}
   .division:not(:first-child){border-top:1px solid var(--line);margin-top:8px}
   .tree {
     flex: 1;
@@ -318,7 +336,7 @@
     place-items: center;
     width: 16px;
     flex: none;
-    color: var(--brass);
+    color: var(--nav-accent);
   }
   .count {
     margin-left: auto;
@@ -331,7 +349,7 @@
     width: 24px;
     height: 24px;
     margin-right: 3px;
-    border-radius: 6px;
+    border-radius:var(--radius-sm);
     color: var(--ink-4);
     opacity: 0;
     transition: opacity 0.15s;
@@ -345,12 +363,12 @@
   }
   .subfolder,.folder-name{display:flex;align-items:center;min-width:0}
   .folder-name{flex:1;gap:6px;min-height:25px;font:500 12px var(--font-ui);color:var(--ink-2);text-align:left}
-  .descendants{color:var(--brass)}
+  .descendants{color:var(--nav-accent)}
   .descendants:hover{text-decoration:underline}
-  .folder-name :global(svg){color:var(--brass);flex:none}
+  .folder-name :global(svg){color:var(--nav-accent);flex:none}
   .folder-add{opacity:0;display:grid;place-items:center;width:23px;height:24px;color:var(--ink-3)}
-  .subfolder:hover,.folder-add:hover{background:color-mix(in srgb,var(--on-art) 7%,transparent)}
-  .empty-folder{color:var(--brass);padding:3px 0 6px 24px;font-size:12px}
+  .subfolder:hover,.folder-add:hover{background:color-mix(in srgb,var(--nav-ink) 7%,transparent)}
+  .empty-folder{color:var(--nav-accent);padding:3px 0 6px 24px;font-size:12px}
   .children {
     margin: 1px 0 3px 10px;
     padding-left: 8px;
@@ -396,7 +414,7 @@
   .atlas button { flex:1; display:grid; gap:6px; justify-items:center; font-size:11px; padding:7px 0; color:var(--ink-2); }
   footer { align-items:center; padding:8px 3px; gap:5px; }
   footer button { color:var(--ink-2); width:25px; height:32px; }
-  footer button:hover { color:var(--brass); }
+  footer button:hover { color:var(--nav-accent); }
   .folder { flex:1; min-width:0; gap:9px; justify-content:flex-start; text-align:left; }
   .folder :global(svg) { flex:none; }
   .folder span { min-width:0; }

@@ -1,3 +1,4 @@
+import {campaignStyle} from './styleSettings';
 // App-wide state (Svelte 5 runes). Components read `app` directly and call
 // the actions below; all persistence goes through `api`.
 
@@ -9,6 +10,7 @@ import type { Roll } from './tools/dice';
 import type { Draw, Generator } from './tools/rollTables';
 import { api, type DeviceConfig } from './api';
 import type { Page, PageSummary, PageType, Settings } from './types';
+import { creationFolders } from './noteFolders';
 import { starterBody, missingAtlasKinds, cardTypeAdditions, cardTypeIds, PARTY_FIELDS, STARTER_TYPES } from './seed';
 import { joinSections, splitSections, sessionDefaults, templateProps, templatesFor, type Template } from './templates';
 import { resolveCalendar, fmtIso, parseDate, type Calendar, type GDate } from './calendar';
@@ -43,9 +45,9 @@ class AppState {
   worldPath = $state<string | null>(null);
   device = $state<DeviceConfig>({ last: null, recent: [], library: null });
   settings = $state<Settings>({});
-  // Give legacy Quiet worlds the new default without overwriting their saved palette.
-  parchment = $derived(this.settings.pageStyle === 'wayfarer' ||
-    ((!this.settings.pageStyle || this.settings.pageStyle === 'night') && (!this.settings.palette || this.settings.palette === 'quiet')));
+  style = $derived(campaignStyle(this.settings));
+  parchment = $derived(this.style.theme==='parchment');
+  paintings = $derived(this.style.artwork==='always'||(this.style.artwork==='theme'&&this.parchment));
   types = $state<PageType[]>([]);
   pages = $state<PageSummary[]>([]);
   relationVersion=$state(0);
@@ -124,8 +126,10 @@ class AppState {
     this.moveTab(list[next],pane);
   }
   splitPad: { id: string; append(text: string): Promise<Page> } | null = null;
-  /** The quick-create dialog. The full template gallery has its own tab. */
-  gallery = $state<null | { typeId: string | null; quick?:boolean }>(null);
+  gallery = $state<null | {quick:true} | {
+    quick:false; type:PageType; folders:ReturnType<typeof creationFolders>;
+    title?:string; template?:Template; blank?:boolean;
+  }>(null);
   toast = $state<{ text: string; kind: 'info' | 'error' } | null>(null);
 
   typeById = $derived(new Map(this.types.map((t) => [t.id, t])));
@@ -162,7 +166,19 @@ class AppState {
 
   quickCreate(){
     this.paletteOpen=false;
-    this.gallery={typeId:null,quick:true};
+    this.gallery={quick:true};
+  }
+
+  chooseNote(typeId:string, options:{title?:string;folder?:string;template?:Template;blank?:boolean}={}){
+    const type=this.typeById.get(typeId);
+    if(!type)return;
+    const key=[...cardTypeIds(this.types)].find(([,id])=>id===typeId)?.[0]??typeId;
+    const folders=creationFolders(key,type,this.pages).filter(f=>!options.folder||f.label===options.folder);
+    this.paletteOpen=false;
+    if(!folders.length){
+      return options.template?this.createFrom(options.template,options.title):this.newPage(typeId,options.title);
+    }
+    this.gallery={quick:false,type,folders,...options};
   }
 
   openGallery(typeId: string | null = null) {
@@ -172,8 +188,8 @@ class AppState {
     showTool('Templates');
   }
 
-  createFrom(t: Template) {
-    return this.newPage(t.typeId, '', { subtype: t.subtype ?? '', body: t.body, props: {...sessionDefaults(t,fmtIso(this.today)), ...templateProps(t)} });
+  createFrom(t: Template, title = '') {
+    return this.newPage(t.typeId, title, { subtype: t.subtype ?? '', body: t.body, props: {...sessionDefaults(t,fmtIso(this.today)), ...templateProps(t)} });
   }
 
   /** Save a page's body as a reusable template. Prompts are kept; written text is dropped. */

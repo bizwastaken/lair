@@ -6,6 +6,7 @@
   import Icon from '../components/Icon.svelte';
   import ReferenceCard from './ReferenceCard.svelte';
   import {cardTypeIds} from '../seed';
+  import {bestAttack,benchmark,challengeCheck,hitPoints,attackText,damageTypes,splitTags,toggleDefence} from './creatureBuilder';
   import {mod,signed} from './dice';
   import {profBonus,xpOf} from './compendium.svelte';
   import {cap,words} from './referenceFormat';
@@ -34,6 +35,20 @@
   let size=$state<string>(Array.isArray(d.size)?d.size[0]:d.size??'M');
   const abilities=$state<Record<string,number>>({str:10,dex:10,con:10,int:10,wis:10,cha:10,...d.abilities});
   let hitDice=$state(v?.formula??'');
+  let automatic=$state(false);
+  let diceCount=$state(Number(/^(\d+)d/i.exec(v?.formula??'')?.[1])||4);
+  const calculated=$derived(hitPoints(diceCount,size,abilities.con));
+  const effectiveHP=$derived(automatic&&calculated?calculated.average:hp);
+  const formula=$derived(automatic&&calculated?calculated.formula:hitDice);
+  const conditions=['blinded','charmed','deafened','exhaustion','frightened','grappled','incapacitated','invisible','paralyzed','petrified','poisoned','prone','restrained','stunned','unconscious'];
+  let attack=$state(false),attackName=$state(''),ability=$state('str'),damage=$state('slashing');
+  let ranged=$state(false),distance=$state(5),dice=$state('1d6');
+  const attackPreview=$derived(attackText(ranged,distance,mod(abilities[ability]),pb,dice,damage));
+  function addAttack(){
+    if(!attackPreview||!attackName.trim())return;
+    rows.push({kind:'actions',name:attackName.trim(),text:attackPreview,original:null});
+    attack=false;attackName='';
+  }
   const sections={traits:'Trait',actions:'Action',bonus_actions:'Bonus action',reactions:'Reaction',legendary_actions:'Legendary action'};
   const rows=$state(Object.entries(sections).flatMap(([kind])=>((d[kind]??[]) as any[]).map(original=>({
     kind,original,name:String(original.name??''),text:(original.entries??[]).map((x:any)=>typeof x==='string'?x:JSON.stringify(x)).join('\n') as string
@@ -48,7 +63,7 @@
   function build():Entry{
     const data:Entry['data']={...d,name:name.trim(),slug,source:'Custom',abilities:{...abilities},cr:cr===v?.cr?d.cr:cr,
       type:d.type?.type===type?d.type:type,size:size===(Array.isArray(d.size)?d.size[0]:d.size)?d.size:[size],
-      ac:ac===v?.ac?d.ac:[ac],hp:hp===v?.hp&&hitDice===v?.formula?d.hp:{average:hp,formula:hitDice.trim()},speed:{...d.speed,walk:speed}};
+      ac:ac===v?.ac?d.ac:[ac],hp:effectiveHP===v?.hp&&formula===v?.formula?d.hp:{average:effectiveHP,formula:formula.trim()},speed:{...d.speed,walk:speed}};
     if(cr!==v?.cr)delete data.xp;
     if(alignment||typeof d.alignment==='string')data.alignment=alignment;
     if(subtype!==words(d.subtype))data.subtype=subtype;
@@ -86,6 +101,11 @@
     return {name:data.name,slug,source:'Custom',kind:'monster',data};
   }
   const result=$derived(build());
+  const target=$derived(benchmark(cr));
+  let roundDamage=$state<number|undefined>();
+  let attackBonus=$state<number|undefined>();
+  const strike=$derived(bestAttack(rows.filter(r=>r.kind==='actions').map(r=>r.text)));
+  const estimate=$derived(challengeCheck(effectiveHP,ac,roundDamage??strike.damage,attackBonus??strike.bonus));
   let busy=$state(false);
   async function save(e:SubmitEvent){
     e.preventDefault();
@@ -136,9 +156,15 @@
       <div class="row">
         <label>Armour class<input class="input" type="number" min="0" required bind:value={ac}/></label>
         <label>Armour from<input class="input" bind:value={armor}/></label>
-        <label>Hit dice<input class="input" bind:value={hitDice} placeholder="2d8 + 4" pattern="[0-9dD+\s\-]+"/></label>
-        <label>Hit points<input class="input" type="number" min="1" required bind:value={hp}/></label>
+        {#if automatic}
+          <label>Number of dice<input class="input" type="number" required min="1" max="999" bind:value={diceCount}/></label>
+          <label>Hit points<output>{calculated?calculated.average+' ('+calculated.formula+')':'—'}</output></label>
+        {:else}
+          <label>Hit dice<input class="input" bind:value={hitDice} placeholder="2d8 + 4"/></label>
+          <label>Hit points<input class="input" type="number" min="1" required bind:value={hp}/></label>
+        {/if}
       </div>
+      <label class="check"><input type="checkbox" bind:checked={automatic}/> Calculate HP from size and Constitution</label>
       <div class="row">
         <label>Walk (ft)<input class="input" type="number" min="0" required bind:value={speed}/></label>
         {#each Object.keys(movement) as k}<label>{cap(k)}<input type="number" class="input" min="0" bind:value={movement[k]}/></label>{/each}
@@ -161,12 +187,50 @@
     </section>
     {#each ['Senses','Resistances'] as group,i}
       <section id={'sb-'+group}><h3>{group}</h3>
-        {#each i?extras.slice(2):extras.slice(0,2) as k}<label>{cap(k.replaceAll('_',' '))}<input class="input" bind:value={fields[k]} placeholder="Separate entries with commas"/></label>{/each}
+        {#each i?extras.slice(2):extras.slice(0,2) as k}
+          <div class="defence">
+            <label>{cap(k.replaceAll('_',' '))}<input class="input" bind:value={fields[k]} placeholder="Separate entries with commas"/></label>
+            {#if i}
+              <div class="tags" role="group" aria-label={cap(k.replaceAll('_',' '))}>
+                {#each k==='condition_immunities'?conditions:damageTypes as tag}
+                  <button type="button" aria-pressed={splitTags(fields[k]).some(v=>v.toLowerCase()===tag)}
+                    onclick={()=>Object.assign(fields,toggleDefence(fields,k,tag))}>{tag}</button>
+                {/each}
+              </div>
+            {/if}
+          </div>
+        {/each}
+        {#if !i}<small>Passive Perception {result.data.passive_perception}</small>{/if}
       </section>
     {/each}
     {#each Object.entries(sections) as [kind,label]}
       <section id={'sb-'+label+'s'}>
-        <h3>{label}s <button type="button" class="btn small" onclick={()=>add(kind)}>+ {label}</button></h3>
+        <h3>{label}s <span>
+          {#if kind==='actions'}<button type="button" class="btn small" aria-expanded={attack} onclick={()=>attack=!attack}>+ Attack</button>{/if}
+          <button type="button" class="btn small" onclick={()=>add(kind)}>+ {label}</button>
+        </span></h3>
+        {#if attack&&kind==='actions'}
+          <div class="attack">
+            <div class="row">
+              <label>Attack name<input class="input" placeholder="Longsword" bind:value={attackName}/></label>
+              <label>Attack type<select class="input" bind:value={ranged} onchange={e=>{
+                const far=e.currentTarget.selectedIndex===1;
+                ability=far?'dex':'str';distance=far?60:5;
+              }}><option value={false}>Melee</option><option value={true}>Ranged</option></select></label>
+              <label>{ranged?'Range':'Reach'} (ft)<input type="number" class="input" min="1" bind:value={distance}/></label>
+            </div>
+            <div class="row">
+              <label>Ability<select class="input" bind:value={ability}>{#each Object.keys(abilities) as a}<option value={a}>{a.toUpperCase()} {signed(mod(abilities[a]))}</option>{/each}</select></label>
+              <label>Damage dice<input class="input" bind:value={dice}/></label>
+              <label>Damage type<select class="input" bind:value={damage}>{#each damageTypes as t}<option>{t}</option>{/each}</select></label>
+            </div>
+            <small>{attackPreview?.replace(/\x60(?:atk:|damage:)?/g,'')??'Use dice such as 2d6 and enter a distance.'}</small>
+            <div class="row">
+              <button type="button" class="btn small primary" disabled={!attackName.trim()||!attackPreview} onclick={addAttack}>Add attack</button>
+              <button type="button" class="btn small ghost" onclick={()=>attack=false}>Cancel</button>
+            </div>
+          </div>
+        {/if}
         {#each rows as row,i}{#if row.kind===kind}
           <div class="row"><input class="input" aria-label={label+' name'} required bind:value={row.name} placeholder="Name"/>
             <button class="btn icon ghost" type="button" aria-label="Remove feature" onclick={()=>rows.splice(i,1)}><Icon name="x"/></button>
@@ -184,6 +248,22 @@
     </section>
   </div>
   <aside>
+    {#if target}
+      <div class="rating">
+        <div class="row"><strong>Challenge {cr}</strong>
+          {#if roundDamage!=null||strike.damage}<span>Estimated CR {estimate.estimate}</span>{/if}
+        </div>
+        <small>Target · AC {target[0]} · {target[1]}–{target[2]} HP · +{target[3]} to hit · {target[4]}–{target[5]} damage per round · DC {target[6]}</small>
+        <details>
+          <summary>Defence {estimate.defence} · {roundDamage!=null||strike.damage?'Offence '+estimate.offence:'Set damage'}</summary>
+          <div class="row">
+            <label>Damage per round<input type="number" class="input" min="0" placeholder={String(strike.damage)} bind:value={roundDamage}/></label>
+            <label>Attack bonus<input type="number" class="input" placeholder={signed(strike.bonus)} bind:value={attackBonus}/></label>
+          </div>
+          <small>Uses one recognised attack. Adjust for multiple attacks or area effects. This estimate leaves the selected rating unchanged.</small>
+        </details>
+      </div>
+    {/if}
     <div class="row switcher">
       <button class="btn small" type="button" class:primary={!code} onclick={()=>code=false}>Statblock</button>
       <button class="btn small" type="button" class:primary={code} onclick={()=>code=true}>Code</button>
@@ -203,10 +283,22 @@
   section,label,.fields,.score{display:grid;gap:7px;min-width:0}
   section{background:var(--bg-raised);padding:16px;border:1px solid var(--line);gap:12px}
   h3{margin:0;color:var(--accent);font:600 20px var(--font-display);padding-bottom:6px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between}
+  .tags{display:flex;gap:4px;flex-wrap:wrap;margin-top:7px}
+  .tags button{font:12px var(--font-ui);padding:4px 8px;border-radius:var(--radius-sm);border:1px solid var(--line-strong);color:var(--ink-2)}
+  .tags button:hover{border-color:var(--accent)}
+  .tags button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink)}
+  .attack{display:grid;gap:10px;padding:12px;background:var(--bg-note);border-left:3px solid var(--accent)}
+  .check input{accent-color:var(--accent)}
+  output{padding:7px 0;font-weight:600;color:var(--accent)}
   .row,.check{display:flex;align-items:center;flex-wrap:wrap;gap:7px}
   label,.score,.row>.input{flex:1;min-width:70px;font-size:12px}
   .input{width:100%;min-width:0;padding:7px;font-size:13px}
   aside{padding-right:3px}
+  .rating{display:grid;gap:8px;padding:12px 14px;border-top:3px solid var(--accent);background:var(--bg-raised);margin-bottom:12px}
+  .rating strong{font:600 19px var(--font-display);color:var(--h1)}
+  .rating span{color:var(--accent);margin-left:auto;font-weight:600}
+  .rating summary{cursor:pointer;font-size:12px}
+  .rating details .row{margin:8px 0}
   .switcher{margin-bottom:12px}
   .buttons{margin-top:15px;justify-content:flex-end;position:sticky;bottom:0;padding:7px 0;background:var(--bg-note)}
   pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px}

@@ -96,6 +96,11 @@
   }
   :global(.manuscript) .reference-card{--card-paper:var(--bg-embed);--card-red:var(--link)}
   header{display:flex;align-items:start;gap:1px}
+  :global(html.theme-cards) .reference-card{
+    --card-paper:var(--bg-note);--card-ink:var(--ink);--card-red:var(--accent);
+    --card-muted:var(--ink-2);--card-tint:var(--accent-soft);--card-trim:var(--line-strong);
+    --copper:var(--accent);color-scheme:inherit
+  }
   h3{font:650 24px/1.06 var(--font-display);font-variant:small-caps;letter-spacing:.025em;flex:1;min-width:0;margin:2px 4px 0 0;color:var(--card-red)}
   small{font-size:10.5px;line-height:1.22;text-align:right;color:var(--card-muted);max-width:35%;margin:2px 6px 0 0}
   .close{display:grid;place-items:center;color:var(--card-muted);height:24px;width:22px}

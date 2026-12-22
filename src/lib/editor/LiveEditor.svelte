@@ -1,37 +1,67 @@
 <script lang="ts">
   // The page body: always editable, Obsidian-style live preview.
   // Type [[ to link a page, / at the start of a line for blocks.
-  import { onMount } from 'svelte';
+  import { mount,unmount,onMount } from 'svelte';
   import {headingTools,reveal} from './headingTools';
   import { Annotation, Compartment, EditorState, Prec } from '@codemirror/state';
   import { EditorView, keymap, placeholder as ph, drawSelection } from '@codemirror/view';
   import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
   import { markdown, markdownLanguage, markdownKeymap } from '@codemirror/lang-markdown';
-  import { syntaxHighlighting, HighlightStyle } from '@codemirror/language';
+  import { syntaxHighlighting, HighlightStyle,syntaxTree } from '@codemirror/language';
   import { acceptCompletion,startCompletion,autocompletion, type CompletionContext, type Completion } from '@codemirror/autocomplete';
   import { tags as t } from '@lezer/highlight';
   import { calloutBlocks } from '../callouts';
   import { app } from '../store.svelte';
-  import { livePreview } from './livePreview';
+  import {isolateHistory} from '@codemirror/commands';
+  import {showTooltip,tooltips} from '@codemirror/view';
+  import EditorPicker from './EditorPicker.svelte';
+  let picker:EditorPicker;
+  import SelectionBar from './SelectionBar.svelte';
+  import {format,type Action} from './format';
+  import { livePreview,focusField } from './livePreview';
   import { linkMenu, showMenu } from '../contextmenu.svelte';
   import { undo, redo } from '@codemirror/commands';
 
 
-  // Right-click inside the page: link actions on a link, otherwise editing actions.
-  function wrap(v: EditorView, before: string, after = before) {
-    const { from, to } = v.state.selection.main;
-    const text = v.state.sliceDoc(from, to);
-    v.dispatch({ changes: { from, to, insert: before + text + after }, selection: { anchor: from + before.length, head: from + before.length + text.length } });
+  // One transaction for the toolbar, keyboard shortcuts and right-click actions.
+  function apply(v:EditorView,action:Action,state=v.state){
+    if(v.state.readOnly||v.state.doc!==state.doc||!v.dom.isConnected)return false;
+    if(typeof action==='object'&&'callout' in action){
+      const {from,to}=state.selection.main;
+      let blocked=false;
+      syntaxTree(state).iterate({from,to,enter(node){
+        if(['FencedCode','CodeBlock','Table'].includes(node.name)&&node.from<=to&&node.to>from)blocked=true;
+      }});
+      if(blocked){
+        app.notify('Choose text outside a code block or table to create a callout.');
+        return false;
+      }
+    }
+    const edit=format(state.doc,state.selection.main,action);
+    if(!edit)return false;
+    const {from,to,insert,anchor,head}=edit;
+    v.dispatch({changes:{from,to,insert},selection:{anchor,head},annotations:isolateHistory.of('full'),scrollIntoView:true});
     v.focus();
+    return true;
   }
-  function prefixLines(v: EditorView, prefix: string) {
-    const { from, to } = v.state.selection.main;
-    const a = v.state.doc.lineAt(from), b = v.state.doc.lineAt(to);
-    const changes = [];
-    for (let n = a.number; n <= b.number; n++) changes.push({ from: v.state.doc.line(n).from, insert: prefix });
-    v.dispatch({ changes });
-    v.focus();
-  }
+
+  const selectionBar=showTooltip.compute(['selection','doc',focusField,EditorState.readOnly],state=>{
+    const {from,to,empty}=state.selection.main;
+    if(empty||!state.field(focusField)||state.readOnly||to-from>16000)return null;
+    const text=state.sliceDoc(from,to);
+    if(!text.trim()||/^%%\?.*%%\s*$/.test(text))return null;
+    return {pos:from,above:true,create(v){
+      const dom=v.dom.ownerDocument.createElement('div');
+      dom.className='format-tip';
+      dom.onmousedown=e=>e.preventDefault();
+      const run=(action:Action)=>{apply(v,action,state)};
+      const component=mount(SelectionBar,{target:dom,props:{state,apply:run,
+        pick:(kind,anchor)=>{void picker.open(kind,state.sliceDoc(from,to),anchor,run)}
+      }});
+      return {dom,offset:{x:0,y:8},destroy(){void unmount(component)}};
+    }};
+  });
+
   function editorMenu(e: MouseEvent, v: EditorView) {
     const link = (e.target as HTMLElement).closest('.cm-wikilink') as HTMLElement | null;
     if (link?.dataset.title) {
@@ -43,7 +73,11 @@
       const pos = v.posAtCoords({ x: e.clientX, y: e.clientY });
       if (pos != null) v.dispatch({ selection: { anchor: pos } });
     }
-    const has = !v.state.selection.main.empty;
+    const state=v.state;
+    const has = !state.selection.main.empty;
+    const command=(label:string,icon:string,action:Action,hint?:string)=>({
+      label,icon,hint,disabled:!format(state.doc,state.selection.main,action),run:()=>{apply(v,action,state)}
+    });
     const selected = () => v.state.sliceDoc(v.state.selection.main.from, v.state.selection.main.to);
     showMenu(e, [
       { label: 'Cut', icon: 'scissors', hint: 'Ctrl X', disabled: !has, run: async () => { await navigator.clipboard.writeText(selected()); v.dispatch(v.state.replaceSelection('')); v.focus(); } },
@@ -61,11 +95,13 @@
         },
       },
       { sep: true },
-      { label: 'Link to a page', icon: 'link', hint: '[[ ]]', run: () => wrap(v, '[[', ']]') },
-      { label: 'Bold', icon: 'bold', hint: 'Ctrl B', run: () => wrap(v, '**') },
-      { label: 'Italic', icon: 'italic', hint: 'Ctrl I', run: () => wrap(v, '*') },
-      { label: 'Heading', icon: 'heading-2', run: () => prefixLines(v, '## ') },
-      { label: 'Make secret', icon: 'eye-closed', hint: 'DM only', run: () => { const l = v.state.doc.lineAt(v.state.selection.main.from); v.dispatch({ changes: { from: l.from, insert: '> [!secret] Secret\n' } }); prefixLines(v, '> '); } },
+      command('Link to a page','link','link','[[ ]]'),
+      command('Bold','bold','bold','Ctrl B'),
+      command('Italic','italic','italic','Ctrl I'),
+      command('Heading','heading-2','heading'),
+      command('Checklist','list-checks','task'),
+      command('Make secret','eye-closed',{callout:calloutBlocks[0].text},'DM only'),
+      command('Read aloud','book-open',{callout:calloutBlocks[1].text}),
       { sep: true },
       { label: 'Undo', icon: 'rotate-ccw', hint: 'Ctrl Z', run: () => void undo(v) },
       { label: 'Redo', icon: 'arrow-right-left', hint: 'Ctrl Y', run: () => void redo(v) },
@@ -177,11 +213,19 @@
         extensions: [
           permissions.of(access(locked)),history(),headingTools,
           Prec.highest(keymap.of([{key:'Tab',run:acceptCompletion},{key:'Enter',run:acceptCompletion}])),
-          drawSelection(),
+          drawSelection(),selectionBar,
+          tooltips({tooltipSpace:v=>{
+            const pg=v.dom.closest('.pg');
+            const bounds=pg?.getBoundingClientRect();
+            const bar=pg?.querySelector('.crumbs')?.getBoundingClientRect();
+            const win=v.dom.ownerDocument.defaultView!;
+            return {left:Math.max(0,bounds?.left??0)+6,right:Math.min(win.innerWidth,bounds?.right??win.innerWidth)-6,
+              top:Math.max(0,bar?.bottom??0)+3,bottom:Math.min(win.innerHeight,bounds?.bottom??win.innerHeight)-6};
+          }}),
           EditorView.lineWrapping,
           markdown({ base: markdownLanguage }),
           syntaxHighlighting(highlight),
-          keymap.of([{ key: 'Mod-b', run: (v) => (wrap(v, '**'), true) }, { key: 'Mod-i', run: (v) => (wrap(v, '*'), true) }, ...markdownKeymap, ...defaultKeymap, ...historyKeymap, indentWithTab]),
+          keymap.of([{ key: 'Mod-b', run: (v) => apply(v,'bold') }, { key: 'Mod-i', run: (v) => apply(v,'italic') }, ...markdownKeymap, ...defaultKeymap, ...historyKeymap, indentWithTab]),
           autocompletion({ override: [complete], icons: false,activateOnTypingDelay:45,interactionDelay:20 }),
           ph(placeholder),
           livePreview({
@@ -201,6 +245,16 @@
             },
             mousedown(e, v) {
               if (e.button !== 0) return false;
+              const hint=(e.target as HTMLElement).closest('.cm-hint');
+              if(hint&&!v.state.readOnly&&!e.shiftKey&&!e.metaKey&&!e.ctrlKey){
+                const l=v.state.doc.lineAt(v.posAtDOM(hint));
+                if(/^%%\?.*%%\s*$/.test(l.text)){
+                  e.preventDefault();
+                  v.dispatch({selection:{anchor:l.from,head:l.to},userEvent:'select.pointer'});
+                  v.focus();
+                  return true;
+                }
+              }
               const el = (e.target as HTMLElement).closest('.cm-wikilink, a.wikilink') as HTMLElement | null;
               if (!el) return false;
               const title = el.dataset.title ?? '';
@@ -262,6 +316,7 @@
   }
 </script>
 
+<EditorPicker bind:this={picker}/>
 <div class="live" class:locked bind:this={host}></div>
 
 <style>
@@ -276,21 +331,22 @@
   .live.locked :global(.cm-cursor){display:none}
   .live :global(.cm-editor),.live :global(.cm-editor.cm-focused) {
     outline: none;
-    font-family: var(--font-ui);
-    font-size: 16px;
+    font-family: var(--note-font);
+    font-size: var(--note-size);
     color: var(--ink);
     background: transparent;
   }
   .live :global(.cm-scroller) {
     font-family: inherit;
-    line-height: 1.65;
+    line-height: var(--note-leading);
     overflow: visible;
   }
   .live :global(.cm-content) {
     padding: 0;
-    max-width: 70ch;
+    max-width: var(--text-width);
     caret-color: var(--accent);
   }
+  .live :global(.cm-jump-target){outline:2px solid var(--accent);outline-offset:3px;border-radius:var(--radius-sm)}
   .live :global(.cm-line) {
     padding: 0;
   }
@@ -312,12 +368,12 @@
     line-height: 1.3;
   }
   .live :global(.cm-h1) {
-    font-size: 30px;
+    font-size: 1.875em;
     color: var(--h1);
     padding-top: 0.6em;
   }
   .live :global(.cm-h2) {
-    font-size: 26px;
+    font-size: 1.625em;
     letter-spacing:-.015em;
     color: var(--h2);
     padding-top: .6em;
@@ -327,14 +383,14 @@
   }
   .live :global(.cm-h3) {
     font-weight: 600;
-    font-size: 21px;
+    font-size: 1.3125em;
     color: var(--h3);
     padding-top: .5em;
   }
   .live :global(.cm-h4) {
     font-family: var(--font-ui);
     font-weight: 650;
-    font-size: 15.5px;
+    font-size: 1em;
     color: var(--h4);
     padding-top: 0.5em;
   }
@@ -422,8 +478,8 @@
     padding-bottom: 8px !important;
   }
   .live :global(.cm-callout-secret) {
-    border-left-color: #b48ad6;
-    background: color-mix(in srgb, #b48ad6 9%, var(--bg-note));
+    border-left-color: var(--secret-ink);
+    background: color-mix(in srgb, var(--secret-ink) 9%, var(--bg-note));
   }
   .live :global(.cm-callout-head.cm-callout-secret) {
     color: var(--secret-ink, #d3b5ec);
@@ -453,6 +509,8 @@
   .live :global(.cm-callout-info) {
     border-left-color: var(--h5);
   }
+  .live:not(.locked) :global(.cm-hint){cursor:text}
+  .live:not(.locked) :global(.cm-hint:hover){background:var(--accent-soft)}
   .live :global(.cm-prompt) {
     color: var(--ink-4);
     font-style: italic;
@@ -474,6 +532,10 @@
   .live :global(.cm-block) {
     margin: 4px 0;
     max-width: 100%;
+  }
+  .live :global(.cm-tooltip.format-tip){
+    background:var(--bg-raised);border:1px solid var(--line-strong);border-radius:var(--radius);
+    box-shadow:var(--shadow);z-index:6;max-width:100%;overflow-x:auto
   }
   .live :global(.cm-tooltip-autocomplete) {
     background: var(--bg-raised);

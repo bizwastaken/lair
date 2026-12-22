@@ -22,7 +22,25 @@ function unfold(state:EditorState,start:number,end:number){
 }
 
 export function reveal(view:EditorView,start:number){
+  if(start<0||start>view.state.doc.length)return;
   view.dispatch({effects:[...unfold(view.state,start,start+1),EditorView.scrollIntoView(start,{y:'start',yMargin:65})]});
+  view.requestMeasure({
+    read(v){
+      const block=Array.from(v.contentDOM.querySelectorAll<HTMLElement>('.cm-rendered-callout'))
+        .find(el=>Number(el.dataset.start)<=start&&Number(el.dataset.end)>=start);
+      if(block)return block;
+      if(start>v.state.doc.length)return null;
+      const {node}=v.domAtPos(start);
+      return (node.nodeType===1?node as Element:node.parentElement)?.closest('.cm-line');
+    },
+    write(el,v){
+      if(!el?.isConnected)return;
+      const details=el.querySelector('details');
+      if(details&&!details.open){details.open=true;v.requestMeasure()}
+      el.classList.add('cm-jump-target');
+      setTimeout(()=>el.classList.remove('cm-jump-target'),1550);
+    }
+  });
 }
 
 function move(v:EditorView,h:Heading,target?:Heading){

@@ -387,7 +387,7 @@
           {#if active}<button class="entry chosen" title="Find active token" onclick={()=>focusToken(active)}><Icon name="compass" size={16}/>{initiative.current.name}</button>
           {:else}<strong>{initiative.current.name}</strong>{/if}
         {/if}
-        <button class="btn primary" onclick={()=>initiative.next()}>{initiative.current?'Next turn':'Start combat'}</button>
+        <button class="btn primary" onclick={()=>initiative.next()}>{initiative.combat.paused?'Resume combat':initiative.current?'Next turn':'Start combat'}</button>
         <div class="reserves">
         {#each initiative.combat.list as c}
           {#if !scene.tokens.some(t=>t.combat===c.id)}<button class="entry" onclick={()=>add(c.name,c.side==='foe',c.page,c)}>+ {c.name}</button>{/if}

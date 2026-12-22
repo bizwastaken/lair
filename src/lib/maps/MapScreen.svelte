@@ -1,5 +1,9 @@
 <script lang="ts">
   // One map: pan and zoom the image, drop pins, link them to pages or to other maps.
+  import './mapMarks.css';
+  import MapAppearance from './MapAppearance.svelte';
+  import Rose from './Rose.svelte';
+  import {categories,finishes,mapLook,labelLayout,distanceBar} from './cartography';
   import {cardTypeIds} from '../seed';
   import PlaceLinks from './PlaceLinks.svelte';
   import {ancestors,blockedMaps,restoreCamera,validBorder,labelPoint,landmark,inks,type MapIndex,type Territory} from './atlas';
@@ -70,6 +74,7 @@
   const regions=$derived((map?.data.territories??[]).filter(t=>!map?.data.hideBorders&&!t.hidden&&t.id!==territory?.id));
   let pace=$state<Pace>(walking());
   function toggleBorders(){
+    styling=false;
     if(drawing==='territory'){begin();return}
     if(drawing)return;
     borders=!borders;routesOpen=false;editing=false;gazetteer=false;sel=null;pendingRemoval='';
@@ -102,6 +107,7 @@
   let adjusting=$state(false);
 
   function toggleMeasure(){
+    styling=false;
     const active=measuring;
     begin();borders=false;routesOpen=false;editing=false;gazetteer=false;sel=null;
     if(!active)drawing='measure';
@@ -150,6 +156,7 @@
     begin();touch();
   }
   function toggleRoutes(){
+    styling=false;
     if(drawing==='territory')return;
     borders=false;
     if(adjusting){finishScale();return}
@@ -168,6 +175,7 @@
   let search=$state('');
   const marks=['crown','store','mountain','trees','signpost','house','beer','church','ship','map-pin','castle','shield','skull','swords','flag','leaf','sparkles','book-open'];
   function locate(pin:MapPin){
+    styling=false;
     view={...view,x:size.w*.44-pin.x*nat.w*view.k,y:size.h*.5-pin.y*nat.h*view.k};
     sel=pin.id;
     editing=false;gazetteer=false;
@@ -236,8 +244,8 @@
 
   function fit() {
     if (!nat.w || !size.w) return;
-    const k = Math.max(.01,Math.min((size.w - 60) / nat.w, (size.h - 150) / nat.h));
-    view = { k, x: (size.w - nat.w * k) / 2, y: (size.h - nat.h * k) / 2 };
+    const k = Math.max(.01,Math.min((size.w - 60) / nat.w, (size.h - barHeight - 112) / nat.h));
+    view = { k, x: (size.w - nat.w * k) / 2, y: (size.h - nat.h * k + barHeight-46) / 2 };
   }
   function onImg(e: Event) {
     const img = e.currentTarget as HTMLImageElement;
@@ -330,6 +338,7 @@
     editing=true;routesOpen=false;addPin(p);
   }
   function addPin(at: Waypoint,title?:string) {
+    styling=false;
     if (!map || at.x < 0 || at.y < 0 || at.x > 1 || at.y > 1) return;
     borders=false;
     const pin: MapPin = { id: Math.random().toString(36).slice(2, 10), x: at.x, y: at.y,title,pageId:title?app.pageByTitle.get(title.toLowerCase())?.id:undefined };
@@ -343,6 +352,7 @@
     touch();
   }
   function pinClick(e: MouseEvent, pin: MapPin) {
+    styling=false;
     e.stopPropagation();
     if(movedPin&&e.detail){movedPin=false;return}
     if(drawing)return plot(pin);
@@ -395,7 +405,7 @@
     const page=pageOf(pin);
     const kind=page?.subtype??'';
     if(onlyPlaces&&!['settlement','city','town','village','hamlet','port','outpost'].includes(kind.toLowerCase()))return false;
-    return (nameOf(pin)+' '+kind).toLowerCase().includes(search.trim().toLowerCase());
+    return [nameOf(pin),kind,pin.layer].join(' ').toLowerCase().includes(search.trim().toLowerCase());
   }
   const colorOf = (pin: MapPin) => pin.color || landmark(pageOf(pin)?.subtype)?.color || (pageOf(pin) ? app.typeById.get(pageOf(pin)!.type_id)?.color : '') || 'var(--accent)';
   const nameOf = (pin: MapPin) => pageOf(pin)?.title || (pin.title ? linkTitle(pin.title) : '') || pin.label || all.find((m) => m.id === pin.map)?.name || '';
@@ -407,6 +417,40 @@
   }
   const SWATCHES = ['', ...inks.map(([,color])=>color), 'var(--ink)'];
 
+  let styling=$state(false),hoverId=$state(''),barHeight=$state(46);
+  const look=$derived(mapLook(app.style.cartography,map?.data.look));
+  const finish=$derived(finishes[look.finish]);
+  const scaleBar=$derived(distanceBar(nat.w*view.k,map?.data.scale));
+  const layers=$derived.by(()=>{
+    const groups=new Map<string,number>();
+    for(const p of map?.data.pins??[]){
+      const key=p.layer?.trim();
+      if(key)groups.set(key,(groups.get(key)??0)+1);
+    }
+    return [...groups].sort(([a],[b])=>a.localeCompare(b));
+  });
+  const hidden=$derived(new Set(map?.data.hiddenLayers??[]));
+  function toggleLayer(layer:string){
+    if(!map)return;
+    const next=new Set(hidden);
+    if(!next.delete(layer))next.add(layer);
+    map.data.hiddenLayers=[...next];
+    touch();
+  }
+  const markers=$derived((map?.data.pins??[]).filter(p=>editing||p.id===sel||!hidden.has(p.layer?.trim()??'')));
+  const markerSize=(pin:MapPin)=>look.markerSize+(pin.major?6:0);
+  const readable=$derived(look.names==='smart'&&labels?labelLayout(markers.map(p=>({
+    id:p.id,x:p.x*nat.w*view.k,y:p.y*nat.h*view.k,size:markerSize(p),
+    title:p.nameMode==='hover'?'':nameOf(p),priority:p.nameMode==='always'?3:p.major?2:p.map?1:0
+  })),look.textSize,look.lettering==='smallcaps'):new Set<string>());
+  function quiet(p:MapPin){
+    if(p.id===sel||p.nameMode==='always')return false;
+    return p.nameMode==='hover'||look.names==='hover'||(look.names==='smart'&&!readable.has(p.id));
+  }
+  function toggleStyle(){
+    styling=!styling;
+    borders=false;routesOpen=false;editing=false;gazetteer=false;sel=null;
+  }
   function keys(e: KeyboardEvent) {
     if ((e.target as HTMLElement).closest('.split-pane,input, textarea, select, [contenteditable]')||app.paletteOpen||app.gallery||document.querySelector('dialog[open]')) return;
     if ((e.key === 'Delete' || e.key === 'Backspace') && editing && sel) removePin(sel);
@@ -414,7 +458,7 @@
       if(placing){app.view={name:'map',id};return}
       if(adjusting)finishScale();
       else if(drawing)begin();
-      else {sel=null;routesOpen=false;borders=false;gazetteer=false;editing=false}
+      else {styling=false;sel=null;routesOpen=false;borders=false;gazetteer=false;editing=false}
     }
     if(drawing&&e.key==='Backspace'){e.preventDefault();draft.pop()}
     if(drawing&&e.key==='Enter'&&!(e.target as HTMLElement).closest('button'))commit();
@@ -423,9 +467,11 @@
 
 <svelte:window onkeydown={keys} />
 
-<div class="map-screen">
+<div class="map-screen chart-marks" style:--chart-paper={finish.paper} style:--chart-ink={finish.ink}
+  style:--chart-edge={finish.edge} style:--route-ink={look.routeInk||finish.route}
+  style:--bar-height={barHeight+28+'px'} style:--name-size={look.textSize+'px'} data-lettering={look.lettering}>
   {#if map}
-    <div class="bar glass" class:deep={parents.length>0}>
+    <div class="bar glass" bind:clientHeight={barHeight} class:deep={parents.length>0}>
       <div class="trail">
       <button class="crumb" onclick={() => app.go({ name: 'maps' })}><Icon name="map" size={14} /> Cartography</button>
       {#each parents as p,i (p.id)}
@@ -443,10 +489,10 @@
       <button class="btn small" class:primary={measuring} aria-pressed={measuring} disabled={!nat.w||!!drawing&&!measuring} onclick={toggleMeasure}><Icon name="ruler" size={14}/>Measure</button>
       <button class="btn small" class:primary={borders} aria-pressed={borders} disabled={!nat.w||!!drawing&&drawing!=='territory'} onclick={toggleBorders}><Icon name="layers" size={14}/>Territories</button>
       <button class="btn small" class:primary={routesOpen} onclick={toggleRoutes} disabled={!nat.w||drawing==='territory'}><Icon name="route" size={14}/>Routes</button>
-      <button class="btn small" disabled={!!drawing} onclick={()=>{borders=false;routesOpen=false;editing=false;gazetteer=!gazetteer;sel=null}}><Icon name="compass" size={14}/>Pins · {map.data.pins.length}</button>
-      <button class="btn small ghost" class:on={labels} onclick={() => {labels = !labels;touch()}} title="Show pin names">Names</button>
-      <button class="btn small ghost" disabled={!!drawing} onclick={changeImage}><Icon name="image-plus" size={14} /> Image</button>
-      <button class="btn small" class:primary={editing} disabled={!!drawing} onclick={() => {borders=false;routesOpen=false;gazetteer=false;editing=!editing}}>
+      <button class="btn small" class:primary={gazetteer} aria-pressed={gazetteer} disabled={!!drawing} onclick={()=>{styling=false;borders=false;routesOpen=false;editing=false;gazetteer=!gazetteer;sel=null}}><Icon name="compass" size={14}/>Pins · {map.data.pins.length}</button>
+      <button class="btn small ghost" aria-pressed={labels} class:on={labels} onclick={() => {labels = !labels;touch()}} title="Show pin names">Names</button>
+      <button class="btn small" class:primary={styling} aria-pressed={styling} disabled={!!drawing} onclick={toggleStyle}><Icon name="palette" size={14}/>Map style</button>
+      <button class="btn small" class:primary={editing} disabled={!!drawing} onclick={() => {styling=false;borders=false;routesOpen=false;gazetteer=false;editing=!editing}}>
         <Icon name={editing ? 'check' : 'map-pin'} size={14} />{editing ? 'Done' : 'Edit pins'}
       </button>
       {/if}
@@ -463,16 +509,16 @@
     {:else}
       <!-- svelte-ignore a11y_no_static_element_interactions -->
       <div class="stage" oncontextmenu={quickPin} ondragover={e=>e.preventDefault()} ondrop={drop} class:editing={editing||!!drawing||!!placing} bind:this={el} bind:clientWidth={size.w} bind:clientHeight={size.h} onwheel={wheel} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} onlostpointercapture={up} ondblclick={dbl}>
-        <div class="layer" style:transform={`translate(${view.x}px, ${view.y}px) scale(${view.k})`}>
+        <div class="layer" class:framed={look.frame} style:--unit={1/view.k+'px'} style:transform={`translate(${view.x}px, ${view.y}px) scale(${view.k})`}>
           <img src={app.asset(map.image)} alt={map.name} onload={onImg} draggable="false" />
           {#if nat.w}
             <svg class="regions" width={nat.w} height={nat.h} aria-hidden="true">
               {#each regions as region (region.id)}
-                <polygon points={region.points.map(p=>p.x*nat.w+','+p.y*nat.h).join(' ')} fill={region.color} fill-opacity=".21"
+                <polygon points={region.points.map(p=>p.x*nat.w+','+p.y*nat.h).join(' ')} fill={region.color} fill-opacity={look.tint/100}
                   stroke={region.color} stroke-width={2.5/view.k} stroke-dasharray={region.dashed?8/view.k+' '+4/view.k:undefined} stroke-linejoin="round"/>
               {/each}
               {#if territory&&draft.length>1}
-                <polygon points={draft.map(p=>p.x*nat.w+','+p.y*nat.h).join(' ')} fill={territory.color} fill-opacity=".25" stroke={territory.color}
+                <polygon points={draft.map(p=>p.x*nat.w+','+p.y*nat.h).join(' ')} fill={territory.color} fill-opacity={look.tint/100} stroke={territory.color}
                   stroke-width={3/view.k} stroke-dasharray={territory.dashed?8/view.k+' '+4/view.k:undefined} stroke-linejoin="round"/>
               {/if}
             </svg>
@@ -490,10 +536,11 @@
                 {@const line=path.map(p=>p.x*nat.w+','+p.y*nat.h).join(' ')}
                 {#if path.length>1}
                   <polyline points={line} fill="none" stroke="var(--bg-note)" stroke-width={5/view.k} stroke-linejoin="round"/>
-                  <polyline points={line} fill="none" stroke="var(--accent)" stroke-width={3/view.k} stroke-dasharray={path===draft&&ruler?undefined:9/view.k+' '+4/view.k} stroke-linejoin="round"/>
+                  <polyline points={line} fill="none" stroke={path===draft&&ruler?'var(--accent)':'var(--route-ink)'} stroke-width={3/view.k}
+                    stroke-linecap="round" stroke-dasharray={path===draft&&ruler||look.line==='solid'?undefined:look.line==='dotted'?0.3/view.k+' '+7/view.k:9/view.k+' '+6/view.k} stroke-linejoin="round"/>
                 {/if}
                 {#each path as p,i}
-                  <circle cx={p.x*nat.w} cy={p.y*nat.h} r={(i===0||i===path.length-1?6:3)/view.k} fill={path===draft?'var(--brass)':'var(--accent)'} stroke="var(--bg-note)" stroke-width={2/view.k}/>
+                  <circle cx={p.x*nat.w} cy={p.y*nat.h} r={(i===0||i===path.length-1?6:3)/view.k} fill={path===draft?'var(--brass)':'var(--route-ink)'} stroke="var(--bg-note)" stroke-width={2/view.k}/>
                 {/each}
               {/each}
             </svg>
@@ -501,9 +548,14 @@
               <span class="reading" style:left={(draft[0].x+draft[1].x)*nat.w/2+'px'} style:top={(draft[0].y+draft[1].y)*nat.h/2+'px'}
                 style:transform={'translate(-50%,-50%) scale('+1/view.k+')'}>{measured}</span>
             {/if}
-            {#each map.data.pins as pin (pin.id)}
+            {#each markers as pin (pin.id)}
+              {@const shape=pin.shape||look.marker}
+              {@const title=nameOf(pin)}
               <button
-                class="pin"
+                class="pin" class:quiet={quiet(pin)} class:major={pin.major} data-shape={shape}
+                style:--size={markerSize(pin)+'px'} aria-label={title||'Pin'}
+                onpointerenter={()=>hoverId=pin.id} onpointerleave={()=>hoverId=''}
+                onfocus={()=>hoverId=pin.id} onblur={()=>hoverId=''}
                 class:sel={sel === pin.id}
                 class:nested={!!pin.map}
                 style:left={`${pin.x * nat.w}px`}
@@ -513,10 +565,23 @@
                 onpointerdown={e=>{if(!drawing)down(e,pin)}}
                 onclick={(e) => pinClick(e, pin)}
                 class:dimmed={gazetteer&&!matchesPin(pin)}
-                title={nameOf(pin) || 'Pin'}
+                title={title||'Pin'}
               >
-                <span class="seal"><Icon name={symbolOf(pin)} size={16}/></span>
-                {#if labels && nameOf(pin)}<span class="pl">{nameOf(pin)}</span>{/if}
+                <span class="seal">{#if shape!=='dot'}<Icon name={symbolOf(pin)} size={Math.round(markerSize(pin)*.52)}/>{/if}</span>
+                {#if labels&&title}<span class="pl">{title}</span>{/if}
+                {#if hoverId===pin.id&&look.previews&&!editing&&!drawing&&!placing&&!sel&&title}
+                  {@const page=pageOf(pin)}
+                  {@const inside=pin.map&&all.find(m=>m.id===pin.map)}
+                  {#if page||inside}
+                    <span class="peek" class:west={view.x+pin.x*nat.w*view.k>size.w-268}
+                      class:north={view.y+pin.y*nat.h*view.k>size.h-138} aria-hidden="true">
+                      <small>{page?.subtype||pin.layer||'Place'}</small>
+                      <strong>{title}</strong>
+                      {#if page?.summary}<span>{page.summary}</span>{/if}
+                      {#if inside}<em><Icon name="map" size={14}/> {inside.name}</em>{/if}
+                    </span>
+                  {/if}
+                {/if}
               </button>
             {/each}
             {#if drawing==='territory'&&draft.length>2}
@@ -540,6 +605,23 @@
         </div>
       </div>
 
+      {#if styling}
+        <section class="card glass settings" aria-label="Map style">
+          <div class="section-head"><h3 class="display">Map style</h3>
+            <button class="btn icon small ghost" title="Close map style" onclick={toggleStyle}><Icon name="x" size={16}/></button>
+          </div>
+          <label>Category<input class="input" aria-label="Map category" placeholder="Choose or type a category" list="map-categories" bind:value={map.data.category} oninput={touch}/></label>
+          <datalist id="map-categories">{#each categories as c}<option value={c}></option>{/each}</datalist>
+          <label>Caption<input class="input" placeholder="A short description for the atlas" maxlength="160" bind:value={map.data.caption} oninput={touch}/></label>
+          <div class="section-head">
+            <span class="label">Appearance</span>
+            <button class="btn small ghost" disabled={!Object.keys(map.data.look??{}).length} onclick={()=>{map!.data.look=undefined;touch()}}>Use campaign style</button>
+          </div>
+          <small>Unchanged settings follow the campaign style.</small>
+          <MapAppearance value={look} change={patch=>{map!.data.look={...map!.data.look,...patch};touch()}}/>
+          <button class="btn small" onclick={changeImage}><Icon name="image-plus" size={14}/>Change image</button>
+        </section>
+      {/if}
       {#if compact&&drawing}
         <div class="draw-mini glass">
           <button class="btn small" onclick={()=>compact=false}><Icon name="maximize" size={14}/>Show tools</button>
@@ -663,11 +745,23 @@
       {/if}
       {#if gazetteer && !selected}
         <div class="card glass">
-          <h3 class="display">Map index</h3>
+          <div class="section-head"><h3 class="display">Map index</h3>
+            <button class="btn icon small ghost" title="Close map index" onclick={()=>gazetteer=false}><Icon name="x" size={16}/></button>
+          </div>
           <input class="input" placeholder="Find a pin" bind:value={search}/>
           <label class="settlements"><input type="checkbox" bind:checked={onlyPlaces}/> Settlements only</label>
+          {#if layers.length}
+            <div class="layer-list">
+              <span class="label">Pin layers</span>
+              {#each layers as [layer,n]}
+                <button class="crumb" aria-pressed={!hidden.has(layer)} title={(hidden.has(layer)?'Show ':'Hide ')+layer} onclick={()=>toggleLayer(layer)}>
+                  <Icon name={hidden.has(layer)?'eye-off':'eye'} size={14}/>{layer}<small>{n}</small>
+                </button>
+              {/each}
+            </div>
+          {/if}
           {#each map.data.pins.filter(matchesPin) as p}
-            <button class="crumb" onclick={()=>locate(p)}><Icon name={symbolOf(p)} size={14}/>{nameOf(p)||'Unnamed pin'}</button>
+            <button class="crumb" onclick={()=>locate(p)}>{#if hidden.has(p.layer?.trim()??'')}<Icon name="eye-off" size={13}/>{/if}<Icon name={symbolOf(p)} size={14}/>{nameOf(p)||'Unnamed pin'}</button>
           {:else}<p class="muted">{search||onlyPlaces?'No matching pins.':'Double-click a place on the map to mark it.'}</p>{/each}
         </div>
       {/if}
@@ -707,6 +801,18 @@
               {#each SWATCHES as c}
                 <button class="s" class:on={(selected.color ?? '') === c} style:background={c || 'transparent'} title={c ? c : 'Match the page type'} onclick={() => ((selected.color = c || undefined), touch())}>{#if !c}<Icon name="x" size={11} />{/if}</button>
               {/each}
+            </div>
+            <div class="pin-options">
+              <label>Custom ink<input type="color" value={colorOf(selected).startsWith('#')?colorOf(selected):finishes.vellum.route} onchange={e=>{selected!.color=e.currentTarget.value;touch()}}/></label>
+              <label>Pin layer<input class="input" list="pin-layers" maxlength="64" placeholder="e.g. Trade" bind:value={selected.layer} oninput={touch}/></label>
+              <datalist id="pin-layers">{#each layers as [key]}<option value={key}></option>{/each}</datalist>
+              <label>Shape<select class="input" aria-label="Shape" bind:value={selected.shape} onchange={touch}>
+                <option value={undefined}>Map default</option><option value="seal">Seal</option><option value="drop">Drop</option><option value="shield">Shield</option><option value="dot">Dot</option>
+              </select></label>
+              <label>Show name<select class="input" aria-label="Show name" bind:value={selected.nameMode} onchange={touch}>
+                <option value={undefined}>Map default</option><option value="always">Always</option><option value="hover">On hover</option>
+              </select></label>
+              <label>Prominent<input type="checkbox" bind:checked={selected.major} onchange={touch}/></label>
             </div>
             <div class="row">
               <button class="btn small danger" onclick={() => removePin(selected.id)}><Icon name="trash-2" size={13} /> Remove pin</button>
@@ -748,6 +854,11 @@
           <button class="btn small" onclick={adjust}>{map.data.scale?'Adjust scale':'Set scale'}</button>
           {#if draft.length}<button class="btn icon small ghost" title="Clear line" onclick={()=>draft=[]}><Icon name="rotate-ccw" size={14}/></button>{/if}
           <button class="btn small ghost" onclick={toggleMeasure}>Done</button>
+        </div>
+      {:else if !placing&&!drawing&&!editing&&(look.compass||scaleBar)}
+        <div class="legend">
+          {#if look.compass}<Rose size={58}/>{/if}
+          {#if scaleBar}<div style:width={scaleBar.pixels+'px'}>{scaleBar.text}</div>{/if}
         </div>
       {:else}
       <p class="hint muted">
@@ -831,8 +942,7 @@
     cursor: grab;
     touch-action: none;
     background-color: var(--bg-app);
-    background-image: radial-gradient(circle, color-mix(in srgb, var(--ink) 10%, transparent) 1px, transparent 1.3px);
-    background-size: 24px 24px;
+    background:color-mix(in srgb,var(--binding) 85%,var(--chart-paper));
   }
   .stage.editing {
     cursor: crosshair;
@@ -847,8 +957,11 @@
     display: block;
     max-width:none;
     user-select: none;
-    box-shadow: 0 20px 80px rgba(0, 0, 0, 0.6);
-    border-radius: 4px;
+    box-shadow:0 3px 20px #0005;
+  }
+  .framed::before{
+    content:"";position:absolute;inset:calc(var(--unit)*7);pointer-events:none;
+    border:calc(3*var(--unit)) double var(--chart-edge);outline:var(--unit) solid var(--chart-paper);
   }
   .pin {
     position: absolute;
@@ -861,26 +974,44 @@
   .editing .pin {
     cursor: move;
   }
-  .seal{display:grid;place-items:center;position:absolute;inset:-30px auto auto -15px;width:30px;height:30px;background:var(--bg-note);color:var(--ink);border:3px solid var(--pc);border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 2px 6px #0007}
-  .seal :global(svg){transform:rotate(45deg)}
-  .pin.nested .seal{border-style:double;border-width:4px}
-  .pin:hover .seal,.pin.sel .seal{outline:2px solid var(--brass)}
+  .pin.major .seal{outline:2px solid var(--chart-edge);outline-offset:2px}
+  .pin:is(:hover,:focus-visible,.sel) .seal{outline:3px solid var(--chart-ink);outline-offset:1px}
+  .pin.nested::after{content:"›";font:600 16px/14px var(--font-display);position:absolute;left:calc(.29*var(--size));bottom:0;width:15px;height:15px;background:var(--chart-ink);color:var(--chart-paper);border:1px solid var(--chart-paper);border-radius:50%}
+  .pin.quiet:not(:hover,:focus-visible) .pl,.pin:has(.peek) .pl{visibility:hidden}
+  .pin:focus-visible,.pin:hover{z-index:2}
+  .bar .trail .crumb :global(svg){flex-shrink:0}
+  .card .crumb{text-align:left;overflow-wrap:anywhere}
+  .card .crumb :global(svg){flex-shrink:0}
+  .pin .peek small,.pin .peek em{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .peek{
+    position:absolute;left:32px;top:-30px;width:222px;text-align:left;pointer-events:none;
+    color:var(--chart-ink);background:var(--chart-paper);border:1px solid var(--chart-edge);
+    display:grid;gap:3px;padding:12px 14px;box-shadow:0 4px 14px #0004;
+    overflow-wrap:anywhere;font:13px/1.4 var(--font-ui)
+  }
+  .peek.north{top:auto;bottom:0}
+  .peek.west{left:auto;right:32px}
+  .peek span,.peek strong{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden}
+  .peek strong{font:600 20px var(--font-display)}
+  .peek small{text-transform:uppercase;letter-spacing:.1em}
+  .peek em{display:flex;align-items:center;gap:6px;border-top:1px solid var(--chart-edge);margin-top:5px;padding-top:5px}
   .marks{display:flex;flex-wrap:wrap;gap:2px}
   .marks button{padding:5px;color:var(--ink)}
   .marks button.on,.marks button:hover{color:var(--accent);background:var(--bg-input)}
-  .pl {
-    position: absolute;
-    left: 0;
-    top: 4px;
-    transform: translateX(-50%);
-    white-space: nowrap;
-    font-family: var(--font-display);
-    font-size: 14px;
-    font-weight: 600;
-    color: var(--ink);
-    background:var(--bg-note);border:1px solid var(--line-strong);padding:3px 7px;box-shadow:0 2px 4px #0004;
-    pointer-events: none;
-  }
+  .legend{position:absolute;bottom:16px;left:16px;display:flex;align-items:center;gap:8px;background:var(--chart-paper);color:var(--chart-ink);--rose-ground:var(--chart-paper);border:1px solid var(--chart-edge);padding:4px 10px;box-shadow:0 2px 6px #0003;pointer-events:none}
+  .legend div{font:600 13px var(--font-display);text-align:center;white-space:nowrap;margin:4px}
+  .legend div::after{content:"";display:block;height:6px;border:1px solid;border-top:none;margin-top:3px;box-shadow:inset 0 -2px currentColor}
+  .card.settings{width:min(344px,calc(100% - 32px))}
+  .card.glass{background:var(--bg-raised);border-top:3px solid var(--accent)}
+  .section-head,.pin-options label,.layer-list button{display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .settings label,.settings small,.pin-options{font:13px var(--font-ui);color:var(--ink-2)}
+  .settings label input{display:block;width:100%;margin-block:5px}
+  .pin-options,.layer-list{display:grid;gap:7px;padding:10px 0;border-block:1px solid var(--line);margin-block:6px}
+  .pin-options .input{width:62%;height:29px;padding:0 6px;font-size:13px}
+  .pin-options input[type=color]{background:transparent;border:1px solid var(--line-strong);width:38px;height:24px}
+  .layer-list button{overflow-wrap:anywhere;text-align:left}
+  .layer-list button small{margin-left:auto}
+  .layer-list button[aria-pressed=false]{text-decoration:line-through;color:var(--ink-2)}
   .card {
     --heading-margin:-14px -16px 5px;
     position: absolute;
@@ -985,11 +1116,11 @@
   .trail,.tools{display:flex;align-items:center;gap:6px;min-width:0;white-space:nowrap}
   .trail{flex:1;overflow-x:auto;scrollbar-width:thin}
   .bar .trail .crumb{font-size:13px;max-width:128px;flex:none;display:block;text-overflow:ellipsis}
-  .bar .trail .crumb:first-child{display:flex}
+  .bar .trail .crumb:first-child{display:flex;max-width:none}
   .bar .trail .name{font-size:20px;min-width:115px}
   .tools{flex-wrap:wrap}
   .tools .btn{white-space:nowrap}
-  .card{top:var(--bar-height);max-height:calc(100% - var(--bar-height) - var(--pet-clearance,16px));width:min(320px,calc(100% - 32px));overscroll-behavior:contain}
+  .card{top:var(--bar-height);max-height:calc(100% - var(--bar-height) - 68px);width:min(320px,calc(100% - 32px));overscroll-behavior:contain}
   .card>*{flex-shrink:0}
   .card.left{right:auto;left:16px}
   .card :global(.ib-title){padding-right:40px}
@@ -1018,16 +1149,15 @@
   .estimate span{font:600 16px var(--font-display);white-space:nowrap}
   .journey .route small{margin-top:3px}
   .pin.sel,.pin:hover{z-index:1}
-  .pin.nested .seal::after{content:"›";font:600 16px/14px var(--font-display);position:absolute;right:-10px;top:11px;width:15px;height:15px;background:var(--accent);color:var(--accent-ink);border:1px solid var(--bg-note);border-radius:50%;transform:rotate(45deg)}
-  .pl{max-width:180px;overflow:hidden;text-overflow:ellipsis}
+
   @container (max-width:1130px){
     .bar .tools .btn{padding-inline:6px}
     .bar.deep .trail{flex-basis:100%}
-    .bar.deep~.card{--bar-height:112px}
+
   }
-  @container (max-width:920px){
+  @container (max-width:1000px){
     .bar .trail{flex-basis:100%}
-    .bar~.card{--bar-height:112px}
+
     .bar .trail .crumb{max-width:98px}
   }
   @container (max-width:690px){
@@ -1038,7 +1168,7 @@
     .bar .tools{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin}
     .bar .tools button{font-size:12px;padding-inline:4px}
     .bar .trail .crumb{max-width:75px}
-    .bar~.card{--bar-height:120px}
+    .legend{display:none}
     .hint{display:none}
     .measure-bar{bottom:62px;max-width:calc(100% - 32px)}
   }

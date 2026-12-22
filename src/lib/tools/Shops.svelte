@@ -3,17 +3,18 @@
   import {showMenu} from '../contextmenu.svelte';
   import {compendium,type Entry} from './compendium.svelte';
   import {drawer} from './reference.svelte';
-  import {marketPrice,asking,pricePercent,type ShopPricing} from './tableMath';
+  import {marketPrice,pricePercent,shopCatalogue,copper,priceText,stockPrice,basePrice,type Shop,type StockLine} from './tableMath';
   import {cardTypeIds} from '../seed';
-  import {toolkit,dismiss} from '../toolkit.svelte';
+  import {toolkit,dismiss,showTool} from '../toolkit.svelte';
   import {catalogFor,tableKey,type Edits} from './tableLibrary';
-  import {quickRoll} from './rollTables';
+  import {quickRoll,generate} from './rollTables';
   import {read} from './readTable';
   import {roll} from './dice';
   import Icon from '../components/Icon.svelte';
-  interface Shop extends ShopPricing{detail?:string;id:string;keeper?:string;page?:string;name:string;kind:string;till:number;stock:{slug:string;qty:number}[]}
+  let customPrice=$state(''),rolling=$state(false);
+  let sale=$state<{shopId:string;slug:string;price:number;name:string}>();
   compendium.load();
-  const kinds:Record<string,string[]>={'General goods':['item','armor','weapon'],Armoury:['weapon','armor'],Supplies:['item'],Herbalist:['item'],Outfitter:['item','weapon'],Curios:['item']};
+  const kinds=['General goods','Armoury','Herbalist','Supplies','Outfitter','Curios'];
   const saved=$derived((app.settings.shopsV1 as Shop[]|undefined)??[]);
   const blank=():Shop=>({id:'',name:'',kind:'General goods',percent:100,till:0,stock:[]});
   const initial=()=>{
@@ -21,21 +22,83 @@
     toolkit.shop=undefined;
     return found?$state.snapshot(found):blank();
   };
-  let shop=$state<Shop>(initial()),q=$state('');
-  $effect(()=>{if(toolkit.shop){shop=initial();q=''}});
+  const initialShop=initial();
+  let shop=$state<Shop>(initialShop),q=$state('');
+  $effect(()=>{if(toolkit.shop)choose(initial())});
+  const catalog=$derived(catalogFor(app.pages,app.settings[tableKey] as Edits));
+  let trade=$state('General goods'),count=$state(8);
+  let generator=$state(!initialShop.id);
+  const stockFor=(key:string)=>catalog.find(s=>s.folder==='Shops'&&s.name===key);
+  function stockOptions(key:string){
+    const source=stockFor(key);
+    return shopCatalogue(source?.body??'');
+  }
   const goods=$derived.by(()=>{
     const seen=new Set<string>();
     return compendium.entries.filter(e=>{
-      if(!kinds[shop.kind].includes(e.kind)||!(Number(e.data.cost)>0)||seen.has(e.name))return false;
-      const subject=e.name+' '+e.data.type;
-      if(shop.kind==='Herbalist'&&!/herb|poison|antitoxin|potion|healer|vial|acid|alchemist|perfume|oil|flask|holy water/i.test(subject))return false;
-      if(shop.kind==='Outfitter'&&!/rope|arrows|rations|torch|bedroll|tent|backpack|water|bow|bolt|cloak|climber|coat|lamp|lantern|tinder|blanket/i.test(subject))return false;
-      if(shop.kind==='Curios'&&!/spell|book|scroll|arcane|focus|wand|crystal|ink|paper|quill|glass|orb|amulet|relic/i.test(subject))return false;
-      if(['General goods','Supplies'].includes(shop.kind)&&['$G','$A','SHP','AIR','VEH'].includes(e.data.type))return false;
+      if(!['item','weapon','armor'].includes(e.kind)||!copper(e.data.cost)||seen.has(e.name))return false;
       seen.add(e.name);return true;
     });
   });
-  const price=(e:Entry)=>asking(Number(e.data.cost),shop);
+  const inventory=$derived(shop.stock.map(line=>{
+    const item=compendium.bySlug(line.slug);
+    const cost=item?.data.cost;
+    return {line,item,cost,name:line.name??item?.name,base:basePrice(line,cost),price:stockPrice(line,cost,shop)};
+  }));
+  const value=$derived(inventory.reduce((sum,row)=>sum+row.price*row.line.qty,0));
+  const variation=()=>Math.floor(Math.random()*21)-10;
+  function editPrice(line:StockLine,input:HTMLInputElement,base:number){
+    const next=copper(input.value);
+    if(next){line.baseCp=next;persist()}
+    else app.notify('Enter a positive price such as 2 gp 5 sp.','error');
+    input.value=priceText(next??base);
+  }
+  function custom(){
+    const cp=copper(customPrice);
+    if(!cp||!q.trim())return;
+    shop.stock.push({slug:'custom-'+crypto.randomUUID(),name:q.trim(),baseCp:cp,qty:1});
+    q='';customPrice='';persist();
+  }
+  function sell(line:StockLine,price:number,name:string){
+    if(!price||!line.qty)return;
+    line.qty--;shop.till+=price;
+    sale={shopId:shop.id,slug:line.slug,price,name};
+    persist();
+  }
+  function undoSale(){
+    const line=shop.stock.find(r=>r.slug===sale?.slug);
+    if(!sale||sale.shopId!==shop.id||!line)return;
+    line.qty++;shop.till-=sale.price;sale=undefined;persist();
+  }
+  const shopNames:Record<string,string>={'General goods':'General Store',Armoury:'Blacksmith',Supplies:'General Store',Herbalist:'Alchemist',Outfitter:'Tailor',Curios:'Magic Shop'};
+  async function rollShop(){
+    const current=shop;
+    if(rolling||!stockOptions(trade).length)return;
+    rolling=true;
+    try{
+      const kind=trade;
+      async function draw(path:string){
+        const src=catalog.find(s=>s.folder+'/'+s.name===path);
+        if(!src)throw Error(path);
+        return (await generate(src,(await read(src))[0],catalog,read,roll)).text;
+      }
+      const [title,npc,detail]=await Promise.all([draw('Names/Shops/'+shopNames[kind]+' Names'),
+        quickRoll('NPC','',catalog,read,roll),draw('Details/NPC/Secrets')]);
+      if(current!==shop)return;
+      const keeper=npc.parts?.Name||npc.text.split(' · ')[0];
+      let name=title,index=2;
+      while(saved.some(s=>s.name===name)||app.pageByTitle.has(name.toLowerCase()))name=title+' '+index++;
+      choose({...blank(),kind,name,keeper,detail:'The merchant '+detail});
+      restock(count);
+      generator=false;
+    }catch{app.notify('Check shop names and NPC details in Roll Tables.','error')}
+    finally{rolling=false}
+  }
+  async function copyStock(){
+    const lines=inventory.filter(r=>r.name&&r.price&&r.line.qty>0).map(r=>r.name+' × '+r.line.qty+' · '+marketPrice(r.price)+' each');
+    try{await navigator.clipboard.writeText([shop.name,...lines].join('\n'));app.notify('Stock list copied.')}
+    catch{app.notify('Could not copy the stock list.','error')}
+  }
   function add(e:Entry,qty=1){
     const line=shop.stock.find(r=>r.slug===e.slug);
     if(line)line.qty+=qty;else shop.stock.push({slug:e.slug,qty});
@@ -50,13 +113,17 @@
       persist();
     }catch{app.notify('Check the NPC table in Library.','error')}
   }
-  function restock(){
-    const pool=goods.filter(e=>!shop.stock.some(r=>r.slug===e.slug&&r.qty>0));
-    for(let n=0;n<8&&pool.length;n++){
-      const [e]=pool.splice(Math.floor(Math.random()*pool.length),1);
-      const row=shop.stock.find(r=>r.slug===e.slug);
-      const qty=Math.floor(Math.random()*5)+1;
-      if(row)row.qty=qty;else shop.stock.push({slug:e.slug,qty});
+  const norm=(name:string)=>name.replaceAll('’',"'").toLowerCase();
+  function restock(limit=8){
+    const pool=stockOptions(shop.kind).filter(e=>!inventory.some(r=>r.line.qty>0&&r.name&&norm(r.name)===norm(e.name)));
+    if(!pool.length){app.notify('No new lines available in this trade.');return}
+    for(let n=0;n<limit&&pool.length;n++){
+      const [entry]=pool.splice(Math.floor(Math.random()*pool.length),1);
+      const item=goods.find(e=>norm(e.name)===norm(entry.name));
+      const row=inventory.find(r=>r.name&&norm(r.name)===norm(entry.name));
+      const qty=Math.floor(Math.random()*entry.max)+1;
+      if(row)row.line.qty=qty;
+      else shop.stock.push({slug:item?.slug??'stock-'+crypto.randomUUID(),name:entry.name,baseCp:entry.baseCp,qty,variation:variation()});
     }
     persist();
   }
@@ -83,6 +150,7 @@
   ] as const;
   function choose(next?:Shop){
     shop=next?$state.snapshot(next):blank();
+    generator=!next?.id; sale=undefined;customPrice='';
     q='';
   }
 </script>
@@ -104,14 +172,26 @@
     {/each}
   </aside>
   <article>
+  <details class="generate" bind:open={generator}>
+    <summary><Icon name="dices" size={15}/> Roll a new shop <small>{trade} · Up to {count} lines</small></summary>
+    <div class="line">
+    <select class="input" aria-label="New shop trade" bind:value={trade}>
+      {#each kinds as k}<option>{k}</option>{/each}
+    </select>
+    <label>Stock lines<input type="number" class="input" min="1" max="99" value={count}
+      onchange={e=>{count=Math.max(1,Math.min(99,Math.trunc(+e.currentTarget.value)));e.currentTarget.value=String(count)}}/></label>
+    <button class="btn small primary" disabled={!stockOptions(trade).length||rolling} onclick={rollShop}><Icon name="dices" size={15}/>Roll new shop</button>
+    <button class="btn small ghost" onclick={()=>{toolkit.tableTarget=stockFor(trade)?.key;showTool('Roll Tables')}}>Stock table</button>
+    </div>
+  </details>
   <div class="line">
     <input class="title" aria-label="Shop name" placeholder="Name your shop" bind:value={shop.name} onchange={persist}/>
     <button class="btn small" disabled={!shop.name.trim()} onclick={note}>{app.pages.some(p=>p.id===shop.page)||app.pageByTitle.has(shop.name.trim().toLowerCase())?'Open note':'Create shop note'}</button>
     <button class="btn small" disabled={!shop.id} onclick={e=>showMenu(e,[{label:'Delete shop',danger:true,confirm:true,run:async()=>{await app.setSetting('shopsV1',saved.filter(s=>s.id!==shop.id));shop=blank()}}])}>Delete</button>
   </div>
   <div class="line">
-    <select class="input" aria-label="Trade" bind:value={shop.kind} onchange={()=>queueMicrotask(persist)}>
-      {#each Object.keys(kinds) as k}<option>{k}</option>{/each}
+    <select class="input" aria-label="Shop trade" bind:value={shop.kind} onchange={()=>queueMicrotask(persist)}>
+      {#each kinds as k}<option>{k}</option>{/each}
     </select>
     <input class="input" aria-label="Merchant" placeholder="Merchant" bind:value={shop.keeper} onchange={persist}/>
     <button class="btn small" onclick={merchant}>Roll merchant</button>
@@ -132,42 +212,64 @@
     {/each}
     <div class="line">
       <label>Base price % <input class="input" type="number" min="1" max="1000" value={shop.percent} onchange={e=>{shop.percent=Math.max(1,Math.min(1000,+e.currentTarget.value));e.currentTarget.value=String(shop.percent);persist()}}/></label>
+      <input aria-label="Adjust base price" type="range" min="50" max="150" step="5" value={shop.percent}
+        oninput={e=>shop.percent=+e.currentTarget.value} onchange={persist}/>
+      <button class="btn small ghost" disabled={shop.percent===100} onclick={()=>{shop.percent=100;persist()}}>Reset</button>
       <strong>Asking {pricePercent(shop)}%</strong>
     </div>
   </div>
   <div class="line">
     <h3>Stock</h3>
-    <span>{shop.stock.reduce((n,r)=>n+r.qty,0)} items</span>
+    <span>{shop.stock.reduce((n,r)=>n+r.qty,0)} items · {marketPrice(value)} in stock</span>
     <strong>Sales · {marketPrice(shop.till)}</strong>
-    <button class="btn small primary" disabled={!goods.length||!shop.name.trim()} onclick={restock}>Restock</button>
+    <button class="btn small ghost" disabled={!value} onclick={copyStock}><Icon name="copy" size={14}/>Copy player list</button>
+    <button class="btn small primary" disabled={!shop.name.trim()||!stockOptions(shop.kind).length} onclick={()=>restock()}>Restock</button>
   </div>
-  <input class="input" type="search" placeholder="Find goods to stock" disabled={!shop.name.trim()} bind:value={q}/>
-  {#if compendium.status==='missing'}<p>Choose a shared folder with compendium.json.gz in Settings.</p>{/if}
+  {#if sale?.shopId===shop.id&&sale&&shop.stock.some(r=>r.slug===sale?.slug)}
+    <div class="line receipt">Sold {sale.name} · {marketPrice(sale.price)}
+      <button class="btn small ghost" onclick={undoSale}><Icon name="rotate-ccw" size={13}/>Undo sale</button>
+    </div>
+  {/if}
+  <input class="input" type="search" placeholder="Find goods or type a custom item"  disabled={!shop.name.trim()} bind:value={q}/>
+  {#if compendium.status==='missing'}<p>Choose a shared compendium in Settings to search additional goods.</p>{/if}
   {#if q.trim()}
+    <div class="line">
+      <input class="input" aria-label="Custom item price" placeholder="Base price, e.g. 2 gp 5 sp" bind:value={customPrice}/>
+      <button class="btn small" disabled={!copper(customPrice)} onclick={custom}>Add “{q.trim()}”</button>
+    </div>
     <section>
       {#each goods.filter(e=>e.name.toLowerCase().includes(q.trim().toLowerCase())).slice(0,30) as item}
-        <button onclick={()=>add(item)}>{item.name}<span>{marketPrice(price(item))} ＋</span></button>
-      {:else}No priced goods match this trade.{/each}
+        <button onclick={()=>add(item)}>{item.name}<span>{marketPrice(copper(item.data.cost)!)} ＋</span></button>
+      {:else}No priced matches. Enter a price to add this item.{/each}
     </section>
   {/if}
   {#if shop.stock.length}<div class="row labels"><span>Item</span><span>Stock</span><span>Base</span><span>Asking</span><span class="range">Haggle range</span></div>{/if}
-  {#each shop.stock as r,i (r.slug)}
-    {@const item=compendium.bySlug(r.slug)}
+  {#each inventory as row,i (row.line.slug)}
+    {@const r=row.line}
     <div class="row">
-      {#if item}
-        <button class="name" onclick={()=>drawer.showEntry(item)}>{item.name}</button>
-        <input class="input" type="number" aria-label={item.name+' in stock'} min="0" value={r.qty} onchange={e=>{r.qty=Math.max(0,Math.floor(+e.currentTarget.value));e.currentTarget.value=String(r.qty);persist()}}/>
-        <span>{marketPrice(Math.round(item.data.cost*100))}</span>
-        <b>{marketPrice(price(item))}</b>
-        <span class="range">{marketPrice(asking(item.data.cost,shop,-15))} – {marketPrice(asking(item.data.cost,shop,15))}</span>
-        <button class="btn small" disabled={!r.qty||!shop.name.trim()} onclick={()=>{r.qty--;shop.till+=price(item);persist()}}>Sell</button>
-      {:else}Unavailable · {r.slug}{/if}
+      {#if row.name&&row.base}
+        {#if row.item}<button class="name" onclick={()=>drawer.showEntry(row.item!)}>{row.name}</button>
+        {:else}<span class="name">{row.name}</span>{/if}
+        <input class="input" type="number" aria-label={row.name+' in stock'} min="0" value={r.qty} onchange={e=>{r.qty=Math.max(0,Math.floor(+e.currentTarget.value));e.currentTarget.value=String(r.qty);persist()}}/>
+        <input class="input cost" aria-label={row.name+' base price'} value={priceText(row.base)} onchange={e=>editPrice(r,e.currentTarget,row.base!)}/>
+        <b title={'Market variation '+(r.variation??0)+'%'}>{marketPrice(row.price)}</b>
+        <span class="range">{marketPrice(stockPrice(r,row.cost,shop,-15))} – {marketPrice(stockPrice(r,row.cost,shop,15))}</span>
+        <button class="btn small" disabled={!r.qty||!shop.name.trim()} onclick={()=>sell(r,row.price,row.name!)}>Sell</button>
+      {:else}<span class="missing">Unavailable · {r.slug}</span>{/if}
       <button class="btn icon ghost" aria-label="Remove from stock" onclick={()=>{shop.stock.splice(i,1);persist()}}><Icon name="x" size={14}/></button>
     </div>
   {/each}
   </article>
 </div>
 <style>
+  .generate{border:1px solid var(--line-strong);border-radius:var(--radius-sm);background:var(--bg-raised)}
+  .generate summary{cursor:pointer;padding:9px 12px;font-weight:600;color:var(--accent)}
+  .generate small{display:inline;color:var(--ink-2);margin-left:8px}
+  .generate .line{padding:3px 12px 12px}
+  .receipt{border-bottom:1px solid var(--line);padding-bottom:10px}
+  .receipt button{margin-left:auto}
+  .missing{grid-column:1/-2}
+  .cost{padding:5px;font-size:12px;width:100%}
   .shop{display:grid;grid-template-columns:200px minmax(0,1fr);gap:22px;font-size:13px}
   aside,article{display:grid;align-content:start;min-width:0;gap:10px}
   aside{padding-right:16px;border-right:1px solid var(--line)}
@@ -182,6 +284,7 @@
   .line>input.input{flex:1;min-width:130px}
   .input{min-width:0}
   .pricing{display:grid;grid-template-columns:4fr 5fr;gap:14px;background:var(--bg-raised);border:1px solid var(--line);padding:14px;margin:5px 0 11px;font-size:12px}
+  .pricing input[type=range]{accent-color:var(--accent);flex:1;min-width:90px}
   .pricing .line{grid-column:1/-1}
   .choices>div{display:flex;flex-wrap:wrap;margin-top:6px}
   .choices button{flex:1;padding:7px 5px;color:var(--ink);border:1px solid var(--line);margin-left:-1px}
@@ -200,7 +303,17 @@
     .compact{display:block;flex:1}
     aside input,.record{display:none}
   }
-  @container(max-width:520px){.row{grid-template-columns:1fr 54px 1fr auto 26px;gap:4px}.row>:nth-child(3){display:none}}
+  @container(max-width:520px){
+    .row{grid-template-columns:minmax(0,1fr) 52px 72px 28px;gap:6px}
+    .row .name,.labels span:first-child{grid-column:1/3}
+    .row input[type=number],.labels span:nth-child(2){grid-row:1;grid-column:3}
+    .row .cost{grid-row:2;grid-column:1}
+    .row b{grid-row:2;grid-column:2;text-align:right}
+    .row .btn.icon{grid-row:1;grid-column:4}
+    .row .btn:not(.icon){grid-column:3/5;grid-row:2}
+    .labels span:nth-child(n+3){display:none}
+    .generate small{display:block}
+  }
   section{max-height:184px;overflow:auto}
   section button{display:flex;justify-content:space-between;width:100%;color:var(--ink);padding:7px}
   section button:hover{background:var(--accent-soft)}

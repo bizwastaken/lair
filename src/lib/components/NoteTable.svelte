@@ -218,8 +218,8 @@
   th button .up { transform:rotate(180deg); }
   td { padding:9px 15px; line-height:1.45; overflow-wrap:anywhere; background:var(--row); }
   tr { --row:var(--bg-raised); }
-  tbody tr:nth-child(even) { --row:color-mix(in srgb,var(--line-strong) 8%,var(--bg-raised)); }
-  tbody tr:hover, tbody tr:focus-within { --row:color-mix(in srgb,var(--brass) 17%,var(--bg-raised)); cursor:pointer; }
+  tbody tr:nth-child(even) { --row:var(--stripe); }
+  tbody tr:hover, tbody tr:focus-within { --row:color-mix(in srgb,var(--accent) 12%,var(--bg-raised)); cursor:pointer; }
   tr + tr td { border-top:1px solid var(--line); }
   td:first-child { position:sticky; left:0; z-index:1; }
   th:first-child { left:0; z-index:3; }

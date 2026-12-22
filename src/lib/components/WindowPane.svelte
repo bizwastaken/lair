@@ -6,12 +6,18 @@
   import {app} from '../store.svelte';
   import PaneContent from './PaneContent.svelte';
 
-  let {id,title=id,children,wide=false,onreturn,onpop}:{id:string;title?:string;children:Snippet;wide?:boolean;onpop?:()=>void;onreturn?:()=>void}=$props();
+  let {id,title=id,children,wide=false,onreturn,onpop,target}:{target?:HTMLElement;id:string;title?:string;children:Snippet;wide?:boolean;onpop?:()=>void;onreturn?:()=>void}=$props();
   let anchor:HTMLDivElement;
+  let container=$state<HTMLDivElement>();
+  // Reparent the live tool when it moves between a workspace tab and the sidebar.
+  $effect(()=>{
+    if(container&&!detached[id])(target??anchor).append(container);
+  });
   onMount(()=>{
     // Keep event delegation rooted in the moving host, including in WebView2.
     const host=document.createElement('div');
     host.style.display='contents';
+    container=host;
     anchor.append(host);
     const component=mount(PaneContent,{target:host,props:{children,id}});
     let child:Window|null=null;
@@ -76,6 +82,7 @@
       panes.delete(id);
       restore(true);
       void unmount(component);
+      host.remove();
     };
   });
 </script>

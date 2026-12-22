@@ -11,7 +11,7 @@
   import { KIND_INFO } from '../props/fields';
   import CalendarEditor from '../calendar-ui/CalendarEditor.svelte';
   import { fmtLong } from '../calendar';
-  import { DEFAULT_PALETTE, PALETTES } from '../palettes';
+  import StyleSettings from './StyleSettings.svelte';
 
   let { tab = 'world' }: { tab?: string } = $props();
   let current = $state('world');
@@ -23,7 +23,7 @@
     ['world', 'World', 'castle'],
     ['types', 'Types', 'layers'],
     ['calendar', 'Calendar', 'calendar-days'],
-    ['look', 'Look', 'sparkles'],
+    ['look', 'Style Settings', 'palette'],
     ['device', 'This computer', 'folder'],
   ] as const;
 
@@ -101,7 +101,8 @@
   }
 </script>
 
-<div class="settings fade-in">
+<div class="settings-host">
+<div class="settings fade-in" class:styling={current==='look'}>
   <nav class="tabs glass">
     {#each TABS as [id, label, icon]}
       <button class:on={current === id} onclick={() => ((current = id), (editingType = null))}><Icon name={icon} size={15} /> {label}</button>
@@ -205,37 +206,7 @@
         <button class="btn" onclick={() => editType()}><Icon name="plus" size={14} /> New type</button>
       {/if}
     {:else if current === 'look'}
-      <h2>Look</h2>
-      <div class="field">
-        <span>Appearance</span>
-        <div class="chips">
-          <button class="chip" class:on={app.parchment} onclick={() => app.setSetting('pageStyle','wayfarer')}>Parchment</button>
-          <button class="chip" class:on={!app.parchment && app.settings.pageStyle !== 'parchment' && app.settings.pageStyle !== 'codex'} onclick={() => app.setSetting('pageStyle','dark')}>Dark</button>
-          <button class="chip" class:on={app.settings.pageStyle === 'parchment' || app.settings.pageStyle === 'codex'} onclick={() => app.setSetting('pageStyle','codex')}>Light</button>
-        </div>
-      </div>
-      {#if !app.parchment}
-      <div class="field">
-        <span>Palette</span>
-        <p class="muted small">The same palettes as Campaign look in your Obsidian vault. Importing the vault picks the one you use there.</p>
-        <div class="palettes">
-          {#each Object.entries(PALETTES) as [pid, p] (pid)}
-            <button class="pal" class:on={(app.settings.palette ?? DEFAULT_PALETTE) === pid} onclick={() => app.setSetting('palette', pid)} style:background={p.note} style:color={p.text}>
-              <span class="pal-sw">{#each [p.accent, ...p.h.slice(0, 4)] as c}<i style:background={c}></i>{/each}</span>
-              <span class="pal-name" style:color={p.h[0]}>{p.name}</span>
-            </button>
-          {/each}
-        </div>
-      </div>
-      <div class="field">
-        <span>Corners</span>
-        <div class="chips">
-          <button class="chip" class:on={app.settings.corners === 'square'} onclick={() => app.setSetting('corners', 'square')}>Square</button>
-          <button class="chip" class:on={(app.settings.corners ?? 'soft') === 'soft'} onclick={() => app.setSetting('corners', 'soft')}>Slightly rounded</button>
-          <button class="chip" class:on={app.settings.corners === 'round'} onclick={() => app.setSetting('corners', 'round')}>Rounded</button>
-        </div>
-      </div>
-      {/if}
+      <StyleSettings>
       <div class="field">
         <span>Campaign banner</span>
         <div class="row">
@@ -246,13 +217,14 @@
       <div class="field">
         <span>Backdrop</span>
         <div class="backdrop-preview" style:background-image={app.settings.backdrop ? `url("${app.settings.backdrop}")` : undefined}>
-          {#if !app.settings.backdrop}<span class="muted">Built-in painted light for {app.settings.genre ?? 'Fantasy'}</span>{/if}
+          {#if !app.settings.backdrop}<span class="muted">Default background for {app.settings.genre ?? 'Fantasy'}</span>{/if}
         </div>
         <div class="row">
           <button class="btn primary" onclick={setBackdrop}><Icon name="image" size={14} /> Choose image</button>
           {#if app.settings.backdrop}<button class="btn" onclick={() => app.setSetting('backdrop', '')}>Use built-in</button>{/if}
         </div>
       </div>
+      </StyleSettings>
     {:else if current === 'device'}
       <h2>This computer</h2>
       <p class="muted small">Gamemaster {__APP_VERSION__} · Built {new Date(__BUILD_TIME__).toLocaleDateString()}</p>
@@ -284,49 +256,27 @@
     {/if}
   </section>
 </div>
+</div>
 
 <style>
-  .palettes {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-    gap: 8px;
-  }
-  .pal {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 8px;
-    padding: 10px 12px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-sm);
-    text-align: left;
-  }
-  .pal.on {
-    outline: 2px solid var(--accent);
-    outline-offset: 1px;
-  }
-  .pal-sw {
-    display: flex;
-    gap: 4px;
-  }
-  .pal-sw i {
-    width: 14px;
-    height: 14px;
-    border-radius: 50%;
-  }
-  .pal-name {
-    font-family: var(--font-display);
-    font-weight: 700;
-    font-size: 15px;
-  }
+  .settings-host{container:settings / inline-size}
   .settings {
     max-width: 1040px;
     margin: 0 auto;
     padding: 56px 40px;
     display: grid;
-    grid-template-columns: 220px 1fr;
+    grid-template-columns: 184px minmax(0,1fr);
     gap: 18px;
     align-items: start;
+  }
+  .settings.styling{max-width:1370px;padding:32px clamp(16px,3vw,40px)}
+  .styling .pane{min-width:0;container-type:inline-size}
+  .styling .field:last-child{margin:0}
+  .styling .tabs{position:sticky;top:18px}
+  @container settings (max-width:1020px){
+    .settings,.settings.styling{grid-template-columns:minmax(0,1fr);padding:16px}
+    .settings .pane{padding:16px}
+    .settings .tabs{position:static;flex-direction:row;flex-wrap:wrap}
   }
   .tabs {
     padding: 6px;
@@ -338,7 +288,7 @@
     align-items: center;
     gap: 9px;
     padding: 9px 10px;
-    border-radius: 8px;
+    border-radius: var(--radius-sm);
     color: var(--ink-2);
     text-align: left;
   }
@@ -410,7 +360,7 @@
     place-items: center;
     width: 32px;
     height: 32px;
-    border-radius: 8px;
+    border-radius: var(--radius-sm);
     border: 1px solid var(--line);
   }
   .ic.on {
@@ -472,9 +422,9 @@
   }
   .backdrop-preview {
     height: 160px;
-    border-radius: 6px;
+    border-radius: var(--radius-sm);
     border: 1px solid var(--line);
-    background: rgba(0, 0, 0, 0.25) center / cover;
+    background: var(--bg-embed) center / cover;
     display: grid;
     place-items: center;
   }
@@ -482,8 +432,8 @@
     font-family: ui-monospace, Menlo, monospace;
     font-size: 12.5px;
     padding: 8px 10px;
-    border-radius: 8px;
-    background: rgba(0, 0, 0, 0.25);
+    border-radius: var(--radius-sm);
+    background: var(--bg-embed);
     color: var(--ink-2);
     overflow-wrap: anywhere;
   }

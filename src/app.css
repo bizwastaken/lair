@@ -9,7 +9,8 @@
   corners are settings (src/lib/palettes.ts sets these variables at runtime).
 */
 :root {
-  --font-display: 'Newsreader Variable', 'Book Antiqua', 'Palatino Linotype', Georgia, serif;
+  --font-display: var(--font-book);
+  --font-book: 'Newsreader Variable', 'Book Antiqua', 'Palatino Linotype', Georgia, serif;
   --font-ui: 'Inter Variable', system-ui, 'Segoe UI', -apple-system, sans-serif;
   --h-rule: 1;
 
@@ -65,6 +66,7 @@
   line-height: 1.1;
 
   color-scheme: dark;
+  accent-color:var(--accent);
   font-family: var(--font-ui);
   font-size: 15px;
   line-height: 1.5;
@@ -110,13 +112,13 @@ a {
 }
 
 ::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
+  width: var(--scroll-width,10px);
+  height: var(--scroll-width,10px);
 }
 ::-webkit-scrollbar-thumb {
   background: color-mix(in srgb, var(--ink) 12%, transparent);
   border-radius: 6px;
-  border: 3px solid transparent;
+  border: 2px solid transparent;
   background-clip: padding-box;
 }
 ::-webkit-scrollbar-track {
@@ -152,7 +154,7 @@ h4,
   padding: 0 12px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--line-strong);
-  background: rgba(10, 12, 10, 0.35);
+  background: var(--bg-raised);
   color: var(--ink-2);
   font-size: 12.5px;
   letter-spacing: 0.01em;
@@ -161,12 +163,12 @@ h4,
 }
 .chip:hover {
   color: var(--ink);
-  border-color: rgba(236, 230, 214, 0.3);
+  border-color: var(--accent);
 }
 .chip.on {
-  color: var(--ink);
-  background: var(--accent-soft);
-  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  color: var(--accent-ink);
+  background: var(--accent);
+  border-color: var(--accent);
 }
 
 .btn {
@@ -224,7 +226,7 @@ h4,
   background: color-mix(in srgb, var(--ink) 6%, transparent);
 }
 .btn:disabled {
-  opacity: 0.45;
+  opacity: .58;
   pointer-events: none;
 }
 
@@ -233,8 +235,9 @@ h4,
   height: 34px;
   padding: 0 11px;
   border-radius: var(--radius-sm);
-  border: 1px solid var(--line);
+  border: 1px solid var(--line-strong);
   background: var(--bg-input);
+  color:var(--ink);
   outline: none;
   transition: border-color 0.15s;
 }
@@ -496,8 +499,8 @@ details.callout > summary {
   margin-bottom: 0;
 }
 .callout-secret {
-  border-left-color: #b48ad6;
-  background: rgba(180, 138, 214, 0.07);
+  border-left-color: var(--secret-ink);
+  background: color-mix(in srgb,var(--secret-ink) 7%,transparent);
 }
 .callout-secret .callout-title {
   color: var(--secret-ink, #d3b5ec);
@@ -608,22 +611,32 @@ details.callout[open] > summary::after { content: '−'; }
   --copper:#984123;
   --paper-shadow:0 2px 4px #452a1008;
 }
-html.manuscript { --danger:#90271b; }
-.manuscript .btn.primary { background:var(--accent); color:var(--accent-ink); }
-.manuscript .btn.primary:hover { background:var(--accent-lite); }
-.manuscript .chip { background-color:var(--bg-raised); color:var(--ink-2); border-color:var(--line-strong); }
-.manuscript .chip.on { color:var(--accent-ink); background:var(--accent); }
-.manuscript .input { background-color:var(--bg-input); color:var(--ink); border-color:var(--line-strong); }
-.manuscript .input::placeholder { color:var(--ink-3); }
-.manuscript .btn:disabled { opacity:.62; }
-.manuscript .main { background-color:var(--bg-note); }
-.manuscript .main .painted-title {
+.input::placeholder { color:var(--ink-3); }
+.main .painted-title {
   font:550 clamp(34px,3.5vw,49px)/1.03 var(--font-display);
   color:var(--on-art); text-shadow:0 2px 6px #1a0c06a6; letter-spacing:-.025em;
 }
-.manuscript .main .btn.ghost:hover { background-color:var(--accent-soft); }
-.manuscript .main .title { font-weight:600; }
-.manuscript .main .chapter { letter-spacing:.12em; color:var(--copper); }
-.manuscript .main .cm-h { font-weight:600; }
-.manuscript .main .cm-h2 { color:var(--h2); }
-.manuscript .main .ib-title { color:var(--accent-ink); background:var(--accent); }
+.main .btn.ghost:hover { background-color:var(--accent-soft); }
+.main .title { font-weight:600; }
+.main .chapter { letter-spacing:.12em; color:var(--accent); }
+.main .cm-h { font-weight:600; }
+.main .ib-title { color:var(--accent-ink); background:var(--accent); }
+
+/* Shared vault styles for the editor, previews and detached panes. */
+.main .doc .prose{max-width:100%;font-size:var(--note-size);line-height:var(--note-leading);font-family:var(--note-font)}
+html[data-tabs=bottom] .rail .note.active{box-shadow:inset 0 -2px var(--accent)}
+html.striped .prose table tbody tr:nth-child(even){background:var(--stripe)}
+html.calm :is(.toolbar,.rail,.crumbs):not(:hover,:focus-within){opacity:.68}
+html.line-highlight .live .cm-writing:not(.cm-callout){background-color:color-mix(in srgb,var(--accent) 7%,transparent)}
+html.hide-hints .live .cm-hint{color:transparent;font-size:0;line-height:12px;min-height:12px}
+html.large-checks :is(.cm-check,.prose input[type=checkbox],.sample-check){width:19px;height:19px;vertical-align:middle}
+html.readable-done .live .cm-done{color:var(--ink);text-decoration:none}
+html[data-headings=plain] :is(.live .cm-h,.prose h2,.prose h3,.sample-heading){border-bottom:none}
+html[data-headings=band] :is(.live .cm-h,.prose h2,.prose h3,.sample-heading){
+  background:color-mix(in srgb,currentColor 9%,transparent);
+  border-left:3px solid currentColor;
+  border-bottom:0;
+  padding-left:10px;
+  padding-block:.24em;
+}
+html[data-headings=underline] .live .cm-h3{border-bottom:1px solid color-mix(in srgb,var(--h3) 35%,transparent)}

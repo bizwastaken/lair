@@ -19,7 +19,7 @@
   async function deploy(e:Encounter,start=false){
     const foes=e.foes.map(f=>({...f,entry:compendium.bySlug(f.slug)!}));
     if(foes.some(f=>!f.entry))return;
-    await initiative.addEncounter(foes,start);
+    await initiative.addEncounter(foes,start,e.memberIds,e.levels);
     drawer.close();showTool('Initiative');
   }
 </script>

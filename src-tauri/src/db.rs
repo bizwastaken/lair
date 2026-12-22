@@ -205,6 +205,10 @@ pub struct BattleMap {
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct MapSummary {
+    #[serde(default)]
+    pub category: String,
+    #[serde(default)]
+    pub caption: String,
     pub id: String,
     pub name: String,
     pub image: String,
@@ -817,10 +821,10 @@ impl Db {
     pub fn list_maps(&self) -> Result<Vec<MapSummary>> {
         let mut st = self
             .conn
-            .prepare("SELECT id, name, image, updated, COALESCE(json_array_length(data, '$.pins'), 0) FROM maps ORDER BY name COLLATE NOCASE")
+            .prepare("SELECT id, name, image, updated, COALESCE(json_array_length(data, '$.pins'), 0), COALESCE(json_extract(data, '$.category'), ''), COALESCE(json_extract(data, '$.caption'), '') FROM maps ORDER BY name COLLATE NOCASE")
             .map_err(e)?;
         let rows = st
-            .query_map([], |r| Ok(MapSummary { id: r.get(0)?, name: r.get(1)?, image: r.get(2)?, updated: r.get(3)?, pins: r.get(4)? }))
+            .query_map([], |r| Ok(MapSummary { id: r.get(0)?, name: r.get(1)?, image: r.get(2)?, updated: r.get(3)?, pins: r.get(4)?, category: r.get(5)?, caption: r.get(6)? }))
             .map_err(e)?;
         rows.collect::<std::result::Result<_, _>>().map_err(e)
     }
@@ -1008,14 +1012,18 @@ mod tests {
             .save_map(WorldMap { id: String::new(), name: "Obojima".into(), image: "assets/map.png".into(), data: Value::Null, updated: 0 })
             .unwrap();
         assert_eq!(m.data["pins"], serde_json::json!([]));
+        assert!(db.list_maps().unwrap()[0].category.is_empty());
         let mut m2 = m.clone();
-        m2.data = serde_json::json!({ "pins": [{ "id": "p", "x": 0.5, "y": 0.25, "title": "Yatamon" }] });
+        m2.data = serde_json::json!({ "category":"Settlement", "caption":"Trading port", "look":{"finish":"woodland"}, "pins": [{ "id": "p", "x": 0.5, "y": 0.25, "title": "Yatamon" }] });
         db.save_map(m2).unwrap();
         let directory = db.map_pins().unwrap();
         assert_eq!(directory[0]["pins"][0]["id"], "p");
         assert!(directory[0].get("image").is_none());
         let list = db.list_maps().unwrap();
         assert_eq!((list.len(), list[0].pins), (1, 1));
+        assert_eq!(list[0].category, "Settlement");
+        assert_eq!(list[0].caption, "Trading port");
+        assert_eq!(db.get_map(&m.id).unwrap().unwrap().data["look"]["finish"], "woodland");
         assert_eq!(db.get_map(&m.id).unwrap().unwrap().data["pins"][0]["title"], "Yatamon");
         db.delete_map(&m.id).unwrap();
         assert!(db.list_maps().unwrap().is_empty());

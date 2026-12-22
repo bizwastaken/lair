@@ -2,8 +2,25 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {missingAtlasKinds,SESSION_BODY,starterBody,STARTER_TYPES,QUICK_TYPES,cardTypeAdditions} from '../src/lib/seed.ts';
 import {BUILTIN_TEMPLATES} from '../src/lib/templates.ts';
-import {foldersFor,noteKinds} from '../src/lib/noteFolders.ts';
+import {foldersFor,noteKinds,creationFolders,matchingKinds} from '../src/lib/noteFolders.ts';
 import {connections, relationTree} from '../src/lib/webs/relations.ts';
+
+test('note creation offers actual folders, including campaign kinds, without unfiled or legacy options',()=>{
+  const folders=id=>creationFolders(id,STARTER_TYPES.find(t=>t.id===id),[
+    {type_id:id,subtype:'',id:'old'}, {type_id:'location',subtype:'Sanctuary',id:'custom'}
+  ]);
+  assert.deepEqual(matchingKinds(folders('location'),'settlements city'),[{label:'Settlements',kind:'City'}]);
+  assert.deepEqual(matchingKinds(folders('faction'),'guilds'),[{label:'Guilds',kind:'Guild'}]);
+  assert.deepEqual(matchingKinds(folders('location'),'sanctuary'),[{label:'Sanctuary',kind:'Sanctuary'}]);
+  assert.deepEqual(matchingKinds(folders('faction'),'sanctuary'),[]);
+  assert.deepEqual(matchingKinds(folders('character'),'').map(c=>c.kind),['NPC','Merchant','Patron']);
+  assert.deepEqual(folders('session'),[]);
+  for(const type of STARTER_TYPES.filter(t=>t.id!=='session')){
+    const choices=matchingKinds(folders(type.id),'');
+    assert.ok(choices.length>0,type.id);
+    assert.ok(choices.every(c=>c.kind&&c.label!=='Unsorted'));
+  }
+});
 
 test('all eight card groups and 27 quick subtypes are ready for new worlds',()=>{
   assert.deepEqual(Object.keys(QUICK_TYPES),['character','ecology','event','faction','item','location','lore','species']);

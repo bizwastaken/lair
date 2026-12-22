@@ -1,3 +1,5 @@
+import {shopCatalogue} from './tableMath.ts';
+import shopTables from './shopTables.json' with {type:'json'};
 import stock from './stockTables.json' with {type:'json'};
 import {parseTables,sources,type Source,type Table} from './rollTables.ts';
 import type {PageSummary} from '../types';
@@ -5,7 +7,7 @@ import type {PageSummary} from '../types';
 export const tableKey='sidekickTablesV1';
 export type Edits=Record<string,string>;
 // Standalone prompts for campaign play, independent of the Sidekick buttons.
-const defaults:Edits={...stock,
+const defaults:Edits={...stock,...shopTables,
   'Dungeons/Signs of a Trap': '- A crescent of bare stone interrupts the moss.\n- Copper wire glints below the latch.\n- Only the middle steps have dust on them.\n- Shattered arrows lie behind the door.\n- A boot print ends at the edge of a flagstone.\n- Two holes face each other at ankle height.',
   'Dungeons/Behind the Door': '- A flooded stair descends into a cold green glow.\n- A pack of kobolds argues over a map.\n- A bronze bell swings silently above a pit.\n- A wounded scout holds a lantern under a cloak.\n- A stone face asks for the name of the last visitor.\n- An abandoned forge is still warm.',
   'Settlements/Market Day': '- The town crier auctions a key to an unknown door.\n- Every stall has sold out of salt.\n- A tailor recognises the embroidery on a traveller’s cloak.\n- The watch tests each coin with a magnet.\n- Pigeons gather around one covered basket.\n- A spice merchant offers a reward for a runaway mimic.',
@@ -26,6 +28,8 @@ export function catalogFor(pages:PageSummary[], edits:Edits={}):Source[]{
   return entries.sort((a,b)=>Number(b.folder==='Generators')-Number(a.folder==='Generators')||a.folder.localeCompare(b.folder)||a.name.localeCompare(b.name));
 }
 export function checkTable(text:string,source:Source,all:Source[]){
+  if(source.folder==='Shops'&&!shopCatalogue(text).length)
+    return 'Use unique lines like “- Rope · 1 gp · 5” with a price and maximum quantity from 1 to 999.';
   const sections=parseTables(text);
   if(!sections.length)return 'Enter at least one list or dice table.';
   const seen=new Set<string>();

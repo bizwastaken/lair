@@ -103,6 +103,8 @@ class CalloutWidget extends WidgetType {
     const doc=view.dom.ownerDocument;
     const block=doc.createElement('div');
     block.className='cm-rendered-callout prose';
+    block.dataset.start=String(this.from);
+    block.dataset.end=String(this.to);
     block.innerHTML=this.html;
     block.onmousedown=e=>{
       const target=e.target as Element;
@@ -111,10 +113,25 @@ class CalloutWidget extends WidgetType {
       // Map an ordinary text run back to its source. For generated content
       // (embeds or icons), fall back to the end of the quoted text.
       const caret=doc.caretPositionFromPoint?.(e.clientX,e.clientY);
-      const text=caret?.offsetNode.nodeType===3?caret.offsetNode.textContent:null;
+      const fallback=!caret?doc.caretRangeFromPoint?.(e.clientX,e.clientY):undefined;
+      const node=caret?.offsetNode??fallback?.startContainer;
+      const offset=caret?.offset??fallback?.startOffset??0;
       const source=view.state.sliceDoc(this.from,this.to);
-      const index=text?source.indexOf(text):-1;
-      const anchor=index<0?this.to:this.from+index+caret!.offset;
+      let anchor=this.to;
+      if(node?.nodeType===3&&block.contains(node)){
+        // Walk visible runs in order so a repeated phrase lands in the right paragraph.
+        const runs=doc.createTreeWalker(block,4);
+        let at=source.indexOf(']')+1;
+        for(let run=runs.nextNode();run;run=runs.nextNode()){
+          if(run.parentElement?.closest('.callout-icon,.embed'))continue;
+          const text=run.textContent??'';
+          if(!text.trim())continue;
+          const index=source.indexOf(text,at);
+          if(index<0)continue;
+          if(node===run){anchor=this.from+index+offset;break}
+          at=index+text.length;
+        }
+      }
       view.dispatch({selection:{anchor}});
       view.focus();
     };
@@ -217,6 +234,7 @@ function build(state: EditorState, opts: LiveOptions, cache: Map<string,string>)
     const l = doc.line(i);
     const t = l.text;
     const active = i >= activeFrom && i <= activeTo;
+    if(active)decos.push(line('cm-writing').range(l.from));
     const head = /^(> ?)\[!([\w-]+)\]([+-]?) ?(.*)$/.exec(t);
     if (head) {
       callout = calloutKind(head[2]);
@@ -238,8 +256,9 @@ function build(state: EditorState, opts: LiveOptions, cache: Map<string,string>)
 
     const prompt = /^%%\?\s?(.*?)\s?%%\s*$/.exec(t);
     if (prompt) {
-      decos.push(line('cm-prompt').range(l.from));
-      if (!active) {
+      const editing=active&&!(sel.from===l.from&&sel.to===l.to);
+      decos.push(line(editing?'cm-prompt':'cm-prompt cm-hint').range(l.from));
+      if (!editing) {
         const open = t.indexOf(prompt[1]);
         decos.push(hideAt(l.from, l.from + open));
         decos.push(hideAt(l.from + open + prompt[1].length, l.to));
@@ -320,7 +339,7 @@ function build(state: EditorState, opts: LiveOptions, cache: Map<string,string>)
 }
 
 export const setFocus = StateEffect.define<boolean>();
-const focusField = StateField.define<boolean>({
+export const focusField = StateField.define<boolean>({
   create: () => false,
   update(v, tr) {
     for (const e of tr.effects) if (e.is(setFocus)) v = e.value;

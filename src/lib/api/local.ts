@@ -292,7 +292,7 @@ export const localApi: LairApi = {
   },
   async listMaps() {
     return (db.maps ?? [])
-      .map((m) => ({ id: m.id, name: m.name, image: m.image, updated: m.updated, pins: m.data?.pins?.length ?? 0 }))
+      .map((m) => ({ id: m.id, name: m.name, image: m.image, category:m.data?.category, caption:m.data?.caption, updated: m.updated, pins: m.data?.pins?.length ?? 0 }))
       .sort((a, b) => a.name.localeCompare(b.name));
   },
   async getMap(id) {

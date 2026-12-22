@@ -158,7 +158,7 @@
   }
 
   const path = $derived([
-    { label: 'Create your first 3 places or factions', done: app.pages.filter((p) => p.type_id === 'location' || p.type_id === 'faction').length >= 3, icon: 'map-pin', act: () => app.newPage('location') },
+    { label: 'Create your first 3 places or factions', done: app.pages.filter((p) => p.type_id === 'location' || p.type_id === 'faction').length >= 3, icon: 'map-pin', act: () => app.chooseNote('location') },
     { label: 'Add your party', done: app.pages.some((p) => p.subtype === 'Party member'), icon: 'user-round', act: () => app.newPage('character', '', { subtype: 'Party member' }) },
     { label: 'Give a page a banner image', done: app.pages.some((p) => !!p.banner), icon: 'image', act: () => app.recent[0] && app.go({ name: 'page', id: app.recent[0].id, edit: true }) },
     { label: 'Set a dashboard banner', done: !!app.settings.banner, icon: 'sparkles', act: setBanner },

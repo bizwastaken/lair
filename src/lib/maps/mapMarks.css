@@ -1,0 +1,25 @@
+.chart-marks {
+  .seal{
+    display:grid;place-items:center;position:absolute;left:0;bottom:0;
+    width:var(--size);height:var(--size);transform:translateX(-50%);
+    background:var(--chart-paper);color:var(--chart-ink);border:3px solid var(--pc);
+    border-radius:50%;box-shadow:0 0 0 1px var(--chart-paper),0 2px 5px #0008
+  }
+  .pin[data-shape=drop] .seal{border-bottom-left-radius:0;transform:translate(-50%,-19%) rotate(-45deg)}
+  .pin[data-shape=drop] .seal svg{transform:rotate(45deg)}
+  .pin[data-shape=shield] .seal{border-radius:12% 12% 55% 55%}
+  .pin[data-shape=dot] .seal{width:calc(.46*var(--size));height:calc(.46*var(--size));background:var(--pc);border:2px solid var(--chart-paper);box-shadow:0 0 0 1px var(--chart-ink)}
+  .pl {
+    position: absolute;
+    left: 0;
+    top: 4px;
+    transform: translateX(-50%);
+    white-space: nowrap;
+    font:600 var(--name-size)/1.2 var(--font-display);
+    color:var(--chart-ink);background:var(--chart-paper);border:1px solid var(--chart-edge);
+    padding:2px 7px;box-shadow:0 2px 4px #0004;pointer-events:none;
+  }
+  &[data-lettering=ink] .pl{border-color:transparent;background:none;box-shadow:none;-webkit-text-stroke:3px var(--chart-paper);paint-order:stroke fill}
+  &[data-lettering=smallcaps] .pl{font-variant:small-caps;letter-spacing:.07em}
+  .pl{max-width:180px;overflow:hidden;text-overflow:ellipsis}
+}

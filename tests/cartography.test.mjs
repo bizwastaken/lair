@@ -1,70 +1,33 @@
-import {test} from 'node:test';
+import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newScene,place,distance,calibrate,squareCenter,squares,pathCells,templateEnd} from '../src/modules/vtt/scene.ts';
-import {describe,scaleFor,lengthOf} from '../src/lib/maps/routes.ts';
+import {original,mapLook,distanceBar,labelLayout} from '../src/lib/maps/cartography.ts';
+import {defaults,importStyle} from '../src/lib/styleSettings.ts';
 
-test('trace a printed grid from either direction, preserving fractional columns',()=>{
-  const a={x:64,y:109},b={x:299,y:109};
-  for(const [p,q] of [[a,b],[b,a],[a,{x:65,y:344}]]){
-    const scene={...newScene(),...calibrate(p,q,5),feet:10};
-    assert.equal(scene.grid,1200/47);
-    assert.equal(distance(a,b,scene),50);
-    const {x,y}=place({x:68,y:111},scene,800);
-    assert.ok(Math.abs(x-87.5)<1e-9&&Math.abs(y-132.5)<1e-9);
-  }
-  assert.equal(calibrate(a,a,1),undefined);
-  assert.equal(calibrate(a,b,0),undefined);
-  assert.equal(calibrate(a,b,1.5),undefined);
+test('an old map inherits the campaign, with only explicit map overrides taking priority',()=>{
+  const campaign=mapLook({finish:'woodland',marker:'drop',frame:false,previews:false});
+  const map=mapLook(campaign,{marker:'shield',tint:0,frame:true});
+  assert.deepEqual(map,{...campaign,marker:'shield',tint:0,frame:true});
+  assert.equal(campaign.marker,'drop');
+  assert.deepEqual(mapLook(),original);
+  const style=importStyle(JSON.parse(JSON.stringify({gamemasterStyle:1,style:{cartography:campaign}})),defaults);
+  assert.deepEqual(style.cartography,campaign);
+  assert.deepEqual(mapLook(campaign,{routeInk:'url(example)',finish:'constructor',line:'bad',markerSize:500,compass:'false',textSize:NaN}),{...campaign,markerSize:46});
 });
 
-test('large tokens snap by their footprint and fit inside an offset grid',()=>{
-  const scene={...newScene(),dx:20,dy:-20};
-  assert.deepEqual(place({x:0,y:850},scene,800,2),{x:60,y:740});
-  assert.deepEqual(place({x:1199,y:-20},scene,800,3),{x:1085,y:115});
-  assert.deepEqual(place({x:500,y:0},scene,80,4),{x:510,y:40});
-  scene.snap=false;
-  assert.deepEqual(place({x:0,y:800},scene,800,4),{x:100,y:700});
+test('the scale bar follows a calibrated image width and its unit through zoom',()=>{
+  assert.equal(distanceBar(700),undefined);
+  assert.equal(distanceBar(0,{perWidth:80,unit:'mi'}),undefined);
+  assert.deepEqual(distanceBar(800,{perWidth:100,unit:'mi'}),{text:'10 mi',pixels:80});
+  assert.deepEqual(distanceBar(1600,{perWidth:100,unit:'mi'}),{text:'5 mi',pixels:80});
+  assert.deepEqual(distanceBar(800,{perWidth:1,unit:'km'}),{text:'0.1 km',pixels:80});
 });
 
-test('route distances use image proportions and count all legs',()=>{
-  const points=[{x:0,y:0},{x:.5,y:0},{x:.5,y:1}];
-  const scale=scaleFor(points.slice(0,2),.5,12,'mi');
-  assert.equal(lengthOf(points,.5),1);
-  assert.equal(describe(points,.5,scale),'24 mi');
-  assert.equal(describe(points,2,scale),'60 mi');
-  assert.equal(describe(points,2),'3 points');
-  assert.equal(scaleFor([points[0],points[0]],.5,1,'km'),undefined);
-  assert.equal(scaleFor(points.slice(0,2),.5,0,'km'),undefined);
-});
-
-test('battle rulers use grid cells regardless of snap or offset',()=>{
-  const scene={...newScene(),snap:false,dx:20,dy:-20};
-  const cell=(x,y)=>squareCenter({x,y},scene,800);
-  const start=cell(11,41),end=cell(165,145);
-  assert.deepEqual(start,{x:35,y:65});
-  assert.equal(distance(start,cell(59,89),scene),0);
-  assert.equal(distance(cell(59,89),cell(61,90),scene),5);
-  assert.equal(squares(start,end,scene),3);
-  assert.equal(distance(end,start,scene),15);
-  assert.equal(pathCells(start,end,scene).length,3);
-  assert.deepEqual(pathCells(start,end,scene).at(-1),end);
-  assert.deepEqual(pathCells(end,end,scene),[]);
-  scene.diagonal='alternating';
-  scene.feet=10;
-  assert.equal(distance(start,end,scene),40);
-  assert.equal(distance(end,start,scene),40);
-  assert.equal(distance(start,cell(165,41),scene),30);
-});
-
-test('spell sizes use whole grid increments and preserve direction',()=>{
-  const scene=newScene(),origin={x:50,y:50};
-  assert.deepEqual(templateEnd(origin,{x:104,y:122},scene),{x:110,y:130});
-  assert.deepEqual(templateEnd(origin,origin,scene),origin);
-});
-
-test('atlas ruler uses a straight line and can be recalibrated without moving the endpoints',()=>{
-  const path=[{x:.2,y:.4},{x:.5,y:.6}];
-  assert.equal(describe(path,2,undefined,1200),'600 px');
-  assert.equal(describe(path,2,scaleFor(path,2,25,'mi')),'25 mi');
-  assert.equal(describe(path,2,scaleFor(path,2,1.5,'km')),'1.5 km');
+test('smart names favour prominent places, reserve marker space and reappear on zoom',()=>{
+  const a={id:'a',title:'Lighthouse',x:80,y:120,size:28,priority:0};
+  const b={...a,id:'b',x:140,priority:2};
+  assert.deepEqual([...labelLayout([a,b],14)],['b']);
+  assert.equal(labelLayout([a,{...b,x:280}],14).size,2);
+  assert.equal(labelLayout([a,{...b,x:90,y:146}],14).has('a'),false);
+  assert.equal(labelLayout([a,{...b,title:''}],14).has('a'),true);
+  assert.equal(labelLayout([{...a,priority:3},{...b,priority:3}],14).size,2);
 });

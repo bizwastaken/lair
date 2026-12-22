@@ -1,4 +1,8 @@
 <script lang="ts" module>
+  import Rows2 from '@lucide/svelte/icons/rows-2';
+  import ArrowDown from '@lucide/svelte/icons/arrow-down';
+  import ArrowUp from '@lucide/svelte/icons/arrow-up';
+  import HeartPlus from '@lucide/svelte/icons/heart-plus';
   import Lock from '@lucide/svelte/icons/lock';
   import LockOpen from '@lucide/svelte/icons/lock-open';
   import Waves from '@lucide/svelte/icons/waves';
@@ -30,6 +34,7 @@
   import IcBookMarked from '@lucide/svelte/icons/book-marked';
   import IcMonitor from '@lucide/svelte/icons/monitor';
   import IcWind from '@lucide/svelte/icons/wind';
+  import ListChecks from '@lucide/svelte/icons/list-checks';
   import IcListOrdered from '@lucide/svelte/icons/list-ordered';
   import IcSkull from '@lucide/svelte/icons/skull';
   import Popout from '@lucide/svelte/icons/square-arrow-out-up-right';
@@ -146,11 +151,11 @@
     'skip-back': IcSkipBack,
     'square': IcSquare,
     'volume-2': IcVolume2,
-    'heart': IcHeart,
+    'heart': IcHeart, 'heart-plus':HeartPlus, 'rows-2':Rows2, 'arrow-down':ArrowDown, 'arrow-up':ArrowUp,
     'book-marked': IcBookMarked,
     'monitor': IcMonitor,
     'wind': IcWind,
-    'list-ordered': IcListOrdered,
+    'list-checks':ListChecks, 'list-ordered': IcListOrdered,
     'skull': IcSkull,
 
   } as const;

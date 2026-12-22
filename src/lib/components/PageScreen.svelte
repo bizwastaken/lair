@@ -26,6 +26,8 @@
   import Relations from './Relations.svelte';
   import UnlinkedMentions from './UnlinkedMentions.svelte';
   import {headings} from '../editor/sections';
+  import NoteFinder from '../editor/NoteFinder.svelte';
+  let finder=$state<NoteFinder>();
   import LiveEditor from '../editor/LiveEditor.svelte';
   import PropInput from '../props/PropInput.svelte';
   import AddProperty from '../props/AddProperty.svelte';
@@ -47,7 +49,7 @@
   let confirmDelete = $state(false);
   let tab = $state<'page' | 'links' | 'callouts'>('page');
   const callouts=$derived(noteCallouts(page?.body??''));
-  async function jumpToCallout(start:number){
+  async function jumpToText(start:number){
     tab='page';
     await tick();
     editor?.jump(start);
@@ -368,11 +370,15 @@
 
   function onKey(e: KeyboardEvent) {
     if(root?.closest('[hidden]'))return;
-    if ((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='e'&&!e.shiftKey&&!e.altKey
+    if ((e.ctrlKey||e.metaKey)&&['e','f'].includes(e.key.toLowerCase())&&!e.shiftKey&&!e.altKey
       &&!e.defaultPrevented&&!e.isComposing&&!app.playerView&&!app.paletteOpen&&!app.noteHistory&&!app.gallery
       &&(root?.contains(e.target as Node)||(!secondary && e.target===document.body))){
       e.preventDefault();
-      if(!e.repeat)toggleLock();
+      if(!e.repeat){
+        menu=false;
+        if(e.key.toLowerCase()==='f')void finder?.show();
+        else toggleLock();
+      }
       return;
     }
     if (!!(e.target as Element)?.closest?.('.split-pane')!==secondary) return;
@@ -390,7 +396,7 @@
 
   // The original picture belongs to the infobox. A banner is optional and independent.
   const cover = $derived(typeof page?.props._gmBanner === 'string' ? page.props._gmBanner : undefined);
-  const showCover = $derived(cover === undefined ? app.parchment : !!cover);
+  const showCover = $derived(cover === undefined ? app.paintings : !!cover);
   const image = $derived(page?.banner ? app.asset(page.banner) : '');
 
   function grow(el: HTMLTextAreaElement) {
@@ -431,6 +437,7 @@
       }}>{parent.title}</button>{/if}
       <span class="sep">/</span><span class="here">{page.title || 'Untitled'}</span>
       <span class="grow"></span>
+      <NoteFinder bind:this={finder} body={page.body} {outline} go={jumpToText}/>
       <button class="switch-view" class:on={locked} aria-pressed={locked} aria-keyshortcuts="Control+E Meta+E" title={(locked?'Unlock note':'Lock note')+' ('+shortcut+')'} onclick={toggleLock}>
         <Icon name={locked?'lock':'lock-open'} size={15}/>{locked?'Unlock':'Lock'}
       </button>
@@ -450,7 +457,7 @@
             <button onclick={exportPage}><Icon name="file-text" size={14} />Export Markdown</button>
             <button onclick={chooseCover}><Icon name="image" size={14} />{showCover ? "Change banner" : "Add banner"}</button>
             {#if showCover}<button onclick={() => setCover("")}><Icon name="x" size={14} />Hide banner</button>{/if}
-            {#if cover !== undefined && app.parchment}<button onclick={() => setCover(null)}><Icon name="image" size={14} />Restore painting</button>{/if}
+            {#if cover !== undefined && app.paintings}<button onclick={() => setCover(null)}><Icon name="image" size={14} />Restore painting</button>{/if}
             <button onclick={setBanner}><Icon name="image" size={14} />{page.banner ? 'Change picture' : 'Add picture'}</button>
             {#if page.banner}<button onclick={() => ((page!.banner = ''), touch(), (menu = false))}><Icon name="x" size={14} />Remove picture</button>{/if}
             {#if tplName === null}
@@ -543,7 +550,7 @@
             {/key}
           </div>
           {#if tab==='callouts'}
-            <PlayReference blocks={callouts} {outline} {follow} {renderBlock} jump={jumpToCallout}/>
+            <PlayReference blocks={callouts} {outline} {follow} {renderBlock} jump={jumpToText}/>
           {:else if tab==='links'}
             <div class="links">
               <ConnectedNotes {locked} initial={directorySection} {kind} pageId={page.id} {relations} links={connected} create={addLinked} {secondary}/>
@@ -792,7 +799,7 @@
     align-items: center;
   }
   .wiki {
-    max-width: 1120px;
+    max-width: calc(var(--text-width) + var(--box-width) + 120px);
     margin: 0 auto;
     padding: 14px 40px 72px;
   }
@@ -837,13 +844,14 @@
   }
   .art-body {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 300px;
+    --box-column:min(var(--box-width),40%);
+    grid-template-columns: minmax(0,1fr) var(--box-column);
     gap: 40px;
     align-items: start;
   }
   .doc {
     min-width: 0;
-    max-width: 760px;
+    max-width: var(--text-width);
   }
   .plink {
     color: var(--link);
@@ -1016,6 +1024,10 @@
   }
   .outline {
     position: sticky;
+    max-height:calc(100vh - 170px);
+    overflow-y:auto;
+    overscroll-behavior:contain;
+    overflow-wrap:anywhere;
     top: 56px;
     display: flex;
     flex-direction: column;
@@ -1040,9 +1052,13 @@
   .outline button:hover {
     color: var(--ink);
   }
+  @container (min-width:761px){
+    :global(.box-left) .art-body{grid-template-columns:var(--box-column) minmax(0,1fr)}
+    :global(.box-left) .side{order:-1}
+  }
   @container (min-width: 761px) and (max-width: 980px) {
     .wiki { padding-inline:24px; }
-    .art-body { grid-template-columns:minmax(0,1fr) 230px; gap:20px; }
+    .art-body { --box-column:min(var(--box-width),36%); gap:20px; }
     .illustrated .title { font-size:34px; }
   }
   .reveal{display:none}
@@ -1111,7 +1127,7 @@
   .switch-view:hover,.switch-view:focus-visible { background:var(--bg-raised) }
   .crumbs .ib { flex:none }
   .crumbs .crumb { min-width:0; white-space:nowrap; overflow:hidden }
-  .switch-view.on{background:var(--accent);color:var(--bg-raised)}
+  .switch-view.on{background:var(--accent);color:var(--accent-ink)}
   @container(max-width:519px){
     .crumbs .here,.crumbs .sep,.crumbs .crumb ~ .crumb{display:none}
     .crumbs{gap:2px;padding-inline:8px}

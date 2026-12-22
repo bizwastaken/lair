@@ -40,13 +40,13 @@
 </script>
 
 {#if type}
-  <div class="type-screen fade-in" class:parchment={app.parchment}>
+  <div class="type-screen fade-in" class:parchment={app.paintings}>
     <div class="gallery-head">
     <header>
       <div class="heading">
-        {#if app.parchment}<Painting painting={party ? 'return' : galleries[id] || 'departure'} />{/if}
+        {#if app.paintings}<Painting painting={party ? 'return' : galleries[id] || 'departure'} />{/if}
       <span class="ticon" style:color={type.color}><Icon name={type.icon} size={22} stroke={1.5} /></span>
-      <h1 class:painted-title={app.parchment}>{party ? 'Party' : sessions ? 'Session Notes' : type.plural}</h1>
+      <h1 class:painted-title={app.paintings}>{party ? 'Party' : sessions ? 'Session Notes' : type.plural}</h1>
       <span class="count">{pages.length}</span>
       </div>
       <div class="tools">
@@ -56,7 +56,7 @@
           <button aria-pressed={mode === 'table'} class:on={mode === 'table'} onclick={() => show('table')}>Table</button>
         </div>
         {#if !party&&!sessions}<button class="btn" onclick={() => app.openGallery(type.id)}><Icon name="layers" size={14} /> Templates</button>{/if}
-        <button class="btn primary" onclick={() => sessions ? app.openGallery(type.id) : preset ? app.createFrom(preset) : app.newPage(type.id, '', { subtype: sub })}>
+        <button class="btn primary" onclick={() => sessions ? app.openGallery(type.id) : !sub ? app.chooseNote(type.id) : preset ? app.createFrom(preset) : app.newPage(type.id, '', { subtype: sub })}>
           <Icon name="plus" size={14} /> {party ? 'Add party member' : 'New ' + (sub || type.name)}
         </button>
       </div>
@@ -93,7 +93,7 @@
         {#each pages as p (p.id)}
           <button class="card" onclick={e=>app.openPage(p.id,e)} oncontextmenu={e=>showMenu(e,pageMenu(p.id))}>
             <div class="art" class:missing={!p.banner} style:background-image={p.banner ? `url("${app.asset(p.banner)}")` : undefined} style:--c={type.color}>
-              {#if !p.banner && app.parchment}
+              {#if !p.banner && app.paintings}
                 <div class="crest"><Icon name={type.icon} size={38} stroke={1.25}/></div>
               {:else if !p.banner}<Icon name={type.icon} size={28} stroke={1.2} />{/if}
             </div>
@@ -165,13 +165,13 @@
   .seg {
     display: flex;
     padding: 3px;
-    border-radius: 6px;
+    border-radius: var(--radius);
     background: rgba(0, 0, 0, 0.3);
     border: 1px solid var(--line);
   }
   .seg button {
     padding: 4px 12px;
-    border-radius: 7px;
+    border-radius: var(--radius);
     font-size: 12.5px;
     color: var(--ink-3);
   }

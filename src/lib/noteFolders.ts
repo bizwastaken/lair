@@ -58,3 +58,18 @@ export function foldersFor(key:string,type:PageType,pages:PageSummary[],party=fa
   const roots=pages.filter(p=>!p.parent_id||!ids.has(p.parent_id));
   return list.map(f=>({...f,pages:roots.filter(p=>f.kinds.some(k=>k.toLowerCase()===(group(p.subtype)||'').toLowerCase()))}));
 }
+
+// Only offer actual destinations. Unsorted is for notes that predate a kind.
+export function creationFolders(key:string,type:PageType,pages:PageSummary[]):Folder[]{
+  return foldersFor(key,type,pages.filter(p=>p.type_id===type.id))
+    .filter(f=>f.kinds.some(Boolean))
+    .map(({label,kinds})=>({label,kinds}));
+}
+
+export function matchingKinds(folders:Folder[],query:string){
+  const term=query.trim().toLowerCase();
+  const words=term.split(/\s+/);
+  return folders.flatMap(({label,kinds})=>kinds.map(kind=>({label,kind})))
+    .filter(({label,kind})=>words.every(word=>(label+' '+kind).toLowerCase().includes(word)))
+    .sort((a,b)=>Number(b.kind.toLowerCase()===term)-Number(a.kind.toLowerCase()===term));
+}

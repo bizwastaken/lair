@@ -1,3 +1,4 @@
+import {activeTab,destination,restoreTabs,type DockTab,type Slot} from './dockLayout';
 import {detached,focusPane,panes} from './panes.svelte';
 export const tools = [
   {name:'Initiative',group:'Play',key:'I',icon:'swords'},
@@ -21,55 +22,60 @@ export const toolkit=$state<{sidekick:boolean; currencyTarget?:string; tableTarg
 // Keep a builder mounted while its tab is in the background. Drafts belong to
 // this campaign session and are never serialized as note IDs.
 export const preparation=$state<Tool[]>([]);
-export function preparationTabs(){return preparation.filter(t=>!detached[t.name])}
+export function preparationTabs(){return preparation.filter(t=>!detached[t.name]&&!inDock(t))}
 export function leavePreparation(){toolkit.current=undefined}
 function activate(tool:Tool){
   if(!preparation.some(t=>t.name===tool.name))preparation.push(tool);
   toolkit.current=tool;
 }
-export const dock=$state({tracker:false,browser:false,hidden:false,query:'',tool:undefined as Tool|undefined});
 export function wideTool(t:Tool){return t.group==='Preparation'||t.name==='Roll Tables'}
-export function utility(){return dock.tool&&!detached[dock.tool.name]?dock.tool:undefined}
+export const sidebarTools=tools.filter(t=>t.name!=='Sidekick');
+export function inDock(tool:Tool){return dock.tabs.some(t=>t.name===tool.name)}
+export function workspace(tool:Tool){
+  dock.tabs=dock.tabs.filter(t=>t.name!==tool.name);
+  rememberPins();
+  activate(tool);
+}
+const pinKey='gm-sidebar-pins-v1';
+export const dock=$state({tabs:[] as DockTab[],hidden:false,query:''});
+export function resetDock(){
+  dock.query='';
+  dock.tabs=restoreTabs(localStorage.getItem(pinKey),sidebarTools.map(t=>t.name));
+  preparation.splice(0,preparation.length,...sidebarTools.filter(t=>wideTool(t)&&inDock(t)));
+  dock.hidden=localStorage.getItem('gm-sidebar-hidden')==='true';
+}
+function rememberPins(){
+  localStorage.setItem(pinKey,JSON.stringify(dock.tabs.filter(t=>t.pinned)));
+}
+export function pinTab(name:string){
+  const tab=dock.tabs.find(t=>t.name===name);
+  if(tab){tab.pinned=!tab.pinned;rememberPins()}
+}
+export function active(slot:Slot){return activeTab(dock.tabs,slot,detached)}
 export function dockVisible(){
-  return !dock.hidden && (!!utility()||(!detached.combat&&(dock.tracker||dock.browser)));
+  return !dock.hidden && !!(active('top')||active('bottom'));
 }
 export function isOpen(name:Tool['name']){
   if(name==='Sidekick')return toolkit.sidekick;
-  const combat=detached.combat||(!dock.hidden&&!utility());
-  if(name==='Initiative')return combat&&dock.tracker;
-  if(name==='Creatures')return combat&&dock.browser;
-  return !!detached[name]||toolkit.current?.name===name||(!dock.hidden&&dock.tool?.name===name);
+  return !!detached[name]||toolkit.current?.name===name||(!dock.hidden&&
+    (active('top')?.name===name||active('bottom')?.name===name));
+}
+export function placeTool(tool:Tool,slot?:Slot){
+  if(wideTool(tool)){
+    if(!slot&&!inDock(tool)){activate(tool);return}
+    if(!preparation.some(t=>t.name===tool.name))preparation.push(tool);
+    if(toolkit.current?.name===tool.name)leavePreparation();
+  }
+  const target=slot??destination(dock.tabs,tool.name,detached);
+  const old=dock.tabs.find(t=>t.name===tool.name);
+  dock.tabs=[...dock.tabs.filter(t=>t!==old),{name:tool.name,slot:target,pinned:old?.pinned??false}];
+  dock.hidden=false;
+  if(old?.pinned)rememberPins();
 }
 export function showTool(name:Tool['name']){
   if(name==='Sidekick'){toolkit.sidekick=true;return}
   if(name==='Roll Tables')toolkit.sidekick=false;
-  if(name==='Initiative'||name==='Creatures'){
-    if(name==='Initiative'){
-      if(!dock.tracker&&!dock.browser){
-        toolkit.creature=undefined;
-        dock.query='';
-        dock.browser=true;
-      }
-      dock.tracker=true;
-    }else dock.browser=true;
-    if(!focusPane('combat')){dock.tool=undefined;dock.hidden=false}
-    return;
-  }
-  if(focusPane(name))return;
-  const i=parked.findIndex(t=>t.name===name);
-  if(i>=0){parkOrReturn(parked.splice(i,1)[0]);return}
-  const tool=tools.find(t=>t.name===name)!;
-  if(wideTool(tool))activate(tool);
-  else {dock.tool=tool;dock.hidden=false}
-}
-// Returning a second window must never discard the active panel's draft.
-export const parked=$state<Tool[]>([]);
-export function parkOrReturn(tool:Tool){
-  if(wideTool(tool)){activate(tool);return}
-  const other=utility();
-  if(other&&other.name!==tool.name&&!parked.some(t=>t.name===other.name))parked.push(other);
-  dock.tool=tool;
-  dock.hidden=false;
+  if(!focusPane(name))placeTool(tools.find(t=>t.name===name)!);
 }
 export function dismiss(name:Tool['name']){
   const t=tools.find(t=>t.name===name)!;
@@ -82,10 +88,11 @@ export function closeTool(tool:Tool){
     if(toolkit.current?.name===tool.name)leavePreparation();
     const idx=preparation.findIndex(t=>t.name===tool.name);
     if(idx>=0)preparation.splice(idx,1);
-    return;
+    if(!inDock(tool))return;
   }
-  if(dock.tool?.name===tool.name)dock.tool=undefined;
-  if(!dock.tool&&parked.length)parkOrReturn(parked.pop()!);
+  if(tool.name==='Creatures'){toolkit.creature=undefined;dock.query=''}
+  dock.tabs=dock.tabs.filter(t=>t.name!==tool.name);
+  rememberPins();
 }
 export function inspectCreature(slug:string){
   showTool('Creatures');
@@ -93,20 +100,15 @@ export function inspectCreature(slug:string){
   toolkit.creature=slug;
 }
 export function toggleDock(){
-  if(!utility()&&(!dock.tracker&&!dock.browser||detached.combat))showTool('Initiative');
-  else dock.hidden=!dock.hidden;
-}
-export function closePane(name:'Creatures'|'Initiative'){
-  if(name==='Creatures'){
-    toolkit.creature=undefined;
-    dock.query='';
-    dock.browser=false;
-  }else dock.tracker=false;
+  if(!active('top')&&!active('bottom')){
+    const available=sidebarTools.find(t=>!detached[t.name]);
+    if(available)showTool(available.name);
+  }else dock.hidden=!dock.hidden;
 }
 export function toggleTool(tool:Tool){
   if(!isOpen(tool.name)||detached[tool.name])showTool(tool.name);
-  else if(wideTool(tool))leavePreparation();
-  else if(tool.name==='Creatures'||tool.name==='Initiative'){
-    if(!focusPane('combat'))closePane(tool.name);
-  }else closeTool(tool);
+  else if(wideTool(tool)&&!inDock(tool))leavePreparation();
+  else if(dock.tabs.some(t=>t.name===tool.name&&t.pinned))dock.hidden=true;
+  else closeTool(tool);
 }
+

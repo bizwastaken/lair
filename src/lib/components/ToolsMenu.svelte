@@ -42,9 +42,9 @@
           <h3>{title}</h3>
           {#each tools.filter(t=>t.group===title) as tool}
             {@const name=tool.name}
-            <button class="choice" aria-label={name} aria-current={isOpen(name)?'true':undefined} onclick={()=>select(tool)}>
-              <Icon name={tool.icon} size={15}/>{name}
-              {#if detached[name==='Initiative'||name==='Creatures'?'combat':name]&&isOpen(name)}
+            <button class="choice" aria-label={name==='Creatures'?'Creature Pane':name} aria-current={isOpen(name)?'true':undefined} onclick={()=>select(tool)}>
+              <Icon name={tool.icon} size={15}/>{name==='Creatures'?'Creature Pane':name}
+              {#if detached[name]&&isOpen(name)}
                 <span title="In another window"><Icon name="popout" size={13}/></span>
               {/if}
               <kbd>Alt + {tool.key}</kbd>

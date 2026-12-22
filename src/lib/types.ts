@@ -75,6 +75,7 @@ export interface Graph {
 }
 
 export interface Settings {
+  styleV1?: import('./styleSettings').VaultStyle;
   onboarded?: boolean;
   name?: string;
   genre?: string;
@@ -143,6 +144,10 @@ export interface BoardSummary {
 
 /** A pin on a map. x and y are fractions of the image (0..1). */
 export interface MapPin {
+  layer?:string;
+  major?:boolean;
+  nameMode?:'always'|'hover';
+  shape?:import('./maps/cartography').MapLook['marker'];
   pageId?: string;
   symbol?: string;
   id: string;
@@ -161,13 +166,20 @@ export interface WorldMap {
   id: string;
   name: string;
   image: string;
-  data: { pins: MapPin[]; routes?: import('./maps/routes').MapRoute[]; scale?: import('./maps/routes').MapScale; view?: import('./maps/atlas').Camera; territories?:import('./maps/atlas').Territory[]; hideBorders?:boolean; hideNames?:boolean };
+  data: {
+    category?:string;
+    caption?:string;
+    look?:Partial<import('./maps/cartography').MapLook>;
+    hiddenLayers?:string[];
+    pins: MapPin[]; routes?: import('./maps/routes').MapRoute[]; scale?: import('./maps/routes').MapScale; view?: import('./maps/atlas').Camera; territories?:import('./maps/atlas').Territory[]; hideBorders?:boolean; hideNames?:boolean };
   updated: number;
 }
 
 export interface BattleMap {id:string; name:string; image:string}
 
 export interface MapSummary {
+  category?:string;
+  caption?:string;
   id: string;
   name: string;
   image: string;

@@ -11,7 +11,7 @@
 <style>
   .ib-title{
     display:flex;align-items:center;gap:11px;padding:14px 15px;min-height:68px;margin:var(--heading-margin,-10px -10px 9px);
-    background:var(--accent);color:var(--accent-ink);border-bottom:3px double color-mix(in srgb,var(--brass) 70%,var(--accent-ink))
+    background:var(--accent);color:var(--accent-ink);border-bottom:3px double color-mix(in srgb,var(--accent) 70%,var(--accent-ink))
   }
   .identity{flex:1;min-width:0;overflow-wrap:anywhere}
   .identity small{font:600 10px var(--font-ui);letter-spacing:.13em;text-transform:uppercase}

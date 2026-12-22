@@ -2,6 +2,8 @@
 
 On desktop, use Open folder for a campaign containing world.lair. New campaign starts a database in a folder you choose. Notes, links and Idea pad drafts live in its world.lair SQLite database. Keep the whole folder together when copying or backing up a campaign, including media. Close Gamemaster before copying. Click the folder at the bottom of the sidebar to check the location or switch worlds.
 
+Use **+** beside Atlas, Factions or another collection to choose the kind of note. Each choice shows its destination folder. Search for a kind or filter by folder. For example, City goes into Settlements and Guild goes into Guilds. The **+** beside a specific folder offers only its own kinds and creates the note immediately if there is just one. Press Escape to cancel before choosing.
+
 The sidebar holds the Dashboard, Cartography and note index. Use the upper toolbar for search and tools while reading or writing. VTT, Timeline, Webs and Boards sit below the notes.
 
 ## Create
@@ -17,6 +19,12 @@ Click text to edit it in place. A filled callout renders once you leave it. Clic
 Choose **Lock** or press **Ctrl + E** (**Cmd + E** on Mac) to prevent accidental edits in this tab. **Unlock** or the same shortcut restores editing. The lock lasts until you close the tab or leave the campaign. Links still open other notes. DM secrets stay visible. Use the eye button for the separate player view with secrets hidden.
 
 ## Writing and recovery
+
+Select text in an unlocked note to open the formatting bar. Bold and italic toggle on and off. Use **Page link** to choose an existing note or name a future one. The selected words stay visible even when they differ from the destination title. **Checklist** and **Callout** apply to whole lines. Search the callout list for Read aloud, Secret, Clue or another type. Use Ctrl / Cmd + Z to undo a change in one step.
+
+Click an italic template prompt once and type to replace it. A click alone leaves the prompt intact. Click away from a callout to see its finished appearance.
+
+Use **Ctrl / Cmd + F** in either pane to browse headings. Type to search the note body, then use ↑ or ↓ and Enter to jump to a matching line. This opens folded sections and works while the note is locked. Use Escape to return to the note.
 
 Hover over a Markdown heading and drag the dotted handle onto another heading at the same level under the same parent. Nested headings and their contents move with it. Use Alt + Shift + ↑ or ↓ to move the current section, and Ctrl / Cmd + Z to undo. The chevron folds the section while this editor is open. Ctrl / Cmd + Shift + . does the same from the keyboard. Contents opens folded sections as needed.
 
@@ -125,7 +133,13 @@ Use the filters or search by text or source. Select a row to open its note besid
 
 The index uses your campaign notes. The set-aside list remembers each source and its matching thread, so a rewritten item may appear again.
 
-Parchment is the default for new and Quiet worlds. Use Settings → Look to switch to Dark or Light. Choose a campaign banner under Settings → Look. Each note has separate banner and infobox art. Use More to change or hide the banner, or restore the original painting. Dropping a picture on a note changes the infobox picture.
+Open **Settings → Style Settings** or search for **Style Settings** with Ctrl + K. Changes apply to the current campaign and its detached windows. New campaigns start with Parchment. Choose an ink, or switch to Dark or Light for the other palettes. Choosing an ink or palette clears a custom accent. Gamemaster adjusts accents for contrast.
+
+**Use Obsidian preset** applies Dungeon, square corners, underlined tabs and an 860 px text width. Open Typography for note fonts, spacing and heading styles. Expand Notes to change infobox placement, template hints, checks and table stripes. Narrow panes adapt the infobox width to fit. Workspace includes Calm mode and an option to match reference cards to your theme.
+
+**Export** downloads a style JSON file without notes or images. **Import** accepts these files or the Obsidian Style Settings file at `.obsidian/plugins/obsidian-style-settings/data.json`. It reads supported Campaign look and ITS options and leaves other settings alone. It does not install themes or run CSS. Undo a preset, import or reset before making another change.
+
+**Artwork** controls built-in paintings, the campaign banner and the backdrop. Each note keeps its own banner and infobox picture. Use More to change or hide a note banner, or restore the painting. Dropping a picture on a note changes the infobox picture. Reset keeps your custom images.
 
 Click Save to notepad or press Ctrl + Enter in the draft. Choose a new notepad and folder or append the text to an existing notepad. Saving clears the draft after the note is saved. Open **Notepad** below Cartography to browse saved ideas, track tasks and deadlines or add goals to the Party. Each of the three quick rolls has a table selector. Use Random Events to roll an event, complication or rumour.
 
@@ -157,35 +171,63 @@ Open **Tools** at the top right for Play, Preparation and Reference. Use the arr
 
 In the sidebar, **Assets** opens encounters, shops, roll tables and templates. **Library** opens the Compendium and Rules Glossary. To attach a reference to a Bestiary or item note, choose **Link compendium entry** on the Page tab. The card follows the referenced entry. Unlinking keeps the entry intact.
 
-### Combat sidebar
+### Right sidebar
 
 Use the arrow in the corner of a tool, the VTT or the notes sidebar to open it in a separate window. Drag its title bar to another display. Use **Dock** or close the window to bring it back. The X inside a tool dismisses it. Choosing a detached tool from **Tools** brings its window forward. Keep Gamemaster open while using these windows.
 
-Initiative and Creatures travel together. Pop them out to keep combat visible while rolling dice or calculating shares in the main window. With combat docked, close a utility or click its crossed swords to bring the tracker back.
+**Initiative** and **Creature Pane** open independently. Press Alt + I for the tracker and Alt + B for a creature card. Open both to see them together. Either tool can move to its own window.
 
-Use the sidebar icon beside **Tools** or **Alt + J** to show or hide the right sidebar. Initiative and Creatures open together the first time you use Initiative. Close either pane to give the other more room. Use the remaining pane’s header to bring it back. You can keep both open beside notes, maps and Encounter Builder.
+Use the sidebar icon beside **Tools** or **Alt + J** to show or hide the right sidebar. Click **+** to add a tool as a tab in that pane. The split button opens a tool in the other half. Use the up or down arrow to move a tab. Choose **Pin** to reopen a tool in that position next time. Closing a tab removes its pin. You can also put a builder in the sidebar and use **Move to workspace** to continue in a wider tab. Sidekick stays with the wizard.
 
-Drag either sidebar’s inner edge or the divider between Initiative and Creatures. Double-click to restore the default size. You can also focus a divider and use the arrow keys or Enter. Gamemaster remembers all three sizes on this device. On smaller screens the notes index makes room for combat. Use **Alt + F** to return to the index.
+Drag either sidebar’s inner edge or the divider between the top and bottom panes. Double-click to restore the default size. You can also focus a divider and use the arrow keys or Enter. Gamemaster remembers all three sizes on this device. On smaller screens the notes index makes room for combat. Use **Alt + F** to return to the index.
 
-Creatures follows the current turn and shows the next creature during a party member’s turn. Select a monster in the tracker or search results to pin its card. Choose **Follow turns** to resume. Switch between traits and actions, or click an underlined roll. During combat, use **+ Creature** in Initiative to add several copies or a custom combatant.
+Creature Pane follows the current turn and shows the next creature during a party member’s turn. Select a monster in the tracker or search results to pin its card. Choose **Follow turns** to resume. Switch between traits and actions, or click an underlined roll. During combat, use **+ Creature** in Initiative to add several copies or a custom combatant.
 
 | Tool | Shortcut | At the table |
 | --- | --- | --- |
-| Initiative | Alt + I | Add the party, enter player rolls and start combat. Click a foe’s name to pin its statblock below the tracker. |
-| Creatures | Alt + B | Find a creature, select a trait or action tab and click a roll. Add it to initiative or edit a copy. |
+| Initiative | Alt + I | Add the party, enter player rolls and start combat. Click a foe’s name to inspect its stat block. |
+| Creature Pane | Alt + B | Find a creature, select a trait or action tab and click a roll. Add it to initiative or edit a copy. |
 | Currency | Alt + C | Enter the coins and party size. Each share uses whole coins. The remainder stays separate. |
 | Encounter Builder | Alt + E | Enter one level per party member. Add foes, change quantities and check the 2024 XP budget. Save a named encounter to use again. |
 | Shops | Alt + H | Name the shop, choose a trade, roll a merchant and restock. Merchant attitude and haggling adjust the base percentage. Selling a unit updates stock and sales. Create a shop note for live inventory and a link back to the shop. |
 | Statblock Builder | Alt + K | Start blank or use Randomise to pick a creature by type and CR. Edit the copy with a live preview. Save to Bestiary creates a linked note. |
 | Compendium | Alt + L | Search creatures, spells, equipment and conditions. Click an entry to read its details. |
 
-In **Session Notes**, use **Link encounter** to attach a saved encounter. **Start Combat** adds the party and foes to the current roster. **Add to combat** adds only the foes, keeping the current turn during a fight. The tracker and VTT share the same combat. The builder uses planning levels. The tracker uses the participating characters’ levels, defaulting to level 1 if missing. Use **Edit combat stats** in the row menu to correct them without changing the character note.
+### Preparing encounters
 
-Type damage into the HP box and press Enter. Use `+5` to heal or `t5` for temporary HP. Undo restores the previous tracker change. The row menu also manages conditions. Type `/` in a note for callouts including Read aloud, Clue, Skill check, Hazard, NPC, Combat and Loot.
+**Encounter Builder** starts with the campaign party. Select the participants and adjust their levels for this fight, or use **Manual** to compare an alternate group. Save the encounter to keep the roster and budget. **Duplicate** creates an independent draft. Starting a saved fight adds selected characters with their planned levels and preserves anyone already in Initiative. Older encounters with only a list of levels use the campaign party.
+
+In **Session Notes**, use **Link encounter** to attach a saved encounter. **Start Combat** adds the party and foes to the current roster. **Add to combat** adds only the foes, keeping the current turn during a fight. The tracker and VTT share the same combat. Characters without a recorded level default to level 1. Use **Edit combat stats** in the row menu to correct them without changing the character note.
+
+### Shops
+
+Expand **Roll a new shop**, choose a trade and stock count, then roll. Use **Stock table** to edit the available goods and maximum quantities. Each generated line keeps its own market adjustment of up to 10% in either direction. Changes to attitude, haggling and base percentage update the asking price. For custom goods, type the name into the stock search and enter a price like `1 gp 5 sp`. A bare number means gold. **Undo sale** reverses the most recent sale while the shop stays open. **Copy player list** includes only available stock, quantities and asking prices.
+
+### Statblock Builder
+
+Turn on **Calculate HP** to use size and Constitution. Select damage types under **Resistances** to move them between rows. Under **Actions**, use **+ Attack** for an editable attack with clickable rolls. The challenge estimate uses the highest single recognised attack. Open the defence and offence breakdown to set damage per round and attack bonus for more complex creatures. The estimate leaves the chosen CR unchanged.
+
+### Running combat
+
+Use the players button to select participants, or **Start Combat** to include the whole party if no players were selected. **Saved Encounters** adds foes directly. Drag a name to reorder, or hold Alt and press an arrow key in the initiative field. **Pause** keeps the current round and turn for **Resume Combat**. In the options menu, **End combat** keeps the roster and HP. **New encounter** keeps only the party.
+
+Click an HP value, type damage and press Enter. Use `+5` to heal or `t5` for temporary HP. Undo steps back through up to 30 changes in the current session. Use **Condition timer** in a row’s menu to expire an effect after a number of that combatant’s turns. Pick the start or end of the turn. Zero keeps the condition until removed. Click the condition to adjust it or right-click to remove it. Type `/` in a note for callouts including Read aloud, Clue, Skill check, Hazard, NPC, Combat and Loot.
 
 **Currency** starts with standard D&D coins and splits the purse between party members. Change the number for a different group. Expand **Coin values** for conversions and electrum. Open **Currencies** to add a system, set a campaign default or assign Atlas locations. Each system has its own purse. Select **Pay out in** to convert the total and shares without moving coins between purses. A linked location opens its currency from the infobox. Rates use copper as a common unit. Any fraction smaller than the smallest payout coin stays in the remainder as CP. Shops continue to use standard D&D prices.
 
 Choose the shared assets folder in **Settings → This computer**. Keep one `compendium.json.gz` alongside the shared music and rules. Older campaign packs remain available as a fallback. Encounters and shop stock refer to catalogue entries by ID. Keep those IDs stable if you replace the pack. Custom creatures, shop records, encounter lists and purses belong to individual campaigns.
+
+## Cartography
+
+Press **Alt + 3** to browse the atlas. Search for a map, its parent region, a place or a pin layer. Select a place in the results to centre its pin. Choose **Map style** on an open map to give it a category such as Realm or Settlement, or enter your own. A caption appears on its atlas card.
+
+In **Style Settings → Cartography**, set the campaign’s colours, marker shape, lettering, sizes, route lines and territory shading. The campaign style export includes these choices. **Map style** overrides individual choices on one map. **Use campaign style** clears those overrides while keeping the artwork, caption and pins.
+
+Right-click to place a pin or drag a note onto the map. Edit a pin to give it a custom colour, shape or name visibility. Mark a capital as **Prominent** to give its name priority as you zoom out. **Avoid overlaps** hides crowded names until you zoom in or hover.
+
+Type a layer name such as Trade or Ruins on a pin. Reuse that name on other pins and open **Pins** to toggle the whole layer. Editing reveals all layers. Finding a hidden place in the index temporarily shows its pin. Layer visibility is a viewing preference and does not control player access.
+
+Use **Measure → Set scale** to calibrate the map. The distance bar updates as you zoom. You can hide the compass rose on artwork that already has one.
 
 ## VTT and maps
 
@@ -249,6 +291,6 @@ Settings → This computer checks the public bizwastaken/lair GitHub releases. O
 
 ## Wayfarer
 
-Expand Wayfarer in Initiative, connect, open the displayed approval address in your browser and check approval. Choose a campaign where you are an owner or DM. Selecting a campaign while combat is active publishes that order immediately.
+Choose **Wayfarer sync** from Initiative’s options menu, connect, open the displayed approval address in your browser and check approval. Choose a campaign where you are an owner or DM. Selecting a campaign while combat is active publishes that order immediately.
 
 Updates include round, active turn, party names, initiative and anonymous non-party rows. Hidden combatants are omitted. End the fight before disconnecting to clear the published order. Closing the app discards session credentials. A failed update can be retried without interrupting local combat.

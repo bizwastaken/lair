@@ -45,7 +45,6 @@
     z-index: 0;
     overflow: hidden;
     background: var(--bg-note);
-    transition: background 1.2s ease;
   }
   .photo {
     position: absolute;
@@ -58,6 +57,6 @@
   .veil {
     position: absolute;
     inset: 0;
-    background: rgba(0, 0, 0, var(--dim));
+    background: color-mix(in srgb,var(--bg-note) calc(100% - 45% * var(--dim)),transparent);
   }
 </style>

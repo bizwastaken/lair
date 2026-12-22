@@ -100,18 +100,18 @@
   <Home />
   <button class="btn board-exit" onclick={() => app.go({name:'home'})}><Icon name="book-open" size={15}/> Dashboard</button>
 {:else}
-  <article class:parchment={app.parchment} bind:this={scroller}>
+  <article class:parchment={app.paintings} bind:this={scroller}>
     <div class="cover">
       <div class="paper">
       <header>
-        {#if app.parchment}<Painting painting={paintings[mode]} custom={app.settings.banner ? app.asset(String(app.settings.banner)) : ''}/>{/if}
-        {#if !app.parchment && app.settings.banner}
+        {#if app.paintings}<Painting painting={paintings[mode]} custom={app.settings.banner ? app.asset(String(app.settings.banner)) : ''}/>{/if}
+        {#if !app.paintings && app.settings.banner}
           <div class="photo" style:background-image={'url("'+app.asset(String(app.settings.banner))+'")'}></div>
-        {:else if !app.parchment}
+        {:else if !app.paintings}
           <Frontispiece />
         {/if}
         <div class="eyebrow"><span></span> {app.settings.genre || "Campaign"}</div>
-        <h1 class:painted-title={app.parchment}>{app.settings.name || 'Gamemaster'}</h1>
+        <h1 class:painted-title={app.paintings}>{app.settings.name || 'Gamemaster'}</h1>
         <button class="date" onclick={() => app.go({name:'timeline'})}><Icon name="calendar-days" size={14}/>{today}<i></i>{app.pages.length} {app.pages.length === 1 ? 'page' : 'pages'}</button>
       </header>
       <nav aria-label="Dashboard">

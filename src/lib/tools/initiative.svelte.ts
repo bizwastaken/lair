@@ -1,5 +1,6 @@
 // Initiative tracker state, shared by the Home widget and (later) the VTT module.
 // Saved in the world's `initiative` setting so a paused fight survives a restart.
+import {tickConditions,type TurnEdge,type Timers} from './conditionTimers';
 import { wayfarer } from './wayfarer.svelte';
 import { api } from '../api';
 import { app } from '../store.svelte';
@@ -14,11 +15,13 @@ export interface Combatant {
   side: Side;
   init: number | null;
   bonus: number;
+  order?: number;
   hp: number;
   max: number;
   temp: number;
   ac: number;
   conditions: string[];
+  timers?:Timers;
   /** Compendium slug for the stat block, or the Lair page it came from. */
   cr?:string;
   xp?:number;
@@ -32,6 +35,7 @@ export interface Combat {
   turn: number;
   round: number;
   started: boolean;
+  paused?: boolean;
 }
 
 export const CONDITIONS = ['Blinded', 'Charmed', 'Concentrating', 'Deafened', 'Exhaustion', 'Frightened', 'Grappled', 'Incapacitated', 'Invisible', 'Paralyzed', 'Petrified', 'Poisoned', 'Prone', 'Restrained', 'Stunned', 'Unconscious'];
@@ -52,7 +56,8 @@ const prop = (p: Page, keys: string[]) => {
 class Initiative {
   combat = $state<Combat>(blank());
   private last:Combat=blank();
-  previous=$state.raw<Combat>();
+  private history=$state.raw<Combat[]>([]);
+  get previous(){return this.history.at(-1)}
   private loadedFor: string | null = null;
 
   /** Read the saved fight for the open world (once per world). */
@@ -63,14 +68,14 @@ class Initiative {
     const saved = app.settings.initiative as Combat | undefined;
     this.combat = saved?.list ? $state.snapshot(saved) : blank();
     this.last=$state.snapshot(this.combat);
-    this.previous=undefined;
+    this.history=[];
   }
 
   undo(){
     if(!this.previous)return;
     const active=this.combat.started;
-    this.combat=this.previous;
-    this.previous=undefined;
+    this.combat=$state.snapshot(this.previous);
+    this.history=this.history.slice(0,-1);
     this.last=$state.snapshot(this.combat);
     app.setSetting('initiative',this.last);
     if(active||this.last.started)wayfarer.update(this.last.started?this.last:blank());
@@ -78,7 +83,7 @@ class Initiative {
 
   private save() {
     const snapshot = $state.snapshot(this.combat);
-    this.previous=this.last;
+    this.history=[...this.history.slice(-29),this.last];
     this.last=snapshot;
     app.setSetting('initiative', snapshot);
     if (snapshot.started) wayfarer.update(snapshot);
@@ -90,19 +95,47 @@ class Initiative {
 
   private sort() {
     const cur = this.current?.id;
-    this.combat.list.sort((a, b) => (b.init ?? -99) - (a.init ?? -99) || b.bonus - a.bonus || a.name.localeCompare(b.name));
+    this.combat.list.sort((a, b) => (b.init ?? -99) - (a.init ?? -99) || (a.order??Infinity)-(b.order??Infinity) || b.bonus - a.bonus || a.name.localeCompare(b.name));
     if (cur) this.combat.turn = Math.max(0, this.combat.list.findIndex((c) => c.id === cur));
   }
 
+  reorder(from:string,to:string,after:boolean){
+    const list=this.combat.list;
+    const source=list.findIndex(x=>x.id===from);
+    if(source<0||from===to||!list.some(x=>x.id===to))return;
+    const current=this.current?.id;
+    const [moving]=list.splice(source,1);
+    const target=list.findIndex(x=>x.id===to);
+    moving.init=list[target].init;
+    list.splice(target+Number(after),0,moving);
+    list.forEach((x,i)=>x.order=i);
+    if(current)this.combat.turn=list.findIndex(x=>x.id===current);
+    this.save();
+  }
+
+  pause(){
+    if(!this.combat.started)return;
+    this.combat.paused=true;
+    this.save();
+  }
+
+  resume(){
+    if(!this.combat.paused)return;
+    this.combat.paused=false;
+    this.save();
+  }
+
   /** Everyone whose subtype is "Party member", with HP, AC and initiative from their page. */
-  async addParty(save=true) {
+  async addParty(save=true,memberIds?:string[],levels?:number[]) {
     const world=app.worldPath;
-    const pages = app.pages.filter((p) => p.type_id === 'character' && p.subtype === 'Party member');
+    const pages = app.pages.filter((p) => p.subtype === 'Party member' && (!memberIds||memberIds.includes(p.id)));
     const full = (await Promise.all(pages.map((p) => api.getPage(p.id)))).filter((p): p is Page => !!p);
     if(world!==app.worldPath)return;
     for (const p of full) {
       if (this.combat.list.some((c) => c.page === p.id)) continue;
-      this.addFromPage(p,'party',false);
+      const player=this.addFromPage(p,'party',false);
+      const planned=memberIds&&levels?.[memberIds.indexOf(p.id)];
+      if(planned)player.level=planned;
     }
     this.sort();
     if(save)this.save();
@@ -138,9 +171,9 @@ class Initiative {
     if(save)this.save();
   }
 
-  async addEncounter(foes:{entry:Entry;count:number}[],start=false){
+  async addEncounter(foes:{entry:Entry;count:number}[],start=false,memberIds?:string[],levels?:number[]){
     const world=app.worldPath;
-    if(start)await this.addParty(false);
+    if(start)await this.addParty(false,memberIds,levels);
     if(world!==app.worldPath)return;
     for(const {entry,count} of foes)this.addCreature(entry,count,'foe',false);
     if(start&&!this.combat.started)this.start();
@@ -161,6 +194,8 @@ class Initiative {
   }
 
   start() {
+    if(!this.combat.list.length)return;
+    if(this.combat.started)return this.resume();
     this.rollMissing(false,false);
     this.combat.started = true;
     this.combat.turn = 0;
@@ -172,6 +207,12 @@ class Initiative {
     const len = this.combat.list.length;
     if (!len) return;
     if (!this.combat.started) return this.start();
+    if (this.combat.paused) return this.resume();
+    // Immediately stepping back restores effects that expired on the last advance.
+    const prior=this.previous;
+    if(dir===-1&&prior?.started&&prior.round*len+prior.turn===this.combat.round*len+this.combat.turn-1&&
+       prior.list.length===len&&prior.list.every((x,i)=>x.id===this.combat.list[i].id))return this.undo();
+    if(dir===1)this.tick('end');
     let t = this.combat.turn + dir;
     if (t >= len) {
       t = 0;
@@ -181,6 +222,7 @@ class Initiative {
       this.combat.round = Math.max(1, this.combat.round - 1);
     }
     this.combat.turn = t;
+    if(dir===1)this.tick('start');
     this.save();
   }
 
@@ -188,7 +230,7 @@ class Initiative {
     const c = this.combat.list.find((x) => x.id === id);
     if (!c) return;
     Object.assign(c, patch);
-    if ('init' in patch) this.sort();
+    if ('init' in patch){delete c.order;this.sort()}
     this.save();
   }
 
@@ -204,9 +246,28 @@ class Initiative {
     this.save();
   }
 
+  private tick(edge:TurnEdge){
+    const member=this.current;
+    if(!member)return;
+    const ended=tickConditions(member,edge);
+    if(ended.length)app.notify(member.name+' · '+ended.join(', ')+' expired');
+  }
+
+  setCondition(id:string,cond:string,rounds:number,ends:TurnEdge){
+    const member=this.combat.list.find(c=>c.id===id);
+    if(!member||!CONDITIONS.includes(cond))return;
+    if(!member.conditions.includes(cond))member.conditions.push(cond);
+    if(rounds>0){
+      member.timers??={};
+      member.timers[cond]={rounds,ends};
+    }else if(member.timers)delete member.timers[cond];
+    this.save();
+  }
+
   toggleCondition(id: string, cond: string) {
     const c = this.combat.list.find((x) => x.id === id);
     if (!c) return;
+    if(c.timers)delete c.timers[cond];
     c.conditions = c.conditions.includes(cond) ? c.conditions.filter((x) => x !== cond) : [...c.conditions, cond];
     this.save();
   }
@@ -215,15 +276,16 @@ class Initiative {
     const i = this.combat.list.findIndex((c) => c.id === id);
     if (i < 0) return;
     this.combat.list.splice(i, 1);
+    if(!this.combat.list.length)return this.clear();
     if (i < this.combat.turn) this.combat.turn--;
     this.combat.turn = Math.min(this.combat.turn, Math.max(0, this.combat.list.length - 1));
     this.save();
   }
 
-  /** End the fight: foes go, the party stays with their HP. */
-  end() {
+  /** Ending preserves the roster. New encounter removes opponents. */
+  end(keepPartyOnly=false) {
     if (this.combat.started) wayfarer.update(blank());
-    this.combat = { list: this.combat.list.filter((c) => c.side === 'party').map((c) => ({ ...c, init: null, conditions: [] })), turn: 0, round: 1, started: false };
+    this.combat = { list: this.combat.list.filter((c) => !keepPartyOnly||c.side === 'party').map(({order,timers,...c}) => ({ ...c, init: null, conditions: [] })), turn: 0, round: 1, started: false };
     this.save();
   }
 

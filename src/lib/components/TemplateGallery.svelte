@@ -64,7 +64,10 @@
     if (creating) return;
     creating = true;
     try {
-      await app.createFrom(t);
+      if(!t.subtype){
+        await app.chooseNote(t.typeId,{template:t});
+        if(app.gallery)return;
+      }else await app.createFrom(t);
       chosen = null;
     } catch { app.notify('Could not create the page.', 'error'); }
     finally { creating = false; }

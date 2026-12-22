@@ -85,6 +85,7 @@ export interface LairApi {
   listBattlemaps(): Promise<BattleMap[]>;
   saveBattlemap(map: BattleMap): Promise<BattleMap>;
   deleteBattlemap(id:string): Promise<void>;
+  /** Worldbuilding catalogue with category and caption, excluding battle maps. */
   listMaps(): Promise<MapSummary[]>;
   getMap(id: string): Promise<WorldMap | null>;
   saveMap(m: Partial<WorldMap> & { name: string }): Promise<WorldMap>;

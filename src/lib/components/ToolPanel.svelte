@@ -6,7 +6,9 @@
   import Shops from '../tools/Shops.svelte';
   import PaneButton from './PaneButton.svelte';
   import {detached} from '../panes.svelte';
-  import {showTool,wideTool,toolkit,dock,parked,type Tool} from '../toolkit.svelte';
+  import InitiativeWidget from '../widgets/InitiativeWidget.svelte';
+  import {initiative} from '../tools/initiative.svelte';
+  import {inDock,inspectCreature,wideTool,toolkit,dock,type Tool} from '../toolkit.svelte';
   import TemplateGallery from './TemplateGallery.svelte';
   import TableLibrary from '../tools/TableLibrary.svelte';
   import CalendarWidget from '../widgets/CalendarWidget.svelte';
@@ -19,21 +21,43 @@
   import SoundWidget from '../widgets/SoundWidget.svelte';
   import RulesWidget from '../widgets/RulesWidget.svelte';
   let { tool, close }: {tool:Tool; close:()=>void} = $props();
-  const wide=$derived(wideTool(tool));
+  const wide=$derived(wideTool(tool)&&(!inDock(tool)||detached[tool.name]));
   const popped=$derived(detached[tool.name]);
+  const following=$derived.by(()=>{
+    if(tool.name!=='Creatures')return;
+    const c=initiative.combat;
+    if(!c.started)return;
+    for(let offset=0;offset<c.list.length;offset++){
+      const member=c.list[(c.turn+offset)%c.list.length];
+      if(member.slug)return member;
+    }
+  });
 </script>
 
-<aside hidden={wide?!popped&&toolkit.current?.name!==tool.name:parked.some(t=>t.name===tool.name)} class:wide class:popped aria-label={tool.name+' panel'}>
+<aside hidden={wide&&!popped&&toolkit.current?.name!==tool.name} class:wide class:popped aria-label={(tool.name==='Creatures'?'Creature Pane':tool.name)+' panel'}>
+  {#if wide||popped}
   <header>
-    <Icon name={tool.icon} size={16}/><h2>{tool.name}</h2>
-    {#if !popped&&!wide&&!detached.combat&&(dock.tracker||dock.browser)}
-      <button class="btn icon ghost" title="Return to combat" onclick={()=>showTool(dock.tracker?'Initiative':'Creatures')}><Icon name="swords" size={15}/></button>
-    {/if}
-    <PaneButton id={tool.name}/>
+    <Icon name={tool.icon} size={16}/><h2>{tool.name==='Creatures'?'Creature Pane':tool.name}</h2>
+    <PaneButton id={tool.name} label={tool.name==='Creatures'?'Creature Pane':tool.name}/>
     <button class="btn icon ghost" title="Close tool" onclick={()=>{drawer.close();close()}}><Icon name="x" size={17}/></button>
   </header>
-  <div class="body">
-    {#if tool.name==='Dice'}<DiceWidget />
+  {/if}
+  <div class="body" class:compact={!wide&&!popped} class:creature-under={tool.name==='Creatures'}>
+    {#if tool.name==='Initiative'}
+      <InitiativeWidget inspect={inspectCreature} paired/>
+    {:else if tool.name==='Creatures'}
+      {#if !dock.query&&(toolkit.creature||following)}
+        <div class="follow">
+          {#if toolkit.creature}
+            <button class="btn small ghost" onclick={()=>toolkit.creature=undefined}><Icon name="x" size={13}/>{following?'Follow turns':'Browse creatures'}</button>
+          {:else if following}
+            <span>{following.id===initiative.current?.id?'Current turn':'Next creature'}</span>
+            <button class="btn small ghost" onclick={()=>inspectCreature(following!.slug!)}><Icon name="pin" size={13}/>Hold creature</button>
+          {/if}
+        </div>
+      {/if}
+      <ReferenceBrowser creatures bind:q={dock.query} turn={following?.slug}/>
+    {:else if tool.name==='Dice'}<DiceWidget />
     {:else if tool.name==='Soundbar'}<SoundWidget />
     {:else if tool.name==='Templates'}<TemplateGallery/>
     {:else if tool.name==='Roll Tables'}<TableLibrary/>
@@ -63,6 +87,9 @@
   .wide h2{font-size:24px}
   @container(max-width:380px){header{gap:2px}h2{font-size:18px}}
   .body{min-height:0;flex:1;overflow:auto;overscroll-behavior:contain}
+  .compact{padding-top:10px}
+  .creature-under{display:flex;flex-direction:column}
+  .follow{display:flex;justify-content:space-between;align-items:center;color:var(--ink-2);font:12px var(--font-ui);margin-bottom:5px}
   .journey{display:grid;gap:18px;padding:4px}
   .checks{display:grid;grid-template-columns:1fr 1fr;gap:14px}
   .checks :global(button){font-size:12px}

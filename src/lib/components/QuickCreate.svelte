@@ -53,7 +53,7 @@
     busy=true;
     try{
       await action();
-      app.gallery=null;
+      if(app.gallery?.quick)app.gallery=null;
     }catch{
       error='Could not create this entry. Check your campaign folder.';
     }finally{busy=false}
@@ -66,6 +66,7 @@
     });
   }
   function note(t:PageType,sub=''){
+    if(!sub)return create(async()=>{await app.chooseNote(t.id,{blank:true})});
     const guide=sub?preset(t,sub):undefined;
     if(guide&&t.id===ids.get('session'))return create(()=>app.createFrom(guide));
     return create(()=>guide?app.createFrom({...guide,subtype:sub}):app.newPage(t.id,'',{subtype:sub}));

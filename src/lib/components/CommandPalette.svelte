@@ -51,7 +51,7 @@
     const actions:Item[]=[];
     for (const t of s?createTypes:[]) {
       {
-        actions.push({ group:'Create',key: 'new' + t.id, icon: 'plus', color: t.color, label: creatable.length || !title ? `New ${t.name}` : `New ${t.name}: “${title}”`, hint: 'Create', run: () => app.newPage(t.id, creatable.length ? '' : title) });
+        actions.push({ group:'Create',key: 'new' + t.id, icon: 'plus', color: t.color, label: creatable.length || !title ? `New ${t.name}` : `New ${t.name}: “${title}”`, hint: 'Create', run: () => app.chooseNote(t.id, {title:creatable.length ? '' : title}) });
       }
     }
     const nav: [string, string, () => void][] = [
@@ -69,7 +69,7 @@
       ['Relationship graph', 'network', () => app.go({ name: 'graph' })],
       ['Sidekick', 'feather', () => showTool('Sidekick')],
       ['Roll tables', 'list-ordered', () => showTool('Roll Tables')],
-      ['Creatures','skull',()=>showTool('Creatures')],
+      ['Creature Pane','skull',()=>showTool('Creatures')],
       ['Currency','coins',()=>showTool('Currency')],
       ['Encounter Builder','layers',()=>showTool('Encounter Builder')],
       ['Shops','store',()=>showTool('Shops')],
@@ -79,6 +79,7 @@
       ['Rules','scale',()=>showTool('Rules')],
       ['Dice','dices',()=>showTool('Dice')],
       ['VTT', 'swords', () => app.go({ name: 'table' })],
+      ['Style Settings', 'palette', () => app.go({name:'settings',tab:'look'})],
       ['World settings', 'settings', () => app.go({ name: 'settings' })],
     ];
     for(const [label,icon,run] of nav){
@@ -205,7 +206,7 @@
   .search input::placeholder{color:var(--ink-3)}
   footer{display:flex;align-items:center;gap:8px;border-top:1px solid var(--line);padding:10px 15px;font-size:12px;color:var(--ink-2)}
   footer kbd:not(:first-child){margin-left:10px}
-  :global(.manuscript) .ic{color:var(--accent)!important}
+  :global(.light) .ic{color:var(--accent)!important}
   .result-copy {
     flex: 1;
     min-width: 0;
