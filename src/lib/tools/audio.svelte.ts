@@ -137,7 +137,7 @@ class Sound {
     const want = app.prefs.soundEven && this.levelled(i.channel);
     i.norm.disconnect();
     i.even?.output.disconnect();
-    i.even = want ? evenOut(this.ctx, app.prefs.soundTarget) : undefined;
+    i.even = want ? evenOut(this.ctx, app.prefs.soundTarget, leveller.shift(i.track.rel)) : undefined;
     if (i.even) {
       i.norm.connect(i.even.input);
       i.even.output.connect(i.vol);
@@ -153,6 +153,7 @@ class Sound {
     this.setDb(i, PROVISIONAL_DB, smooth);
     void leveller.measure(i.track, true).then(() => {
       if (this.live.get(i.key) !== i) return;
+      if (i.even) this.wire(i);
       this.level(i, true);
       this.emit();
     });

@@ -2,12 +2,16 @@
 // (setting `soundLoudness`), so the USB carries the measurements between computers.
 import { app } from '../store.svelte';
 import type { Track } from './library.svelte';
-import { gatedLoudness } from './loudness';
+import { dbToGain, evenOut, gatedLoudness, levelGain } from './loudness';
 
 const RATE = 16000;
 const MB = 1024 * 1024;
 
-async function analyse(track: Track): Promise<number | null> {
+/** Loudness in LUFS, and how far evening out moves it. How far depends on the song, so it is measured too. */
+type Measured = [lufs: number, shift: number];
+const REFERENCE = -18;
+
+async function analyse(track: Track): Promise<Measured | null> {
   const res = await fetch(track.url);
   if (!res.ok) throw Error('HTTP ' + res.status);
   const bytes = await res.arrayBuffer();
@@ -19,6 +23,14 @@ async function analyse(track: Track): Promise<number | null> {
   else
     try { audio = await decode(bytes.slice(0, limit)); }
     catch (e) { if (bytes.byteLength > 40 * MB) throw e; audio = await decode(bytes); }
+  const lufs = await loudness(audio);
+  if (lufs === null) return null;
+  const evened = await loudness(audio, levelGain(lufs, REFERENCE));
+  const round = (v: number) => Math.round(v * 10) / 10;
+  return [round(lufs), evened === null ? 0 : round(evened - REFERENCE)];
+}
+
+async function loudness(audio: AudioBuffer, evenAt?: number): Promise<number | null> {
   const n = Math.min(2, audio.numberOfChannels);
   const ctx = new OfflineAudioContext(n, audio.length, RATE);
   const src = ctx.createBufferSource();
@@ -31,13 +43,20 @@ async function analyse(track: Track): Promise<number | null> {
   lowCut.type = 'highpass';
   lowCut.frequency.value = 38;
   lowCut.Q.value = 0.5;
-  src.connect(shelf).connect(lowCut).connect(ctx.destination);
+  if (evenAt === undefined) src.connect(shelf);
+  else {
+    const gain = ctx.createGain(), even = evenOut(ctx, REFERENCE);
+    gain.gain.value = dbToGain(evenAt);
+    src.connect(gain).connect(even.input);
+    even.output.connect(shelf);
+  }
+  shelf.connect(lowCut).connect(ctx.destination);
   src.start();
   const out = await ctx.startRendering();
   return gatedLoudness(Array.from({ length: n }, (_, i) => out.getChannelData(i)), RATE);
 }
 
-type Saved = Record<string, number>;
+type Saved = Record<string, Measured>;
 
 class Leveller {
   /** Measured since the last save. */
@@ -54,8 +73,11 @@ class Leveller {
 
   /** LUFS, null when it can't be measured, undefined when not measured yet. */
   known(rel: string): number | null | undefined {
-    return this.fresh[rel] ?? this.saved[rel] ?? (this.failed.has(rel) ? null : undefined);
+    return this.song(rel)?.[0] ?? (this.failed.has(rel) ? null : undefined);
   }
+  /** How much louder evening out makes this song. */
+  shift(rel: string) { return this.song(rel)?.[1] ?? 0; }
+  private song(rel: string): Measured | undefined { return this.fresh[rel] ?? this.saved[rel]; }
 
   measure(track: Track, urgent = false): Promise<number | null> {
     const known = this.known(track.rel);
@@ -102,12 +124,11 @@ class Leveller {
     while (this.queue.length) {
       const job = this.queue.shift()!;
       const { rel } = job.track;
-      let lufs = this.known(rel);
-      if (lufs === undefined) {
-        lufs = await analyse(job.track).catch(() => null);
-        if (lufs === null) this.failed = new Set(this.failed).add(rel);
+      if (this.known(rel) === undefined) {
+        const measured = await analyse(job.track).catch(() => null);
+        if (!measured) this.failed = new Set(this.failed).add(rel);
         else {
-          this.fresh = { ...this.fresh, [rel]: Math.round(lufs * 10) / 10 };
+          this.fresh = { ...this.fresh, [rel]: measured };
           this.timer ??= setTimeout(() => void this.save(), this.left ? 20000 : 3000);
         }
       }

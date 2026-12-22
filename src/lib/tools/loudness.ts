@@ -35,8 +35,9 @@ export const levelGain = (lufs: number | null, target: number) =>
 /** Used until a song has been measured. */
 export const PROVISIONAL_DB = -6;
 
-/** Evens out loud and quiet parts inside a song that is already levelled to `target`. */
-export function evenOut(ctx: BaseAudioContext, target: number): { input: AudioNode; output: AudioNode } {
+/** Evens out loud and quiet parts inside a song that is already levelled to `target`. `shift` is how much louder
+ *  this song came out when it was measured (see leveller.svelte.ts), which is taken off again. */
+export function evenOut(ctx: BaseAudioContext, target: number, shift = 0): { input: AudioNode; output: AudioNode } {
   const threshold = target - 12, ratio = 3;
   const comp = ctx.createDynamicsCompressor();
   comp.threshold.value = threshold;
@@ -46,10 +47,9 @@ export function evenOut(ctx: BaseAudioContext, target: number): { input: AudioNo
   comp.release.value = 0.6;
   // Browsers add make-up gain of their own. Take it off again, less what the compressor removes at the target.
   const makeUp = 0.6 * -threshold * (1 - 1 / ratio);
-  // It follows the peaks, so it takes off about 4.5 dB more than the average loudness suggests (measured).
-  const removed = (target - threshold) * (1 - 1 / ratio) + 4.5;
+  const removed = (target - threshold) * (1 - 1 / ratio);
   const trim = ctx.createGain();
-  trim.gain.value = dbToGain(removed - makeUp);
+  trim.gain.value = dbToGain(removed - makeUp - shift);
   comp.connect(trim);
   return { input: comp, output: trim };
 }
