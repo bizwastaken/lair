@@ -1,8 +1,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {missingAtlasKinds,SESSION_BODY,starterBody,STARTER_TYPES,QUICK_TYPES,cardTypeAdditions} from '../src/lib/seed.ts';
+import {CHARACTER_KINDS,missingCharacterKinds,missingAtlasKinds,SESSION_BODY,starterBody,STARTER_TYPES,QUICK_TYPES,cardTypeAdditions} from '../src/lib/seed.ts';
 import {BUILTIN_TEMPLATES} from '../src/lib/templates.ts';
-import {foldersFor,noteKinds,creationFolders,matchingKinds} from '../src/lib/noteFolders.ts';
+import {characterFolder,foldersFor,noteKinds,creationFolders,matchingKinds} from '../src/lib/noteFolders.ts';
 import {connections, relationTree} from '../src/lib/webs/relations.ts';
 
 test('note creation offers actual folders, including campaign kinds, without unfiled or legacy options',()=>{
@@ -13,7 +13,7 @@ test('note creation offers actual folders, including campaign kinds, without unf
   assert.deepEqual(matchingKinds(folders('faction'),'guilds'),[{label:'Guilds',kind:'Guild'}]);
   assert.deepEqual(matchingKinds(folders('location'),'sanctuary'),[{label:'Sanctuary',kind:'Sanctuary'}]);
   assert.deepEqual(matchingKinds(folders('faction'),'sanctuary'),[]);
-  assert.deepEqual(matchingKinds(folders('character'),'').map(c=>c.kind),['NPC','Merchant','Patron']);
+  assert.deepEqual(matchingKinds(folders('character'),'').map(c=>c.kind).sort(),[...CHARACTER_KINDS].sort());
   assert.deepEqual(folders('session'),[]);
   for(const type of STARTER_TYPES.filter(t=>t.id!=='session')){
     const choices=matchingKinds(folders(type.id),'');
@@ -94,13 +94,13 @@ test('atlas groups keep nested pages, custom kinds and untyped notes accessible'
   assert.deepEqual(foldersFor('location',location,[pages[1]]).find(f=>f.label==='Buildings').pages,[pages[1]]);
 });
 
-test('legacy character roles file under NPCs while Party and custom groups stay separate',()=>{
+test('Hero files under NPCs, other archetypes have folders, while Party and custom groups stay separate',()=>{
   const type={...STARTER_TYPES[0],subtypes:['NPC','Hero','Villain','Mage','Merchant','Patron','Party member','Scout']};
   const pages=type.subtypes.concat('').map((subtype,i)=>({id:String(i),subtype}));
   const folders=foldersFor('character',type,pages);
-  assert.deepEqual(noteKinds(type),['NPC','Merchant','Patron','Party member','Scout']);
-  assert.deepEqual(folders.map(f=>f.label),['NPCs','Merchants','Patrons','Scout']);
-  assert.deepEqual(folders[0].pages.map(p=>p.subtype),['NPC','Hero','Villain','Mage','']);
+  assert.deepEqual(noteKinds(type),['NPC','Villain','Mage','Merchant','Patron','Party member','Scout']);
+  assert.deepEqual(folders.map(f=>f.label),['NPCs','Villains','Patrons','Merchants','Scholars','Scout']);
+  assert.deepEqual(folders[0].pages.map(p=>p.subtype),['NPC','Hero','']);
   assert.deepEqual(foldersFor('character',type,pages,true)[0].pages.map(p=>p.subtype),['Party member']);
   assert.equal(folders.flatMap(f=>f.pages).length,pages.length-1);
 });
@@ -111,4 +111,15 @@ test('atlas additions respect older removals and case, session defaults leave cu
   assert.equal(starterBody({body_template:'## Custom'},true),'## Custom');
   assert.deepEqual([...SESSION_BODY.matchAll(/^## (.+)$/gm)].map(m=>m[1]),['Log','Learned','Gained','Next Time']);
   assert.deepEqual(noteKinds({id:'session',subtypes:['Recap','Interlude','Preparation','Scene']}),['Scene']);
+});
+
+test('every character archetype has a folder and one starter card, and older campaigns gain only what is missing',()=>{
+  for(const kind of CHARACTER_KINDS){
+    assert.notEqual(characterFolder(kind),kind,kind);
+    if(kind!=='NPC')assert.equal(BUILTIN_TEMPLATES.filter(t=>t.typeId==='character'&&t.subtype===kind).length,1,kind);
+  }
+  assert.equal(characterFolder('Scout'),'Scout');
+  const missing=missingCharacterKinds(['npc','Merchant','Patron','Party member','Scout']);
+  assert.equal(missing.length,CHARACTER_KINDS.length-3);
+  assert.ok(!missing.includes('NPC')&&missing.includes('Villain'));
 });

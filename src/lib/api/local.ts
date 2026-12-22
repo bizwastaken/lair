@@ -5,6 +5,9 @@ import type { LairApi, NoteVersion } from './index';
 import type { BattleMap, Board, Page, PageSummary, PageType, Relation, Settings, WorldMap } from '../types';
 import { extractLinks } from '../links.ts';
 
+// Keep in step with note_facts in db.rs.
+const FACT_KEYS=['role','status','attitude','ancestry','aliases','faction','factions','location','home','residence','settlement','region'];
+
 interface Store {
   settings: Settings;
   types: PageType[];
@@ -168,6 +171,13 @@ export const localApi: LairApi = {
   },
   async threadSources(){
     return db.pages.map(p=>[p.id,String(p.props.status??p.props.Status??''),p.body]);
+  },
+  async noteFacts(){
+    return db.pages.flatMap(p=>Object.entries(p.props).flatMap(([key,v])=>{
+      const k=key.toLowerCase();
+      if(!FACT_KEYS.includes(k)||!(Array.isArray(v)||typeof v==='string'||typeof v==='number'))return [];
+      return [[p.id,k,Array.isArray(v)?structuredClone(v):String(v)] as [string,string,unknown]];
+    }));
   },
   async noteVersions(){
     return (db.versions??[]).map(({snapshot,...metadata})=>metadata);

@@ -280,6 +280,11 @@ fn thread_sources(s: State<AppState>) -> R<Vec<(String, String, String)>> {
 }
 
 #[tauri::command]
+fn note_facts(s: State<AppState>) -> R<Vec<(String, String, serde_json::Value)>> {
+    with_db(&s, |db| db.note_facts())
+}
+
+#[tauri::command]
 fn get_page(s: State<AppState>, id: String) -> R<Option<Page>> {
     with_db(&s, |db| db.get_page(&id))
 }
@@ -497,6 +502,7 @@ pub fn run() {
             delete_type,
             list_pages,
             thread_sources,
+            note_facts,
             get_page,
             note_versions,
             note_version,

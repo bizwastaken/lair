@@ -1,0 +1,37 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {collectPeople,peopleIn,findPeople,groupPeople,describePerson} from '../src/lib/people.ts';
+
+const page=(id,type_id,title,extra={})=>({id,type_id,title,subtype:'',parent_id:null,icon:'',banner:'',summary:'',pinned:false,updated:0,...extra});
+const pages=[
+  page('r','location','Region'),page('t','location','Town',{parent_id:'r'}),page('i','location','Inn'),
+  page('a','character','Ann',{subtype:'Innkeeper'}),page('b','character','Bo',{subtype:'Villain',parent_id:'t'}),
+  page('c','character','Cy'),page('p','character','Player',{subtype:'Party member'}),page('m','character','Townsend'),
+];
+const rows=[['a','location','[[inn]]'],['a','role','Cook'],['i','settlement','[[Town]]'],['c','faction',['[[Guild]]','Watch']],['c','status','Dead'],['m','location','Nowhere on a map']];
+const people=collectPeople(pages,rows,'character','location');
+const names=list=>list.map(p=>p.page.title);
+
+test('people know their place through fields, parents and the places above',()=>{
+  assert.deepEqual(names(people),['Ann','Bo','Cy','Townsend']);
+  assert.deepEqual(people[0].places,['Inn','Town','Region']);
+  assert.deepEqual(names(peopleIn(people,'town')),['Ann','Bo']);
+  assert.equal(people[2].gone,'Dead');
+  assert.equal(describePerson(people[0]),'Cook · Inn');
+});
+test('places that point at each other do not loop',()=>{
+  const loop=[page('x','location','X',{parent_id:'y'}),page('y','location','Y',{parent_id:'x'}),page('z','character','Z',{parent_id:'x'})];
+  assert.deepEqual(collectPeople(loop,[],'character','location')[0].places,['X','Y']);
+});
+test('search matches every word anywhere, names first',()=>{
+  assert.deepEqual(names(findPeople(people,'town')),['Townsend','Ann','Bo']);
+  assert.deepEqual(names(findPeople(people,'cook region')),['Ann']);
+  assert.deepEqual(names(findPeople(people,'guild')),['Cy']);
+  assert.equal(findPeople(people,'  ').length,4);
+});
+test('grouping lists everyone, with the unplaced last',()=>{
+  assert.deepEqual(groupPeople(people,'place').map(g=>g.label),['Inn','Nowhere on a map','Town','No place yet']);
+  assert.deepEqual(groupPeople(people,'faction').map(g=>[g.label,g.people.length]),[['Guild',1],['Watch',1],['No faction',3]]);
+  assert.deepEqual(groupPeople(people,'kind').map(g=>g.label),['Merchants','NPCs','Villains']);
+  assert.deepEqual(groupPeople(people,'name').map(g=>g.label),['A','B','C','T']);
+});

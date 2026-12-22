@@ -446,6 +446,22 @@ impl Db {
         rows.collect::<std::result::Result<_, _>>().map_err(e)
     }
 
+    /// The few properties that say who someone is and where they are, for every note.
+    /// Portraits and other large properties stay out of it.
+    pub fn note_facts(&self) -> Result<Vec<(String, String, Value)>> {
+        let mut st = self.conn.prepare(
+            "SELECT p.id, lower(j.key), j.type, CAST(j.value AS TEXT) FROM pages p, json_each(p.props) j
+             WHERE lower(j.key) IN ('role','status','attitude','ancestry','aliases','faction','factions',
+             'location','home','residence','settlement','region') AND j.type IN ('text','array','integer','real')"
+        ).map_err(e)?;
+        let rows = st.query_map([], |r| {
+            let (kind, text): (String, String) = (r.get(2)?, r.get(3)?);
+            let value = if kind == "array" { serde_json::from_str(&text).unwrap_or_default() } else { Value::String(text) };
+            Ok((r.get(0)?, r.get(1)?, value))
+        }).map_err(e)?;
+        rows.collect::<std::result::Result<_, _>>().map_err(e)
+    }
+
     pub fn get_page(&self, id: &str) -> Result<Option<Page>> {
         self.conn
             .query_row(
@@ -908,6 +924,21 @@ mod tests {
             created: 0,
             updated: 0,
         }
+    }
+
+    #[test]
+    fn note_facts_leave_large_and_empty_properties_behind() {
+        let mut db = temp_db();
+        let mut p = page("Someone", "");
+        p.props = serde_json::json!({"Location":"[[Town]]","faction":["[[Guild]]","Watch"],"banner":"omit","role":null,"status":"Dead"});
+        let p = db.save_page(p).unwrap();
+        let mut facts = db.note_facts().unwrap();
+        facts.sort_by(|a, b| a.1.cmp(&b.1));
+        assert_eq!(facts, vec![
+            (p.id.clone(), "faction".into(), serde_json::json!(["[[Guild]]","Watch"])),
+            (p.id.clone(), "location".into(), "[[Town]]".into()),
+            (p.id.clone(), "status".into(), "Dead".into()),
+        ]);
     }
 
     #[test]

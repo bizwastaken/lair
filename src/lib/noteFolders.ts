@@ -17,7 +17,20 @@ const sections:Record<string,Record<string,string[]>>={
     Planes:['Plane','Demiplane'],
     Worlds:['World'],
   },
-  character:{NPCs:['NPC'],Merchants:['Merchant'],Patrons:['Patron']},
+  character:{
+    NPCs:['NPC'],
+    Allies:['Ally','Companion','Hireling'],
+    Villains:['Villain','Henchman','Rival'],
+    Rulers:['Ruler','Noble','Official'],
+    Patrons:['Patron'],
+    Merchants:['Merchant','Innkeeper','Artisan'],
+    Guards:['Guard','Soldier'],
+    Clergy:['Priest'],
+    Scholars:['Scholar','Mage'],
+    Underworld:['Criminal','Spy'],
+    Travellers:['Guide','Sailor','Performer'],
+    Gods:['Deity'],
+  },
   item:{Equipment:['Weapon','Armor'],Treasures:['Artifact','Wondrous'],Supplies:['Potion','Consumable','Mundane'],Spells:['Spell']},
   faction:{Guilds:['Guild'],Orders:['Order'],Cults:['Cult'],Houses:['Noble House'],Families:['Family'],Tribes:['Tribe'],Crews:['Crew'],Governments:['Government']},
   quest:{Main:['Main'],Side:['Side'],Personal:['Personal']},
@@ -28,9 +41,15 @@ const sections:Record<string,Record<string,string[]>>={
 const fallback:Record<string,string[]>={species:['Ancestry','Lineage','Culture']};
 
 // Keep older archetypes on their original notes, but file them with other NPCs.
-export const legacyRole = (s:string) => ['Hero','Villain','Mage'].includes(s);
+export const legacyRole = (s:string) => s==='Hero';
 export const isPartyMember = (s:string) => s?.trim().toLowerCase()==='party member';
 export const characterGroup = (s:string) => !s || legacyRole(s) ? 'NPC' : s;
+
+/** The sidebar folder a kind of character is filed in. Kinds the DM added have their own. */
+export function characterFolder(kind:string){
+  const key=kind.trim().toLowerCase();
+  return Object.entries(sections.character).find(([,kinds])=>kinds.some(k=>k.toLowerCase()===key))?.[0]??kind;
+}
 
 export const sessionCategory=(s:string)=>/^(preparation|prep|recap|interlude)$/i.test(s.trim());
 
