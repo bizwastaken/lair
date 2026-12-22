@@ -29,7 +29,7 @@
     const link = (e.target as Element)?.closest<HTMLElement>('[data-title], [data-preview]');
     if (link === active) return;
     hide();
-    if (!link) return;
+    if (!link||!app.moduleOn('previews')) return;
     const p = link.dataset.preview ? app.pageById.get(link.dataset.preview) : app.pageByTitle.get(link.dataset.title?.toLowerCase() ?? '');
     if (!p) return;
     active = link;
@@ -54,7 +54,7 @@
       preview={page:p,kind:p.subtype||type?.name||'Note',facts,text,
         date:validDate(app.calendar,date)?fmtLong(app.calendar,date):'',
         x:Math.max(8,Math.min(e.clientX,innerWidth-360)),y:e.clientY};
-    }, 380);
+    }, app.prefs.previewDelay);
   }
 </script>
 

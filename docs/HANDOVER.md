@@ -23,7 +23,7 @@ Lasting preferences. These are as important as the code rules.
 - **Low upkeep.** Never add features that make them track something new every session (faction clocks, spotlight trackers, session logs). Derive from what they already write.
 - **Never invent lore.** For campaign content, do only what's asked (for example a name plus one trait). Seeds and examples use structure only.
 - **In-world dates** are `YYYY-MM-DD` (Lantern Calendar, imported from Calendarium).
-- **Look.** They dislike anything that feels "AI-made": glows, gradients, glassy panels, corner light. The current look is **Parchment**: warm parchment, brown leather sidebar, muted red, broad painted banners with an inset rule, infoboxes. Dark and Light remain in Settings › Look. They rejected an earlier green-and-ivory palette and a design too close to Wayfarer's. The paintings in `public/art` are public-domain and approved.
+- **Look.** They dislike anything that feels "AI-made": glows, gradients, glassy panels, corner light. The current look is **Parchment**: warm parchment, brown leather sidebar, muted red, broad painted banners with an inset rule, infoboxes. Dark and Light remain in Settings › Appearance. They rejected an earlier green-and-ivory palette and a design too close to Wayfarer's. The paintings in `public/art` are public-domain and approved.
 - **Pages** should read somewhat like a Wikipedia article: summary, infobox, contents.
 - **Dashboard** (Home) has Overview, Session Planning and Open Threads tabs. The older free board (Mithos-style GM table) is still reachable by searching "Free board".
 - **Right-click should work everywhere.**
@@ -47,8 +47,9 @@ Tauri 2 (Rust, SQLite) with a Svelte 5 + TypeScript interface. AGENTS.md has the
 | Table tools | Initiative + Creatures combat sidebar (pops out to its own window), Encounter Builder (2024 XP budget), Statblock Builder, Compendium, Shops, Currency, Soundbar with presets, Rules glossary, Dice, Travel (pace, weather, long rest, calendar), Sidekick wizard and Roll Tables library. |
 | Maps | Cartography (atlas maps with pins, nested maps, territories, routes with travel time) and VTT battle maps (grid calibration, measure, walls, fog, tokens linked to notes, shared initiative). DM view only. |
 | Calendar | Imported Calendarium calendars win. Worlds without one use the Calendar of Harptos. |
-| Obsidian import | Settings › World. Notes, frontmatter, images, canvases and the Calendarium calendar. Re-running updates instead of duplicating. Tested 21 Dec on a copy of the real world with ~100 vault notes: Lantern Calendar and today (1989-10-11) came through. |
-| Updates | Settings › This computer checks GitHub releases once a day. Install is manual. |
+| Obsidian import | Settings › Campaign. Notes, frontmatter, images, canvases and the Calendarium calendar. Re-running updates instead of duplicating. Tested 21 Dec on a copy of the real world with ~100 vault notes: Lantern Calendar and today (1989-10-11) came through. |
+| Updates | Settings › General checks GitHub releases once a day. Install is manual. |
+| Settings and modules | A pop-out Settings window with search, behaviour options and changeable hotkeys. Built-in tools can be switched off per campaign. Community modules (beta) run in a sandbox: see [MODULES.md](MODULES.md). |
 | Wayfarer | Optional: publishes initiative order to the owner's Wayfarer campaign. |
 
 ### Where things live on the owner's machines

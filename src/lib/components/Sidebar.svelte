@@ -2,15 +2,18 @@
   import { untrack } from 'svelte';
   import { app } from '../store.svelte';
   import PaneButton from './PaneButton.svelte';
-  import {toolkit,showTool,isOpen,toggleTool,tools,type Tool} from '../toolkit.svelte';
+  import {toolkit,showTool,isOpen,toggleTool,tools,toolOn,type Tool} from '../toolkit.svelte';
   import {drawer} from '../tools/reference.svelte';
   import Icon from './Icon.svelte';
   import type { PageSummary } from '../types';
+  import {hinted} from '../shortcuts.svelte';
+  import {moduleForView} from '../modules/core';
   import { pageMenu, showMenu } from '../contextmenu.svelte';
 
   import {foldersFor,isPartyMember} from '../noteFolders';
   import { cardTypeIds } from '../seed';
   let { help }:{help:()=>void} = $props();
+  const viewOn=(view:string)=>app.moduleOn(moduleForView(view)?.id??'');
   const atlas = [
     ['table','VTT','swords'], ['timeline','Timeline','chart-gantt'], ['graph','Webs','network'], ['boards','Boards','shapes']
   ] as const;
@@ -124,8 +127,8 @@
   </button><PaneButton id="notes" label="notes sidebar"/></div>
   <nav class="shortcuts" aria-label="Workspace">
     <button class:chosen={!toolkit.current&&app.view.name==='home'} onclick={() => app.go({name:'home'})}><Icon name="layout-dashboard" size={16}/>Dashboard</button>
-    <button class:chosen={!toolkit.current&&(app.view.name==='maps'||app.view.name==='map')} title="Cartography (Alt + 3)" onclick={()=>app.go({name:'maps'})}><Icon name="map" size={16}/>Cartography</button>
-    <button class:chosen={!toolkit.current&&app.view.name==='notepad'} onclick={()=>app.go({name:'notepad'})}><Icon name="feather" size={16}/>Notepad</button>
+    {#if viewOn('maps')}<button class:chosen={!toolkit.current&&(app.view.name==='maps'||app.view.name==='map')} title={hinted('Cartography','view:maps')} onclick={()=>app.go({name:'maps'})}><Icon name="map" size={16}/>Cartography</button>{/if}
+    {#if viewOn('notepad')}<button class:chosen={!toolkit.current&&app.view.name==='notepad'} onclick={()=>app.go({name:'notepad'})}><Icon name="feather" size={16}/>Notepad</button>{/if}
   </nav>
   <div class="find">
     <div class="filter">
@@ -133,10 +136,10 @@
       <input placeholder="Filter by title" aria-label="Filter notes by title" bind:value={filter} />
       {#if filter}<button title="Clear filter" onclick={() => filter=''}><Icon name="x" size={14}/></button>{/if}
     </div>
-    <button title="Create a note" aria-label="Create" aria-keyshortcuts="Alt+N" onclick={() => app.quickCreate()}><Icon name="plus" size={14}/> Create</button>
+    <button title={hinted('Create a note','note:new')} aria-label="Create" onclick={() => app.quickCreate()}><Icon name="plus" size={14}/> Create</button>
   </div>
   <nav class="tree" aria-label="Notes">
-  {#if app.pinned.length && !filter}
+  {#if app.pinned.length && !filter && app.prefs.showPinned}
     <div class="section-label label">Pinned</div>
     {#each app.pinned as p (p.id)}
       <button class="item" data-preview={p.id} class:active={activeId === p.id} onclick={(e) => app.openPage(p.id, e)} oncontextmenu={(e) => showMenu(e, pageMenu(p.id))} title="Ctrl click to open beside, or drag onto a board, map or battle table" draggable="true" ondragstart={(e) => e.dataTransfer?.setData('text/lair-page', p.title)}>
@@ -174,7 +177,7 @@
           <button class="group-title" aria-label={g.key==='location'?'Atlas locations':g.label} onclick={() => openGroup(g)}>
             <span class="type-icon"><Icon name={g.party?'users':g.key==='location'?'globe':g.type.icon} size={15} stroke={1.85} /></span>
             <span class="t">{g.label}</span>
-            <span class="count">{g.pages.length || ''}</span>
+            <span class="count">{app.prefs.showCounts&&g.pages.length || ''}</span>
           </button>
           <button class="add" title={`New ${(g.party?'Party member':g.type.name)}`} onclick={() => create(g)}>
             <Icon name="plus" size={13} />
@@ -197,7 +200,7 @@
                 <div class="subfolder">
                   <button class="folder-name" title={folder.kinds.filter(Boolean).join(', ') || folder.label} aria-expanded={expanded} onclick={()=>collapsed[key]=expanded}>
                     <Icon name={expanded?'chevron-down':'chevron-right'} size={11}/><Icon name="folder" size={13}/>
-                    <span class="t">{folder.label}</span><span class="count">{folder.pages.length||''}</span>
+                    <span class="t">{folder.label}</span><span class="count">{app.prefs.showCounts&&folder.pages.length||''}</span>
                   </button>
                   <button class="folder-add" title={'Add to '+folder.label} onclick={()=>addIn(g,folder)}><Icon name="plus" size={13}/></button>
                 </div>
@@ -213,12 +216,12 @@
       {/each}
     {/each}
     {#if !filter}
-      {#each resources as [heading,items]}
+      {#each resources.filter(([heading,items])=>(heading==='Assets'?app.prefs.showAssets:app.prefs.showLibrary)&&items.some(i=>toolOn(i[2]))) as [heading,items]}
         <button class="division label" aria-expanded={!collapsed[heading]} onclick={()=>collapsed[heading]=!collapsed[heading]}>
           <Icon name={collapsed[heading]?'chevron-right':'chevron-down'} size={13}/>{heading}
         </button>
         {#if !collapsed[heading]}
-          {#each items as [label,icon,tool,key]}
+          {#each items.filter(i=>toolOn(i[2])) as [label,icon,tool,key]}
             {@const records=key?(app.settings[key] as {id:string;name:string}[]|undefined)??[]:[]}
             {@const expanded=collapsed['resources/'+key]===false}
             <div class="group-head" class:active={isOpen(tool)}>
@@ -227,7 +230,7 @@
               {:else}<span class="caret"></span>{/if}
               <button class="group-title resource" aria-label={label} onclick={()=>openResource(tool)}>
                 <span class="type-icon"><Icon name={icon} size={15}/></span>{label}
-                {#if records.length}<span class="count">{records.length}</span>{/if}
+                {#if records.length&&app.prefs.showCounts}<span class="count">{records.length}</span>{/if}
               </button>
             </div>
             {#if expanded}
@@ -242,16 +245,16 @@
     {#if !groups.length}<div class="no-results">No matching notes</div>{/if}
   </nav>
   <nav class="atlas" aria-label="World views">
-    {#each atlas as [view,label,icon]}
+    {#each atlas.filter(([view])=>viewOn(view)) as [view,label,icon]}
       <button class:chosen={app.view.name===view} title={label} onclick={() => app.go({ name:view })}><Icon name={icon} size={16}/>{label}</button>
     {/each}
   </nav>
   <footer>
-    <button class="folder" title={app.worldPath ?? 'Campaign settings'} onclick={() => app.go({name:'settings',tab:'device'})}>
+    <button class="folder" title={app.worldPath ?? 'Campaign settings'} onclick={() => app.go({name:'settings',tab:'campaign'})}>
       <Icon name="folder" size={16}/><span><b>{app.settings.name || 'Campaign'}</b></span>
     </button>
-    <button class="help" title="Keyboard shortcuts (Ctrl + /)" onclick={help}>?</button>
-    <button title="Settings" onclick={() => app.go({ name:'settings' })}><Icon name="settings" size={16}/></button>
+    <button class="help" title={hinted('Keyboard shortcuts','app:shortcuts')} onclick={help}>?</button>
+    <button title={hinted('Settings','app:settings')} onclick={() => app.go({ name:'settings' })}><Icon name="settings" size={16}/></button>
   </footer>
 </aside>
 

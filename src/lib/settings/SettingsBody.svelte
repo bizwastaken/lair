@@ -1,0 +1,132 @@
+<script lang="ts">
+  import {app} from '../store.svelte';
+  import {CORE_MODULES} from '../modules/core';
+  import {community} from '../modules/community.svelte';
+  import {detached} from '../panes.svelte';
+  import Icon from '../components/Icon.svelte';
+  import CalendarEditor from '../calendar-ui/CalendarEditor.svelte';
+  import Appearance from './Appearance.svelte';
+  import Campaign from './Campaign.svelte';
+  import CommunityModules from './CommunityModules.svelte';
+  import CoreModules from './CoreModules.svelte';
+  import General from './General.svelte';
+  import Hotkeys from './Hotkeys.svelte';
+  import ModuleOptions from './ModuleOptions.svelte';
+  import NoteTypes from './NoteTypes.svelte';
+  import OptionRow from './OptionRow.svelte';
+  import {OPTIONS} from './options';
+  import {SETTINGS_TABS} from './tabs';
+  let {close,pop}:{close:()=>void;pop:()=>void}=$props();
+
+  let search=$state('');
+  let pane:HTMLElement;
+  const coreTabs=$derived(CORE_MODULES.filter(m=>m.options&&app.moduleOn(m.id)));
+  const communityTabs=$derived(community.installed.flatMap(m=>m.manifest?.settings.length&&community.isOn(m)&&community.enabled?[m.manifest]:[]));
+  // Older links use the names these pages had before.
+  const ALIAS:Record<string,string>={world:'campaign',device:'campaign'};
+  const wanted=$derived(ALIAS[app.settingsOpen?.tab??'']??app.settingsOpen?.tab??'general');
+  const known=$derived(SETTINGS_TABS.some(t=>t.id===wanted)||coreTabs.some(m=>'core:'+m.id===wanted)||communityTabs.some(m=>'community:'+m.id===wanted));
+  const tab=$derived(known?wanted:'general');
+  const options=$derived(OPTIONS.filter(o=>o.tab===tab));
+  const sections=$derived([...new Set(options.map(o=>o.section))]);
+  const query=$derived(search.trim().toLowerCase());
+  const found=$derived(query?OPTIONS.filter(o=>(!o.module||app.moduleOn(o.module))&&[o.label,o.hint,o.section,label(o.tab)].join(' ').toLowerCase().includes(query)):[]);
+  const PAGES:Record<string,string>={general:'version update startup github',campaign:'world name genre secrets import obsidian vault folder switch assets library',
+    look:'appearance style theme palette colour accent font heading banner backdrop artwork corners scrollbar cartography',hotkeys:'keyboard shortcuts keys',
+    types:'properties fields template icons colours',calendar:'months weekdays moons eras today date',core:'plugins tools switch off '+CORE_MODULES.map(m=>m.name).join(' '),
+    community:'plugins beta install permissions'};
+  const pages=$derived(query?SETTINGS_TABS.filter(t=>(t.label+' '+(PAGES[t.id]??'')).toLowerCase().includes(query)):[]);
+  function label(id:string){return SETTINGS_TABS.find(t=>t.id===id)?.label??CORE_MODULES.find(m=>'core:'+m.id===id)?.name??''}
+  function open(id:string){
+    search='';
+    app.settingsOpen={tab:id};
+    pane.scrollTop=0;
+  }
+</script>
+
+{#snippet item(id:string,name:string,icon:string)}
+  <button class="tab" class:on={!query&&tab===id} aria-current={!query&&tab===id?'page':undefined} onclick={()=>open(id)}><Icon name={icon} size={16}/><span>{name}</span></button>
+{/snippet}
+
+<div class="settings">
+  <nav aria-label="Settings pages">
+    <!-- svelte-ignore a11y_autofocus -->
+    <label class="search"><Icon name="search" size={14}/><input type="search" autofocus placeholder="Search settings…" aria-label="Search settings" bind:value={search}/></label>
+    {#each ['Options','Modules'] as group}
+      <h4>{group}</h4>
+      {#each SETTINGS_TABS.filter(t=>t.group===group) as t (t.id)}{@render item(t.id,t.label,t.icon)}{/each}
+    {/each}
+    {#if coreTabs.length}
+      <h4>Core module options</h4>
+      {#each coreTabs as m (m.id)}{@render item('core:'+m.id,m.name,m.icon)}{/each}
+    {/if}
+    {#if communityTabs.length}
+      <h4>Community module options</h4>
+      {#each communityTabs as m (m.id)}{@render item('community:'+m.id,m.name,m.icon)}{/each}
+    {/if}
+  </nav>
+  <div class="side">
+    <div class="actions">
+      <button class="btn icon ghost" title={detached.settings?'Dock settings':'Open in its own window'} aria-label={detached.settings?'Dock settings':'Open in its own window'} onclick={pop}><Icon name={detached.settings?'panel-right':'popout'} size={16}/></button>
+      <button class="btn icon ghost" title="Close settings (Esc)" aria-label="Close settings" onclick={close}><Icon name="x" size={18}/></button>
+    </div>
+    <section bind:this={pane}>
+      {#if query}
+        <h2>Search</h2>
+        {#each found as o (o.key)}
+          <div class="hit"><small>{label(o.tab)}</small><OptionRow option={o}/></div>
+        {/each}
+        {#if pages.length}
+          <h3>Pages</h3>
+          {#each pages as t (t.id)}<button class="page" onclick={()=>open(t.id)}><Icon name={t.icon} size={16}/>{t.label}<Icon name="chevron-right" size={14}/></button>{/each}
+        {/if}
+        {#if !found.length&&!pages.length}<p class="lead">No settings match “{search.trim()}”.</p>{/if}
+      {:else}
+        {#if tab==='general'}<General/>
+        {:else if tab==='campaign'}<Campaign/>
+        {:else if tab==='look'}<Appearance/>
+        {:else if tab==='hotkeys'}<Hotkeys/>
+        {:else if tab==='types'}<NoteTypes/>
+        {:else if tab==='calendar'}<CalendarEditor/>
+        {:else if tab==='core'}<CoreModules {open}/>
+        {:else if tab==='community'}<CommunityModules {open}/>
+        {:else if tab.startsWith('community:')}
+          {#each communityTabs.filter(m=>'community:'+m.id===tab) as m (m.id)}<ModuleOptions manifest={m}/>{/each}
+        {:else}<h2>{label(tab)}</h2>{/if}
+        {#each sections as section}
+          {#if section}<h3>{section}</h3>{/if}
+          {#each options.filter(o=>o.section===section) as o (o.key)}<OptionRow option={o}/>{/each}
+        {/each}
+      {/if}
+    </section>
+  </div>
+</div>
+
+<style>
+  .settings{flex:1;min-width:0;min-height:0;display:grid;grid-template-columns:232px minmax(0,1fr);height:100%;color:var(--ink)}
+  nav{min-height:0;overflow-y:auto;padding:14px 10px 20px;background:var(--bg-side);border-right:1px solid var(--line)}
+  .search{display:flex;align-items:center;gap:8px;padding:0 10px;margin-bottom:6px;border:1px solid var(--line-strong);border-radius:var(--radius-sm);background:var(--bg-input);color:var(--ink-2)}
+  .search:focus-within{border-color:var(--accent)}
+  .search input{flex:1;min-width:0;height:32px;border:0;outline:0;background:none;font-size:13px;color:var(--ink)}
+  h4{margin:16px 10px 5px;font:600 12px var(--font-ui);color:var(--ink-3)}
+  .tab{display:flex;align-items:center;gap:10px;width:100%;padding:7px 10px;border-radius:var(--radius-sm);font-size:13.5px;text-align:left;color:var(--ink-2)}
+  .tab span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .tab:hover{background:color-mix(in srgb,var(--ink) 6%,transparent);color:var(--ink)}
+  .tab.on{background:var(--accent);color:var(--accent-ink);font-weight:550}
+  .side{position:relative;display:flex;flex-direction:column;min-width:0;min-height:0}
+  .actions{position:absolute;z-index:2;top:10px;right:16px;display:flex;gap:2px;border-radius:var(--radius-sm);background:var(--bg-note)}
+  section{flex:1;min-height:0;overflow-y:auto;padding:26px 34px 40px;container-type:inline-size;background:var(--bg-note)}
+  section :global(h2){margin:0 80px 12px 0;font-size:27px;color:var(--h1)}
+  section :global(h3){margin:26px 0 8px;font:600 18px var(--font-display);color:var(--h2)}
+  section :global(.lead){max-width:68ch;margin:0 0 16px;font-size:13.5px;line-height:1.55;color:var(--ink-2)}
+  section :global(input[type=search].input){margin-bottom:6px}
+  section :global(.field){display:block;margin-bottom:18px}
+  section :global(.field>span){display:block;margin-bottom:6px;font-size:13px;font-weight:550;color:var(--ink-2)}
+  .hit{padding-top:11px;border-top:1px solid var(--line)}
+  .hit small{font-size:12px;color:var(--accent)}
+  .hit :global(.row){border-top:0;padding-top:2px}
+  .page{display:flex;align-items:center;gap:11px;width:100%;padding:11px 0;border-top:1px solid var(--line);font-size:14px;text-align:left}
+  .page :global(svg:last-child){margin-left:auto}
+  .page:hover{color:var(--accent)}
+  @media(max-width:760px){.settings{grid-template-columns:176px minmax(0,1fr)}section{padding:22px 18px}}
+</style>

@@ -179,9 +179,9 @@
   .parchment .paper { max-width:1360px; }
   .parchment header { isolation:isolate; margin:24px 0 5px; padding:20px clamp(24px,3cqw,44px); min-height:clamp(136px,13cqw,180px); border:0; display:flex; flex-direction:column; justify-content:center; }
   .parchment h1 { max-width:100%; margin:12px 0 8px; text-wrap:pretty; }
-  .parchment .eyebrow { color:#ffda97; }
+  .parchment .eyebrow { color:var(--art-accent); }
   .parchment .date { align-self:start; color:var(--on-art); text-shadow:0 1px 4px #201107; }
-  .parchment .date:hover { color:#ffdb9c; }
+  .parchment .date:hover { color:var(--art-accent); }
   .parchment nav { gap:30px; margin-bottom:20px; border-bottom:1px solid var(--line-strong); }
   .parchment nav button { padding:12px 1px; }
   .parchment nav button[aria-pressed=true] { color:var(--accent); font-weight:650; border-color:var(--accent); }

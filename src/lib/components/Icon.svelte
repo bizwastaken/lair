@@ -1,4 +1,7 @@
 <script lang="ts" module>
+  import Keyboard from '@lucide/svelte/icons/keyboard';
+  import Puzzle from '@lucide/svelte/icons/puzzle';
+  import Toolbox from '@lucide/svelte/icons/toolbox';
   import Rows2 from '@lucide/svelte/icons/rows-2';
   import ArrowDown from '@lucide/svelte/icons/arrow-down';
   import ArrowUp from '@lucide/svelte/icons/arrow-up';
@@ -131,6 +134,7 @@
     'mountain': IcMountain,
     'coins': IcCoins,
     'message-square': IcMessageSquare,
+    keyboard:Keyboard, puzzle:Puzzle, toolbox:Toolbox,
     'flag': IcFlag,
     'flask-conical': IcFlaskConical,
     'sprout': IcSprout,

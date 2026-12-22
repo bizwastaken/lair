@@ -1,4 +1,5 @@
 mod updates;
+mod modules;
 mod db;
 mod wayfarer;
 mod import;
@@ -224,6 +225,25 @@ fn list_library(app: AppHandle) -> R<Vec<LibraryFile>> {
     Ok(out)
 }
 
+fn world_dir(s: &State<AppState>) -> R<PathBuf> {
+    with_db(s, |db| db.path.parent().map(Path::to_path_buf).ok_or_else(|| "No world folder.".into()))
+}
+
+#[tauri::command]
+fn list_modules(s: State<AppState>) -> R<Vec<modules::ModuleFiles>> {
+    modules::list(&world_dir(&s)?)
+}
+
+#[tauri::command]
+fn save_module(s: State<AppState>, id: String, manifest: String, code: String) -> R<()> {
+    modules::save(&world_dir(&s)?, &id, &manifest, &code)
+}
+
+#[tauri::command]
+fn delete_module(s: State<AppState>, id: String) -> R<()> {
+    modules::delete(&world_dir(&s)?, &id)
+}
+
 #[tauri::command]
 fn get_settings(s: State<AppState>) -> R<HashMap<String, Value>> {
     with_db(&s, |db| db.settings())
@@ -436,6 +456,9 @@ pub fn run() {
             wayfarer::open_wayfarer,
             import_obsidian,
             world_info,
+            list_modules,
+            save_module,
+            delete_module,
             get_settings,
             set_setting,
             list_types,

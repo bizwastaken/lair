@@ -17,6 +17,7 @@
   import { drawer } from '../tools/reference.svelte';
   import { app } from '../store.svelte';
   import Icon from './Icon.svelte';
+  import ModulePanel from '../modules/ModulePanel.svelte';
   import DiceWidget from '../widgets/DiceWidget.svelte';
   import SoundWidget from '../widgets/SoundWidget.svelte';
   import RulesWidget from '../widgets/RulesWidget.svelte';
@@ -43,7 +44,9 @@
   </header>
   {/if}
   <div class="body" class:compact={!wide&&!popped} class:creature-under={tool.name==='Creatures'}>
-    {#if tool.name==='Initiative'}
+    {#if 'module' in tool}
+      <ModulePanel id={tool.module}/>
+    {:else if tool.name==='Initiative'}
       <InitiativeWidget inspect={inspectCreature} paired/>
     {:else if tool.name==='Creatures'}
       {#if !dock.query&&(toolkit.creature||following)}
@@ -65,7 +68,7 @@
       <div class="journey">
         <TravelWidget/>
         <div class="checks"><RollWidget compact kind="weather"/><RollWidget compact kind="rest"/></div>
-        <button class="btn small" onclick={()=>{app.go({name:'maps'});close()}}><Icon name="map"/>Cartography</button>
+        {#if app.moduleOn('cartography')}<button class="btn small" onclick={()=>{app.go({name:'maps'});close()}}><Icon name="map"/>Cartography</button>{/if}
         <CalendarWidget/>
       </div>
     {:else if tool.name==='Currency'}<Currency/>
@@ -94,5 +97,5 @@
   .checks{display:grid;grid-template-columns:1fr 1fr;gap:14px}
   .checks :global(button){font-size:12px}
   .journey :global(.cal){min-height:330px}
-  .journey :global(.seg.on){background:var(--accent);color:var(--on-art)}
+  .journey :global(.seg.on){background:var(--accent);color:var(--accent-ink)}
 </style>

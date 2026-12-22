@@ -112,6 +112,24 @@ export function colours(style:VaultStyle){
     link:style.accent||paperInk?accent:legible(p.link,surface),faint:legible(p.faint,surface)};
 }
 
+/** Trim, leather and lettering over pictures. The brown and gold set belongs to the Manuscript ink;
+ *  every other look gets the same three roles from its own accent. */
+export function trim(style:VaultStyle){
+  const p=colours(style);
+  if(style.theme==='parchment'&&style.ink==='manuscript'&&!style.accent)return {binding:'#36231e',brass:'#e8b46e',art:'#ffda97'};
+  const binding=style.theme==='dark'?p.app:legibleUnder(mix(p.accent,'#17120f',.62),ON_ART);
+  return {binding,brass:style.theme==='parchment'?mix(p.accent,ON_ART,.5):p.accent,art:mix(p.accent,ON_ART,.72)};
+}
+const ON_ART='#fff6e4';
+/** Darken a background until light text reads clearly on it. */
+function legibleUnder(background:string,text:string){
+  for(let i=0;i<=20;i++){
+    const value=mix(background,'#000000',i/20);
+    if(contrast(value,text)>=7)return value;
+  }
+  return '#000000';
+}
+
 export function applyPalette(style:VaultStyle) {
   const root=document.documentElement;
   const {corners}=style;
@@ -140,7 +158,11 @@ export function applyPalette(style:VaultStyle) {
   set('--stripe',style.stripes?'color-mix(in srgb,var(--ink) 4%,var(--bg-raised))':'var(--bg-raised)');
   set('--nav-bg',parchment?'var(--binding)':p.side);
   set('--nav-ink',parchment?'var(--on-art)':p.text);
-  set('--nav-accent',parchment?(style.accent||style.ink!=='manuscript'?mix(p.accent,'#fff6e4',.65):'var(--brass)'):p.accent);
+  const {binding,brass,art}=trim(style);
+  set('--binding',binding);
+  set('--brass',brass);
+  set('--art-accent',art);
+  set('--nav-accent',parchment?(style.accent||style.ink!=='manuscript'?legible(mix(p.accent,ON_ART,.65),binding):'var(--brass)'):p.accent);
   set('--danger',light?'#90271b':'#f18e7f');
   set('--bg-app', p.app);
   set('--bg-side', p.side);

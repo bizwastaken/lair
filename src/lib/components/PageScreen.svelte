@@ -48,7 +48,8 @@
   let saved = $state(true);
   let confirmDelete = $state(false);
   let tab = $state<'page' | 'links' | 'callouts'>('page');
-  const callouts=$derived(noteCallouts(page?.body??''));
+  const secrets=$derived(app.settings.showSecrets!==false);
+  const callouts=$derived(noteCallouts(page?.body??'').filter(c=>secrets||c.kind!=='secret'));
   async function jumpToText(start:number){
     tab='page';
     await tick();
@@ -137,6 +138,18 @@
     }catch{app.notify('Could not create the linked note.','error')}
     finally{creating=false}
   }
+
+  // Text added by a community module joins what is being typed.
+  $effect(()=>{
+    const pid=id;
+    app.editors.set(pid,async text=>{
+      if(!page||page.id!==pid)throw Error('That note is still opening.');
+      page.body+=(page.body?'\n\n':'')+text;
+      touch();
+      await flush();
+    });
+    return ()=>{app.editors.delete(pid)};
+  });
 
   $effect(() => {
     load(id);
@@ -259,7 +272,7 @@
   const renderBlock = (md: string) =>
     render(md, {
       resolve: (t) => app.pageByTitle.get(t.toLowerCase()),
-      showSecrets: true,
+      showSecrets: secrets,
       asset: (src) => app.asset(src),
       embed: (t) => embeds[t.toLowerCase()],
     });
@@ -271,7 +284,7 @@
       if(e.ctrlKey||e.metaKey||e.shiftKey)app.openPage(target.id);
       else app.openSplit(target.id);
     }
-    else if (target && (e.ctrlKey || e.metaKey || e.shiftKey)) app.openSplit(target.id);
+    else if (target && (e.ctrlKey || e.metaKey || e.shiftKey || app.prefs.linkTarget==='beside')) app.openSplit(target.id);
     else app.openTitle(title);
   }
 
@@ -348,6 +361,11 @@
   let locked=$state(untrack(()=>app.lockedTabs.has(id)));
   let root=$state<HTMLDivElement>();
   const shortcut=navigator.platform.includes('Mac')?'⌘ + E':'Ctrl + E';
+
+  async function remove(){
+    await flush();
+    if(saved&&page?.id===id)await app.deletePage(id);
+  }
 
   function toggleLock(){
     locked=!locked;
@@ -470,9 +488,9 @@
               </div>
             {/if}
             {#if confirmDelete}
-              <button class="danger" onclick={async()=>{await flush();if(saved&&page?.id===id)await app.deletePage(id)}}><Icon name="trash-2" size={14} />Confirm deletion of "{page.title}"</button>
+              <button class="danger" onclick={remove}><Icon name="trash-2" size={14} />Confirm deletion of "{page.title}"</button>
             {:else}
-              <button class="danger" onclick={() => (confirmDelete = true)}><Icon name="trash-2" size={14} />Delete page</button>
+              <button class="danger" onclick={() => {if(app.prefs.confirmDelete)confirmDelete=true;else void remove()}}><Icon name="trash-2" size={14} />Delete page</button>
             {/if}
           </div>
         {/if}
@@ -546,7 +564,7 @@
           <div hidden={tab!=='page'}>
             {#if tab==='page'}<ConnectedNotes {locked} compact {browse} {kind} pageId={page.id} {relations} links={connected} create={addLinked} {secondary}/>{/if}
             {#key page.id}
-              <LiveEditor {locked} bind:this={editor} bind:value={page.body} oninput={touch} {renderBlock} onopen={openTitle} />
+              {#key secrets}<LiveEditor {locked} bind:this={editor} bind:value={page.body} oninput={touch} {renderBlock} onopen={openTitle} />{/key}
             {/key}
           </div>
           {#if tab==='callouts'}
@@ -556,7 +574,7 @@
               <ConnectedNotes {locked} initial={directorySection} {kind} pageId={page.id} {relations} links={connected} create={addLinked} {secondary}/>
               {#if !locked}
               <Relations pageId={page.id} bind:relations />
-              <UnlinkedMentions {page} onchange={(b) => ((page!.body = b), (saved = false), flush())} />
+              {#if app.prefs.unlinked}<UnlinkedMentions {page} onchange={(b) => ((page!.body = b), (saved = false), flush())} />{/if}
               {/if}
             </div>
           {/if}
@@ -804,7 +822,7 @@
     padding: 14px 40px 72px;
   }
   .illustrated { position:relative; isolation:isolate; padding:28px 30px; min-height:clamp(120px,14cqw,184px); display:flex; flex-direction:column; justify-content:center; margin-bottom:14px; }
-  .illustrated .chapter { color:#ffda97!important; }
+  .illustrated .chapter { color:var(--art-accent)!important; }
   .illustrated .title, .illustrated .title::placeholder { color:var(--on-art); text-shadow:0 1px 5px #21130b9e; }
   .art-head {
     margin-bottom: 18px;

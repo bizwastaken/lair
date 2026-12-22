@@ -95,7 +95,7 @@
 </script>
 
 <header>
-  <h2>Style Settings</h2>
+  <h2>Appearance</h2>
   <div class="buttons">
     <input hidden type="file" accept=".json" bind:this={file} onchange={loadFile} aria-label="Import style file"/>
     <button class="btn small" onclick={()=>file.click()} title="Open Gamemaster Style.json or Obsidian Style Settings data.json">Import</button>
@@ -194,7 +194,8 @@
 <style>
   header,.buttons,.search,summary,.row,.slider,.segments,.tone,.bar,.message{display:flex;align-items:center}
   header,.row,.message{flex-wrap:wrap;justify-content:space-between;gap:10px}
-  header h2{font-size:30px;margin:0}
+  header{padding-right:78px}
+  header h2{font-size:27px;margin:0}
   .buttons{gap:6px;flex-wrap:wrap}
   .message{margin-bottom:12px;background:var(--accent-soft);padding:7px 10px;border-radius:var(--radius-sm)}
   .search{margin:16px 0 12px;border:1px solid var(--line-strong);background:var(--bg-input);border-radius:var(--radius-sm);padding:0 10px;color:var(--ink-2);gap:9px}

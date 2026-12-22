@@ -1,0 +1,36 @@
+// Core modules: the built-in tools and screens a DM can switch off per campaign
+// (setting `modulesOff`). Switching one off hides it and never deletes its data.
+export interface CoreModule {
+  id:string; name:string; icon:string; text:string; group:'Table'|'Preparation'|'World'|'Reference';
+  /** Tool names in toolkit.svelte.ts and view names in store.svelte.ts that belong to it. */
+  tools?:string[]; views?:string[]; options?:boolean;
+}
+export const CORE_MODULES:CoreModule[]=[
+  {id:'initiative',name:'Initiative',icon:'swords',group:'Table',tools:['Initiative'],text:'Track turns, hit points and conditions.'},
+  {id:'creatures',name:'Creature Pane',icon:'skull',group:'Table',tools:['Creatures'],text:'Show statblocks beside the fight and follow the current turn.'},
+  {id:'vtt',name:'VTT',icon:'swords',group:'Table',views:['table'],text:'Battle maps with walls and fog.'},
+  {id:'dice',name:'Dice',icon:'dices',group:'Table',tools:['Dice'],options:true,text:'Roll any dice and keep a log.'},
+  {id:'soundbar',name:'Soundbar',icon:'music',group:'Table',tools:['Soundbar'],options:true,text:'Play music and ambience from your shared assets.'},
+  {id:'travel',name:'Travel',icon:'compass',group:'Table',tools:['Travel'],options:true,text:'Work out pace and travel time, and roll weather.'},
+  {id:'currency',name:'Currency',icon:'coins',group:'Table',tools:['Currency'],text:'Convert between the coins of each nation.'},
+  {id:'sidekick',name:'Sidekick',icon:'feather',group:'Table',tools:['Sidekick'],text:'Improvise names, people and scenes.'},
+  {id:'encounters',name:'Encounter Builder',icon:'layers',group:'Preparation',tools:['Encounter Builder'],text:'Balance fights against your party.'},
+  {id:'statblocks',name:'Statblock Builder',icon:'scroll-text',group:'Preparation',tools:['Statblock Builder'],text:'Make and edit your own creatures.'},
+  {id:'shops',name:'Shops',icon:'store',group:'Preparation',tools:['Shops'],text:'Stock shops and record sales.'},
+  {id:'templates',name:'Templates',icon:'scroll-text',group:'Preparation',tools:['Templates'],text:'Start notes from a layout.'},
+  {id:'notepad',name:'Notepad',icon:'feather',group:'Preparation',views:['notepad'],text:'Write down quick ideas before they have a home.'},
+  {id:'cartography',name:'Cartography',icon:'map',group:'World',views:['maps','map'],text:'World maps with pins, routes and territories.'},
+  {id:'timeline',name:'Timeline',icon:'chart-gantt',group:'World',views:['timeline'],text:'See dated notes in order on your calendar.'},
+  {id:'webs',name:'Webs',icon:'network',group:'World',views:['graph'],text:'Family trees, diplomacy and the note graph.'},
+  {id:'boards',name:'Boards',icon:'shapes',group:'World',views:['boards','board'],text:'Freeform canvases for cards and pictures.'},
+  {id:'compendium',name:'Compendium',icon:'book-open',group:'Reference',tools:['Compendium'],text:'Look up spells, items and other rules content.'},
+  {id:'rules',name:'Rules Glossary',icon:'book-marked',group:'Reference',tools:['Rules'],text:'Search conditions and rules at the table.'},
+  {id:'tables',name:'Roll Tables',icon:'list-ordered',group:'Reference',tools:['Roll Tables'],text:'Keep and roll on your own tables.'},
+  {id:'previews',name:'Hover previews',icon:'eye',group:'Reference',options:true,text:'Show a short preview when you point at a link.'},
+  {id:'history',name:'Note history',icon:'history',group:'Reference',text:'Show the button for old versions and deleted notes. Versions are kept either way.'}
+];
+export function readOff(value:unknown):string[]{
+  return Array.isArray(value)?CORE_MODULES.filter(m=>value.includes(m.id)).map(m=>m.id):[];
+}
+export const moduleForTool=(name:string)=>CORE_MODULES.find(m=>m.tools?.includes(name));
+export const moduleForView=(name:string)=>CORE_MODULES.find(m=>m.views?.includes(name));

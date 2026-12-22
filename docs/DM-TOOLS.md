@@ -133,7 +133,7 @@ Use the filters or search by text or source. Select a row to open its note besid
 
 The index uses your campaign notes. The set-aside list remembers each source and its matching thread, so a rewritten item may appear again.
 
-Open **Settings → Style Settings** or search for **Style Settings** with Ctrl + K. Changes apply to the current campaign and its detached windows. New campaigns start with Parchment. Choose an ink, or switch to Dark or Light for the other palettes. Choosing an ink or palette clears a custom accent. Gamemaster adjusts accents for contrast.
+Open **Settings → Appearance** or search for **Appearance** with Ctrl + K. Changes apply to the current campaign and its detached windows. New campaigns start with Parchment. Choose an ink, or switch to Dark or Light for the other palettes. Choosing an ink or palette clears a custom accent. Gamemaster adjusts accents for contrast.
 
 **Use Obsidian preset** applies Dungeon, square corners, underlined tabs and an 860 px text width. Open Typography for note fonts, spacing and heading styles. Expand Notes to change infobox placement, template hints, checks and table stripes. Narrow panes adapt the infobox width to fit. Workspace includes Calm mode and an option to match reference cards to your theme.
 
@@ -215,13 +215,13 @@ Click an HP value, type damage and press Enter. Use `+5` to heal or `t5` for tem
 
 **Currency** starts with standard D&D coins and splits the purse between party members. Change the number for a different group. Expand **Coin values** for conversions and electrum. Open **Currencies** to add a system, set a campaign default or assign Atlas locations. Each system has its own purse. Select **Pay out in** to convert the total and shares without moving coins between purses. A linked location opens its currency from the infobox. Rates use copper as a common unit. Any fraction smaller than the smallest payout coin stays in the remainder as CP. Shops quote the currency of their location. Gamemaster looks at the shop note, then the places it sits inside, then the campaign default. Use the currency list beside **Stock** to choose another. Base prices are still entered in standard coins, and any part too small for the local coins is shown as CP.
 
-Choose the shared assets folder in **Settings → This computer**. Keep one `compendium.json.gz` alongside the shared music and rules. Older campaign packs remain available as a fallback. Encounters and shop stock refer to catalogue entries by ID. Keep those IDs stable if you replace the pack. Custom creatures, shop records, encounter lists and purses belong to individual campaigns.
+Choose the shared assets folder in **Settings → Campaign**. Keep one `compendium.json.gz` alongside the shared music and rules. Older campaign packs remain available as a fallback. Encounters and shop stock refer to catalogue entries by ID. Keep those IDs stable if you replace the pack. Custom creatures, shop records, encounter lists and purses belong to individual campaigns.
 
 ## Cartography
 
 Press **Alt + 3** to browse the atlas. Search for a map, its parent region, a place or a pin layer. Select a place in the results to centre its pin. Choose **Map style** on an open map to give it a category such as Realm or Settlement, or enter your own. A caption appears on its atlas card.
 
-In **Style Settings → Cartography**, set the campaign’s colours, marker shape, lettering, sizes, route lines and territory shading. The campaign style export includes these choices. **Map style** overrides individual choices on one map. **Use campaign style** clears those overrides while keeping the artwork, caption and pins.
+In **Settings → Appearance → Cartography**, set the campaign’s colours, marker shape, lettering, sizes, route lines and territory shading. The campaign style export includes these choices. **Map style** overrides individual choices on one map. **Use campaign style** clears those overrides while keeping the artwork, caption and pins.
 
 Right-click to place a pin or drag a note onto the map. Edit a pin to give it a custom colour, shape or name visibility. Mark a capital as **Prominent** to give its name priority as you zoom out. **Avoid overlaps** hides crowded names until you zoom in or hover.
 
@@ -287,10 +287,22 @@ Alt + G opens Rules. Browse the local rulebooks or search titles, sources and sc
 
 ## Updates
 
-Settings → This computer checks the public bizwastaken/lair GitHub releases. On desktop the startup check runs once a day unless disabled here. Version tags are compared numerically. Rolling previews use publication time and the build commit when available. The check sends no world data. GitHub releases opens the downloads page. Installation is manual. Keep a backup of your campaign and current executable before switching builds.
+Settings → General checks the public bizwastaken/lair GitHub releases. On desktop the startup check runs once a day unless disabled here. Version tags are compared numerically. Rolling previews use publication time and the build commit when available. The check sends no world data. GitHub releases opens the downloads page. Installation is manual. Keep a backup of your campaign and current executable before switching builds.
 
 ## Wayfarer
 
 Choose **Wayfarer sync** from Initiative’s options menu and select **Connect Wayfarer**. **Open approval page** takes you to the website in your browser. Approve the code there, then choose **Check approval**. **Website** opens Wayfarer at any time. Choose a campaign where you are an owner or DM. Selecting a campaign while combat is active publishes that order immediately.
 
 Updates include round, active turn, party names, initiative and anonymous non-party rows. Hidden combatants are omitted. End the fight before disconnecting to clear the published order. Closing the app discards session credentials. A failed update can be retried without interrupting local combat.
+
+## Settings and modules
+
+Open Settings with the gear or **Ctrl/Cmd + ,**. It floats over your campaign; the pop-out button moves it to a window of its own, and **Interface → Open settings in its own window** makes that the default. The box at the top searches every page.
+
+**Core modules** are the tools that come with Gamemaster. Switch one off to clear it from the sidebar, Tools menu, search and shortcuts for this campaign. Its data stays, and comes back when you switch it on.
+
+**Hotkeys** changes most shortcuts. A shortcut that is already taken is refused, and the arrow puts the original back.
+
+**Community modules (beta)** are tools written by other people, or by you. They are off until you allow them on each computer. Before one is switched on, Gamemaster lists what it can see. Modules can't open files or go online, and can add to notes but never change or delete what you wrote. Two examples can be added from the same page. To write one, see [MODULES.md](MODULES.md).
+
+**Campaign → Show DM secrets on pages** hides secret callouts on notes. **Show to players** always hides them.

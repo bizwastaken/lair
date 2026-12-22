@@ -2,12 +2,14 @@
   import {slide} from 'svelte/transition';
   import {cubicOut} from 'svelte/easing';
   import {tick} from 'svelte';
-  import {isOpen,tools,showTool,type Tool} from '../toolkit.svelte';
+  import {isOpen,availableTools,showTool,type Tool} from '../toolkit.svelte';
+  import {shortcut} from '../shortcuts.svelte';
+  import {app} from '../store.svelte';
   import {drawer} from '../tools/reference.svelte';
   import {detached} from '../panes.svelte';
   import Icon from './Icon.svelte';
 
-  const sections=[...new Set(tools.map(tool=>tool.group))];
+  const sections=$derived([...new Set(availableTools().map(tool=>tool.group))]);
   let root:HTMLElement, trigger:HTMLButtonElement;
   let open=$state(false);
   function select(t:Tool){
@@ -40,14 +42,14 @@
       {#each sections as title}
         <section>
           <h3>{title}</h3>
-          {#each tools.filter(t=>t.group===title) as tool}
+          {#each availableTools().filter(t=>t.group===title) as tool (tool.name)}
             {@const name=tool.name}
             <button class="choice" aria-label={name==='Creatures'?'Creature Pane':name} aria-current={isOpen(name)?'true':undefined} onclick={()=>select(tool)}>
               <Icon name={tool.icon} size={15}/>{name==='Creatures'?'Creature Pane':name}
               {#if detached[name]&&isOpen(name)}
                 <span title="In another window"><Icon name="popout" size={13}/></span>
               {/if}
-              <kbd>Alt + {tool.key}</kbd>
+              {#if app.prefs.shortcutHints}<kbd>{shortcut('tool:'+name)}</kbd>{/if}
             </button>
           {/each}
         </section>
