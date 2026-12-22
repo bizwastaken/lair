@@ -52,6 +52,14 @@ Open **Adventure Log → Party → Overview**. Choose a name to open the charact
 
 Type a name or select a matching note for a location, objective or asset. A unique exact match links to that note. Other entries stay as text. Use **Undo** immediately after removing an entry.
 
+### Characters
+
+Choose an archetype when you create a character: NPC, Ally, Companion, Hireling, Villain, Henchman, Rival, Ruler, Noble, Official, Patron, Merchant, Innkeeper, Artisan, Guard, Soldier, Priest, Scholar, Mage, Criminal, Spy, Guide, Sailor, Performer or Deity. The sidebar files them in twelve folders. Add your own kinds and they get folders too.
+
+Open **Characters** for everyone on one page. Group the list by place, faction, kind or name. Search by whatever you remember, such as a role and a town: every word can match the name, role, place, faction, ancestry, aliases or summary. A place includes everywhere inside it, so a region finds the people in its towns. The filter above the sidebar and Ctrl/Cmd+K search the same way.
+
+This comes from what the notes already say. A character's place is the **Where** field, then the location their note sits inside, then a location that lists them as a resident, leader or owner. With more than 150 characters the list starts as headings with counts. A sidebar folder with more than 30 shows the ten edited last, with **Find among all** above them.
+
 ### Note tables
 
 Choose **Table** in any collection. Filter by name, summary or visible property, and select a heading to sort. Click a linked place or faction to open it beside the table. Click a row to open its note, or Shift-click to keep the table open.

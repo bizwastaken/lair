@@ -11,7 +11,7 @@ export interface Person {
   kind:string;
   folder:string;
   role:string;
-  /** The place on their note, or the place their note sits inside. */
+  /** The place on their note, the place their note sits inside, or a place that names them. */
   place:string;
   /** That place and everything it is inside, nearest first. */
   places:string[];
@@ -21,6 +21,8 @@ export interface Person {
   text:string;
 }
 
+// Used when someone's own note names no place, but a place's note names them.
+const NAMED_BY=['residents','inhabitants','locals','leaders','leader','ruler','owner'];
 const WHERE=['location','settlement','residence','home'];
 const values=(v:unknown)=>(Array.isArray(v)?v:[v]).filter(x=>x!=null&&typeof x!=='object').map(x=>linkTitle(String(x))).filter(Boolean);
 
@@ -56,10 +58,14 @@ export function collectPeople(pages:PageSummary[],rows:FactRow[],character:strin
     }
     return chain;
   };
+  const named=new Map<string,string>();
+  for(const key of NAMED_BY)for(const p of pages)if(isPlace(p))for(const name of get(p.id,key)){
+    if(!named.has(name.toLowerCase()))named.set(name.toLowerCase(),p.title);
+  }
   const chains=new Map<string,string[]>();
   return pages.filter(p=>p.type_id===character&&!isPartyMember(p.subtype)).map(page=>{
     const parent=page.parent_id?byId.get(page.parent_id):undefined;
-    const place=get(page.id,...WHERE)[0]??(isPlace(parent)?parent!.title:'');
+    const place=get(page.id,...WHERE)[0]??(isPlace(parent)?parent!.title:named.get(page.title.toLowerCase())??'');
     if(!chains.has(place))chains.set(place,above(place));
     const places=chains.get(place)!;
     const kind=characterGroup(page.subtype);
@@ -77,14 +83,17 @@ export function collectPeople(pages:PageSummary[],rows:FactRow[],character:strin
 export const peopleIn=(people:Person[],place:string)=>
   people.filter(p=>p.places.some(x=>x.toLowerCase()===place.trim().toLowerCase()));
 
-/** Every word has to match something. Names that match come first. */
+/** Every word has to match something. Names come first, then whole words, then parts of words. */
 export function findPeople(people:Person[],query:string){
   const q=query.trim().toLowerCase();
   if(!q)return people;
   const words=q.split(/\s+/);
   const rank=(p:Person)=>{
     const t=p.page.title.toLowerCase();
-    return t.startsWith(q)?0:words.every(w=>t.includes(w))?1:2;
+    if(t.startsWith(q))return 0;
+    if(words.every(w=>t.includes(w)))return 1;
+    const whole=new Set(p.text.split(/[^\p{L}\p{N}]+/u));
+    return words.every(w=>whole.has(w))?2:3;
   };
   return people.filter(p=>words.every(w=>p.text.includes(w))).map(p=>({p,r:rank(p)}))
     .sort((a,b)=>a.r-b.r).map(x=>x.p);

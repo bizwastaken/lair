@@ -35,7 +35,7 @@ function card(typeId:string, subtype:string, icon:string, fields:Field[], sectio
   return {
     id:'card-'+typeId+'-'+name.toLowerCase().replaceAll(' ','-'), typeId, name,
     subtype:subtype || undefined, icon, fields, body:g(sections),
-    description:sections[0][1],
+    description:(sections.find(([h])=>h!=='At the Table')??sections[0])[1],
   };
 }
 

@@ -281,7 +281,7 @@
           <PageScreen id={app.view.id} edit={app.view.edit} />
         {/key}
       {:else if app.view.name === 'type'}
-        {#key app.view}<TypeScreen id={app.view.id} initial={app.view.subtype} />{/key}
+        {#key app.view}<TypeScreen id={app.view.id} initial={app.view.subtype} folder={app.view.folder} find={app.view.find} />{/key}
       {:else if app.view.name === 'graph'}
         <WebsScreen />
       {:else if app.view.name === 'boards'}

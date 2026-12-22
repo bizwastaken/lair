@@ -19,6 +19,11 @@ test('people know their place through fields, parents and the places above',()=>
   assert.equal(people[2].gone,'Dead');
   assert.equal(describePerson(people[0]),'Cook · Inn');
 });
+test('a place that names someone counts only when their own note says nothing',()=>{
+  const more=collectPeople(pages,[...rows,['t','owner','[[Cy]]'],['i','residents',['[[Cy]]','[[Bo]]']]],'character','location');
+  assert.equal(more[2].place,'Inn');
+  assert.equal(more[1].place,'Town');
+});
 test('places that point at each other do not loop',()=>{
   const loop=[page('x','location','X',{parent_id:'y'}),page('y','location','Y',{parent_id:'x'}),page('z','character','Z',{parent_id:'x'})];
   assert.deepEqual(collectPeople(loop,[],'character','location')[0].places,['X','Y']);

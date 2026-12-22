@@ -3,6 +3,7 @@
   import {pageMenu,showMenu} from '../contextmenu.svelte';
   import { app } from '../store.svelte';
   import PartyOverview from './PartyOverview.svelte';
+  import PeopleList from './PeopleList.svelte';
   import NoteTable from './NoteTable.svelte';
   import Painting, { galleries } from './Painting.svelte';
   import Icon from './Icon.svelte';
@@ -10,7 +11,7 @@
   import {cardTypeIds} from '../seed';
   import {foldersFor,characterGroup,isPartyMember,noteKinds} from '../noteFolders';
   import {untrack} from 'svelte';
-  let { id, initial }: { id: string; initial?:string } = $props();
+  let { id, initial, folder, find }: { id: string; initial?:string; folder?:string; find?:string } = $props();
 
   const type = $derived(app.typeById.get(id));
   const atlas=$derived(cardTypeIds(app.types).get('location')===id);
@@ -19,10 +20,16 @@
   const party = $derived(people && isPartyMember(initial ?? ''));
   const collection = $derived(party ? 'party.' + id : id);
   const viewKey = $derived('noteView.' + collection);
-  const mode = $derived(app.settings[viewKey] === 'table' || (sessions && app.settings[viewKey] !== 'cards') ? 'table' :
-    party && app.settings[viewKey] !== 'cards' ? 'overview' : 'cards');
-  function show(view: 'cards' | 'table' | 'overview') {
+  const mode = $derived((app.settings[viewKey] === 'table' && !folder && !find) || (sessions && app.settings[viewKey] !== 'cards') ? 'table' :
+    party && app.settings[viewKey] !== 'cards' ? 'overview' :
+    people && !party && (folder || find || app.settings[viewKey] !== 'cards') ? 'people' : 'cards');
+  function show(view: 'cards' | 'table' | 'overview' | 'people') {
+    if (view !== 'people') keepSearch('', '');
     if (mode !== view) app.setSetting(viewKey, view).catch(() => app.notify('Could not save this view.', 'error'));
+  }
+  // Kept on the view, so Back returns to the same search.
+  function keepSearch(find: string, folder: string) {
+    if (app.view.name === 'type') { app.view.find = find; app.view.folder = folder; }
   }
   let sub = $state(untrack(()=>initial??''));
   const entries = $derived(app.pages.filter(p => p.type_id === id && (!people || party === isPartyMember(p.subtype))));
@@ -33,7 +40,7 @@
     return [...new Set([...options, ...entries.map(p => group(p.subtype))])]
       .filter(s => s && (!people || !isPartyMember(s)));
   });
-  const locationGroups=$derived(atlas&&type?foldersFor('location',type,entries):[]);
+  const kindGroups=$derived(!type||party?[]:atlas?foldersFor('location',type,entries):people?foldersFor('character',{...type,subtypes:[]},entries):[]);
   const preset = $derived(sub ? app.templatesFor(id).find((t) => t.subtype?.toLowerCase() === sub.toLowerCase() && !t.custom) : undefined);
   const pages = $derived(entries.filter(p => party || sessions || !sub || group(p.subtype).toLowerCase() === sub.toLowerCase()));
 
@@ -52,6 +59,7 @@
       <div class="tools">
         <div class="seg">
           {#if party}<button aria-pressed={mode === 'overview'} class:on={mode === 'overview'} onclick={() => show('overview')}>Overview</button>{/if}
+          {#if people && !party}<button aria-pressed={mode === 'people'} class:on={mode === 'people'} onclick={() => show('people')}>List</button>{/if}
           <button aria-pressed={mode === 'cards'} class:on={mode === 'cards'} onclick={() => show('cards')}>Cards</button>
           <button aria-pressed={mode === 'table'} class:on={mode === 'table'} onclick={() => show('table')}>Table</button>
         </div>
@@ -62,12 +70,14 @@
       </div>
     </header>
 
-    {#if atlas && type}
+    {#if mode === 'people'}
+      <!-- The list has its own search and filters. -->
+    {:else if (atlas || people) && !party && type}
       <div class="subs">
-        <select class="input" aria-label="Filter locations" bind:value={sub}>
-          <option value="">All locations</option>
-          {#each locationGroups as folder}
-            {#if folder.kinds[0]}<optgroup label={folder.label}>{#each folder.kinds as name}<option value={name}>{name}</option>{/each}</optgroup>{/if}
+        <select class="input" aria-label={atlas ? 'Filter locations' : 'Filter characters'} bind:value={sub}>
+          <option value="">All {atlas ? 'locations' : 'characters'}</option>
+          {#each kindGroups as group}
+            {#if group.kinds[0]}<optgroup label={group.label}>{#each group.kinds as name}<option value={name}>{name}</option>{/each}</optgroup>{/if}
           {/each}
         </select>
       </div>
@@ -84,6 +94,8 @@
     <div class="collection">
     {#if party && mode === 'overview'}
       <PartyOverview members={pages}/>
+    {:else if mode === 'people'}
+      <PeopleList {find} {folder} onchange={keepSearch}/>
     {:else if !pages.length}
       <div class="empty glass">
         <p>No {party ? 'party members' : sub || type.plural.toLowerCase()} yet.</p>

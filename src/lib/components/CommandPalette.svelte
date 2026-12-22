@@ -10,6 +10,11 @@
   import type { SearchHit } from '../types';
   import Icon from './Icon.svelte';
 
+  import {peopleFeed} from '../peopleFeed.svelte';
+  import {findPeople,describePerson} from '../people';
+
+  const feed = peopleFeed();
+  const persons = $derived(new Map(feed.people.map(p => [p.page.id, p])));
   let q = $state('');
   let index = $state(0);
   let hits = $state<SearchHit[]>([]);
@@ -39,8 +44,14 @@
     const seen = new Set(titled.map((p) => p.id));
     const out: Item[] = titled.map((p) => {
       const t = app.typeById.get(p.type_id);
-      return { group:s?'Notes':'Recent notes',page:p.id,key:p.id, icon: t?.icon ?? 'file-text', color: t?.color, label: p.title, hint:p.subtype || t?.name || '', run: () => app.go({ name: 'page', id: p.id }) };
+      return { group:s?'Notes':'Recent notes',page:p.id,key:p.id, icon: t?.icon ?? 'file-text', color: t?.color, label: p.title, hint:persons.has(p.id) ? describePerson(persons.get(p.id)!) : p.subtype || t?.name || '', run: () => app.go({ name: 'page', id: p.id }) };
     });
+    // Someone whose name you've forgotten: match their role, place or faction instead.
+    for (const p of s ? findPeople(feed.people, s).filter(p => !p.page.title.toLowerCase().includes(s)).slice(0, 6) : []) {
+      seen.add(p.page.id);
+      const t = app.typeById.get(p.page.type_id);
+      out.push({group:'People',page:p.page.id,key:p.page.id,icon:t?.icon ?? 'user-round',color:t?.color,label:p.page.title,hint:describePerson(p),run:() => app.go({name:'page',id:p.page.id})});
+    }
     for (const h of hits) {
       if (seen.has(h.id)) continue;
       const t = app.typeById.get(h.type_id);

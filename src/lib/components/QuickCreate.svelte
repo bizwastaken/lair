@@ -2,7 +2,7 @@
   import {onMount} from 'svelte';
   import {app} from '../store.svelte';
   import {QUICK_TYPES,cardTypeIds} from '../seed';
-  import {foldersFor,noteKinds,isPartyMember} from '../noteFolders';
+  import {foldersFor,noteKinds} from '../noteFolders';
   import {api} from '../api';
   import Icon from './Icon.svelte';
   import type {PageType} from '../types';
@@ -20,9 +20,7 @@
     const priority=key?QUICK_TYPES[key].map(sub=>sub.toLowerCase()):[];
     const rankSub=(s:string)=>priority.includes(s.toLowerCase())?priority.indexOf(s.toLowerCase()):priority.length;
     if(t.id===ids.get('session'))return presets.filter(p=>p.typeId===t.id&&p.id!=='scene').map(p=>p.name);
-    const options=noteKinds(t,key).filter(s=>key!=='character'||!isPartyMember(s));
-    if(key==='character' && query.trim() && matches('party member'))options.push('Party member');
-    return options.sort((a,b)=>rankSub(a)-rankSub(b));
+    return noteKinds(t,key).sort((a,b)=>rankSub(a)-rankSub(b));
   }
   const rank=(id:string)=>order.includes(id)?order.indexOf(id):order.length;
   const types=$derived([...app.types].sort((a,b)=>rank(a.id)-rank(b.id)));
@@ -35,6 +33,10 @@
   function sections(t:PageType){
     const prefix=t.name+' '+t.plural+' ';
     if(t.id===ids.get('location'))return foldersFor('location',t,[]).map(f=>({label:f.label,options:f.kinds.filter(k=>k&&matches(prefix+'Atlas '+f.label+' '+k))})).filter(f=>f.options.length);
+    if(t===people){
+      const list=foldersFor('character',t,[]).map(f=>({label:f.label,options:f.kinds.filter(k=>k&&matches(prefix+f.label+' '+k))})).filter(f=>f.options.length);
+      return query.trim()&&matches('party member')?[...list,{label:'Party',options:['Party member']}]:list;
+    }
     const options=choices(t).filter(sub=>matches(prefix+sub));
     return options.length?[{label:'',options}]:[];
   }

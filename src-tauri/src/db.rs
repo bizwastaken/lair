@@ -452,7 +452,8 @@ impl Db {
         let mut st = self.conn.prepare(
             "SELECT p.id, lower(j.key), j.type, CAST(j.value AS TEXT) FROM pages p, json_each(p.props) j
              WHERE lower(j.key) IN ('role','status','attitude','ancestry','aliases','faction','factions',
-             'location','home','residence','settlement','region') AND j.type IN ('text','array','integer','real')"
+             'location','home','residence','settlement','region',
+             'residents','inhabitants','locals','leaders','leader','ruler','owner','giver','habitat') AND j.type IN ('text','array','integer','real')"
         ).map_err(e)?;
         let rows = st.query_map([], |r| {
             let (kind, text): (String, String) = (r.get(2)?, r.get(3)?);
