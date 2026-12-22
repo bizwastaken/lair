@@ -1,32 +1,12 @@
 <script lang="ts">
   import {app} from '../store.svelte';
-  import {api,type ImportReport} from '../api';
+  import {api} from '../api';
   import {compendium} from '../tools/compendium.svelte';
   import {library} from '../tools/library.svelte';
   import {GENRES} from '../seed';
-  import {fmtLong} from '../calendar';
   import Icon from '../components/Icon.svelte';
   import Row from './Row.svelte';
   import Switch from './Switch.svelte';
-
-  let importing = $state(false);
-  let report = $state<ImportReport | null>(null);
-  async function importVault() {
-    const vault = await api.pickFolder('Choose your Obsidian vault folder');
-    if (!vault) return;
-    importing = true;
-    report = null;
-    try {
-      report = await api.importObsidian(vault);
-      app.device = await api.deviceConfig();
-      void compendium.load(true);
-      app.settings = await api.getSettings();
-      await app.refresh();
-    } catch (e) {
-      app.notify(String(e), 'error');
-    }
-    importing = false;
-  }
 
   async function chooseLibrary() {
     const p = await api.pickFolder('Choose your shared assets folder');
@@ -49,21 +29,6 @@
       <Row label="Show DM secrets on pages" hint="Turn off when players can see your screen. Clicking into a hidden secret to edit it still shows its text, so lock the note too.">
         <Switch on={app.settings.showSecrets !== false} label="Show DM secrets on pages" change={on=>app.setSetting('showSecrets',on)}/>
       </Row>
-      <div class="field import">
-        <span>Import from Obsidian</span>
-        <p class="muted small-p">Brings in every note from a vault. The note's <code>type</code> picks its Gamemaster type, frontmatter becomes properties, and banner art is copied into the world. Running it again updates pages instead of duplicating them.</p>
-        <button class="btn primary" onclick={importVault} disabled={importing || api.backend !== 'sqlite'}>
-          <Icon name="book-open" size={14} /> {importing ? 'Importing…' : 'Choose vault folder'}
-        </button>
-        {#if api.backend !== 'sqlite'}<p class="muted small-p">Importing needs the desktop app.</p>{/if}
-        {#if report}
-          <p class="report">
-            Imported {report.imported} new and updated {report.updated} pages{report.images ? `, copied ${report.images} images` : ''}{report.boards ? `, brought in ${report.boards} canvases as boards` : ''}.
-            {Object.entries(report.by_type).map(([t, n]) => `${n} ${app.typeById.get(t)?.plural ?? t}`).join(' · ')}
-            {#if report.calendar}<br />Your Calendarium calendar came across too ({app.calendar.name}, today is {fmtLong(app.calendar, app.today)}).{/if}
-          </p>
-        {/if}
-      </div>
       <div class="field">
         <span>Campaign folder</span>
         <div class="path">{api.backend === 'sqlite' ? app.worldPath : 'Browser preview'}</div>
@@ -81,9 +46,6 @@
 
 <style>
   .chips{display:flex;flex-wrap:wrap;gap:6px}
-  .import{margin-top:26px;padding-top:18px;border-top:1px solid var(--line)}
-  .small-p{font-size:12.5px;margin:0 0 10px}
-  .report{margin-top:10px;color:var(--accent);font-size:13px}
   .row {
     display: flex;
     gap: 8px;

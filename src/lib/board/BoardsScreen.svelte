@@ -31,7 +31,7 @@
   <header>
     <div>
       <h1 class="display">Boards</h1>
-      <p class="muted">Infinite canvases for plots, mysteries, factions and session flow. Your Obsidian canvases come in with the vault import.</p>
+      <p class="muted">Infinite canvases for plots, mysteries, factions and session flow.</p>
     </div>
     <button class="btn primary" onclick={create}><Icon name="plus" size={14} /> New board</button>
   </header>

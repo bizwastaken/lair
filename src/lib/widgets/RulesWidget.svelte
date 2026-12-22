@@ -68,12 +68,12 @@
       {/each}
       {#if hits.length>limit}<button class="btn" onclick={()=>limit+=40}>Show more</button>{/if}
     {:else if library.status!=='loading' && compendium.status!=='loading'}
-      <p>{index.length?'No entries match these filters.':'Connect a library with a Rules folder or import a Wayfarer compendium.'}</p>
+      <p>{index.length?'No entries match these filters.':'Connect a library with a Rules folder or a compendium file.'}</p>
       {#if index.length}<button class="btn" onclick={()=>{q=cat=level='';group='All';reset()}}>Clear filters</button>{/if}
     {/if}
     {#if library.status==='loading'||compendium.status==='loading'}<p>Reading local books…</p>
     {:else if !categories.length||compendium.status==='missing'}
-      <button class="setup" onclick={()=>app.go({name:'settings',tab:categories.length?'world':'device'})}>{categories.length?'Import a vault for spells and conditions':'Set up the rules library'} ↗</button>
+      <button class="setup" onclick={()=>app.go({name:'settings',tab:categories.length?'world':'device'})}>{categories.length?'Choose a shared assets folder with spells and conditions':'Set up the rules library'} ↗</button>
     {/if}
   </div>
 </div>
