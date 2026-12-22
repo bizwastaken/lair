@@ -236,6 +236,11 @@ test('results are a name and one short line, and either can be rolled again alon
   assert.equal((await rollTile('NPC','',{hit:elf,slots:[1]})).name,'Elf');
   await assert.rejects(rollTile('NPC','',{hit:{...elf,slots:['Old']},slots:[0]}),/changed/);
 });
+test('a sentence with a colon stays whole, while short labels still work',()=>{
+  const line=text=>card({text}).lines[0];
+  assert.deepEqual(line('A merchant offers a job: Guard a shipment tonight'),{label:'',text:'A merchant offers a job: Guard a shipment tonight',slot:-1});
+  assert.deepEqual(line('If they lose: the bridge falls'),{label:'If they lose',text:'The bridge falls',slot:-1});
+});
 test('a line leads back to every table it was rolled from',async()=>{
   const npc=lookup(stock,'NPC');
   const hit={...await rollTile('NPC','Elf'),total:1};

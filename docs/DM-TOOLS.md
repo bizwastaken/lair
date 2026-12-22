@@ -380,7 +380,13 @@ Settings → General checks the public bizwastaken/lair GitHub releases. On desk
 
 Choose **Wayfarer sync** from Initiative’s options menu to open the Wayfarer pop-up, and select **Connect Wayfarer**. Once connected, **Wayfarer connected** under the tracker’s buttons opens it again. **Open approval page** takes you to the website in your browser. Approve the code there, then choose **Check approval**. **Website** opens Wayfarer at any time. Choose a campaign where you are an owner or DM. Selecting a campaign while combat is active publishes that order immediately.
 
-Updates include round, active turn, party names, initiative and anonymous non-party rows. Hidden combatants are omitted. End the fight before disconnecting to clear the published order. Closing the app discards session credentials. A failed update can be retried without interrupting local combat.
+**Start Combat** asks everyone in the party who has no number to roll on Wayfarer. Their totals fill in as they arrive and the fight begins when the last one lands. **Start now** begins without waiting, and late totals still slot in. You can always type a number yourself. If a website name doesn't match a party page, the Wayfarer panel asks who it is once and remembers.
+
+Creatures that players summon join by themselves. Those that share a turn follow their owner. The rest use the total their player sends. Health and conditions follow the player's sheet when it changes, and a dismissed summon leaves the fight. **Remove from fight** keeps one out until the next fight.
+
+To roll yourself, right-click anyone and choose **Roll initiative**. The options menu can reroll every creature, use one roll per type, or roll for missing players.
+
+Players see the round, active turn, party names, their summons and initiative. Other rows are anonymous and hidden combatants are omitted. End the fight before disconnecting to clear the published order. Closing the app discards session credentials. A failed update can be retried without interrupting local combat.
 
 ## Settings and modules
 

@@ -4,6 +4,7 @@
 // developed and previewed without building Rust.
 
 import type { BattleMap, Board, BoardSummary, Graph, MapSummary, WorldMap, Page, PageSummary, PageType, Relation, SearchHit, Settings } from '../types';
+import type { WebMember } from '../tools/webParty';
 import { tauriApi } from './tauri';
 import { localApi } from './local';
 
@@ -58,8 +59,9 @@ export interface LairApi {
   listLibrary(): Promise<LibraryFile[]>;
   /** One-time import of an Obsidian vault folder into the open world. */
   importObsidian(vault: string): Promise<ImportReport>;
-  wayfarer(action:'start'|'poll'|'campaigns'|'publish'|'disconnect', params?: Record<string,unknown>): Promise<{
-    userCode?:string; deviceSecret?:string; pending?:boolean; token?:string; campaigns?:{id:string;name:string;role:string}[]; ok?:boolean
+  wayfarer(action:'start'|'poll'|'campaigns'|'publish'|'disconnect'|'party'|'ask'|'rolls'|'commit'|'cancel', params?: Record<string,unknown>): Promise<{
+    userCode?:string; deviceSecret?:string; pending?:boolean; token?:string; campaigns?:{id:string;name:string;role:string}[]; ok?:boolean;
+    revision?:string; unchanged?:boolean; party?:WebMember[]; id?:string; characters?:string[]; values?:Record<string,number>; closed?:boolean
   }>;
   exportMarkdown(name: string, text: string): Promise<boolean>;
   /** URL for an image stored as a path relative to the world folder. */

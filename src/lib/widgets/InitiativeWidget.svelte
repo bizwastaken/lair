@@ -56,8 +56,22 @@
     const world=app.worldPath;
     try{
       if(!c.list.some(x=>x.side==='party'))await initiative.addParty(false);
-      if(world===app.worldPath)initiative.start();
+      if(world!==app.worldPath)return;
+      if(initiative.holding||!await askPlayers())initiative.start();
+      else if(!c.started)initiative.holding=true;
     }finally{starting=false}
+  }
+  /** False when nobody can be asked, so the fight needn't wait. */
+  async function askPlayers(){
+    try{return await initiative.ask()}
+    catch(e){app.notify('Could not ask players to roll. '+String(e),'error');return true}
+  }
+  const unrolled=$derived(c.list.filter(x=>x.side==='party'&&x.init==null));
+  function note(x:Combatant){
+    if(x.side==='party')return x.init==null&&x.character&&wayfarer.asked.includes(x.character)?'Rolling…':'';
+    if(!x.summon)return '';
+    const owner=c.list.find(o=>o.side==='party'&&o.character===x.summon!.owner)?.name;
+    return (owner?owner+'’s summon':'Summon')+(x.init==null&&!x.summon.follows&&wayfarer.linked&&(c.started||wayfarer.requested)?' · Rolling…':'');
   }
   function players(e:MouseEvent){
     showMenu(e,[
@@ -87,6 +101,10 @@
   function options(e:MouseEvent){
     showMenu(e,[
       {label:'Roll creatures',icon:'dices',disabled:!c.list.some(x=>x.side!=='party'&&x.init==null),run:()=>initiative.rollMissing()},
+      {label:'Reroll creatures',icon:'dices',disabled:!c.list.some(x=>x.side!=='party'&&!x.summon),run:()=>initiative.rollCreatures()},
+      {label:'Reroll creatures',hint:'One roll per type',icon:'dices',disabled:!c.list.some(x=>x.side!=='party'&&!x.summon),run:()=>initiative.rollCreatures(true)},
+      {label:'Roll for missing players',icon:'users',disabled:!unrolled.length,run:()=>initiative.rollMissing(true)},
+      ...(wayfarer.linked?[{label:'Ask players to roll',icon:'users',disabled:!initiative.askable.length||wayfarer.waiting.length>0,run:askPlayers}]:[]),
       {label:'Copy encounter',icon:'copy',disabled:!c.list.length,run:async()=>{
         try{
           await navigator.clipboard.writeText(c.list.map(x=>[x.init??'—',x.name,x.hp+'/'+x.max+' HP','AC '+x.ac,...x.conditions].join(' · ')).join('\\n'));
@@ -164,6 +182,7 @@
   function rowMenu(e: MouseEvent, x: Combatant) {
     showMenu(e, [
       ...(x.slug || x.page ? [{ label: x.slug ? 'Show stat block' : 'Open page', icon: x.slug ? 'scroll-text' : 'file-text', run: () => open(x, e) }] : []),
+      {label:'Roll initiative',icon:'dices',hint:signed(x.bonus),disabled:!!x.summon?.follows,run:()=>initiative.roll(x.id)},
       {label:'Move up',icon:'arrow-up',disabled:x===c.list[0],run:()=>move(x.id,-1)},
       {label:'Move down',icon:'arrow-down',disabled:x===c.list.at(-1),run:()=>move(x.id,1)},
       { label:'Edit combat stats', icon:'pencil', run:()=>{status='';editing=x.id} },
@@ -199,6 +218,9 @@
       <button class="btn sm ghost" title="Save and pause" onclick={()=>initiative.pause()}>Pause</button>
       <button class="btn sm" title="Previous turn" onclick={() => initiative.next(-1)}><Icon name="skip-back" size={13} /></button>
       <button class="btn primary sm launch" onclick={() => initiative.next(1)}>Next turn <Icon name="skip-forward" size={13} /></button>
+    {:else if initiative.holding}
+      <button class="btn primary launch" onclick={()=>initiative.start()}>Start now</button>
+      <button class="btn sm" onclick={()=>initiative.stopAsking()}>Cancel</button>
     {:else}
       <button class="btn primary launch" onclick={start} disabled={starting||(!c.list.length&&!party.length)}>Start Combat</button>
     {/if}
@@ -207,6 +229,7 @@
     <button class="btn icon ghost" title="Encounter options" onclick={options}><Icon name="ellipsis" size={16}/></button>
   </div>
   {#if c.paused}<div class="paused" role="status">Paused · Round {c.round} · {initiative.current?.name}’s turn</div>{/if}
+  {#if initiative.holding}<div class="paused" role="status">{unrolled.length?'Waiting for '+unrolled.map(x=>x.name).join(', '):'Everyone has rolled'}</div>{/if}
   <Budget levels={c.list.filter(x=>x.side==='party').map(x=>x.level||1)} xp={c.list.reduce((n,x)=>n+(x.side==='foe'?xp(x):0),0)}/>
 
   {#if wayfarer.linked}
@@ -271,6 +294,7 @@
         />
         <div class="who">
           <button class="name" draggable="true" title="Drag to reorder" ondragstart={e=>{dragged=x.id;e.dataTransfer?.setData('text/plain',x.name)}} ondragend={()=>dragged=''} onclick={(e) => open(x, e)}>{x.name}{#if x.hidden}<Icon name="eye-off" size={11} />{/if}</button>
+          {#if note(x)}<small class="note">{note(x)}</small>{/if}
           {#if x.conditions.length}
             <div class="conds">{#each x.conditions as k}
               {@const timer=x.timers?.[k]}
@@ -562,6 +586,7 @@
     background: color-mix(in srgb, var(--ink) 8%, transparent);
     color: var(--ink-2);
   }
+  .note{display:block;font-size:11px;line-height:1.35;color:var(--ink-2)}
   .cond:hover{background:var(--accent-soft);color:var(--accent)}
   .row.labels>span:not(:nth-child(2)){display:grid;place-items:center}
   .row .temp,.row .hp,.row .ac{font:500 12px var(--font-ui);font-variant-numeric:tabular-nums;text-align:center;overflow-wrap:anywhere;padding:6px 0}

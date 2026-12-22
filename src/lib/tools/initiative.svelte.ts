@@ -3,6 +3,7 @@
 import {changesBetween,reverseChange,type Change} from './combatLog';
 import {tickConditions,type TurnEdge,type Timers} from './conditionTimers';
 import { wayfarer } from './wayfarer.svelte';
+import { followOwners, linkParty, mergeSummons, summonKey, type SummonLink } from './webParty';
 import { api } from '../api';
 import { app } from '../store.svelte';
 import type { Page } from '../types';
@@ -30,6 +31,10 @@ export interface Combatant {
   slug?: string;
   page?: string;
   hidden?: boolean;
+  /** Wayfarer character behind this party member. */
+  character?: string;
+  /** Set on a creature a player summoned on Wayfarer. */
+  summon?: SummonLink;
 }
 export interface Combat {
   list: Combatant[];
@@ -37,6 +42,8 @@ export interface Combat {
   round: number;
   started: boolean;
   paused?: boolean;
+  /** Summons the DM took out of this fight. */
+  removed?: string[];
   /** Newest first. Cleared when the fight ends. */
   log?: Change[];
 }
@@ -58,6 +65,16 @@ const prop = (p: Page, keys: string[]) => {
 
 class Initiative {
   combat = $state<Combat>(blank());
+  /** Start was pressed while players were still rolling. */
+  holding = $state(false);
+
+  constructor() {
+    wayfarer.listener = {
+      party: () => this.absorb(),
+      rolls: (values) => this.receive(values),
+      active: () => this.combat.started,
+    };
+  }
   private last:Combat=blank();
   private history=$state.raw<Combat[]>([]);
   get previous(){return this.history.at(-1)}
@@ -82,6 +99,9 @@ class Initiative {
     this.last=$state.snapshot(this.combat);
     app.setSetting('initiative',this.last);
     if(active||this.last.started)wayfarer.update(this.last.started?this.last:blank());
+    // Players' news isn't a step in the history, so put it back.
+    this.absorb();
+    this.receive(wayfarer.rolls);
   }
 
   private save(record=true) {
@@ -92,6 +112,87 @@ class Initiative {
     this.last=snapshot;
     app.setSetting('initiative', snapshot);
     if (snapshot.started) wayfarer.update(snapshot);
+  }
+
+  /** Save news from players without adding a step to Undo. */
+  private keep() {
+    this.last=$state.snapshot(this.combat);
+    app.setSetting('initiative', this.last);
+    if (this.combat.started) wayfarer.update(this.last);
+  }
+
+  private get remembered(){return (app.settings.wayfarerParty as Record<string,string>|undefined)??{}}
+
+  /** Match the party to its website characters and update their summons. */
+  private absorb() {
+    const members=wayfarer.party,list=this.combat.list;
+    if(!members.length||!list.length)return;
+    const linked=linkParty(list,members,this.remembered);
+    const merged=this.merge();
+    if(linked||merged){this.sort();this.keep();}
+  }
+
+  private merge() {
+    const current=this.current,at=this.combat.turn;
+    const changed=mergeSummons(this.combat.list,wayfarer.party,{
+      uid,conditions:CONDITIONS,removed:this.combat.removed??[],
+      rolls:this.combat.started||wayfarer.requested,
+    });
+    // If the creature whose turn it was has gone, the next one is up.
+    if(changed&&current&&!this.combat.list.some(c=>c.id===current.id))this.combat.turn=Math.min(at,this.combat.list.length-1);
+    return changed;
+  }
+
+  /** Tell a party row which website character it is, and remember it for this page. */
+  assign(id:string,character:string){
+    const row=this.combat.list.find(c=>c.id===id);
+    if(!row||this.combat.list.some(c=>c.character===character))return;
+    row.character=character;
+    if(row.page)app.setSetting('wayfarerParty',{...this.remembered,[row.page]:character});
+    this.merge();
+    this.sort();
+    this.keep();
+  }
+
+  /** Party members without a number who can be asked on the website. */
+  get askable(){return this.combat.list.filter(c=>c.side==='party'&&c.init==null&&c.character)}
+
+  /** Ask players for their initiative. Resolves false when there is nobody to ask. */
+  async ask(){
+    this.absorb();
+    const characters=this.askable.map(c=>c.character!);
+    if(!wayfarer.linked||!characters.length)return false;
+    await wayfarer.ask(characters);
+    this.absorb();
+    return true;
+  }
+
+  private receive(values:Record<string,number>){
+    let changed=false;
+    for(const row of this.combat.list){
+      const total=row.character?values[row.character]:undefined;
+      if(row.side!=='party'||total===undefined||row.init!=null)continue;
+      row.init=total;
+      delete row.order;
+      changed=true;
+      if(this.combat.started)app.notify(row.name+' rolled '+total+'.');
+    }
+    if(changed){this.sort();this.keep();}
+    const party=this.combat.list.filter(c=>c.side==='party');
+    const totals=this.totals();
+    const answered=wayfarer.asked.every(id=>!party.some(c=>c.character===id)||totals[id]!==undefined);
+    if(this.holding&&party.every(c=>c.init!=null))this.start();
+    return {done:this.combat.started&&answered,totals};
+  }
+
+  private totals(){return Object.fromEntries(this.combat.list.filter(c=>c.side==='party'&&c.character&&c.init!=null).map(c=>[c.character!,c.init!]))}
+
+  /** Stop waiting. Totals already sent are kept. */
+  stopAsking(){
+    this.holding=false;
+    const totals=this.totals();
+    if(this.combat.started||Object.keys(wayfarer.rolls).length)void wayfarer.settle(totals);
+    else wayfarer.close();
   }
 
   /** Undo a single HP or condition change without rewinding turns. */
@@ -111,6 +212,7 @@ class Initiative {
   private sort() {
     const cur = this.current?.id;
     this.combat.list.sort((a, b) => (b.init ?? -99) - (a.init ?? -99) || (a.order??Infinity)-(b.order??Infinity) || b.bonus - a.bonus || a.name.localeCompare(b.name));
+    this.combat.list=followOwners(this.combat.list);
     if (cur) this.combat.turn = Math.max(0, this.combat.list.findIndex((c) => c.id === cur));
   }
 
@@ -122,9 +224,11 @@ class Initiative {
     const [moving]=list.splice(source,1);
     const target=list.findIndex(x=>x.id===to);
     moving.init=list[target].init;
+    if(moving.summon)delete moving.summon.follows,delete moving.summon.auto;
     list.splice(target+Number(after),0,moving);
     list.forEach((x,i)=>x.order=i);
-    if(current)this.combat.turn=list.findIndex(x=>x.id===current);
+    this.combat.list=followOwners(list);
+    if(current)this.combat.turn=this.combat.list.findIndex(x=>x.id===current);
     this.save();
   }
 
@@ -152,6 +256,7 @@ class Initiative {
       const planned=memberIds&&levels?.[memberIds.indexOf(p.id)];
       if(planned)player.level=planned;
     }
+    if(wayfarer.party.length){linkParty(this.combat.list,wayfarer.party,this.remembered);this.merge();}
     this.sort();
     if(save)this.save();
   }
@@ -203,14 +308,48 @@ class Initiative {
 
   /** Roll for everyone without a number. Party members keep what their players said. */
   rollMissing(includeParty = false,save=true) {
-    for (const c of this.combat.list) if (c.init == null && (includeParty || c.side !== 'party')) c.init = d(20) + c.bonus;
+    for (const c of this.combat.list) if (c.init == null && (includeParty || c.side !== 'party')) this.rollRow(c);
     this.sort();
     if(save)this.save();
+  }
+
+  /** A summon keeps a note that this number was ours, so its player's roll still counts. */
+  private rollRow(c:Combatant,die=d(20)){
+    if(c.summon?.follows)return;
+    c.init=die+c.bonus;
+    delete c.order;
+    if(c.summon)c.summon.auto=true;
+  }
+
+  /** Roll again for one combatant, whoever they are. */
+  roll(id:string){
+    const c=this.combat.list.find(x=>x.id===id);
+    if(!c||c.summon?.follows)return;
+    const die=d(20);
+    this.rollRow(c,die);
+    if(c.summon)delete c.summon.auto;
+    this.sort();
+    this.save();
+    app.notify(`${c.name} rolled ${c.init} (${die} ${c.bonus<0?'−':'+'} ${Math.abs(c.bonus)}).`);
+  }
+
+  /** New numbers for every foe and DM-run ally. Identical creatures can share one roll. */
+  rollCreatures(together=false){
+    const shared=new Map<string,number>();
+    for(const c of this.combat.list){
+      if(c.side==='party'||c.summon)continue;
+      const kind=c.slug??c.id;
+      if(!shared.has(kind)||!together)shared.set(kind,d(20));
+      this.rollRow(c,shared.get(kind));
+    }
+    this.sort();
+    this.save();
   }
 
   start() {
     if(!this.combat.list.length)return;
     if(this.combat.started)return this.resume();
+    this.holding=false;
     this.rollMissing(false,false);
     this.combat.started = true;
     this.combat.turn = 0;
@@ -245,7 +384,12 @@ class Initiative {
     const c = this.combat.list.find((x) => x.id === id);
     if (!c) return;
     Object.assign(c, patch);
-    if ('init' in patch){delete c.order;this.sort()}
+    if ('init' in patch){
+      delete c.order;
+      // A number typed for a summon is the DM's choice from here on.
+      if(c.summon){delete c.summon.follows;delete c.summon.auto;}
+      this.sort();
+    }
     this.save();
   }
 
@@ -290,22 +434,32 @@ class Initiative {
   remove(id: string) {
     const i = this.combat.list.findIndex((c) => c.id === id);
     if (i < 0) return;
-    this.combat.list.splice(i, 1);
+    const gone=this.combat.list[i];
+    const current=this.current?.id;
+    if(gone.summon)this.combat.removed=[...this.combat.removed??[],summonKey(gone.summon)];
+    // A player's summons leave with them.
+    const leaving=(c:Combatant)=>c.id===id||gone.side==='party'&&!!gone.character&&c.summon?.owner===gone.character;
+    const before=this.combat.list.slice(0,this.combat.turn).filter(leaving).length;
+    this.combat.list=this.combat.list.filter(c=>!leaving(c));
     if(!this.combat.list.length)return this.clear();
-    if (i < this.combat.turn) this.combat.turn--;
-    this.combat.turn = Math.min(this.combat.turn, Math.max(0, this.combat.list.length - 1));
+    const at=this.combat.list.findIndex(c=>c.id===current);
+    this.combat.turn=at>=0?at:Math.min(this.combat.turn-before,this.combat.list.length-1);
     this.save();
   }
 
   /** Ending preserves the roster. New encounter removes opponents. */
   end(keepPartyOnly=false) {
     if (this.combat.started) wayfarer.update(blank());
-    this.combat = { list: this.combat.list.filter((c) => !keepPartyOnly||c.side === 'party').map(({order,timers,...c}) => ({ ...c, init: null, conditions: [] })), turn: 0, round: 1, started: false };
+    this.holding=false;
+    wayfarer.close();
+    this.combat = { list: this.combat.list.filter((c) => !keepPartyOnly||c.side === 'party').map(({order,timers,summon,...c}) => ({ ...c, init: null, conditions: [], ...(summon&&{summon:{owner:summon.owner,key:summon.key,...(summon.follows&&{follows:true})}}) })), turn: 0, round: 1, started: false };
     this.save(false);
   }
 
   clear() {
     if (this.combat.started) wayfarer.update(blank());
+    this.holding=false;
+    wayfarer.close();
     this.combat = blank();
     this.save(false);
   }

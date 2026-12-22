@@ -71,7 +71,8 @@ export function optionsFor(tables: Table[]): string[] {
   return unique.length > 1 && unique.every(k => k !== undefined) ? unique as string[] : [];
 }
 
-const labelled = /^([A-Za-z][A-Za-z' ]*): (.+)$/;
+/** A label is one to three words. Anything longer before a colon is part of a sentence. */
+const labelled = /^([A-Za-z][A-Za-z']*(?: [A-Za-z']+){0,2}): (.+)$/;
 const capital = (s: string) => s.replace(/^(\W*)([a-z])/, (_, lead, c) => lead + c.toUpperCase());
 
 export interface Rolled extends Draw {
