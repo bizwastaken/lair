@@ -1,8 +1,11 @@
 export interface Entry { name:string; note?:string }
 export interface Asset extends Entry { quantity:number }
 export interface Thread extends Entry { done:boolean }
+/** An exact place on a map. `of` is the location it belongs to, so a new location retires it. */
+export interface PartySpot { map:string; x:number; y:number; pin?:string; of:string; name?:string; note?:string }
 export interface PartyDesk {
   location?:Entry;
+  spot?:PartySpot;
   inventory:Asset[];
   objectives:Record<string,Thread[]>;
 }

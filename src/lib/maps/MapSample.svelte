@@ -1,17 +1,22 @@
 <script lang="ts">
   import './mapMarks.css';
   import {finishes,type MapLook} from './cartography';
+  import MapFrame from './MapFrame.svelte';
+  import {inkOn} from './cartography';
   import Rose from './Rose.svelte';
   import Icon from '../components/Icon.svelte';
   let {look}:{look:MapLook}=$props();
+  let width=$state(0);
   const finish=$derived(finishes[look.finish]);
   const coast='M-8 172L23 164 30 145 68 149 84 139 75 125 103 116 135 126 139 143 157 156 182 149 193 124 212 112 202 94 226 82 217 57 264 48';
   const towns=[{name:'Highwatch',x:29,y:33,icon:'castle'},{name:'Seagate',x:67,y:65,icon:'ship'}];
 </script>
 
-<div class="sample chart-marks" class:frame={look.frame} aria-label="Cartography preview"
-  data-lettering={look.lettering} style:--chart-paper={finish.paper} style:--chart-edge={finish.edge}
+<div class="mat chart-marks" class:frame={look.frame} aria-label="Cartography preview" bind:clientWidth={width}
+  data-lettering={look.lettering} data-wash={look.wash} style:--chart-paper={finish.paper} style:--chart-edge={finish.edge}
   style:--chart-ink={finish.ink} style:--name-size={look.textSize+'px'} style:--size={look.markerSize+'px'}>
+  {#if look.frame&&width}<div class="border"><MapFrame w={width-40} h={180} margin={20}/></div>{/if}
+  <div class="sample">
   <svg class="land" viewBox="0 0 250 220" preserveAspectRatio="none" fill="none" stroke="currentColor" aria-hidden="true">
     <path d={coast+' V-5 H-8Z'} fill="var(--land)" stroke-width="1.5"/>
     {#each [4,8,13] as n}<path d={coast} transform={'translate('+n+' '+n+')'} opacity={1.3/n}/>{/each}
@@ -30,6 +35,7 @@
       <span class="pl" class:hidden-name={look.names==='hover'}>{town.name}</span>
     </span>
   {/each}
+  </div>
 </div>
 
 <style>
@@ -37,11 +43,15 @@
     --pc:var(--accent);--rose-ground:var(--chart-paper);
     --land:color-mix(in srgb,var(--chart-paper) 92%,var(--chart-edge));
     --ridge:var(--accent);
-    position:relative;overflow:hidden;height:220px;color:color-mix(in srgb,var(--chart-ink) 73%,var(--chart-edge));
+    position:relative;overflow:hidden;height:100%;color:color-mix(in srgb,var(--chart-ink) 73%,var(--chart-edge));
     background:color-mix(in srgb,var(--chart-paper) 48%,#699397)
   }
   .land{width:100%;height:100%}
-  .frame::after{content:"";position:absolute;inset:6px;pointer-events:none;border:3px double var(--chart-edge);outline:1px solid var(--chart-paper)}
+  .mat{position:relative;height:220px}
+  .mat.frame{padding:20px}
+  .border{position:absolute;inset:0}
+  [data-wash=aged] .land{filter:sepia(.5) saturate(.85)}
+  [data-wash=ink] .land{filter:grayscale(1) sepia(.42)}
   .rose{position:absolute;bottom:14px;left:16px;color:var(--chart-ink)}
   .pin{position:absolute;display:block}
   .pin:not(:hover) .hidden-name{visibility:hidden}

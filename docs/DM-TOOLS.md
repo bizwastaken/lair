@@ -46,7 +46,7 @@ World Encyclopedia holds the Atlas, Bestiary and other reference collections. Ad
 
 Open **Adventure Log → Party → Overview**. Choose a name to open the character, or use the split icon to keep the roster in view. Choose **Objectives** or **Background** to open a character’s journal. Switch between goals and relationships without moving the roster. Press Escape to return.
 
-- **Set party location** records the group's current position separately from each character’s Where field.
+- **Set party location** records the group's current position separately from each character’s Where field. Moving the party's flag in Cartography sets it too.
 - **Add objective** creates a personal goal. Choose **Track** beside a linked personal quest to add it to your list. Check off the first open goal directly on the roster, or reopen a completed goal in the journal. The original quest and character notes stay intact.
 - **Shared inventory** tracks quantities of supplies, treasure and property. Adding the same entry again increases its quantity.
 
@@ -238,15 +238,19 @@ Press **Alt + 3** to browse the atlas. Search for a map, its parent region, a pl
 
 In **Style Settings → Cartography**, set the campaign’s colours, marker shape, lettering, sizes, route lines and territory shading. The campaign style export includes these choices. **Map style** overrides individual choices on one map. **Use campaign style** clears those overrides while keeping the artwork, caption and pins.
 
-Right-click to place a pin or drag a note onto the map. Edit a pin to give it a custom colour, shape or name visibility. Mark a capital as **Prominent** to give its name priority as you zoom out. **Avoid overlaps** hides crowded names until you zoom in or hover.
+Double-click to place a pin, right-click for a menu, or drag a note onto the map. Edit a pin to give it a custom colour, shape or name visibility. Mark a capital as **Prominent** to give its name priority as you zoom out. **Avoid overlaps** hides crowded names until you zoom in or hover.
 
 **Undo** and **Redo** in the map's toolbar (Ctrl + Z, Ctrl + Shift + Z, or Cmd on a Mac) step through the last 40 changes to pins, routes, territories, scale and style while the map is open. While you draw, Ctrl + Z removes the last point.
 
-The **Party** flag marks where the party is, taken from **Party → Overview**. On a wider map it sits on the pin whose nested map leads there. Select any pin and choose **Party is here** to move them. With a scale set, selecting another place shows the time and distance from the party, straight there and along your saved routes. Routes join up where they share a pin. Times are on foot at 8 hours a day, and difficult terrain counts double.
+The party's flag marks where they are, and the plate at the bottom of the map says it in words. Drag the flag to move them. Let go on a pin to put them at that place, or on open ground to leave them between places. The distance and walking time show as you drag. You can also right-click a pin or any spot and choose **Move the party here**. **Undo** on the plate puts them back.
+
+When the party reaches a place with its own nested map, choose **Place them inside** and click where they are. The settlement stays as their location while you track them from the inn to the gate, and the plate reads, for example, Mill Village › The Millstone. On the wider map the flag stays on the settlement and **Follow them in** opens the inner map. Party → Overview shows both. Changing the location there clears the exact spot. Maps in the World, Continent, Realm, Region or Plane category count as country rather than a settlement, so each stop on them is a location of its own.
+
+With a scale set, pointing at or selecting another place shows the time and distance from the party, straight there and along your saved routes. Routes join up where they share a pin. Times are on foot at 8 hours a day, and difficult terrain counts double.
 
 Type a layer name such as Trade or Ruins on a pin. Reuse that name on other pins and open **Pins** to toggle the whole layer. Editing reveals all layers. Finding a hidden place in the index temporarily shows its pin. Layer visibility is a viewing preference and does not control player access.
 
-Use **Measure → Set scale** to calibrate the map. The distance bar updates as you zoom. You can hide the compass rose on artwork that already has one.
+Use **Measure → Set scale** to calibrate the map. The distance bar updates as you zoom. You can hide the compass rose on artwork that already has one. **Map frame** draws a border outside the artwork with letters and numbers, and pin pop-ups name the square, such as G3. **Map artwork** can show the picture as aged paper or sepia ink. The original image is never changed.
 
 ## VTT and maps
 
@@ -310,7 +314,7 @@ Choose **Territories → Draw territory**. Click at least three corners around t
 
 ### Travel in the atlas
 
-Right-click or double-click the map. Search for an existing note and select it, or enter a new name, choose a location kind and use **Create here**. Settlement is the default. You can also drag a sidebar note onto the map. Use Edit pin to change a symbol, unlink a note or attach a nested map. A pin can have both a note and a map.
+Double-click the map, or right-click it and choose **Add a place here**. Search for an existing note and select it, or enter a new name, choose a location kind and use **Create here**. Settlement is the default. You can also drag a sidebar note onto the map. Use Edit pin to change a symbol, unlink a note or attach a nested map. A pin can have both a note and a map.
 
 Open a settlement note and use **Place on map**. Choose a map and click the spot. Click the map name in the infobox to return to the pin. Newly linked pins follow a renamed note. Use **Pins → Settlements only** to narrow the index to inhabited places.
 

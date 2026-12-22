@@ -42,6 +42,11 @@
       <option value="plate">Nameplate</option><option value="ink">Ink</option><option value="smallcaps">Small caps</option>
     </select>
   </label>
+  <label>Map artwork
+    <select class="input" value={value.wash} onchange={e=>change({wash:e.currentTarget.value as MapLook['wash']})}>
+      <option value="none">As drawn</option><option value="aged">Aged paper</option><option value="ink">Sepia ink</option>
+    </select>
+  </label>
   <label>Route line
     <select class="input" value={value.line} onchange={e=>change({line:e.currentTarget.value as MapLook['line']})}>
       <option value="dashed">Dashed</option><option value="solid">Solid</option><option value="dotted">Dotted</option>

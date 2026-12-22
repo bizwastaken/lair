@@ -2,6 +2,7 @@
   import { app } from '../store.svelte';
   import { cardTypeIds } from '../seed';
   import { emptyParty,addAsset,type PartyDesk,type Entry,type Thread } from '../party';
+  import { liveSpot } from '../maps/whereabouts';
   import type { PageSummary } from '../types';
   import PartyMember from './PartyMember.svelte';
   import PartyEntry from './PartyEntry.svelte';
@@ -21,6 +22,8 @@
   let busy=$state(false);
   let undo=$state.raw<{previous:PartyDesk;section:string}|null>(null);
   const location=$derived(desk.location?.note?app.pageById.get(desk.location.note):undefined);
+
+  const spot=$derived(liveSpot(desk));
 
   async function save(next:PartyDesk,section=''){
     if(busy)return false;
@@ -82,6 +85,7 @@
         {:else if desk.location}
           <span>{desk.location.name}</span>
         {/if}
+        {#if spot}<span aria-hidden="true">›</span><button title="Find the party on the map" onclick={()=>app.go({name:'map',id:spot!.map,pin:'party'})}>{(spot.note&&app.pageById.get(spot.note)?.title)||spot.name||'On the map'}<Icon name="map" size={13}/></button>{/if}
         <button title="Set party location" aria-label="Set party location" onclick={()=>editingPlace=!editingPlace}>
           {#if desk.location}<Icon name="pencil" size={13}/>{:else}Set party location{/if}
         </button>
