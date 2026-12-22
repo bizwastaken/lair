@@ -106,6 +106,11 @@
   import UserRound from '@lucide/svelte/icons/user-round';
   import X from '@lucide/svelte/icons/x';
 
+  import Puzzle from '@lucide/svelte/icons/puzzle';
+  import Flame from '@lucide/svelte/icons/flame';
+  import Shuffle from '@lucide/svelte/icons/shuffle';
+  import CloudSun from '@lucide/svelte/icons/cloud-sun';
+  import FilePlus from '@lucide/svelte/icons/file-plus';
   import Dna from '@lucide/svelte/icons/dna';
   import Crown from '@lucide/svelte/icons/crown';
   import Wand from '@lucide/svelte/icons/wand';
@@ -121,6 +126,7 @@
 
   export const ICONS = {
     lock:Lock, 'lock-open':LockOpen, waves:Waves, orbit:Orbit, route: Route, ruler: Ruler, 'brick-wall': BrickWall, circle: Circle, triangle: Triangle, 'grid-2x2': Grid2X2,
+    puzzle:Puzzle, flame:Flame, shuffle:Shuffle, 'cloud-sun':CloudSun, 'file-plus':FilePlus,
     dna:Dna, crown:Crown, wand:Wand, star:Star, tent:Tent, sword:Sword,
     'beer': IcBeer,
     'store': IcStore,

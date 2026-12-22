@@ -161,7 +161,18 @@ Choose **Create session note** to move the draft into Session Notes. The session
 
 ## Sidekick
 
-Click the wizard in the upper-right corner or press Alt + S. Sidekick opens below the wizard and stays in place when you switch pages, resize the sidebar or move combat to another display. Click the wizard again or press Esc to close Sidekick. **Generators** opens the quick rolls. **Reference** shows common rules and pinned or recent notes. For dice, open **Tools → Dice** or press Alt + D. **Rules** searches the glossary. Use **History** for recent or saved results. Open **Roll Tables** or press Alt + 6 for campaign tables, standalone prompts and the tables that power Sidekick. Choose a folder to narrow the list. Follow a linked table to adjust a name, detail or outcome. You can add your own tables, pin favourites and restore a bundled table to its default. Your edits apply to this campaign. Stock updates leave edited tables intact.
+Click the wizard in the upper-right corner or press Alt + S. Sidekick opens below the wizard and stays in place when you switch pages, resize the sidebar or move combat to another display. Click the wizard again or press Esc to close Sidekick. It reopens where you left it.
+
+- **Play** is for improvising. **Set a scene** gives a place, something to notice, a challenge and a twist. Below it are six kinds of challenge and quick answers such as an NPC, a rumour or an event.
+- **Prep** starts with **Outline a session**, then fills single gaps such as a quest, a clue or a villain.
+- **World** starts with a region, then offers places, people and things.
+- **Rules** searches the glossary and keeps common rules and your pinned or recent notes close by.
+
+**Tone** colours results in the first three tabs: Classic, Horror, Intrigue, Mystery, Mythic, Survival, War or Whimsy. The first choice follows the genre you gave the world. **Surprise me** picks a tone for each roll. To write your own, choose **Add your own**, or name a roll table “Tone: Heist” with any of the headings Places, Signs, Trouble, Twists and Wants. Missing headings use Classic.
+
+The arrow beside a line rerolls only that line. The page icon turns a result into a note of the right type, with its details in a secret callout until you decide what players may see.
+
+For dice, open **Tools → Dice** or press Alt + D. Use **History** for recent or saved results. Open **Roll Tables** or press Alt + 6 for campaign tables, standalone prompts and the tables that power Sidekick. Choose a folder to narrow the list. Follow a linked table to adjust a name, detail or outcome. You can add your own tables, pin favourites and restore a bundled table to its default. Your edits apply to this campaign. Stock updates leave edited tables intact.
 
 Use a bulleted list for equal chances, or a Markdown table with a die and inclusive roll ranges. Use `table: Tavern Names` between backticks to roll another table. Check the result in Library before using it at the table. A campaign note named “Roll Table: Tavern” can also supply a roll table. Pin generated results in History to keep them.
 

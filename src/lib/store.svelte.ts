@@ -8,6 +8,7 @@ import { wayfarer } from './tools/wayfarer.svelte';
 import { pageFields } from './props/fields';
 import type { Roll } from './tools/dice';
 import type { Draw, Generator } from './tools/rollTables';
+import type { Rolled } from './tools/widgetRolls';
 import { api, type DeviceConfig } from './api';
 import type { Page, PageSummary, PageType, Settings } from './types';
 import { creationFolders } from './noteFolders';
@@ -17,6 +18,8 @@ import { resolveCalendar, fmtIso, parseDate, type Calendar, type GDate } from '.
 
 function newSidekick() {
   return {
+    // Where the panel was left, so closing it mid-scene loses nothing.
+    tab:'Play', page:'grid' as 'grid'|'result'|'tables'|'history', last:'', choice:'', result:undefined as Rolled|undefined,
     tableDraft:null as null|{key:string;name:string;body:string},
     source:'', dice:[] as Roll[], history:[] as Draw[], mode:'Tables' as Generator | 'Tables', option:'', query:'',
     locked:{} as Record<string,string>, previous:undefined as { name:string; parts:Record<string,string> } | undefined,
