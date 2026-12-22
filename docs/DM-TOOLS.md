@@ -117,13 +117,15 @@ Save sound presets from the Soundbar. They remember the current background queue
 
 Choose **New Session** under **Session Notes** for a Campaign session, One-shot or short Session log. Campaign sessions use the light prep structure from your TheBadDM vault. One-shots add setting, levels, duration and a scene timing table. Customise the outline to skip optional sections. In an empty Session Planning draft, use **Use a template** to start either adventure format.
 
-The Dashboard has three tabs. **Overview** keeps the Idea pad, recent or pinned notes, campaign details and a preview of up to four threads together. **Session Planning** holds your next session draft. **Open Threads** gathers unresolved work from across the campaign. The world remembers the tab you last chose. A saved Encounters or Travel layout opens on Overview.
+The Dashboard is one page. Under the campaign name, the tool bar opens Create, Initiative, Encounters, Soundbar, Dice, Travel, Shops, Rules, Compendium and the VTT. Below it sit the party with hit points, armour class, initiative and passive Perception, taken from their notes. **Next session** shows your draft or the session marked Planned, with the last session you played underneath. **Today** has the in-world date, arrows to move it a day, and the next dated events. Recent or pinned pages and the Idea pad are on the right. **Plan a session** opens Session Planning, and Back or **Dashboard** returns.
 
 Open **Tools** and select **Initiative**, **Soundbar** or **Travel** without leaving the current note or map. Travel includes pace, weather, long rests and the campaign calendar. Use the VTT for encounters on a grid. Search for “Free board” with Ctrl or Cmd + P to use the original canvas, then choose Dashboard to return.
 
-### Open Threads
+### Threads
 
-Use the filters or search by text or source. Select a row to open its note beside the Dashboard. A party objective opens the character note. Use Party to finish an objective. **Add to plan** appends a linked reference to Session Planning. It keeps your existing draft and leaves the source intact. The eye with a slash sets the item aside for this campaign. Use **Set aside → Restore** to bring it back.
+Threads work like a chat with yourself. The list on the left gathers unresolved work from your notes. Select a thread to open it, then type in the box at the bottom and press Enter to add a reply. Shift + Enter starts a new line and [[ links a note. Replies are grouped by in-world day. Right-click a reply, or use its dots, to edit or delete it. Quests and events also list the sessions that link to them.
+
+Use **+** to start a thread of your own that isn't in any note. The corner button expands threads to the full width. **Plan** appends the thread to Session Planning, and **Note** opens its source beside the Dashboard. Right-click a thread to archive it. The box button lists archived threads, where you can restore them. Replies are optional and never change your notes. Use Party to finish an objective.
 
 - Active quests, quests on hold and quests without a status are included. Close them in the Quest Board. Done or failed quests disappear along with their checklists.
 - Open objectives come from the Party journal. A linked personal quest is listed once as a quest.
@@ -131,7 +133,7 @@ Use the filters or search by text or source. Select a row to open its note besid
 - Use bullets under **Promises** or **Loose ends**, or mark a line anywhere with `#promise` or `#thread`. Use one item per line. Check it off or strike through the bullet text when resolved. Plain narrative is left alone.
 - Current and upcoming events follow in-world dates, including festivals and ongoing date ranges. Advance the calendar under Travel to update them.
 
-The index uses your campaign notes. The set-aside list remembers each source and its matching thread, so a rewritten item may appear again.
+The list uses your campaign notes. Archived threads and replies remember the source and its exact line. If you finish or reword that line, a thread you replied to moves to Archived with its replies, and the new wording starts a fresh thread.
 
 Open **Settings → Style Settings** or search for **Style Settings** with Ctrl + K. Changes apply to the current campaign and its detached windows. New campaigns start with Parchment. Choose an ink, or switch to Dark or Light for the other palettes. Choosing an ink or palette clears a custom accent. Gamemaster adjusts accents for contrast.
 

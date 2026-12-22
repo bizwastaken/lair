@@ -1,36 +1,37 @@
 <script lang="ts">
-  import { app } from '../store.svelte';
-  import { cardTypeIds } from '../seed';
-  import { isPartyMember } from '../noteFolders';
-  import { fmtLong } from '../calendar';
-  import { pageMenu, showMenu } from '../contextmenu.svelte';
+  // The Dashboard: one page with the party, the next session, threads, dates and recent notes.
+  // Planning a session and reading threads at full width open over it (`desk` in the view).
+  import {app} from '../store.svelte';
+  import {api} from '../api';
+  import {cardTypeIds} from '../seed';
+  import {isPartyMember} from '../noteFolders';
+  import {addDays,fmtDay,fmtIso,fmtLong,moonPhase,parseDate} from '../calendar';
+  import {pageMenu,showMenu} from '../contextmenu.svelte';
+  import {isOpen,showTool,toggleTool,tools,type Tool} from '../toolkit.svelte';
+  import {collectThreads,type Source} from '../threads';
+  import {glance,readDraft,sessionDesk,sessionTitle,type Draft,type SessionPlan} from '../sessionPlan';
+  import type {PartyDesk} from '../party';
   import Icon from './Icon.svelte';
-  import Painting, { type PaintingKey } from './Painting.svelte';
+  import Painting from './Painting.svelte';
   import Frontispiece from './Frontispiece.svelte';
   import Home from './Home.svelte';
-  import OpenThreads from './OpenThreads.svelte';
-  import {api} from '../api';
-  import {collectThreads,type Source} from '../threads';
-  import type {PartyDesk} from '../party';
+  import PartyStrip from './PartyStrip.svelte';
+  import ThreadsPanel from './ThreadsPanel.svelte';
   import SessionPlanning from './SessionPlanning.svelte';
-  import type { Snippet } from 'svelte';
   import Scratchpad from './Scratchpad.svelte';
 
-  const views = ['Session','Prep','Threads'] as const;
-  type Desk = typeof views[number];
-  const mode = $derived(views.find(v => v === app.settings.deskMode) ?? 'Session');
-  const paintings:Record<Desk,PaintingKey> = {Session:'departure',Prep:'architects-dream',Threads:'return'};
-  const today = $derived(fmtLong(app.calendar,app.today));
-  const labels:Record<Desk,string> = {
-    Session:'Overview', Prep:'Session Planning', Threads:'Open Threads'
-  };
+  const desk=$derived(app.view.name==='home'?app.view.desk:undefined);
   const ids=$derived(cardTypeIds(app.types));
   const sessionId=$derived(ids.get('session')??'session');
-  const sessions=$derived(app.pages.filter(p=>p.type_id===sessionId&&p.subtype!=='Scene').sort((a,b)=>b.updated-a.updated));
   const people=$derived(ids.get('character')??'character');
-  const members=$derived(new Set(app.pages.filter(p=>p.type_id===people&&isPartyMember(p.subtype)).map(p=>p.id)));
-  const party=$derived(app.settings.partyDeskV1 as PartyDesk|undefined);
+  const sessions=$derived(app.pages.filter(p=>p.type_id===sessionId&&p.subtype!=='Scene').sort((a,b)=>b.updated-a.updated));
+  const party=$derived(app.pages.filter(p=>p.type_id===people&&isPartyMember(p.subtype)));
+  const members=$derived(new Set(party.map(p=>p.id)));
+  const partyDesk=$derived(app.settings.partyDeskV1 as PartyDesk|undefined);
+  const place=$derived(partyDesk?.location?.note?app.pageById.get(partyDesk.location.note):undefined);
+
   let sources=$state.raw<Source[]>([]);
+  let loaded=$state(false);
   let failed=$state(false);
   let retry=$state(0);
   $effect(()=>{
@@ -40,103 +41,132 @@
     if(app.view.name!=='home'||app.view.board)return;
     let current=true;
     api.threadSources().then(data=>{
-      if(current){sources=data;failed=false}
+      if(current){sources=data;failed=false;loaded=true}
     }).catch(()=>{if(current)failed=true});
     return ()=>{current=false};
   });
-  const threads=$derived(collectThreads(sources,app.pageById,ids,members,party,app.calendar,app.today));
-  let pins = $state(false);
-  const notes = $derived(pins ? app.pinned : app.recent);
-  let scroller = $state<HTMLElement>();
-  function display(view:Desk) {
-    if (scroller) scroller.scrollTop = 0;
-    if (view !== mode) void app.setSetting('deskMode',view);
-  }
+  const threads=$derived(collectThreads(sources,app.pageById,ids,members,partyDesk,app.calendar,app.today));
+  const coming=$derived(threads.filter(t=>t.kind==='Event').slice(0,4));
+
+  const draft=$derived(readDraft(app.settings.sessionPlanV1 as Draft|SessionPlan|null,app.pageById,fmtIso(app.today)));
+  const drafting=$derived(!!draft.body.trim());
+  const played=$derived(sessionDesk(sessions,sources));
+  const scenes=$derived(glance(drafting?draft.body:played.next?.body??''));
+  const moon=$derived(moonPhase(app.calendar,app.today));
+
+  let pins=$state(false);
+  const notes=$derived(pins?app.pinned:app.recent);
+  let scroller=$state<HTMLElement>();
+  $effect(()=>{void desk;if(scroller)scroller.scrollTop=0});
+
+  const launch=(['Initiative','Encounter Builder','Soundbar','Dice','Travel','Shops','Rules','Compendium'] as const)
+    .map(name=>tools.find(t=>t.name===name)!);
+  const names:Partial<Record<Tool['name'],string>>={'Encounter Builder':'Encounters'};
+  const step=(n:number)=>app.setToday(addDays(app.calendar,app.today,n));
 </script>
 
-{#snippet section(title:string, icon:string, content:Snippet, action?:Snippet)}
-  <section>
-    <div class="heading"><Icon name={icon} size={17} /><h2>{title}</h2>
-      {#if action}{@render action()}{/if}
-    </div>
-    {@render content()}
-  </section>
-{/snippet}
-
-{#snippet recentActions()}
-  <button class="light" onclick={() => pins=!pins}><Icon name={pins ? 'hourglass':'pin'} size={13} /> {pins ? 'Recent':'Pinned'}</button>
-{/snippet}
-{#snippet recent()}
-  <div class="list">
-    {#each notes.slice(0,6) as p (p.id)}
-      {@const type = app.typeById.get(p.type_id)}
-      <button class="entry" data-preview={p.id} onclick={(e) => app.openPage(p.id,e)} oncontextmenu={(e) => showMenu(e,pageMenu(p.id))}>
-        <span style:color={type?.color}><Icon name={type?.icon ?? 'file-text'} size={16} /></span>
-        <b>{p.title}</b><small>{p.type_id===sessionId?'Session':p.subtype || type?.name || 'Page'}</small><Icon name="chevron-right" size={14}/>
-      </button>
-    {:else}
-      {#if pins}<p>Pin a page from its header to keep it here.</p>
-      {:else}<button class="light" onclick={() => app.openGallery()}>Create your first page</button>{/if}
-    {/each}
-  </div>
-{/snippet}
-{#snippet campaignInfo()}
-  <section class="campaign-info" aria-label="Campaign details">
-    <h2>Campaign details</h2>
-    <dl>
-      {#if party?.location}
-        {@const place=party.location.note&&app.pageById.get(party.location.note)}
-        <dt>Whereabouts</dt><dd>{#if place}<button onclick={()=>app.openSplit(place.id)}>{place.title}</button>{:else}{party.location.name}{/if}</dd>
-      {/if}
-      <dt>Party</dt><dd><button onclick={() => app.go({name:"type",id:people,subtype:"Party member"})}>{members.size} {members.size === 1 ? "member" : "members"}</button></dd>
-      <dt>Session log</dt><dd><button onclick={() => app.go({name:"type",id:sessionId})}>{sessions.length} {sessions.length === 1 ? "session" : "sessions"}</button></dd>
-      {#if sessions[0]}
-        <dt>Last edited</dt><dd><button data-preview={sessions[0].id} onclick={(e) => app.openPage(sessions[0].id,e)}>{sessions[0].title}</button></dd>
-      {/if}
-    </dl>
-  </section>
-{/snippet}
-{#if app.view.name === 'home' && app.view.board}
-  <Home />
-  <button class="btn board-exit" onclick={() => app.go({name:'home'})}><Icon name="book-open" size={15}/> Dashboard</button>
+{#if app.view.name==='home'&&app.view.board}
+  <Home/>
+  <button class="btn board-exit" onclick={()=>app.go({name:'home'})}><Icon name="book-open" size={15}/> Dashboard</button>
 {:else}
   <article class:parchment={app.paintings} bind:this={scroller}>
-    <div class="cover">
-      <div class="paper">
-      <header>
-        {#if app.paintings}<Painting painting={paintings[mode]} custom={app.settings.banner ? app.asset(String(app.settings.banner)) : ''}/>{/if}
-        {#if !app.paintings && app.settings.banner}
-          <div class="photo" style:background-image={'url("'+app.asset(String(app.settings.banner))+'")'}></div>
-        {:else if !app.paintings}
-          <Frontispiece />
-        {/if}
-        <div class="eyebrow"><span></span> {app.settings.genre || "Campaign"}</div>
-        <h1 class:painted-title={app.paintings}>{app.settings.name || 'Gamemaster'}</h1>
-        <button class="date" onclick={() => app.go({name:'timeline'})}><Icon name="calendar-days" size={14}/>{today}<i></i>{app.pages.length} {app.pages.length === 1 ? 'page' : 'pages'}</button>
-      </header>
-      <nav aria-label="Dashboard">
-        {#each views as v}
-          <button aria-pressed={mode===v} onclick={() => display(v)}>
-            {labels[v]}
-          </button>
-        {/each}
-      </nav>
-      </div>
-    </div>
     <div class="paper">
-      {#if mode==='Prep'}
+      <header>
+        {#if app.paintings}<Painting painting="departure" custom={app.settings.banner?app.asset(String(app.settings.banner)):''}/>
+        {:else if app.settings.banner}<div class="photo" style:background-image={'url("'+app.asset(String(app.settings.banner))+'")'}></div>
+        {:else}<Frontispiece/>{/if}
+        <h1 class:painted-title={app.paintings}>{app.settings.name||'Gamemaster'}</h1>
+        <div class="facts">
+          <button onclick={()=>app.go({name:'timeline'})}><Icon name="calendar-days" size={14}/>{fmtLong(app.calendar,app.today)}</button>
+          {#if place}<button data-preview={place.id} onclick={e=>app.openPage(place.id,e)}><Icon name="map-pin" size={14}/>{place.title}</button>
+          {:else if partyDesk?.location}<span><Icon name="map-pin" size={14}/>{partyDesk.location.name}</span>{/if}
+        </div>
+      </header>
+
+      <nav aria-label="Quick tools">
+        <button class="make" onclick={()=>app.quickCreate()}><Icon name="plus" size={16}/>Create</button>
+        {#each launch as tool (tool.name)}
+          <button aria-pressed={isOpen(tool.name)} title={tool.name+' (Alt + '+tool.key+')'} onclick={()=>toggleTool(tool)}><Icon name={tool.icon} size={16}/>{names[tool.name]??tool.name}</button>
+        {/each}
+        <button title="Battle maps (Alt + 7)" onclick={()=>app.go({name:'table'})}><Icon name="map" size={16}/>VTT</button>
+      </nav>
+
+      {#if desk}
+        <button class="back" onclick={()=>app.go({name:'home'})}><Icon name="arrow-left" size={15}/>Dashboard</button>
+      {/if}
+      {#if desk==='plan'}
         <SessionPlanning/>
-      {:else if mode==='Threads'}
-        <OpenThreads items={threads} {failed} retry={()=>retry++}/>
+      {:else if desk==='threads'}
+        <ThreadsPanel full items={threads} {loaded} {failed} retry={()=>retry++}/>
       {:else}
-        <div class="spread">
-          <div class="stack">
-            <section><Scratchpad/></section>
-            {@render section(pins?'Pinned pages':'Recent pages',pins?'pin':'hourglass',recent,recentActions)}
+        <PartyStrip members={party} typeId={people}/>
+        <div class="desk">
+          <div class="col lead">
+            <section class="card" aria-label="Next session">
+              <h2><Icon name="feather" size={16}/>Next session</h2>
+              {#if drafting||played.next}
+                <button class="title" onclick={e=>drafting?app.go({name:'home',desk:'plan'}):app.openPage(played.next!.page.id,e)}>
+                  {drafting?draft.title||sessionTitle(sessions.length,app.pageByTitle):played.next!.page.title}</button>
+                {#if scenes.length}
+                  <ol>{#each scenes.slice(0,6) as scene,i (i)}<li>{scene}</li>{/each}</ol>
+                  {#if scenes.length>6}<small>and {scenes.length-6} more</small>{/if}
+                {/if}
+              {:else}
+                <p>Nothing planned yet.</p>
+              {/if}
+              <div class="row">
+                {#if !drafting&&played.next}<button class="btn primary" onclick={e=>app.openPage(played.next!.page.id,e)}>Open session</button>
+                {:else}<button class="btn primary" onclick={()=>app.go({name:'home',desk:'plan'})}>{drafting?'Continue planning':'Plan a session'}</button>{/if}
+              </div>
+              {#if drafting&&played.next}
+                {@const next=played.next.page}
+                <div class="last">
+                  <small>Already planned</small>
+                  <button class="link" data-preview={next.id} onclick={e=>app.openPage(next.id,e)} oncontextmenu={e=>showMenu(e,pageMenu(next.id))}>{next.title}</button>
+                </div>
+              {/if}
+              {#if played.last}
+                {@const last=played.last.page}
+                <div class="last">
+                  <small>Last time</small>
+                  <button class="link" data-preview={last.id} onclick={e=>app.openPage(last.id,e)} oncontextmenu={e=>showMenu(e,pageMenu(last.id))}>{last.title}</button>
+                  {#if last.summary}<p>{last.summary}</p>{/if}
+                </div>
+              {/if}
+            </section>
+
+            <section class="card" aria-label="Calendar">
+              <h2><Icon name="calendar-days" size={16}/>Today</h2>
+              <div class="today">
+                <button class="glyph" title="Back one day" onclick={()=>step(-1)}><Icon name="chevron-left" size={16}/></button>
+                <div><b>{fmtDay(app.calendar,app.today)}</b>{#if moon}<small>{moon.name}: {moon.phase}</small>{/if}</div>
+                <button class="glyph" title="Forward one day" onclick={()=>step(1)}><Icon name="chevron-right" size={16}/></button>
+              </div>
+              {#each coming as t (t.key)}
+                <button class="entry" data-preview={t.note.id} title={fmtLong(app.calendar,parseDate(t.note.date)??app.today)}
+                  onclick={e=>app.openPage(t.note.id,e)} oncontextmenu={e=>showMenu(e,pageMenu(t.note.id))}>
+                  <b>{t.text}</b><small>{t.detail.split(' · ')[0]}</small></button>
+              {:else}<p>No dated events ahead.</p>{/each}
+              <div class="row"><button class="link" onclick={()=>showTool('Travel')}>Weather and rest</button><button class="link" onclick={()=>app.go({name:'timeline'})}>Timeline</button></div>
+            </section>
           </div>
-          <div class="stack">
-            <section><OpenThreads compact items={threads} {failed} retry={()=>retry++} showAll={()=>display('Threads')}/></section>
-            {@render campaignInfo()}
+
+          <div class="middle"><ThreadsPanel items={threads} {loaded} {failed} retry={()=>retry++}/></div>
+
+          <div class="col tail">
+            <section class="card" aria-label={pins?'Pinned pages':'Recent pages'}>
+              <h2><Icon name={pins?'pin':'hourglass'} size={16}/>{pins?'Pinned':'Recent'}
+                <button class="link" onclick={()=>pins=!pins}>{pins?'Show recent':'Show pinned'}</button></h2>
+              {#each notes.slice(0,8) as p (p.id)}
+                {@const type=app.typeById.get(p.type_id)}
+                <button class="entry" data-preview={p.id} onclick={e=>app.openPage(p.id,e)} oncontextmenu={e=>showMenu(e,pageMenu(p.id))}>
+                  <Icon name={type?.icon??'file-text'} size={15}/><b>{p.title}</b><small>{p.type_id===sessionId?'Session':p.subtype||type?.name||'Page'}</small></button>
+              {:else}
+                {#if pins}<p>Pin a page from its header to keep it here.</p>
+                {:else}<p>Pages you write will show up here.</p>{/if}
+              {/each}
+            </section>
+            <section class="card pad"><Scratchpad/></section>
           </div>
         </div>
       {/if}
@@ -145,83 +175,69 @@
 {/if}
 
 <style>
-  article { height:100%; background:var(--bg-note); overflow-y:auto; container-type:inline-size; }
-  .paper { max-width:1430px; margin:auto; padding:0 clamp(20px,4cqw,64px) var(--pet-clearance,50px); }
-  header { position:relative; padding:36px 0 24px; border-bottom:1px solid var(--line-strong); }
-  .photo { position:absolute; inset:12px 0 0 58%; background:center/cover; border-radius:var(--radius); }
-  .eyebrow, h1, .date { position:relative; }
-  .eyebrow { display:flex; gap:10px; align-items:center; text-transform:uppercase; font:600 10px/1.4 var(--font-ui); color:var(--accent); letter-spacing:.2em; }
-  .eyebrow span { width:24px; height:1px; background:currentColor; }
-  .eyebrow span::after { content:''; display:block; width:5px; height:5px; background:currentColor; transform:translateY(-2px) rotate(45deg); }
-  h1 { font: 550 clamp(32px,4cqw,50px)/1.06 var(--font-display); letter-spacing:-.03em; margin:13px 0 10px; max-width:56%; overflow-wrap:anywhere; text-wrap:balance; }
-  .date, .light, nav button { display:flex; align-items:center; color:var(--ink-2); font-size:13px; gap:8px; }
-  i { width:3px; height:3px; background:var(--accent); border-radius:50%; margin:0 3px; }
-  nav { display:flex; gap:clamp(12px,2.5cqw,38px); border-bottom:1px solid var(--line); margin-bottom:24px; overflow:auto; }
-  nav button { padding:16px 1px 13px; border-bottom:2px solid transparent; font-weight:500; font-size:14px; white-space:nowrap; }
-  nav button[aria-pressed=true] { color:var(--accent-lite); border-color:var(--accent); }
+  article{height:100%;overflow-y:auto;background:var(--bg-note);container-type:inline-size;font:14px/1.45 var(--font-ui)}
+  .paper{max-width:1960px;margin:auto;padding:18px clamp(14px,2.4cqw,40px) var(--pet-clearance,50px)}
+  .board-exit{position:absolute;top:12px;right:18px;background:var(--bg-raised);z-index:6}
 
-  .board-exit { position:absolute; top:12px; right:18px; background:var(--bg-raised); z-index:6; }
-  nav button:hover, .light:hover, .date:hover { color:var(--accent); }
-  .spread { display:grid; grid-template-columns:minmax(0,1.24fr) minmax(345px,1fr); gap:22px; }
-  .stack { min-width:0; display:flex; flex-direction:column; gap:20px; }
-  section { padding:18px 20px; background:color-mix(in srgb,var(--bg-raised) 85%,var(--bg-note)); border-radius:var(--radius); border:1px solid var(--line); min-width:0; }
-  .heading { display:flex; align-items:center; gap:10px; color:var(--accent); margin-bottom:16px; }
-  h2 { flex:1; font:550 23px/1.15 var(--font-display); color:var(--h1); margin:3px 0 0; }
-  .light { font-size:12px; }
-  .list { max-height:270px; overflow-y:auto; }
-  .entry { width:100%; display:flex; align-items:center; gap:12px; border-top:1px solid var(--line); padding:12px 0; text-align:left; color:var(--ink-2); }
-  .entry b { flex:1; font-size:14px; color:var(--ink); white-space:nowrap; text-overflow:ellipsis; overflow:hidden; font-weight:500; }
-  .entry span { display:flex; }
-  .entry:hover b { color:var(--accent-lite); }
-  small, p { font-size:12px; color:var(--ink-2); }
-  .cover { position:relative; isolation:isolate; }
-  .cover .paper { padding-bottom:0; }
-  .parchment .paper { max-width:1360px; }
-  .parchment header { isolation:isolate; margin:24px 0 5px; padding:20px clamp(24px,3cqw,44px); min-height:clamp(136px,13cqw,180px); border:0; display:flex; flex-direction:column; justify-content:center; }
-  .parchment h1 { max-width:100%; margin:12px 0 8px; text-wrap:pretty; }
-  .parchment .eyebrow { color:#ffda97; }
-  .parchment .date { align-self:start; color:var(--on-art); text-shadow:0 1px 4px #201107; }
-  .parchment .date:hover { color:#ffdb9c; }
-  .parchment nav { gap:30px; margin-bottom:20px; border-bottom:1px solid var(--line-strong); }
-  .parchment nav button { padding:12px 1px; }
-  .parchment nav button[aria-pressed=true] { color:var(--accent); font-weight:650; border-color:var(--accent); }
-  .parchment .spread { column-gap:clamp(24px,4cqw,64px); }
-  .parchment section { padding:0; background:none; border:none; border-radius:0 }
-  .parchment .stack { gap:26px }
-  .parchment .heading { margin-bottom:13px }
-  .parchment .heading h2 { display:flex; align-items:center; gap:14px }
-  .parchment .heading h2::after { content:''; flex:1; border-top:1px solid var(--line-strong); margin-bottom:3px }
-  .parchment .entry { padding:10px 2px }
-  .parchment .entry:first-child { border-top:none }
-  .parchment h2 { font-size:22px; font-weight:600; }
-  .parchment .entry span { color:var(--accent)!important; }
-  .parchment .entry small { color:var(--accent); }
-  section.campaign-info { padding:0; overflow:hidden; }
-  .campaign-info h2 { font:650 11px/1.4 var(--font-ui); letter-spacing:.12em; text-transform:uppercase; color:var(--accent); margin:0 0 8px }
-  .parchment .campaign-info h2{font-size:11px}
-  .parchment section.campaign-info { padding:14px 18px; background:color-mix(in srgb,var(--bg-raised) 62%,transparent); border-block:1px solid var(--line-strong) }
-  .campaign-info dl { display:grid; grid-template-columns:auto minmax(0,1fr); margin:0; font-size:13px; }
-  .campaign-info dt, .campaign-info dd { margin:0; padding:5px 0; }
+  header{position:relative;isolation:isolate;min-height:104px;padding:18px clamp(20px,2.4cqw,36px);display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden;border-bottom:1px solid var(--line-strong)}
+  .photo{position:absolute;inset:0 0 0 58%;background:center/cover}
+  h1{position:relative;margin:0 0 7px;font:600 clamp(28px,2.7cqw,40px)/1.05 var(--font-display);letter-spacing:-.02em;overflow-wrap:anywhere}
+  .facts{position:relative;display:flex;flex-wrap:wrap;gap:4px 20px;font-size:13px;color:var(--ink-2)}
+  .facts>*{display:flex;align-items:center;gap:7px}
+  .facts button:hover{text-decoration:underline;text-underline-offset:3px}
+  .parchment .facts{color:var(--on-art);text-shadow:0 1px 4px #201107}
 
-  .campaign-info dt { font-weight:600; color:var(--ink-2); padding-right:28px; }
-  .campaign-info button { text-align:left; color:var(--link); overflow-wrap:anywhere; }
-  .campaign-info button:hover { text-decoration:underline; }
-  @container (max-width:830px) {
-    .parchment nav { gap:14px; }
-    .spread { grid-template-columns:100%; }
-    .stack { display:contents; }
-    .stack:first-child section:nth-child(n+2) { order:2; }
+  nav{display:flex;flex-wrap:wrap;gap:4px;padding:10px 0 14px}
+  nav button{display:flex;align-items:center;gap:7px;height:34px;padding:0 12px;font-size:13px;font-weight:500;color:var(--ink-2);border-radius:var(--radius-sm)}
+  nav button :global(svg){color:var(--accent)}
+  nav button:hover,nav button[aria-pressed=true]{color:var(--ink);background:var(--accent-soft)}
+  nav .make{background:var(--accent);color:var(--accent-ink);margin-right:6px}
+  nav .make :global(svg){color:inherit}
+  nav .make:hover{background:var(--accent-lite);color:var(--accent-ink)}
+
+  .back{display:flex;align-items:center;gap:7px;margin:0 0 14px;font-size:13px;color:var(--accent)}
+  .back:hover{text-decoration:underline}
+
+  .desk{display:grid;gap:18px;margin-top:18px;align-items:start;grid-template-columns:minmax(260px,300px) minmax(0,1fr) minmax(270px,320px)}
+  .col{display:grid;gap:18px;min-width:0}
+  .middle{min-width:0}
+  .card{min-width:0;padding:15px 17px;background:var(--bg-raised);border:1px solid var(--line-strong);border-radius:var(--radius)}
+  h2{display:flex;align-items:center;gap:9px;margin:0 0 9px;font:600 20px/1.2 var(--font-display);color:var(--h1)}
+  h2 .link{margin-left:auto}
+  .link{font:500 12.5px var(--font-ui);color:var(--link);text-align:left}
+  .link:hover,.title:hover{text-decoration:underline;text-underline-offset:3px}
+  .title{font:600 18px/1.2 var(--font-display);color:var(--ink);text-align:left;overflow-wrap:anywhere}
+  p{margin:4px 0;font-size:13px;color:var(--ink-2)}
+  small{font-size:12px;color:var(--ink-2)}
+  ol{margin:8px 0 2px;padding-left:20px;font-size:13px}
+  li{padding:2px 0;overflow-wrap:anywhere}
+  li::marker{color:var(--accent)}
+  .row{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:12px}
+  .last{display:grid;justify-items:start;gap:2px;margin-top:15px;padding-top:12px;border-top:1px solid var(--line)}
+  .last .link{font-size:14px}
+  .last p{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-clamp:3;overflow:hidden}
+  .today{display:flex;align-items:center;gap:4px;padding-bottom:8px;margin:0 -7px}
+  .today div{flex:1;display:grid;text-align:center}
+  .today b{font-weight:600}
+  .glyph{display:grid;place-items:center;width:28px;height:28px;flex:none;color:var(--ink-2);border-radius:var(--radius-sm)}
+  .glyph:hover{color:var(--accent);background:var(--accent-soft)}
+  .entry{display:flex;align-items:center;gap:10px;width:100%;padding:8px 0;text-align:left;border-top:1px solid var(--line)}
+  .entry :global(svg){flex:none;color:var(--accent)}
+  .entry b{flex:1;min-width:0;font-weight:500;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .entry small{flex:none}
+  .entry:hover b{color:var(--link)}
+  /* The card already frames it. */
+  .pad :global(h2){font-size:20px}
+  .pad :global(h2::after){display:none!important}
+
+  @container(max-width:1280px){
+    .desk{grid-template-columns:minmax(0,1fr) minmax(250px,300px);grid-template-rows:auto 1fr}
+    .middle{grid-area:1/1/3/2}
+    .lead,.tail{grid-column:2}
   }
-  @container (max-width:580px) {
-    nav,.parchment nav{display:grid;grid-template-columns:auto auto auto;gap:0 8px}
-    nav button,.parchment nav button{font-size:12px;white-space:normal;padding:9px 0;justify-content:center}
-    header :global(svg[viewBox="0 0 540 150"]), .photo { display:none; }
-    h1, .parchment h1 { max-width:100%; }
-    .paper { padding-inline:12px; }
-    section { padding:13px; }
-  }
-  @container(max-width:380px){
-    nav button,.parchment nav button{font-size:11px}
-    .parchment nav{gap:4px}
+  @container(max-width:820px){
+    .desk{grid-template-columns:minmax(0,1fr);grid-template-rows:none}
+    .middle,.lead,.tail{grid-area:auto}
+    header :global(svg[viewBox="0 0 540 150"]),.photo{display:none}
   }
 </style>

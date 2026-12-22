@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {collectThreads,noteThreads,planLine,highlights} from '../src/lib/threads.ts';
+import {collectThreads,noteThreads,planLine} from '../src/lib/threads.ts';
 import {DEFAULT_CALENDAR,parseDate} from '../src/lib/calendar.ts';
 
 test('Promises and loose ends can be captured inline or in a section',()=>{
@@ -48,9 +48,4 @@ test('Identical task text from separate sources remains distinct and keys surviv
   assert.equal(threads.length,2);
   assert.notEqual(threads[0].key,threads[1].key);
   assert.equal(threads[0].key,collect([{id:'A',title:'New',body}])[0].key);
-});
-test('Highlights bound the preview and vary the kinds shown on busy campaigns',()=>{
-  const events=Array.from({length:140},(_,i)=>({id:'E'+i,date:'1492-02-01',type_id:'event'}));
-  const rows=highlights(collect([...events,{id:'Q',type_id:'custom',body:'- [ ] Prepare\n- #thread Bell'}]));
-  assert.deepEqual(rows.map(t=>t.kind),['Event','Quest','Task','Loose end']);
 });

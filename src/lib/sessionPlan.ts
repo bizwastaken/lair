@@ -1,4 +1,5 @@
 import type {PageSummary} from './types';
+import {WIKILINK} from './links.ts';
 
 export interface PlanLine {id:string; text:string; done:boolean}
 export interface SessionPlan {
@@ -65,4 +66,38 @@ export function openTasks(source:string,draft:string){
   }
   const used=tasks(draft,true);
   return [...tasks(source,false)].filter(task=>!used.has(task));
+}
+
+// The headings with something written under them, for a glance at a session.
+export function outline(body:string){
+  const rows:string[]=[];
+  let heading='',fence=false;
+  for(const line of body.replace(/%%[\s\S]*?(?:%%|$)/g,'').split(/\r?\n/)){
+    if(/^\s*(?:```|~~~)/.test(line))fence=!fence;
+    const title=!fence&&/^(#{1,6})\s+(.+?)\s*#*$/.exec(line);
+    if(title){if(title[1].length<4)heading=title[2];continue}
+    // An empty callout or table left over from a template is not writing yet.
+    if(!heading||!line.replace(/^[\s>]*(?:\[![\w-]+\][+-]?.*)?/,'').replace(/[\s|:\-*[\]\d.]/g,''))continue;
+    rows.push(heading);
+    heading='';
+  }
+  return rows;
+}
+
+/** What to show of a plan: its written headings, or its first lines when it has none yet. */
+export function glance(body:string){
+  const headings=outline(body);
+  return headings.length?headings:body.replace(/%%[\s\S]*?(?:%%|$)/g,'').split(/\r?\n/)
+    .map(line=>line.replace(/^[\s>]*(?:\[![\w-]+\][+-]?)?\s*(?:#{1,6}\s+)?(?:[-*+]\s+)?(?:\[.\]\s+)?/,'').replace(WIKILINK,(_,name,alias)=>alias||name).trim()).filter(Boolean);
+}
+
+export interface SessionRow {page:PageSummary;planned:boolean;body:string}
+/** The session being prepared and the last one played, from the notes' own status. */
+export function sessionDesk(sessions:PageSummary[],sources:[id:string,status:string,body:string][]){
+  const notes=new Map(sources.map(s=>[s[0],s]));
+  const rows:SessionRow[]=sessions.filter(p=>notes.has(p.id)).map(page=>{
+    const [,status,body]=notes.get(page.id)!;
+    return {page,body,planned:/^(?:planned|planning|prep|upcoming|draft)$/i.test(status.trim())};
+  });
+  return {next:rows.find(r=>r.planned),last:rows.find(r=>!r.planned)};
 }

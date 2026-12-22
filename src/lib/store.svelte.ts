@@ -24,7 +24,7 @@ function newSidekick() {
 }
 
 export type View =
-  | { name: 'home'; board?: boolean }
+  | { name: 'home'; board?: boolean; desk?: 'plan' | 'threads' }
   | { name: 'page'; id: string; edit?: boolean }
   | { name: 'type'; id: string; subtype?:string }
   | { name: 'graph'; tab?: string }

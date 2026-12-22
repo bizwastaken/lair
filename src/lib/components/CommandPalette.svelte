@@ -56,8 +56,8 @@
     }
     const nav: [string, string, () => void][] = [
       ['Dashboard · Home', 'house', () => app.go({ name: 'home' })],
-      ['Open Threads','git-fork',()=>{app.go({name:'home'});void app.setSetting('deskMode','Threads')}],
-      ['Session Planning','feather',()=>{app.go({name:'home'});void app.setSetting('deskMode','Prep')}],
+      ['Open Threads','message-square',()=>app.go({name:'home',desk:'threads'})],
+      ['Session Planning','feather',()=>app.go({name:'home',desk:'plan'})],
       ['Notepad','feather',()=>app.go({name:'notepad'})],
       ['Free board', 'layout-dashboard', () => app.go({name:'home',board:true})],
       ['Create card', 'plus', () => app.quickCreate()],
