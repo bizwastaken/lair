@@ -14,6 +14,17 @@ export interface LiveOptions {
   asset: (src: string) => string;
   /** Rendered HTML for an embed or table (shown when the caret is elsewhere). */
   renderBlock: (markdown: string) => string;
+  /** Put a picture, or a handout callout, on the players' TV. Missing when that is switched off. */
+  onTv?: (what: { src: string } | { callout: string }) => void;
+}
+
+function tvButton(run: () => void) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'show-tv';
+  b.textContent = 'Show on TV';
+  b.onclick = run;
+  return b;
 }
 
 const IMAGE = /\.(png|jpe?g|gif|webp|svg|avif)$/i;
@@ -60,6 +71,7 @@ class ImageWidget extends WidgetType {
   constructor(
     readonly src: string,
     readonly width: string,
+    readonly onTv: LiveOptions['onTv'],
   ) {
     super();
   }
@@ -71,7 +83,11 @@ class ImageWidget extends WidgetType {
     img.className = 'cm-img';
     img.src = this.src;
     if (this.width) img.width = Number(this.width);
-    return img;
+    const box = document.createElement('span');
+    box.className = 'cm-shot';
+    box.append(img);
+    if (this.onTv) box.append(tvButton(() => this.onTv?.({ src: img.src })));
+    return box;
   }
 }
 
@@ -95,7 +111,7 @@ class HtmlWidget extends WidgetType {
 
 // A callout is one visual block until its Markdown intersects the selection.
 class CalloutWidget extends WidgetType {
-  constructor(readonly html:string, readonly from:number, readonly to:number){super()}
+  constructor(readonly html:string, readonly from:number, readonly to:number, readonly onTv?:()=>void){super()}
   eq(other:CalloutWidget){
     return other.from===this.from && other.to===this.to && other.html===this.html;
   }
@@ -106,6 +122,7 @@ class CalloutWidget extends WidgetType {
     block.dataset.start=String(this.from);
     block.dataset.end=String(this.to);
     block.innerHTML=this.html;
+    if(this.onTv)block.append(tvButton(this.onTv));
     block.onmousedown=e=>{
       const target=e.target as Element;
       if(view.state.readOnly||e.button!==0||target.closest('summary,a,button,input'))return;
@@ -283,7 +300,7 @@ function build(state: EditorState, opts: LiveOptions, cache: Map<string,string>)
       const isEmbed = m[1] === '!';
       const here = rangeActive(from, to);
       if (isEmbed && !active && t.trim() === m[0]) {
-        if (IMAGE.test(title)) decos.push(rep(Decoration.replace({ widget: new ImageWidget(opts.asset(title), /^\d+$/.test(m[4] ?? '') ? m[4]! : '') })).range(from, to));
+        if (IMAGE.test(title)) decos.push(rep(Decoration.replace({ widget: new ImageWidget(opts.asset(title), /^\d+$/.test(m[4] ?? '') ? m[4]! : '', opts.onTv) })).range(from, to));
         else blockRanges.push([from, to]);
         continue;
       }
@@ -308,7 +325,7 @@ function build(state: EditorState, opts: LiveOptions, cache: Map<string,string>)
 
   const previews=noteCallouts(doc.toString()).filter(c=>!rangeActive(c.start,c.start+c.body.length));
   const retained=new Set<string>();
-  for(const {start,body} of previews){
+  for(const {start,body,kind} of previews){
     const end=start+body.length;
     // Avoid parsing and sanitising every unchanged callout on each keystroke.
     // Linked notes and embeds can change independently of the current note.
@@ -317,7 +334,7 @@ function build(state: EditorState, opts: LiveOptions, cache: Map<string,string>)
       cache.set(body,html);
       retained.add(body);
     }
-    const widget=new CalloutWidget(html,start,end);
+    const widget=new CalloutWidget(html,start,end,kind==='handout'&&opts.onTv?()=>opts.onTv?.({callout:body}):undefined);
     decos.push(Decoration.replace({widget,block:true}).range(start,end));
   }
 

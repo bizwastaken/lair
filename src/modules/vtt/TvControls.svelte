@@ -1,5 +1,6 @@
 <script lang="ts">
   import {tv} from './tv.svelte';
+  import {pickImage} from '../../lib/image';
   import Icon from '../../lib/components/Icon.svelte';
   let {id,name}:{id:string;name:string}=$props();
   const here=$derived(tv.key===id);
@@ -8,6 +9,10 @@
     tv.clear();
     tv.key=id;
   }
+  async function choose(){
+    const src=await pickImage(3840);
+    if(src)tv.push({kind:'picture',src,title:''});
+  }
   function correct(){
     if(!measured||measured<1)return;
     tv.remember({calibration:tv.setup.calibration*152.4/measured});
@@ -15,12 +20,12 @@
   }
 </script>
 <div class="tvbar" role="group" aria-label="Player screen">
-  <strong class:live={here&&!tv.black}><Icon name="monitor" size={15}/>{tv.black||!tv.key?'TV is black':here?'On the TV now':'TV shows another map'}</strong>
+  <strong class:live={!!tv.card||here&&!tv.black}><Icon name="monitor" size={15}/>{tv.card?(tv.card.kind==='picture'?'Picture on the TV':'Handout on the TV'):tv.black||!tv.key?'TV is black':here?'On the TV now':'TV shows another map'}</strong>
   {#if here}
-    <button class="btn small" class:primary={tv.black} title="B on the player screen does the same" onclick={()=>tv.black=!tv.black}>{tv.black?'Show map':'Blackout'}</button>
+    <button class="btn small" class:primary={tv.black} title="B on the player screen does the same" onclick={()=>tv.black?tv.showMap():tv.blackout()}>{tv.black?'Show map':'Blackout'}</button>
   {:else}
     <button class="btn small primary" title="Puts this map on the TV, black until you show it" onclick={send}>Put {name} on TV</button>
-    {#if tv.key&&!tv.black}<button class="btn small" onclick={()=>tv.black=true}>Blackout</button>{/if}
+    {#if tv.key&&!tv.black}<button class="btn small" onclick={()=>tv.blackout()}>Blackout</button>{/if}
   {/if}
   <span class="seg" role="group" aria-label="TV scale">
     <button aria-pressed={tv.setup.mode==='full'} title="Fit the whole map on the TV" onclick={()=>tv.remember({mode:'full'})}>Full map</button>
@@ -28,6 +33,7 @@
   </span>
   <button class="btn small" title="Turn the picture on the TV" onclick={()=>tv.remember({rotation:(tv.setup.rotation+90)%360})}>Turn {tv.setup.rotation}°</button>
   <label title="Darken the TV to cut glare">Dim <input type="range" min="0" max=".8" step=".05" value={tv.setup.dim} oninput={e=>tv.remember({dim:+e.currentTarget.value})}/></label>
+  <button class="btn small" title="Show a picture file over the map" onclick={choose}>Show picture</button>
   <button class="btn small" title="Or double-click the player screen" onclick={()=>tv.fullscreen()}>Full screen</button>
   <button class="btn small" aria-expanded={sizing} onclick={()=>{sizing=!sizing;tv.ruler=false}}>TV size</button>
   <button class="btn small ghost close" onclick={()=>tv.close()}>Close TV</button>

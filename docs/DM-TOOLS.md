@@ -291,6 +291,17 @@ Players see the map, solid fog, the grid, your Measure line and spell areas. Kep
 
 **Full map** fits everything on the screen. **Mini scale** makes one square match a mini’s base. Open **TV size** once per TV, enter the screen’s diagonal, and choose **Show test bar**. If the bar doesn’t measure 152 mm, type what you measured and choose **Correct**. In Mini scale, a dashed gold frame on your map shows what fits on the TV. Drag its edge to move it. **Turn** rotates the picture and **Dim** cuts glare. These settings stay on this computer.
 
+### Pictures and handouts on the TV
+
+Show players a picture or a letter without leaving your notes. It covers the map, and **Take down** brings the map back as it was. If the screen was black, it goes back to black.
+
+- **A picture in a note:** point at it and choose **Show on TV**, or right-click it.
+- **A note's own picture:** right-click the note in the sidebar, a link to it or its infobox picture, then choose **Show picture on TV**.
+- **A handout:** type `/handout` in a note, write the text and choose **Show on TV** on the block. It appears as a page of parchment, sized to fit. Text after `[!handout]` becomes its title. Secrets inside it stay hidden.
+- **Any picture file:** choose **Show picture** in the VTT's player screen controls.
+
+If the player screen isn't open, this opens it. A small bar stays in the corner of your own screen while something is up. **Turn** there makes it face the players without turning the map. B on the player screen blacks out everything.
+
 ### Party marker
 
 Choose **Party** and click where the party stands. The first time, this covers the map except for what they can see from there. Drag the marker, or use the arrow keys, to clear more fog. Walls and closed doors block both sight and the marker. Opening a door reveals what is behind it from where the party stands. To jump past a wall, choose **Party** and click the new spot. **Sees** limits how far they see, in feet. **Cover** forgets explored areas and keeps only what the party sees now. Undo restores the marker and the fog together.

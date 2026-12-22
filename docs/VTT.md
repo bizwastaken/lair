@@ -31,6 +31,7 @@ The virtual tabletop is built as a self-contained module. Read [AGENTS.md](../AG
 
 - `tv.svelte.ts` owns the player window. It lives outside the VTT screen, so the TV stays up while the DM reads notes. `Battlefield` shares its live scene only when that map is the one on the TV.
 - `TvScreen.svelte` is everything players see. Never render tokens, names, the party marker or walls over map art there.
+- `tv.push(card)` puts a picture or handout over the map (`TvCard.svelte`); `tv.take()` brings the map back as it was, black included. Never put file names, page titles, links or secrets on a card: `title` on a picture is only for the DM's bar (`TvCardBar.svelte`). `src/lib/handout.ts` reads a `[!handout]` callout.
 - `AreaMark.svelte` draws one spell area for both screens. Kept areas are in `scene.areas`; the maths is in `scene.ts` and tested in `tests/areas.test.mjs`. On the player screen they sit under the fog.
 - `scene.notes` are the DM's numbered room notes. They never go to the player screen. Dropping any note from the sidebar on the map makes one.
 - `sight.ts` works out what the party sees and is tested in `tests/tv.test.mjs`. Explored areas are saved as filled strokes in `scene.strokes`.
