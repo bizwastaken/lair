@@ -102,6 +102,12 @@ export const localApi: LairApi = {
     return structuredClone(db.settings);
   },
   async closeWorld() {},
+  async shelf() {
+    return [{ folder: 'browser', found: true, settings: structuredClone(db.settings) }];
+  },
+  async forgetWorld() {
+    return { last: null, recent: [], library: null };
+  },
   async pickFolder() {
     return null;
   },

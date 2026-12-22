@@ -18,18 +18,21 @@
   type Found=typeof index[number]&{rank:number};
   type Hit={key:string;name:string;kind:string;detail:string;rule?:RuleFile;entry?:Entry};
   const index=$derived.by(()=>{
-    const list:Hit[]=library.rules.map(rule=>({key:rule.url,name:rule.name,kind:rule.category.toLowerCase()==='conditions'?'Conditions':'Rules',detail:rule.category,rule}));
+    const list:Hit[]=library.listed.map(rule=>({key:rule.url,name:rule.name,kind:rule.category.toLowerCase()==='conditions'?'Conditions':'Rules',detail:rule.category,rule}));
+    // The DM's own note comes first, so a condition in both places shows once.
+    const written=new Set(library.listed.filter(r=>library.ruleNotes.get(r.url)?.text).map(r=>normal(r.name)));
     for(const entry of newest(compendium.entries.filter(e=>e.kind==='spell'||e.kind==='condition'))){
       const spell=entry.kind==='spell';
+      if(!spell&&written.has(normal(entry.name)))continue;
       const detail=[spell?(entry.data.level?'Level '+entry.data.level:'Cantrip'):'Condition',entry.source,entry.data.edition].filter(Boolean).join(' · ');
       list.push({key:entry.kind+entry.slug,name:entry.name,kind:spell?'Spells':'Conditions',detail,entry});
     }
     return list.map(h=>{
-      const text=h.rule?library.ruleText.get(h.rule.url)??'':plain(words(h.entry?.data.description));
+      const text=h.rule?library.ruleNotes.get(h.rule.url)?.text??'':plain(words(h.entry?.data.description));
       return {...h,text,search:normal(text),meta:h.detail+' '+(h.entry?.data.school??'')};
     });
   });
-  const categories=$derived([...new Set(library.rules.map(r=>r.category))].sort());
+  const categories=$derived([...new Set(library.listed.map(r=>r.category))].sort());
   const needle=$derived(normal(q));
   const hits=$derived.by(()=>{
     const found:Found[]=[];
@@ -65,7 +68,7 @@
     {#if browsing && index.length}
       <div class="label">Rulebooks</div>
       {#each categories as c}
-        <button class="row" onclick={()=>{cat=c;reset()}}><Icon name="book-open" size={14}/><b>{c}</b><small>{library.rules.filter(r=>r.category===c).length}</small></button>
+        <button class="row" onclick={()=>{cat=c;reset()}}><Icon name="book-open" size={14}/><b>{c}</b><small>{library.listed.filter(r=>r.category===c).length}</small></button>
       {/each}
       {#if !categories.length}<p>Choose Conditions or Spells to browse the compendium.</p>{/if}
     {:else if hits.length}
@@ -77,7 +80,7 @@
         {#if mentionOnly(h.rank)&&!mentionOnly(hits[i-1]?.rank)}<div class="label">Mentioned in</div>{/if}
         <button class="row hit" onclick={()=>open(h)}>
           <b>{h.name}</b><small>{h.detail}</small>
-          {#if h.text}<span>{#each excerpt(h.text,needle,h.name) as piece}{#if piece.hit}<mark>{piece.text}</mark>{:else}{piece.text}{/if}{/each}</span>{/if}
+          {#if h.text}<span>{#each excerpt(h.text,needle,h.name,90) as piece}{#if piece.hit}<mark>{piece.text}</mark>{:else}{piece.text}{/if}{/each}</span>{/if}
         </button>
       {/each}
       {#if hits.length>limit}<button class="btn" onclick={()=>limit+=40}>Show more</button>{/if}
@@ -104,8 +107,8 @@ nav button[aria-pressed=true]{border-color:var(--accent);color:var(--accent);fon
 .results{overflow:auto;min-height:0;flex:1}
 .meta,.label{justify-content:space-between;padding:5px;color:var(--ink-2);font-size:12px}
 .row{width:100%;border-bottom:1px solid var(--line);gap:9px;padding:9px 6px;text-align:left}
-.row.hit{flex-wrap:wrap;gap:3px 9px}
-.row.hit span{flex-basis:100%;color:var(--ink-2);font-size:12px;line-height:1.45;overflow-wrap:anywhere}
+.row.hit{flex-wrap:wrap;gap:1px 9px;padding:6px}
+.row.hit span{flex-basis:100%;min-width:0;color:var(--ink-2);font-size:12px;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 mark{background:var(--accent-soft);color:var(--ink);font-weight:600}
 .row b{flex:1;font-weight:500;overflow-wrap:anywhere}
 small{max-width:45%;text-align:right;color:var(--ink-2);font-size:11px}

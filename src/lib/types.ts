@@ -79,7 +79,11 @@ export interface Settings {
   onboarded?: boolean;
   name?: string;
   genre?: string;
-  purpose?: string;
+  /** A campaign, a mini adventure or a one-shot (src/lib/books.ts). Missing in older worlds, which are campaigns. */
+  kind?: string;
+  /** The book's own cover picture and leather. */
+  cover?: string;
+  leather?: string;
   backdrop?: string; // data URL or empty for the built-in backdrop
   showSecrets?: boolean;
   palette?: string; // id in src/lib/palettes.ts

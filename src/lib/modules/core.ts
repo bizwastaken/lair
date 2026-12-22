@@ -1,5 +1,6 @@
 // Core modules: the built-in tools and screens a DM can switch off per campaign
 // (setting `modulesOff`). Switching one off hides it and never deletes its data.
+import {modulesWithout,type Kind} from '../books.ts';
 export interface CoreModule {
   id:string; name:string; icon:string; text:string; group:'Table'|'Preparation'|'World'|'Reference';
   /** Tool names in toolkit.svelte.ts and view names in store.svelte.ts that belong to it. */
@@ -30,8 +31,9 @@ export const CORE_MODULES:CoreModule[]=[
   {id:'previews',name:'Hover previews',icon:'eye',group:'Reference',options:true,text:'Show a short preview when you point at a link.'},
   {id:'history',name:'Note history',icon:'history',group:'Reference',text:'Show the button for old versions and deleted notes. Versions are kept either way.'}
 ];
-export function readOff(value:unknown):string[]{
-  return Array.isArray(value)?CORE_MODULES.filter(m=>value.includes(m.id)).map(m=>m.id):[];
+/** The switched-off modules: the DM's own choice, or what this kind of book starts without. */
+export function readOff(value:unknown,kind:Kind='campaign'):string[]{
+  return Array.isArray(value)?CORE_MODULES.filter(m=>value.includes(m.id)).map(m=>m.id):modulesWithout(kind);
 }
 export const moduleForTool=(name:string)=>CORE_MODULES.find(m=>m.tools?.includes(name));
 export const moduleForView=(name:string)=>CORE_MODULES.find(m=>m.views?.includes(name));

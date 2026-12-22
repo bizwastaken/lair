@@ -1,12 +1,14 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { app } from '../store.svelte';
+  import { api } from '../api';
   import PaneButton from './PaneButton.svelte';
   import {toolkit,showTool,isOpen,toggleTool,tools,toolOn,type Tool} from '../toolkit.svelte';
   import {drawer} from '../tools/reference.svelte';
   import Icon from './Icon.svelte';
   import type { PageSummary } from '../types';
   import {hinted} from '../shortcuts.svelte';
+  import {listsGroup} from '../books';
   import {moduleForView} from '../modules/core';
   import { pageMenu, showMenu } from '../contextmenu.svelte';
 
@@ -15,6 +17,7 @@
   import {peopleFeed} from '../peopleFeed.svelte';
   import {findPeople,describePerson} from '../people';
   let { help }:{help:()=>void} = $props();
+  const canSwitch=api.backend==='sqlite';
   const viewOn=(view:string)=>app.moduleOn(moduleForView(view)?.id??'');
   const atlas = [
     ['table','VTT','swords'], ['timeline','Timeline','chart-gantt'], ['graph','Webs','network'], ['boards','Boards','shapes']
@@ -71,7 +74,7 @@
         p.title.toLowerCase().includes(filter.toLowerCase()));
       if(g.key==='session')pages.sort((a,b)=>titleOrder.compare(a.title,b.title));
       return {...g,pages,folders:foldersFor(g.key,g.type,pages,g.party)};
-    }).filter(g=>!filter||g.pages.length);
+    }).filter(g=>filter?g.pages.length:g.party||listsGroup(app.kind,g.key,g.pages.length));
   });
   function create(g:typeof groups[number],kind:string|undefined=g.party?'Party member':undefined){
     if(g.key==='session'&&!kind)return app.openGallery(g.type.id);
@@ -267,9 +270,11 @@
     {/each}
   </nav>
   <footer>
-    <button class="folder" title={app.worldPath ?? 'Campaign settings'} onclick={() => app.go({name:'settings',tab:'campaign'})}>
+    <button class="folder" title={app.worldPath ?? 'Campaign settings'} onclick={() => app.go({name:'settings',tab:'campaign'})}
+      oncontextmenu={e=>showMenu(e,[{label:'Bookshelf',icon:'book-open',disabled:!canSwitch,run:()=>app.closeWorld()},{label:'Settings',icon:'settings',run:()=>app.go({name:'settings',tab:'campaign'})}])}>
       <Icon name="folder" size={16}/><span><b>{app.settings.name || 'Campaign'}</b></span>
     </button>
+    {#if canSwitch}<button title="Bookshelf: open or start another campaign, adventure or one-shot" aria-label="Bookshelf" onclick={()=>app.closeWorld()}><Icon name="library" size={16}/></button>{/if}
     <button class="help" title={hinted('Keyboard shortcuts','app:shortcuts')} onclick={help}>?</button>
     <button title={hinted('Settings','app:settings')} onclick={() => app.go({ name:'settings' })}><Icon name="settings" size={16}/></button>
   </footer>

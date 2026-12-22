@@ -74,6 +74,7 @@
   import IcSquare from '@lucide/svelte/icons/square';
   import IcVolume2 from '@lucide/svelte/icons/volume-2';
   import IcHeart from '@lucide/svelte/icons/heart';
+  import Library from '@lucide/svelte/icons/library';
   import IcBookMarked from '@lucide/svelte/icons/book-marked';
   import IcMonitor from '@lucide/svelte/icons/monitor';
   import IcWind from '@lucide/svelte/icons/wind';
@@ -203,7 +204,7 @@
     'square': IcSquare,
     'volume-2': IcVolume2,
     'heart': IcHeart, 'heart-plus':HeartPlus, 'rows-2':Rows2, 'arrow-down':ArrowDown, 'arrow-up':ArrowUp,
-    'book-marked': IcBookMarked,
+    'book-marked': IcBookMarked, library: Library,
     'monitor': IcMonitor,
     'wind': IcWind,
     'list-checks':ListChecks, 'list-ordered': IcListOrdered,

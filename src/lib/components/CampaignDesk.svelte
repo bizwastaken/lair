@@ -3,13 +3,15 @@
   // Planning a session and reading threads at full width open over it (`desk` in the view).
   import {app} from '../store.svelte';
   import {cardTypeIds} from '../seed';
+  import {kindName} from '../books';
+  import {render} from '../markdown';
   import {isPartyMember} from '../noteFolders';
   import {addDays,fmtDay,fmtIso,fmtLong,moonPhase,parseDate} from '../calendar';
   import {pageMenu,showMenu} from '../contextmenu.svelte';
   import {isOpen,showTool,toggleTool,toolOn,tools} from '../toolkit.svelte';
   import {shortcut} from '../shortcuts.svelte';
   import {threadFeed} from '../threadFeed.svelte';
-  import {glance,readDraft,sessionDesk,sessionTitle,type Draft,type SessionPlan} from '../sessionPlan';
+  import {glance,readDraft,sessionDesk,sessionTitle,written,type Draft,type SessionPlan} from '../sessionPlan';
   import type {PartyDesk} from '../party';
   import Icon from './Icon.svelte';
   import Painting from './Painting.svelte';
@@ -48,8 +50,68 @@
   // Pages and builders have their place in the notes sidebar.
   const launch=$derived((['Initiative','Creatures','Rules','Compendium','Dice','Soundbar'] as const)
     .filter(toolOn).map(name=>tools.find(t=>t.name===name)!));
+  // A shorter book: the adventure itself on the left, who and what is in it on the right.
+  const short=$derived(app.kind!=='campaign');
+  const oneshot=$derived.by(()=>{
+    if(app.kind!=='oneshot')return;
+    const page=sessions.find(p=>p.subtype==='One-shot')??sessions[0];
+    return page&&{page,body:written(feed.sources.find(s=>s[0]===page.id)?.[2]??'')};
+  });
+  const cast=$derived((['character','location','creature','item','quest'] as const).flatMap(key=>{
+    const type=app.typeById.get(ids.get(key)??key);
+    if(!type)return [];
+    const pages=app.pages.filter(p=>p.type_id===type.id&&!(key==='character'&&isPartyMember(p.subtype))).sort((a,b)=>a.title.localeCompare(b.title,undefined,{numeric:true}));
+    return key==='quest'&&!pages.length&&app.kind==='oneshot'?[]:[{type,pages}];
+  }));
+  const ordered=$derived([...sessions].sort((a,b)=>a.title.localeCompare(b.title,undefined,{numeric:true})));
+  function startOneshot(){
+    const t=app.templatesFor(sessionId).find(t=>t.id==='one-shot');
+    const title=app.settings.name??'';
+    void(t?app.createFrom(t,title):app.newPage(sessionId,title,{subtype:'One-shot'}));
+  }
+  function follow(e:MouseEvent){
+    const link=(e.target as HTMLElement).closest('a');
+    if(!link||link.target)return;
+    e.preventDefault();
+    app.openTitle(link.dataset.title??link.textContent??'');
+  }
   const step=(n:number)=>app.setToday(addDays(app.calendar,app.today,n));
 </script>
+
+{#snippet nextSession()}
+  <section class="card" aria-label="Next session">
+    <h2><Icon name="feather" size={16}/>Next session</h2>
+    {#if drafting||played.next}
+      <button class="title" onclick={e=>drafting?app.go({name:'home',desk:'plan'}):app.openPage(played.next!.page.id,e)}>
+        {drafting?draft.title||sessionTitle(sessions.length,app.pageByTitle):played.next!.page.title}</button>
+      {#if scenes.length}
+        <ol>{#each scenes.slice(0,6) as scene,i (i)}<li>{scene}</li>{/each}</ol>
+        {#if scenes.length>6}<small>and {scenes.length-6} more</small>{/if}
+      {/if}
+    {:else}
+      <p>Nothing planned yet.</p>
+    {/if}
+    <div class="row">
+      {#if !drafting&&played.next}<button class="btn primary" onclick={e=>app.openPage(played.next!.page.id,e)}>Open session</button>
+      {:else}<button class="btn primary" onclick={()=>app.go({name:'home',desk:'plan'})}>{drafting?'Continue planning':'Plan a session'}</button>{/if}
+    </div>
+    {#if drafting&&played.next}
+      {@const next=played.next.page}
+      <div class="last">
+        <small>Already planned</small>
+        <button class="link" data-preview={next.id} onclick={e=>app.openPage(next.id,e)} oncontextmenu={e=>showMenu(e,pageMenu(next.id))}>{next.title}</button>
+      </div>
+    {/if}
+    {#if played.last}
+      {@const last=played.last.page}
+      <div class="last">
+        <small>Last time</small>
+        <button class="link" data-preview={last.id} onclick={e=>app.openPage(last.id,e)} oncontextmenu={e=>showMenu(e,pageMenu(last.id))}>{last.title}</button>
+        {#if last.summary}<p>{last.summary}</p>{/if}
+      </div>
+    {/if}
+  </section>
+{/snippet}
 
 {#if app.view.name==='home'&&app.view.board}
   <Home/>
@@ -63,7 +125,8 @@
         {:else}<Frontispiece/>{/if}
         <h1 class:painted-title={app.paintings}>{app.settings.name||'Gamemaster'}</h1>
         <div class="facts">
-          <button onclick={()=>app.go({name:'timeline'})}><Icon name="calendar-days" size={14}/>{fmtLong(app.calendar,app.today)}</button>
+          {#if short}<span><Icon name="book-open" size={14}/>{kindName(app.kind)}</span>{/if}
+          {#if app.moduleOn('timeline')}<button onclick={()=>app.go({name:'timeline'})}><Icon name="calendar-days" size={14}/>{fmtLong(app.calendar,app.today)}</button>{/if}
           {#if place}<button data-preview={place.id} onclick={e=>app.openPage(place.id,e)}><Icon name="map-pin" size={14}/>{place.title}</button>
           {:else if partyDesk?.location}<span><Icon name="map-pin" size={14}/>{partyDesk.location.name}</span>{/if}
         </div>
@@ -84,40 +147,53 @@
         <ThreadsPanel full items={feed.threads} loaded={feed.loaded} failed={feed.failed} retry={feed.retry}/>
       {:else}
         <PartyStrip members={party} typeId={people}/>
+        {#if short}
+          <div class="desk short">
+            <div class="col">
+              {#if app.kind==='oneshot'}
+                <section class="card story" aria-label="The adventure">
+                  {#if oneshot}
+                    <h2><button class="title" onclick={e=>app.openPage(oneshot.page.id,e)} oncontextmenu={e=>showMenu(e,pageMenu(oneshot.page.id))}>{oneshot.page.title}</button>
+                      <button class="btn edit" onclick={e=>app.openPage(oneshot.page.id,e)}>Edit</button></h2>
+                    {#if oneshot.body}
+                      <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+                      <div class="prose" onclick={follow}>{@html render(oneshot.body,{resolve:t=>app.pageByTitle.get(t.toLowerCase()),showSecrets:app.settings.showSecrets!==false,asset:src=>app.asset(src)})}</div>
+                    {:else}<p>What you write in this note shows up here, ready to run from.</p>{/if}
+                  {:else}
+                    <h2>The adventure</h2>
+                    <p>Write the whole one-shot in one note. It shows up here, ready to run from.</p>
+                    <div class="row"><button class="btn primary" onclick={startOneshot}>Write the one-shot</button></div>
+                  {/if}
+                </section>
+              {:else}
+                {@render nextSession()}
+                {#if ordered.length>1}
+                  <section class="card" aria-label="Sessions">
+                    <h2>Sessions</h2>
+                    {#each ordered as p (p.id)}
+                      <button class="entry" data-preview={p.id} onclick={e=>app.openPage(p.id,e)} oncontextmenu={e=>showMenu(e,pageMenu(p.id))}><b>{p.title}</b></button>
+                    {/each}
+                  </section>
+                {/if}
+              {/if}
+            </div>
+            <div class="col">
+              <section class="card cast" aria-label="In this adventure">
+                {#each cast as {type,pages} (type.id)}
+                  <h3>{type.plural}<button class="glyph" title={'New '+type.name.toLowerCase()} aria-label={'New '+type.name.toLowerCase()} onclick={()=>app.chooseNote(type.id)}><Icon name="plus" size={15}/></button></h3>
+                  {#each pages.slice(0,12) as p (p.id)}
+                    <button class="entry" data-preview={p.id} onclick={e=>app.openPage(p.id,e)} oncontextmenu={e=>showMenu(e,pageMenu(p.id))}><b>{p.title}</b><small>{p.subtype}</small></button>
+                  {/each}
+                  {#if pages.length>12}<button class="link" onclick={()=>app.go({name:'type',id:type.id})}>See all {pages.length}</button>{/if}
+                {/each}
+              </section>
+              <section class="card pad"><Scratchpad/></section>
+            </div>
+          </div>
+        {:else}
         <div class="desk" class:pair={!threadsOn}>
           <div class="col lead">
-            <section class="card" aria-label="Next session">
-              <h2><Icon name="feather" size={16}/>Next session</h2>
-              {#if drafting||played.next}
-                <button class="title" onclick={e=>drafting?app.go({name:'home',desk:'plan'}):app.openPage(played.next!.page.id,e)}>
-                  {drafting?draft.title||sessionTitle(sessions.length,app.pageByTitle):played.next!.page.title}</button>
-                {#if scenes.length}
-                  <ol>{#each scenes.slice(0,6) as scene,i (i)}<li>{scene}</li>{/each}</ol>
-                  {#if scenes.length>6}<small>and {scenes.length-6} more</small>{/if}
-                {/if}
-              {:else}
-                <p>Nothing planned yet.</p>
-              {/if}
-              <div class="row">
-                {#if !drafting&&played.next}<button class="btn primary" onclick={e=>app.openPage(played.next!.page.id,e)}>Open session</button>
-                {:else}<button class="btn primary" onclick={()=>app.go({name:'home',desk:'plan'})}>{drafting?'Continue planning':'Plan a session'}</button>{/if}
-              </div>
-              {#if drafting&&played.next}
-                {@const next=played.next.page}
-                <div class="last">
-                  <small>Already planned</small>
-                  <button class="link" data-preview={next.id} onclick={e=>app.openPage(next.id,e)} oncontextmenu={e=>showMenu(e,pageMenu(next.id))}>{next.title}</button>
-                </div>
-              {/if}
-              {#if played.last}
-                {@const last=played.last.page}
-                <div class="last">
-                  <small>Last time</small>
-                  <button class="link" data-preview={last.id} onclick={e=>app.openPage(last.id,e)} oncontextmenu={e=>showMenu(e,pageMenu(last.id))}>{last.title}</button>
-                  {#if last.summary}<p>{last.summary}</p>{/if}
-                </div>
-              {/if}
-            </section>
+            {@render nextSession()}
 
             <section class="card" aria-label="Calendar">
               <h2><Icon name="calendar-days" size={16}/>Today</h2>
@@ -153,6 +229,7 @@
             <section class="card pad"><Scratchpad/></section>
           </div>
         </div>
+        {/if}
       {/if}
     </div>
   </article>
@@ -182,6 +259,13 @@
   .desk{display:grid;gap:18px;margin-top:18px;align-items:start;grid-template-columns:minmax(260px,300px) minmax(0,1fr) minmax(270px,320px)}
   .desk.pair{grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));grid-template-rows:none}
   .desk.pair .col{grid-area:auto}
+  .desk.short{grid-template-columns:minmax(0,1fr) minmax(270px,360px)}
+  .story h2 .title{font-size:24px;color:var(--h1)}
+  .story h2{margin-bottom:16px}
+  .edit{margin-left:auto;font:500 13px var(--font-ui)}
+  .story .prose{max-width:78ch;font-size:15px;line-height:1.6}
+  .cast h3{display:flex;align-items:center;justify-content:space-between;margin:12px 0 2px;font:600 16px/1.2 var(--font-display);color:var(--h1)}
+  .cast h3:first-child{margin-top:0}
   .col{display:grid;gap:18px;min-width:0}
   .middle{min-width:0}
   .card{min-width:0;padding:15px 17px;background:var(--bg-raised);border:1px solid var(--line-strong);border-radius:var(--radius)}
@@ -219,7 +303,7 @@
     .lead,.tail{grid-column:2}
   }
   @container(max-width:820px){
-    .desk{grid-template-columns:minmax(0,1fr);grid-template-rows:none}
+    .desk,.desk.short{grid-template-columns:minmax(0,1fr);grid-template-rows:none}
     .middle,.lead,.tail{grid-area:auto}
     header :global(svg[viewBox="0 0 540 150"]),.photo{display:none}
   }
