@@ -64,6 +64,21 @@ export function mapLook(campaign?:Partial<MapLook>,map?:Partial<MapLook>):MapLoo
   return look;
 }
 /** Markers are at full size once the map fills a window, and shrink with it from there. */
+/** How far in you have to be before something shows. Without one it always does. */
+export type Range='far'|'near'|'close';
+export const ranges:Record<Range,string>={far:'Only zoomed out',near:'Zoomed in',close:'Zoomed in close'};
+/** 0 with the whole map in view, 1 once you zoom in, 2 when you are close. */
+export const zoomLevel=(zoom:number)=>zoom<1.8?0:zoom<4?1:2;
+export const inRange=(range:Range|undefined,level:number)=>!range||(range==='far'?level===0:range==='near'?level>0:level===2);
+
+export type TextSize='small'|'medium'|'large'|'huge';
+/** Heights as a share of the map's width, so writing grows and shrinks with the picture. */
+export const textSizes:Record<TextSize,number>={small:.011,medium:.018,large:.03,huge:.05};
+/** Writing is dark with a pale edge, like lettering on a printed map. Pale writing turns that round. */
+export const textInk='#2e2013',textPale='#f7ecd4';
+export const textEdge=(color?:string)=>color===textPale?textInk:textPale;
+export type MapText={id:string;x:number;y:number;text:string;size?:TextSize;color?:string;turn?:number;secret?:boolean;hidden?:boolean;range?:Range};
+
 export const pinScale=(width:number)=>width>0?Math.max(.26,Math.min(1,(width/1500)**.8)):1;
 /** Dark or light lettering, whichever reads on a pin's own colour. */
 export function inkOn(colour:string){

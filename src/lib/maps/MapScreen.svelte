@@ -8,7 +8,7 @@
   import MapGrid from './MapGrid.svelte';
   import {forPlayers,playerMap} from './playerMap';
   import {tv} from '../../modules/vtt/tv.svelte';
-  import {categories,chosen,finishes,mapLook,labelLayout,distanceBar,gather,pinScale,inkOn} from './cartography';
+  import {categories,chosen,finishes,mapLook,labelLayout,distanceBar,gather,pinScale,inkOn,inRange,ranges,textEdge,textInk,textPale,textSizes,zoomLevel,type MapText,type Range,type TextSize} from './cartography';
   import {cardTypeIds} from '../seed';
   import PlaceLinks from './PlaceLinks.svelte';
   import {ancestors,blockedMaps,restoreCamera,validBorder,nameSpot,landmark,inks,type MapIndex,type Territory} from './atlas';
@@ -20,7 +20,8 @@
   import Icon from '../components/Icon.svelte';
   import MapMist from './MapMist.svelte';
   import MapJourney from './MapJourney.svelte';
-  import {dangers,dayOn,effort,landAt,seasonOf,setOut,spotOn,walked,type Check,type Speed} from './journey';
+  import {eat,findWay,larder,outfit,watch,type Outfit} from './survival';
+  import {dangers,dayOn,effort,landAt,roughAt,seasonOf,setOut,spotOn,walked,type Check,type Speed} from './journey';
   import {climates,encounterChoices,rollEncounter,rollFind,rollWeather} from './encounters';
   import {dab,toneOf} from './mist';
   import {catalogFor,tableKey,type Edits} from '../tools/tableLibrary';
@@ -36,6 +37,7 @@
   import {allFields,hasValue} from '../props/fields';
   import {referenceRows} from '../props/reference';
   import type {PageSummary} from '../types';
+  import {isPartyMember} from '../noteFolders';
   import {emptyParty,type Entry,type PartyDesk} from '../party';
   import { linkTitle } from '../links';
   import {describe,scaleFor,lengthOf,linkStops,followPins,allRough,curve,trace,nameStretch,byRoad,camps,dayReach,type Waypoint,type MapScale,type MapRoute} from './routes';
@@ -107,7 +109,7 @@
   const tables=$derived(encounterChoices(catalog));
   const factionId=$derived(cardTypeIds(app.types).get('faction')??'faction');
   const factions=$derived(app.pages.filter(p=>p.type_id===factionId));
-  const regions=$derived((map?.data.territories??[]).filter(t=>!map?.data.hideBorders&&!t.hidden&&t.id!==territory?.id));
+  const regions=$derived((map?.data.territories??[]).filter(t=>!map?.data.hideBorders&&!t.hidden&&t.id!==territory?.id&&near(t)));
   let pace=$state<Pace>(walking());
   function outline(t?:Territory){
     if(!map)return;
@@ -126,6 +128,8 @@
     begin();touch();
   }
 
+  // Things can wait until you are close enough, or give way once you are.
+  const near=(item:{range?:Range})=>unlocked||!!drawing||inRange(item.range,level);
   let nat = $state({ w: 0, h: 0 }),picture=$state.raw<HTMLImageElement>();
   let size = $state({ w: 0, h: 0 });
   let view = $state({ x: 0, y: 0, k: 1 });
@@ -135,7 +139,7 @@
   let adjusting=$state(false);
 
   /** Put everything else down before drawing. */
-  function ready(){begin();sel=null;editing=false;adding=false;posting=false;brush='';found=undefined}
+  function ready(){if(wordId)closeWord();begin();sel=null;editing=false;adding=false;posting=false;brush='';found=undefined;writing=false}
   function toggleMeasure(){
     const active=measuring;
     ready();
@@ -155,12 +159,13 @@
   }
   let draft=$state<Waypoint[]>([]);
   const valid=$derived(drawing==='territory'&&validBorder(draft));
-  let routeName=$state(''), routeId=$state('');
+  let routeName=$state(''), routeId=$state(''),routeRange=$state<Range>();
   let known=$state(1),unit=$state<MapScale['unit']>('mi');
   const aspect=$derived(nat.w?nat.h/nat.w:1);
   const measured=$derived(draft.length===2?describe(draft,aspect,map?.data.scale,nat.w):'');
   const calibration=$derived(scaleFor(draft,aspect,known,unit));
   const visible=$derived((map?.data.routes??[]).filter(r=>!r.hidden&&r.id!==routeId));
+  const drawn=$derived(visible.filter(near));
   // Undo covers everything saved with the map except where you were looking.
   let past=$state.raw<string[]>([]),future=$state.raw<string[]>([]),settled='';
   // The party's own doings aren't edits to the map, so they have their own way back.
@@ -187,7 +192,7 @@
     adjusting=false;drawing=kind;draft=route?structuredClone($state.snapshot(route.points)):[];
     // Older routes kept one terrain setting for the whole journey.
     if(pace.rough){for(const p of draft.slice(1))p.rough=true;pace.rough=false}
-    routeName=route?.name??'';routeId=route?.id??'';
+    routeName=route?.name??'';routeId=route?.id??'';routeRange=route?.range;
     if(kind==='scale')unit=map?.data.scale?.unit??'mi';
   }
   function plot({x,y}:Waypoint,pin?:string){
@@ -207,7 +212,7 @@
       if(!validPace(pace))return;
       const routes=map.data.routes??[];
       const old=routes.find(r=>r.id===routeId);
-      const route={pace,hidden:old?.hidden,secret:old?.secret,id:routeId||crypto.randomUUID(),name:routeName.trim()||'Route '+(routes.length+1),points:draft};
+      const route={pace,range:routeRange,hidden:old?.hidden,secret:old?.secret,id:routeId||crypto.randomUUID(),name:routeName.trim()||'Route '+(routes.length+1),points:draft};
       map.data.routes=routeId?routes.map(r=>r.id===routeId?route:r):[...routes,route];
     }
     begin();touch();
@@ -265,6 +270,7 @@
     if(mid!==id)return;
     if (!m) return app.go({ name: 'maps' });
     m.data = { ...(m.data ?? {}), pins: m.data?.pins ?? [] };
+    m.data.words=m.data.words?.filter(t=>t.text.trim());
     linkStops(m.data.routes??[],m.data.pins);
     followPins(m.data.routes??[],m.data.pins);
     labels=!m.data.hideNames;
@@ -357,7 +363,7 @@
     if(target){
       e.stopPropagation();
       movedPin=false;
-      if(!unlocked&&!drawing&&!(editing&&target===selected))return;
+      if(!unlocked&&!drawing&&target!==word&&!(editing&&target===selected))return;
     }else if((e.target as Element).closest('button')&&!brush)return;
     const origin=!target&&ruler&&e.button===0?toMap(e):undefined;
     if(origin&&(origin.x<0||origin.x>1||origin.y<0||origin.y>1))return;
@@ -407,12 +413,14 @@
         const at=toMap(e);
         if(onMap(at)){posting=false;void moveParty(at)}
       }
+      else if(writing&&nat.w)write(toMap(e));
+      else if(wordId)closeWord();
       else if(adding&&nat.w){addPin(toMap(e));if(!e.shiftKey)adding=false}
       else{sel=null;editing=false}
     }
   }
   function dbl(e: MouseEvent) {
-    if (!drawing && !placing && !posting && !adding && !brush && nat.w && !(e.target as HTMLElement).closest('button, .card')) {
+    if (!drawing && !placing && !posting && !adding && !brush && !writing && nat.w && !(e.target as HTMLElement).closest('button, .card')) {
       addPin(toMap(e));
     }
   }
@@ -425,6 +433,7 @@
     if(placing)return addPin(p,placing.title);
     showMenu(e,[
       {label:'Add a place here',icon:'map-pin',hint:'Double-click',run:()=>addPin(p)},
+      {label:'Write here',icon:'pencil',run:()=>write(p)},
       {label:'Start a route here',icon:'route',run:()=>plan(undefined,p)},
       {label:'Move the party here',icon:'flag',run:()=>moveParty(p)},
       {sep:true},
@@ -454,7 +463,8 @@
   const addMenu=(e:MouseEvent)=>drawer(e,[
     {label:'Place',icon:'map-pin',hint:'Double-click',run:()=>{ready();adding=true}},
     {label:'Route',icon:'route',run:()=>plan()},
-    {label:'Territory',icon:'layers',run:()=>outline()}
+    {label:'Territory',icon:'layers',run:()=>outline()},
+    {label:'Text',icon:'pencil',run:()=>{ready();writing=true}}
   ]);
   const moreMenu=(e:MouseEvent)=>drawer(e,[
     {label:'Undo',icon:'undo-2',hint:'Ctrl Z',disabled:!past.length||!!drawing,run:()=>restore()},
@@ -485,6 +495,7 @@
   function pinClick(e: MouseEvent, pin: MapPin) {
     e.stopPropagation();
     if(brush)return;
+    if(wordId)closeWord();
     if(movedPin&&e.detail){movedPin=false;return}
     if(drawing)return plot(pin,pin.id);
     if(posting){posting=false;return void moveParty(pin)}
@@ -509,6 +520,30 @@
       nat = { w: 0, h: 0 };
       touch();
     }
+  }
+
+  // Text written straight on the map. It belongs to the picture, so it grows and shrinks with it.
+  let writing=$state(false),wordId=$state('');
+  const word=$derived(map?.data.words?.find(t=>t.id===wordId));
+  const words=$derived((map?.data.words??[]).filter(t=>t.id===wordId||!t.hidden&&near(t)&&textSizes[t.size??'medium']*nat.w*view.k>=7));
+  function write(at:Waypoint){
+    if(!map||!onMap(at))return;
+    ready();panel='';
+    const text:MapText={id:crypto.randomUUID(),x:at.x,y:at.y,text:''};
+    map.data.words=[...map.data.words??[],text];
+    wordId=text.id;
+  }
+  function pickWord(id:string){ready();if(panel==='style')panel='';wordId=id}
+  function closeWord(){
+    // Nothing written means nothing to keep.
+    if(map&&word&&!word.text.trim())map.data.words=map.data.words?.filter(t=>t.id!==word.id);
+    wordId='';touch();
+  }
+  function locateWord(t:MapText){
+    pickWord(t.id);
+    const k=Math.max(view.k,14/(textSizes[t.size??'medium']*nat.w));
+    view={k,x:size.w*.35-t.x*nat.w*k,y:size.h*.45-t.y*nat.h*k};
+    touch();
   }
 
   const selected = $derived(map?.data.pins.find((p) => p.id === sel) ?? null);
@@ -556,7 +591,9 @@
   // Markers belong to the map, so they get smaller with it when you zoom out.
   const pinning=$derived(pinScale(nat.w*view.k));
   const fine=$derived(Math.min(1,pinning+.2)/view.k);
-  const whole=$derived(nat.w&&size.w?Math.max(.01,Math.min((size.w-48)/nat.w,(size.h-barHeight-112)/nat.h)):1);
+  const whole=$derived<number>(nat.w&&size.w?Math.max(.01,Math.min((size.w-48)/nat.w,(size.h-barHeight-112)/nat.h)):1);
+  // Things can wait until you are close enough, or give way once you are.
+  const level=$derived(zoomLevel(view.k/whole));
   const scaleBar=$derived(distanceBar(nat.w*view.k,map?.data.scale));
   const layers=$derived.by(()=>{
     const groups=new Map<string,number>();
@@ -567,7 +604,7 @@
     return [...groups].sort(([a],[b])=>a.localeCompare(b));
   });
   const hidden=$derived(new Set(map?.data.hiddenLayers??[]));
-  const present=$derived((map?.data.pins??[]).filter(p=>unlocked||p.id===sel||!hidden.has(p.layer?.trim()??'')));
+  const present=$derived((map?.data.pins??[]).filter(p=>unlocked||p.id===sel||!hidden.has(p.layer?.trim()??'')&&near(p)));
   // Zoomed out on a busy map, lesser places shrink to dots and crowded ones stand behind a neighbour.
   // Everything is out in the open while drawing or moving, so nothing is hard to reach.
   const busy=$derived(present.length>14&&view.k<whole*2.2);
@@ -616,13 +653,13 @@
       const x=standing.x*w+flagShift,y=standing.y*h;
       taken.push({l:x-8,r:x+44,t:y-48,b:y});
     }
-    for(const route of visible)for(const p of trace(route.points.map(p=>({x:p.x*w,y:p.y*h}))))taken.push({l:p.x-9,r:p.x+9,t:p.y-9,b:p.y+9});
+    for(const route of drawn)for(const p of trace(route.points.map(p=>({x:p.x*w,y:p.y*h}))))taken.push({l:p.x-9,r:p.x+9,t:p.y-9,b:p.y+9});
     return regions.flatMap(region=>{
       const spot=nameSpot(region.points.map(p=>({x:p.x*w,y:p.y*h})),region.name,taken);
       return spot?[{region,...spot}]:[];
     });
   });
-  const roads=$derived(visible.map(r=>{
+  const roads=$derived(drawn.map(r=>{
     const at=r.points.map(p=>({x:p.x*nat.w,y:p.y*nat.h}));
     // Names read left to right, whichever way the route was plotted.
     const flip=at[0].x>at.at(-1)!.x;
@@ -812,7 +849,10 @@
   // A journey goes one day at a time: the party walks, the calendar turns and the dice say what they meet.
   const trek=$derived(map?.data.journey);
   let speed=$state<Speed>('normal'),travelling=$state(false);
-  async function startJourney(name:string,points:Waypoint[],along?:Pace){
+  const crew=$derived(app.pages.filter(p=>p.type_id===cardTypeIds(app.types).get('character')&&isPartyMember(p.subtype)));
+  const kit=$derived(outfit(app.settings.travelKitV1 as Partial<Outfit>|undefined,crew.length));
+  const setKit=(next:Outfit)=>app.setSetting('travelKitV1',next).catch(()=>app.notify('Could not save the supplies.','error'));
+  async function startJourney(name:string,points:Waypoint[],along?:Pace,wild?:boolean){
     if(!map)return;
     if(!map.data.scale){ready();begin('scale');app.notify('Set the map scale first, so a day has a length.');return}
     if(trek&&trek.gone<effort(trek,aspect)-1e-9){ready();panel='journey';app.notify('Finish or end this journey first.');return}
@@ -820,31 +860,36 @@
     const way=setOut($state.snapshot(points) as Waypoint[],start,aspect);
     ready();panel='journey';
     if(!standing&&!await moveParty(map.data.pins.find(p=>p.id===way[0].pin)??way[0]))return;
-    map.data.journey={name,points:way,...(along&&{pace:$state.snapshot(along) as Pace}),gone:0,days:[]};
+    map.data.journey={name,points:way,...(along&&{pace:$state.snapshot(along) as Pace}),gone:0,days:[],...(wild&&{wild})};
     touch();
   }
-  async function check(at:{x:number;y:number},usual:string):Promise<Check>{
+  async function check(at:{x:number;y:number},usual:string,gear?:Outfit):Promise<Check>{
     const here=land(at),need=dangers[here?.danger??'normal'].need,rolled=d(20);
-    return {roll:rolled,need,...(rolled>=need&&{text:await rollEncounter(here?.encounters??usual,catalog,read,roll)})};
+    return {roll:rolled,need,...(rolled>=need&&{text:await rollEncounter(here?.encounters??usual,catalog,read,roll),...(gear?.on&&{seen:watch(gear.jobs.lookout,speed,d)})})};
   }
   const weatherAt=(at:{x:number;y:number},month:number)=>rollWeather(land(at)?.climate||seasonOf(month,app.calendar.months.length),catalog,read,roll);
   async function travelDay(){
     if(!map||!trek||travelling)return;
-    const was=$state.snapshot(trek) as NonNullable<typeof trek>,next=dayOn(was,aspect,map.data.scale,speed);
+    const was=$state.snapshot(trek) as NonNullable<typeof trek>,gear=$state.snapshot(kit) as Outfit;
+    const rough=roughAt(was,aspect,was.gone+1e-6);
+    const way=gear.on&&(was.wild||rough)?findWay(gear.jobs.guide,rough,speed,(was.pace??walking(map.data.scale)).hours,d):undefined;
+    const next=dayOn(was,aspect,map.data.scale,speed,way?.lost);
     if(!next)return;
     travelling=true;
     const mine=map,today=app.today;
     try{
       const noon=spotOn(was,aspect,(was.gone+next.to)/2);
-      const weather=await weatherAt(noon,today.month),road=await check(noon,'Road'),night=next.arrived?undefined:await check(next,'Wilds');
+      const weather=await weatherAt(noon,today.month),road=await check(noon,was.wild?'Wilds':'Road',gear),night=next.arrived?undefined:await check(next,'Wilds',gear);
+      const meal=gear.on?eat(gear,land(noon)?.food??'plenty',speed,d):undefined;
       if(map!==mine)return;
       const trail=map.data.trail?.length??0;
       if(!await moveParty(next.arrived&&map.data.pins.find(p=>p.id===was.points.at(-1)!.pin)||{x:next.x,y:next.y},false)||map!==mine)return;
       moved=undefined;
-      const way=walked(was,aspect,was.gone,next.to);
-      tread(way);clear(way);
-      map.data.journey={...was,gone:next.to,days:[...was.days,{day:was.days.length+1,date:fmtIso(today),from:was.gone,trail,x:four(next.x),y:four(next.y),weather,passed:next.passed,road,...(night&&{night})}]};
+      const steps=walked(was,aspect,was.gone,next.to);
+      tread(steps);clear(steps);
+      map.data.journey={...was,gone:next.to,days:[...was.days,{day:was.days.length+1,date:fmtIso(today),from:was.gone,trail,x:four(next.x),y:four(next.y),weather,passed:next.passed,road,...(night&&{night}),...(way&&{way}),...(meal&&{meal})}]};
       touch();
+      if(meal)await setKit({...gear,food:gear.food+meal.found-meal.ate});
       // The date turns when they make camp. Arriving leaves the rest of the day.
       if(!next.arrived)await app.setToday(addDays(app.calendar,today,1));
     }catch(e){said(e,'Could not travel. Nothing has moved.')}
@@ -862,6 +907,7 @@
       map.data.trail=map.data.trail?.slice(0,day.trail);
       map.data.journey={...was,gone:day.from,days:was.days.slice(0,-1)};
       touch();
+      if(day.meal)await setKit({...$state.snapshot(kit) as Outfit,food:Math.max(0,kit.food-day.meal.found+day.meal.ate)});
       // Only turn the calendar back if nobody has touched it since.
       const date=parseDate(day.date);
       if(day.night&&date&&sameDay(app.today,addDays(app.calendar,date,1)))await app.setToday(date);
@@ -872,7 +918,7 @@
     if(!day)return;
     try{
       if(what==='weather')day.weather=await weatherAt(day,parseDate(day.date)?.month??app.today.month);
-      else day[what]={...day[what]!,text:await rollEncounter(land(day)?.encounters??(what==='road'?'Road':'Wilds'),catalog,read,roll)};
+      else day[what]={...day[what]!,text:await rollEncounter(land(day)?.encounters??(what==='road'&&!trek?.wild?'Road':'Wilds'),catalog,read,roll),...(kit.on&&!day[what]!.seen&&{seen:watch(kit.jobs.lookout,speed,d)})};
       touch();
     }catch(e){said(e,'Could not roll on the tables.')}
   }
@@ -880,14 +926,14 @@
     if(!standing)return;
     const road=standing.pin&&byRoad(standing.pin.id,pin.id,visible,aspect);
     const start={x:standing.x,y:standing.y,...(standing.pin&&{pin:standing.pin.id})};
-    void startJourney('Journey to '+(nameOf(pin)||'an unnamed place'),road||[start,{x:pin.x,y:pin.y,pin:pin.id}]);
+    void startJourney('Journey to '+(nameOf(pin)||'an unnamed place'),road||[start,{x:pin.x,y:pin.y,pin:pin.id}],undefined,!road);
   }
   const rings=$derived(map?.data.reach&&standing?dayReach(map.data.scale)*nat.w*view.k:0);
-  const nights=$derived(map?.data.scale&&!drawing?visible.flatMap(r=>camps(r.points,aspect,map!.data.scale,r.pace).map(c=>({...c,key:r.id+c.day}))):[]);
+  const nights=$derived(map?.data.scale&&!drawing?drawn.flatMap(r=>camps(r.points,aspect,map!.data.scale,r.pace).map(c=>({...c,key:r.id+c.day}))):[]);
   const cell=$derived(map?.data.grid&&nat.w?map.data.grid.size/(map.data.scale?.perWidth??100)*nat.w*view.k:0);
   // Zooming right in on a place with its own map offers the way in, and zooming right out the way back.
   const door=$derived.by(()=>{
-    if(!nat.w||drawing||placing||posting||adding||brush||sel||diving)return;
+    if(!nat.w||drawing||placing||posting||adding||brush||writing||wordId||sel||diving)return;
     if(view.k<whole*.75&&parents.length){const up=parents.at(-1)!;return {label:'Back up to '+up.name,go:()=>travel(up.id,path.slice(0,-1))}}
     if(view.k<whole*2.5)return;
     const pin=markers.filter(p=>p.map&&all.some(m=>m.id===p.map)).map(p=>({p,far:Math.hypot(view.x+p.x*nat.w*view.k-size.w/2,view.y+p.y*nat.h*view.k-size.h/2)}))
@@ -943,6 +989,8 @@
       if(carry){carry=undefined;return}
       if(posting){posting=false;return}
       if(brush){brush='';return}
+      if(writing){writing=false;return}
+      if(wordId){closeWord();return}
       if(found){found=undefined;return}
       if(placing){app.view={name:'map',id};return}
       if(adjusting)finishScale();
@@ -986,7 +1034,7 @@
           <strong class="placement">Click to place {placing.title}</strong>
           <button class="btn small" onclick={()=>app.view={name:'map',id}}>Cancel</button>
         {:else}
-          <button class="tool" class:on={adding||drawing==='route'||drawing==='territory'} disabled={!nat.w||!!drawing} onclick={addMenu}>Add<Icon name="chevron-down" size={13}/></button>
+          <button class="tool" class:on={adding||writing||drawing==='route'||drawing==='territory'} disabled={!nat.w||!!drawing} onclick={addMenu}>Add<Icon name="chevron-down" size={13}/></button>
           <button class="tool" class:on={measuring} aria-pressed={measuring} disabled={!nat.w||!!drawing&&!measuring} onclick={toggleMeasure}>Measure</button>
           {#if app.moduleOn('vtt')}<button class="tool" class:on={onTv} disabled={!nat.w} title={onTv?'Players can see this map. Click to take it down.':'Show this map on the TV, without anything marked DM only'} onclick={()=>onTv?tv.take():showPlayers()}>{onTv?'On the TV':'Show players'}</button>{/if}
           <button class="tool" class:on={panel==='contents'} aria-pressed={panel==='contents'} disabled={!!drawing} onclick={()=>show('contents')}>Contents</button>
@@ -1004,7 +1052,7 @@
     {:else}
       <!-- svelte-ignore a11y_no_static_element_interactions -->
       <div class="stage" class:diving={!!diving} class:arriving={!!via?.length} style:transform-origin={diving?diving.x+'px '+diving.y+'px':undefined}
-        oncontextmenu={quickPin} ondragover={e=>e.preventDefault()} ondrop={drop} class:editing={adding||!!drawing||!!placing||posting||!!brush} onpointerleave={()=>brushAt=undefined} class:unlocked bind:this={el} bind:clientWidth={size.w} bind:clientHeight={size.h} onwheel={wheel} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} onlostpointercapture={up} ondblclick={dbl}>
+        oncontextmenu={quickPin} ondragover={e=>e.preventDefault()} ondrop={drop} class:editing={adding||!!drawing||!!placing||posting||!!brush||writing} onpointerleave={()=>brushAt=undefined} class:unlocked bind:this={el} bind:clientWidth={size.w} bind:clientHeight={size.h} onwheel={wheel} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} onlostpointercapture={up} ondblclick={dbl}>
         <div class="layer" data-wash={look.wash} style:--unit={1/view.k+'px'} style:transform={`translate(${view.x}px, ${view.y}px) scale(${view.k})`}>
           <img src={app.asset(map.image)} alt={map.name} onload={onImg} draggable="false" />
           {#if nat.w}
@@ -1046,8 +1094,13 @@
                 {region.name}{#if owner&&owner.title!==region.name}<small>{owner.title}</small>{/if}{#if region.danger&&region.danger!=='normal'}<small class="danger" data-danger={region.danger}>{dangers[region.danger].name}</small>{/if}
               </span>
             {/each}
+            {#each words as t (t.id)}
+              <button class="word" class:on={t.id===wordId} class:secret={t.secret} data-word={t.id} style:left={t.x*nat.w+'px'} style:top={t.y*nat.h+'px'} style:font-size={textSizes[t.size??'medium']*nat.w+'px'}
+                style:color={t.color??textInk} style:--edge={textEdge(t.color)} style:transform={'translate(-50%,-50%) rotate('+(t.turn??0)+'deg)'} style:pointer-events={drawing||brush||placing||posting||adding||writing?'none':undefined}
+                onpointerdown={e=>down(e,t)} onclick={e=>{e.stopPropagation();if(movedPin&&e.detail){movedPin=false;return}pickWord(t.id)}}>{t.text||'Your text'}</button>
+            {/each}
             <svg class="tracks" width={nat.w} height={nat.h} aria-hidden="true">
-              {#each [...visible.map(r=>r.points),...(drawing==='territory'?[]:[draft])] as path}
+              {#each [...drawn.map(r=>r.points),...(drawing==='territory'?[]:[draft])] as path}
                 {@const at=path.map(p=>({x:p.x*nat.w,y:p.y*nat.h}))}
                 {@const line=ruler&&path===draft?'M'+at.map(p=>p.x+' '+p.y).join(' L'):curve(at)}
                 {#if path.length>1}
@@ -1205,6 +1258,7 @@
           </div>
           <label class="check"><input type="checkbox" bind:checked={territory.dashed}/>Disputed border</label>
           <label class="check"><input type="checkbox" bind:checked={territory.secret}/>Keep from players</label>
+          <label class="line">Show it<select class="input" aria-label="Show it" bind:value={territory.range}><option value={undefined}>At every zoom</option>{#each Object.entries(ranges) as [key,name]}<option value={key}>{name}</option>{/each}</select></label>
           <label>Danger
             <select class="input" aria-label="Danger" bind:value={territory.danger}>
               <option value={undefined}>Normal, encounter on 18 or higher</option>
@@ -1222,6 +1276,12 @@
             <select class="input" aria-label="Weather" bind:value={territory.climate}>
               <option value={undefined}>By season</option>
               {#each climates(catalog) as name}<option value={name}>{name}</option>{/each}
+            </select>
+          </label>
+          <label>Food to forage
+            <select class="input" aria-label="Food to forage" bind:value={territory.food}>
+              <option value={undefined}>Plenty, found on 10 or higher</option>
+              {#each Object.entries(larder).filter(([k])=>k!=='plenty') as [key,v]}<option value={key}>{v.name}, found on {v.need} or higher</option>{/each}
             </select>
           </label>
           <p>Click around the boundary. Drag a corner to move it or click to remove it.</p>
@@ -1272,6 +1332,7 @@
                 </div>
               {/if}
             {/if}
+            <label class="line">Show it<select class="input" aria-label="Show it" bind:value={routeRange}><option value={undefined}>At every zoom</option>{#each Object.entries(ranges) as [key,name]}<option value={key}>{name}</option>{/each}</select></label>
             {#if !validPace(pace)}<p role="alert">Enter a positive speed and 1–24 whole hours.</p>{/if}
           {/if}
           <div class="row">
@@ -1294,16 +1355,16 @@
           <small>Unchanged settings follow the campaign style.</small>
           <MapAppearance value={look} change={patch=>{map!.data.look={...chosen(map!.data.look,true),...patch,v:2};touch()}}/>
         </section>
-      {:else if panel==='contents'}
+      {:else if panel==='contents'&&!word}
         <div class="card float side">
           <MapContents bind:data={map.data} bind:names={labels} {aspect} selected={sel} {nameOf} colourOf={colorOf} {pinMenu} {locate} {touch}
             kindOf={pin=>pageOf(pin)?.subtype||(pin.map?'Map':'')} ownerOf={t=>app.pageById.get(t.owner??'')?.title??''}
-            travel={r=>startJourney(r.name,r.points,r.pace)} mist={setMist} paint={()=>{ready();panel='';brush='reveal'}}
+            word={locateWord} travel={r=>startJourney(r.name,r.points,r.pace)} mist={setMist} paint={()=>{ready();panel='';brush='reveal'}}
             route={plan} territory={outline} scale={()=>{ready();begin('scale')}} close={()=>panel=''}/>
         </div>
-      {:else if panel==='journey'&&trek}
+      {:else if panel==='journey'&&trek&&!word}
         <div class="card float side">
-          <MapJourney journey={trek} {aspect} scale={map.data.scale} bind:speed busy={travelling} name={pin=>{const p=map!.data.pins.find(v=>v.id===pin);return p?nameOf(p):''}}
+          <MapJourney journey={trek} {aspect} scale={map.data.scale} bind:speed {kit} {setKit} crew={crew.map(p=>p.title)} busy={travelling} name={pin=>{const p=map!.data.pins.find(v=>v.id===pin);return p?nameOf(p):''}}
             travel={travelDay} back={backDay} again={rollDay} end={()=>{map!.data.journey=undefined;panel='';touch()}} close={()=>panel=''}/>
         </div>
       {/if}
@@ -1356,6 +1417,7 @@
               <label class="line">Shape<select class="input" aria-label="Shape" bind:value={selected.shape} onchange={touch}>
                 <option value={undefined}>Map default</option><option value="drop">Drop</option><option value="seal">Round</option><option value="shield">Shield</option><option value="dot">Dot</option>
               </select></label>
+              <label class="line">Show it<select class="input" aria-label="Show it" bind:value={selected.range} onchange={touch}><option value={undefined}>At every zoom</option>{#each Object.entries(ranges) as [key,name]}<option value={key}>{name}</option>{/each}</select></label>
               <label class="line">Name<select class="input" aria-label="Show name" bind:value={selected.nameMode} onchange={touch}>
                 <option value={undefined}>Map default</option><option value="always">Always</option><option value="hover">On hover</option>
               </select></label>
@@ -1402,6 +1464,25 @@
         </div>
       {/if}
 
+      {#if word}
+        <section class="card float side" aria-label="Text on the map">
+          <div class="section-head"><h3 class="display">Text on the map</h3><button class="btn icon small ghost" title="Close" onclick={closeWord}><Icon name="x" size={16}/></button></div>
+          {#key word.id}<!-- svelte-ignore a11y_autofocus --><input class="input" aria-label="Text" placeholder="Write a name" autofocus={!word.text} bind:value={word.text} oninput={touch} onkeydown={e=>{if(e.key==='Enter'||e.key==='Escape'){e.stopPropagation();closeWord()}}}/>{/key}
+          <label class="line">Size<select class="input" aria-label="Size" value={word.size??'medium'} onchange={e=>{word.size=e.currentTarget.value as TextSize;touch()}}>
+            <option value="small">Small</option><option value="medium">Medium</option><option value="large">Large</option><option value="huge">Huge</option></select></label>
+          <label class="line">Tilt<input type="range" min="-90" max="90" step="5" aria-label="Tilt" value={word.turn??0} oninput={e=>{word.turn=e.currentTarget.valueAsNumber||undefined;touch()}}/></label>
+          <div class="sw">
+            <button class="s" class:on={!word.color} title="Ink" style:background={textInk} onclick={()=>{word.color=undefined;touch()}}></button>
+            {#each [['Pale',textPale],...inks] as [name,color]}<button class="s" class:on={word.color===color} title={name} style:background={color} onclick={()=>{word.color=color;touch()}}></button>{/each}
+          </div>
+          <label class="line">Show it<select class="input" aria-label="Show it" bind:value={word.range} onchange={touch}><option value={undefined}>At every zoom</option>{#each Object.entries(ranges) as [key,name]}<option value={key}>{name}</option>{/each}</select></label>
+          <label class="check"><input type="checkbox" checked={!!word.secret} onchange={e=>{word.secret=e.currentTarget.checked||undefined;touch()}}/>Keep from players</label>
+          <p>Drag the text to move it.</p>
+          <div class="row"><button class="btn small primary" onclick={closeWord}>Done</button>
+            <button class="btn small ghost danger" onclick={()=>{map!.data.words=map!.data.words?.filter(t=>t.id!==wordId);wordId='';touch()}}>Remove</button></div>
+        </section>
+      {/if}
+
       {#if door}<button class="door float" onclick={door.go}>{door.label}</button>{/if}
 
       <div class="foot">
@@ -1429,11 +1510,11 @@
               <button class="btn small" title="Players won't see it until you let them" onclick={keepFind}>Mark on the map</button>
               <button class="btn small ghost" onclick={()=>found=undefined}>Close</button></div>
           </div>
-        {:else if placing||drawing||adding||posting||unlocked}
+        {:else if placing||drawing||adding||writing||posting||unlocked}
           <div class="float strip">
-            <span>{placing?'Click a spot to mark this place.':posting?'Click a place or any spot to put the party there.':drawing?'Click the map or a place. Backspace takes back a point.':adding?'Click the map to mark a place. Hold Shift to keep adding.':'Drag places to move them.'}</span>
+            <span>{placing?'Click a spot to mark this place.':posting?'Click a place or any spot to put the party there.':drawing?'Click the map or a place. Backspace takes back a point.':writing?'Click the map where the text goes.':adding?'Click the map to mark a place. Hold Shift to keep adding.':'Drag places to move them.'}</span>
             {#if unlocked&&!drawing}<button class="btn small" onclick={()=>unlocked=false}>Lock places</button>
-            {:else if !drawing&&!placing}<button class="btn small ghost" onclick={()=>{adding=false;posting=false}}>Cancel</button>{/if}
+            {:else if !drawing&&!placing}<button class="btn small ghost" onclick={()=>{adding=false;writing=false;posting=false}}>Cancel</button>{/if}
           </div>
         {:else}
           <div class="float strip party" aria-label="Party location">
@@ -1535,6 +1616,11 @@
   .light[data-light=night]{background:radial-gradient(circle var(--lr) at var(--lx) var(--ly),#fff 0,#ffd9a0 30%,#a08698 68%,#666fa6 100%)}
   .fire{position:absolute;z-index:1;width:24px;height:24px;display:grid;place-items:center;border-radius:50%;background:var(--chart-paper);color:var(--chart-ink);border:2px solid var(--route-ink);cursor:pointer}
   .fire.trouble{background:var(--danger);color:var(--on-art)}
+  .word{position:absolute;padding:.1em .25em;white-space:nowrap;font-family:var(--font-display);font-weight:500;line-height:1.15;letter-spacing:.06em;-webkit-text-stroke:.1em var(--edge);paint-order:stroke fill;border-radius:.15em}
+  .word.secret{opacity:.62}
+  .word.on{cursor:move;outline:calc(var(--unit)*1.5) dashed var(--accent)}
+  .unlocked .word{cursor:move}
+  .line input[type=range]{accent-color:var(--accent)}
   .found-spot{position:absolute;z-index:2;width:26px;height:26px;border:3px solid var(--accent);border-radius:50%;box-shadow:0 0 0 2px var(--on-art),inset 0 0 0 2px var(--on-art);pointer-events:none}
   .brush{fill:color-mix(in srgb,var(--on-art) 16%,transparent);stroke:var(--on-art)}
   .brush.cover{fill:#0003;stroke-dasharray:none}

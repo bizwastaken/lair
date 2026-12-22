@@ -6,12 +6,13 @@
   import {describe,journey,type MapRoute} from './routes';
   import type {Territory} from './atlas';
   import {dangers} from './journey';
+  import type {MapText} from './cartography';
 
-  let {data=$bindable(),names=$bindable(),aspect,selected,nameOf,kindOf,colourOf,ownerOf,locate,pinMenu,route,territory,travel,mist,paint,scale,touch,close}:{
+  let {data=$bindable(),names=$bindable(),aspect,selected,nameOf,kindOf,colourOf,ownerOf,locate,pinMenu,route,territory,word,travel,mist,paint,scale,touch,close}:{
     data:WorldMap['data'];names:boolean;aspect:number;selected?:string|null;
     nameOf:(pin:MapPin)=>string;kindOf:(pin:MapPin)=>string;colourOf:(pin:MapPin)=>string;ownerOf:(t:Territory)=>string;
     locate:(pin:MapPin)=>void;pinMenu:(e:MouseEvent,pin:MapPin)=>void;
-    travel:(r:MapRoute)=>void;mist:(on:boolean)=>void;paint:()=>void;route:(r?:MapRoute)=>void;territory:(t?:Territory)=>void;scale:()=>void;touch:()=>void;close:()=>void;
+    word:(t:MapText)=>void;travel:(r:MapRoute)=>void;mist:(on:boolean)=>void;paint:()=>void;route:(r?:MapRoute)=>void;territory:(t?:Territory)=>void;scale:()=>void;touch:()=>void;close:()=>void;
   }=$props();
 
   let query=$state('');
@@ -28,6 +29,7 @@
   });
   const routes=$derived((data.routes??[]).filter(r=>wanted(r.name)));
   const lands=$derived((data.territories??[]).filter(t=>wanted(t.name,ownerOf(t))));
+  const words=$derived((data.words??[]).filter(t=>wanted(t.text)));
   function toggleLayer(layer:string){
     const next=new Set(off);
     if(!next.delete(layer))next.add(layer);
@@ -35,7 +37,7 @@
     touch();
   }
   /** Routes and territories are looked after the same way. */
-  function rowMenu(e:MouseEvent,item:MapRoute|Territory,edit:()=>void,remove:()=>void,go?:()=>void){
+  function rowMenu(e:MouseEvent,item:MapRoute|Territory|MapText,edit:()=>void,remove:()=>void,go?:()=>void){
     const items:MenuItem[]=[
       ...(go?[{label:'Travel this route',icon:'footprints',run:go}]:[]),
       {label:'Edit',icon:'pencil',run:edit},
@@ -94,6 +96,17 @@
         <button class="more" title={'More for '+t.name} aria-label={'More for '+t.name} onclick={menu}>⋯</button></li>
     {/each}
   </ul>
+
+  {#if words.length}
+    <div class="head"><span class="label">Text <b>{data.words?.length}</b></span></div>
+    <ul>
+      {#each words as t (t.id)}
+        {@const menu=(e:MouseEvent)=>rowMenu(e,t,()=>word(t),()=>data.words=data.words?.filter(v=>v.id!==t.id))}
+        <li class:off={t.hidden}><button class="row" title="Edit text" onclick={()=>word(t)} oncontextmenu={menu}><span>{t.text||'Your text'}</span><small>{t.secret?'DM only':''}</small></button>
+          <button class="more" title={'More for '+t.text} aria-label={'More for '+t.text} onclick={menu}>⋯</button></li>
+      {/each}
+    </ul>
+  {/if}
 
   <div class="head"><span class="label">Over the map</span></div>
   <label class="tick"><input type="checkbox" bind:checked={names} onchange={touch}/>Names</label>
