@@ -362,7 +362,7 @@ Settings → General checks the public bizwastaken/lair GitHub releases. On desk
 
 ## Wayfarer
 
-Choose **Wayfarer sync** from Initiative’s options menu and select **Connect Wayfarer**. **Open approval page** takes you to the website in your browser. Approve the code there, then choose **Check approval**. **Website** opens Wayfarer at any time. Choose a campaign where you are an owner or DM. Selecting a campaign while combat is active publishes that order immediately.
+Choose **Wayfarer sync** from Initiative’s options menu to open the Wayfarer pop-up, and select **Connect Wayfarer**. Once connected, **Wayfarer connected** under the tracker’s buttons opens it again. **Open approval page** takes you to the website in your browser. Approve the code there, then choose **Check approval**. **Website** opens Wayfarer at any time. Choose a campaign where you are an owner or DM. Selecting a campaign while combat is active publishes that order immediately.
 
 Updates include round, active turn, party names, initiative and anonymous non-party rows. Hidden combatants are omitted. End the fight before disconnecting to clear the published order. Closing the app discards session credentials. A failed update can be retried without interrupting local combat.
 
