@@ -25,6 +25,7 @@ export interface Prefs {
   reduceMotion:boolean;
   previewDelay:number;
   diceLog:number;
+  skipFallen:boolean;
   fadeSeconds:number;
   levelMusic:boolean;
   levelAmbience:boolean;
@@ -41,7 +42,7 @@ export const prefDefaults:Prefs={
   linkTarget:'here',newNoteType:'',confirmDelete:true,unlinked:true,
   settingsWindow:false,navButtons:true,sidekickButton:true,showPinned:true,showAssets:true,showLibrary:true,
   showCounts:true,shortcutHints:true,reduceMotion:false,
-  previewDelay:400,diceLog:30,fadeSeconds:0.8,
+  previewDelay:400,diceLog:30,skipFallen:true,fadeSeconds:0.8,
   // As in the owner's Obsidian soundboard: music is levelled, ambience plays as recorded.
   levelMusic:true,levelAmbience:false,soundTarget:-18,soundEven:false,oneBackground:true,
   travelPace:'Normal',hotkeys:{}

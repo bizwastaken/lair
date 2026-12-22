@@ -8,7 +8,8 @@
   import {compendium,type Entry} from './compendium.svelte';
   import {drawer} from './reference.svelte';
   import {library} from './library.svelte';
-  import {roll} from './dice';
+  import {roll,variant,natural} from './dice';
+  import {showMenu} from '../contextmenu.svelte';
   let {entry,preview=false,close}:{entry:Entry;preview?:boolean;close?:()=>void}=$props();
   const d=$derived(entry.data);
   const facts=$derived(referenceFacts(entry));
@@ -40,14 +41,34 @@
     refresh(html);
     return {update:refresh};
   }
+  /** Roll into the Dice log, named after the creature and what it is doing. */
+  function throwDice(button:HTMLElement,expr:string,how=''){
+    const result=roll(expr);
+    if(!result)return;
+    const what=button.dataset.label??button.closest('p')?.querySelector('.nm')?.textContent?.trim().replace(/( \(.*\))?\.$/,'');
+    result.label=[entry.name,what,how].filter(Boolean).join(' · ');
+    app.logRoll(result);
+    const face=natural(result);
+    app.notify(result.label+': '+result.total+(face?' (natural '+face+')':''));
+  }
+  function choose(e:MouseEvent){
+    const button=(e.target as HTMLElement).closest<HTMLElement>('[data-roll]');
+    const expr=button?.dataset.roll;
+    if(!button||!expr)return;
+    const d20=/^\s*1?d20(?!\d)/i.test(expr);
+    showMenu(e,d20?[
+      {label:'Roll',hint:expr,run:()=>throwDice(button,expr)},
+      {label:'Advantage',run:()=>throwDice(button,variant(expr,'advantage'),'advantage')},
+      {label:'Disadvantage',run:()=>throwDice(button,variant(expr,'disadvantage'),'disadvantage')}
+    ]:[
+      {label:'Roll',hint:expr,run:()=>throwDice(button,expr)},
+      {label:'Critical hit',hint:variant(expr,'critical'),run:()=>throwDice(button,variant(expr,'critical'),'critical')}
+    ]);
+  }
   function click(e:MouseEvent){
     const el=e.target as HTMLElement;
-    const dice=el.closest<HTMLElement>('[data-roll]')?.dataset.roll;
-    if(dice){
-      const result=roll(dice);
-      if(result)app.notify(entry.name+' · '+dice+' = '+result.total);
-      return;
-    }
+    const button=el.closest<HTMLElement>('[data-roll]');
+    if(button?.dataset.roll){throwDice(button,button.dataset.roll);return}
     const link=el.closest<HTMLAnchorElement>('a.wikilink');
     if(!link)return;
     e.preventDefault();
@@ -62,7 +83,7 @@
   }
 </script>
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
-<article class="reference-card" onclick={click}>
+<article class="reference-card" onclick={click} oncontextmenu={choose}>
   <header>
     <h3>{entry.name||'New creature'}</h3>
     <small>{sourceName(entry)}</small>

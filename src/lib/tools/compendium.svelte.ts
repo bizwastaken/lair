@@ -1,5 +1,6 @@
 // Reuse the shared pack across campaigns, with a fallback for older worlds.
 import { award } from './tableMath';
+import { crOf } from './compendiumFilter';
 import { api } from '../api';
 import { app } from '../store.svelte';
 
@@ -79,12 +80,7 @@ export function xpOf(e:Entry):number {
   return typeof given==='number'?given:award(crOf(e));
 }
 
-export function crOf(e: Entry): string {
-  const cr = e.data.cr;
-  const fraction:Record<string,string>={'0.125':'1/8','0.25':'1/4','0.5':'1/2'};
-  if(fraction[String(cr)])return fraction[String(cr)];
-  return cr == null ? '' : String(typeof cr === 'object' ? cr.cr ?? '' : cr);
-}
+export {crOf};
 
 const crNum = (cr: string) => (cr.includes('/') ? Number(cr.split('/')[0]) / Number(cr.split('/')[1]) : Number(cr) || 0);
 export const profBonus = (cr: string) => Math.max(2, 2 + Math.floor((Math.ceil(crNum(cr)) - 1) / 4));

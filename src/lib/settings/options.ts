@@ -29,6 +29,7 @@ export const OPTIONS:Option[]=[
   {tab:'interface',section:'Notes sidebar',key:'showCounts',label:'Number of notes in each group'},
   {tab:'interface',section:'Motion',key:'reduceMotion',label:'Reduce motion',hint:'Turn off fades and slides.'},
 
+  {tab:'core:initiative',module:'initiative',key:'skipFallen',label:'Skip fallen creatures',hint:'Creatures at 0 HP lose their turn. Players at 0 HP still get theirs.'},
   {tab:'core:dice',module:'dice',key:'diceLog',label:'Rolls to keep in the log'},
   {tab:'core:soundbar',module:'soundbar',section:'Volume levelling',key:'levelMusic',label:'Level background music',hint:'Songs from different sources all play at the same loudness.'},
   {tab:'core:soundbar',module:'soundbar',section:'Volume levelling',key:'levelAmbience',label:'Level ambience',hint:'Off to begin with, so quiet ambience stays quiet.'},

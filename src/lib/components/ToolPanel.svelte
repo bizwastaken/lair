@@ -9,6 +9,7 @@
   import {detached} from '../panes.svelte';
   import InitiativeWidget from '../widgets/InitiativeWidget.svelte';
   import {initiative} from '../tools/initiative.svelte';
+  import {sitsOut} from '../tools/turns';
   import {inDock,inspectCreature,wideTool,toolkit,dock,type Tool} from '../toolkit.svelte';
   import TemplateGallery from './TemplateGallery.svelte';
   import TableLibrary from '../tools/TableLibrary.svelte';
@@ -31,7 +32,7 @@
     if(!c.started)return;
     for(let offset=0;offset<c.list.length;offset++){
       const member=c.list[(c.turn+offset)%c.list.length];
-      if(member.slug)return member;
+      if(member.slug&&!sitsOut(member,app.prefs.skipFallen))return member;
     }
   });
 </script>
