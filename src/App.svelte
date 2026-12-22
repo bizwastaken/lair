@@ -14,6 +14,8 @@
   import ToolPanel from './lib/components/ToolPanel.svelte';
   import { drawer } from './lib/tools/reference.svelte';
   import CampaignDesk from './lib/components/CampaignDesk.svelte';
+  import NoteWindow from './lib/components/NoteWindow.svelte';
+  import TabGhost from './lib/components/TabGhost.svelte';
   import NoteTabs from './lib/components/NoteTabs.svelte';
   import PageScreen from './lib/components/PageScreen.svelte';
   import TypeScreen from './lib/components/TypeScreen.svelte';
@@ -324,6 +326,8 @@
     </div>
   </div>
 
+  {#each app.popped as note (app.worldPath+'-'+note.id)}<NoteWindow id={note.id} at={note.at}/>{/each}
+  <TabGhost/>
   {#if app.settingsOpen}<SettingsWindow/>{/if}
   {#if app.paletteOpen}
     <CommandPalette />

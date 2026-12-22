@@ -36,7 +36,9 @@
   import { isWorldFact,referenceRows } from '../props/reference';
   import type { Field } from '../types';
 
-  let { id, secondary = false }: { id: string; edit?: boolean; secondary?: boolean } = $props();
+  import PaneButton from './PaneButton.svelte';
+  import {noteKey} from '../panes.svelte';
+  let { id, secondary = false, popped = false }: { id: string; edit?: boolean; secondary?: boolean; popped?: boolean } = $props();
 
   let page = $state<Page | null>(null);
   let findingPins=$state(true);
@@ -416,6 +418,12 @@
       flush();
     }
   }
+  /** The main window doesn't hear keys pressed in a note's own window. */
+  function ownKeys(el:HTMLElement){
+    const doc=el.ownerDocument;
+    doc.addEventListener('keydown',onKey);
+    return ()=>doc.removeEventListener('keydown',onKey);
+  }
   const connections = $derived(connected.length);
   let directorySection=$state('');
   function browse(section=''){
@@ -452,10 +460,10 @@
   }
 </script>
 
-<svelte:window onkeydown={onKey} />
+<svelte:window onkeydown={popped?undefined:onKey} />
 
 {#if page}
-  <div class="pg" bind:this={root} class:paired={secondary||!!app.split&&app.view.name==='page'&&app.view.id!==app.split} role="region" aria-label="Page" oncontextmenucapture={pictureMenu} ondragover={(e) => { if (e.dataTransfer?.types.includes('Files')) e.preventDefault(); }} ondrop={e=>locked?e.preventDefault():dropImage(e)}>
+  <div class="pg" bind:this={root} class:paired={secondary||!!app.split&&app.view.name==='page'&&app.view.id!==app.split} role="region" aria-label="Page" {@attach popped&&ownKeys} oncontextmenucapture={pictureMenu} ondragover={(e) => { if (e.dataTransfer?.types.includes('Files')) e.preventDefault(); }} ondrop={e=>locked?e.preventDefault():dropImage(e)}>
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <header class="crumbs" oncontextmenu={(e) => {if(!locked)showMenu(e, pageMenu(page!.id))}}>
       <button class="crumb" onclick={() => app.go({ name: 'type', id: page!.type_id, subtype: partyNote ? 'Party member' : undefined })}>
@@ -470,7 +478,8 @@
       <button class="switch-view" class:on={locked} aria-pressed={locked} aria-keyshortcuts="Control+E Meta+E" title={(locked?'Unlock note':'Lock note')+' ('+shortcut+')'} onclick={toggleLock}>
         <Icon name={locked?'lock':'lock-open'} size={15}/>{locked?'Unlock':'Lock'}
       </button>
-      {#if secondary}
+      {#if popped}<PaneButton id={noteKey(id)} label="note"/>
+      {:else if secondary}
         <button class="ib" title="Open here in the main view" onclick={() => app.moveTab(page!.id,'main')}><Icon name="arrow-left" size={15} /></button>
         <button class="ib" title="Close split view" onclick={() => app.joinPanes()}><Icon name="x" size={15} /></button>
       {:else}

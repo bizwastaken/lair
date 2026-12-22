@@ -7,7 +7,7 @@
   import {api} from '../api';
   import PaneContent from './PaneContent.svelte';
 
-  let {id,title=id,children,wide=false,onreturn,onpop,target}:{target?:HTMLElement;id:string;title?:string;children:Snippet;wide?:boolean;onpop?:()=>void;onreturn?:()=>void}=$props();
+  let {id,title=id,children,wide=false,width,onreturn,onpop,target}:{target?:HTMLElement;id:string;title?:string;children:Snippet;wide?:boolean;width?:number;onpop?:()=>void;onreturn?:()=>void}=$props();
   let anchor:HTMLDivElement;
   let container=$state<HTMLDivElement>();
   // Reparent the live tool when it moves between a workspace tab and the sidebar.
@@ -24,9 +24,12 @@
     let child:Window|null=null;
     let observer:MutationObserver|undefined;
     let timer:number|undefined;
+    // The window keeps the name it was opened with, even if the note is renamed.
+    let opened='';
     function restore(closing=false){
       const win=child;
       child=null;
+      const name=opened;
       clearInterval(timer);
       observer?.disconnect();
       if(menu.open?.pane===id)closeMenu();
@@ -34,15 +37,16 @@
       anchor.append(host);
       if(!closing&&detached[id])onreturn?.();
       delete detached[id];
-      if(win&&!win.closed){win.close();void api.closePane(title+' · Gamemaster').catch(()=>{})}
+      if(win&&!win.closed){win.close();void api.closePane(name).catch(()=>{})}
     }
-    function toggle(){
+    /** Open the window, with its title bar under `at` on the screen when it was dragged out. */
+    function toggle(at?:{x:number;y:number}){
       if(child){restore();return}
       try{
-        child=window.open('about:blank','_blank','popup,resizable=yes,width='+(wide?1180:id==='notes'?380:490)+',height=820');
+        child=window.open('about:blank','_blank','popup,resizable=yes,width='+(width??(wide?1180:id==='notes'?380:490))+',height=820'+(at?',left='+Math.round(at.x-90)+',top='+Math.round(at.y-14):''));
         if(!child)throw Error();
         const win=child, doc=win.document;
-        doc.title=title+' · Gamemaster';
+        doc.title=opened=title+' · Gamemaster';
         const base=doc.createElement('base');
         base.href=document.baseURI;
         doc.head.append(base);

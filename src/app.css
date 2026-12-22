@@ -619,6 +619,7 @@ details.callout[open] > summary::after { content: '−'; }
   --leather-slate:#34383b;
   --paper-shadow:0 2px 4px #452a1008;
 }
+html.dragging-tab,html.dragging-tab *{cursor:grabbing!important;user-select:none}
 html.still *,html.still *::before,html.still *::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 .input::placeholder { color:var(--ink-3); }
 .main .painted-title {

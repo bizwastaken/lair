@@ -1,6 +1,7 @@
 import {activeTab,destination,restoreTabs,type DockTab,type Slot} from './dockLayout';
 import {detached,focusPane,panes} from './panes.svelte';
 import {app} from './store.svelte';
+import {reorder} from './noteTabs';
 import {moduleForTool} from './modules/core';
 export const tools = [
   {name:'Initiative',group:'Play',key:'I',icon:'swords'},
@@ -49,7 +50,25 @@ export function workspace(tool:Tool){
   activate(tool);
 }
 const pinKey='gm-sidebar-pins-v1';
-export const dock=$state({tabs:[] as DockTab[],hidden:false,query:''});
+const orderKey='gm-sidebar-order-v1';
+function readOrder():string[]{
+  try{const saved=JSON.parse(localStorage.getItem(orderKey)??'[]');return Array.isArray(saved)?saved.filter(n=>typeof n==='string'):[]}
+  catch{return []}
+}
+/** Sidebar tabs in the order the DM dragged them into. Tools they never moved follow in the usual order. */
+export function sidebarOrder():Tool[]{
+  const place=(t:Tool)=>{const i=dock.order.indexOf(t.name);return i<0?dock.order.length:i};
+  return sidebarTools().sort((a,b)=>place(a)-place(b));
+}
+export function orderTool(name:string,before:string|null){
+  dock.order=reorder(sidebarOrder().map(t=>t.name),name,before);
+  localStorage.setItem(orderKey,JSON.stringify(dock.order));
+}
+export function orderPreparation(name:string,before:string|null){
+  const names=reorder(preparation.map(t=>t.name),name,before);
+  preparation.sort((a,b)=>names.indexOf(a.name)-names.indexOf(b.name));
+}
+export const dock=$state({order:readOrder(),tabs:[] as DockTab[],hidden:false,query:''});
 export function resetDock(){
   dock.query='';
   dock.tabs=restoreTabs(localStorage.getItem(pinKey),sidebarTools().map(t=>t.name));

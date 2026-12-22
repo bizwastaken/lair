@@ -76,7 +76,7 @@ Notes and map previews share a heading and a short list of worldbuilding facts. 
 
 ## Note tabs and connections
 
-Open a note to keep it in the tab strip. Right-click a tab to pin it, move it to the other pane or close the other unpinned tabs. Middle-click closes an unpinned tab. Drag tabs to reorder or move them between panes. Closing the split reunites the tabs. Pinned tabs and sidebar pins are independent. Open note IDs and the pane layout are remembered on this device for each campaign folder.
+Open a note to keep it in the tab strip. Right-click a tab to pin it, move it to the other pane or close the other unpinned tabs. Middle-click closes an unpinned tab. Hold the left button on any tab to pick it up. Let go on a tab bar to reorder it or move it between panes, near the right edge of a note to open it beside, or anywhere else to give it a window of its own. A label beside the pointer says what will happen, and Escape puts the tab back. Close a note’s window, or press its dock button, to turn it back into a tab. Closing the split reunites the tabs. Pinned tabs and sidebar pins are independent. Open note IDs and the pane layout are remembered on this device for each campaign folder.
 
 Use Add linked note on a location, faction or character to create a related page in the other pane. Give the original note a unique title first. A character’s Where link, a guild’s Base link and a tavern’s Inside field put them in Residents, Local factions and Establishments on a settlement. Ordinary text mentions with wiki links appear in Connections. Property links use titles, so check them after renaming the target.
 
@@ -219,7 +219,7 @@ In the sidebar, **Assets** opens encounters, shops, roll tables and templates. *
 
 ### Right sidebar
 
-Right-click a tool's tab and choose **Open in its own window**, or use the arrow in the corner of a builder, the VTT or the notes sidebar. Drag its title bar to another display. Use **Dock** or close the window to bring it back. The X inside a tool dismisses it. Choosing a detached tool from **Tools** brings its window forward. Keep Gamemaster open while using these windows.
+Tool tabs can be picked up the same way as note tabs. Drop one in the top or bottom half of the right sidebar, move it along its bar to reorder it, or let go anywhere else to open it in its own window. Builders can also go up to the note tabs. You can still right-click a tool's tab and choose **Open in its own window**, or use the arrow in the corner of a builder, the VTT or the notes sidebar. Drag its title bar to another display. Use **Dock** or close the window to bring it back. The X inside a tool dismisses it. Choosing a detached tool from **Tools** brings its window forward. Keep Gamemaster open while using these windows.
 
 **Initiative** and **Creature Pane** open independently. Press Alt + I for the tracker and Alt + B for a creature card. Open both to see them together. Either tool can move to its own window.
 

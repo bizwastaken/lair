@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { emptyTabs, selectTab, mergeTabs, restoreTabs, closeTab } from '../src/lib/noteTabs.ts';
+import { reorder, takeTab, emptyTabs, selectTab, mergeTabs, restoreTabs, closeTab } from '../src/lib/noteTabs.ts';
 import { collectLinks, rolesFor, describeRelation, suggestedRole, directoryCounts, needsDirectory, matchesDirectory } from '../src/lib/connections.ts';
 import { readDraft, sessionTitle, planNote, openTasks, outline, glance, sessionDesk } from '../src/lib/sessionPlan.ts';
 import { cues } from '../src/lib/callouts.ts';
@@ -201,4 +201,18 @@ test('The next session is the planned one, and the last is the latest already pl
   assert.equal(desk.next.page.id,'C');
   assert.equal(desk.last.page.id,'B');
   assert.deepEqual(sessionDesk(pages,[]),{next:undefined,last:undefined});
+});
+
+test('a dragged tab lands where it is dropped, and a popped one leaves the tabs',()=>{
+  assert.deepEqual(reorder(['a','b','c'],'c','a'),['c','a','b']);
+  assert.deepEqual(reorder(['a','b','c'],'a',null),['b','c','a']);
+  assert.deepEqual(reorder(['a','b','c'],'b','b'),['a','b','c']);
+  assert.deepEqual(reorder(['a'],'new','gone'),['a','new']);
+  const t=emptyTabs();
+  for(const id of ['a','b'])selectTab(t,id,'main');
+  selectTab(t,'s','side');
+  assert.equal(takeTab(t,'b'),'main');
+  assert.deepEqual([t.main,t.active,t.closed],[['a'],'a',[]]);
+  assert.equal(takeTab(t,'s'),'side');
+  assert.equal(t.beside,null);
 });

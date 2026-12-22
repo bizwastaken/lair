@@ -3,8 +3,9 @@ import {campaignStyle} from './styleSettings';
 // the actions below; all persistence goes through `api`.
 
 import {kindOf,type Kind} from './books';
+import {focusPane,noteKey} from './panes.svelte';
 import {leavePreparation, showTool, toolkit} from './toolkit.svelte';
-import {emptyTabs, restoreTabs, selectTab, closeTab, mergeTabs, type Pane} from './noteTabs';
+import {emptyTabs, restoreTabs, selectTab, closeTab, mergeTabs, takeTab, type Pane} from './noteTabs';
 import { wayfarer } from './tools/wayfarer.svelte';
 import { pageFields } from './props/fields';
 import type { Roll } from './tools/dice';
@@ -118,7 +119,7 @@ class AppState {
   private get tabKey() { return 'gamemaster.tabs.v1.'+this.worldPath; }
   private keepTabs(){
     if(!this.worldPath)return;
-    try { localStorage.setItem(this.tabKey,JSON.stringify({...this.tabs,closed:[]})); }
+    try { localStorage.setItem(this.tabKey,JSON.stringify({...this.tabs,main:[...this.tabs.main,...this.popped.map(p=>p.id)],closed:[]})); }
     catch { this.notify('Could not remember the tab layout on this device.','error'); }
   }
   private syncTabs(){
@@ -127,8 +128,24 @@ class AppState {
     }
     this.keepTabs();
   }
+  /** Notes in windows of their own, and the pane each came from. They come back as tabs after a restart. */
+  popped=$state.raw<{id:string;pane:Pane;at?:{x:number;y:number}}[]>([]);
+  private showPopped(id:string){return this.popped.some(p=>p.id===id)&&focusPane(noteKey(id))}
+  popNote(id:string,at?:{x:number;y:number}){
+    if(!this.pageById.has(id)||this.showPopped(id))return;
+    const pane=takeTab(this.tabs,id);
+    this.popped=[...this.popped,{id,pane,at}];
+    this.syncTabs();
+  }
+  /** The note's window has closed, so it is a tab again. */
+  dockNote(id:string){
+    const note=this.popped.find(p=>p.id===id);
+    if(!note)return;
+    this.popped=this.popped.filter(p=>p!==note);
+    this.moveTab(id,note.pane);
+  }
   moveTab(id:string,pane:Pane,before?:string|null){
-    if(!this.pageById.has(id))return;
+    if(!this.pageById.has(id)||this.showPopped(id))return;
     leavePreparation();
     if(pane==='main' && this.tabs.active!==id)this.rememberView();
     this.lockNew(id);
@@ -280,7 +297,7 @@ class AppState {
     this.settings = await api.openWorld(folder, create);
     wayfarer.reset();
     this.lockedTabs.clear();
-    this.tabs=emptyTabs();
+    this.tabs=emptyTabs();this.popped=[];
     this.sidekick = newSidekick();
     this.worldPath = folder;
     this.view = { name: 'home' };
@@ -304,7 +321,7 @@ class AppState {
     this.forwardStack=[];this.noteHistory=null;
     this.sidekick = newSidekick();
     this.lockedTabs.clear();
-    this.tabs=emptyTabs();
+    this.tabs=emptyTabs();this.popped=[];
     this.view={name:"home"};
     this.worldPath = null;
     this.types = [];
@@ -394,6 +411,7 @@ class AppState {
   private navigate(v:View){
     const core=moduleForView(v.name);
     if(core&&!this.moduleOn(core.id))v={name:'home'};
+    if(v.name==='page'&&this.showPopped(v.id))return;
     leavePreparation();
     if(v.name==='page'){
       if(!v.edit)this.lockNew(v.id);
@@ -412,7 +430,7 @@ class AppState {
     if(v.name==='settings'){this.paletteOpen=false;this.settingsOpen={tab:v.tab??'general'};return}
     const core=moduleForView(v.name);
     if(core&&!this.moduleOn(core.id)){this.paletteOpen=false;return this.moduleIsOff(core.name)}
-    if(v.name==='page' && (!this.pageById.has(v.id)||this.deleting.has(v.id)))return;
+    if(v.name==='page' && (!this.pageById.has(v.id)||this.deleting.has(v.id)||this.showPopped(v.id)))return;
     if(v.name!=='page'||this.tabs.active!==v.id)this.rememberView();
     this.navigate(v);
   }
@@ -493,6 +511,7 @@ class AppState {
     }
     catch(error){this.deleting.delete(id); throw error}
     this.lockedTabs.delete(id);
+    this.popped=this.popped.filter(p=>p.id!==id);
     closeTab(this.tabs,id,true);
     if(this.noteHistory?.page===id)this.noteHistory=null;
     if(this.playerView===id)this.playerView=null;

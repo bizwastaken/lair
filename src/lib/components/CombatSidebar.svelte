@@ -6,7 +6,8 @@
   import ResizeHandle from './ResizeHandle.svelte';
   import {detached,panes} from '../panes.svelte';
   import {showMenu,type MenuItem} from '../contextmenu.svelte';
-  import {wideTool,workspace,active,dismiss,dock,pinTab,placeTool,sidebarTools,type Tool} from '../toolkit.svelte';
+  import {wideTool,workspace,active,dismiss,dock,pinTab,placeTool,sidebarOrder,sidebarTools,type Tool} from '../toolkit.svelte';
+  import {grab,markerIn,tabDrag} from '../tabDrag.svelte';
   import {opposite,type Slot} from '../dockLayout';
 
   let {hosts=$bindable()}:{hosts:Record<string,HTMLElement|undefined>}=$props();
@@ -30,6 +31,8 @@
   const label=(tool:Tool)=>tool.name==='Creatures'?'Creature Pane':tool.name;
   const opened=$derived(sidebarTools().filter(t=>dock.tabs.some(tab=>tab.name===t.name)));
   $effect(()=>{localStorage.setItem('gm-sidebar-hidden',String(dock.hidden))});
+  /** The half a dragged tool would land in. */
+  const landing=$derived(tabDrag.item&&!tabDrag.target.bar&&(tabDrag.target.to==='top'||tabDrag.target.to==='bottom')?tabDrag.target.to:null);
   function resize(value:number){
     split=value;
     localStorage.setItem('gm-combat-divider',String(value));
@@ -60,13 +63,13 @@
     {@const tab=active(slot)}
     {@const current=opened.find(t=>t.name===tab?.name)}
     {#if current&&tab}
-      <section class:bottom={slot==='bottom'} aria-label={slot+' tools'}>
+      <section class:bottom={slot==='bottom'} class:landing={paired&&landing===slot} aria-label={slot+' tools'}>
         <!-- svelte-ignore a11y_no_static_element_interactions -->
         <header oncontextmenu={e=>tabMenu(e,current,slot)}>
-          <nav aria-label={slot+' tabs'}>
-            {#each sidebarTools().filter(t=>!detached[t.name]&&dock.tabs.some(v=>v.slot===slot&&v.name===t.name)) as tool (tool.name)}
+          <nav aria-label={slot+' tabs'} data-tabs={slot} class:at-end={markerIn(slot)===''}>
+            {#each sidebarOrder().filter(t=>!detached[t.name]&&dock.tabs.some(v=>v.slot===slot&&v.name===t.name)) as tool (tool.name)}
               {@const pinned=dock.tabs.find(v=>v.name===tool.name)?.pinned}
-              <button class="tab" aria-label={label(tool)} title={label(tool)+(pinned?' · Pinned':'')+' · Right-click for more'} aria-pressed={current===tool}
+              <button class="tab" data-tab={tool.name} class:target={markerIn(slot)===tool.name} onpointerdown={e=>grab(e,{tool,title:label(tool),icon:tool.icon})} aria-label={label(tool)} title={label(tool)+(pinned?' · Pinned':'')+' · Drag to move, or right-click for more'} aria-pressed={current===tool}
                 onclick={()=>placeTool(tool,slot)} oncontextmenu={e=>tabMenu(e,tool,slot)}>
                 <Icon name={tool.icon} size={15}/>
                 {#if current===tool}<span>{label(tool)}</span>{:else if pinned}<Icon name="pin" size={10}/>{/if}
@@ -82,6 +85,7 @@
       </section>
     {/if}
   {/each}
+  {#if landing&&!paired}<div class="half" class:lower={landing==='bottom'}></div>{/if}
   <!-- Keep each tool mounted once so switching tabs, moving and detaching preserve draft input. -->
   {#each opened as tool (tool.name)}
     <div bind:this={hosts[tool.name]} class="content" class:bottom={active('bottom')?.name===tool.name}
@@ -102,6 +106,11 @@
   section :global([role=separator]),header{pointer-events:auto}
   .paired section:not(.bottom),.paired .content:not(.bottom){bottom:calc(100% - var(--split))}
   .paired .bottom{top:var(--split)}
+  .landing,.half{box-shadow:inset 0 0 0 2px var(--accent);z-index:4}
+  .half{position:absolute;inset:0 0 50%;pointer-events:none}
+  .half.lower{inset:50% 0 0}
+  header button.target{box-shadow:inset 2px 0 var(--accent)}
+  nav.at-end{box-shadow:inset -2px 0 var(--accent)}
   .content{margin-top:var(--bar)}
   header,nav,header button{display:flex;align-items:center}
   header{height:var(--bar);padding:0 8px;gap:2px;background:var(--bg-embed);border-block:1px solid var(--line)}

@@ -1,7 +1,9 @@
 // The main window owns all stores. Each secondary window hosts one live DOM subtree.
 export const detached=$state<Record<string,boolean>>({});
-type WindowPane={toggle:()=>void; reset:()=>void; active:()=>boolean; focus:()=>void};
+type WindowPane={toggle:(at?:{x:number;y:number})=>void; reset:()=>void; active:()=>boolean; focus:()=>void};
 export const panes=new Map<string,WindowPane>();
+/** The window of a popped-out note. */
+export const noteKey=(id:string)=>'note:'+id;
 export function activePane(){
   for(const [id,pane] of panes)if(pane.active())return id;
 }
