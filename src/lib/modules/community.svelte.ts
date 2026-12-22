@@ -41,7 +41,8 @@ class Community {
   /** Re-read the folder and bring what's running in line with it. */
   async load(){
     const world=app.worldPath;
-    const files=await api.listModules().catch(error=>{app.notify('Could not read the modules folder: '+error,'error');return []});
+    // On the bookshelf no world is open, so there is no folder to read.
+    const files=!world&&api.backend==='sqlite'?[]:await api.listModules().catch(error=>{app.notify('Could not read the modules folder: '+error,'error');return []});
     if(world!==app.worldPath)return;
     this.installed=files.map(f=>{
       try{
