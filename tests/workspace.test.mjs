@@ -174,3 +174,17 @@ test('party goals surface active lines and aliases from a character note',()=>{
   assert.equal(personalGoal({props:{},body}),'Find the guide');
   assert.equal(personalGoal({props:{objective:'Keep watch'},body}),'Keep watch');
 });
+
+import {BUILTIN_TEMPLATES} from '../src/lib/templates.ts';
+import {noteThreads} from '../src/lib/threads.ts';
+test('an untouched party member note adds no goals or threads, and hooks stay out of player view',()=>{
+  const {body}=BUILTIN_TEMPLATES.find(t=>t.subtype==='Party member');
+  const goal=b=>personalGoal({props:{},body:b});
+  assert.equal(goal(body),'');
+  assert.deepEqual(noteThreads(body),[]);
+  assert.equal(goal(body.replace('**Long-term**\n\n- [ ] ','**Long-term**\n\n- [ ] Rebuild the inn')),'Rebuild the inn');
+  assert.equal(goal(body.replace('haunt them? %%','haunt them? %%\nA broken oath')),'A broken oath');
+  const hooks=body.split('## Hooks for the DM')[1].split('\n## ')[0];
+  assert.ok(hooks.includes('Loves:'));
+  assert.ok(hooks.trim().split('\n').slice(1).filter(Boolean).every(line=>line.startsWith('>')));
+});

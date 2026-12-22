@@ -12,6 +12,8 @@ Click + Create beside Notes or press Alt + N. Canvas starts a new board. Card op
 
 Choose a category on the left to browse its templates, or search across all categories. Use Blank to start with the usual properties for that category. Event → Quest records a dated milestone. Quest log tracks the objective itself. Ecology groups Flora and Fauna. Existing plant and animal notes keep their original types.
 
+The **Party member** template follows the full player note from your TheBadDM vault. Fill in only the parts you need, or use Customise to leave sections out. Its hooks are in a secret callout, hidden in player view. A birthday places the character on the Timeline.
+
 ## Browsing a note
 
 Click text to edit it in place. A filled callout renders once you leave it. Click its body to edit it again. Use **Contents** to jump to a heading.
