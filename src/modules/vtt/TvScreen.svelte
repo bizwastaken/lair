@@ -1,10 +1,11 @@
 <script lang="ts">
-  // Everything here is seen by the players. Never add tokens, names, the party marker or
+  // Everything here is seen by the players. Never add tokens, names, the DM's notes, the party marker or
   // wall lines over map art: they give away what the fog is hiding.
   import {tv} from './tv.svelte';
   import {tvBox,pixelsPerInch} from './tvView';
   import {pathCells} from './scene';
   import Mist from './Mist.svelte';
+  import AreaMark from './AreaMark.svelte';
 
   const scene=$derived(tv.black?undefined:tv.scene);
   const box=$derived(tvBox(tv.setup,tv.window,tv.screen,tv.scene?.grid??24,tv.height,tv.center[tv.key]));
@@ -31,19 +32,17 @@
               {#if !(wall.door&&wall.open)}<line x1={wall.a.x} y1={wall.a.y} x2={wall.b.x} y2={wall.b.y} stroke={wall.door?'#8a5a2b':'#33251a'} stroke-width={size*.16} stroke-linecap="square"/>{/if}
             {/each}
           {/if}
+          {#each scene.areas as area (area.id)}<AreaMark {area} {scene} height={tv.height}/>{/each}
           <rect x="-2" y="-2" width="1204" height={tv.height+4} mask="url(#tv-mist)" fill="#000"/>
           {#if tv.shape}
-            {@const {a,b,tool,label}=tv.shape}
-            <g fill="#e9b44c" fill-opacity=".38" stroke="#e9b44c" stroke-width={size*.06}>
-              {#if tool==='Measure'}
+            {@const {a,b,area,label}=tv.shape}
+            {#if area}<AreaMark {area} {scene} height={tv.height}/>
+            {:else}
+              <g fill="#e9b44c" fill-opacity=".38" stroke="#e9b44c" stroke-width={size*.06}>
                 {#each pathCells(a,b,scene) as p}<rect x={p.x-size/2} y={p.y-size/2} width={size} height={size}/>{/each}
                 <line x1={a.x} y1={a.y} x2={b.x} y2={b.y}/>
-              {:else if tool==='Radius'}<circle cx={a.x} cy={a.y} r={Math.hypot(b.x-a.x,b.y-a.y)}/>
-              {:else}
-                {@const x=(b.y-a.y)/2}{@const y=(a.x-b.x)/2}
-                <polygon points={[a.x,a.y,b.x+x,b.y+y,b.x-x,b.y-y].join(' ')}/>
-              {/if}
-            </g>
+              </g>
+            {/if}
             <text x={b.x} y={b.y-size*.7} transform={`rotate(${-tv.setup.rotation} ${b.x} ${b.y})`} text-anchor="middle" font-size={size*.5} font-weight="600" fill="#fff4da" stroke="#000" stroke-width={size*.12} paint-order="stroke">{label}</text>
           {/if}
         </g>

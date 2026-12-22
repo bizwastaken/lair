@@ -1,4 +1,5 @@
 <script lang="ts" module>
+  import Flame from '@lucide/svelte/icons/flame';
   import DoorOpen from '@lucide/svelte/icons/door-open';
   import Rows2 from '@lucide/svelte/icons/rows-2';
   import ArrowDown from '@lucide/svelte/icons/arrow-down';
@@ -121,7 +122,7 @@
   import Grid2X2 from '@lucide/svelte/icons/grid-2x2';
 
   export const ICONS = {
-    'door-open':DoorOpen, lock:Lock, 'lock-open':LockOpen, waves:Waves, orbit:Orbit, route: Route, ruler: Ruler, 'brick-wall': BrickWall, circle: Circle, triangle: Triangle, 'grid-2x2': Grid2X2,
+    flame:Flame, 'door-open':DoorOpen, lock:Lock, 'lock-open':LockOpen, waves:Waves, orbit:Orbit, route: Route, ruler: Ruler, 'brick-wall': BrickWall, circle: Circle, triangle: Triangle, 'grid-2x2': Grid2X2,
     dna:Dna, crown:Crown, wand:Wand, star:Star, tent:Tent, sword:Sword,
     'beer': IcBeer,
     'store': IcStore,

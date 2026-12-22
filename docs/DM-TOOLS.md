@@ -225,6 +225,10 @@ In **Style Settings → Cartography**, set the campaign’s colours, marker shap
 
 Right-click to place a pin or drag a note onto the map. Edit a pin to give it a custom colour, shape or name visibility. Mark a capital as **Prominent** to give its name priority as you zoom out. **Avoid overlaps** hides crowded names until you zoom in or hover.
 
+**Undo** and **Redo** in the map's toolbar (Ctrl + Z, Ctrl + Shift + Z, or Cmd on a Mac) step through the last 40 changes to pins, routes, territories, scale and style while the map is open. While you draw, Ctrl + Z removes the last point.
+
+The **Party** flag marks where the party is, taken from **Party → Overview**. On a wider map it sits on the pin whose nested map leads there. Select any pin and choose **Party is here** to move them. With a scale set, selecting another place shows the time and distance from the party, straight there and along your saved routes. Routes join up where they share a pin. Times are on foot at 8 hours a day, and difficult terrain counts double.
+
 Type a layer name such as Trade or Ruins on a pin. Reuse that name on other pins and open **Pins** to toggle the whole layer. Editing reveals all layers. Finding a hidden place in the index temporarily shows its pin. Layer visibility is a viewing preference and does not control player access.
 
 Use **Measure → Set scale** to calibrate the map. The distance bar updates as you zoom. You can hide the compass rose on artwork that already has one.
@@ -239,13 +243,29 @@ When opening an older campaign, unlinked maps with the original Battle map numbe
 
 Open **Grid**, set the number of squares to trace and choose **Align grid**. Start on a printed grid corner and drag straight along one row or column for that many squares. A longer span improves accuracy. Use the X and Y sliders for fine adjustments. Set the feet per square and change the ink strength, or turn off Visible and keep Snap on for a map that already has lines. Calibration assumes an upright square grid. It leaves existing token centres and walls where you put them.
 
-Scroll to zoom. Drag the background in Move or use the middle mouse button to pan when zoomed in. F fits the map. Measure highlights the squares along your path, excluding your starting square. Set Feet per square and choose how diagonal steps count in Grid or Measure. By default each diagonal costs one square. Alternating counts successive diagonals as one, two, one, two. Radius and Cone use whole squares for their length and preserve the direction of the drag. The cone is as wide at its far end as it is long. Wall draws one segment per drag. Door draws a closed door and makes its own gap if you draw it along a wall. In Move, click a door to open or close it. With Wall or Door selected, right-click a segment to remove it. Cover adds fog, then Reveal and Hide paint with an adjustable brush. Tick **Drag a box** to reveal or hide a whole room at once. Escape cancels a drag or returns to Move.
+Scroll or pinch to zoom. Drag the background in Move, hold Space and drag with any tool, or use the middle mouse button to pan when zoomed in. F fits the map. Measure highlights the squares along your path, excluding your starting square. Set Feet per square and choose how diagonal steps count in Grid or Measure. By default each diagonal costs one square. Alternating counts successive diagonals as one, two, one, two. Escape stops a wall you are tracing, cancels a drag or returns to Move.
+
+**Walls.** Click corner to corner to trace a wall, and right-click, press Escape or return to the first corner to stop. You can still drag a single wall. Choose **Room** to drag out all four walls at once. Rooms side by side share a wall, and existing doors stay open. Hold Alt (Option on a Mac) to ignore the grid, for caves. Door draws a closed door and makes its own gap along a wall. In Move, click a door to open or close it. With Wall or Door selected, right-click a segment to remove it.
+
+**Fog.** Cover adds fog, which you see as a striped shade so it stands out from dark artwork. Reveal and Hide can use a brush, a box or **Room**. Room takes one click and shows or covers everything in view from that spot, up to the walls and shut doors.
+
+**Areas.** Choose Circle, Cone, Line or Square, pick a colour and drag. The squares it covers light up here and on the TV: a square counts when its centre is inside. **Keep on map** (or Enter) leaves it there for a lasting spell or hazard. In Move, drag a kept area to shift it by whole squares, and right-click it to remove it. A cone is as wide at its far end as it is long.
+
+**Notes.** Choose Note and click a room to number it and write what is there, or drag any note from the sidebar onto the map. The list in the side panel jumps to each one. Only you see these.
+
+| Key | Tool | Key | Tool |
+| --- | --- | --- | --- |
+| V | Move | D | Door |
+| P | Party | R | Reveal |
+| M | Measure | H | Hide |
+| A | Area | N | Note |
+| W | Wall | G | Grid |
 
 ### Player screen for a TV
 
 Choose **Player screen** in the VTT header. Drag the new window onto the TV and double-click it, or choose **Full screen**. The screen starts black. Press **Show map** when you are ready, and **Blackout** to hide it again. On the player screen itself, F toggles full screen and B toggles the blackout.
 
-Players see the map, solid fog, the grid, and your Measure, Radius and Cone shapes. They never see the party marker, creature tokens, names, or walls drawn over map art. The TV keeps its map while you read notes or prepare another battlemap. Use **Put … on TV** to switch.
+Players see the map, solid fog, the grid, your Measure line and spell areas. Kept areas stay under the fog. They never see the party marker, your notes, creature tokens, names, or walls drawn over map art. The TV keeps its map while you read notes or prepare another battlemap. Use **Put … on TV** to switch.
 
 **Full map** fits everything on the screen. **Mini scale** makes one square match a mini’s base. Open **TV size** once per TV, enter the screen’s diagonal, and choose **Show test bar**. If the bar doesn’t measure 152 mm, type what you measured and choose **Correct**. In Mini scale, a dashed gold frame on your map shows what fits on the TV. Drag its edge to move it. **Turn** rotates the picture and **Dim** cuts glare. These settings stay on this computer.
 
@@ -255,7 +275,7 @@ Choose **Party** and click where the party stands. The first time, this covers t
 
 ### Run an encounter
 
-Tokens are optional and only you see them. Open **Creature tokens** in the VTT’s side panel, or drag a note from the sidebar to the table to place a linked token. You can also place a named token, search for a character or creature, or use + beside an existing combatant. Linked tokens use the note banner when available. Select a size from 1 × 1 to 4 × 4. Duplicate creates an independent token. Enable Show names on map for labels.
+Tokens are optional and only you see them. Open **Creature tokens** in the VTT’s side panel to place a named token, search for a character or creature, or use + beside an existing combatant. Linked tokens use the note banner when available. Select a size from 1 × 1 to 4 × 4. Duplicate creates an independent token. Enable Show names on map for labels.
 
 Select a token and choose **Add to initiative**. Set current HP, maximum HP and AC. Enter the damage or healing amount between the two HP buttons, then click minus or plus. A gold dot marks a condition. Hover for details. Click the active combatant’s name to find its token. Alt + I opens the full tracker.
 

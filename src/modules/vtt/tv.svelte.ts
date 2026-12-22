@@ -3,7 +3,7 @@ import {mount,unmount} from 'svelte';
 import {app} from '../../lib/store.svelte';
 import {api} from '../../lib/api';
 import {defaultSetup,type TvSetup} from './tvView';
-import type {Point,Scene,Stroke} from './scene';
+import type {Area,Point,Scene,Stroke} from './scene';
 import TvScreen from './TvScreen.svelte';
 
 const KEY='gamemaster-tv';
@@ -12,7 +12,8 @@ function stored():TvSetup{
   try{return {...defaultSetup(),...JSON.parse(localStorage.getItem(KEY)??'{}')}}catch{return defaultSetup()}
 }
 
-export type Shape={tool:'Measure'|'Radius'|'Cone';a:Point;b:Point;label:string};
+/** What the DM is drawing right now: a ruler, or a spell area. */
+export type Shape={area?:Area;a:Point;b:Point;label:string};
 class Tv {
   open=$state(false);
   black=$state(true);

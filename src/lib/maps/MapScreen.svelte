@@ -6,7 +6,7 @@
   import {categories,finishes,mapLook,labelLayout,distanceBar} from './cartography';
   import {cardTypeIds} from '../seed';
   import PlaceLinks from './PlaceLinks.svelte';
-  import {ancestors,blockedMaps,restoreCamera,validBorder,labelPoint,landmark,inks,type MapIndex,type Territory} from './atlas';
+  import {ancestors,blockedMaps,restoreCamera,validBorder,nameSpot,partyPin,landmark,inks,type MapIndex,type Territory} from './atlas';
   import {journey,walking,validPace,type Pace} from './routes';
   import { onMount,untrack } from 'svelte';
   import { app } from '../store.svelte';
@@ -18,8 +18,9 @@
   import {allFields,hasValue} from '../props/fields';
   import {referenceRows} from '../props/reference';
   import type {PageSummary} from '../types';
+  import {emptyParty,type PartyDesk} from '../party';
   import { linkTitle } from '../links';
-  import {describe,scaleFor,lengthOf,linkStops,followPins,allRough,type Waypoint,type MapScale,type MapRoute} from './routes';
+  import {describe,scaleFor,lengthOf,linkStops,followPins,allRough,curve,trace,nameStretch,byRoad,type Waypoint,type MapScale,type MapRoute} from './routes';
   import { pickImage } from '../image';
 
   let { id,focus,place,via }: { id: string;via?:string[];focus?:string;place?:string } = $props();
@@ -128,6 +129,27 @@
   const measured=$derived(draft.length===2?describe(draft,aspect,map?.data.scale,nat.w):'');
   const calibration=$derived(scaleFor(draft,aspect,known,unit));
   const visible=$derived((map?.data.routes??[]).filter(r=>!r.hidden&&r.id!==routeId));
+  // Undo covers everything saved with the map except where you were looking.
+  let past=$state.raw<string[]>([]),future=$state.raw<string[]>([]),settled='';
+  const contents=()=>JSON.stringify({...$state.snapshot(map!.data),view:undefined});
+  function record(){
+    const now=contents();
+    if(now===settled)return;
+    past=[...past.slice(-39),settled];future=[];settled=now;
+  }
+  function restore(redo=false){
+    if(!map||drag)return;
+    record();
+    const next=(redo?future:past).at(-1);
+    if(next===undefined)return;
+    if(redo){future=future.slice(0,-1);past=[...past,settled]}
+    else{past=past.slice(0,-1);future=[...future,settled]}
+    settled=next;
+    map.data={...JSON.parse(next),view:map.data.view};
+    if(!map.data.pins.some(p=>p.id===sel))sel=null;
+    pendingRemoval='';
+    touch();
+  }
   function begin(kind?:'route'|'scale',route?:MapRoute){
     compact=false;territory=undefined;pace=route?.pace?{...route.pace}:walking(map?.data.scale);
     adjusting=false;drawing=kind;draft=route?structuredClone($state.snapshot(route.points)):[];
@@ -210,6 +232,7 @@
     followPins(m.data.routes??[],m.data.pins);
     labels=!m.data.hideNames;
     map = m;
+    past=[];future=[];settled=contents();
     const list=await api.listMaps();
     if(mid!==id)return;
     all=list;
@@ -232,6 +255,7 @@
     if(!map||(!timer&&!failed))return pending;
     clearTimeout(timer);
     timer=undefined;
+    record();
     const snapshot=$state.snapshot(map);
     if(nat.w&&size.w&&size.h)snapshot.data.view={...view,w:size.w,h:size.h};
     snapshot.data.hideNames=!labels;
@@ -268,7 +292,7 @@
     const r = el!.getBoundingClientRect();
     const px = e.clientX - r.left;
     const py = e.clientY - r.top;
-    const k = Math.min(8, Math.max(0.05, view.k * Math.exp(-e.deltaY * 0.0022)));
+    const k = Math.min(8, Math.max(0.05, view.k * Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0022))));
     view = { k, x: px - ((px - view.x) / view.k) * k, y: py - ((py - view.y) / view.k) * k };
     touch();
   }
@@ -461,12 +485,75 @@
     if(p.id===sel||p.nameMode==='always')return false;
     return p.nameMode==='hover'||look.names==='hover'||(look.names==='smart'&&!readable.has(p.id));
   }
+  const zoom=$derived(view.k);
+  // Minutes are noise on a journey of days.
+  const brief=(time:string)=>time.includes('day')?time.replace(/ \d+ min$/,''):time;
+  // Territory names keep clear of pins, so work them out in screen pixels at this zoom.
+  const areaNames=$derived.by(()=>{
+    if(!labels||!nat.w)return [];
+    const w=nat.w*zoom,h=nat.h*zoom;
+    const taken=markers.flatMap(p=>{
+      const x=p.x*w,y=p.y*h,half=markerSize(p)/2+4;
+      const title=nameOf(p),wide=Math.min(96,12+title.length*look.textSize*.31);
+      return [{l:x-half,r:x+half,t:y-markerSize(p)-4,b:y+4},...(title&&!quiet(p)?[{l:x-wide,r:x+wide,t:y+2,b:y+look.textSize*1.2+13}]:[])];
+    });
+    if(party){
+      const x=party.x*w,y=party.y*h-markerSize(party);
+      taken.push({l:x-38,r:x+38,t:y-30,b:y});
+    }
+    for(const route of visible)for(const p of trace(route.points.map(p=>({x:p.x*w,y:p.y*h}))))taken.push({l:p.x-9,r:p.x+9,t:p.y-9,b:p.y+9});
+    return regions.flatMap(region=>{
+      const spot=nameSpot(region.points.map(p=>({x:p.x*w,y:p.y*h})),region.name,taken);
+      return spot?[{region,...spot}]:[];
+    });
+  });
+  const roads=$derived(visible.map(r=>{
+    const at=r.points.map(p=>({x:p.x*nat.w,y:p.y*nat.h}));
+    // Names read left to right, whichever way the route was plotted.
+    const flip=at[0].x>at.at(-1)!.x;
+    const stops=flip?at.toReversed():at,line=trace(stops.map(p=>({x:p.x*zoom,y:p.y*zoom})));
+    const time=map?.data.scale?brief(journey(r.points,aspect,map.data.scale,r.pace)):'';
+    for(const text of [...(time?[r.name+' · '+time]:[]),r.name]){
+      const spot=nameStretch(line,text.length*7.2);
+      if(spot!==undefined)return {id:r.id,path:curve(stops),text,spot};
+    }
+    return {id:r.id,path:'',text:'',spot:0};
+  }));
+
+  // The party's place comes from the Party page, so there is nothing extra to keep up to date.
+  const desk=$derived((app.settings.partyDeskV1 as PartyDesk|undefined)??emptyParty());
+  const isParty=(pin:MapPin)=>{
+    const at=desk.location;
+    if(!at)return false;
+    const page=pageOf(pin);
+    if(at.note)return page?.id===at.note;
+    return !page&&nameOf(pin).trim().toLowerCase()===at.name.trim().toLowerCase();
+  };
+  const party=$derived(partyPin(map?.data.pins??[],index,isParty));
+  async function moveParty(pin:MapPin){
+    const world=app.worldPath,before=app.settings.partyDeskV1,page=pageOf(pin);
+    try{await app.setSetting('partyDeskV1',{...$state.snapshot(desk),location:{name:nameOf(pin),...(page&&{note:page.id})}})}
+    catch{if(world===app.worldPath){app.settings.partyDeskV1=before;app.notify('Could not save the party location.','error')}}
+  }
+  const trips=$derived.by(()=>{
+    const scale=map?.data.scale;
+    if(!scale||!party||!selected||party.id===selected.id)return [];
+    const road=byRoad(party.id,selected.id,visible,aspect);
+    return [['By road',road],['Straight there',[party,selected].map(({x,y})=>({x,y}))]].flatMap(([label,points])=>
+      points?[{label:label as string,far:describe(points as Waypoint[],aspect,scale),time:brief(journey(points as Waypoint[],aspect,scale))}]:[]);
+  });
   function toggleStyle(){
     styling=!styling;
     borders=false;routesOpen=false;editing=false;gazetteer=false;sel=null;
   }
   function keys(e: KeyboardEvent) {
     if ((e.target as HTMLElement).closest('.split-pane,input, textarea, select, [contenteditable]')||app.paletteOpen||app.gallery||document.querySelector('dialog[open]')) return;
+    if((e.ctrlKey||e.metaKey)&&!e.altKey&&/^[zy]$/i.test(e.key)){
+      e.preventDefault();
+      if(drawing)draft.pop();
+      else restore(e.key.toLowerCase()==='y'||e.shiftKey);
+      return;
+    }
     if ((e.key === 'Delete' || e.key === 'Backspace') && editing && sel) removePin(sel);
     if (e.key === 'Escape'){
       if(placing){app.view={name:'map',id};return}
@@ -500,6 +587,8 @@
         <strong class="placement">Click to place {placing.title}</strong>
         <button class="btn small" onclick={()=>app.view={name:'map',id}}>Cancel</button>
       {:else}
+      <button class="btn icon small ghost" title="Undo (Ctrl + Z)" aria-label="Undo" disabled={!past.length||!!drawing} onclick={()=>restore()}><Icon name="undo-2" size={15}/></button>
+      <button class="btn icon small ghost" title="Redo (Ctrl + Shift + Z)" aria-label="Redo" disabled={!future.length||!!drawing} onclick={()=>restore(true)}><Icon name="redo-2" size={15}/></button>
       <button class="btn small" class:primary={measuring} aria-pressed={measuring} disabled={!nat.w||!!drawing&&!measuring} onclick={toggleMeasure}><Icon name="ruler" size={14}/>Measure</button>
       <button class="btn small" class:primary={borders} aria-pressed={borders} disabled={!nat.w||!!drawing&&drawing!=='territory'} onclick={toggleBorders}><Icon name="layers" size={14}/>Territories</button>
       <button class="btn small" class:primary={routesOpen} onclick={toggleRoutes} disabled={!nat.w||drawing==='territory'}><Icon name="route" size={14}/>Routes</button>
@@ -528,6 +617,10 @@
           {#if nat.w}
             <svg class="regions" width={nat.w} height={nat.h} aria-hidden="true">
               {#each regions as region (region.id)}
+                {@const shape=region.points.map(p=>p.x*nat.w+','+p.y*nat.h).join(' ')}
+                <!-- A band of colour just inside the border, as on a printed atlas. -->
+                <clipPath id={'area-'+region.id}><polygon points={shape}/></clipPath>
+                <polygon points={shape} clip-path={'url(#area-'+region.id+')'} fill="none" stroke={region.color} stroke-opacity={Math.min(.6,look.tint/100+.22)} stroke-width={22/view.k} stroke-linejoin="round"/>
                 <polygon points={region.points.map(p=>p.x*nat.w+','+p.y*nat.h).join(' ')} fill={region.color} fill-opacity={look.tint/100}
                   stroke={region.color} stroke-width={2.5/view.k} stroke-dasharray={region.dashed?8/view.k+' '+4/view.k:undefined} stroke-linejoin="round"/>
               {/each}
@@ -536,32 +629,38 @@
                   stroke-width={3/view.k} stroke-dasharray={territory.dashed?8/view.k+' '+4/view.k:undefined} stroke-linejoin="round"/>
               {/if}
             </svg>
-            {#if labels}
-              {#each regions as region (region.id)}
-                {@const center=labelPoint(region.points)}
-                {@const owner=app.pageById.get(region.owner??'')}
-                <span class="area-name" style:left={center.x*nat.w+'px'} style:top={center.y*nat.h+'px'} style:transform={'translate(-50%,-50%) scale('+1/view.k+')'}>
-                  {region.name}{#if owner&&owner.title!==region.name}<small>{owner.title}</small>{/if}
-                </span>
-              {/each}
-            {/if}
+            {#each areaNames as {region,x,y,size} (region.id)}
+              {@const owner=app.pageById.get(region.owner??'')}
+              <span class="area-name" style:left={x/view.k+'px'} style:top={y/view.k+'px'} style:font-size={size+'px'} style:transform={'translate(-50%,-50%) scale('+1/view.k+')'}>
+                {region.name}{#if owner&&owner.title!==region.name}<small>{owner.title}</small>{/if}
+              </span>
+            {/each}
             <svg class="tracks" width={nat.w} height={nat.h} aria-hidden="true">
               {#each [...visible.map(r=>r.points),...(drawing==='territory'?[]:[draft])] as path}
-                {@const line=path.map(p=>p.x*nat.w+','+p.y*nat.h).join(' ')}
+                {@const at=path.map(p=>({x:p.x*nat.w,y:p.y*nat.h}))}
+                {@const line=ruler&&path===draft?'M'+at.map(p=>p.x+' '+p.y).join(' L'):curve(at)}
                 {#if path.length>1}
-                  <polyline points={line} fill="none" stroke="var(--bg-note)" stroke-width={5/view.k} stroke-linejoin="round"/>
-                  <polyline points={line} fill="none" stroke={path===draft&&ruler?'var(--accent)':'var(--route-ink)'} stroke-width={3/view.k}
+                  <path d={line} fill="none" stroke="var(--chart-paper)" stroke-opacity=".8" stroke-width={6/view.k} stroke-linecap="round" stroke-linejoin="round"/>
+                  <path d={line} fill="none" stroke={path===draft&&ruler?'var(--accent)':'var(--route-ink)'} stroke-width={3/view.k}
                     stroke-linecap="round" stroke-dasharray={path===draft&&ruler||look.line==='solid'?undefined:look.line==='dotted'?0.3/view.k+' '+7/view.k:9/view.k+' '+6/view.k} stroke-linejoin="round"/>
                 {/if}
                 {#if !ruler||path!==draft}
                   {#each path as p,i}
-                    {#if i&&p.rough}<line x1={path[i-1].x*nat.w} y1={path[i-1].y*nat.h} x2={p.x*nat.w} y2={p.y*nat.h} stroke="var(--brass)" stroke-opacity=".55" stroke-width={9/view.k} stroke-linecap="round"/>{/if}
+                    {#if i&&p.rough}<path d={curve(at,i-1)} fill="none" stroke="var(--brass)" stroke-opacity=".55" stroke-width={9/view.k} stroke-linecap="round"/>{/if}
                   {/each}
                 {/if}
                 {#each path as p,i}
-                  <circle cx={p.x*nat.w} cy={p.y*nat.h} r={(i===0||i===path.length-1?6:3)/view.k} fill={path===draft?'var(--brass)':'var(--route-ink)'} stroke="var(--bg-note)" stroke-width={2/view.k}/>
+                  {#if path===draft||!p.pin}<circle cx={p.x*nat.w} cy={p.y*nat.h} r={(i===0||i===path.length-1?6:path===draft?3:0)/view.k} fill={path===draft?'var(--brass)':'var(--route-ink)'} stroke="var(--bg-note)" stroke-width={(path===draft||i===0||i===path.length-1?2:0)/view.k}/>{/if}
                 {/each}
               {/each}
+              {#if labels&&!drawing}
+                {#each roads as road (road.id)}
+                  {#if road.text}
+                    <path id={'road-'+road.id} d={road.path} fill="none"/>
+                    <text class="road-name" font-size={13.5/view.k} stroke-width={4/view.k} dy={-7/view.k}><textPath href={'#road-'+road.id} startOffset={road.spot*100+'%'} text-anchor="middle">{road.text}</textPath></text>
+                  {/if}
+                {/each}
+              {/if}
             </svg>
             {#if ruler&&measured}
               <span class="reading" style:left={(draft[0].x+draft[1].x)*nat.w/2+'px'} style:top={(draft[0].y+draft[1].y)*nat.h/2+'px'}
@@ -587,6 +686,7 @@
                 title={title||'Pin'}
               >
                 <span class="seal">{#if shape!=='dot'}<Icon name={symbolOf(pin)} size={Math.round(markerSize(pin)*.52)}/>{/if}</span>
+                {#if party?.id===pin.id}<span class="party-flag"><Icon name="users" size={13}/>Party</span>{/if}
                 {#if labels&&title}<span class="pl">{title}</span>{/if}
                 {#if hoverId===pin.id&&look.previews&&!editing&&!drawing&&!placing&&!sel&&title}
                   {@const page=pageOf(pin)}
@@ -853,6 +953,14 @@
             {#each facts as f}
               <div class="pin-fact"><span>{f.label}</span><strong>{f.value}</strong></div>
             {/each}
+            {#if party?.id===selected.id}
+              <p class="party-here"><Icon name="users" size={15}/>{isParty(selected)?'The party is here':'The party is at '+(desk.location?.name??'')}</p>
+            {:else if trips.length}
+              <div class="trips">
+                <small>From the party, on foot 8 hr a day</small>
+                {#each trips as t}<div><span>{t.label}</span><strong>{t.time}</strong><span>{t.far}</span></div>{/each}
+              </div>
+            {/if}
             {#if child}
               <button class="portal" title="Open map" onclick={()=>travel(child!.id,[...path,id])}>
                 <Icon name="map" size={19}/><span><small>Open map</small>{child.name}</span><Icon name="chevron-right" size={16}/>
@@ -865,8 +973,9 @@
             {/if}
             <div class="row">
               {#if pg}<button class="btn small primary" onclick={async e=>{try{await save();if(e.shiftKey||e.ctrlKey||e.metaKey)beside(pg.id);else app.openPage(pg.id)}catch{app.notify('Save the pin before leaving the map.','error')}}}>Open page</button>{/if}
-              <button class="btn small" onclick={()=>editing=true}>{pg?'Edit pin':'Attach note'}</button>
               {#if pg}<button class="btn icon small" title="Open note beside map" onclick={()=>beside(pg.id)}><Icon name="columns-2" size={15}/></button>{/if}
+              <button class="btn small" onclick={()=>editing=true}>{pg?'Edit pin':'Attach note'}</button>
+              {#if party?.id!==selected.id&&nameOf(selected)}<button class="btn small" title="Sets the party location on the Party page" onclick={()=>moveParty(selected!)}><Icon name="users" size={14}/>Party is here</button>{/if}
             </div>
           {/if}
         </div>
@@ -1174,7 +1283,14 @@
   .midpoint:hover{background:var(--accent);color:var(--accent-ink)}
   .draw-mini{position:absolute;left:16px;bottom:62px;padding:4px;display:flex;align-items:center;gap:12px;font-size:13px}
   .regions{position:absolute;inset:0;pointer-events:none}
-  .area-name{position:absolute;pointer-events:none;text-align:center;max-width:240px;font:600 17px/1.2 var(--font-display);letter-spacing:.09em;text-transform:uppercase;color:var(--on-art);text-shadow:0 1px 3px var(--binding),1px 0 3px var(--binding),-1px 0 3px var(--binding);overflow-wrap:anywhere}
+  .area-name{position:absolute;pointer-events:none;text-align:center;white-space:nowrap;font:600 17px/1.2 var(--font-display);letter-spacing:.09em;text-transform:uppercase;color:var(--on-art);text-shadow:0 1px 3px var(--binding),1px 0 3px var(--binding),-1px 0 3px var(--binding);overflow-wrap:anywhere}
+  .road-name{font-family:var(--font-display);font-weight:600;letter-spacing:.03em;fill:var(--chart-ink);stroke:var(--chart-paper);stroke-linejoin:round;paint-order:stroke;text-rendering:geometricPrecision}
+  .party-flag{position:absolute;left:0;bottom:calc(var(--size) + 5px);transform:translateX(-50%);display:flex;align-items:center;gap:4px;padding:2px 7px;white-space:nowrap;background:var(--accent);color:var(--accent-ink);border:1px solid var(--chart-paper);border-radius:3px;font:600 12px var(--font-ui);pointer-events:none}
+  .party-here{display:flex;align-items:center;gap:7px;margin:4px 0;color:var(--accent);font-weight:600;font-size:14px}
+  .trips{display:grid;gap:4px;margin-block:4px;padding-block:8px;border-block:1px solid var(--line);font-size:13px;color:var(--ink-2)}
+  .trips div{display:grid;grid-template-columns:1fr auto 62px;gap:8px;align-items:baseline}
+  .trips strong{font:600 16px var(--font-display);color:var(--ink)}
+  .trips span:last-child{text-align:right}
   .area-name small{display:block;font:500 12px var(--font-ui);text-transform:none;letter-spacing:.02em;margin-top:2px}
   .pace{display:grid;grid-template-columns:1fr 1fr;gap:10px}
   .estimate{padding:9px 0;margin-block:4px;border-block:1px solid var(--line)}
