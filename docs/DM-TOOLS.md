@@ -391,7 +391,7 @@ Each month has three tendays. Festivals appear below the month grid. For a date 
 
 Chronicle groups dated pages by year. Click a date to see the calendar or a title to read the note. Search the title and summary, filter page types or use Today. Line keeps the zoomable time scale.
 
-Alt + G opens Rules. Browse the local rulebooks or type what you need, such as `falling damage`. Search reads the full text of every rule, condition and spell. Matches by name come first with the line that answers your search, then everything that only mentions it. Each spell is listed once in its newest version; older ones are in the Compendium. Press Enter to open the first result. Choose Spells to filter by level. Results open beside the search panel on wider screens.
+Alt + G opens Rules. Browse the local rulebooks or type what you need, such as `falling damage`. Search reads the full text of every rule, condition and spell. Matches by name come first with the line that answers your search, then everything that only mentions it. Each rule, condition and spell is listed once. Your own note comes before the Compendium, then the 2024 text, then the fuller one. Notes with a house ruling are always listed, and nothing is removed from your files. Results open as a small card. Press Enter to open the first result. Choose Spells to filter by level. Results open beside the search panel on wider screens.
 
 ## Updates
 

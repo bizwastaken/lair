@@ -10,6 +10,40 @@ export function ruleBody(raw:string){
     .trim();
 }
 
+export interface RuleNote {text:string;source:string;ruled:boolean}
+/** What the list needs to know about a rule note. `ruled` means the DM wrote a house ruling in it. */
+export function readRule(raw:string):RuleNote{
+  const body=ruleBody(raw);
+  return {text:plain(body),source:/^source:\s*"?(.*?)"?\s*$/m.exec(/^---\r?\n[\s\S]*?\r?\n---/.exec(raw)?.[0]??'')?.[1]??'',ruled:/^## House ruling/m.test(body)};
+}
+
+/** The rules without double-ups. "Attunement (Core Rules)" repeats "Attunement", and "Explosive" repeats "Explosives",
+ *  but "Vehicle (Air)" and "Vehicle (Land)" are two rules. An older book gives way to the 2024 one, then the fuller text wins.
+ *  A note with a house ruling always stays. */
+export function withoutRepeats<T extends {name:string}>(rules:T[],read:(rule:T)=>RuleNote|undefined):T[]{
+  const single=(name:string)=>normal(name).replace(/s$/,'');
+  const names=new Set(rules.map(r=>single(r.name)));
+  const topic=(name:string)=>{
+    const bare=single(name.replace(/\s*\([^)]*\)$/,''));
+    return names.has(bare)?bare:single(name);
+  };
+  const worth=(r:T)=>{
+    const note=read(r);
+    return note?.text?(!note.source||note.source.includes('2024')?1e7:0)+note.text.length:0;
+  };
+  const best=new Map<string,T>();
+  for(const r of rules){
+    const key=topic(r.name),held=best.get(key);
+    if(!held||worth(r)>worth(held))best.set(key,r);
+  }
+  return rules.flatMap(r=>{
+    if(best.get(topic(r.name))!==r)return read(r)?.ruled?[r]:[];
+    // On its own it no longer needs the label that told the two apart.
+    const bare=r.name.replace(/\s*\([^)]*\)$/,'');
+    return [bare!==r.name&&names.has(single(bare))?{...r,name:bare}:r];
+  });
+}
+
 /** Markdown as one run of plain words. */
 export function plain(md:string){
   return md

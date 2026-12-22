@@ -1,7 +1,7 @@
 // The shared library folder (for example F:\Obsidian\Vault Assets): music for the
 // soundbar and the rules glossary, read in place and never copied into a world.
 import { api, type LibraryFile } from '../api';
-import { plain, ruleBody } from './ruleSearch';
+import { readRule, withoutRepeats, type RuleNote } from './ruleSearch';
 
 export type Channel = 'background' | 'ambience';
 export interface Track {
@@ -33,8 +33,8 @@ class Library {
   files = $state.raw<LibraryFile[]>([]);
   status = $state<'idle' | 'loading' | 'ready'>('idle');
 
-  /** Plain text of each rule by url, for searching. Filled in by readRules. */
-  ruleText = $state.raw<Map<string, string>>(new Map());
+  /** What each rule note says, by url, for searching. Filled in by readRules. */
+  ruleNotes = $state.raw<Map<string, RuleNote>>(new Map());
   reading = $state(false);
   private readFor: LibraryFile[] | null = null;
 
@@ -45,7 +45,7 @@ class Library {
     if (this.status !== 'ready' || this.readFor === files) return;
     this.readFor = files;
     this.reading = true;
-    const found = new Map<string, string>();
+    const found = new Map<string, RuleNote>();
     const queue = [...this.rules];
     const worker = async () => {
       for (let rule = queue.pop(); rule; rule = queue.pop()) {
@@ -53,14 +53,14 @@ class Library {
           const response = await fetch(rule.url);
           const text = response.ok ? await response.text() : '';
           // An index page only lists the names of other rules.
-          if (text && !/^---\r?\n(?:(?!---).*\n)*?type: reference\b/.test(text)) found.set(rule.url, plain(ruleBody(text)));
+          if (text && !/^---\r?\n(?:(?!---).*\n)*?type: reference\b/.test(text)) found.set(rule.url, readRule(text));
         } catch { /* found by name only */ }
       }
     };
     await Promise.all(Array.from({ length: 8 }, worker));
     // Another library may have been opened while this one was being read.
     if (this.readFor !== files) return;
-    this.ruleText = found;
+    this.ruleNotes = found;
     this.reading = false;
   }
 
@@ -117,6 +117,9 @@ class Library {
     }
     return out.sort((a, b) => natural(a.name, b.name));
   });
+
+  /** The rules to list: each one once. Links can still open any note. */
+  listed = $derived(withoutRepeats(this.rules, (r) => this.ruleNotes.get(r.url)));
 }
 
 export const library = new Library();

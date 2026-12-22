@@ -12,11 +12,13 @@
   import {showMenu} from '../contextmenu.svelte';
   let {entry,preview=false,close}:{entry:Entry;preview?:boolean;close?:()=>void}=$props();
   const d=$derived(entry.data);
+  const rule=$derived(entry.kind==='rule');
+  const ruleNamed=(title:string)=>library.rules.find(r=>r.name.toLowerCase()===title.toLowerCase());
   const facts=$derived(referenceFacts(entry));
   const body=$derived.by(()=>{
     const extra=words(d.at_higher_levels);
     const text=words(d.description)+(extra?'\n\n**At Higher Levels.** '+extra:'');
-    return text?render(text,{resolve:t=>app.pageByTitle.get(t.toLowerCase()),showSecrets:false}):'';
+    return text?render(text,{resolve:t=>rule&&ruleNamed(t)?{id:'rule:'+t,type_id:'rule'}:app.pageByTitle.get(t.toLowerCase()),showSecrets:rule}):'';
   });
   function rollText(node:HTMLElement,html:string){
     function refresh(value:string){
@@ -74,10 +76,12 @@
     e.preventDefault();
     const title=link.dataset.title??'';
     const key=title.split('/').at(-1)?.toLowerCase()??'';
+    // Rules link to other rules, even where an item has the same name.
+    const linked=ruleNamed(title.split('/').at(-1)??'');
+    if(rule&&linked){drawer.showRule(linked.name,linked.category,linked.url);return}
     const hit=compendium.bySlug(title)??compendium.entries.find(x=>x.name.toLowerCase()===key&&x.data.edition===d.edition)??compendium.entries.find(x=>x.name.toLowerCase()===key);
     if(hit){drawer.showEntry(hit);return}
-    const rule=library.rules.find(r=>r.name.toLowerCase()===key);
-    if(rule)drawer.showRule(rule.name,rule.category,rule.url);
+    if(linked)drawer.showRule(linked.name,linked.category,linked.url);
     else if(app.pageByTitle.has(title.toLowerCase()))app.openTitle(title);
     else app.notify('No matching reference found.');
   }
@@ -137,5 +141,6 @@
   .copy :global(table){width:100%;font-size:12px;border-collapse:collapse}
   .copy :global(td),.copy :global(th){padding:4px;border:1px solid var(--card-tint)}
   .copy{overflow-x:auto}
+  .copy :global(h2),.copy :global(h3){font:600 16px/1.2 var(--font-display);margin:12px 0 4px;color:var(--card-red)}
   @container(max-width:320px){h3{font-size:20px}small{max-width:30%;font-size:10px}}
 </style>
