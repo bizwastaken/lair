@@ -26,6 +26,7 @@
   import {tools,toolkit,toggleTool,dock,dockVisible,toggleDock,resetDock,preparation,preparationTabs,leavePreparation,placeTool,closeTool,showTool,dismiss} from './lib/toolkit.svelte';
   import WindowPane from './lib/components/WindowPane.svelte';
   import {detached,panes,returnPanes} from './lib/panes.svelte';
+  import {tv} from './modules/vtt/tv.svelte';
   import CombatSidebar from './lib/components/CombatSidebar.svelte';
   import ResizeHandle from './lib/components/ResizeHandle.svelte';
   import {sidebarLayout,minIndex,minCombat} from './lib/sidebarLayout';
@@ -108,7 +109,7 @@
   const panel=$derived(toolkit.current&&!detached[toolkit.current.name]?toolkit.current:undefined);
   $effect(() => {
     void app.worldPath;
-    untrack(()=>{returnPanes();drawer.close()});
+    untrack(()=>{returnPanes();tv.close();drawer.close()});
     untrack(resetDock);
     toolkit.creature=toolkit.editSlug=toolkit.shop=toolkit.encounter=undefined;
 

@@ -7,6 +7,7 @@
   import Icon from '../components/Icon.svelte';
   import {ancestors,type MapIndex} from './atlas';
   import { pickImage } from '../image';
+  import type {PartyDesk} from '../party';
 
   let {place}:{place?:string}=$props();
   const note=$derived(place?app.pageById.get(place):undefined);
@@ -34,6 +35,9 @@
     }).filter(m=>m.hits.length||[m.name,m.category,m.caption,m.parents].join(' ').toLowerCase().includes(query));
     return list.sort((a,b)=>sort==='recent'?b.updated-a.updated:a.name.localeCompare(b.name));
   });
+  // The map that shows the party's place itself, not the ones it is nested in.
+  const partyAt=$derived((app.settings.partyDeskV1 as PartyDesk|undefined)?.location);
+  const partyMaps=$derived(new Set(partyAt?.note?directory.filter(m=>m.pins.some(p=>(p.pageId??app.pageByTitle.get(linkTitle(p.title??'').toLowerCase())?.id)===partyAt.note)).map(m=>m.id):[]));
   async function load() {
     [maps,directory]=await Promise.all([api.listMaps(),api.mapPins()]);
   }
@@ -101,6 +105,7 @@
             <strong class="display">{m.name}</strong>
             {#if m.caption}<span class="caption">{m.caption}</span>{/if}
             <span class="muted"><Icon name="map-pin" size={13}/> {m.pins === 1 ? '1 pin' : `${m.pins} pins`}{#if m.children} · {m.children} nested {m.children===1?'map':'maps'}{/if}</span>
+            {#if partyMaps.has(m.id)}<span class="party"><Icon name="users" size={13}/> The party is here, at {partyAt!.name}</span>{/if}
           </div>
         </button>
         {#if !note&&m.hits.length}
@@ -150,6 +155,7 @@
   .meta{display:grid;gap:5px;padding:14px 16px 15px;overflow-wrap:anywhere}
   .meta small{font:12px var(--font-ui)}
   .meta strong{font-size:23px}
+  .party{display:flex;align-items:center;gap:5px;color:var(--accent);font:600 13px var(--font-ui)}
   .meta .muted{font:13px var(--font-ui);gap:5px}
   .caption{color:var(--ink-2);font:italic 15px/1.4 var(--font-display);margin-bottom:4px}
   .del,.confirm{position:absolute;right:14px;top:14px;display:flex;gap:4px;background:var(--bg-note);color:var(--ink)}

@@ -1,5 +1,5 @@
 .chart-marks {
-  .seal{
+  .pin .seal{
     display:grid;place-items:center;position:absolute;left:0;bottom:0;
     width:var(--size);height:var(--size);transform:translateX(-50%);
     background:var(--chart-paper);color:var(--chart-ink);border:3px solid var(--pc);

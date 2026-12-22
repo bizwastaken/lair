@@ -19,6 +19,99 @@ function effortOf(points:Waypoint[],aspect:number,rough=false){
   return total;
 }
 type Place={id:string;x:number;y:number};
+type Dot={x:number;y:number};
+// Each stop leans along its neighbours, limited by the shorter stretch so tight bends never loop.
+function bends(points:Dot[]){
+  const lean=(i:number)=>{
+    const p=points[i],a=points[i-1],b=points[i+1];
+    if(!a||!b)return {x:0,y:0};
+    const x=b.x-a.x,y=b.y-a.y,length=Math.hypot(x,y);
+    const reach=Math.min(Math.hypot(p.x-a.x,p.y-a.y),Math.hypot(b.x-p.x,b.y-p.y))/3;
+    return length?{x:x/length*reach,y:y/length*reach}:{x:0,y:0};
+  };
+  return points.slice(1).map((b,i)=>{
+    const a=points[i],from=lean(i),to=lean(i+1);
+    return [a,{x:a.x+from.x,y:a.y+from.y},{x:b.x-to.x,y:b.y-to.y},b];
+  });
+}
+/** A smooth line through every stop, for drawing only. Distances still use the straight stretches. */
+export function curve(points:Dot[],only?:number){
+  const n=(p:Dot)=>+p.x.toFixed(2)+' '+ +p.y.toFixed(2);
+  const parts=bends(points).filter((_,i)=>only===undefined||i===only);
+  return parts.length?'M'+n(parts[0][0])+parts.map(([,c,d,b])=>' C'+[c,d,b].map(n).join(' ')).join(''):'';
+}
+/** Points along that same smooth line. */
+export function trace(points:Dot[],steps=12):Dot[]{
+  return bends(points).flatMap(([a,c,d,b],i)=>Array.from({length:steps+(i?0:1)},(_,j)=>{
+    const t=(j+(i?1:0))/steps,u=1-t;
+    const mix=(k:'x'|'y')=>u*u*u*a[k]+3*u*u*t*c[k]+3*u*t*t*d[k]+t*t*t*b[k];
+    return {x:mix('x'),y:mix('y')};
+  }));
+}
+/** Where a name of this width reads best along a line: the straightest part, near the middle.
+ *  Returns a fraction of the length, or nothing when every part is too short or bent. */
+export function nameStretch(line:Dot[],width:number,ends=30):number|undefined{
+  const at=[0];
+  for(let i=1;i<line.length;i++)at.push(at[i-1]+Math.hypot(line[i].x-line[i-1].x,line[i].y-line[i-1].y));
+  const total=at.at(-1)!;
+  if(!(total>=width+2*ends))return;
+  const point=(d:number)=>{
+    const i=Math.max(1,at.findIndex(v=>v>=d)),t=(d-at[i-1])/(at[i]-at[i-1]||1);
+    return {x:line[i-1].x+(line[i].x-line[i-1].x)*t,y:line[i-1].y+(line[i].y-line[i-1].y)*t};
+  };
+  let best:number|undefined,score=-Infinity;
+  for(let k=0;k<=20;k++){
+    const start=ends+(total-width-2*ends)*k/20;
+    const a=point(start),b=point(start+width);
+    // How far the line strays from a straight ruler laid under the name. S-bends cross it, so look in several places.
+    const bow=Math.max(...[.25,.5,.75].map(f=>{
+      const m=point(start+width*f);
+      return Math.abs((b.x-a.x)*(m.y-a.y)-(b.y-a.y)*(m.x-a.x))/(width*width);
+    }));
+    if(bow>.03||Math.hypot(b.x-a.x,b.y-a.y)<width*.97)continue;
+    const value=-bow*10-Math.abs(k-10)/20;
+    if(value>score){score=value;best=(start+width/2)/total}
+  }
+  return best;
+}
+/** The quickest way between two pins along saved routes, or nothing when they aren't joined. */
+export function byRoad(from:string,to:string,routes:MapRoute[],aspect:number):Waypoint[]|undefined{
+  const legs=new Map<string,{to:string;points:Waypoint[];cost:number}[]>();
+  const add=(points:Waypoint[])=>{
+    const a=points[0].pin!,b=points.at(-1)!.pin!;
+    legs.set(a,[...legs.get(a)??[],{to:b,points,cost:effortOf(points,aspect)}]);
+  };
+  for(const {points} of routes){
+    let start=-1;
+    points.forEach((p,i)=>{
+      if(!p.pin)return;
+      if(start>=0){
+        const leg=points.slice(start,i+1);
+        add(leg);
+        // Rough ground belongs to the stretch, so it moves to the other end on the way back.
+        add(leg.map((_,j)=>{
+          const {rough:_rough,...stop}=leg[leg.length-1-j];
+          return j&&leg[leg.length-j].rough?{...stop,rough:true}:stop;
+        }));
+      }
+      start=i;
+    });
+  }
+  const best=new Map<string,{cost:number;points:Waypoint[]}>([[from,{cost:0,points:[]}]]);
+  const done=new Set<string>();
+  for(;;){
+    let at:string|undefined;
+    for(const [id,{cost}] of best)if(!done.has(id)&&(at===undefined||cost<best.get(at)!.cost))at=id;
+    if(at===undefined)return;
+    const here=best.get(at)!;
+    if(at===to)return here.points.length>1?here.points:undefined;
+    done.add(at);
+    for(const leg of legs.get(at)??[]){
+      const cost=here.cost+leg.cost;
+      if(cost<(best.get(leg.to)?.cost??Infinity))best.set(leg.to,{cost,points:[...here.points,...leg.points.slice(here.points.length?1:0)]});
+    }
+  }
+}
 /** Stops saved before pins could be followed sit exactly on their pin. */
 export function linkStops(routes:MapRoute[],pins:Place[]){
   for(const p of routes.flatMap(r=>r.points))if(!p.pin){

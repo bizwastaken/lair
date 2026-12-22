@@ -374,6 +374,29 @@ fn delete_board(s: State<AppState>, id: String) -> R<()> {
     with_db(&s, |db| db.delete_board(&id))
 }
 
+/// Toggle full screen for the player window. It goes to a display the DM isn't using,
+/// so the players' view never covers the DM's own screen.
+#[tauri::command]
+fn tv_fullscreen(app: AppHandle, title: String) -> R<bool> {
+    let tv = app.webview_windows().into_iter()
+        .find(|(label, w)| label.starts_with("pane-") && w.title().is_ok_and(|t| t == title))
+        .map(|(_, w)| w).ok_or("The player screen is not open")?;
+    let text = |e: tauri::Error| e.to_string();
+    if tv.is_fullscreen().map_err(text)? {
+        tv.set_fullscreen(false).map_err(text)?;
+        return Ok(true);
+    }
+    let main = app.get_webview_window("main").ok_or("The main window is not open")?;
+    let desk = main.current_monitor().map_err(text)?.map(|m| *m.position());
+    let here = tv.current_monitor().map_err(text)?.map(|m| *m.position());
+    if here == desk {
+        let other = tv.available_monitors().map_err(text)?.into_iter().find(|m| Some(*m.position()) != desk);
+        if let Some(m) = other { tv.set_position(*m.position()).map_err(text)?; }
+    }
+    tv.set_fullscreen(true).map_err(text)?;
+    Ok(true)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let mut context = tauri::generate_context!();
@@ -459,6 +482,7 @@ pub fn run() {
             save_board,
             delete_board,
             map_pins,
+            tv_fullscreen,
             list_battlemaps, save_battlemap, delete_battlemap,
             list_maps,
             get_map,

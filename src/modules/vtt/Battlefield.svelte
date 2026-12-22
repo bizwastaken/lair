@@ -6,7 +6,12 @@
   import {detached} from '../../lib/panes.svelte';
   import Icon from '../../lib/components/Icon.svelte';
   import type {BattleMap} from '../../lib/types';
-  import {newScene,place,calibrate,distance,squareCenter,squares,pathCells,templateEnd,type Scene,type Point,type Token,type Stroke} from './scene';
+  import {newScene,place,calibrate,distance,squareCenter,squares,pathCells,areaInks,areaStart,areaEnd,areaSize,slideArea,roomWalls,type Area,type AreaKind,type MapNote,type Scene,type Point,type Token,type Stroke} from './scene';
+  import {sightOutline,outlinePath,crosses,cutWalls} from './sight';
+  import {tvBox} from './tvView';
+  import {tv} from './tv.svelte';
+  import Mist from './Mist.svelte';
+  import AreaMark from './AreaMark.svelte';
 
   let {map}:{map?:BattleMap}=$props();
   const key=untrack(()=>'battle.'+(map?.id??'blank'));
@@ -20,62 +25,143 @@
   const combat=$derived(initiative.combat.list.find(c=>c.id===selected?.combat));
   const size=$derived(1200/scene.grid);
   const roster=$derived(app.pages.filter(p=>['character','creature'].includes(p.type_id) && p.title.toLowerCase().includes(query.trim().toLowerCase())).slice(0,12));
-  const tools=['Move','Measure','Radius','Cone','Wall','Reveal','Hide'] as const;
-  const icons={Move:'move',Measure:'ruler',Radius:'circle',Cone:'triangle',Wall:'brick-wall',Reveal:'eye',Hide:'eye-off'};
+  const tools=['Move','Party','Measure','Area','Wall','Door','Reveal','Hide','Note'] as const;
+  const icons={Move:'move',Party:'users',Door:'door-open',Measure:'ruler',Area:'flame',Wall:'brick-wall',Reveal:'eye',Hide:'eye-off',Note:'sticky-note'};
+  const hotkeys={v:'Move',p:'Party',m:'Measure',a:'Area',w:'Wall',d:'Door',r:'Reveal',h:'Hide',n:'Note'} as const;
+  const keyFor=(t:string)=>Object.entries(hotkeys).find(([,v])=>v===t)?.[0].toUpperCase();
+  const kinds:[AreaKind,string,string][]=[['circle','Circle','circle'],['cone','Cone','triangle'],['line','Line','minus'],['square','Square','square']];
+  let kind=$state<AreaKind>('circle'),ink=$state<string>(areaInks[0][1]);
+  let noteId=$state('');
+  const note=$derived(scene.notes.find(n=>n.id===noteId));
+  // Walls are traced corner by corner; the chain holds the first and latest corner.
+  let chain=$state.raw<{from:Point;last:Point}>(),rooms=$state(false),spacebar=$state(false);
+  let clearing=$state(false);
   let hover=$state<Point>();
   let tool=$state<typeof tools[number]>('Move');
   let line=$state<{a:Point;b:Point}>(), brush=$state<Stroke>();
-  let drag=$state.raw<{start:Point;origin?:Point;pointer:number;pan:boolean}>();
+  let box=$state<{a:Point;b:Point}>(), reach=$state<'brush'|'box'|'room'>('brush');
+  let drag=$state.raw<{sx:number;sy:number;note?:Point;area?:Area;start:Point;origin?:Point;party?:Point;frame?:Point;pointer:number;pan:boolean}>();
   let failed=$state(false), aligning=$state(false), span=$state(5), brushSize=$state(1.4);
   let amount=$state(1);
   $effect(()=>{if(current)amount=1});
   let past=$state.raw<Scene[]>([]), future=$state.raw<Scene[]>([]);
   let saved=untrack(()=>$state.snapshot(scene));
   let revision=0;
+  // The picture sets the map's height, so nothing goes to the TV before it loads.
+  let ready=$state(untrack(()=>!map?.image));
+  const onTv=$derived(tv.open&&tv.key===key);
+  $effect(()=>{
+    if(!onTv||!ready)return;
+    tv.scene=scene;tv.height=height;tv.image=map?.image?app.asset(map.image):'';
+    tv.live=drag?.party?brush:undefined;
+    tv.shape=line&&(tool==='Measure'||tool==='Area')?{...line,area:drawn,label:readout(line.a,line.b)}:undefined;
+  });
+  $effect(()=>()=>{if(tv.key===key){tv.live=undefined;tv.shape=undefined}});
+  const drawn=$derived<Area|undefined>(tool==='Area'&&line?{kind,ink,...line}:undefined);
+  const frame=$derived.by(()=>{
+    if(!onTv||tv.setup.mode!=='real')return;
+    const {center,width,height:h}=tvBox(tv.setup,tv.window,tv.screen,scene.grid,height,tv.center[key]);
+    const [w,t]=tv.setup.rotation%180?[h,width]:[width,h];
+    return {x:center.x-w/2,y:center.y-t/2,width:w,height:t,center};
+  });
+  const glance=(p:Point)=>outlinePath(sightOutline(p,scene.walls,height,scene.sight/scene.feet*size));
+  const roomView=(p:Point)=>outlinePath(sightOutline(p,scene.walls,height));
+  const sighting=(path:string):Stroke=>({path,radius:size*.12,reveal:true,area:true});
+  // Clear the fog from where the party stands. The caller saves.
+  function look(){
+    if(!scene.fog||!scene.party)return;
+    const path=glance(scene.party);
+    if(path)scene.strokes.push(sighting(path));
+  }
+  function setParty(p:Point){
+    const first=!scene.party;
+    scene.party=place(p,scene,height);
+    if(first&&!scene.fog&&!scene.strokes.length)scene.fog=true;
+    look();save();
+  }
+  function step(x:number,y:number){
+    if(!scene.party)return;
+    const to=place({x:scene.party.x+x*size,y:scene.party.y+y*size},scene,height);
+    if(to.x===scene.party.x&&to.y===scene.party.y||crosses(scene.party,to,scene.walls))return;
+    scene.party=to;look();save();
+  }
   function persist(){
     const n=++revision;
     app.setSetting(key,saved).then(()=>{if(n===revision)failed=false}).catch(()=>{if(n===revision)failed=true});
   }
+  // Typing is saved after a pause, and before anything else changes.
+  let typing:ReturnType<typeof setTimeout>|undefined;
+  function write(n:MapNote,text:string){n.text=text;clearTimeout(typing);typing=setTimeout(save,600)}
+  $effect(()=>()=>{if(typing)save()});
   function save(){
+    clearTimeout(typing);typing=undefined;
     past=[...past.slice(-29),saved];
     future=[];
     saved=$state.snapshot(scene);
     persist();
   }
   function restore(redo=false){
+    if(typing)save();
     const stack=redo?future:past;
     if(drag||!stack.length)return;
     if(redo){past=[...past,saved];future=stack.slice(0,-1)}
     else{future=[...future,saved];past=stack.slice(0,-1)}
     saved=stack[stack.length-1];
     scene=structuredClone(saved);
-    line=undefined;
+    line=undefined;chain=undefined;
     aligning=false;
     persist();
   }
   function mode(t:typeof tool){
     cancel();
-    tool=t;aligning=false;gridOpen=false;line=undefined;
+    tool=t;aligning=false;gridOpen=false;line=undefined;chain=undefined;clearing=false;
   }
+  function keep(){
+    if(!drawn||areaSize(drawn,scene).startsWith('0 '))return;
+    scene.areas.push({...drawn,id:crypto.randomUUID()});
+    line=undefined;save();
+  }
+  function erase(id?:string){scene.areas=scene.areas.filter(a=>a.id!==id);save()}
+  function addNote(p:Point,page?:string){
+    const id=crypto.randomUUID();
+    scene.notes.push({id,x:Math.max(0,Math.min(1200,p.x)),y:Math.max(0,Math.min(height,p.y)),text:'',page});
+    mode('Move');current='';noteId=id;panel.scrollTop=0;save();
+  }
+  function removeNote(n:MapNote){scene.notes=scene.notes.filter(v=>v.id!==n.id);noteId='';save()}
+  function findNote(n:MapNote){
+    mode('Move');current='';noteId=n.id;panel.scrollTop=0;
+    if(zoom>1)pan={x:n.x-600/zoom,y:n.y-height/2/zoom};
+  }
+  const noteTitle=(n:MapNote)=>(n.page&&app.pageById.get(n.page)?.title)||n.text.trim().split('\n')[0]||'Empty note';
+  const focusNew=(el:HTMLTextAreaElement)=>{if(!note?.text&&!note?.page)el.focus()};
   $effect(()=>{
     void detached.vtt;
     const win=board?.ownerDocument.defaultView??window;
-    win.addEventListener('keydown',keys);
-    return ()=>win.removeEventListener('keydown',keys);
+    const release=(e:Event)=>{if(e.type==='blur'||(e as KeyboardEvent).key===' ')spacebar=false};
+    win.addEventListener('keydown',keys);win.addEventListener('keyup',release);win.addEventListener('blur',release);
+    return ()=>{win.removeEventListener('keydown',keys);win.removeEventListener('keyup',release);win.removeEventListener('blur',release)};
   });
   function keys(e:KeyboardEvent){
     if(e.defaultPrevented||(!detached.vtt&&(document.querySelector('aside.wide:not([hidden])')||(e.target as Element)?.closest('.combat-sidebar')))||app.paletteOpen||app.gallery||document.querySelector('dialog[open]')||
       (e.target as Element)?.closest('input,textarea,select,[contenteditable]'))return;
     const key=e.key.toLowerCase();
-    if(key==='escape'){mode('Move');return}
+    if(key==='escape'){if(chain){chain=undefined;cancel()}else mode('Move');return}
     if(drag)return;
     if(e.ctrlKey||e.metaKey){
       if(key==='z'||key==='y'){e.preventDefault();restore(key==='y'||e.shiftKey)}
       return;
     }
-    if(e.altKey||e.repeat)return;
+    if(e.altKey)return;
+    if(key===' '&&!(e.target as Element)?.closest('button,summary,a')){e.preventDefault();spacebar=true;return}
+    if(e.repeat)return;
+    if(Object.hasOwn(hotkeys,key)){mode(hotkeys[key as keyof typeof hotkeys]);return}
+    if(key==='g'){const open=!gridOpen;mode('Move');gridOpen=open;return}
+    if(key==='enter'&&drawn&&!(e.target as Element)?.closest('button,summary,a')){keep();return}
+    if(key==='delete'&&note&&!selected&&tool==='Move'){removeNote(note);return}
     if(key==='delete'&&selected&&tool==='Move'&&!aligning)remove(selected);
     if(key==='f')fit();
+    const arrow={arrowleft:[-1,0],arrowright:[1,0],arrowup:[0,-1],arrowdown:[0,1]}[key];
+    if(arrow&&tool==='Party'&&scene.party){e.preventDefault();step(arrow[0],arrow[1])}
   }
   function point(e:MouseEvent){
     const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(board.getScreenCTM()!.inverse());
@@ -98,14 +184,14 @@
       p=place({x:center.x+Math.round(ring*Math.cos(angle))*size,y:center.y+Math.round(ring*Math.sin(angle))*size},scene,height,cells);
     }
     scene.tokens.push({...p,id,cells,name:label.trim(),foe:enemy,page,combat:c?.id});
-    current=id;name='';mode('Move');panel.scrollTop=0;save();
+    current=id;noteId='';name='';mode('Move');panel.scrollTop=0;save();
   }
   function drop(e:DragEvent){
     e.preventDefault();
     const title=e.dataTransfer?.getData('text/lair-page');
     if(!title)return;
     const page=app.pageByTitle.get(title.toLowerCase());
-    if(page)add(page.title,page.type_id==='creature',page.id,undefined,point(e));
+    if(page)addNote(point(e),page.id);
   }
   function duplicate(t:Token){
     let i=2;
@@ -146,10 +232,10 @@
     
     attach(t,c);
   }
-  function corner(p:Point){
+  function corner(p:Point,free=false){
     function axis(n:number,offset:number,max:number){
       const o=offset/100;
-      return Math.min(max,Math.max(0,scene.snap?(Math.round(n/size-o)+o)*size:n));
+      return Math.min(max,Math.max(0,scene.snap&&!free?(Math.round(n/size-o)+o)*size:n));
     }
     return {x:axis(p.x,scene.dx,1200),y:axis(p.y,scene.dy,height)};
   }
@@ -159,77 +245,190 @@
       a=place(a,grid,height,selected.cells);
       b=place(b,grid,height,selected.cells);
     }
-    const shape=tool==='Radius'||tool==='Cone';
-    const count=shape?Math.round(Math.hypot(b.x-a.x,b.y-a.y)/size):squares(a,b,scene);
-    const feet=shape?+(count*scene.feet).toFixed(4):distance(a,b,scene);
-    return count+' sq · '+feet+' ft';
+    if(tool==='Area')return areaSize({kind,a,b,ink},scene);
+    return squares(a,b,scene)+' sq · '+distance(a,b,scene)+' ft';
   }
   function down(e:PointerEvent){
     if(drag || (e.button!==0&&e.button!==1))return;
+    // Keys should act on the map now, not on the last button or text box used.
+    (board.ownerDocument.activeElement as HTMLElement|null)?.blur?.();
     const p=point(e);
     const id=(e.target as Element).closest('[data-token]')?.getAttribute('data-token')??'';
-    const panning=e.button===1||(!aligning&&tool==='Move'&&!id);
+    const handles=!aligning&&e.button===0&&(tool==='Move'||tool==='Party');
+    const door=handles?(e.target as Element).closest('[data-door]')?.getAttribute('data-door'):undefined;
+    if(door){
+      const w=scene.walls[+door];
+      w.open=!w.open;
+      if(w.open)look();
+      save();return;
+    }
+    const party=handles&&scene.party&&(e.target as Element).closest('[data-party]')?{...scene.party}:undefined;
+    const framing=handles&&frame&&(e.target as Element).closest('[data-frame]')?frame.center:undefined;
+    const pinned=handles&&(e.target as Element).closest('[data-note]')?.getAttribute('data-note');
+    const held=handles&&tool==='Move'&&(e.target as Element).closest('[data-area]')?.getAttribute('data-area');
+    const mark=pinned?scene.notes.find(n=>n.id===pinned):undefined;
+    const area=held&&!pinned&&!id&&!party&&!framing?scene.areas.find(a=>a.id===held):undefined;
+    const panning=e.button===1||spacebar||(!aligning&&tool==='Move'&&!id&&!party&&!framing&&!mark&&!area);
+    const at={sx:e.clientX,sy:e.clientY,pointer:e.pointerId,start:p};
     if(!panning&&(p.x<0||p.x>1200||p.y<0||p.y>height))return;
     e.preventDefault();
+    if(tool==='Party'&&!party&&!framing&&!mark&&!panning&&!aligning){setParty(p);return}
+    if(tool==='Note'&&!panning&&!aligning){addNote(p);return}
+    if((tool==='Reveal'||tool==='Hide')&&reach==='room'&&!panning){sweep(p);return}
     board.setPointerCapture(e.pointerId);
-    if(tool==='Move'&&!aligning&&e.button===0){current=id;if(id)panel.scrollTop=0}
+    if(party||framing){
+      drag={...at,party,frame:framing,pan:false};
+      if(party&&scene.fog)brush=sighting(glance(party));
+      return;
+    }
+    if(!spacebar&&(mark||area)){
+      if(mark){noteId=mark.id;current='';panel.scrollTop=0}
+      drag={...at,note:mark&&{x:mark.x,y:mark.y},area:area&&$state.snapshot(area),pan:false};
+      return;
+    }
+    if(tool==='Move'&&!aligning&&e.button===0&&!spacebar){current=id;noteId='';if(id)panel.scrollTop=0}
     const origin=!panning&&!aligning&&tool==='Move'&&selected?{x:selected.x,y:selected.y}:undefined;
-    drag={pointer:e.pointerId,start:p,origin,pan:panning};
+    drag={...at,origin,pan:panning};
     if(panning)return;
     if(aligning)line={a:p,b:p};
-    else if(tool==='Measure'||tool==='Radius'||tool==='Cone'){
-      const a=squareCenter(p,scene,height);
+    else if(tool==='Measure'||tool==='Area'){
+      const a=tool==='Area'?areaStart(kind,p,scene,height):squareCenter(p,scene,height);
       line={a,b:a};
     }
-    if(tool==='Wall')line={a:corner(p),b:corner(p)};
-    if(tool==='Reveal'||tool==='Hide')brush={path:'M'+p.x+' '+p.y+' l0.01 0',radius:size*brushSize,reveal:tool==='Reveal'};
+    if(tool==='Wall'&&rooms)box={a:corner(p,e.altKey),b:corner(p,e.altKey)};
+    else if(tool==='Wall'||tool==='Door')line={a:chain?.last??corner(p,e.altKey),b:corner(p,e.altKey)};
+    if((tool==='Reveal'||tool==='Hide')&&reach==='box')box={a:p,b:p};
+    else if(tool==='Reveal'||tool==='Hide')brush={path:'M'+p.x+' '+p.y+' l0.01 0',radius:size*brushSize,reveal:tool==='Reveal'};
   }
   function move(e:PointerEvent){
     if(tool==='Reveal'||tool==='Hide')hover=point(e);
+    if(!drag&&chain)line={a:chain.last,b:corner(point(e),e.altKey)};
     if(!drag||drag.pointer!==e.pointerId)return;
     const p=point(e);
+    if(tool==='Wall'&&chain&&line&&!drag.pan&&dragged(e)){
+      // A drag is a wall of its own, so it ends the chain.
+      chain=undefined;line={a:corner(drag.start,e.altKey),b:line.b};
+    }
     if(drag.pan){
       if(zoom>1)pan={x:pan.x+drag.start.x-p.x,y:pan.y+drag.start.y-p.y};
-    }else if(brush)brush.path+=' L'+p.x.toFixed(1)+' '+p.y.toFixed(1);
+    }else if(drag.party&&scene.party){
+      const to=place(p,scene,height);
+      // Walls hold the marker back, so a slip never uncovers the next room.
+      if((to.x!==scene.party.x||to.y!==scene.party.y)&&!crosses(scene.party,to,scene.walls)){
+        scene.party=to;
+        const path=brush?glance(to):'';
+        if(brush&&path&&!brush.path.includes(path))brush.path+=' '+path;
+      }
+    }else if(drag.note){
+      if(note&&dragged(e)){note.x=Math.max(0,Math.min(1200,drag.note.x+p.x-drag.start.x));note.y=Math.max(0,Math.min(height,drag.note.y+p.y-drag.start.y))}
+    }else if(drag.area){
+      const next=slideArea(drag.area,{x:p.x-drag.start.x,y:p.y-drag.start.y},scene);
+      const area=scene.areas.find(a=>a.id===next.id);
+      if(area){area.a=next.a;area.b=next.b}
+    }else if(drag.frame)tv.center[key]={x:Math.max(0,Math.min(1200,drag.frame.x+p.x-drag.start.x)),y:Math.max(0,Math.min(height,drag.frame.y+p.y-drag.start.y))};
+    else if(box&&tool==='Wall')box.b=corner(p,e.altKey);
+    else if(box)box.b={x:Math.max(0,Math.min(1200,p.x)),y:Math.max(0,Math.min(height,p.y))};
+    else if(brush)brush.path+=' L'+p.x.toFixed(1)+' '+p.y.toFixed(1);
     else if(line){
       if(aligning)line.b=p;
-      else if(tool==='Wall')line.b=corner(p);
+      else if(tool==='Wall'||tool==='Door')line.b=corner(p,e.altKey);
       else if(tool==='Measure')line.b=squareCenter(p,scene,height);
-      else line.b=templateEnd(line.a,p,scene);
+      else line.b=areaEnd(kind,line.a,p,scene);
     }
     else if(drag.origin && selected){
       const x=drag.origin.x+p.x-drag.start.x,y=drag.origin.y+p.y-drag.start.y;
       Object.assign(selected,place({x,y},scene,height,selected.cells));
     }
   }
+  const dragged=(e:PointerEvent)=>!!drag&&Math.hypot(e.clientX-drag.sx,e.clientY-drag.sy)>5;
+  // Everything in view from one spot, so a click fills a room.
+  function sweep(p:Point){
+    if(!scene.walls.length){app.notify('Draw the room’s walls first, or use Brush or Box.');return}
+    const path=roomView(p);
+    if(!path)return;
+    if(tool==='Hide'&&!scene.fog)scene.fog=true;
+    scene.strokes.push({path,radius:tool==='Reveal'?size*.12:0,reveal:tool==='Reveal',area:true});
+    save();
+  }
   function up(e:PointerEvent){
     if(!drag||drag.pointer!==e.pointerId)return;
-    if(line&&!drag.pan)move(e);
-    const {origin,pan:panning}=drag;
+    if((line||box)&&!drag.pan)move(e);
+    const clicked=!dragged(e);
+    if(drag.note||drag.area){
+      const moved=drag.note?note&&(note.x!==drag.note.x||note.y!==drag.note.y):scene.areas.some(a=>a.id===drag!.area!.id&&(a.a.x!==drag!.area!.a.x||a.a.y!==drag!.area!.a.y));
+      drag=undefined;
+      if(moved)save();
+      return;
+    }
+    const {origin,party,frame:framing,pan:panning}=drag;
     drag=undefined;
-    if(panning)return;
+    if(panning||framing)return;
+    if(party){
+      const seen=brush,moved=scene.party&&(party.x!==scene.party.x||party.y!==scene.party.y);
+      brush=undefined;
+      if(moved){if(seen)scene.strokes.push(seen);save()}
+      return;
+    }
+    if(box){
+      const {a,b}=box;
+      box=undefined;
+      if(Math.abs(a.x-b.x)>2&&Math.abs(a.y-b.y)>2){
+        if(tool==='Wall'){
+          const added=roomWalls(a,b,scene.walls);
+          if(added.length){scene.walls.push(...added);save()}
+          return;
+        }
+        scene.strokes.push({path:`M${a.x.toFixed(1)} ${a.y.toFixed(1)} H${b.x.toFixed(1)} V${b.y.toFixed(1)} H${a.x.toFixed(1)} Z`,radius:0,reveal:tool==='Reveal',area:true});
+        save();
+      }
+      return;
+    }
     if(aligning&&line){
       const grid=calibrate(line.a,line.b,span);
       if(grid){
         Object.assign(scene,grid);scene.show=true;aligning=false;save();
       }else app.notify('Trace a longer span or adjust the square count. Use 2–200 columns.','error');
       line=undefined;
-    }else if(tool==='Wall'&&line){
-      if(Math.hypot(line.a.x-line.b.x,line.a.y-line.b.y)>1){scene.walls.push(line);save();}
+    }else if((tool==='Wall'||tool==='Door')&&line){
+      const same=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.y-b.y)<=1;
+      const last=$state.snapshot(line.b);
+      if(!same(line.a,line.b)){
+        if(tool==='Door'){
+          const door={...line,door:true,open:false};
+          scene.walls=[...cutWalls(scene.walls,door,size*.2),door];
+        }else scene.walls.push(line);
+        save();
+        if(tool==='Wall'&&clicked&&chain)chain=same(last,chain.from)?undefined:{from:chain.from,last};
+      }else if(tool==='Wall'&&clicked)chain=chain?undefined:{from:last,last};
       line=undefined;
     }else if(brush){scene.strokes.push(brush);brush=undefined;save();}
     else if(origin&&selected&&(origin.x!==selected.x||origin.y!==selected.y))save();
   }
   function cancel(){
     if(drag?.origin&&selected)Object.assign(selected,drag.origin);
-    drag=undefined;brush=undefined;line=undefined;
+    if(drag?.party)scene.party=drag.party;
+    if(drag?.frame)tv.center[key]=drag.frame;
+    if(drag?.note&&note)Object.assign(note,drag.note);
+    if(drag?.area){const area=scene.areas.find(a=>a.id===drag!.area!.id);if(area)Object.assign(area,drag.area)}
+    drag=undefined;brush=undefined;line=undefined;box=undefined;
   }
   function remove(t:Token){scene.tokens=scene.tokens.filter(v=>v.id!==t.id);current='';save();}
   function fog(on:boolean){
-    if(scene.strokes.length && !confirm('Replace all fog strokes on this map?'))return;
-    scene.fog=on;scene.strokes=[];save();
+    // Undo brings the old fog back, so there is nothing to confirm.
+    scene.fog=on;scene.strokes=[];look();save();
+  }
+  function eraseWall(e:MouseEvent){
+    if(chain){e.preventDefault();e.stopPropagation();chain=undefined;cancel();return}
+    const area=(e.target as Element).closest('[data-area]')?.getAttribute('data-area');
+    if(area&&tool==='Move'){e.preventDefault();e.stopPropagation();cancel();erase(area);return}
+    const wall=(e.target as Element).closest('[data-wall]')?.getAttribute('data-wall');
+    if(!wall||tool!=='Wall'&&tool!=='Door')return;
+    e.preventDefault();e.stopPropagation();
+    cancel();
+    scene.walls.splice(+wall,1);save();
   }
   let gridOpen=$state(false);
+  let tokensOpen=$state(untrack(()=>!!scene.tokens.length));
   let unreadable=$state(false);
 </script>
 
@@ -238,9 +437,9 @@
   <div class="surface">
     <nav aria-label="Battle tools">
       {#each tools as t}
-        <button class:chosen={tool===t&&!aligning} aria-pressed={tool===t&&!aligning} onclick={()=>mode(t)}><Icon name={icons[t]} size={14}/>{t}</button>
+        <button class:chosen={tool===t&&!aligning} aria-pressed={tool===t&&!aligning} title={t+' ('+keyFor(t)+')'} onclick={()=>mode(t)}><Icon name={icons[t]} size={14}/>{t}</button>
       {/each}
-      <button class:chosen={gridOpen} aria-expanded={gridOpen} onclick={()=>{const open=!gridOpen;mode('Move');gridOpen=open}}><Icon name="grid-2x2" size={14}/>Grid</button>
+      <button class:chosen={gridOpen} aria-expanded={gridOpen} title="Grid (G)" onclick={()=>{const open=!gridOpen;mode('Move');gridOpen=open}}><Icon name="grid-2x2" size={14}/>Grid</button>
       <button class="undo" title="Undo map edit (Ctrl+Z)" disabled={!past.length} onclick={()=>restore()}><Icon name="undo-2" size={15}/></button>
       <button title="Redo map edit (Ctrl+Shift+Z)" disabled={!future.length} onclick={()=>restore(true)}><Icon name="redo-2" size={15}/></button>
     </nav>
@@ -274,39 +473,88 @@
         {/if}
       </div>
     {:else if tool==='Reveal'||tool==='Hide'}
-      <div class="config"><label>Brush radius <input type="range" min=".2" max="5" step=".1" bind:value={brushSize}/> {+(brushSize*scene.feet).toFixed(2)} ft</label></div>
+      <div class="config">
+        <span class="seg" role="group" aria-label={tool+' with'}>
+          {#each [['brush','Brush'],['box','Box'],['room','Room']] as [value,label]}<button aria-pressed={reach===value} onclick={()=>{reach=value as typeof reach;hover=undefined}}>{label}</button>{/each}
+        </span>
+        {#if reach==='brush'}<label>Radius <input type="range" min=".2" max="5" step=".1" bind:value={brushSize}/> {+(brushSize*scene.feet).toFixed(2)} ft</label>
+        {:else}<span>{reach==='box'?'Drag across the area.':'Click inside a room to '+(tool==='Reveal'?'show':'cover')+' everything in view from there. Walls and shut doors stop it.'}</span>{/if}
+        {#if !scene.fog&&tool==='Reveal'}<span class="aside">Nothing is covered yet. Use Cover first.</span>{/if}
+      </div>
+    {:else if tool==='Area'}
+      <div class="config">
+        <span class="seg" role="group" aria-label="Area shape">
+          {#each kinds as [value,label,icon]}<button aria-pressed={kind===value} onclick={()=>{kind=value;line=undefined}}><Icon name={icon} size={13}/>{label}</button>{/each}
+        </span>
+        <span class="inks" role="group" aria-label="Area colour">
+          {#each areaInks as [label,value]}<button title={label} aria-label={label} aria-pressed={ink===value} style:background={value} onclick={()=>ink=value}></button>{/each}
+        </span>
+        <button class="btn small primary" disabled={!drawn||!!drag} title="Enter" onclick={keep}>Keep on map</button>
+        <span>{drawn&&!drag?'Kept areas stay on the TV until you remove them.':'Drag from where it starts.'}</span>
+      </div>
+    {:else if tool==='Note'}
+      <div class="config"><span>Click where the note belongs, or drag any note from the sidebar onto the map. Players never see these.</span></div>
+    {:else if tool==='Wall'||tool==='Door'}
+      <div class="config">
+        {#if tool==='Wall'}
+          <span class="seg" role="group" aria-label="Wall drawing">
+            <button aria-pressed={!rooms} onclick={()=>{rooms=false;chain=undefined;line=undefined}}>Trace</button><button aria-pressed={rooms} onclick={()=>{rooms=true;chain=undefined;line=undefined}}>Room</button>
+          </span>
+        {/if}
+        <span>{tool==='Door'?'Drag a door along a wall. In Move, click it to open or close it.':rooms?'Drag corner to corner to wall a whole room.':chain?'Click the next corner. Right-click or Esc to stop.':'Click corner to corner, or drag a single wall.'} {chain?'':'Hold Alt to ignore the grid. Right-click a wall to remove it.'}</span>
+        {#if scene.walls.length&&!chain}
+          {#if clearing}<button class="btn small danger" onclick={()=>{scene.walls=[];clearing=false;save()}}>Remove all {scene.walls.length}</button><button class="btn small" onclick={()=>clearing=false}>Keep</button>
+          {:else}<button class="btn small" onclick={()=>clearing=true}>Clear walls</button>{/if}
+        {/if}
+      </div>
+    {:else if tool==='Party'}
+      <div class="config">
+        <span>{scene.party?'Drag the marker or use the arrow keys. Click elsewhere to place it there.':'Click where the party stands. The map is covered except for what they see.'}</span>
+        <label>Sees <input type="number" min="0" step="5" value={scene.sight} onchange={e=>{scene.sight=Math.max(0,+e.currentTarget.value||0);look();save()}}/> ft (0 = no limit)</label>
+        {#if scene.party}<button class="btn small" onclick={()=>{scene.party=undefined;save()}}>Remove marker</button>{/if}
+      </div>
     {/if}
     {#if map?.image}
-      <img hidden alt="" src={app.asset(map.image)} onerror={()=>unreadable=true} onload={e=>{unreadable=false;height=1200*(e.currentTarget as HTMLImageElement).naturalHeight/(e.currentTarget as HTMLImageElement).naturalWidth;fit()}}/>
+      <img hidden alt="" src={app.asset(map.image)} onerror={()=>unreadable=true} onload={e=>{unreadable=false;ready=true;height=1200*(e.currentTarget as HTMLImageElement).naturalHeight/(e.currentTarget as HTMLImageElement).naturalWidth;fit()}}/>
     {/if}
     {#if unreadable}<span>Map image unavailable. Replace the image in battlemap settings.</span>{/if}
     <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <svg class="mat" class:aim={tool!=='Move'||aligning} bind:this={board} viewBox={[pan.x,pan.y,1200/zoom,height/zoom].join(' ')}
+    <svg class="mat" class:aim={(tool!=='Move'||aligning)&&!spacebar} class:panning={spacebar||drag?.pan} class:building={tool==='Wall'||tool==='Door'} bind:this={board} viewBox={[pan.x,pan.y,1200/zoom,height/zoom].join(' ')}
       onpointerleave={()=>hover=undefined} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={cancel} onlostpointercapture={e=>{if(drag?.pointer===e.pointerId)cancel()}}
-      ondragover={e=>e.preventDefault()} ondrop={drop}
-      onwheel={e=>{e.preventDefault();if(!drag)scale(Math.exp(-e.deltaY*.0015),point(e))}}>
+      oncontextmenu={eraseWall} ondragover={e=>e.preventDefault()} ondrop={drop}
+      onwheel={e=>{e.preventDefault();if(!drag)scale(Math.exp(-e.deltaY*(e.ctrlKey?.01:.0015)),point(e))}}>
       <defs>
         <pattern id="squares" patternUnits="userSpaceOnUse" width={size} height={size} x={scene.dx*size/100} y={scene.dy*size/100}>
           <path d={'M0 '+size+' V0 H'+size} fill="none" stroke={map?.image?'var(--on-art)':'var(--ink)'} stroke-width={size*.046} opacity={scene.opacity/100}/>
         </pattern>
-        <mask id="mist" maskUnits="userSpaceOnUse" x="0" y="0" width="1200" {height}>
-          <rect width="1200" {height} fill={scene.fog?'white':'black'}/>
-          {#each brush?[...scene.strokes,brush]:scene.strokes as stroke}
-            <path d={stroke.path} fill="none" stroke={stroke.reveal?'black':'white'} stroke-width={stroke.radius*2} stroke-linecap="round" stroke-linejoin="round"/>
-          {/each}
-        </mask>
+        <pattern id="veil" patternUnits="userSpaceOnUse" width={size*.4} height={size*.4} patternTransform="rotate(45)">
+          <rect width={size*.4} height={size*.4} fill="var(--mat-dark)" fill-opacity=".66"/>
+          <line x1="0" y1="0" x2="0" y2={size*.4} stroke="var(--brass)" stroke-opacity=".3" stroke-width={size*.07}/>
+        </pattern>
+        <Mist id="mist" {scene} {height} live={brush}/>
       </defs>
       <rect width="1200" {height} fill="var(--bg-note)"/>
       {#if map?.image}<image href={app.asset(map.image)} width="1200" {height}/>{/if}
       {#if scene.show&&!aligning}<rect width="1200" {height} fill="url(#squares)"/>{/if}
-      {#each scene.walls as wall}
-        <g stroke-linecap="square">
+      {#each scene.walls as wall,i}
+        <g stroke-linecap="square" data-wall={i} data-door={wall.door?i:undefined} class:door={wall.door&&tool==='Move'} class:wall={!wall.door}>
+          <line x1={wall.a.x} y1={wall.a.y} x2={wall.b.x} y2={wall.b.y} stroke="transparent" stroke-width={size*.45} pointer-events={wall.door||tool==='Wall'||tool==='Door'?'stroke':'none'}/>
+          {#if wall.door}
+            <title>{wall.open?'Open door':'Closed door'}</title>
+            <line x1={wall.a.x} y1={wall.a.y} x2={wall.b.x} y2={wall.b.y} stroke="var(--ink)" stroke-width={size*.25} opacity={wall.open?.35:1}/>
+            <line x1={wall.a.x} y1={wall.a.y} x2={wall.b.x} y2={wall.b.y} stroke="var(--brass)" stroke-width={size*.13} stroke-linecap="butt" stroke-dasharray={wall.open?size*.14+' '+size*.2:undefined}/>
+          {:else}
           <line x1={wall.a.x} y1={wall.a.y} x2={wall.b.x} y2={wall.b.y} stroke="var(--ink)" stroke-width={size*.21}/>
           <line x1={wall.a.x} y1={wall.a.y} x2={wall.b.x} y2={wall.b.y} stroke="var(--bg-note)" stroke-width={size*.09} stroke-dasharray={size*.3+' '+size*.05}/>
+          {/if}
         </g>
       {/each}
-      <rect width="1200" {height} mask="url(#mist)" fill="var(--mat-dark)" opacity=".84"/>
-      {#if hover&&(tool==='Reveal'||tool==='Hide')}
+      <rect width="1200" {height} mask="url(#mist)" pointer-events="none" fill="url(#veil)"/>
+      {#each scene.areas as area (area.id)}
+        <g data-area={area.id} class="grab" pointer-events={tool==='Move'?undefined:'none'}><title>{areaSize(area,scene)}. Drag to move, right-click to remove.</title><AreaMark {area} {scene} {height}/></g>
+      {/each}
+      {#if box}<rect x={Math.min(box.a.x,box.b.x)} y={Math.min(box.a.y,box.b.y)} width={Math.abs(box.a.x-box.b.x)} height={Math.abs(box.a.y-box.b.y)} fill="var(--brass)" fill-opacity=".25" stroke="var(--brass)" stroke-width={3/zoom}/>{/if}
+      {#if hover&&reach==='brush'&&(tool==='Reveal'||tool==='Hide')}
         <circle cx={hover.x} cy={hover.y} r={size*brushSize} fill="none" stroke="var(--mat-dark)" stroke-width={4/zoom}/>
         <circle cx={hover.x} cy={hover.y} r={size*brushSize} fill="none" stroke="var(--on-art)" stroke-width={2/zoom}/>
       {/if}
@@ -343,20 +591,39 @@
           {/if}
         </g>
       {/each}
+      {#each scene.notes as n,i (n.id)}
+        <g data-note={n.id} class="grab" transform={'translate('+n.x+','+n.y+') scale('+Math.min(1,1.6/zoom)+')'}>
+          <title>{i+1}. {noteTitle(n)}</title>
+          <circle r="17" fill="var(--bg-note)" stroke={noteId===n.id?'var(--accent)':'var(--mat-dark)'} stroke-width={noteId===n.id?5:3}/>
+          <text text-anchor="middle" y="6.5" font-size="19" font-weight="700" fill="var(--ink)">{i+1}</text>
+        </g>
+      {/each}
+      {#if frame}
+        <g data-frame class="grab">
+          <title>What the TV shows. Drag the edge to move it.</title>
+          <rect x={frame.x} y={frame.y} width={frame.width} height={frame.height} fill="none" stroke="var(--mat-dark)" stroke-width={7/zoom}/>
+          <rect x={frame.x} y={frame.y} width={frame.width} height={frame.height} fill="none" stroke="var(--brass)" stroke-width={3.5/zoom} stroke-dasharray={14/zoom+' '+7/zoom}/>
+          <rect x={frame.x} y={frame.y} width={frame.width} height={frame.height} fill="none" stroke="transparent" stroke-width={22/zoom} pointer-events="stroke"/>
+        </g>
+      {/if}
+      {#if scene.party}
+        <g data-party class="grab" transform={'translate('+scene.party.x+','+scene.party.y+')'}>
+          <title>The party. Players don't see this marker.</title>
+          <circle r={size*.44} fill="var(--accent)" stroke="var(--on-art)" stroke-width={size*.07}/>
+          <g transform={`translate(${-size*.27} ${-size*.27}) scale(${size*.54/24})`} fill="none" stroke="var(--on-art)" stroke-width="2.4" stroke-linecap="round">
+            <circle cx="9" cy="7" r="4"/><path d="M2 21v-2a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v2M16 3.1a4 4 0 0 1 0 7.8M22 21v-2a4 4 0 0 0-3-3.9"/>
+          </g>
+        </g>
+      {/if}
       {#if drag?.origin&&selected}
         <line x1={drag.origin.x} y1={drag.origin.y} x2={selected.x} y2={selected.y} stroke="var(--brass)" stroke-width={4/zoom}/>
       {/if}
       {#if line}
-        {@const dist=Math.hypot(line.b.x-line.a.x,line.b.y-line.a.y)}
-        {#if tool==='Cone'}
-          {@const x=(line.b.y-line.a.y)/2}
-          {@const y=(line.a.x-line.b.x)/2}
-          <polygon points={[line.a.x,line.a.y,line.b.x+x,line.b.y+y,line.b.x-x,line.b.y-y].join(' ')} fill="var(--brass)" fill-opacity=".35" stroke="var(--brass)" stroke-width={3/zoom}/>
-        {/if}
-        {#if tool==='Radius'}<circle cx={line.a.x} cy={line.a.y} r={dist} fill="var(--brass)" fill-opacity=".28" stroke="var(--brass)" stroke-width={3/zoom}/>{/if}
-        <line x1={line.a.x} x2={line.b.x} y1={line.a.y} y2={line.b.y} stroke="var(--accent)" stroke-width={5/zoom}/>
+        {#if drawn}<AreaMark area={drawn} {scene} {height}/>{/if}
+        <line x1={line.a.x} x2={line.b.x} y1={line.a.y} y2={line.b.y} stroke={drawn?ink:'var(--accent)'} stroke-width={drawn?2/zoom:5/zoom} stroke-dasharray={drawn?6/zoom+' '+4/zoom:undefined}/>
       {/if}
-      {#if !aligning&&(line||drag?.origin&&selected)}
+      {#if chain}<circle cx={chain.from.x} cy={chain.from.y} r={size*.17} fill="var(--brass)" stroke="var(--mat-dark)" stroke-width={size*.05} pointer-events="none"/>{/if}
+      {#if !aligning&&tool!=='Wall'&&tool!=='Door'&&(line||drag?.origin&&selected)}
         {@const a=line?.a??drag!.origin!}
         {@const b=line?.b??selected!}
         {@const label=readout(a,b)}
@@ -373,8 +640,8 @@
       <button title="Zoom in" onclick={()=>scale(1.25)}>+</button>
       {#if aligning}<b>Drag from a grid corner across {span} squares in one row or column.</b>
       {:else if drag?.origin&&selected}<b>{readout(drag.origin,selected)} moved</b>
-      {:else if line}<b>{readout(line.a,line.b)} {tool==='Radius'?'radius':tool==='Cone'?'cone':''}</b>
-      {:else}<span>{scene.feet} ft per square · {tool==='Move'?(zoom>1?'Drag to pan or move a token':'Scroll to zoom · Drag tokens'):'Drag on the map · Esc to move'}</span>{/if}
+      {:else if line&&tool!=='Wall'&&tool!=='Door'}<b>{readout(line.a,line.b)} </b>
+      {:else}<span>{scene.feet} ft per square · {tool==='Move'?(zoom>1?'Drag to pan':'Scroll to zoom'):'Hold Space to pan · Esc to stop'}</span>{/if}
       {#if failed}<button onclick={persist}>Save failed · Retry</button>{/if}
     </footer>
   </div>
@@ -388,11 +655,6 @@
           {:else}<strong>{initiative.current.name}</strong>{/if}
         {/if}
         <button class="btn primary" onclick={()=>initiative.next()}>{initiative.combat.paused?'Resume combat':initiative.current?'Next turn':'Start combat'}</button>
-        <div class="reserves">
-        {#each initiative.combat.list as c}
-          {#if !scene.tokens.some(t=>t.combat===c.id)}<button class="entry" onclick={()=>add(c.name,c.side==='foe',c.page,c)}>+ {c.name}</button>{/if}
-        {/each}
-        </div>
       </section>
     {/if}
     {#if selected}
@@ -431,8 +693,45 @@
         <button class="entry" onclick={()=>remove(token)}>Remove from map</button>
       </section>
     {/if}
+    {#if note}
+      {@const n=note}
+      {@const page=n.page?app.pageById.get(n.page):undefined}
+      <section>
+        <h3><span class="number">{scene.notes.indexOf(n)+1}</span>{page?.title??'Map note'}</h3>
+        {#if page?.summary}<p>{page.summary}</p>{/if}
+        {#key n.id}<textarea class="input" rows="5" placeholder="What’s here? Only you see this." use:focusNew value={n.text} oninput={e=>write(n,e.currentTarget.value)}></textarea>{/key}
+        {#if page}<button class="entry" onclick={()=>app.openSplit(page.id)}><Icon name="columns-2" size={14}/>Open note beside the map</button>{/if}
+        <button class="entry" onclick={()=>removeNote(n)}><Icon name="trash-2" size={14}/>Remove from map</button>
+      </section>
+    {/if}
     <section>
-      <h3><Icon name="shield" size={16}/>Tokens · {scene.tokens.length}</h3>
+      <h3><Icon name="eye-closed" size={16}/> Fog of war</h3>
+      <div><button class="btn" onclick={()=>fog(true)}>Cover</button> <button class="btn" onclick={()=>fog(false)}>Clear</button></div>
+      <button class="entry" disabled={!scene.strokes.length} onclick={()=>{scene.strokes.pop();save()}}>Undo last stroke</button>
+    </section>
+    <section>
+      <h3><Icon name="sticky-note" size={15}/> Notes on this map</h3>
+      {#each scene.notes as n,i (n.id)}
+        <button class="entry" class:chosen={noteId===n.id} onclick={()=>findNote(n)}><span class="number">{i+1}</span><span class="cut">{noteTitle(n)}</span></button>
+      {:else}<span class="aside">Number the rooms and keep what’s in them here. Drag a note onto the map, or press N.</span>{/each}
+    </section>
+    {#if scene.areas.length}
+      <section>
+        <h3><Icon name="flame" size={15}/> Areas on the map</h3>
+        {#each scene.areas as area (area.id)}
+          <div class="entry"><i style:background={area.ink}></i>{areaSize(area,scene)}<button class="off" title="Remove area" onclick={()=>erase(area.id)}><Icon name="x" size={14}/></button></div>
+        {/each}
+      </section>
+    {/if}
+    <details bind:open={tokensOpen}>
+      <summary>Creature tokens{scene.tokens.length?' · '+scene.tokens.length:''}</summary>
+      <section>
+      <span>Only you see these. The TV never shows them.</span>
+      <div class="reserves">
+        {#each initiative.combat.list as c}
+          {#if !scene.tokens.some(t=>t.combat===c.id)}<button class="entry" onclick={()=>add(c.name,c.side==='foe',c.page,c)}>+ {c.name}</button>{/if}
+        {/each}
+      </div>
       <label><input type="checkbox" bind:checked={scene.labels} onchange={save}/> Show names on map</label>
       {#each scene.tokens as t}
         <button class="entry" class:chosen={current===t.id} onclick={()=>focusToken(t)}>
@@ -444,23 +743,19 @@
         <label><input type="checkbox" bind:checked={foe}/> Hostile</label>
         <button class="btn primary" disabled={!name.trim()}>Place</button>
       </form>
-      <input class="input" placeholder="Find character or creature" title="Or drag a note from the sidebar onto the map" bind:value={query}/>
+      <input class="input" placeholder="Find character or creature" bind:value={query}/>
       {#if query.trim()}
         {#each roster as p}<button class="entry" onclick={()=>{add(p.title,p.type_id==='creature',p.id);query=''}}>+ {p.title}</button>
         {:else}<span>No matching pages</span>{/each}
       {/if}
-    </section>
-    <section>
-      <h3><Icon name="eye-closed" size={16}/> Fog of war</h3>
-      <div><button class="btn" onclick={()=>fog(true)}>Cover</button> <button class="btn" onclick={()=>fog(false)}>Clear</button></div>
-      <button class="entry" disabled={!scene.strokes.length} onclick={()=>{scene.strokes.pop();save()}}>Undo last stroke</button>
-    </section>
+      </section>
+    </details>
   </aside>
 </div>
 <style>
 .field{--foe:#892e24;--ally:#264866;--mat-dark:#211912;min-height:0;flex:1;display:grid;grid-template-columns:minmax(0,1fr) clamp(218px,23%,292px)}
 .surface{min-height:0;display:flex;flex-direction:column;background:var(--bg-app)}
-.mat{flex:1;width:100%;min-height:0;touch-action:none;cursor:grab;user-select:none;border:1px solid var(--line-strong);background:color-mix(in srgb,var(--mat-dark) 91%,var(--brass))}
+.mat{flex:1;width:100%;min-height:0;touch-action:none;cursor:grab;user-select:none;border:1px solid var(--line-strong);background:color-mix(in srgb,var(--binding) 90%,var(--on-art))}
 .mat.aim{cursor:crosshair}
 nav,footer,.config{display:flex;align-items:center;gap:4px;flex-wrap:wrap;padding:7px 10px;background:var(--bg-raised)}
 button{font:inherit;color:inherit}
@@ -483,6 +778,25 @@ nav .undo{margin-left:auto}
 .config{gap:10px;font-size:12px;border-top:1px solid var(--line)}
 .config select.input{width:auto;font-size:12px;padding:4px}
 .config input[type=number]{width:55px}
+.mat.panning{cursor:grabbing}
+.mat:not(.building) .wall{opacity:.6}
+.grab{cursor:grab}
+.seg{display:inline-flex;border:1px solid var(--line-strong);border-radius:var(--radius-sm);overflow:hidden}
+.seg button{display:inline-flex;align-items:center;gap:5px;padding:5px 9px}
+.seg button[aria-pressed=true]{background:color-mix(in srgb,var(--accent) 15%,transparent);color:var(--accent);font-weight:600}
+.inks{display:inline-flex;gap:6px}
+.inks button{width:20px;height:20px;border-radius:50%;border:1px solid var(--line-strong)}
+.inks button[aria-pressed=true]{outline:2px solid var(--ink);outline-offset:2px}
+.number{display:inline-grid;place-items:center;flex:none;min-width:22px;height:22px;border:2px solid var(--accent);border-radius:50%;font:700 12px var(--font-ui);color:var(--ink)}
+.cut{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.aside{color:var(--ink-2)}
+.off{margin-left:auto;padding:2px}
+section p{margin:0;color:var(--ink-2);line-height:1.45}
+textarea.input{width:100%;font-size:13px;line-height:1.45;resize:vertical;height:auto;padding:8px}
+.door{cursor:pointer}
+details{border-bottom:1px solid var(--line-strong)}
+details section{border:0;padding-top:0}
+summary{padding:13px 15px;cursor:pointer;color:var(--ink-2)}
 nav .chosen {box-shadow:inset 0 -2px var(--accent)}
 footer span,footer b{margin-left:auto}
 aside{padding-bottom:var(--pet-clearance,0px);overflow:auto;border-left:1px solid var(--line-strong);background:var(--bg-note)}
