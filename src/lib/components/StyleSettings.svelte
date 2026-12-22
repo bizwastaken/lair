@@ -7,6 +7,8 @@
   import {colours,inks,PALETTES} from '../palettes';
   import {defaults,vaultPreset,limits,importStyle,type VaultStyle} from '../styleSettings';
   import Icon from './Icon.svelte';
+  import SidekickIconPicker from './SidekickIconPicker.svelte';
+  import {sidekickIcons} from '../tools/sidekickIcons';
 
   let {children}:{children:Snippet}=$props();
   const style=$derived(app.style);
@@ -14,6 +16,7 @@
   let search=$state('');
   const query=$derived(search.trim().toLowerCase());
   const showMaps=$derived(matches('Cartography maps pins lettering names route line ink marker compass territory size frame previews vellum woodland midnight'));
+  const showSidekick=$derived(matches('Sidekick icon mascot',...Object.values(sidekickIcons)));
   function saveMaps(patch:Partial<MapLook> | null){
     set('cartography',patch?mapLook(style.cartography,patch):mapLook());
   }
@@ -161,8 +164,14 @@
         {#if group.title==='Artwork'}{@render children()}{/if}
       </details>
     {:else}
-      {#if !showMaps}<p>No matching settings. <button class="btn small" onclick={()=>search=''}>Clear search</button></p>{/if}
+      {#if !showMaps&&!showSidekick}<p>No matching settings. <button class="btn small" onclick={()=>search=''}>Clear search</button></p>{/if}
     {/each}
+    {#if showSidekick}
+      <details open>
+        <summary><Icon name="chevron-right" size={14}/><Icon name="sparkles" size={16}/>Sidekick icon</summary>
+        <div class="sidekick-icons"><SidekickIconPicker/></div>
+      </details>
+    {/if}
     {#if showMaps}
       <details class="map-options" open={!!query}>
         <summary><Icon name="chevron-right" size={14}/><Icon name="map" size={16}/>Cartography</summary>
@@ -207,6 +216,7 @@
   summary::-webkit-details-marker{display:none}
   details[open] summary :global(svg:first-child){transform:rotate(90deg)}
   summary :global(svg){color:var(--accent)}
+  .sidekick-icons{padding-bottom:16px}
   .row{border-top:1px solid var(--line);padding:12px 0;font-size:13px}
   .name{font-weight:550;flex:1 0 94px}
   small{display:block;color:var(--ink-2);font:400 12px/1.5 var(--font-ui);margin-top:3px}

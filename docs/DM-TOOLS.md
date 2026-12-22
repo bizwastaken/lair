@@ -161,16 +161,19 @@ Choose **Create session note** to move the draft into Session Notes. The session
 
 ## Sidekick
 
-Click the wizard in the upper-right corner or press Alt + S. Sidekick opens below the wizard and stays in place when you switch pages, resize the sidebar or move combat to another display. Click the wizard again or press Esc to close Sidekick. It reopens where you left it.
+Click the Sidekick icon in the upper-right corner or press Alt + S. Sidekick opens below it and stays in place when you switch pages, resize the sidebar or move combat to another display. Click the icon again or press Esc to close Sidekick. It reopens where you left it.
 
-- **Play** is for improvising. **Set a scene** gives a place, something to notice, a challenge and a twist. Below it are six kinds of challenge and quick answers such as an NPC, a rumour or an event.
-- **Prep** starts with **Outline a session**, then fills single gaps such as a quest, a clue or a villain.
-- **World** starts with a region, then offers places, people and things.
-- **Rules** searches the glossary and keeps common rules and your pinned or recent notes close by.
+Finish the sentence, “Give me **a scene** from a **horror** story”, and choose **Draw it**. Click the first blank to pick what you need. Common choices come first, **Show everything** lists the rest, and typing finds any of them. Click the second blank to pick the tone. It only appears when the tone changes the result.
 
-**Tone** colours results in the first three tabs: Classic, Horror, Intrigue, Mystery, Mythic, Survival, War or Whimsy. The first choice follows the genre you gave the world. **Surprise me** picks a tone for each roll. To write your own, choose **Add your own**, or name a roll table “Tone: Heist” with any of the headings Places, Signs, Trouble, Twists and Wants. Missing headings use Classic.
+- **Tell the table** holds what the players may hear. **Only you know** holds the rest. Lines from your own tables that Sidekick does not recognise stay on your side.
+- Click a line to swap it. **Undo** brings the last line back.
+- **What happens next?** draws a follow-up, such as the person in the scene or the fight it turns into. **Earlier tonight** reopens previous cards.
+- **Keep as note** makes a note of the right type, with everything in a secret callout until you decide what players may see. Results without a note type can be saved to History instead.
+- **Rules**, **All tables** and **History** are at the bottom. Rules also keeps your pinned or recent notes close by.
 
-The arrow beside a line rerolls only that line. The page icon turns a result into a note of the right type, with its details in a secret callout until you decide what players may see.
+The tones are Classic, Horror, Intrigue, Mystery, Mythic, Survival, War and Whimsy. The first choice follows the genre you gave the world. **Surprise me** picks a tone for each roll. To write your own, choose **Add your own tone**, or name a roll table “Tone: Heist” with any of the headings Places, Signs, Trouble, Twists and Wants. Missing headings use Classic.
+
+To change the icon, open Style Settings and choose one under **Sidekick icon**. The crystal ball is the default. Every icon takes its colours from your palette and accent.
 
 For dice, open **Tools → Dice** or press Alt + D. Use **History** for recent or saved results. Open **Roll Tables** or press Alt + 6 for campaign tables, standalone prompts and the tables that power Sidekick. Choose a folder to narrow the list. Follow a linked table to adjust a name, detail or outcome. You can add your own tables, pin favourites and restore a bundled table to its default. Your edits apply to this campaign. Stock updates leave edited tables intact.
 
@@ -188,7 +191,7 @@ Use the arrow in the corner of a tool, the VTT or the notes sidebar to open it i
 
 **Initiative** and **Creature Pane** open independently. Press Alt + I for the tracker and Alt + B for a creature card. Open both to see them together. Either tool can move to its own window.
 
-Use the sidebar icon beside **Tools** or **Alt + J** to show or hide the right sidebar. Click **+** to add a tool as a tab in that pane. The split button opens a tool in the other half. Use the up or down arrow to move a tab. Choose **Pin** to reopen a tool in that position next time. Closing a tab removes its pin. You can also put a builder in the sidebar and use **Move to workspace** to continue in a wider tab. Sidekick stays with the wizard.
+Use the sidebar icon beside **Tools** or **Alt + J** to show or hide the right sidebar. Click **+** to add a tool as a tab in that pane. The split button opens a tool in the other half. Use the up or down arrow to move a tab. Choose **Pin** to reopen a tool in that position next time. Closing a tab removes its pin. You can also put a builder in the sidebar and use **Move to workspace** to continue in a wider tab. Sidekick stays with its icon.
 
 Drag either sidebar’s inner edge or the divider between the top and bottom panes. Double-click to restore the default size. You can also focus a divider and use the arrow keys or Enter. Gamemaster remembers all three sizes on this device. On smaller screens the notes index makes room for combat. Use **Alt + F** to return to the index.
 

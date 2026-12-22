@@ -141,7 +141,8 @@ test('locking an NPC name keeps it and rolls a new job', async () => {
   assert.equal(hit.text,'Alex · Baker');
 });
 
-import {tiles,lookup,compose,tonesFor,currentTone,noteFrom,surprise} from '../src/lib/tools/widgetRolls.ts';
+import {sidekickIcon,sidekickIcons} from '../src/lib/tools/sidekickIcons.ts';
+import {tiles,lookup,compose,tonesFor,currentTone,noteFrom,halves,surprise} from '../src/lib/tools/widgetRolls.ts';
 import {catalogFor,checkTable} from '../src/lib/tools/tableLibrary.ts';
 const stock=catalogFor([]);
 const readStock=async s=>parseTables(s.body);
@@ -251,4 +252,26 @@ test('notes made from a roll take its name and keep the rest DM-only',()=>{
   const note=noteFrom({parts:{Name:'The Bell',Twist:'A'},text:'Loose line\nName: The Bell\nTwist: A'});
   assert.equal(note.title,'The Bell');
   assert.equal(note.body,'> [!secret] From Sidekick\n> Loose line\n>\n> **Twist:** A');
+});
+test('a Sidekick card keeps secrets apart and always leads somewhere',async()=>{
+  for(const tile of tiles){
+    assert.ok(tile.next.length,tile.name);
+    for(const [,name] of tile.next)assert.ok(tileNamed(name)&&name!==tile.name,tile.name+' to '+name);
+    for(let i=0;i<6;i++){
+      const hit=await compose(tile,'Horror','',stock,readStock,roll);
+      const {name,aloud,secret}=halves(tile,hit);
+      assert.ok(name||aloud.length||secret.length,tile.name);
+      const lines=[...aloud,...secret].filter(l=>l.label).map(l=>l.label);
+      assert.deepEqual(lines.sort(),Object.keys(hit.parts??{}).filter(l=>l!=='Name').sort(),tile.name);
+      for(const l of aloud)assert.ok(!['Twist','Wants','Trouble','Goal','Weakness','Reveals','Way in','Way past','If they lose'].includes(l.label),tile.name+' '+l.label);
+    }
+  }
+  const custom=halves(tileNamed('Tavern'),{source:'Tavern',name:'Tavern',die:'d1',total:1,text:'The cook is a spy\nKnown for: Stew\nPlot: Poison',parts:{'Known for':'Stew',Plot:'Poison'}});
+  assert.deepEqual(custom.aloud.map(l=>l.text),['Stew']);
+  assert.deepEqual(custom.secret.map(l=>l.text),['The cook is a spy','Poison']);
+});
+test('Sidekick wears the crystal ball until a known icon is chosen',()=>{
+  assert.equal(sidekickIcon(undefined),'orb');
+  assert.equal(sidekickIcon('toString'),'orb');
+  for(const id of Object.keys(sidekickIcons))assert.equal(sidekickIcon(id),id);
 });
