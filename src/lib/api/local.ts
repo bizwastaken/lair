@@ -272,6 +272,7 @@ export const localApi: LairApi = {
     return (db.maps??[]).filter(m=>m.data?.pins?.length)
       .map(m=>({id:m.id,name:m.name,pins:structuredClone(m.data.pins)})).sort((a,b)=>a.name.localeCompare(b.name));
   },
+  tvFullscreen: async () => false,
   async listBattlemaps(){
     return structuredClone(db.battlemaps??[]).sort((a,b)=>a.name.localeCompare(b.name));
   },

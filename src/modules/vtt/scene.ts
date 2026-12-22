@@ -1,12 +1,16 @@
 export type Point={x:number;y:number};
 export type Token=Point & {id:string;name:string;foe:boolean;page?:string;combat?:string;cells?:number};
-export type Stroke={path:string;radius:number;reveal:boolean};
+/** A brush line, or a filled area whose edge is widened by the radius. */
+export type Stroke={path:string;radius:number;reveal:boolean;area?:boolean};
+export type Wall={a:Point;b:Point;door?:boolean;open?:boolean};
 export interface Scene {
   diagonal:'single'|'alternating';grid:number;dx:number;dy:number;show:boolean;snap:boolean;feet:number;opacity:number;labels:boolean;
-  walls:{a:Point;b:Point}[];tokens:Token[];fog:boolean;strokes:Stroke[];
+  walls:Wall[];tokens:Token[];fog:boolean;strokes:Stroke[];
+  /** Where the party stands. Only the DM sees it. */ party?:Point;
+  /** How far the party sees, in feet. 0 has no limit. */ sight:number;
 }
 export function newScene():Scene {
-  return {diagonal:'single',grid:24,dx:0,dy:0,show:true,snap:true,feet:5,opacity:44,labels:false,walls:[],tokens:[],fog:false,strokes:[]};
+  return {diagonal:'single',grid:24,dx:0,dy:0,show:true,snap:true,feet:5,opacity:44,labels:false,walls:[],tokens:[],fog:false,strokes:[],sight:0};
 }
 
 // A horizontal or vertical run on a printed grid. Ignore wobble on the other axis.

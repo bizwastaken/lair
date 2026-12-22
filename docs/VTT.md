@@ -27,6 +27,15 @@ The virtual tabletop is built as a self-contained module. Read [AGENTS.md](../AG
 5. **Player view:** a second Tauri window (label `player`) for a TV or second screen, showing the map without the DM's secrets. Sync the windows with Tauri events.
 6. Initiative: use the existing tracker in `src/lib/tools/initiative.svelte.ts` (`initiative.combat` holds the list, turn and round; `addCreature`, `update`, `hurt`, `next` change it and save to the world). Tokens can link to a combatant by its `id`. Creature stat blocks come from `compendium` in `src/lib/tools/compendium.svelte.ts`.
 
+## Player screen and party sight
+
+- `tv.svelte.ts` owns the player window. It lives outside the VTT screen, so the TV stays up while the DM reads notes. `Battlefield` shares its live scene only when that map is the one on the TV.
+- `TvScreen.svelte` is everything players see. Never render tokens, names, the party marker or walls over map art there.
+- `sight.ts` works out what the party sees and is tested in `tests/tv.test.mjs`. Explored areas are saved as filled strokes in `scene.strokes`.
+- `tvView.ts` turns the TV's size into true-size squares.
+- `tv_fullscreen` in `lib.rs` moves the window to a display the DM isn't using. In the browser preview the page uses its own full screen.
+- The owner plays with real minis on a flat TV and doesn't want creature tokens. Keep them optional and off the player screen.
+
 ## Constraints
 
 - It must run on Windows and macOS (Tauri webview: WebView2 and WKWebView). Test with `npm run tauri dev` on both if you can.

@@ -82,6 +82,8 @@ export interface LairApi {
   saveBoard(b: Partial<Board> & { name: string }): Promise<Board>;
   deleteBoard(id: string): Promise<void>;
   mapPins(): Promise<{id:string;name:string;pins:import('../types').MapPin[]}[]>;
+  /** Toggle full screen for the player window on the second display. False when the web page should do it. */
+  tvFullscreen(title: string): Promise<boolean>;
   listBattlemaps(): Promise<BattleMap[]>;
   saveBattlemap(map: BattleMap): Promise<BattleMap>;
   deleteBattlemap(id:string): Promise<void>;

@@ -231,7 +231,7 @@ Use **Measure → Set scale** to calibrate the map. The distance bar updates as 
 
 ## VTT and maps
 
-Open the VTT from the sidebar or press Alt + 7. Start with the blank mat or use **New battlemap** to import an image. Use the pencil to rename, replace the image or remove a battlemap. Cartography has a separate collection for world, regional and settlement maps. Each battlemap keeps its own tokens, walls, square grid and fog in the campaign. Initiative is shared across maps. This is a DM view. Tokens remain visible in fog.
+Open the VTT from the sidebar or press Alt + 7. Start with the blank mat or use **New battlemap** to import an image. Use the pencil to rename, replace the image or remove a battlemap. Cartography has a separate collection for world, regional and settlement maps. Each battlemap keeps its own tokens, walls, square grid and fog in the campaign. Initiative is shared across maps. The VTT itself is the DM’s view. Players see the separate **Player screen**.
 
 When opening an older campaign, unlinked maps with the original Battle map number and no annotations move to the VTT. Other maps stay in Cartography. Existing fights on those maps appear as recovered encounters on blank mats. Use the pencil to supply battle artwork.
 
@@ -239,11 +239,23 @@ When opening an older campaign, unlinked maps with the original Battle map numbe
 
 Open **Grid**, set the number of squares to trace and choose **Align grid**. Start on a printed grid corner and drag straight along one row or column for that many squares. A longer span improves accuracy. Use the X and Y sliders for fine adjustments. Set the feet per square and change the ink strength, or turn off Visible and keep Snap on for a map that already has lines. Calibration assumes an upright square grid. It leaves existing token centres and walls where you put them.
 
-Scroll to zoom. Drag the background in Move or use the middle mouse button to pan when zoomed in. F fits the map. Measure highlights the squares along your path, excluding your starting square. Set Feet per square and choose how diagonal steps count in Grid or Measure. By default each diagonal costs one square. Alternating counts successive diagonals as one, two, one, two. Radius and Cone use whole squares for their length and preserve the direction of the drag. The cone is as wide at its far end as it is long. Wall draws one segment per drag. Cover adds fog, then Reveal and Hide paint with an adjustable brush. Escape cancels a drag or returns to Move.
+Scroll to zoom. Drag the background in Move or use the middle mouse button to pan when zoomed in. F fits the map. Measure highlights the squares along your path, excluding your starting square. Set Feet per square and choose how diagonal steps count in Grid or Measure. By default each diagonal costs one square. Alternating counts successive diagonals as one, two, one, two. Radius and Cone use whole squares for their length and preserve the direction of the drag. The cone is as wide at its far end as it is long. Wall draws one segment per drag. Door draws a closed door and makes its own gap if you draw it along a wall. In Move, click a door to open or close it. With Wall or Door selected, right-click a segment to remove it. Cover adds fog, then Reveal and Hide paint with an adjustable brush. Tick **Drag a box** to reveal or hide a whole room at once. Escape cancels a drag or returns to Move.
+
+### Player screen for a TV
+
+Choose **Player screen** in the VTT header. Drag the new window onto the TV and double-click it, or choose **Full screen**. The screen starts black. Press **Show map** when you are ready, and **Blackout** to hide it again. On the player screen itself, F toggles full screen and B toggles the blackout.
+
+Players see the map, solid fog, the grid, and your Measure, Radius and Cone shapes. They never see the party marker, creature tokens, names, or walls drawn over map art. The TV keeps its map while you read notes or prepare another battlemap. Use **Put … on TV** to switch.
+
+**Full map** fits everything on the screen. **Mini scale** makes one square match a mini’s base. Open **TV size** once per TV, enter the screen’s diagonal, and choose **Show test bar**. If the bar doesn’t measure 152 mm, type what you measured and choose **Correct**. In Mini scale, a dashed gold frame on your map shows what fits on the TV. Drag its edge to move it. **Turn** rotates the picture and **Dim** cuts glare. These settings stay on this computer.
+
+### Party marker
+
+Choose **Party** and click where the party stands. The first time, this covers the map except for what they can see from there. Drag the marker, or use the arrow keys, to clear more fog. Walls and closed doors block both sight and the marker. Opening a door reveals what is behind it from where the party stands. To jump past a wall, choose **Party** and click the new spot. **Sees** limits how far they see, in feet. **Cover** forgets explored areas and keeps only what the party sees now. Undo restores the marker and the fog together.
 
 ### Run an encounter
 
-Drag a note from the sidebar to the table to place a linked token. You can also place a named token, search for a character or creature, or use + beside an existing combatant. Linked tokens use the note banner when available. Select a size from 1 × 1 to 4 × 4. Duplicate creates an independent token. Enable Show names on map for labels.
+Tokens are optional and only you see them. Open **Creature tokens** in the VTT’s side panel, or drag a note from the sidebar to the table to place a linked token. You can also place a named token, search for a character or creature, or use + beside an existing combatant. Linked tokens use the note banner when available. Select a size from 1 × 1 to 4 × 4. Duplicate creates an independent token. Enable Show names on map for labels.
 
 Select a token and choose **Add to initiative**. Set current HP, maximum HP and AC. Enter the damage or healing amount between the two HP buttons, then click minus or plus. A gold dot marks a condition. Hover for details. Click the active combatant’s name to find its token. Alt + I opens the full tracker.
 
