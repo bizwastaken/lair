@@ -55,14 +55,14 @@ Tauri 2 (Rust, SQLite) with a Svelte 5 + TypeScript interface. AGENTS.md has the
 ### Where things live on the owner's machines
 
 ```
-<USB>:\Lair\Windows\Lair.exe            portable Windows build (from CI)
-<USB>:\Lair\Mac\Lair-mac.app.zip        Mac build (unzipped on the Mac)
-<USB>:\Lair\Worlds\<Campaign>\world.lair a campaign (+ assets/)
+<USB>:\Gamemaster\Windows\Gamemaster Preview\Gamemaster.exe   the Windows copy Brodie opens (built from claude/combined-build)
+<USB>:\Gamemaster\Mac\Lair-mac.app.zip        Mac build (unzipped on the Mac)
+<USB>:\Gamemaster\Worlds\<Campaign>\world.lair a campaign (+ assets/)
 <USB>:\Obsidian\Obojima Campaign\       the original vault (read-only for us)
 <USB>:\Obsidian\Vault Assets\           shared library: Music Player/, Rules/, Roll Tables/, art, compendium.json.gz
 ```
 
-`F:\Lair\Source` is an old working copy from before the merge. Don't build from it; clone the repo instead.
+`<USB>:\Gamemaster\Source` (`F:\Lair` until the folder is renamed) is a clone on `claude/combined-build`. Don't run npm on the USB; build in a copy on C:. When work is finished, also replace the Gamemaster.exe above, because that is the copy Brodie uses.
 
 ---
 
