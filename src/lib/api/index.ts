@@ -104,6 +104,8 @@ export interface LairApi {
   tvFullscreen(title: string): Promise<boolean>;
   /** Remove the desktop window of a pop-out that was closed from the app. */
   closePane(title: string): Promise<void>;
+  /** Draw every window but the player screen at this scale. False where the browser's own zoom is used instead. */
+  setZoom(scale: number): Promise<boolean>;
   listBattlemaps(): Promise<BattleMap[]>;
   saveBattlemap(map: BattleMap): Promise<BattleMap>;
   deleteBattlemap(id:string): Promise<void>;

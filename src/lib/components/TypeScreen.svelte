@@ -137,6 +137,7 @@
   .parchment .gallery-head { padding-bottom:24px; }
   .parchment header { flex-wrap:wrap; gap:0; }
   .parchment .heading { width:100%; min-height:145px; position:relative; isolation:isolate; margin:24px 0 20px; padding:24px 34px; }
+  @media(max-height:880px){.parchment .heading{min-height:110px;margin:16px 0 14px;padding:18px 30px}}
   .parchment h1 { position:relative; overflow-wrap:anywhere; }
   .parchment .ticon, .parchment .count { display:none; }
   .parchment .tools { width:100%; margin:0; flex-wrap:wrap; }

@@ -2,12 +2,13 @@
 import {mount,unmount} from 'svelte';
 import {app} from '../../lib/store.svelte';
 import {api} from '../../lib/api';
+import {fitScreen} from '../../lib/screenFit.svelte';
+import {TV_TITLE} from '../../lib/screenFit';
 import {defaultSetup,readSetup,type TvSetup} from './tvView';
 import type {Area,Point,Scene,Stroke} from './scene';
 import TvScreen from './TvScreen.svelte';
 
 const KEY='gamemaster-tv';
-export const TV_TITLE='Player screen · Gamemaster';
 function stored():TvSetup{
   try{return readSetup(JSON.parse(localStorage.getItem(KEY)??'{}'))}catch{return defaultSetup()}
 }
@@ -94,6 +95,8 @@ class Tv {
     const timer=setInterval(measure,700);
     this.#stop=()=>{clearInterval(timer);void unmount(view)};
     this.open=true;
+    // A new window can start at the app's size. Put it back to its true size once it has its title.
+    setTimeout(()=>void fitScreen().catch(()=>{}),500);
   }
   async fullscreen(){
     const win=this.#win;

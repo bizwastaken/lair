@@ -842,6 +842,8 @@
     padding: 14px 40px 72px;
   }
   .illustrated { position:relative; isolation:isolate; padding:28px 30px; min-height:clamp(120px,14cqw,184px); display:flex; flex-direction:column; justify-content:center; margin-bottom:14px; }
+  /* A short window has better uses for the height than a tall banner. */
+  @media(max-height:880px){.illustrated{min-height:116px;padding:18px 28px}}
   .illustrated .chapter { color:var(--art-accent)!important; }
   .illustrated .title, .illustrated .title::placeholder { color:var(--on-art); text-shadow:0 1px 5px #21130b9e; }
   .art-head {

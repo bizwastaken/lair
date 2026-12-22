@@ -13,6 +13,7 @@
   import Hotkeys from './Hotkeys.svelte';
   import ModuleOptions from './ModuleOptions.svelte';
   import NoteTypes from './NoteTypes.svelte';
+  import ScreenSize from './ScreenSize.svelte';
   import OptionRow from './OptionRow.svelte';
   import SongLevels from './SongLevels.svelte';
   import {OPTIONS} from './options';
@@ -31,6 +32,7 @@
   const options=$derived(OPTIONS.filter(o=>o.tab===tab));
   const sections=$derived([...new Set(options.map(o=>o.section))]);
   const query=$derived(search.trim().toLowerCase());
+  const sizeFound=$derived(query.length>2&&'size on this computer zoom scale laptop screen bigger smaller larger interface'.includes(query));
   const found=$derived(query?OPTIONS.filter(o=>(!o.module||app.moduleOn(o.module))&&[o.label,o.hint,o.section,label(o.tab)].join(' ').toLowerCase().includes(query)):[]);
   const PAGES:Record<string,string>={general:'version update startup github',campaign:'world name genre secrets folder switch assets library',
     look:'appearance style theme palette colour accent font heading banner backdrop artwork corners scrollbar cartography',hotkeys:'keyboard shortcuts keys',
@@ -77,11 +79,12 @@
         {#each found as o (o.key)}
           <div class="hit"><small>{label(o.tab)}</small><OptionRow option={o}/></div>
         {/each}
+        {#if sizeFound}<div class="hit"><small>Interface</small><ScreenSize/></div>{/if}
         {#if pages.length}
           <h3>Pages</h3>
           {#each pages as t (t.id)}<button class="page" onclick={()=>open(t.id)}><Icon name={t.icon} size={16}/>{t.label}<Icon name="chevron-right" size={14}/></button>{/each}
         {/if}
-        {#if !found.length&&!pages.length}<p class="lead">No settings match “{search.trim()}”.</p>{/if}
+        {#if !found.length&&!pages.length&&!sizeFound}<p class="lead">No settings match “{search.trim()}”.</p>{/if}
       {:else}
         {#if tab==='general'}<General/>
         {:else if tab==='campaign'}<Campaign/>
@@ -94,6 +97,7 @@
         {:else if tab.startsWith('community:')}
           {#each communityTabs.filter(m=>'community:'+m.id===tab) as m (m.id)}<ModuleOptions manifest={m}/>{/each}
         {:else}<h2>{label(tab)}</h2>{/if}
+        {#if tab==='interface'}<ScreenSize/>{/if}
         {#each sections as section}
           {#if section}<h3>{section}</h3>{/if}
           {#each options.filter(o=>o.section===section) as o (o.key)}<OptionRow option={o}/>{/each}

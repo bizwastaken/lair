@@ -448,6 +448,12 @@ Players see the round, active turn, party names, their summons and initiative. O
 
 ## Settings and modules
 
+### Laptops and large screens
+
+Gamemaster draws everything a little smaller on a laptop, so about as much fits as on a large monitor. It checks again when you move the window to another display. Press **Ctrl** and **+** or **−** to change the size yourself and **Ctrl + 0** to go back to automatic, or use **Settings → Interface → Size on this computer**. Each computer remembers its own size, even when the campaign is on a USB stick. The player screen always keeps its true size, so minis still match the squares on the TV.
+
+### Settings
+
 Open Settings with the gear or **Ctrl/Cmd + ,**. It floats over your campaign; the pop-out button moves it to a window of its own, and **Interface → Open settings in its own window** makes that the default. The box at the top searches every page.
 
 **Core modules** are the tools that come with Gamemaster. Switch one off to clear it from the sidebar, Tools menu, search and shortcuts for this campaign. Its data stays, and comes back when you switch it on.

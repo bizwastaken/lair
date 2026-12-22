@@ -15,6 +15,7 @@
   import { drawer } from './lib/tools/reference.svelte';
   import CampaignDesk from './lib/components/CampaignDesk.svelte';
   import NoteWindow from './lib/components/NoteWindow.svelte';
+  import {fit,resize,setSize} from './lib/screenFit.svelte';
   import TabGhost from './lib/components/TabGhost.svelte';
   import NoteTabs from './lib/components/NoteTabs.svelte';
   import PageScreen from './lib/components/PageScreen.svelte';
@@ -167,6 +168,11 @@
     e.preventDefault();
     run(action.id);
   }
+  async function size(change:()=>Promise<void>){
+    if(api.backend!=='sqlite')return app.notify('Use your browser’s zoom here.');
+    await change();
+    app.notify(`Size ${fit.size}%`+(fit.choice==='auto'?', chosen for this screen':''));
+  }
   function run(id:string){
     const [kind,name]=id.split(/:(.*)/);
     if(kind==='view')app.go({name} as View);
@@ -175,7 +181,8 @@
     else ({
       'app:search':()=>{app.paletteOpen=true},'app:settings':()=>app.go({name:'settings'}),'app:shortcuts':()=>shortcuts.showModal(),
       'note:new':()=>app.quickCreate(),'nav:back':()=>app.back(),'nav:forward':()=>app.forward(),
-      'sidebar:left':toggleIndex,'sidebar:right':toggleDock,'sound:stop':()=>sound.stopAll()
+      'sidebar:left':toggleIndex,'sidebar:right':toggleDock,'sound:stop':()=>sound.stopAll(),
+      'size:up':()=>size(()=>resize(1)),'size:down':()=>size(()=>resize(-1)),'size:auto':()=>size(()=>setSize('auto'))
     } as Record<string,()=>void>)[id]?.();
   }
 </script>

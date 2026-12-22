@@ -5,6 +5,7 @@
   import {drawer} from '../tools/reference.svelte';
   import {app} from '../store.svelte';
   import {api} from '../api';
+  import {fit,fitScreen} from '../screenFit.svelte';
   import PaneContent from './PaneContent.svelte';
 
   let {id,title=id,children,wide=false,width,onreturn,onpop,target}:{target?:HTMLElement;id:string;title?:string;children:Snippet;wide?:boolean;width?:number;onpop?:()=>void;onreturn?:()=>void}=$props();
@@ -39,16 +40,19 @@
       delete detached[id];
       if(win&&!win.closed){win.close();void api.closePane(name).catch(()=>{})}
     }
+    // Sizes are for the app at 100%, and never more than the screen can show.
+    const wide_=()=>Math.round(Math.min((width??(wide?1180:id==='notes'?380:490))*fit.size/100,screen.availWidth-20));
+    const tall=()=>Math.round(Math.min(820*fit.size/100,screen.availHeight-50));
     /** Dropped low on the screen, the window moves up so all of it shows. Other displays are left alone. */
     function top({x,y}:{x:number;y:number}){
       const {availLeft:l=0,availTop:t=0,availWidth:w,availHeight:h}=screen as Screen&{availLeft?:number;availTop?:number};
-      return x<l||x>=l+w||y<t||y>=t+h?y-14:Math.max(t,Math.min(y-14,t+h-860));
+      return x<l||x>=l+w||y<t||y>=t+h?y-14:Math.max(t,Math.min(y-14,t+h-tall()-40));
     }
     /** Open the window, with its title bar under `at` on the screen when it was dragged out. */
     function toggle(at?:{x:number;y:number}){
       if(child){restore();return}
       try{
-        child=window.open('about:blank','_blank','popup,resizable=yes,width='+(width??(wide?1180:id==='notes'?380:490))+',height=820'+(at?',left='+Math.round(at.x-90)+',top='+Math.round(top(at)):''));
+        child=window.open('about:blank','_blank','popup,resizable=yes,width='+wide_()+',height='+tall()+(at?',left='+Math.round(at.x-90)+',top='+Math.round(top(at)):''));
         if(!child)throw Error();
         const win=child, doc=win.document;
         doc.title=opened=title+' · Gamemaster';
@@ -82,6 +86,7 @@
         timer=window.setInterval(()=>{if(win.closed)returned()},400);
         onpop?.();
         win.focus();
+        void fitScreen().catch(()=>{});
       }catch{
         restore();
         app.notify('Could not open a second window. Check popup permissions.','error');

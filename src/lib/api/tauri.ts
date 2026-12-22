@@ -1,5 +1,6 @@
 import { invoke, convertFileSrc } from '@tauri-apps/api/core';
 import { open } from '@tauri-apps/plugin-dialog';
+import { TV_TITLE } from '../screenFit';
 import type { LairApi, LibraryFile } from './index';
 import type { Board, Page, PageType, Relation, WorldMap } from '../types';
 
@@ -72,6 +73,7 @@ export const tauriApi: LairApi = {
   mapPins: () => invoke('map_pins'),
   tvFullscreen: (title) => invoke('tv_fullscreen', { title }),
   closePane: (title) => invoke('close_pane', { title }),
+  setZoom: async (scale) => { await invoke('set_zoom', { scale, except: TV_TITLE }); return true; },
   listBattlemaps: () => invoke('list_battlemaps'),
   saveBattlemap: (map) => invoke('save_battlemap',{map}),
   deleteBattlemap: (id) => invoke('delete_battlemap',{id}),

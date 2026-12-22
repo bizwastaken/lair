@@ -441,6 +441,18 @@ fn close_pane(app: AppHandle, title: String) {
     }
 }
 
+/// Draw the app's windows larger or smaller, as a browser's zoom does. The player screen (`except`) stays at
+/// its true size, because the map on it is measured against the TV.
+#[tauri::command]
+fn set_zoom(app: AppHandle, scale: f64, except: String) -> R<()> {
+    if !(0.5..=2.0).contains(&scale) { return Err("That size is out of range".into()); }
+    for (_, window) in app.webview_windows() {
+        let own = window.title().is_ok_and(|t| t == except);
+        window.set_zoom(if own { 1.0 } else { scale }).map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
 /// Toggle full screen for the player window. It goes to a display the DM isn't using,
 /// so the players' view never covers the DM's own screen.
 #[tauri::command]
@@ -503,6 +515,11 @@ pub fn run() {
                 }
             });
             let window = builder.build()?;
+            // The usual window doesn't fit on a laptop, so it fills the screen there.
+            if let Ok(Some(m)) = window.current_monitor() {
+                let room = m.size().to_logical::<f64>(m.scale_factor());
+                if room.width < 1560.0 || room.height < 980.0 { let _ = window.maximize(); }
+            }
             let app_handle = app.handle().clone();
             window.on_window_event(move |event| {
                 if let tauri::WindowEvent::Destroyed = event {
@@ -557,6 +574,7 @@ pub fn run() {
             map_pins,
             tv_fullscreen,
             close_pane,
+            set_zoom,
             list_battlemaps, save_battlemap, delete_battlemap,
             list_maps,
             get_map,

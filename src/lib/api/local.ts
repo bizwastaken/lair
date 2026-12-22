@@ -306,6 +306,7 @@ export const localApi: LairApi = {
   },
   tvFullscreen: async () => false,
   closePane: async () => {},
+  setZoom: async () => false,
   async listBattlemaps(){
     return structuredClone(db.battlemaps??[]).sort((a,b)=>a.name.localeCompare(b.name));
   },
