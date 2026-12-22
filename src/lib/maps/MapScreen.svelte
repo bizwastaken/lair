@@ -601,8 +601,10 @@
     if(await setParty({...now,location:back.location,spot:back.spot}))moved=undefined;
   }
   function findParty(){
-    if(standing?.pin)return locate(standing.pin);
     if(!standing)return;
+    const x=standing.x*nat.w*view.k+view.x,y=standing.y*nat.h*view.k+view.y;
+    // Leave the map alone when they are already in plain sight.
+    if(x>60&&x<size.w-60&&y>barHeight+80&&y<size.h-120)return;
     view={...view,x:size.w*.5-standing.x*nat.w*view.k,y:size.h*.5-standing.y*nat.h*view.k};
     touch();
   }
@@ -1143,7 +1145,7 @@
             <PartyFlag size={34}/>
             <div class="where-now">
               <small>Where the party is</small>
-              {#if standing}<button title="Find the party on this map" onclick={findParty}>{nameNow(desk.location)}{#if spot?.name}<i>›</i>{nameNow(spot)}{/if}</button>
+              {#if standing}<button title="Find the party on this map" onclick={()=>{findParty();if(standing?.pin)sel=standing.pin.id}}>{nameNow(desk.location)}{#if spot?.name}<i>›</i>{nameNow(spot)}{/if}</button>
               {:else if spot}<button title="Open the map they are on" onclick={()=>travel(spot!.map,[],'party')}>{nameNow(desk.location)}{#if spot.name}<i>›</i>{nameNow(spot)}{/if}</button>
               {:else}<strong>{desk.location?nameNow(desk.location):'Not on a map yet'}</strong>{/if}
             </div>
@@ -1432,7 +1434,7 @@
   .card>*{flex-shrink:0}
   .card.left{right:auto;left:16px}
   .card :global(.ib-title){padding-right:40px}
-  .close-place{position:absolute;z-index:2;top:12px;right:12px;color:var(--ink);background:var(--bg-raised);border:1px solid var(--line-strong);border-radius:50%;padding:4px}
+  .close-place{position:absolute;z-index:2;top:12px;right:12px;color:var(--ink);background:var(--bg-raised);border:1px solid var(--line-strong);border-radius:50%;width:26px;height:26px;display:grid;place-items:center;padding:0}
   .enter,.owner-link,.territories .row,.estimate{display:flex;gap:10px;align-items:center}
   .portal{display:block;background:var(--bg-note);border:1px solid var(--line-strong);padding:0;color:var(--accent);text-align:left;margin-block:4px}
   .portal .enter{padding:10px 12px;border-top:1px solid var(--line-strong)}
