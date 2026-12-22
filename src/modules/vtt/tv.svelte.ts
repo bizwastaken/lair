@@ -90,7 +90,7 @@ class Tv {
     this.#win=null;
     this.#stop();this.#stop=()=>{};
     this.open=false;this.ruler=false;this.clear();
-    if(win&&!win.closed)win.close();
+    if(win&&!win.closed){win.close();void api.closePane(TV_TITLE).catch(()=>{})}
   }
 }
 export const tv=new Tv();

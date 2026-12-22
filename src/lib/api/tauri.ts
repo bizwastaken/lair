@@ -65,6 +65,7 @@ export const tauriApi: LairApi = {
   deleteBoard: (id) => invoke('delete_board', { id }),
   mapPins: () => invoke('map_pins'),
   tvFullscreen: (title) => invoke('tv_fullscreen', { title }),
+  closePane: (title) => invoke('close_pane', { title }),
   listBattlemaps: () => invoke('list_battlemaps'),
   saveBattlemap: (map) => invoke('save_battlemap',{map}),
   deleteBattlemap: (id) => invoke('delete_battlemap',{id}),

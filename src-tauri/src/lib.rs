@@ -374,6 +374,14 @@ fn delete_board(s: State<AppState>, id: String) -> R<()> {
     with_db(&s, |db| db.delete_board(&id))
 }
 
+/// Remove a pop-out after its page closed itself. WebView2 ends the page but leaves the empty window behind.
+#[tauri::command]
+fn close_pane(app: AppHandle, title: String) {
+    for (label, pane) in app.webview_windows() {
+        if label.starts_with("pane-") && pane.title().is_ok_and(|t| t == title) { let _ = pane.destroy(); }
+    }
+}
+
 /// Toggle full screen for the player window. It goes to a display the DM isn't using,
 /// so the players' view never covers the DM's own screen.
 #[tauri::command]
@@ -483,6 +491,7 @@ pub fn run() {
             delete_board,
             map_pins,
             tv_fullscreen,
+            close_pane,
             list_battlemaps, save_battlemap, delete_battlemap,
             list_maps,
             get_map,

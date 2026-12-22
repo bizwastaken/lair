@@ -4,6 +4,7 @@
   import {menu,closeMenu} from '../contextmenu.svelte';
   import {drawer} from '../tools/reference.svelte';
   import {app} from '../store.svelte';
+  import {api} from '../api';
   import PaneContent from './PaneContent.svelte';
 
   let {id,title=id,children,wide=false,onreturn,onpop,target}:{target?:HTMLElement;id:string;title?:string;children:Snippet;wide?:boolean;onpop?:()=>void;onreturn?:()=>void}=$props();
@@ -33,7 +34,7 @@
       anchor.append(host);
       if(!closing&&detached[id])onreturn?.();
       delete detached[id];
-      if(win&&!win.closed)win.close();
+      if(win&&!win.closed){win.close();void api.closePane(title+' · Gamemaster').catch(()=>{})}
     }
     function toggle(){
       if(child){restore();return}

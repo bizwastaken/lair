@@ -86,6 +86,8 @@ export interface LairApi {
   mapPins(): Promise<{id:string;name:string;pins:import('../types').MapPin[]}[]>;
   /** Toggle full screen for the player window on the second display. False when the web page should do it. */
   tvFullscreen(title: string): Promise<boolean>;
+  /** Remove the desktop window of a pop-out that was closed from the app. */
+  closePane(title: string): Promise<void>;
   listBattlemaps(): Promise<BattleMap[]>;
   saveBattlemap(map: BattleMap): Promise<BattleMap>;
   deleteBattlemap(id:string): Promise<void>;
