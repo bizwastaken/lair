@@ -18,5 +18,5 @@ export function peopleFeed(watching:()=>boolean=()=>true){
   });
   const ids=$derived(cardTypeIds(app.types));
   const people=$derived(collectPeople(app.pages,rows,ids.get('character')??'character',ids.get('location')??'location'));
-  return {get people(){return people}};
+  return {get people(){return people},get rows(){return rows}};
 }

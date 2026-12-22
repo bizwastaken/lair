@@ -39,13 +39,16 @@ function facts(rows:FactRow[]){
   };
 }
 
-/** Everyone except the party. `character` and `location` are this campaign's type ids. */
-export function collectPeople(pages:PageSummary[],rows:FactRow[],character:string,location:string):Person[]{
+/** For a place's title: that place and everything it is inside, nearest first. */
+export function placeChains(pages:PageSummary[],rows:FactRow[],location:string){
   const get=facts(rows);
   const byId=new Map(pages.map(p=>[p.id,p]));
   const byTitle=new Map(pages.map(p=>[p.title.toLowerCase(),p]));
   const isPlace=(p?:PageSummary)=>p?.type_id===location;
-  const above=(title:string)=>{
+  const chains=new Map<string,string[]>();
+  return (title:string)=>{
+    const known=chains.get(title);
+    if(known)return known;
     const chain:string[]=[];
     const seen=new Set<string>();
     for(let next:string|undefined=title;next&&!seen.has(next.toLowerCase());){
@@ -56,18 +59,25 @@ export function collectPeople(pages:PageSummary[],rows:FactRow[],character:strin
       const parent=page.parent_id?byId.get(page.parent_id):undefined;
       next=isPlace(parent)?parent!.title:get(page.id,'settlement','location','region')[0];
     }
+    chains.set(title,chain);
     return chain;
   };
+}
+
+/** Everyone except the party. `character` and `location` are this campaign's type ids. */
+export function collectPeople(pages:PageSummary[],rows:FactRow[],character:string,location:string):Person[]{
+  const get=facts(rows);
+  const byId=new Map(pages.map(p=>[p.id,p]));
+  const isPlace=(p?:PageSummary)=>p?.type_id===location;
+  const above=placeChains(pages,rows,location);
   const named=new Map<string,string>();
   for(const key of NAMED_BY)for(const p of pages)if(isPlace(p))for(const name of get(p.id,key)){
     if(!named.has(name.toLowerCase()))named.set(name.toLowerCase(),p.title);
   }
-  const chains=new Map<string,string[]>();
   return pages.filter(p=>p.type_id===character&&!isPartyMember(p.subtype)).map(page=>{
     const parent=page.parent_id?byId.get(page.parent_id):undefined;
     const place=get(page.id,...WHERE)[0]??(isPlace(parent)?parent!.title:named.get(page.title.toLowerCase())??'');
-    if(!chains.has(place))chains.set(place,above(place));
-    const places=chains.get(place)!;
+    const places=above(place);
     const kind=characterGroup(page.subtype);
     const folder=characterFolder(kind);
     const role=get(page.id,'role').join(', ');

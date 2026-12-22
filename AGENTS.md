@@ -43,6 +43,8 @@ src/lib/tools/             Table tools ported from the Wayfarer Obsidian plugins
                            shared library music + Rules/*.md (read in place), audio, dice, stat blocks, reference drawer
 src/lib/board/             Boards: infinite canvases (JSON Canvas data, table `boards`)
 src/lib/maps/              Maps with pins (table `maps`); a pin links a page by title and/or opens another map
+src/lib/maps/nearby.ts      Places, people and #plot/#clue/#rumour lines near the party, for the Run sheet tab
+                           (components/RunSheet.svelte, maps/BoardMap.svelte; module `runsheet`)
 src/lib/webs/              Family trees, diplomacy web, hierarchy (derived from relations and parent_id)
 src/lib/settings/          Settings window: pages, and options.ts, the list of simple options
 src/lib/prefs.ts           Behaviour options (setting `prefsV1`), read as app.prefs

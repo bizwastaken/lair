@@ -14,6 +14,7 @@ export const CORE_MODULES:CoreModule[]=[
   {id:'travel',name:'Travel',icon:'compass',group:'Table',tools:['Travel'],options:true,text:'Work out pace and travel time, and roll weather.'},
   {id:'currency',name:'Currency',icon:'coins',group:'Table',tools:['Currency'],text:'Convert between the coins of each nation.'},
   {id:'sidekick',name:'Sidekick',icon:'feather',group:'Table',tools:['Sidekick'],text:'Roll names, people and places from your tables, with a DM Screen.'},
+  {id:'runsheet',name:'Run sheet',icon:'map',group:'Table',text:'A tab on session notes with the party’s map, the NPCs near them, and plots, clues, rumours and encounters.'},
   {id:'threads',name:'Threads',icon:'message-square',group:'Table',tools:['Threads'],text:'Follow open quests, tasks and promises, and reply to them.'},
   {id:'encounters',name:'Encounter Builder',icon:'layers',group:'Preparation',tools:['Encounter Builder'],text:'Balance fights against your party.'},
   {id:'statblocks',name:'Statblock Builder',icon:'scroll-text',group:'Preparation',tools:['Statblock Builder'],text:'Make and edit your own creatures.'},

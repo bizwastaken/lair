@@ -23,6 +23,7 @@
   import LinkInput from './LinkInput.svelte';
   import {noteCallouts} from '../callouts';
   import PlayReference from './PlayReference.svelte';
+  import RunSheet from './RunSheet.svelte';
   import Relations from './Relations.svelte';
   import UnlinkedMentions from './UnlinkedMentions.svelte';
   import {headings} from '../editor/sections';
@@ -47,7 +48,7 @@
   let saveTimer: ReturnType<typeof setTimeout> | undefined;
   let saved = $state(true);
   let confirmDelete = $state(false);
-  let tab = $state<'page' | 'links' | 'callouts'>('page');
+  let tab = $state<'page' | 'links' | 'callouts' | 'run'>('page');
   const secrets=$derived(app.settings.showSecrets!==false);
   const callouts=$derived(noteCallouts(page?.body??'').filter(c=>secrets||c.kind!=='secret'));
   async function jumpToText(start:number){
@@ -95,6 +96,8 @@
   const currencies=$derived(kind==='location'?(app.settings.purseV1 as Purse|undefined)?.currencies?.filter(c=>c.nations.includes(id))??[]:[]);
   const stock=$derived((app.settings.shopsV1 as {id:string;page?:string}[]|undefined)?.find(s=>s.page===page?.id));
   const visibleSubtype=$derived(kind==='session' && sessionCategory(page?.subtype??'') ? '' : page?.subtype);
+  const runs=$derived(kind==='session'&&!app.playerView&&app.moduleOn('runsheet'));
+  $effect(()=>{if(tab==='run'&&!runs)tab='page'});
   const partyNote=$derived(kind==='character' && isPartyMember(page?.subtype??''));
   const connected=$derived.by(()=>{
     if(!page)return [];
@@ -509,7 +512,7 @@
       {/if}
     </header>
 
-    <div class="wiki">
+    <div class="wiki" class:running={tab==='run'}>
       <header class="art-head">
         <div class:illustrated={showCover}>
         {#if showCover}<Painting painting={galleries[page.type_id] || "empire-arcadia"} custom={cover || ""} />{/if}
@@ -519,6 +522,7 @@
         <div class="tabs" role="tablist" aria-label="Page sections">
           <button role="tab" aria-selected={tab === 'page'} class:on={tab === 'page'} onclick={() => (tab = 'page')}>Page</button>
           <button role="tab" aria-selected={tab === 'links'} class:on={tab === 'links'} onclick={() => browse()}>Connections{#if connections}<span class="n">{connections}</span>{/if}</button>
+          {#if runs}<button role="tab" aria-selected={tab==='run'} class:on={tab==='run'} onclick={()=>tab='run'}>Run sheet</button>{/if}
           {#if callouts.length}
             <button role="tab" aria-selected={tab==='callouts'} class:on={tab==='callouts'} onclick={()=>tab='callouts'}>Callouts<span class="n">{callouts.length}</span></button>
           {/if}
@@ -580,6 +584,8 @@
           </div>
           {#if tab==='callouts'}
             <PlayReference blocks={callouts} {outline} {follow} {renderBlock} jump={jumpToText}/>
+          {:else if tab==='run'}
+            {#key page.id}<RunSheet pageId={page.id} {locked} {secondary} {renderBlock} {follow}/>{/key}
           {:else if tab==='links'}
             <div class="links">
               <ConnectedNotes {locked} initial={directorySection} {kind} pageId={page.id} {relations} links={connected} create={addLinked} {secondary}/>
@@ -835,6 +841,11 @@
   .illustrated { position:relative; isolation:isolate; padding:28px 30px; min-height:clamp(120px,14cqw,184px); display:flex; flex-direction:column; justify-content:center; margin-bottom:14px; }
   .illustrated .chapter { color:var(--art-accent)!important; }
   .illustrated .title, .illustrated .title::placeholder { color:var(--on-art); text-shadow:0 1px 5px #21130b9e; }
+  .running{max-width:1500px}
+  .running .art-body{display:block}
+  .running .doc{max-width:none}
+  .running .side,.running .summary{display:none}
+  .running .illustrated{min-height:0;padding-block:16px}
   .art-head {
     margin-bottom: 18px;
   }
