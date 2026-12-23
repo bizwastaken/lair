@@ -56,6 +56,7 @@ export function pageMenu(id: string): MenuItem[] {
     { label: 'Open beside', icon: 'columns-2', hint: 'Ctrl click', run: () => app.openSplit(id) },
     { label: 'Show to players', icon: 'eye', run: () => void (app.playerView = id) },
     ...tvPicture(app.asset(p.banner), p.title),
+    ...(app.moduleOn('guides') ? [{ label: 'Add to a player guide', icon: 'book-open', run: () => app.go({ name: 'guides', add: id }) }] : []),
     { sep: true },
     { label: `New ${type?.name.toLowerCase() ?? 'page'} inside`, icon: 'plus', run: () => void app.newPage(p.type_id, '', { parent_id: id }) },
     {

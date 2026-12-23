@@ -48,6 +48,7 @@
   import Icon from './lib/components/Icon.svelte';
   import TableScreen from './modules/vtt/TableScreen.svelte';
   import TimelineScreen from './lib/calendar-ui/TimelineScreen.svelte';
+  import GuidesScreen from './lib/guides/GuidesScreen.svelte';
   import BoardsScreen from './lib/board/BoardsScreen.svelte';
   import BoardScreen from './lib/board/BoardScreen.svelte';
   import Notepad from './lib/components/Notepad.svelte';
@@ -89,7 +90,7 @@
 
   // Split view: a second page on the right, resizable, width kept per device.
   const tabTools=$derived(preparationTabs());
-  const showSplit = $derived(!toolkit.current && layout.centre>=706 && !!app.split && !['graph', 'table', 'timeline', 'board', 'boards'].includes(app.view.name) && (app.view.name!=='map'||app.view.beside) && !(app.view.name === 'page' && app.view.id === app.split));
+  const showSplit = $derived(!toolkit.current && layout.centre>=706 && !!app.split && !['graph', 'table', 'timeline', 'board', 'boards', 'guides'].includes(app.view.name) && (app.view.name!=='map'||app.view.beside) && !(app.view.name === 'page' && app.view.id === app.split));
   let splitW = $state(Number(localStorage.getItem('lair-split-w')) || 0);
   function startResize(e: PointerEvent) {
     e.preventDefault();
@@ -276,7 +277,7 @@
         <ToolPanel {tool} close={()=>dismiss(tool.name)}/>
       </WindowPane>
     {/each}
-    <main class="main" hidden={!!panel} class:full={app.view.name === 'home' || app.view.name === 'graph' || app.view.name === 'table' || app.view.name === 'board' || app.view.name === 'map'}>
+    <main class="main" hidden={!!panel} class:full={app.view.name === 'home' || app.view.name === 'graph' || app.view.name === 'table' || app.view.name === 'board' || app.view.name === 'guides' || app.view.name === 'map'}>
       {#if (app.view.name==='table'||detached.vtt)&&!app.playerView}
         <WindowPane id="vtt" title="VTT" wide onpop={()=>app.go({name:'home'})}
           onreturn={()=>{if(app.view.name!=='table')app.go({name:'table'})}}>
@@ -295,6 +296,8 @@
         <WebsScreen />
       {:else if app.view.name === 'boards'}
         <BoardsScreen />
+      {:else if app.view.name === 'guides'}
+        <GuidesScreen id={app.view.id} add={app.view.add} />
       {:else if app.view.name === 'board'}
         {#key app.view.id}
           <BoardScreen id={app.view.id} />

@@ -41,6 +41,7 @@ export type View =
   | { name: 'graph'; tab?: string }
   | { name: 'timeline' }
   | { name: 'boards' }
+  | { name: 'guides'; id?: string; add?: string }
   | { name: 'board'; id: string }
   | { name:'notepad' }
   | { name: 'maps'; place?:string; list?:boolean }

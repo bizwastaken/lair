@@ -20,7 +20,7 @@
   const canSwitch=api.backend==='sqlite';
   const viewOn=(view:string)=>app.moduleOn(moduleForView(view)?.id??'');
   const atlas = [
-    ['table','VTT','swords'], ['timeline','Timeline','chart-gantt'], ['graph','Webs','network'], ['boards','Boards','shapes']
+    ['table','VTT','swords'], ['timeline','Timeline','chart-gantt'], ['graph','Webs','network'], ['boards','Boards','shapes'], ['guides','Guides','book-open']
   ] as const;
   let filter = $state('');
   let collapsed = $state<Record<string, boolean>>({});

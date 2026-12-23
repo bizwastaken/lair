@@ -79,6 +79,7 @@
       ...(api.backend==='sqlite'?[['Bookshelf','library',()=>app.closeWorld()] as [string,string,()=>void]]:[]),
       ['Create card', 'plus', () => app.quickCreate()],
       ['Canvas · Boards', 'shapes', () => app.go({name:'boards'}),'boards'],
+      ['Player Guides', 'book-open', () => app.go({name:'guides'}),'guides'],
       ['Relation tree','git-fork',()=>app.go({name:'graph',tab:'relations'}),'graph'],
       ['Templates', 'layers', () => app.openGallery(),'Templates'],
       ['Timeline', 'chart-gantt', () => app.go({ name: 'timeline' }),'timeline'],

@@ -25,6 +25,7 @@ export const CORE_MODULES:CoreModule[]=[
   {id:'timeline',name:'Timeline',icon:'chart-gantt',group:'World',views:['timeline'],text:'See dated notes in order on your calendar.'},
   {id:'webs',name:'Webs',icon:'network',group:'World',views:['graph'],text:'Family trees, diplomacy and the note graph.'},
   {id:'boards',name:'Boards',icon:'shapes',group:'World',views:['boards','board'],text:'Freeform canvases for cards and pictures.'},
+  {id:'guides',name:'Player Guides',icon:'book-open',group:'World',views:['guides'],text:'Turn chosen parts of your notes into a book for players.'},
   {id:'compendium',name:'Compendium',icon:'book-open',group:'Reference',tools:['Compendium'],text:'Look up spells, items and other rules content.'},
   {id:'rules',name:'Rules Glossary',icon:'book-marked',group:'Reference',tools:['Rules'],text:'Search conditions and rules at the table.'},
   {id:'tables',name:'Roll Tables',icon:'list-ordered',group:'Reference',tools:['Roll Tables'],text:'Keep and roll on your own tables.'},

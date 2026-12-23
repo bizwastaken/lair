@@ -452,6 +452,19 @@ Worlds without a saved calendar use Faerûn’s Calendar of Harptos. If no date 
 
 Each month has three tendays. Festivals appear below the month grid. For a date field, use day 31 after Hammer, Tarsakh, Flamerule, Eleint or Uktar. Shieldmeet follows Midsummer every fourth year, for example 1492-07-32.
 
+## Player guides
+
+**Guides**, at the bottom of the sidebar, turns chosen parts of your notes into a book of lore for your players. Make one for the whole table, or one for each player with only what their character would know.
+
+1. Choose **New guide** and add notes by name. You can also right-click any note and choose **Add to a player guide**.
+2. Tick what players may know: the picture, the summary, single details, or a section of the text. Only the picture is ticked at first. A heading you add or rename later stays out until you tick it.
+3. Use **In your own words** when a note says too much, or **Write one** for a page that only exists in this guide. **Name players know** hides a note's real name. If the real name still turns up in the text, the guide warns you.
+4. Tick any maps. Players get the same picture the TV would show, without secret pins and routes, and with unexplored land covered.
+
+The preview shows exactly what players get. DM comments and Secret, Clue, Encounter, Treasure and other prep callouts never go in, even inside a ticked section. Read aloud, Handout, Lore, Quote, Rumour, Note, Info, Summary, Aside, Example, Location and Spell callouts do. A link to a note that isn't in the guide becomes ordinary words, so read those sentences for names you want to keep back.
+
+**Save for players** makes one file with the pictures inside. It opens in any browser without an internet connection, with a contents list, links and a search box. **Print or PDF** opens the print window. Choose **Save as PDF** as the printer to get a PDF. Choose between the Sourcebook, Old chronicle and Plain looks. With one or two pages and **Cover** off, it becomes a short extract. A note marked **Edited** has changed since you last saved the guide. Players keep the file you gave them, so save it again to share the change.
+
 ## Timeline and rules
 
 Chronicle groups dated pages by year. Click a date to see the calendar or a title to read the note. Search the title and summary, filter page types or use Today. Line keeps the zoomable time scale.

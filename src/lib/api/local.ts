@@ -65,6 +65,15 @@ function remember(p:Page,deleted=false){
   })];
 }
 
+function download(name: string, text: string, type: string) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type }));
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+  return true;
+}
+
 export const localApi: LairApi = {
   backend: 'browser',
   async githubReleases() {
@@ -118,14 +127,8 @@ export const localApi: LairApi = {
     throw 'Importing needs the desktop app.';
   },
   async wayfarer() { throw new Error('Wayfarer requires the desktop app.'); },
-  async exportMarkdown(name, text) {
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([text], { type: 'text/markdown' }));
-    a.download = name;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 30000);
-    return true;
-  },
+  exportMarkdown: async (name, text) => download(name, text, 'text/markdown'),
+  exportGuide: async (name, html) => download(name, html, 'text/html'),
   assetUrl: (_w, rel) => rel,
   async listLibrary() {
     // Browser previews can drop a library-dev.json listing into public/.
