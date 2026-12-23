@@ -65,7 +65,7 @@
       </div>
       <Row label="Your own picture" hint="Behind this battlemap. Only you see scenery."><button class="btn small" onclick={pickScenery}>{own?'Replace picture':'Choose picture'}</button></Row>
       {#if scene.scenery!=='map'}
-        <Row label="Blur" hint="Every battlemap.">{@render slide('Blur',table.sceneryBlur,tableLimits.sceneryBlur,'',sceneryBlur=>change({sceneryBlur}))}</Row>
+        <Row label="Blur" hint="Every battlemap.">{@render slide('Blur',table.haze,tableLimits.haze,'',haze=>change({haze}))}</Row>
         <Row label="Dots over the scenery" hint="Every battlemap."><Switch label="Dots over the scenery" on={table.dots} change={dots=>change({dots})}/></Row>
       {/if}
       <Row label="Light" hint="Tints your map and the TV."><select class="input" aria-label="Light" value={scene.light} onchange={e=>set({light:e.currentTarget.value as Light})}>{#each Object.entries(lights) as [id,[name]]}<option value={id}>{name}</option>{/each}</select></Row>

@@ -11,11 +11,11 @@ export interface TablePrefs {
   ruler:'both'|'distance';
   /** Weather over the DM's map too. */ weatherHere:boolean;
   turnBar:boolean;
-  /** How far out of focus the scenery is, in pixels. */ sceneryBlur:number;
+  /** How far out of focus the scenery is, against the size of the window, so a big screen looks the same. */ haze:number;
   dots:boolean;
 }
-export const tableDefaults:TablePrefs={rail:true,names:false,zoomSpeed:100,shade:66,stripes:true,noteSize:100,ruler:'both',weatherHere:false,turnBar:true,sceneryBlur:8,dots:true};
-export const tableLimits={zoomSpeed:[25,300,25],shade:[20,95,5],noteSize:[60,180,10],sceneryBlur:[2,40,2]} as const;
+export const tableDefaults:TablePrefs={rail:true,names:false,zoomSpeed:100,shade:66,stripes:true,noteSize:100,ruler:'both',weatherHere:false,turnBar:true,haze:48,dots:true};
+export const tableLimits={zoomSpeed:[25,300,25],shade:[20,95,5],noteSize:[60,180,10],haze:[4,100,4]} as const;
 
 /** Read what was saved, ignoring anything unknown or out of range. */
 export function readTable(saved:unknown):TablePrefs{

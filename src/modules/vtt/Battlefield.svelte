@@ -603,7 +603,7 @@
     {/if}
     {#if unreadable}<span>Map image unavailable. Replace the image in battlemap settings.</span>{/if}
     <div class="ground" bind:clientWidth={room.w} bind:clientHeight={room.h}>
-    {#if behind}<SceneryBackdrop picture={behind} blur={table.sceneryBlur} dots={table.dots} tint={lights[scene.light][1]} strength={scene.lightStrength} x={corner0.x} y={corner0.y}/>
+    {#if behind}<SceneryBackdrop picture={behind} blur={table.haze} dots={table.dots} tint={lights[scene.light][1]} strength={scene.lightStrength} x={corner0.x} y={corner0.y}/>
     {:else}<MapBackdrop {picture} x={corner0.x} y={corner0.y}/>{/if}
     <div class="lift" style:left={corner0.x+'px'} style:top={corner0.y+'px'} style:width={1200*unit+'px'} style:height={height*unit+'px'}></div>
     <!-- svelte-ignore a11y_no_static_element_interactions -->
