@@ -252,6 +252,7 @@ function build(state: EditorState, opts: LiveOptions, cache: Map<string,string>)
     const t = l.text;
     const active = i >= activeFrom && i <= activeTo;
     if(active)decos.push(line('cm-writing').range(l.from));
+    if(/^>?\s*$/.test(t))decos.push(line('cm-blank').range(l.from));
     const head = /^(> ?)\[!([\w-]+)\]([+-]?) ?(.*)$/.exec(t);
     if (head) {
       callout = calloutKind(head[2]);

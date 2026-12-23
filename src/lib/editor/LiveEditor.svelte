@@ -472,9 +472,7 @@
     width: 1em;
   }
   .live :global(.cm-check) {
-    accent-color: var(--accent);
-    margin: 0 6px 0 0;
-    vertical-align: -2px;
+    margin-right: 4px;
     cursor: pointer;
   }
   .live :global(.cm-done) {
@@ -493,52 +491,35 @@
     color: var(--ink-2);
     font-style: italic;
   }
+  /* A callout being written keeps its bar and colour. src/lib/callouts.css has the colours. */
   .live :global(.cm-callout) {
-    background: var(--bg-raised);
-    border-left: 3px solid var(--ink-4);
-    padding: 0 14px !important;
+    background: color-mix(in srgb, var(--co) 7%, var(--bg-raised));
+    border: solid color-mix(in srgb, var(--co) 45%, var(--line));
+    border-width: 0 1px;
+    padding: 0 1em !important;
   }
   .live :global(.cm-callout-head) {
-    padding-top: 8px !important;
-    font-weight: 700;
-    font-size: 14px;
-    color: var(--ink-2);
+    padding-block: 5px !important;
+    font: 600 1.08em/1.5 var(--font-display);
+    color: var(--on-art);
+    background: var(--co);
+    border-color: var(--co);
+    caret-color: var(--on-art);
   }
-  .live :global(.cm-callout-head + .cm-line:not(.cm-callout)),
-  .live :global(.cm-callout:not(.cm-callout-head):has(+ .cm-line:not(.cm-callout))) {
-    padding-bottom: 8px !important;
+  .live :global(.cm-callout:not(:has(+ .cm-callout))) {
+    border-bottom-width: 1px;
+    padding-bottom: 0.5em !important;
   }
-  .live :global(.cm-callout-secret) {
-    border-left-color: var(--secret-ink);
-    background: color-mix(in srgb, var(--secret-ink) 9%, var(--bg-note));
-  }
-  .live :global(.cm-callout-head.cm-callout-secret) {
-    color: var(--secret-ink, #d3b5ec);
+  .live :global(.cm-callout.cm-h) {
+    font-size: 1.18em;
   }
   .live :global(.cm-callout-read-aloud:not(.cm-callout-head)) {
     font-family: var(--font-display);
     font-style: italic;
   }
-  .live :global(.cm-callout-location),
-  .live :global(.cm-callout-place-summary),
-  .live :global(.cm-callout-harvest) { border-left-color: var(--accent); }
-  .live :global(.cm-callout-read-aloud),
-  .live :global(.cm-callout-rumour),
-  .live :global(.cm-callout-check),
-  .live :global(.cm-callout-treasure),
-  .live :global(.cm-callout-clue),
-  .live :global(.cm-callout-quote) {
-    border-left-color: var(--h3);
-  }
-  .live :global(.cm-callout-warning),
-  .live :global(.cm-callout-hazard),
-  .live :global(.cm-callout-encounter),
-  .live :global(.cm-callout-danger) {
-    border-left-color: var(--danger);
-  }
-  .live :global(.cm-callout-note),
-  .live :global(.cm-callout-info) {
-    border-left-color: var(--h5);
+  /* The blank lines Markdown needs between things are a small gap, not a whole line. */
+  .live :global(.cm-line.cm-blank:not(.cm-fence)) {
+    line-height: 0.55;
   }
   .live:not(.locked) :global(.cm-hint){cursor:text}
   .live:not(.locked) :global(.cm-hint:hover){background:var(--accent-soft)}
@@ -561,9 +542,8 @@
   .live :global(.cm-shot .show-tv){opacity:0}
   .live :global(.cm-shot:hover .show-tv),.live :global(.show-tv:focus-visible){opacity:1}
   .live.locked :global(.section-tools .grip){display:none}
-  .live :global(.cm-rendered-callout){white-space:normal;padding:7px 0;line-height:1.5}
+  .live :global(.cm-rendered-callout){white-space:normal;padding:4px 0;line-height:1.5}
   .live :global(.cm-rendered-callout > .callout){margin:0}
-  .live :global(.cm-rendered-callout .callout-title){font-family:var(--font-ui)}
   .live:not(.locked) :global(.cm-rendered-callout .callout-body){cursor:text}
   .live :global(.cm-block) {
     margin: 4px 0;

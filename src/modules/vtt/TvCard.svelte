@@ -64,5 +64,7 @@ h1{font:600 1.7em/1.15 var(--font-display),Georgia,serif;text-align:center;margi
 .prose :global(a){color:inherit;text-decoration:none;border:0}
 .prose :global(.embed-pending){display:none}
 .prose :global(img){display:block;width:auto;height:auto;max-width:100%;max-height:18em;margin:.6em auto}
-.prose :global(.callout-title){font-size:.9em}
+/* Nothing to click on the TV. */
+.prose :global(.callout-title){pointer-events:none}
+.prose :global(.callout-chevron){display:none}
 </style>
