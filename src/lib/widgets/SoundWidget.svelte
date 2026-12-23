@@ -1,6 +1,6 @@
 <script lang="ts">
   // Soundbar: a small stage with a string for everything that's playing, then the
-  // music folders as moods. One click strikes up a mood; one more takes it into battle.
+  // music folders as moods. It never chooses a song: every one is picked by the user.
   import { app } from '../store.svelte';
   import { songLength, sound, type Playing } from '../tools/audio.svelte';
   import { formatTime } from '../tools/loudness';
@@ -33,33 +33,15 @@
   const home = $derived(songs[0] && homes.get(songs[0].track.rel));
   const fighting = $derived(!!home && sideOf(home) === 'combat');
 
-  const strike = (g: MusicGroup) => sound.toggleList('all:' + g.key, moodName(g), all(g), g.channel, true);
-  function pick(g: MusicGroup) {
-    if (g.channel === 'ambience') show(g.key);
-    else strike(g);
-  }
   function show(key: string) { open = key; shown = PAGE; }
+  /** Open a side of the book, at one mood if there is a match. */
+  function turnTo(side: Side, g?: MusicGroup) { tab = side; q = ''; show(g?.key ?? ''); }
+  /** Songs keep playing until a battle song is picked. */
   function battle() {
-    const next = battleFor(home, library.music);
-    if (!next) return app.notify('No combat music found. Name a music folder like “Pirate - Combat”.');
-    sound.keepPlace(songs[0]);
-    strike(next);
+    turnTo('combat', battleFor(home, library.music));
   }
   function standDown() {
-    const calm = calmFor(home, library.music);
-    if (sound.resumePlace()) return;
-    if (calm) strike(calm);
-    else for (const p of songs) sound.stop(p.key);
-  }
-  const random = <T,>(list: T[]) => list[Math.floor(Math.random() * list.length)];
-  function surprise() {
-    if (tab === 'ambience') {
-      const t = random(library.music.filter((g) => g.channel === 'ambience').flatMap(all).filter((t) => !sound.isOn(t.rel)));
-      if (t) sound.toggleTrack(t, 'ambience');
-      return;
-    }
-    const g = random(library.music.filter((g) => sideOf(g) === (tab === 'combat' ? 'combat' : 'calm') && !sound.isOn('all:' + g.key) && all(g).length));
-    if (g) strike(g);
+    if (!sound.resumePlace()) turnTo('calm', calmFor(home, library.music));
   }
 
   const wanted = $derived(q.trim().toLowerCase());
@@ -97,16 +79,23 @@
   function recall(mix: Mix) {
     const tracks = new Map(library.music.flatMap(all).map((t) => [t.rel, t]));
     if ([...mix.music, ...mix.ambience].some((rel) => !tracks.has(rel))) return app.notify('A song in this set list is missing. Check your library.', 'error');
+    sound.before = null;
     const music = mix.music.map((rel) => tracks.get(rel)!);
     const keep = new Set(mix.ambience);
     for (const p of sound.playing) if (!keep.has(p.key)) sound.stop(p.key);
     sound.setVolume('background', mix.musicVol);
     sound.setVolume('ambience', mix.ambienceVol);
     if (music.length === 1) sound.toggleTrack(music[0], 'background');
-    else sound.toggleList('mix/' + mix.name, mix.name, music, 'background', false);
+    else sound.toggleList('mix/' + mix.name, mix.name, music, 'background');
     for (const rel of keep) if (!sound.isOn(rel)) sound.toggleTrack(tracks.get(rel)!, 'ambience');
   }
-  const play = (r: (typeof rows)[number]) => r.list ? sound.toggleList(r.key, r.name, r.list.tracks, r.g.channel) : sound.toggleTrack(r.track!, r.g.channel);
+  function play(r: (typeof rows)[number]) {
+    // Going from calm into a fight, remember the calm song so Stand down can bring it back.
+    if (r.g.channel === 'background' && !sound.isOn(r.key) && !fighting) sound.keepPlace(sideOf(r.g) === 'combat' ? songs[0] : undefined);
+    else if (sideOf(r.g) === 'calm') sound.before = null;
+    if (r.list) sound.toggleList(r.key, r.name, r.list.tracks, r.g.channel);
+    else sound.toggleTrack(r.track!, r.g.channel);
+  }
 </script>
 
 {#snippet length(t: Track)}{#await songLength(t) then s}{s ? formatTime(s) : ''}{/await}{/snippet}
@@ -134,7 +123,7 @@
         {/if}
       </div>
     {:else}
-      <p>{layers.length ? 'Only the ambience is playing.' : 'The stage is quiet. Pick a mood to strike up a tune.'}</p>
+      <p>{layers.length ? 'Only the ambience is playing.' : 'The stage is quiet. Pick a mood, then a song.'}</p>
     {/each}
     {#each layers as p (p.key)}
       <div class="layer" class:paused={p.paused}>
@@ -145,8 +134,7 @@
     {/each}
     <div class="cues">
       {#if fighting}<button class="cue" title="Go back to what was playing before the fight" onclick={standDown}>Stand down</button>
-      {:else}<button class="cue" title="Switch to battle music that fits the mood" onclick={battle}>To battle!</button>{/if}
-      <button class="cue plain" title="Play something at random from the open tab" onclick={surprise}>Bard's choice</button>
+      {:else}<button class="cue" title="See the battle songs that fit this mood" onclick={battle}>To battle!</button>{/if}
       <button class="cue plain" disabled={!sound.playing.length} onclick={() => sound.stopAll()}>Silence</button>
     </div>
   </section>
@@ -175,8 +163,7 @@
     <div class="book">
       {#if wanted || open}
         {#if !wanted && opened}
-          <div class="line top"><button class="btn small" onclick={() => show('')}>All moods</button><strong>{moodName(opened)}</strong>
-            {#if opened.channel === 'background'}<button class="btn small" onclick={() => strike(opened)}>{sound.isOn('all:' + opened.key) ? 'Stop' : 'Shuffle'}</button>{/if}</div>
+          <div class="line top"><button class="btn small" onclick={() => show('')}>All moods</button><strong>{moodName(opened)}</strong></div>
         {/if}
         {#each rows.slice(0, shown) as r (r.key)}
           {@const on = sound.isOn(r.key)}
@@ -199,10 +186,7 @@
         <div class="moods">
           {#each moods as g (g.key)}
             {@const on = g.channel === 'ambience' ? layers.some((p) => homes.get(p.track.rel) === g) : songs.some((p) => homes.get(p.track.rel) === g)}
-            <div class="mood" class:on>
-              <button title={g.channel === 'ambience' ? `See ${moodName(g)}` : sound.isOn('all:' + g.key) ? 'Stop' : `Shuffle ${moodName(g)}`} onclick={() => pick(g)}>{moodName(g)}</button>
-              <button class="count" title="See the songs" aria-label={`See the ${all(g).length} songs in ${g.name}`} onclick={() => show(g.key)}>{all(g).length}</button>
-            </div>
+            <button class="mood pad" class:on title={'See the songs in ' + moodName(g)} onclick={() => show(g.key)}><span>{moodName(g)}</span><small>{all(g).length}</small></button>
           {:else}<p class="muted">{tab === 'combat' ? 'Music folders named like “Pirate - Combat” show up here.' : 'No folders here yet.'}</p>{/each}
         </div>
       {/if}
@@ -251,12 +235,14 @@
   form + .mood, .mood + .mood { margin-top: 5px; }
   .moods .mood { margin: 0; }
   .mood:hover { border-color: var(--accent); }
+  .pad { align-items: baseline; gap: 8px; padding: 5px 8px; text-align: left; }
+  .pad small { color: var(--ink-3); }
   .mood button { padding: 5px 8px; text-align: left; }
-  .mood button:first-child { flex: 1; min-width: 0; font: 550 13.5px/1.25 var(--font-display); color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pad span, .mood button:first-child { flex: 1; min-width: 0; font: 550 13.5px/1.25 var(--font-display); color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .mood .count { font-size: 11.5px; color: var(--ink-3); }
   .mood .count:hover { color: var(--accent); text-decoration: underline; }
   .mood.on { background: var(--accent); border-color: var(--accent); }
-  .mood.on button:first-child, .mood.on .count { color: var(--accent-ink); }
+  .pad.on span, .pad.on small, .mood.on button:first-child, .mood.on .count { color: var(--accent-ink); }
   .top { align-items: center; margin-bottom: 4px; }
   .top strong { font: 600 15px var(--font-display); }
   form { display: flex; gap: 6px; margin-bottom: 6px; }
