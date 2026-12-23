@@ -64,7 +64,7 @@
     {name:'Details',list:parts.filter(p=>p.kind==='fact')},
     {name:'Text',list:parts.filter(p=>p.kind==='section')},
   ].filter(g=>g.list.length));
-  const start=(p:Part)=>p.kind==='picture'?'':p.empty?'Nothing for players here':p.text.replace(/^>.*?\][+-]?\s*/,'').replace(/[>#*_`[\]|]/g,' ').replace(/\s+/g,' ').trim().slice(0,110);
+  const start=(p:Part)=>p.kind==='picture'?'':p.empty?'Nothing for players here':p.text.replace(/!\[\[[^\]]*\]\]|!\[[^\]]*\]\([^)]*\)/g,'').replace(/^>.*?\][+-]?\s*/,'').replace(/[>#*_`[\]|]/g,' ').replace(/\s+/g,' ').trim().slice(0,110);
 
   // ----- preview -----
   let frame=$state<HTMLIFrameElement>(),ready=$state.raw<HTMLIFrameElement>(),built=$state.raw<Built>(),busy=$state(false),round=0;
