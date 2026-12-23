@@ -66,6 +66,7 @@ export const OPTIONS:Option[]=[
   {tab:'core:soundbar',section:'Volume levelling',key:'levelAmbience',label:'Level ambience',hint:'Off to begin with, so quiet ambience stays quiet.'},
   {tab:'core:soundbar',section:'Volume levelling',key:'soundTarget',label:'Loudness to aim for',hint:'Lower is quieter.',unit:' LUFS'},
   {tab:'core:soundbar',section:'Volume levelling',key:'soundEven',label:'Even out loud and quiet parts',hint:'Also brings the peaks and quiet stretches inside each levelled song closer together.'},
+  {tab:'core:soundbar',section:'Song lists',key:'soundParts',label:'Show on every song',hint:'Right-clicking a song always has loop.',many:true,choices:[['loop','Loop'],['volume','Volume'],['length','Length']]},
   {tab:'core:soundbar',section:'Playback',key:'oneBackground',label:'One background song at a time',hint:'A new song fades out the old one. Ambience always layers.'},
   {tab:'core:soundbar',section:'Playback',key:'fadeSeconds',label:'Fade between tracks',unit:' s'},
   {tab:'core:travel',section:'Pace',key:'travelPace',label:'Usual pace',hint:'Travel starts here each time it opens.',choices:[['Slow','Slow'],['Normal','Normal'],['Fast','Fast']]},

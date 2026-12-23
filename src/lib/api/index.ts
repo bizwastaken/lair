@@ -16,12 +16,16 @@ export interface DeviceConfig {
   last: string | null;
   recent: string[];
   library: string | null;
+  /** Extra folders of songs for the Soundbar. */
+  music: string[];
 }
 
 export interface LibraryFile {
   path: string;
   rel: string;
   kind: 'image' | 'audio' | 'text';
+  /** 'music' for a folder chosen in the Soundbar, 'added' for songs kept with the world. */
+  from?: 'music' | 'added';
   /** URL the webview can load. */
   url: string;
 }
@@ -61,7 +65,13 @@ export interface LairApi {
   /** Ask the user for a folder. Null if cancelled or unsupported. */
   pickFolder(title: string): Promise<string | null>;
   setLibrary(path: string | null): Promise<DeviceConfig>;
+  /** Folders of songs to play from where they are, besides the shared library. */
+  setMusicFolders(paths: string[]): Promise<DeviceConfig>;
   listLibrary(): Promise<LibraryFile[]>;
+  /** Copy a song into the world, in a folder named after its mood. */
+  addSong(folder: string, file: File): Promise<void>;
+  /** Delete the world's copy of an added song. */
+  removeSong(rel: string): Promise<void>;
   /** One-time import of an Obsidian vault folder into the open world. */
   importObsidian(vault: string): Promise<ImportReport>;
   wayfarer(action:'start'|'poll'|'campaigns'|'publish'|'disconnect'|'party'|'ask'|'rolls'|'commit'|'cancel', params?: Record<string,unknown>): Promise<{

@@ -151,6 +151,7 @@
   import IcItalic from '@lucide/svelte/icons/italic';
   import IcHeading2 from '@lucide/svelte/icons/heading-2';
   import IcEyeClosed from '@lucide/svelte/icons/eye-closed';
+  import IcRepeat from '@lucide/svelte/icons/repeat';
   import IcRotateCcw from '@lucide/svelte/icons/rotate-ccw';
   import Ellipsis from '@lucide/svelte/icons/ellipsis';
   import CornerLeftUp from '@lucide/svelte/icons/corner-left-up';
@@ -206,7 +207,7 @@
     'shapes': Shapes, 'sticky-note': StickyNote, 'image-plus': ImagePlus, 'maximize': Maximize, 'undo-2': Undo2, 'redo-2': Redo2, 'globe': Globe, 'square-dashed': SquareDashed, 'palette': Palette, 'move-right': MoveRight, 'arrow-right-left': ArrowRightLeft, 'minus': Minus,
     'chevron-down': ChevronDown, 'chevron-left': ChevronLeft, 'chart-gantt': ChartGantt, moon: Moon, 'columns-2': Columns2, 'chevron-right': ChevronRight, dices: Dices, eye: Eye, 'eye-off': EyeOff,
     feather: Feather, 'file-text': FileText, folder: Folder, gem: Gem, hourglass: Hourglass, flame: Flame, house: House, image: ImageIcon,
-    layers: Layers, move: IcMove, 'scissors': IcScissors, 'copy': IcCopy, 'clipboard-paste': IcClipboardPaste, 'bold': IcBold, 'italic': IcItalic, 'heading-2': IcHeading2, 'eye-closed': IcEyeClosed, 'rotate-ccw': IcRotateCcw, ellipsis: Ellipsis, 'corner-left-up': CornerLeftUp, 'layout-dashboard': LayoutDashboard, link: Link, map: MapIcon, 'map-pin': MapPin, network: Network, 'paw-print': PawPrint,
+    layers: Layers, move: IcMove, 'scissors': IcScissors, 'copy': IcCopy, 'clipboard-paste': IcClipboardPaste, 'bold': IcBold, 'italic': IcItalic, 'heading-2': IcHeading2, 'eye-closed': IcEyeClosed, 'rotate-ccw': IcRotateCcw, repeat: IcRepeat, ellipsis: Ellipsis, 'corner-left-up': CornerLeftUp, 'layout-dashboard': LayoutDashboard, link: Link, map: MapIcon, 'map-pin': MapPin, network: Network, 'paw-print': PawPrint,
     pencil: Pencil, pin: Pin, plus: Plus, 'scroll-text': ScrollText, search: Search, settings: Settings,
     'flame-kindling': MkFlameKindling, 'landmark': MkLandmark, 'pyramid': MkPyramid, 'ghost': MkGhost, 'key-round': MkKeyRound, 'wand-sparkles': MkWandSparkles, 'moon-star': MkMoonStar, 'snowflake': MkSnowflake, 'tree-palm': MkTreePalm, 'anvil': MkAnvil,
     shield: Shield, sparkles: Sparkles, swords: Swords, users: Users, 'git-fork': GitFork, 'trash-2': Trash2, 'user-round': UserRound, x: X,

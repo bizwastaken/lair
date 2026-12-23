@@ -32,6 +32,7 @@ export interface Prefs {
   soundTarget:number;
   soundEven:boolean;
   oneBackground:boolean;
+  soundParts:string[];
   travelPace:'Slow'|'Normal'|'Fast';
   fightRows:'small'|'normal'|'large';
   fightBudget:boolean;
@@ -87,7 +88,7 @@ export const prefDefaults:Prefs={
   showCounts:true,shortcutHints:true,reduceMotion:false,
   previewDelay:400,diceLog:30,skipFallen:true,fadeSeconds:0.8,
   // As in the owner's Obsidian soundboard: music is levelled, ambience plays as recorded.
-  levelMusic:true,levelAmbience:false,soundTarget:-18,soundEven:false,oneBackground:true,
+  levelMusic:true,levelAmbience:false,soundTarget:-18,soundEven:false,oneBackground:true,soundParts:['loop','volume','length'],
   travelPace:'Normal',
   fightRows:'normal',fightBudget:true,bloodied:true,creatureFollow:true,creatureSort:'name',statText:100,statTabs:true,
   diceSet:['4','6','8','10','12','20','100'],diceEdge:true,diceWorking:true,diceNaturals:false,
@@ -117,7 +118,7 @@ export const prefChoices={
   tablesOpen:['All','Pinned','Edited','Campaign'],historyTab:['Recently edited','Visited','Recovery']
 } as const;
 /** Options where any number can be on. The defaults list them all, in the order they are shown. */
-export const prefLists=['diceSet','travelParts','threadKinds'] as const;
+export const prefLists=['diceSet','soundParts','travelParts','threadKinds'] as const;
 
 /** Read saved options, ignoring anything unknown or out of range. */
 export function readPrefs(settings:Settings):Prefs{

@@ -56,7 +56,7 @@ class AppState {
   sidekick = $state(newSidekick());
   /** Folder of the open world, or null when none is open (desktop only). */
   worldPath = $state<string | null>(null);
-  device = $state<DeviceConfig>({ last: null, recent: [], library: null });
+  device = $state<DeviceConfig>({ last: null, recent: [], library: null, music: [] });
   settings = $state<Settings>({});
   style = $derived(campaignStyle(this.settings));
   prefs = $derived(readPrefs(this.settings));

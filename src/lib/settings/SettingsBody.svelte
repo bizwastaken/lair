@@ -15,7 +15,6 @@
   import NoteTypes from './NoteTypes.svelte';
   import ScreenSize from './ScreenSize.svelte';
   import OptionRow from './OptionRow.svelte';
-  import SongLevels from './SongLevels.svelte';
   import {OPTIONS,optionsOn} from './options';
   import ToolPage from './ToolPage.svelte';
   import {SETTINGS_TABS} from './tabs';
@@ -104,7 +103,6 @@
           {#if section}<h3>{section}</h3>{/if}
           {#each options.filter(o=>o.section===section) as o (o.key)}<OptionRow option={o}/>{/each}
         {/each}{/if}
-        {#if tab==='core:soundbar'}<SongLevels/>{/if}
       {/if}
     </section>
   </div>

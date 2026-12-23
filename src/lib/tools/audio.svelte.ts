@@ -3,7 +3,7 @@
 // through its own levelling gain, so songs from different sources play equally loud.
 // Keeps playing while you move around. The two volumes are saved on this device.
 import { app } from '../store.svelte';
-import type { Channel, Track } from './library.svelte';
+import type { Channel, Track } from './moods';
 import { dbToGain, evenOut, levelGain, PROVISIONAL_DB } from './loudness';
 import { leveller } from './leveller.svelte';
 
@@ -59,8 +59,6 @@ const master = typeof saved.master === 'number' ? saved.master : 1;
 class Sound {
   volumes = $state<Record<Channel, number>>({ background: clamp((saved.music ?? 0.7) * master), ambience: clamp((saved.ambience ?? 0.6) * master) });
   playing = $state.raw<Playing[]>([]);
-  /** What was playing before the fight, to go back to afterwards. */
-  before = $state.raw<{ key: string; title: string; tracks: Track[]; index: number; at: number; single: boolean } | null>(null);
   private live = new Map<string, Live>();
   private ctx: AudioContext | null = null;
   private buses: Record<Channel, GainNode> | null = null;
@@ -352,19 +350,15 @@ class Sound {
     for (const i of this.live.values()) this.apply(i);
     localStorage.setItem('lair-sound', JSON.stringify({ music: this.volumes.background, ambience: this.volumes.ambience }));
   }
-  /** `keep` is false while a slider is still moving. */
+  /** Also remembered for a track that isn't playing. `keep` is false while a slider is still moving. */
   setTrackVolume(key: string, v: number, keep = true) {
-    const i = this.live.get(key);
-    if (!i) return;
-    i.volume = clamp(v);
-    this.apply(i);
-    if (keep) { this.setPref(key, { volume: i.volume }); this.emit(); }
+    const i = this.live.get(key), volume = clamp(v);
+    if (i) { i.volume = volume; this.apply(i); }
+    if (keep) { this.setPref(key, { volume }); this.emit(); }
   }
   setLoop(key: string, loop: boolean) {
     const i = this.live.get(key);
-    if (!i) return;
-    i.loop = loop;
-    i.audio.loop = loop && !i.tracks;
+    if (i) { i.loop = loop; i.audio.loop = loop && !i.tracks; }
     this.setPref(key, { loop });
     this.emit();
   }
@@ -372,20 +366,6 @@ class Sound {
   position(key: string) {
     const a = this.live.get(key)?.audio;
     return { time: a?.currentTime ?? 0, length: a && Number.isFinite(a.duration) ? a.duration : 0 };
-  }
-  /** Remember this song and its place in it. */
-  keepPlace(p: Playing | undefined) {
-    this.before = p ? { key: p.key, title: p.title, tracks: p.list?.tracks ?? [p.track], index: p.list?.index ?? 0, at: this.position(p.key).time, single: !p.list } : null;
-  }
-  /** Pick up where keepPlace left off. */
-  resumePlace() {
-    const b = this.before;
-    this.before = null;
-    if (!b) return false;
-    this.clearChannel('background', b.key);
-    const { volume, loop } = this.pref(b.key);
-    void this.start({ key: b.key, title: b.title, track: b.tracks[b.index], tracks: b.single ? undefined : b.tracks, index: b.index, channel: 'background', loop, volume }, this.fadeMs, b.at);
-    return true;
   }
   /** How hard a track is playing right now, 0 to 1, for the strings in the panel. */
   swing(key: string) {
