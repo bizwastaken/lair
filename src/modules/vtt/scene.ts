@@ -1,10 +1,13 @@
 import type {Light,Weather} from './light.ts';
+import type {WallStyle,WindowView} from './barriers.ts';
 import type {Scenery} from './scenery.ts';
 export type Point={x:number;y:number};
 export type Token=Point & {id:string;name:string;foe:boolean;page?:string;combat?:string;cells?:number};
 /** A brush line, or a filled area whose edge is widened by the radius. */
 export type Stroke={path:string;radius:number;reveal:boolean;area?:boolean};
-export type Wall={a:Point;b:Point;/** How far the middle stands off the straight line; see walls.ts. */ bend?:number;door?:boolean;open?:boolean;/** Seen through, but not walked through. */ window?:boolean};
+export type Wall={a:Point;b:Point;/** How far the middle stands off the straight line; see walls.ts. */ bend?:number;door?:boolean;open?:boolean;/** Seen through, but not walked through. */ window?:boolean;
+  /** What a plain wall does; see barriers.ts. */ style?:WallStyle;locked?:boolean;/** Plain wall to the players until it opens. */ secret?:boolean;/** A closed door that can be seen through. */ bars?:boolean;
+  view?:WindowView;/** How it was before the shutters closed. */ was?:WindowView;/** How close the party must be to see through, in map units. */ near?:number;climb?:boolean};
 export type AreaKind='circle'|'cone'|'line'|'square';
 /** A spell or hazard drawn on the map. Players see it. */
 export type Area={kind:AreaKind;a:Point;b:Point;ink:string;id?:string};

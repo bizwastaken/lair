@@ -342,9 +342,17 @@ Choose **Grid** on the tool bar, or **Build → Grid** on the wheel. Choose **Ma
 
 Scroll or pinch to zoom. You can zoom out well past the edges of the map. Drag the background in Move, hold Space and drag with any tool, or use the middle mouse button to pan. F fits the map. Measure highlights the squares along your path, excluding your starting square. Set how many feet a square is in the bar at the bottom, and how diagonal steps count in **Settings → Grid**. By default each diagonal costs one square. Alternating counts successive diagonals as one, two, one, two. Escape stops a wall you are tracing, cancels a drag or returns to Move.
 
-**Walls.** Choose **Build → Wall**. Click corner to corner to trace a wall, and right-click, press Escape or return to the first corner to stop. You can still drag a single wall. **Build → Room** drags out all four walls at once. Rooms side by side share a wall, and existing doors stay open. Hold Alt (Option on a Mac) to ignore the grid, for caves. **Build → Door** draws a closed door and makes its own gap along a wall. In Move, click a door to open or close it. With any Build tool selected, right-click a segment to remove it.
+**Walls.** Choose **Build → Wall**. Click corner to corner to trace a wall, and right-click, press Escape or return to the first corner to stop. You can still drag a single wall. **Build → Room** drags out all four walls at once. Rooms side by side share a wall, and existing doors stay open. Hold Alt (Option on a Mac) to ignore the grid, for caves. **Build → Door** draws a closed door and makes its own gap along a wall. In Move, click a door to open or close it.
 
 **Curves and windows.** With **Curve**, drag from one end of the wall to the other, move to bend it and click. **Round room** drags out from the middle. **Door** and **Window** work on straight and curved walls alike: click a wall for an opening one square wide, or drag along it for another width. The party sees through a window but cannot walk through it.
+
+**Wall, door and window settings.** Right-click one for quick actions, or choose its settings:
+
+- **Walls** can be **Solid**, **Low** (seen over, not crossed), **Curtain** (walked through, not seen through) or **Cover** (seen, but nothing past it). The bar at the bottom also sets the kind before you draw.
+- **Doors** can be closed, open or locked. A locked door does not open when you click it. **Secret** keeps it looking like plain wall for players until it opens, and **See through when closed** suits gates and bars.
+- **Windows** can be clear from any distance, seen through only **Up close**, or **Bit by bit**, where the party sees further the closer they get. Set the distance, close the shutters, or let the party climb through.
+
+**Same for all** gives the others of that kind on the map the same settings. Distances count from the edge of the party’s square.
 
 **Fog.** **Hide → All of it** covers the map in fog, which you see as a striped shade so it stands out from dark artwork. Reveal and Hide work in six ways, and holding Alt (Option on a Mac) does the opposite:
 

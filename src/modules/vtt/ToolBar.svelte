@@ -36,6 +36,7 @@ button{font:inherit;color:inherit}
 .config :global(input[type=checkbox]){accent-color:var(--accent)}
 .config :global(input[type=number]){width:52px;padding:5px;background:var(--bg-input);color:inherit;border:1px solid var(--line);border-radius:6px}
 .config :global(.btn){border-radius:8px}
+.config :global(select){width:auto;padding-block:5px;border-radius:8px}
 @container stage (max-width:1300px){.pill{bottom:58px;max-width:calc(100% - 24px)}}
 @container stage (max-width:760px){.pill{flex-wrap:wrap}.pill.beside{left:auto;right:12px;translate:none;max-width:calc(100% - 240px);z-index:4}}
 @container stage (min-width:761px){.pill.card{left:calc(50% - 150px);bottom:58px;max-width:calc(100% - 324px)}}

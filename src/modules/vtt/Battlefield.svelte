@@ -23,6 +23,9 @@
   import ToolRail,{type RailGroup} from './ToolRail.svelte';
   import ToolBar from './ToolBar.svelte';
   import NoteCard from './NoteCard.svelte';
+  import WallCard from './WallCard.svelte';
+  import {barrierName,matchAll,shutters,wallStyles,type WallStyle} from './barriers';
+  import {along} from './walls';
   import {showMenu,type MenuItem} from '../../lib/contextmenu.svelte';
   import {covered,kindOf,markerSize,noteKinds,noteName,noteSpot,setKind,type NoteKind} from './notes';
   import VttSettings from './VttSettings.svelte';
@@ -85,6 +88,14 @@
   let chain=$state.raw<{from:Point;last:Point}>(),spacebar=$state(false);
   let build=$state<'wall'|'curve'|'room'|'round'>('wall'),glass=$state(false);
   // A curve's ends are set first, then the pointer bends it. A door or window in a curve follows that wall.
+  let style=$state<WallStyle>('solid');
+  // The wall, door or window whose settings are open. Undo and cutting make new ones, which closes the card.
+  let opened=$state.raw<Wall>();
+  const chosen=$derived(opened&&scene.walls.includes(opened)?opened:undefined);
+  const alike=(w:Wall)=>scene.walls.filter(v=>!!v.door===!!w.door&&!!v.window===!!w.window).length;
+  const dropWall=(w:Wall)=>{scene.walls=scene.walls.filter(v=>v!==w);opened=undefined;save()};
+  function openWallCard(w:Wall){noteId='';current='';toTop();opened=w}
+  const drawn1=()=>style==='solid'?{}:{style};
   let bending=$state.raw<Run>(),into:{wall:Wall;from:number;to:number}|undefined;
   let clearing=$state(false),gridOpen=$state(false);
   let hover=$state<Point>();
@@ -134,9 +145,9 @@
       zoom=reach;pan=camera(zoom,{x:center.x-600/zoom,y:center.y-height/2/zoom},height);
     });
   });
-  const glance=(p:Point)=>outlinePath(sightOutline(p,scene.walls,height,scene.sight/scene.feet*size));
-  // A window lets a room be seen out of, but it is still the room's edge.
-  const roomView=(p:Point)=>outlinePath(sightOutline(p,scene.walls.map(w=>w.window?{...w,window:false}:w),height));
+  const glance=(p:Point)=>outlinePath(sightOutline(p,scene.walls,height,scene.sight/scene.feet*size,{unit:size/scene.feet,half:size/2}));
+  // Whatever can be seen through, it is still the room's edge. Low walls and bushes stand inside rooms.
+  const roomView=(p:Point)=>outlinePath(sightOutline(p,scene.walls.filter(w=>w.style!=='low'&&w.style!=='cover'&&!(w.door&&w.open)).map(({a,b,bend})=>({a,b,bend})),height));
   const sighting=(path:string):Stroke=>({path,radius:size*.12,reveal:true,area:true});
   // Clear the fog from where the party stands. The caller saves.
   function look(){
@@ -201,11 +212,11 @@
   function addNote(p:Point,page?:string,kind:NoteKind='journal',free=false){
     const id=crypto.randomUUID(),n:MapNote={id,...noteSpot(p,scene,height,free),text:'',page};
     setKind(n,kind);scene.notes.push(n);
-    mode('Move');current='';noteId=id;toTop();save();
+    mode('Move');current='';opened=undefined;noteId=id;toTop();save();
   }
   function removeNote(n:MapNote){scene.notes=scene.notes.filter(v=>v.id!==n.id);noteId='';save()}
   function findNote(n:MapNote){
-    mode('Move');current='';noteId=n.id;toTop();
+    mode('Move');current='';opened=undefined;noteId=n.id;toTop();
     if(zoom>1)pan={x:n.x-600/zoom,y:n.y-height/2/zoom};
   }
   const markerScale=$derived(Math.min(1,1.6/zoom)*table.noteSize/100);
@@ -221,7 +232,7 @@
     if(e.defaultPrevented||(!detached.vtt&&(document.querySelector('aside.wide:not([hidden])')||(e.target as Element)?.closest('.combat-sidebar')))||app.paletteOpen||app.gallery||document.querySelector('dialog[open]')||
       (e.target as Element)?.closest('input,textarea,select,[contenteditable]'))return;
     const key=e.key.toLowerCase();
-    if(key==='escape'){if(wheel)wheel=undefined;else if(settings)settings=false;else if(loop.length)loop=[];else if(chain||bending){chain=undefined;cancel()}else mode('Move');return}
+    if(key==='escape'){if(wheel)wheel=undefined;else if(settings)settings=false;else if(loop.length)loop=[];else if(chain||bending){chain=undefined;cancel()}else if(opened)opened=undefined;else mode('Move');return}
     if(drag)return;
     if(e.ctrlKey||e.metaKey){
       if(key==='z'||key==='y'){e.preventDefault();restore(key==='y'||e.shiftKey)}
@@ -234,6 +245,7 @@
     if(key==='g'){const open=!gridOpen;mode('Move');gridOpen=open;return}
     if(key==='enter'&&loop.length){e.preventDefault();closeLoop();return}
     if(key==='enter'&&drawn&&!(e.target as Element)?.closest('button,summary,a')){keep();return}
+    if(key==='delete'&&chosen){dropWall(chosen);return}
     if(key==='delete'&&note&&!selected&&tool==='Move'){removeNote(note);return}
     if(key==='delete'&&selected&&tool==='Move'&&!aligning)remove(selected);
     if(key==='f')fit();
@@ -334,7 +346,7 @@
     if(bending&&e.button===0&&!spacebar){
       e.preventDefault();
       const {a,b}=bending,bend=bendTo(a,b,p,scene.snap&&!e.altKey?size/4:0);
-      scene.walls.push(bend?{a,b,bend}:{a,b});
+      scene.walls.push({...drawn1(),...bend?{a,b,bend}:{a,b}});
       bending=line=undefined;save();return;
     }
     if(tool==='Remove'&&e.button===0&&!spacebar){thing(e.target as Element)?.remove.run?.();return}
@@ -343,6 +355,7 @@
     const door=handles?(e.target as Element).closest('[data-door]')?.getAttribute('data-door'):undefined;
     if(door){
       const w=scene.walls[+door];
+      if(w.locked&&!w.open){app.notify('That door is locked. Right-click it to unlock it.');return}
       w.open=!w.open;
       if(w.open)look();
       save();return;
@@ -369,11 +382,11 @@
       return;
     }
     if(!spacebar&&(mark||area)){
-      if(mark){noteId=mark.id;current='';toTop()}
+      if(mark){noteId=mark.id;current='';opened=undefined;toTop()}
       drag={...at,note:mark&&{x:mark.x,y:mark.y},area:area&&$state.snapshot(area),pan:false};
       return;
     }
-    if(tool==='Move'&&!aligning&&e.button===0&&!spacebar){current=id;noteId='';if(id)toTop()}
+    if(tool==='Move'&&!aligning&&e.button===0&&!spacebar){current=id;noteId='';opened=undefined;if(id)toTop()}
     const origin=!panning&&!aligning&&tool==='Move'&&selected?{x:selected.x,y:selected.y}:undefined;
     drag={...at,origin,pan:panning};
     if(panning)return;
@@ -493,7 +506,7 @@
       if(Math.abs(a.x-b.x)>2&&Math.abs(a.y-b.y)>2){
         if(tool==='Wall'){
           const added=roomWalls(a,b,scene.walls);
-          if(added.length){scene.walls.push(...added);save()}
+          if(added.length){scene.walls.push(...added.map(w=>({...w,...drawn1()})));save()}
           return;
         }
         scene.strokes.push({path:`M${a.x.toFixed(1)} ${a.y.toFixed(1)} H${b.x.toFixed(1)} V${b.y.toFixed(1)} H${a.x.toFixed(1)} Z`,radius:0,reveal:showing,area:true});
@@ -526,8 +539,8 @@
           const door:Wall={a:line.a,b:line.b,...kind};
           scene.walls=[...cutWalls(scene.walls,door,size*.2),door];
         }else if(build==='curve'){chain=undefined;bending={a:$state.snapshot(line.a),b:last};return}
-        else if(build==='round'){scene.walls.push(...roundWall(line.a,Math.hypot(last.x-line.a.x,last.y-line.a.y)));save();line=undefined;return}
-        else scene.walls.push({a:line.a,b:line.b});
+        else if(build==='round'){scene.walls.push(...roundWall(line.a,Math.hypot(last.x-line.a.x,last.y-line.a.y)).map(w=>({...w,...drawn1()})));save();line=undefined;return}
+        else scene.walls.push({a:line.a,b:line.b,...drawn1()});
         save();
         if(tool==='Wall'&&clicked&&chain)chain=same(last,chain.from)?undefined:{from:chain.from,last};
       }else if(tool==='Wall'&&clicked&&build!=='round')chain=chain?undefined:{from:last,last};
@@ -575,8 +588,15 @@
     if(t)return {items:[{label:'Copy token',icon:'copy',run:()=>duplicate(t)}],remove:gone(t.name,()=>remove(t))};
     if(target.closest?.('[data-party]'))return {items:[],remove:gone('party marker',()=>{scene.party=undefined;save()})};
     const at=id('wall'),wall=at?scene.walls[+at]:undefined;
-    if(wall)return {items:wall.door?[{label:wall.open?'Close door':'Open door',icon:wall.open?'door-closed':'door-open',run:()=>{wall.open=!wall.open;if(wall.open)look();save()}}]:[],
-      remove:gone(wall.door?'door':wall.window?'window':'wall',()=>{scene.walls=scene.walls.filter(w=>w!==wall);save()})};
+    if(wall){
+      const swing=(open:boolean)=>{wall.open=open;if(open)wall.locked=false;look();save()};
+      return {items:[
+        ...(wall.door?[{label:wall.open?'Close':'Open',icon:wall.open?'door-closed':'door-open',run:()=>swing(!wall.open)}]:[]),
+        ...(wall.door&&!wall.open?[{label:wall.locked?'Unlock':'Lock',icon:wall.locked?'lock-open':'lock',run:()=>{wall.locked=!wall.locked;save()}}]:[]),
+        ...(wall.window?[{label:wall.view==='shut'?'Open shutters':'Close shutters',icon:wall.view==='shut'?'door-open':'door-closed',run:()=>{shutters(wall);look();save()}}]:[]),
+        {label:barrierName(wall)+' settings',icon:'sliders-horizontal',run:()=>openWallCard(wall)},
+      ],remove:gone(barrierName(wall).toLowerCase(),()=>dropWall(wall))};
+    }
     const a=scene.areas.find(v=>v.id===id('area'));
     if(a)return {items:[],remove:gone(areaSize(a,scene),()=>erase(a.id))};
   }
@@ -617,23 +637,17 @@
       {label:'Settings',run:()=>tv.panel=true},
     ]},
   ]);
-  // Right-click finishes what is being drawn, or takes a wall away while building. On something that was put
+  // Right-click finishes what is being drawn. On something that was put
   // there it offers what to do with that. Anywhere else it opens the wheel.
   function rightClick(e:MouseEvent){
     e.preventDefault();e.stopPropagation();
     if(chain||bending){chain=undefined;cancel();return}
     if(loop.length){closeLoop();return}
     if(drag)return;
-    const wall=(e.target as Element).closest('[data-wall]')?.getAttribute('data-wall');
-    if(!wall||!building){
-      const it=thing(e.target as Element);
-      if(!it){openWheel(e);return}
-      wheel=undefined;cancel();
-      showMenu(e,[...it.items,it.remove,{sep:true},{label:'All tools',icon:'compass',hint:'Q',run:()=>openWheel(e)}]);
-      return;
-    }
-    cancel();
-    scene.walls.splice(+wall,1);save();
+    const it=thing(e.target as Element);
+    if(!it){openWheel(e);return}
+    wheel=undefined;cancel();
+    showMenu(e,[...it.items,it.remove,{sep:true},{label:'All tools',icon:'compass',hint:'Q',run:()=>openWheel(e)}]);
   }
   // The same tools as the wheel, down the left side for those who like them in sight.
   const rail=$derived.by<RailGroup[]>(()=>{
@@ -685,7 +699,7 @@
       name:gridOpen?'Grid':fogging?tool+' · '+reaches.find(r=>r[0]===reach)![1]:tool==='Area'?kinds.find(k=>k[0]===kind)![1]:building?builds.find(b=>b.on())!.label:tool==='Note'?noteKinds[noteKind].label:tool,
       picks:gridOpen||shelf&&shelf===group?.id?[]:group?.items?.filter(i=>i.pick)??[]};
   });
-  const hasOptions=$derived(gridOpen||['Measure','Area','Party'].includes(tool)||fogging&&(reach==='brush'||tool==='Reveal'&&!covered(scene))||building&&!!scene.walls.length&&!chain&&!bending);
+  const hasOptions=$derived(gridOpen||['Measure','Area','Party'].includes(tool)||fogging&&(reach==='brush'||tool==='Reveal'&&!covered(scene))||tool==='Wall'||tool==='Door'&&!!scene.walls.length);
   let tokensOpen=$state(untrack(()=>!!scene.tokens.length));
   let unreadable=$state(false);
   untrack(fit);
@@ -729,7 +743,9 @@
     </span>
     {#if drawn&&!drag}<button class="btn small primary" title="Enter" onclick={keep}>Keep</button>{/if}
   {:else if building}
-    {#if clearing}<button class="btn small danger" onclick={()=>{scene.walls=[];clearing=false;save()}}>Remove all {scene.walls.length}</button><button class="btn small" onclick={()=>clearing=false}>Keep</button>
+    {#if tool==='Wall'}<select class="input" aria-label="Kind of wall" title={wallStyles[style][1]} bind:value={style}>{#each Object.entries(wallStyles) as [id,[name]]}<option value={id}>{name}</option>{/each}</select>{/if}
+    {#if !scene.walls.length||chain||bending}<!-- Nothing to clear yet. -->
+    {:else if clearing}<button class="btn small danger" onclick={()=>{scene.walls=[];clearing=false;save()}}>Remove all {scene.walls.length}</button><button class="btn small" onclick={()=>clearing=false}>Keep</button>
     {:else}<button class="btn small" onclick={()=>clearing=true}>Remove all</button>{/if}
   {:else if tool==='Party'}
     <label>Sees <input type="number" min="0" step="5" placeholder="All" value={scene.sight||''} onchange={e=>{scene.sight=Math.max(0,+e.currentTarget.value||0);look();save()}}/> {scene.unit}</label>
@@ -767,16 +783,26 @@
       {#if scene.light!=='day'}<rect class="tint" width="1200" {height} pointer-events="none" fill={lights[scene.light][1]} fill-opacity={scene.lightStrength/100}/>{/if}
       {#if scene.show&&!aligning}<rect width="1200" {height} fill="url(#squares)"/>{/if}
       {#each scene.walls as wall,i}
-        <g fill="none" stroke-linecap={wall.bend?'butt':'square'} data-wall={i} data-door={wall.door?i:undefined} class:door={wall.door&&tool==='Move'} class:wall={!wall.door}>
-          <path d={wallPath(wall)} stroke="transparent" stroke-width={size*.45} pointer-events={wall.door||building||tool==='Remove'?'stroke':'none'}/>
+        <g fill="none" stroke-linecap={wall.bend?'butt':'square'} data-wall={i} data-door={wall.door?i:undefined} class:door={wall.door&&tool==='Move'} class:wall={!wall.door} class:chosen={wall===chosen}>
+          <path d={wallPath(wall)} stroke="transparent" stroke-width={size*.45} pointer-events="stroke"/>
           {#if wall.door}
-            <title>{wall.open?'Open door':'Closed door'}</title>
+            <title>{wall.open?'Open':wall.locked?'Locked':'Closed'} {barrierName(wall).toLowerCase()}. Right-click for settings.</title>
             <path d={wallPath(wall)} stroke="var(--ink)" stroke-width={size*.25} opacity={wall.open?.35:1}/>
-            <path d={wallPath(wall)} stroke="var(--brass)" stroke-width={size*.13} stroke-linecap="butt" stroke-dasharray={wall.open?size*.14+' '+size*.2:undefined}/>
+            <path d={wallPath(wall)} stroke="var(--brass)" stroke-width={size*.13} stroke-linecap="butt" stroke-dasharray={wall.open?size*.14+' '+size*.2:wall.bars?size*.07+' '+size*.08:undefined}/>
+            {#if wall.secret||wall.locked&&!wall.open}
+              {@const m=along(wall,.5)}
+              <g transform={'translate('+m.x+','+m.y+')'} pointer-events="none" stroke="none">
+                <circle r={size*.2} fill="var(--bg-note)" stroke="var(--ink)" stroke-width={size*.035}/>
+                {#if wall.secret}<text text-anchor="middle" y={size*.1} font-size={size*.28} font-weight="700" fill="var(--ink)">S</text>
+                {:else}<svg x={-size*.12} y={-size*.12} width={size*.24} height={size*.24} viewBox="0 0 24 24" color="var(--ink)"><Icon name="lock" size={24}/></svg>{/if}
+              </g>
+            {/if}
           {:else if wall.window}
-            <title>Window</title>
+            <title>Window. Right-click for settings.</title>
             <path d={wallPath(wall)} stroke="var(--ink)" stroke-width={size*.25}/>
-            <path d={wallPath(wall)} stroke="#a9d3e6" stroke-width={size*.13} stroke-linecap="butt"/>
+            <path d={wallPath(wall)} stroke={wall.view==='shut'?'#8a6a45':'#a9d3e6'} stroke-width={size*.13} stroke-linecap="butt" stroke-dasharray={wall.view==='near'||wall.view==='fade'?size*.12+' '+size*.06:undefined}/>
+          {:else if wall.style&&wall.style!=='solid'}
+            <path d={wallPath(wall)} stroke={wall.style==='curtain'?'#7d3b3b':wall.style==='cover'?'#4f6030':'var(--ink)'} stroke-width={size*(wall.style==='low'?.08:.17)} stroke-linecap={wall.style==='cover'?'round':'butt'} stroke-dasharray={wall.style==='cover'?size*.01+' '+size*.2:wall.style==='curtain'?size*.16+' '+size*.05:undefined}/>
           {:else}
           <path d={wallPath(wall)} stroke="var(--ink)" stroke-width={size*.21}/>
           <path d={wallPath(wall)} stroke="var(--bg-note)" stroke-width={size*.09} stroke-dasharray={wall.bend?undefined:size*.3+' '+size*.05}/>
@@ -877,7 +903,7 @@
     {#if table.skyHere&&scene.weather!=='none'}<div class="sky" style:clip-path={`inset(${Math.max(0,corner0.y)}px ${Math.max(0,room.w-corner0.x-1200*unit)}px ${Math.max(0,room.h-corner0.y-height*unit)}px ${Math.max(0,corner0.x)}px)`}><Weather kind={scene.weather} strength={scene.weatherStrength} wind={scene.wind}/></div>{/if}
     {#if table.rail}<ToolRail groups={rail} bind:open={shelf} names={table.names}/>{/if}
     {#if (tool!=='Move'||gridOpen)&&!wheel}
-      <ToolBar icon={inHand.icon} name={inHand.name} hint={inHand.hint} picks={inHand.picks} beside={!!shelf} card={listing||!!note} done={()=>mode('Move')} children={hasOptions?options:undefined}/>
+      <ToolBar icon={inHand.icon} name={inHand.name} hint={inHand.hint} picks={inHand.picks} beside={!!shelf} card={listing||!!note||!!chosen} done={()=>mode('Move')} children={hasOptions?options:undefined}/>
     {/if}
     <footer class="corner">
       <button title="Zoom out" onclick={()=>scale(.8)}>−</button>
@@ -912,10 +938,14 @@
       align={()=>{mode('Move');settings=false;gridOpen=aligning=true}}
       start={()=>app.setSetting('vttStartV1',startFrom($state.snapshot(scene))).then(()=>app.notify('New battlemaps will start like this one.')).catch(()=>app.notify('Could not save that.','error'))}/>
   {/if}
-  {#if (listing||selected||note)&&!tv.panel&&!settings}
-  <aside bind:this={panel} class:peek={!listing} class:writes={!!note} class:wide={!!note&&wide}>
+  {#if (listing||selected||note||chosen)&&!tv.panel&&!settings}
+  <aside bind:this={panel} class:peek={!listing} class:peek2={!!chosen&&!note} class:writes={!!note} class:wide={!!note&&wide}>
     {#if note}
       {#key note.id}<NoteCard {note} change={(edit,typing)=>{edit(note!);if(typing)typed();else save()}} remove={()=>removeNote(note!)} {wide} {widen} onclose={()=>noteId=''}/>{/key}
+    {:else if chosen}
+      {@const w=chosen}
+      <section class="barrier"><WallCard wall={w} unit={scene.unit} others={alike(w)-1} change={edit=>{edit(w);look();save()}}
+        all={()=>{const n=matchAll(scene.walls,w);look();save();app.notify(n+(n===1?' other changed.':' others changed.'))}} remove={()=>dropWall(w)} onclose={()=>opened=undefined}/></section>
     {:else}
     <button class="shut" title="Close" aria-label="Close" onclick={()=>{if(listing)list(false);current='';noteId=''}}><Icon name="x" size={15}/></button>
     {#if listing&&initiative.combat.list.length}
@@ -1075,6 +1105,9 @@ aside.peek{bottom:auto;max-height:calc(100% - 70px);padding-bottom:0}
 aside.writes{display:flex;flex-direction:column;overflow:hidden;width:min(400px,calc(100% - 24px))}
 aside.writes.peek{max-height:calc(100% - 82px)}
 aside.writes.wide{width:min(820px,calc(100% - 90px))}
+aside.peek2{width:min(320px,calc(100% - 24px));height:auto;bottom:auto}
+.barrier{border:0}
+.chosen{filter:drop-shadow(0 0 5px var(--accent))}
 aside h3{padding-right:22px}
 section{display:grid;gap:8px;padding:15px;border-bottom:1px solid var(--line-strong);grid-template-columns:minmax(0,1fr);overflow-wrap:anywhere}
 h3{display:flex;gap:8px;align-items:center;font:600 20px var(--font-display);margin:0 0 5px;color:var(--accent)}

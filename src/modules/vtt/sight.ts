@@ -1,8 +1,9 @@
 import type {Point,Wall} from './scene.ts';
 import {pieces} from './walls.ts';
+import {passable,seenPast,type Reach} from './barriers.ts';
 
-/** What stops movement: every wall and window, and doors that are shut. Curves come as short straight pieces. */
-export const blocking=(walls:Wall[])=>walls.filter(w=>!(w.door&&w.open)).flatMap(pieces);
+/** What stops movement, with curves as short straight pieces. */
+export const blocking=(walls:Wall[])=>walls.filter(w=>!passable(w)).flatMap(pieces);
 
 // Where a→b meets c→d, as a fraction of each. Parallel lines never meet.
 function meet(a:Point,b:Point,c:Point,d:Point){
@@ -22,10 +23,17 @@ export function crosses(a:Point,b:Point,walls:Wall[]){
 }
 
 /** The outline of everything visible from p on a 1200-wide map. A radius of 0 has no limit. */
-export function sightOutline(p:Point,walls:Wall[],height:number,radius=0):Point[]{
+export function sightOutline(p:Point,walls:Wall[],height:number,radius=0,scale:Reach={unit:10,half:25}):Point[]{
   const edge=[{x:0,y:0},{x:1200,y:0},{x:1200,y:height},{x:0,y:height}];
-  const lines=[...blocking(walls.filter(w=>!w.window)),...edge.map((a,i)=>({a,b:edge[(i+1)%4]}))];
+  // Each line lets sight go this much further: not at all, a little, or, for cover, up to the next piece of cover.
+  type Line={a:Point;b:Point;past?:number;cover?:boolean};
+  const lines:Line[]=[...walls.flatMap(w=>{
+    const cover=!w.door&&!w.window&&w.style==='cover',past=seenPast(w,p,scale);
+    return past===Infinity?[]:pieces(w).map(l=>({...l,past,cover}));
+  }),...edge.map((a,i)=>({a,b:edge[(i+1)%4]}))];
   const marks:Point[]=lines.flatMap(l=>[l.a,l.b]);
+  // Past a window the view ends in a curve, so look in between its sides too.
+  for(const {a,b,past} of lines)if(past)for(let i=1;i<8;i++)marks.push({x:a.x+(b.x-a.x)*i/8,y:a.y+(b.y-a.y)*i/8});
   for(let i=0;i<lines.length;i++)for(let j=i+1;j<lines.length;j++){
     const hit=meet(lines[i].a,lines[i].b,lines[j].a,lines[j].b);
     if(hit&&hit.t>0&&hit.t<1&&hit.u>0&&hit.u<1){
@@ -55,10 +63,15 @@ export function sightOutline(p:Point,walls:Wall[],height:number,radius=0):Point[
   for(const angle of wrapped){
     const far={x:p.x+Math.cos(angle),y:p.y+Math.sin(angle)};
     let reach=radius||Infinity;
+    const bushes:number[]=[];
     for(const l of lines){
       const hit=meet(p,far,l.a,l.b);
-      if(hit&&hit.t>=0&&hit.u>=-1e-9&&hit.u<=1+1e-9)reach=Math.min(reach,hit.t);
+      if(!hit||hit.t<0||hit.u< -1e-9||hit.u>1+1e-9)continue;
+      if(l.cover)bushes.push(hit.t);
+      else reach=Math.min(reach,hit.t+(l.past??0));
     }
+    // The first bush is seen; the next one, or its far side, ends the view. Joined pieces count once.
+    if(bushes.length>1){bushes.sort((a,b)=>a-b);const next=bushes.find(d=>d>bushes[0]+1);if(next!==undefined)reach=Math.min(reach,next)}
     if(!Number.isFinite(reach))continue;
     const q={x:Math.round(p.x+Math.cos(angle)*reach),y:Math.round(p.y+Math.sin(angle)*reach)};
     const last=outline.at(-1);
@@ -84,8 +97,8 @@ export function cutWalls(walls:Wall[],door:Wall,slack:number):Wall[]{
     if(to-from<1)return [w];
     const at=(d:number)=>({x:w.a.x+dx*d/length,y:w.a.y+dy*d/length});
     const rest:Wall[]=[];
-    if(from>1)rest.push({a:w.a,b:at(from)});
-    if(length-to>1)rest.push({a:at(to),b:w.b});
+    if(from>1)rest.push({...w,b:at(from)});
+    if(length-to>1)rest.push({...w,a:at(to)});
     return rest;
   });
 }

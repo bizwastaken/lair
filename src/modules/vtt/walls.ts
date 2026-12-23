@@ -74,9 +74,9 @@ export function openWall(walls:Wall[],wall:Wall,from:number,to:number,kind:Parti
   const length=wallLength(wall);
   if((to-from)*length<1)return walls;
   return walls.flatMap(w=>w!==wall?[w]:[
-    ...(from*length>1?[part(w,0,from)]:[]),
+    ...(from*length>1?[{...w,...part(w,0,from)}]:[]),
     {...part(w,from,to),...kind},
-    ...((1-to)*length>1?[part(w,to,1)]:[]),
+    ...((1-to)*length>1?[{...w,...part(w,to,1)}]:[]),
   ]);
 }
 /** How far to bend the wall a→b so that it passes the pointer. */

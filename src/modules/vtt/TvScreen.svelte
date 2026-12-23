@@ -36,7 +36,9 @@
           {#if scene.show&&tv.setup.grid}<rect width="1200" height={tv.height} fill="url(#tv-squares)"/>{/if}
           {#if !tv.image}
             {#each scene.walls as wall}
-              {#if !(wall.door&&wall.open)}<path d={wallPath(wall)} fill="none" stroke={wall.door?'#8a5a2b':wall.window?'#6f9db3':'#33251a'} stroke-width={size*.16} stroke-linecap={wall.bend?'butt':'square'}/>{/if}
+              <!-- A secret door is drawn as wall until it opens. -->
+              {@const hidden=wall.secret&&!wall.open}
+              {#if !(wall.door&&wall.open)}<path d={wallPath(wall)} fill="none" stroke={wall.door&&!hidden?'#8a5a2b':wall.window?(wall.view==='shut'?'#8a5a2b':'#6f9db3'):wall.style==='cover'?'#5c6b3a':wall.style==='curtain'?'#7d3b3b':'#33251a'} stroke-width={size*(wall.style==='low'?.07:.16)} stroke-dasharray={wall.bars&&wall.door&&!hidden?size*.08+' '+size*.08:undefined} stroke-linecap={wall.bend||wall.bars&&!hidden?'butt':'square'}/>{/if}
             {/each}
           {/if}
           {#if tv.setup.areas}{#each scene.areas as area (area.id)}<AreaMark {area} {scene} height={tv.height}/>{/each}{/if}
