@@ -1,6 +1,7 @@
 // Reuse the shared pack across campaigns, with a fallback for older worlds.
 import { award } from './tableMath';
 import { crOf } from './compendiumFilter';
+import basics from './basicCreatures.json';
 import { api } from '../api';
 import { app } from '../store.svelte';
 
@@ -12,6 +13,9 @@ export interface Entry {
   // The compendium's own shape (see Statblock.svelte for what's read).
   data: Record<string, any>;
 }
+
+/** Everyday people, always there even without a compendium. Copied from the free starter rules. */
+export const BASICS=basics as unknown as Entry[];
 
 type Pack={entities?:{slug:string;name:string;entityType:string;data:Record<string,any>}[]};
 /** What a compendium file holds: null when there is no file, and no entities when it can't be read. */
@@ -91,9 +95,10 @@ class Compendium {
     const exact = this.entries.find((e) => e.slug === slug);
     // Encounters and links made with the starter rules keep working once the DM adds a compendium of their own.
     const [, kind, name] = /^srd-([a-z]+)-(.+)$/.exec(slug ?? '') ?? [];
-    if (exact || !name || this.starter) return exact;
+    const basic = BASICS.find((e) => e.slug === slug);
+    if (exact || !name || this.starter) return exact ?? basic;
     const alike = this.pack.filter((e) => e.kind === kind && e.name.toLowerCase().replace(/[’']/g, '').replace(/[^a-z0-9]+/g, '-') === name);
-    return alike.find((e) => e.data.edition === '2024') ?? alike[0];
+    return alike.find((e) => e.data.edition === '2024') ?? alike[0] ?? basic;
   }
 }
 
