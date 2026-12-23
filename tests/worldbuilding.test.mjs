@@ -143,7 +143,7 @@ test('locking an NPC name keeps it and rolls a new job', async () => {
 
 import {sidekickIcon,sidekickIcons} from '../src/lib/tools/sidekickIcons.ts';
 import {tiles,lookup,compose,behind,optionsFor,fresh,several,seenKey,card,noteFrom,asTable} from '../src/lib/tools/widgetRolls.ts';
-import {readLayout,defaultLayout,buttons,moveTile,tableId} from '../src/lib/tools/sidekickLayout.ts';
+import {buttonIcons,tableFor,readLayout,defaultLayout,buttons,moveTile,tableId} from '../src/lib/tools/sidekickLayout.ts';
 import {catalogFor,checkTable} from '../src/lib/tools/tableLibrary.ts';
 const stock=catalogFor([]);
 const readStock=async s=>parseTables(s.body);
@@ -306,4 +306,22 @@ test('Sidekick wears the crystal ball until a known icon is chosen',()=>{
   assert.equal(sidekickIcon(undefined),'orb');
   assert.equal(sidekickIcon('toString'),'orb');
   for(const id of Object.keys(sidekickIcons))assert.equal(sidekickIcon(id),id);
+});
+test('every Sidekick button has an icon the app can draw',async()=>{
+  const {readFileSync}=await import('node:fs');
+  const drawn=readFileSync(new URL('../src/lib/components/Icon.svelte',import.meta.url),'utf8');
+  const known=name=>new RegExp(`(^|[\\s,{])'?${name}'?\\s*:`,'m').test(drawn);
+  for(const t of tiles)assert.ok(buttonIcons.includes(t.icon),t.name);
+  assert.deepEqual(buttonIcons.filter(i=>!known(i)),[]);
+  assert.equal(new Set(buttonIcons).size,buttonIcons.length);
+});
+test('a Sidekick button keeps its own icon and table, and falls back when they are gone',()=>{
+  const own=[{key:'a',name:'Gossip',folder:'Custom'},{key:'b',name:'Omens',folder:'Custom'}];
+  const layout=readLayout({icons:'beside',tiles:[{id:'gen:NPC',icon:'crown',table:'b'},{id:tableId({key:'a'}),icon:'nope',table:'gone'}]});
+  assert.equal(layout.icons,'beside');
+  const [npc,gossip]=buttons(layout,own);
+  assert.deepEqual([npc.icon,npc.key,tableFor(npc,own).name],['crown','b','Omens']);
+  assert.deepEqual([gossip.icon,gossip.key],['dices','a']);
+  assert.equal(buttons(layout,[])[0].key,undefined);
+  assert.equal(readLayout({icons:'x'}).icons,'above');
 });

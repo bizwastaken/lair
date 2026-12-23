@@ -20,7 +20,9 @@ export const tools = [
   {name:'Templates',group:'Preparation',key:'Y',icon:'file-text'},
   {name:'Roll Tables',group:'Reference',key:'6',icon:'list-ordered'},
 ] as const;
-export type Tool=typeof tools[number]|{name:string;group:'Modules';key:'';icon:string;module:string;page?:boolean};
+/** The page behind Customise in Sidekick. It opens from Sidekick, so the module lists leave it out. */
+export const sidekickPage={name:'Customise Sidekick',group:'Preparation',key:'',icon:'sliders-horizontal'} as const;
+export type Tool=typeof tools[number]|typeof sidekickPage|{name:string;group:'Modules';key:'';icon:string;module:string;page?:boolean};
 /** Panels added by running community modules. */
 export const moduleTools=$state<Extract<Tool,{module:string}>[]>([]);
 /** Every tool that is switched on, core first. */
@@ -29,8 +31,8 @@ export function toolOn(name:string){
   const core=moduleForTool(name);
   return !core||app.moduleOn(core.id);
 }
-export function findTool(name:string):Tool|undefined{return tools.find(t=>t.name===name)??moduleTools.find(t=>t.name===name)}
-export const toolkit=$state<{sidekick:boolean; currencyTarget?:string; tableTarget?:string; templateFilter?:{typeId:string|null}; current?:Tool; editSlug?:string; shop?:string; encounter?:string; creature?:string}>({sidekick:false});
+export function findTool(name:string):Tool|undefined{return [...tools,sidekickPage].find(t=>t.name===name)??moduleTools.find(t=>t.name===name)}
+export const toolkit=$state<{sidekick:boolean; /** Id of the button to open in Customise. */ sidekickButton?:string; currencyTarget?:string; tableTarget?:string; templateFilter?:{typeId:string|null}; current?:Tool; editSlug?:string; shop?:string; encounter?:string; creature?:string}>({sidekick:false});
 
 // Keep a builder mounted while its tab is in the background. Drafts belong to
 // this campaign session and are never serialized as note IDs.
@@ -109,7 +111,7 @@ export function showTool(name:Tool['name']){
   if(!tool)return;
   if(!toolOn(name)){app.moduleIsOff(moduleForTool(name)!.name);return}
   if(name==='Sidekick'){toolkit.sidekick=true;return}
-  if(name==='Roll Tables')toolkit.sidekick=false;
+  if(name==='Roll Tables'||name===sidekickPage.name)toolkit.sidekick=false;
   if(!focusPane(name))placeTool(tool);
 }
 export function dismiss(name:Tool['name']){
