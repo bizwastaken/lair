@@ -1,5 +1,5 @@
 <script lang="ts">
-  import Rose from './Rose.svelte';
+  import Painting from '../components/Painting.svelte';
   import {linkTitle} from '../links';
   import { app } from '../store.svelte';
   import { api } from '../api';
@@ -72,37 +72,35 @@
 </script>
 
 {#if ready&&(list||place||!home)}
-<div class="maps fade-in">
-  <header>
-    <div class="crest"><Rose size={82}/></div>
+<div class="maps fade-in" class:painted={app.paintings}>
+  <header class:page-banner={app.paintings} class:lap={app.paintings}>
+    {#if app.paintings}<Painting scope="maps" painting="sierra"/>{/if}
     <div class="heading">
-      <span class="kicker">Campaign atlas</span><h1 class="display">Cartography</h1>
+      <h1 class="display">Cartography</h1>
+      {#if note}<span class="muted">Choose a map for {note.title}, then click its position.</span>
+      {:else if maps.length}<span class="muted">{maps.length} {maps.length===1?'map':'maps'} · {count} {count===1?'place':'places'}</span>{/if}
     </div>
-    <span class="totals">{maps.length} {maps.length===1?'map':'maps'} <i>◆</i> {count} {count===1?'pin':'pins'}</span>
-    <button class="btn primary" onclick={create} title="Choose a map image"><Icon name="plus" size={15}/> New map</button>
-  </header>
-  {#if note}<p>Choose a map for <strong>{note.title}</strong>, then click its position.</p>{/if}
-  {#if maps.length}
-    <div class="filter">
-      <label><Icon name="search" size={16}/><input type="search" aria-label="Search maps" placeholder="Find a map, place or layer…" bind:value={filter}/></label>
+    {#if maps.length}
+      <label class="find"><Icon name="search" size={16}/><input type="search" aria-label="Search maps" placeholder="Search maps and places" bind:value={filter}/></label>
       <select class="input" aria-label="Sort maps" bind:value={sort}><option value="recent">Recently updated</option><option value="name">Name</option></select>
-    </div>
-    {#if facets.length}
+      <button class="btn primary" onclick={create} title="Choose a map picture">Add<Icon name="plus" size={15}/></button>
+    {/if}
+    {#if facets.length>1}
       <div class="facets">
-        {#each ['',...facets] as cat}
-          <button aria-pressed={category===cat} onclick={()=>category=cat}>{cat||'All maps'}</button>
-        {/each}
+        {#each ['',...facets] as cat}<button class="chip" class:on={category===cat} aria-pressed={category===cat} onclick={()=>category=cat}>{cat||'All maps'}</button>{/each}
       </div>
     {/if}
+  </header>
+  <div class="body">
+  {#if maps.length}
     {#if !catalogue.length}
-      <p>No matching maps. <button class="btn small" onclick={()=>{filter='';category=''}}>Clear filters</button></p>
+      <p class="none">No matching maps. <button class="btn small" onclick={()=>{filter='';category=''}}>Clear search</button></p>
     {/if}
   {:else}
     <button class="new" onclick={create}>
       <Icon name="image-plus" size={30} stroke={1.3}/>
-      <strong>Choose a map image</strong>
-      <span>Start with a world, a single settlement or a floor plan.</span>
-      <span>Mark places, link their notes and nest more detailed maps inside.</span>
+      <strong>Add a map</strong>
+      <span>Choose a picture of your world, a region or a town. You can then mark places on it and link them to notes.</span>
     </button>
   {/if}
   <div class="grid">
@@ -122,7 +120,7 @@
             {#if m.parents}<small title={m.parents}>{m.parents}</small>{/if}
             <strong class="display">{m.name}</strong>
             {#if m.caption}<span class="caption">{m.caption}</span>{/if}
-            <span class="muted"><Icon name="map-pin" size={13}/> {m.pins === 1 ? '1 pin' : `${m.pins} pins`}{#if m.children} · {m.children} nested {m.children===1?'map':'maps'}{/if}{#if home===m.id&&maps.length>1} · Opens first{/if}</span>
+            <span class="muted"><Icon name="map-pin" size={13}/> {m.pins === 1 ? '1 place' : `${m.pins} places`}{#if m.children} · {m.children} nested {m.children===1?'map':'maps'}{/if}{#if home===m.id&&maps.length>1} · Opens first{/if}</span>
             {#if partyMaps.has(m.id)}<span class="party"><Icon name="flag" size={13}/> The party is here: {partyName}</span>{/if}
           </div>
         </button>
@@ -141,30 +139,27 @@
       </div>
     {/each}
   </div>
+  </div>
 </div>
 {/if}
 
 <style>
   .maps{max-width:1320px;margin:auto;padding:clamp(16px,3vw,42px);container-type:inline-size}
-  header,.totals,.filter,.filter label,.facets,.hits button,.meta .muted{display:flex;align-items:center;gap:12px}
-  header{flex-wrap:wrap;border-bottom:3px double var(--line-strong);padding-bottom:18px}
-  .heading{flex:1}
-  .crest,.kicker,.totals i,.meta small{color:var(--accent)}
-  .kicker,.badge{font:650 11px var(--font-ui);text-transform:uppercase;letter-spacing:.13em}
-  .totals{font:14px var(--font-ui);color:var(--ink-2);margin-right:8px}
-  .totals i{font-size:8px}
+  header,.find,.facets,.hits button,.meta .muted{display:flex;align-items:center;gap:10px}
+  header{flex-wrap:wrap;margin-bottom:22px}
+  .heading{flex:1 1 200px}
+  .meta small{color:var(--accent)}
+  .badge{font:650 11px var(--font-ui);text-transform:uppercase;letter-spacing:.13em}
   h1{font-size:clamp(33px,5cqw,48px);margin:2px 0 0;line-height:1.08}
-  .new{display:grid;width:100%;min-height:300px;place-items:center;align-content:center;gap:8px;margin:26px auto;border:1px dashed var(--line-strong);background:var(--bg-note);padding:24px;color:var(--ink-2)}
+  .new{display:grid;width:100%;min-height:300px;place-items:center;align-content:center;gap:8px;margin:0 auto;border:1px dashed var(--line-strong);background:var(--bg-note);padding:24px;color:var(--ink-2)}
   .new strong{color:var(--accent);font:600 25px var(--font-display)}
   .new:hover,.tile:hover{border-color:var(--accent)}
-  .filter{justify-content:space-between;margin:20px 0;flex-wrap:wrap}
-  .filter label{padding:0 12px;border:1px solid var(--line-strong);background:var(--bg-input);border-radius:var(--radius-sm);width:min(420px,100%);color:var(--ink-2)}
-  .filter label:focus-within{outline:2px solid var(--accent)}
-  .filter input{min-width:0;flex:1;background:none;border:0;outline:none;height:36px;color:var(--ink);font:14px var(--font-ui)}
-  .filter select{width:auto;height:38px}
-  .facets{gap:18px;flex-wrap:wrap;margin-bottom:18px;border-bottom:1px solid var(--line)}
-  .facets button{padding:0 1px 8px;color:var(--ink-2);font:550 14px var(--font-ui);border-bottom:2px solid transparent;overflow-wrap:anywhere}
-  .facets button[aria-pressed=true],.facets button:hover{color:var(--accent);border-color:currentColor}
+  .find{padding:0 12px;border:1px solid var(--line-strong);background:var(--bg-input);border-radius:var(--radius-sm);width:min(240px,100%);color:var(--ink-2)}
+  .find:focus-within{outline:2px solid var(--accent)}
+  .find input{min-width:0;flex:1;background:none;border:0;outline:none;height:34px;color:var(--ink);font:14px var(--font-ui)}
+  header select{width:auto;height:36px}
+  .facets{flex:1 0 100%;flex-wrap:wrap;gap:6px}
+  .none{padding:12px 14px;background:var(--bg-note);border:1px solid var(--line-strong);border-radius:var(--radius-sm);margin:0}
   .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,286px),1fr));gap:20px;align-items:start}
   .tile{position:relative;border:1px solid var(--line-strong);border-radius:var(--radius-sm);overflow:hidden;background:var(--bg-note);box-shadow:0 3px 8px #20140812}
   .open{display:block;text-align:left;width:100%;color:var(--ink)}
@@ -183,5 +178,7 @@
   .hits button{padding:9px 15px;width:100%;color:var(--accent);text-align:left;overflow-wrap:anywhere}
   .hits button:hover{background:var(--bg-raised)}
   .hits button :global(svg:last-child){margin-left:auto}
-  @container(max-width:620px){.totals,.crest{display:none}}
+  .painted{--side:max(clamp(14px,2.4cqw,40px),calc(50cqw - 660px));max-width:none;margin:0;padding:0 0 60px}
+  .painted .body{padding:0 var(--side)}
+  .painted .tile{box-shadow:var(--paper-shadow)}
 </style>
