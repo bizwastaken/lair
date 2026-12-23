@@ -58,7 +58,7 @@ From this update onwards, each campaign database keeps up to 24 snapshots per no
 
 World Encyclopedia holds the Atlas, Bestiary and other reference collections. Adventure Log groups Quests, Session Notes and Party. Notepad sits below Cartography. Open **Party** under Adventure Log to add or browse party members. Characters holds NPCs, merchants and patrons. Older Hero, Villain and Mage notes keep their original labels under NPCs. To move a character into Party, change Kind to Party member on the note.
 
-Open **Atlas → Realm** for an illustrated index. Select a landmark to browse its folder. A number beside the name counts the notes inside. Custom folders appear below the illustration. Use **Cards** or **Table** to browse all locations. Your maps and pins stay in **Cartography**.
+Open **Atlas → Realm** for a list of folders. Select one to browse it. The number at its end counts the notes inside. Use **Cards** or **Table** to browse all locations. Your maps and pins stay in **Cartography**.
 
 ### Party overview
 
@@ -169,7 +169,7 @@ Open **Quests** in the sidebar to work through your journal. Choose **Board** fo
 
 Choose **New Session** under **Session Notes** for a Campaign session, One-shot or short Session log. Campaign sessions use the light prep structure from your TheBadDM vault. One-shots add setting, levels, duration and a scene timing table. Customise the outline to skip optional sections. In an empty Session Planning draft, use **Use a template** to start either adventure format.
 
-The campaign Dashboard has the banner across the top, with your party as portrait cards on its lower edge, then the calendar and open threads. A card shows the picture from the party member's note, their hit points, armour class, initiative and passive Perception. Click it to open the note. **Plan a session** opens Session Planning. If you have a draft, choose **Continue planning** to pick it up. Planned and last played sessions appear as links when available.
+The campaign Dashboard has the banner across the top, with your party as portrait cards on its lower edge, then the calendar, open threads and your notes. Weather, long rest, travel and a timer sit there too; switch them off with **Travel** in **Settings → Built-in modules**. A card shows the picture from the party member's note, their hit points, armour class, initiative and passive Perception. Click it to open the note. **Plan a session** opens Session Planning. If you have a draft, choose **Continue planning** to pick it up. Planned and last played sessions appear as links when available.
 
 Hover over a banner on the Dashboard, a note, a collection, Timeline or Boards. Choose **Adjust banner** to change its height and the position of the artwork, then **Done**. Choose **Change banner** to use your own artwork. Each page remembers its framing.
 
@@ -207,7 +207,7 @@ Open **Settings → Appearance** or search for **Appearance** with Ctrl + K. Cha
 
 **Artwork** controls built-in paintings, the campaign banner and the backdrop. Each note keeps its own banner and infobox picture. Use More to change or hide a note banner, or restore the painting. Dropping a picture on a note changes the infobox picture. Reset keeps your custom images.
 
-Open **Notepad** below Cartography. **Session notebook** starts with three quick rolls, then To-Do, Random Events, Players’ Personal Goals, Timeframes and Notes. Choose **Customise** to add, move, rename or resize sections. **Layouts** also offers **Just a page** and **Page and tools**. Removing a section keeps its contents.
+Open **Notepad** below Cartography. Three quick rolls stay at the top, with a page to write on below. Choose **Customise** to add To-Do, Timeframes, Players’ Personal Goals, Random Events or more writing, and to move, rename or resize them. Removing a section keeps its contents.
 
 Press Ctrl + Enter in the writing, or click **Turn into a note**. Choose a new notepad and folder or append the text to an existing notepad. Saving clears the draft after the note is saved. Saved notes are listed under the page. Each of the three quick rolls has a table selector, and **Add to my writing** puts a result on the page.
 
@@ -309,8 +309,6 @@ Turn on **Calculate HP** to use size and Constitution. Select damage types under
 Use the players button to select participants, or **Start Combat** to include the whole party if no players were selected. If anyone has no initiative yet, **Roll for initiative** opens. Type totals, use the dice beside each name, or choose **Roll the rest**. Copies of the same creature share one row and one roll unless you untick **Matching creatures share a roll**. Creatures you leave empty roll when the fight starts. **Saved Encounters** adds foes directly. Drag a name to reorder, or hold Alt and press an arrow key in the initiative field. **Pause** keeps the current round and turn for **Resume Combat**. In the options menu, **End combat** keeps the roster and HP. **New encounter** keeps only the party.
 
 Click an HP value, type damage and press Enter. Sums work too, such as `8+5` or `27/2`. Use `+5` to heal or `t5` for temporary HP. HP turns red at half or below.
-
-**Hit several** is for a fireball or a mass heal. Type the amount, click everyone affected, and click again for half. **Apply** changes them all as one step in Undo.
 
 When someone who is Concentrating takes damage, their condition shows the save DC until the next turn. Dropping to 0 HP ends concentration. Creatures at 0 HP are skipped, while players at 0 HP still get their turn. Turn skipping off in **Settings → Built-in modules → Initiative**. Click a condition for a one-line reminder of what it does.
 

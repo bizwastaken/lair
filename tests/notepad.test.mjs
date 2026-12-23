@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import {addLine,defaultLayout,putSection,readLayout,removeSection,renameSection,resizeSection,section,spareSections} from '../src/lib/notepad.ts';
 const ids=l=>l.items.map(p=>p.id);
 
-test('A fresh pad follows the session notebook, saved writing layouts still win',()=>{
-  assert.deepEqual(ids(readLayout(undefined)),['rolls','todo','events','goals','time','main']);
+test('A fresh pad is quick rolls above a page, and keeps showing what it already holds',()=>{
+  assert.deepEqual(ids(readLayout(undefined)),['rolls','main']);
   assert.deepEqual(ids(readLayout({items:[{id:'main'}]})),['rolls','main']);
-  assert.ok(ids(defaultLayout({tasks:[{text:'x'}]})).includes('todo'));
+  assert.deepEqual(ids(defaultLayout({tasks:[{text:'x'}],time:'Dawn',texts:{'text:a':'The key','text:b':' '}})),['rolls','main','todo','time','text:a']);
 });
 test('A saved layout drops unknown and repeated sections',()=>{
   const l=readLayout({items:[{id:'rolls',w:2},{id:'todo',w:2},{id:'todo'},{id:'gone'},null,{id:'text:'},{id:'text:a',w:9}],names:{todo:'Jobs',gone:'x',time:' '}});

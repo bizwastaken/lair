@@ -29,9 +29,13 @@ export const EXTRA='text:';
 const known=(id:unknown):id is string=>typeof id==='string'&&(SECTIONS.some(s=>s.id===id)||id.startsWith(EXTRA)&&id.length>EXTRA.length);
 export const section=(id:string):Section=>SECTIONS.find(s=>s.id===id)??{id,name:'Extra writing',icon:'feather',text:'Another place to write, with its own heading.'};
 
-/** Quick rolls stay first, including on pads created with an older preset. */
-export function defaultLayout(_pad?:Partial<Pad>|null):Layout{
-  return {items:['rolls','todo','events','goals','time','main'].map(id=>({id})),names:{}};
+/** Quick rolls above a page to write on. A pad that already holds tasks or more writing shows those too. */
+export function defaultLayout(pad?:Partial<Pad>|null):Layout{
+  const ids=['rolls','main'];
+  if(pad?.tasks?.length)ids.push('todo');
+  if(pad?.time?.trim())ids.push('time');
+  for(const [id,text] of Object.entries(pad?.texts??{}))if(known(id)&&!ids.includes(id)&&text?.trim())ids.push(id);
+  return {items:ids.map(id=>({id})),names:{}};
 }
 export function readLayout(saved:unknown,pad?:Partial<Pad>|null):Layout{
   const raw=saved as Partial<Layout>|null|undefined;

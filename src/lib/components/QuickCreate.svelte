@@ -115,9 +115,10 @@
             <div class="options">
               {#each group.options as sub}
                 {@const guide=preset(g.t,sub)}
-                <button class="choice" title={app.explain(g.t.id,sub)||guide?.description} aria-label={sub} disabled={busy} onclick={()=>note(g.t,sub)}>
+                {@const about=app.explain(g.t.id,sub)||guide?.description}
+                <button class="choice" aria-label={sub} disabled={busy} onclick={()=>note(g.t,sub)}>
                   <Icon name={guide?.icon??g.t.icon} size={18}/>
-                  <strong>{sub}</strong>
+                  <span><strong>{sub}</strong>{#if about}<small>{about}</small>{/if}</span>
                 </button>
               {/each}
             </div>
@@ -156,10 +157,11 @@
   section+section{margin-top:22px}
   h4{font:600 25px var(--font-display);margin:0;color:var(--h1)}
   h5{color:var(--ink-2);font:600 11px var(--font-ui);text-transform:uppercase;letter-spacing:.08em;margin:16px 0 6px}
-  .options{display:flex;flex-wrap:wrap;gap:7px}
-  .choice{flex:1 0 min(155px,100%);min-width:0;overflow-wrap:anywhere;padding:10px 12px;text-align:left;background:var(--bg-raised);color:var(--ink);border:1px solid var(--line);border-radius:var(--radius-sm);align-items:center;gap:10px}
+  .options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .choice{min-width:0;overflow-wrap:anywhere;padding:11px 12px;text-align:left;background:var(--bg-raised);color:var(--ink);border:1px solid var(--line);border-radius:var(--radius-sm);align-items:flex-start;gap:10px}
   .choice :global(svg){flex:none}
   .choice:hover,.choice:focus-visible{border-color:var(--accent);background:var(--bg-input)}
   strong{font:600 16px var(--font-display)}
-  @media(max-width:710px){.catalogue{grid-template-columns:150px minmax(0,1fr)}.choice{flex-basis:100%}}
+  small{display:block;margin-top:3px;font:12px/1.4 var(--font-ui);color:var(--ink-2)}
+  @media(max-width:710px){.catalogue{grid-template-columns:150px minmax(0,1fr)}.options{grid-template-columns:1fr}}
 </style>
