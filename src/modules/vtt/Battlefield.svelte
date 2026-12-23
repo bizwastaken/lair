@@ -533,7 +533,7 @@
           {#each reaches as [value,label]}<button aria-pressed={reach===value} onclick={()=>{reach=value;hover=undefined;loop=[]}}>{label}</button>{/each}
         </span>
         {#if reach==='brush'}<label>Radius <input type="range" min=".2" max="5" step=".1" bind:value={brushSize}/> {+(brushSize*scene.feet).toFixed(2)} ft</label>
-        {:else}<span>{loop.length?'Click the next corner. Press Enter or right-click to finish, Esc to start over.':reaches.find(r=>r[0]===reach)?.[2]}</span>{/if}
+        {:else}<span>{loop.length?'Click the next corner. Enter finishes, Esc starts over.':reaches.find(r=>r[0]===reach)?.[2]}</span>{/if}
         <span class="aside">Hold Alt to {tool==='Reveal'?'hide':'reveal'} instead.</span>
         {#if !scene.fog&&tool==='Reveal'}<span class="aside">Nothing is covered yet. Use Cover first.</span>{/if}
       </div>

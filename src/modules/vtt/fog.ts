@@ -7,7 +7,7 @@ export const reaches:[Reach,string,string][]=[
   ['box','Box','Drag across the area.'],
   ['circle','Circle','Drag out from the middle.'],
   ['outline','Outline','Draw round the area, or click its corners and press Enter.'],
-  ['room','Room','Click inside a room for everything in view from there. Walls and shut doors stop it.'],
+  ['room','Room','Click a room to take in all you’d see from there.'],
 ];
 
 const n=(v:number)=>v.toFixed(1);
