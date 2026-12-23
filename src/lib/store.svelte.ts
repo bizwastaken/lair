@@ -24,7 +24,7 @@ import { resolveCalendar, fmtIso, parseDate, parseYearly, yearlyIn, type Calenda
 function newSidekick() {
   return {
     // Where the panel was left, so closing it mid-scene loses nothing.
-    page:'' as ''|'roll'|'screen'|'rules'|'tables'|'history'|'customise', thing:'', choice:'', topic:'', result:undefined as Rolled|undefined, 
+    page:'' as ''|'roll'|'screen'|'rules'|'tables'|'history', thing:'', choice:'', topic:'', result:undefined as Rolled|undefined, 
     // Every roll this session, so Back can return to one.
     trail:[] as Rolled[], at:-1,
     /** Counts right-clicks on the icon, which roll the last button again. */
