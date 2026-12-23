@@ -12,10 +12,10 @@
   import {thumb} from './picture';
   import type {Scene} from './scene';
   import {SHELF,addFolder,arrange,change,dropFolder,forget,paths,pin,putFolder,putMap,readShelf,within,type Branch,type Folder,type Shelf} from './shelf';
-  let {maps,id,busy,choose,rename,duplicate,remove,add}:{
+  let {maps,id,busy,choose,rename,duplicate,remove,add,adding}:{
     maps:BattleMap[];id:string;busy:boolean;choose:(id:string)=>void;rename:(map:BattleMap,name:string)=>void;
     duplicate:(map:BattleMap)=>Promise<BattleMap|undefined>;/** True once it is gone. */ remove:(map:BattleMap)=>Promise<boolean>;
-    /** Open the menu that adds a map, into this folder. */ add:(e:MouseEvent,folder:string)=>void;
+    /** Open the menu that adds a map. */ add:(e:MouseEvent)=>void;/** The same choices, for adding into a folder. */ adding:(folder:string)=>MenuItem[];
   }=$props();
   const shelf=$derived(readShelf(app.settings[SHELF]));
   const current=$derived(maps.find(m=>m.id===id));
@@ -64,7 +64,7 @@
   }
   function folderMenu(e:MouseEvent,f:Folder){
     showMenu(e,[{head:f.name,icon:'folder'},
-      {label:'Add battlemaps here',icon:'image-plus',run:()=>add(e,f.id)},
+      {label:'Add map here',icon:'plus',sub:adding(f.id)},
       {label:'New folder inside',icon:'folder-plus',run:()=>newFolder(f.id)},
       {label:'Rename',icon:'pencil',run:()=>{edit={id:f.id,value:f.name}}},
       ...(shelf.folders.length>1?[{label:'Move to',icon:'folder',sub:places(f.parent,p=>void store(putFolder(shelf,f.id,p)),f.id)}]:[]),
@@ -161,7 +161,7 @@
 <aside aria-label="Battlemap library">
   <div class="top"><h2>Library</h2><button class="btn icon ghost" title="Close library" aria-label="Close library" onclick={()=>library.open=false}><Icon name="x" size={16}/></button></div>
   <div class="do">
-    <button class="btn small primary" title="Add a battlemap" aria-haspopup="menu" disabled={busy} onclick={e=>add(e,'')}><Icon name="plus" size={14}/>Add map</button>
+    <button class="btn small primary" title="Add a battlemap" aria-haspopup="menu" disabled={busy} onclick={add}><Icon name="plus" size={14}/>Add map</button>
     <button class="btn small" onclick={()=>newFolder()}><Icon name="folder-plus" size={14}/>New folder</button>
   </div>
   <div class="look">

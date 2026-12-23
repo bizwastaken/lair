@@ -87,8 +87,9 @@
     showMenu(e,items);
     if(menu.open)menu.open={...menu.open,x:at.left,y:at.bottom+4};
   }
-  const add=(e:MouseEvent,folder:string)=>under(e,[{label:'Choose pictures',icon:'image-plus',run:async()=>addPictures(await pickFiles(),folder)},{sep:true},
-    ...kinds.map(([kind,[label,icon]])=>({label,icon,run:()=>addGround(kind,folder)}))]);
+  const adding=(folder='')=>[
+    {label:'Choose pictures',icon:'image-plus',run:async()=>addPictures(await pickFiles(),folder)},{sep:true},
+    ...kinds.map(([kind,[label,icon]])=>({label,icon,run:()=>addGround(kind,folder)}))] satisfies MenuItem[];
   // Changing the picture keeps the last one until another map is opened, in case it was a slip.
   let before=$state.raw<BattleMap>();
   async function swap(image:string){
@@ -154,7 +155,7 @@
     {#key selected?.id}<Battlefield bind:this={field} map={selected} bind:settings basics={selected?basics:undefined}/>{/key}
   {/if}
   </div>
-  {#if library.open&&maps}<MapLibrary {maps} {id} {busy} {choose} {duplicate} {remove} {add} rename={(map,name)=>save({...map,name},{stay:true})}/>{/if}
+  {#if library.open&&maps}<MapLibrary {maps} {id} {busy} {choose} {duplicate} {remove} {adding} add={e=>under(e,adding())} rename={(map,name)=>save({...map,name},{stay:true})}/>{/if}
   </div>
 </div>
 <style>
