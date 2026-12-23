@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The Dashboard: one page with the party, the next session, threads, dates and recent notes.
+  // The Dashboard: one page of widgets the DM chooses. DeskGrid.svelte places them; what each one shows is here.
   // Planning a session and reading threads at full width open over it (`desk` in the view).
   import {app} from '../store.svelte';
   import {cardTypeIds} from '../seed';
@@ -8,7 +8,17 @@
   import {isPartyMember} from '../noteFolders';
   import {addDays,fmtDay,fmtIso,fmtLong,moonPhase,parseDate} from '../calendar';
   import {pageMenu,showMenu} from '../contextmenu.svelte';
-  import {showTool} from '../toolkit.svelte';
+  import {inspectCreature,showTool} from '../toolkit.svelte';
+  import {ADDED,type DeskWidget} from '../deskLayout';
+  import ModulePanel from '../modules/ModulePanel.svelte';
+  import CalendarWidget from '../widgets/CalendarWidget.svelte';
+  import DiceWidget from '../widgets/DiceWidget.svelte';
+  import InitiativeWidget from '../widgets/InitiativeWidget.svelte';
+  import RulesWidget from '../widgets/RulesWidget.svelte';
+  import SoundWidget from '../widgets/SoundWidget.svelte';
+  import TimerWidget from '../widgets/TimerWidget.svelte';
+  import TravelWidget from '../widgets/TravelWidget.svelte';
+  import DeskGrid from './DeskGrid.svelte';
   import {hinted} from '../shortcuts.svelte';
   import {moduleForView} from '../modules/core';
   import {SCREENS} from '../screens';
@@ -59,7 +69,8 @@
   const live=$derived(!!wayfarer.linked&&!wayfarer.broken);
   const link=$derived(live?'connected':wayfarer.broken?'sync problem':'not connected');
   let sync=$state(false);
-  // A shorter book: the adventure itself on the left, who and what is in it on the right.
+  let editing=$state(false);
+  $effect(()=>{if(desk)editing=false});
   const short=$derived(app.kind!=='campaign');
   const oneshot=$derived.by(()=>{
     if(app.kind!=='oneshot')return;
@@ -122,6 +133,88 @@
   </section>
 {/snippet}
 
+{#snippet widget(w:DeskWidget)}
+  {#if w.id==='party'}<PartyStrip members={party} typeId={people}/>
+  {:else if w.id==='session'}{@render nextSession()}
+  {:else if w.id==='threads'}<ThreadsPanel items={feed.threads} loaded={feed.loaded} failed={feed.failed} retry={feed.retry}/>
+  {:else if w.id==='ideas'}<section class="card pad"><Scratchpad/></section>
+  {:else if w.id==='story'}
+    <section class="card story" aria-label="The adventure">
+      {#if oneshot}
+        <h2><button class="title" onclick={e=>app.openPage(oneshot.page.id,e)} oncontextmenu={e=>showMenu(e,pageMenu(oneshot.page.id))}>{oneshot.page.title}</button>
+          <button class="btn edit" onclick={e=>app.openPage(oneshot.page.id,e)}>Edit</button></h2>
+        {#if oneshot.body}
+          <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+          <div class="prose" onclick={follow}>{@html render(oneshot.body,{resolve:t=>app.pageByTitle.get(t.toLowerCase()),showSecrets:app.settings.showSecrets!==false,asset:src=>app.asset(src)})}</div>
+        {:else}<p>What you write in this note shows up here, ready to run from.</p>{/if}
+      {:else}
+        <h2>The adventure</h2>
+        <p>Write the whole one-shot in one note. It shows up here, ready to run from.</p>
+        <div class="row"><button class="btn primary" onclick={startOneshot}>Write the one-shot</button></div>
+      {/if}
+    </section>
+  {:else if w.id==='sessions'}
+    <section class="card" aria-label="Sessions">
+      <h2>Sessions</h2>
+      {#each ordered as p (p.id)}
+        <button class="entry" data-preview={p.id} onclick={e=>app.openPage(p.id,e)} oncontextmenu={e=>showMenu(e,pageMenu(p.id))}><b>{p.title}</b></button>
+      {/each}
+    </section>
+  {:else if w.id==='cast'}
+    <section class="card cast" aria-label="In this adventure">
+      {#each cast as {type,pages} (type.id)}
+        <h3>{type.plural}<button class="glyph" title={'New '+type.name.toLowerCase()} aria-label={'New '+type.name.toLowerCase()} onclick={()=>app.chooseNote(type.id)}><Icon name="plus" size={15}/></button></h3>
+        {#each pages.slice(0,12) as p (p.id)}
+          <button class="entry" data-preview={p.id} onclick={e=>app.openPage(p.id,e)} oncontextmenu={e=>showMenu(e,pageMenu(p.id))}><b>{p.title}</b><small>{p.subtype}</small></button>
+        {/each}
+        {#if pages.length>12}<button class="link" onclick={()=>app.go({name:'type',id:type.id})}>See all {pages.length}</button>{/if}
+      {/each}
+    </section>
+  {:else if w.id==='today'}
+    <section class="card" aria-label="Calendar">
+      <h2><Icon name="calendar-days" size={16}/>Today</h2>
+      <div class="today">
+        <button class="glyph" title="Back one day" onclick={()=>step(-1)}><Icon name="chevron-left" size={16}/></button>
+        <div><b>{fmtDay(app.calendar,app.today)}</b>{#if moon}<small>{moon.name}: {moon.phase}</small>{/if}</div>
+        <button class="glyph" title="Forward one day" onclick={()=>step(1)}><Icon name="chevron-right" size={16}/></button>
+      </div>
+      {#each coming as t (t.key)}
+        <button class="entry" data-preview={t.note.id} title={fmtLong(app.calendar,parseDate(t.note.date)??app.today)}
+          onclick={e=>app.openPage(t.note.id,e)} oncontextmenu={e=>showMenu(e,pageMenu(t.note.id))}>
+          <b>{t.text}</b><small>{t.detail.split(' · ')[0]}</small></button>
+      {:else}<p>No dated events ahead.</p>{/each}
+      <div class="row"><button class="link" onclick={()=>showTool('Travel')}>Weather and rest</button><button class="link" onclick={()=>app.go({name:'timeline'})}>Timeline</button></div>
+    </section>
+  {:else if w.id==='recent'}
+    <section class="card" aria-label={pins?'Pinned pages':'Recent pages'}>
+      <h2><Icon name={pins?'pin':'hourglass'} size={16}/>{pins?'Pinned':'Recent'}
+        <button class="link" onclick={()=>pins=!pins}>{pins?'Show recent':'Show pinned'}</button></h2>
+      {#each notes.slice(0,8) as p (p.id)}
+        {@const type=app.typeById.get(p.type_id)}
+        <button class="entry" data-preview={p.id} onclick={e=>app.openPage(p.id,e)} oncontextmenu={e=>showMenu(e,pageMenu(p.id))}>
+          <Icon name={type?.icon??'file-text'} size={15}/><b>{p.title}</b><small>{p.type_id===sessionId?'Session':p.subtype||type?.name||'Page'}</small></button>
+      {:else}
+        {#if pins}<p>Pin a page from its header to keep it here.</p>
+        {:else}<p>Pages you write will show up here.</p>{/if}
+      {/each}
+    </section>
+  {:else}
+    <section class="card tool" aria-label={w.name}>
+      <h2><Icon name={w.icon} size={16}/>{w.name}</h2>
+      <div class="scroll" class:tall={w.id==='calendar'}>
+        {#if w.id.startsWith(ADDED)}<ModulePanel id={w.id.slice(ADDED.length)}/>
+        {:else if w.id==='calendar'}<CalendarWidget/>
+        {:else if w.id==='initiative'}<InitiativeWidget inspect={inspectCreature}/>
+        {:else if w.id==='dice'}<DiceWidget/>
+        {:else if w.id==='soundbar'}<SoundWidget/>
+        {:else if w.id==='travel'}<TravelWidget/>
+        {:else if w.id==='rules'}<RulesWidget/>
+        {:else if w.id==='timer'}<TimerWidget/>{/if}
+      </div>
+    </section>
+  {/if}
+{/snippet}
+
 {#if app.view.name==='home'&&app.view.board}
   <Home/>
   <button class="btn board-exit" onclick={()=>app.go({name:'home'})}><Icon name="book-open" size={15}/> Dashboard</button>
@@ -141,18 +234,17 @@
         </div>
       </header>
 
-      {#if screens.length||online}
       <div class="bar">
       <nav aria-label="World views">
         {#each screens as [view,label,icon] (view)}
           <button title={hinted(label,'view:'+view)} onclick={()=>app.go({name:view})}><Icon name={icon} size={16}/>{label}</button>
         {/each}
       </nav>
+      {#if !desk}<button class="custom" aria-pressed={editing} title="Choose and arrange the widgets on this page" onclick={()=>editing=!editing}><Icon name="sliders-horizontal" size={15}/>Customise</button>{/if}
       {#if online}
         <button class="wayfarer" class:live aria-haspopup="dialog" aria-label={'Wayfarer '+link} title={'Wayfarer '+link+'. Click to open sync.'} onclick={()=>sync=true}><i></i>Wayfarer<span>{link}</span></button>
       {/if}
       </div>
-      {/if}
       {#if sync}<WayfarerDialog combat={initiative.combat} close={()=>sync=false}/>{/if}
 
       {#if desk}
@@ -163,90 +255,7 @@
       {:else if desk==='threads'&&threadsOn}
         <ThreadsPanel full items={feed.threads} loaded={feed.loaded} failed={feed.failed} retry={feed.retry}/>
       {:else}
-        <PartyStrip members={party} typeId={people}/>
-        {#if short}
-          <div class="desk short">
-            <div class="col">
-              {#if app.kind==='oneshot'}
-                <section class="card story" aria-label="The adventure">
-                  {#if oneshot}
-                    <h2><button class="title" onclick={e=>app.openPage(oneshot.page.id,e)} oncontextmenu={e=>showMenu(e,pageMenu(oneshot.page.id))}>{oneshot.page.title}</button>
-                      <button class="btn edit" onclick={e=>app.openPage(oneshot.page.id,e)}>Edit</button></h2>
-                    {#if oneshot.body}
-                      <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-                      <div class="prose" onclick={follow}>{@html render(oneshot.body,{resolve:t=>app.pageByTitle.get(t.toLowerCase()),showSecrets:app.settings.showSecrets!==false,asset:src=>app.asset(src)})}</div>
-                    {:else}<p>What you write in this note shows up here, ready to run from.</p>{/if}
-                  {:else}
-                    <h2>The adventure</h2>
-                    <p>Write the whole one-shot in one note. It shows up here, ready to run from.</p>
-                    <div class="row"><button class="btn primary" onclick={startOneshot}>Write the one-shot</button></div>
-                  {/if}
-                </section>
-              {:else}
-                {@render nextSession()}
-                {#if ordered.length>1}
-                  <section class="card" aria-label="Sessions">
-                    <h2>Sessions</h2>
-                    {#each ordered as p (p.id)}
-                      <button class="entry" data-preview={p.id} onclick={e=>app.openPage(p.id,e)} oncontextmenu={e=>showMenu(e,pageMenu(p.id))}><b>{p.title}</b></button>
-                    {/each}
-                  </section>
-                {/if}
-              {/if}
-            </div>
-            <div class="col">
-              <section class="card cast" aria-label="In this adventure">
-                {#each cast as {type,pages} (type.id)}
-                  <h3>{type.plural}<button class="glyph" title={'New '+type.name.toLowerCase()} aria-label={'New '+type.name.toLowerCase()} onclick={()=>app.chooseNote(type.id)}><Icon name="plus" size={15}/></button></h3>
-                  {#each pages.slice(0,12) as p (p.id)}
-                    <button class="entry" data-preview={p.id} onclick={e=>app.openPage(p.id,e)} oncontextmenu={e=>showMenu(e,pageMenu(p.id))}><b>{p.title}</b><small>{p.subtype}</small></button>
-                  {/each}
-                  {#if pages.length>12}<button class="link" onclick={()=>app.go({name:'type',id:type.id})}>See all {pages.length}</button>{/if}
-                {/each}
-              </section>
-              <section class="card pad"><Scratchpad/></section>
-            </div>
-          </div>
-        {:else}
-        <div class="desk" class:pair={!threadsOn}>
-          <div class="col lead">
-            {@render nextSession()}
-
-            <section class="card" aria-label="Calendar">
-              <h2><Icon name="calendar-days" size={16}/>Today</h2>
-              <div class="today">
-                <button class="glyph" title="Back one day" onclick={()=>step(-1)}><Icon name="chevron-left" size={16}/></button>
-                <div><b>{fmtDay(app.calendar,app.today)}</b>{#if moon}<small>{moon.name}: {moon.phase}</small>{/if}</div>
-                <button class="glyph" title="Forward one day" onclick={()=>step(1)}><Icon name="chevron-right" size={16}/></button>
-              </div>
-              {#each coming as t (t.key)}
-                <button class="entry" data-preview={t.note.id} title={fmtLong(app.calendar,parseDate(t.note.date)??app.today)}
-                  onclick={e=>app.openPage(t.note.id,e)} oncontextmenu={e=>showMenu(e,pageMenu(t.note.id))}>
-                  <b>{t.text}</b><small>{t.detail.split(' · ')[0]}</small></button>
-              {:else}<p>No dated events ahead.</p>{/each}
-              <div class="row"><button class="link" onclick={()=>showTool('Travel')}>Weather and rest</button><button class="link" onclick={()=>app.go({name:'timeline'})}>Timeline</button></div>
-            </section>
-          </div>
-
-          {#if threadsOn}<div class="middle"><ThreadsPanel items={feed.threads} loaded={feed.loaded} failed={feed.failed} retry={feed.retry}/></div>{/if}
-
-          <div class="col tail">
-            <section class="card" aria-label={pins?'Pinned pages':'Recent pages'}>
-              <h2><Icon name={pins?'pin':'hourglass'} size={16}/>{pins?'Pinned':'Recent'}
-                <button class="link" onclick={()=>pins=!pins}>{pins?'Show recent':'Show pinned'}</button></h2>
-              {#each notes.slice(0,8) as p (p.id)}
-                {@const type=app.typeById.get(p.type_id)}
-                <button class="entry" data-preview={p.id} onclick={e=>app.openPage(p.id,e)} oncontextmenu={e=>showMenu(e,pageMenu(p.id))}>
-                  <Icon name={type?.icon??'file-text'} size={15}/><b>{p.title}</b><small>{p.type_id===sessionId?'Session':p.subtype||type?.name||'Page'}</small></button>
-              {:else}
-                {#if pins}<p>Pin a page from its header to keep it here.</p>
-                {:else}<p>Pages you write will show up here.</p>{/if}
-              {/each}
-            </section>
-            <section class="card pad"><Scratchpad/></section>
-          </div>
-        </div>
-        {/if}
+        <DeskGrid {widget} bind:editing/>
       {/if}
     </div>
   </article>
@@ -267,30 +276,27 @@
 
   .bar{display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding:10px 0 14px}
   nav{display:flex;flex-wrap:wrap;gap:4px}
-  nav button,.wayfarer{display:flex;align-items:center;gap:7px;height:34px;padding:0 12px;font-size:13px;font-weight:500;color:var(--ink-2);border-radius:var(--radius-sm)}
-  nav button :global(svg){color:var(--accent)}
-  .wayfarer{margin-left:auto}
+  nav button,.wayfarer,.custom{display:flex;align-items:center;gap:7px;height:34px;padding:0 12px;font-size:13px;font-weight:500;color:var(--ink-2);border-radius:var(--radius-sm)}
+  nav button :global(svg),.custom :global(svg){color:var(--accent)}
+  .custom{margin-left:auto}
+  nav+.wayfarer{margin-left:auto}
   .wayfarer span{margin-left:-3px}
   @container(max-width:600px){.wayfarer span{display:none}}
   .wayfarer i{width:9px;height:9px;border-radius:50%;background:var(--danger)}
   .wayfarer.live i{background:var(--good)}
-  nav button:hover,.wayfarer:hover{color:var(--ink);background:var(--accent-soft)}
+  nav button:hover,.wayfarer:hover,.custom:hover,.custom[aria-pressed=true]{color:var(--ink);background:var(--accent-soft)}
 
   .back{display:flex;align-items:center;gap:7px;margin:0 0 14px;font-size:13px;color:var(--accent)}
   .back:hover{text-decoration:underline}
 
-  .desk{display:grid;gap:18px;margin-top:18px;align-items:start;grid-template-columns:minmax(260px,300px) minmax(0,1fr) minmax(270px,320px)}
-  .desk.pair{grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));grid-template-rows:none}
-  .desk.pair .col{grid-area:auto}
-  .desk.short{grid-template-columns:minmax(0,1fr) minmax(270px,360px)}
   .story h2 .title{font-size:24px;color:var(--h1)}
   .story h2{margin-bottom:16px}
   .edit{margin-left:auto;font:500 13px var(--font-ui)}
   .story .prose{max-width:78ch;font-size:15px;line-height:1.6}
   .cast h3{display:flex;align-items:center;justify-content:space-between;margin:12px 0 2px;font:600 16px/1.2 var(--font-display);color:var(--h1)}
   .cast h3:first-child{margin-top:0}
-  .col{display:grid;gap:18px;min-width:0}
-  .middle{min-width:0}
+  .tool .scroll{max-height:460px;overflow:auto;overscroll-behavior:contain}
+  .tool .tall{max-height:none}
   .card{min-width:0;padding:15px 17px;background:var(--bg-raised);border:1px solid var(--line-strong);border-radius:var(--radius)}
   h2{display:flex;align-items:center;gap:9px;margin:0 0 9px;font:600 20px/1.2 var(--font-display);color:var(--h1)}
   h2 .link{margin-left:auto}
@@ -320,14 +326,7 @@
   .pad :global(h2){font-size:20px}
   .pad :global(h2::after){display:none!important}
 
-  @container(max-width:1280px){
-    .desk{grid-template-columns:minmax(0,1fr) minmax(250px,300px);grid-template-rows:auto 1fr}
-    .middle{grid-area:1/1/3/2}
-    .lead,.tail{grid-column:2}
-  }
   @container(max-width:820px){
-    .desk,.desk.short{grid-template-columns:minmax(0,1fr);grid-template-rows:none}
-    .middle,.lead,.tail{grid-area:auto}
     header :global(svg[viewBox="0 0 540 150"]),.photo{display:none}
   }
 </style>
