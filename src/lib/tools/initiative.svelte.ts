@@ -6,7 +6,7 @@ import {firstTurn,stepTurn} from './turns';
 import {tickConditions,type TurnEdge,type Timers} from './conditionTimers';
 import { wayfarer } from './wayfarer.svelte';
 import { kindOf } from './matching';
-import { followOwners, linkParty, mergeSummons, summonKey, type SummonLink } from './webParty';
+import { currentIds, followOwners, linkParty, matchNotes, mergeSummons, playerId, playerList, sheetRow, summonKey, type Player, type SummonLink } from './webParty';
 import { api } from '../api';
 import { app } from '../store.svelte';
 import type { Page } from '../types';
@@ -39,6 +39,8 @@ export interface Combatant {
   reveal?: Reveal;
   /** Wayfarer character behind this party member. */
   character?: string;
+  /** Came in from Wayfarer by itself, so an encounter's own party can leave it out. */
+  arrived?: boolean;
   /** Set on a creature a player summoned on Wayfarer. */
   summon?: SummonLink;
 }
@@ -83,6 +85,8 @@ class Initiative {
       active: () => this.combat.started,
     };
   }
+  /** The DM took every player out, so starting doesn't bring the party back. */
+  private foesOnly=false;
   private last:Combat=blank();
   private history=$state.raw<Combat[]>([]);
   get previous(){return this.history.at(-1)}
@@ -93,6 +97,7 @@ class Initiative {
     const key = app.worldPath ?? 'browser';
     if (this.loadedFor === key) return;
     this.loadedFor = key;
+    this.foesOnly=false;
     this.setup = '';
     const saved = app.settings.initiative as Combat | undefined;
     this.combat = saved?.list ? $state.snapshot(saved) : blank();
@@ -110,6 +115,9 @@ class Initiative {
     this.last=$state.snapshot(this.combat);
     app.setSetting('initiative',this.last);
     if(active||this.last.started)wayfarer.update(this.last.started?this.last:blank());
+    // Undoing Sit out brings the player back for good.
+    const back=this.players.filter(p=>this.sitsOut(p.id)&&this.rowOf(p)).map(p=>p.id);
+    if(back.length)void app.setSetting('playersSittingOut',this.out.filter(id=>!back.includes(id)));
     // Players' news isn't a step in the history, so put it back.
     this.absorb();
     this.receive(wayfarer.rolls);
@@ -134,13 +142,107 @@ class Initiative {
 
   get remembered(){return (app.settings.wayfarerParty as Record<string,string>|undefined)??{}}
 
-  /** Match the party to its website characters and update their summons. */
+  /** Characters the DM chose to keep without a note. */
+  get noNote(){return (app.settings.wayfarerNoNote as string[]|undefined)??[]}
+
+  private get partyNotes(){return app.pages.filter(p=>p.subtype==='Party member')}
+
+  /** Everyone who can join a fight as a player: party notes, then Wayfarer characters without one. */
+  get players(){return playerList(wayfarer.party,this.partyNotes,this.remembered,this.noNote)}
+
+  /** Players sitting out until the DM brings them back, such as someone who has stopped coming. */
+  private get out(){return this.currentIds((app.settings.playersSittingOut as string[]|undefined)??[])}
+  sitsOut(id:string){return this.out.includes(id)}
+  get ready(){const out=this.out;return this.players.filter(p=>!out.includes(p.id))}
+
+  /** Sit a player out of every fight, or bring them back. */
+  async sitOut(p:Player,on=true){
+    const row=on&&this.rowOf(p);
+    if(row)this.remove(row.id);
+    await app.setSetting('playersSittingOut',[...this.out.filter(id=>id!==p.id),...on?[p.id]:[]]);
+    if(!on&&!this.combat.started)await this.addParty(true,[p.id]);
+  }
+
+  /** Characters the DM hasn't been asked about yet. */
+  get unanswered(){
+    const found=matchNotes(wayfarer.party,this.partyNotes,this.remembered,this.noNote);
+    return wayfarer.party.map(m=>m.characterId).filter(id=>!found[id].linked&&!wayfarer.later.includes(id));
+  }
+  askLater(){
+    const ids=this.unanswered;
+    if(ids.length)wayfarer.later=[...wayfarer.later,...ids];
+  }
+
+  /** Each player's level, from their note or sheet. */
+  async levels(people:Player[]){
+    const pages=await Promise.all(people.map(p=>p.member?null:api.getPage(p.id)));
+    return people.map((p,i)=>Math.min(20,Math.max(1,Math.trunc(Number(p.member?p.member.sheet?.level:pages[i]?.props.level))||1)));
+  }
+  currentIds(ids:string[]){return currentIds(ids,this.remembered)}
+
+  /** This player's row, if they are in the fight. */
+  rowOf(p:Player){return this.combat.list.find(c=>c.side==='party'&&(playerId(c)===p.id||!!p.character&&c.character===p.character))}
+
+  /** Match the party to its website characters, bring in anyone new and update their summons. */
   private absorb() {
-    const members=wayfarer.party,list=this.combat.list;
-    if(!members.length||!list.length)return;
-    const linked=linkParty(list,members,this.remembered);
+    const members=wayfarer.party;
+    if(!members.length)return;
+    // Before anything is saved, so a stored fight is never written over.
+    this.sync();
+    const linked=linkParty(this.combat.list,members,this.remembered,this.noNote);
     const merged=this.merge();
     if(linked||merged){this.sort();this.keep();}
+    void this.arrive().catch(()=>app.notify('Could not add every Wayfarer player to Initiative.','error'));
+  }
+
+  /** Wayfarer players wait in Initiative by themselves. A fight already under way is left alone. */
+  private async arrive(){
+    const world=app.worldPath;
+    const coming=()=>this.combat.started?[]:this.ready.filter(p=>p.character&&!wayfarer.leftOut.has(p.character)&&this.rowOf(p)?.character!==p.character);
+    const people=coming();
+    if(!people.length)return;
+    const pages=new Map((await Promise.all(people.filter(p=>!p.member).map(p=>api.getPage(p.id)))).filter((p):p is Page=>!!p).map(p=>[p.id,p]));
+    if(world!==app.worldPath)return;
+    let changed=false;
+    for(const p of coming()){
+      if(!p.member&&!pages.has(p.id))continue;
+      const here=this.rowOf(p),row=this.seat(p,pages.get(p.id));
+      if(!here)row.arrived=true;
+      changed=true;
+    }
+    if(!changed)return;
+    this.merge();
+    this.sort();
+    this.keep();
+  }
+
+  /** Put a player in the fight, or bring the row they already have up to date. */
+  private seat(p:Player,page?:Page){
+    let row=this.rowOf(p);
+    if(!row){
+      if(page)row=this.addFromPage(page,'party',false);
+      else{
+        this.combat.list.push({id:uid(),...sheetRow(p.member!)});
+        row=this.combat.list.at(-1)!;
+      }
+    }else if(page&&!row.page)this.giveNote(row,page);
+    if(p.character)row.character=p.character;
+    return row;
+  }
+
+  /** A row that came from a sheet takes on its note. Its place and any damage taken stay. */
+  private giveNote(row:Combatant,page:Page){
+    const {id,init,conditions,temp,hp,...fields}=this.fromPage(page,'party');
+    Object.assign(row,fields,this.combat.started?{}:{hp});
+  }
+
+  /** Take rows out without ending anyone's turn. */
+  private drop(leaving:(c:Combatant)=>boolean){
+    const current=this.current?.id;
+    this.combat.list=this.combat.list.filter(c=>!leaving(c));
+    if(!current)return;
+    const at=this.combat.list.findIndex(c=>c.id===current);
+    this.combat.turn=at>=0?at:Math.max(0,Math.min(this.combat.turn,this.combat.list.length-1));
   }
 
   private merge() {
@@ -154,19 +256,44 @@ class Initiative {
     return changed;
   }
 
-  /** Which note is which website character, chosen by the DM. Rows already in the fight follow. */
+  /** Which note is which website character, chosen by the DM. An empty note means none. Rows already in the fight follow. */
   async linkNotes(chosen:Record<string,string>){
     const links=Object.fromEntries(Object.entries(this.remembered).filter(([note,character])=>!(character in chosen)&&!Object.values(chosen).includes(note)));
     for(const [character,note] of Object.entries(chosen))if(note)links[note]=character;
+    const noNote=[...this.noNote.filter(id=>!(id in chosen)),...Object.keys(chosen).filter(id=>!chosen[id])];
+    const world=app.worldPath;
+    this.sync();
     let changed=false;
+    const unseated=new Set<string>();
     for(const row of this.combat.list){
-      if(row.side!=='party')continue;
-      const character=row.page?links[row.page]:undefined;
+      if(row.side!=='party'||!row.page)continue;
+      const character=links[row.page];
       if(row.character===character||!character&&!(row.character&&row.character in chosen))continue;
-      if(character)row.character=character;else delete row.character;
+      if(character)row.character=character;
+      else{
+        delete row.character;
+        // Only here because its name looked like the player's.
+        if(row.arrived&&!this.combat.started)unseated.add(row.id);
+      }
       changed=true;
     }
+    if(unseated.size)this.drop(c=>unseated.has(c.id));
     await app.setSetting('wayfarerParty',links);
+    await app.setSetting('wayfarerNoNote',noNote);
+    for(const [character,note] of Object.entries(chosen)){
+      const guest=()=>this.combat.list.find(c=>c.side==='party'&&!c.page&&c.character===character);
+      if(!note||!guest())continue;
+      const page=await api.getPage(note);
+      if(world!==app.worldPath)return;
+      const row=guest();
+      if(!page||!row)continue;
+      const twin=this.combat.list.find(c=>c.side==='party'&&c.page===note);
+      if(twin){
+        twin.init??=row.init;
+        this.drop(c=>c.id===row.id);
+      }else this.giveNote(row,page);
+      changed=true;
+    }
     this.absorb();
     if(changed){this.sort();this.keep()}
   }
@@ -259,30 +386,41 @@ class Initiative {
     this.save();
   }
 
-  /** Everyone whose subtype is "Party member", with HP, AC and initiative from their page. */
+  /** Every player who isn't sitting out, with HP, AC and initiative from their note, or their Wayfarer sheet when they have none. */
   async addParty(save=true,memberIds?:string[],levels?:number[]) {
     const world=app.worldPath;
-    const pages = app.pages.filter((p) => p.subtype === 'Party member' && (!memberIds||memberIds.includes(p.id)));
-    const full = (await Promise.all(pages.map((p) => api.getPage(p.id)))).filter((p): p is Page => !!p);
+    // Naming a player by hand brings them back.
+    const byHand=save&&!!memberIds;
+    const people=(byHand?this.players:this.ready).filter(p=>!memberIds||memberIds.includes(p.id));
+    const pages=await Promise.all(people.map(p=>p.member?null:api.getPage(p.id)));
     if(world!==app.worldPath)return;
-    for (const p of full) {
-      if (this.combat.list.some((c) => c.page === p.id)) continue;
-      const player=this.addFromPage(p,'party',false);
+    if(byHand&&people.some(p=>this.sitsOut(p.id)))await app.setSetting('playersSittingOut',this.out.filter(id=>!memberIds.includes(id)));
+    people.forEach((p,i)=>{
+      const page=pages[i]??undefined,here=this.rowOf(p);
+      if(!page&&!p.member)return;
+      const row=here??this.seat(p,page);
+      if(p.character)wayfarer.leftOut.delete(p.character);
+      // Added by hand, so an encounter's own party no longer leaves them out.
+      if(save)delete row.arrived;
       const planned=memberIds&&levels?.[memberIds.indexOf(p.id)];
-      if(planned)player.level=planned;
-    }
-    if(wayfarer.party.length){linkParty(this.combat.list,wayfarer.party,this.remembered);this.merge();}
+      if(planned&&(!here||here.arrived))row.level=planned;
+    });
+    if(wayfarer.party.length){linkParty(this.combat.list,wayfarer.party,this.remembered,this.noNote);this.merge();}
     this.sort();
     if(save)this.save();
   }
 
-  addFromPage(p:Page,side:Side,save=true) {
+  private fromPage(p:Page,side:Side):Combatant {
       const max = prop(p, ['hp_max', 'max_hp', 'maxhp', 'hp']);
       const hp = prop(p, ['hp']);
-      this.combat.list.push({
+      return {
         id: uid(), name: p.title, side, init: null, bonus: prop(p, ['init', 'init_bonus', 'initiative']) || 0,
         max: max || 0, hp: Number.isFinite(hp) ? hp : max || 0, temp: 0, ac: prop(p, ['ac']) || 10, conditions: [], page: p.id, level:prop(p,['level'])||1, cr:String(p.props.cr??''),
-      });
+      };
+  }
+
+  addFromPage(p:Page,side:Side,save=true) {
+      this.combat.list.push(this.fromPage(p,side));
       const added=this.combat.list.at(-1)!;
       if(save){this.sort();this.save();}
       return added;
@@ -308,7 +446,16 @@ class Initiative {
 
   async addEncounter(foes:{entry:Entry;count:number}[],start=false,memberIds?:string[],levels?:number[]){
     const world=app.worldPath;
-    if(start)await this.addParty(false,memberIds,levels);
+    if(memberIds)memberIds=this.currentIds(memberIds);
+    const settled=!!memberIds&&!this.combat.started&&this.combat.list.some(c=>c.arrived);
+    if(memberIds&&settled){
+      // Players who came in by themselves stay only if this encounter is for them.
+      const ids=memberIds,out=new Set(this.combat.list.filter(c=>c.arrived&&!ids.includes(playerId(c))).map(c=>c.character));
+      for(const id of out)if(id)wayfarer.leftOut.add(id);
+      this.drop(c=>!!c.arrived&&out.has(c.character)||!!c.summon&&out.has(c.summon.owner));
+    }
+    if(start||settled)await this.addParty(false,memberIds,levels);
+    if(memberIds)this.foesOnly=!memberIds.length;
     if(world!==app.worldPath)return;
     for(const {entry,count} of foes)this.addCreature(entry,count,'foe',false);
     this.save();
@@ -402,7 +549,7 @@ class Initiative {
   async begin(where='app'){
     if(this.combat.started)return this.resume();
     const world=app.worldPath;
-    if(!this.combat.list.some(c=>c.side==='party'))await this.addParty();
+    if(!this.foesOnly&&!this.combat.list.some(c=>c.side==='party'))await this.addParty();
     if(world!==app.worldPath||this.combat.started||!this.combat.list.length)return;
     if(this.combat.list.every(c=>c.init!=null||c.summon?.follows))this.start();
     else this.setup=where;
@@ -507,15 +654,27 @@ class Initiative {
     if (i < 0) return;
     const gone=this.combat.list[i];
     const current=this.current?.id;
+    if(gone.side==='party'&&gone.character)wayfarer.leftOut.add(gone.character);
     if(gone.summon)this.combat.removed=[...this.combat.removed??[],summonKey(gone.summon)];
     // A player's summons leave with them.
     const leaving=(c:Combatant)=>c.id===id||gone.side==='party'&&!!gone.character&&c.summon?.owner===gone.character;
     const before=this.combat.list.slice(0,this.combat.turn).filter(leaving).length;
     this.combat.list=this.combat.list.filter(c=>!leaving(c));
     if(!this.combat.list.length)return this.clear();
+    if(gone.side==='party'&&!this.combat.list.some(c=>c.side==='party'))this.foesOnly=true;
     const at=this.combat.list.findIndex(c=>c.id===current);
     this.combat.turn=at>=0?at:Math.min(this.combat.turn-before,this.combat.list.length-1);
     this.save();
+  }
+
+  /** Take every player out of this fight, with their summons. */
+  removeParty(){
+    const gone=new Set(this.combat.list.filter(c=>c.side==='party').map(c=>c.character));
+    for(const id of gone)if(id)wayfarer.leftOut.add(id);
+    this.drop(c=>c.side==='party'||!!c.summon&&gone.has(c.summon.owner));
+    if(!this.combat.list.length)this.clear();
+    else this.save();
+    this.foesOnly=true;
   }
 
   /** Ending preserves the roster. New encounter removes opponents. */
@@ -524,12 +683,17 @@ class Initiative {
     this.setup='';
     this.saves={};
     wayfarer.close();
+    this.foesOnly=false;
     this.combat = { list: this.combat.list.filter((c) => !keepPartyOnly||c.side === 'party').map(({order,timers,summon,...c}) => ({ ...c, init: null, conditions: [], ...(summon&&{summon:{owner:summon.owner,key:summon.key,...(summon.follows&&{follows:true})}}) })), turn: 0, round: 1, started: false };
     this.save(false);
+    // Anyone who connected during the fight comes in now.
+    this.absorb();
   }
 
   clear() {
+    for(const c of this.combat.list)if(c.side==='party'&&c.character)wayfarer.leftOut.add(c.character);
     if (this.combat.started) wayfarer.update(blank());
+    this.foesOnly=false;
     this.setup='';
     this.saves={};
     wayfarer.close();

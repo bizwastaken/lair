@@ -27,6 +27,12 @@ class Wayfarer {
   /** Trouble hearing from players, separate from publishing the order. */
   trouble = $state('');
   listener: Listener | null = null;
+  /** The Wayfarer pop-up is open somewhere. It asks about notes itself. */
+  open = $state(0);
+  /** Characters whose note the DM will choose later. Asked again on the next connection. */
+  later = $state.raw<string[]>([]);
+  /** Characters the DM took out of Initiative, so they don't walk back in. */
+  leftOut = new Set<string>();
   private request = '';
   private revision = '';
   private timer: ReturnType<typeof setTimeout> | undefined;
@@ -62,7 +68,7 @@ class Wayfarer {
       const result = await api.wayfarer('campaigns', { token:this.token });
       if (generation !== this.generation) return;
       this.campaigns = (result.campaigns ?? []).filter(c => ['owner','dm'].includes(c.role));
-      this.status = this.campaigns.length ? 'Choose which campaign receives initiative.' : 'No DM campaigns available.';
+      this.status = this.campaigns.length ? 'Choose your campaign.' : 'No DM campaigns available.';
     } catch (e) {
       if (generation === this.generation) this.status = String(e);
     } finally { if (generation === this.generation) this.busy = false; }
@@ -71,7 +77,7 @@ class Wayfarer {
   link(id:string, combat:Combat) {
     if (!this.campaigns.some(c => c.id === id)) return;
     this.linked = id;
-    this.status = 'Ready for combat';
+    this.status = 'Connected';
     if (combat.started) this.update(combat);
     this.listen();
   }
@@ -204,6 +210,8 @@ class Wayfarer {
     clearTimeout(this.timer);
     this.generation++;
     this.party = [];
+    this.later = [];
+    this.leftOut.clear();
     this.heard = false;
     this.revision = this.trouble = '';
     this.token = this.linked = this.code = this.secret = this.published = this.status = '';

@@ -53,7 +53,7 @@
   let sync=$state(false);
   const changes=$derived((c.log??[]).filter(v=>c.list.some(x=>x.id===v.member)));
   let starting=$state(false);
-  const party=$derived(app.pages.filter(p=>p.subtype==='Party member'));
+  const party=$derived(initiative.players);
   async function start(){
     if(starting)return;
     starting=true;
@@ -75,16 +75,21 @@
   }
   function players(e:MouseEvent){
     showMenu(e,[
-      {label:'Add party',icon:'users',disabled:!party.length,run:()=>initiative.addParty()},
-      ...party.map(p=>{
-        return {label:p.title,on:()=>initiative.combat.list.some(x=>x.page===p.id),keep:true,run:async()=>{
-          const member=initiative.combat.list.find(x=>x.page===p.id);
+      {head:'Players in this fight',icon:'users'},
+      {label:'Add everyone',icon:'plus',disabled:!initiative.ready.length,run:()=>initiative.addParty()},
+      {label:'Remove everyone',icon:'x',disabled:!c.list.some(x=>x.side==='party'),run:()=>initiative.removeParty()},
+      {sep:true},
+      ...party.filter(p=>!initiative.sitsOut(p.id)||initiative.rowOf(p)).map(p=>{
+        return {label:p.title,on:()=>!!initiative.rowOf(p),keep:true,run:()=>{
+          const member=initiative.rowOf(p);
           if(member)return initiative.remove(member.id);
-          const world=app.worldPath;
-          const page=await api.getPage(p.id);
-          if(page&&world===app.worldPath&&!c.list.some(x=>x.page===p.id))initiative.addFromPage(page,'party');
+          return initiative.addParty(true,[p.id]);
         }};
-      })
+      }),
+      {sep:true},
+      {label:'Sit out until I bring them back',icon:'moon',disabled:!party.length,hint:String(party.filter(p=>initiative.sitsOut(p.id)).length||''),sub:party.map(p=>({
+        label:p.title,keep:true,on:()=>initiative.sitsOut(p.id),run:()=>void initiative.sitOut(p,!initiative.sitsOut(p.id)),
+      }))}
     ]);
   }
   function savedEncounters(e:MouseEvent){
@@ -180,6 +185,7 @@
   }
 
   function rowMenu(e: MouseEvent, x: Combatant) {
+    const player=x.side==='party'?party.find(p=>initiative.rowOf(p)?.id===x.id):undefined;
     showMenu(e, [
       { head: x.name, icon: x.side === 'party' ? 'user-round' : 'skull', hint: x.max ? x.hp + '/' + x.max + ' HP' : undefined },
       ...(x.slug || x.page ? [{ label: x.slug ? 'Show stat block' : 'Open page', icon: x.slug ? 'scroll-text' : 'file-text', run: () => open(x, e) }] : []),
@@ -199,7 +205,8 @@
         label: k, keep: true, on: () => !!initiative.combat.list.find((y) => y.id === x.id)?.conditions.includes(k), run: () => initiative.toggleCondition(x.id, k),
       })) },
       { sep: true },
-      { label: 'Remove from fight', icon: 'x', danger: true, run: () => initiative.remove(x.id) },
+      ...(player?[{label:'Sit out until I bring them back',icon:'moon',run:()=>initiative.sitOut(player)}]:[]),
+      { label: player?'Leave out of this fight':'Remove from fight', icon: 'x', danger: true, run: () => initiative.remove(x.id) },
     ]);
   }
 
