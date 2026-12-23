@@ -85,10 +85,16 @@ export function creationFolders(key:string,type:PageType,pages:PageSummary[]):Fo
     .map(({label,kinds})=>({label,kinds}));
 }
 
-export function matchingKinds(folders:Folder[],query:string){
+/** `help` is what a kind is for, so "rumours" finds Tavern. Matches by name come first. */
+export function matchingKinds(folders:Folder[],query:string,help:(kind:string)=>string=()=>''){
   const term=query.trim().toLowerCase();
   const words=term.split(/\s+/);
   return folders.flatMap(({label,kinds})=>kinds.map(kind=>({label,kind})))
-    .filter(({label,kind})=>words.every(word=>(label+' '+kind).toLowerCase().includes(word)))
-    .sort((a,b)=>Number(b.kind.toLowerCase()===term)-Number(a.kind.toLowerCase()===term));
+    .map(c=>{
+      const has=(text:string)=>words.every(word=>text.toLowerCase().includes(word));
+      const rank=c.kind.toLowerCase()===term?3:has(c.label+' '+c.kind)?2:has(c.label+' '+c.kind+' '+help(c.kind))?1:0;
+      return {...c,rank};
+    })
+    .filter(c=>c.rank).sort((a,b)=>b.rank-a.rank)
+    .map(({label,kind})=>({label,kind}));
 }
