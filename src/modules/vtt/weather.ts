@@ -7,9 +7,9 @@ export type Travel={x:number;y:number};
 /** Pixels a second at usual size: down, sideways at full wind, and how much wind there always is. */
 const pace:Record<Sky,{fall:number;blow:number;least:number;count:number}>={
   rain:{fall:620,blow:380,least:0,count:420},
-  storm:{fall:620,blow:380,least:.5,count:760},
-  snow:{fall:42,blow:230,least:0,count:460},
-  blizzard:{fall:46,blow:430,least:.65,count:680},
+  storm:{fall:620,blow:380,least:.5,count:950},
+  snow:{fall:42,blow:230,least:0,count:760},
+  blizzard:{fall:46,blow:430,least:.65,count:1700},
   leaves:{fall:16,blow:190,least:.12,count:44},
   wind:{fall:14,blow:560,least:.6,count:190},
   mist:{fall:0,blow:50,least:.15,count:16},
@@ -17,7 +17,7 @@ const pace:Record<Sky,{fall:number;blow:number;least:number;count:number}>={
 };
 const turn=Math.PI*2;
 /** A breath of colour over the ground, so pale flakes show on pale maps. */
-const veil:Partial<Record<Sky,string>>={rain:'rgba(38,54,74,.15)',storm:'rgba(20,30,50,.34)',blizzard:'rgba(70,90,122,.2)',snow:'rgba(62,82,112,.14)',wind:'rgba(112,88,48,.07)'};
+const veil:Partial<Record<Sky,string>>={rain:'rgba(38,54,74,.15)',storm:'rgba(16,25,44,.48)',blizzard:'rgba(208,221,236,.3)',snow:'rgba(62,82,112,.14)',wind:'rgba(112,88,48,.07)'};
 
 /** The same scatter every time, so a reload does not reshuffle the sky. */
 export function scatter(kind:Sky):Flake[]{
@@ -86,13 +86,13 @@ function rain(ctx:CanvasRenderingContext2D,flakes:Flake[],w:number,h:number,k:nu
     ctx.beginPath();
     if(p.age<falls){
       const up=1-p.age/falls,a=out(up),b=out(up+.16+f.r*.1);
-      ctx.globalAlpha=.24+.34*(1-up);ctx.lineWidth=(.6+up*.8)*f.z*k*.8;
+      ctx.globalAlpha=(heavy?.42:.3)+.36*(1-up);ctx.lineWidth=(.6+up*.8)*f.z*k*.8;
       ctx.moveTo(b.x,b.y);ctx.lineTo(a.x,a.y);ctx.stroke();
     }else{
       const age=(p.age-falls)/(1-falls);
       if(age>.7)continue;
       const r=(1+age*(heavy?9:7))*f.z*k;
-      ctx.globalAlpha=(1-age/.7)*.42;ctx.lineWidth=.8*k;
+      ctx.globalAlpha=(1-age/.7)*(heavy?.6:.5);ctx.lineWidth=.8*k;
       ctx.moveTo(p.x+r,p.y);ctx.arc(p.x,p.y,r,0,turn);
       // Droplets thrown up where it hits
       if(age<.25)for(let i=0;i<3;i++){const a=f.s*turn+i*2.1,d=(2+age*18)*f.z*k;ctx.moveTo(p.x+Math.cos(a)*d,p.y+Math.sin(a)*d);ctx.lineTo(p.x+Math.cos(a)*(d+1.3*k),p.y+Math.sin(a)*(d+1.3*k))}
@@ -127,9 +127,9 @@ export function paint(ctx:CanvasRenderingContext2D,kind:Sky,all:Flake[],w:number
     }
   }else if(kind==='blizzard'){
     const way=Math.sign(force);
-    if(puff)for(const f of flakes.slice(0,Math.ceil(flakes.length*.022))){
+    if(puff)for(const f of flakes.slice(0,Math.ceil(flakes.length*.016))){
       const r=(190+f.s*220)*k,p=place(f,w,h,k,{x:to.x*.5,y:0},r*1.6);
-      ctx.globalAlpha=.16+f.r*.16;ctx.drawImage(puff,p.x-r*1.6,p.y-r*.55,r*3.2,r*1.1);
+      ctx.globalAlpha=.34+f.r*.26;ctx.drawImage(puff,p.x-r*1.6,p.y-r*.55,r*3.2,r*1.1);
     }
     ctx.globalAlpha=1;
     for(const [i,alpha] of [.5,.64,.78].entries()){
