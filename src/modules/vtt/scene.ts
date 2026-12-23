@@ -1,4 +1,5 @@
 import type {Light,Weather} from './light.ts';
+import type {Scenery} from './scenery.ts';
 export type Point={x:number;y:number};
 export type Token=Point & {id:string;name:string;foe:boolean;page?:string;combat?:string;cells?:number};
 /** A brush line, or a filled area whose edge is widened by the radius. */
@@ -20,10 +21,11 @@ export interface Scene {
   /** Health bars on tokens. */ bars:boolean;
   /** The party clears fog as it moves. */ clears:boolean;/** Walls hold the party marker back. */ blocks:boolean;
   light:Light;lightStrength:number;weather:Weather;weatherStrength:number;
+  /** What lies behind the map, on the DM's screen. */ scenery:Scenery;
 }
 export function newScene():Scene {
   return {diagonal:'single',grid:24,dx:0,dy:0,show:true,snap:true,feet:5,opacity:44,labels:false,areas:[],notes:[],walls:[],tokens:[],fog:false,strokes:[],sight:0,
-    unit:'ft',gridInk:'',gridWidth:100,bars:true,clears:true,blocks:true,light:'day',lightStrength:70,weather:'none',weatherStrength:70};
+    unit:'ft',gridInk:'',gridWidth:100,bars:true,clears:true,blocks:true,light:'day',lightStrength:70,weather:'none',weatherStrength:70,scenery:'valley'};
 }
 
 // A horizontal or vertical run on a printed grid. Ignore wobble on the other axis.

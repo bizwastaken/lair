@@ -323,7 +323,7 @@ When opening an older campaign, unlinked maps with the original Battle map numbe
 - **This map:** name, image and delete.
 - **Grid:** line it up, columns, position, line colour, strength and thickness, snapping, feet or metres, and how diagonals count.
 - **Fog and sight:** cover or reveal everything, whether the party clears fog as it moves, how far they see, whether walls stop them, and how dark the fog looks to you.
-- **Light and weather:** golden hour, dusk, night, underground or a blood moon, plus rain, snow, drifting mist or embers. Both show on the TV, and weather stays under the fog.
+- **Scenery and light:** the blurred scenery behind the map, which only you see. Pick one of eight paintings, your own picture or the old parchment, and set how blurred it is. Then golden hour, dusk, night, underground or a blood moon, plus rain, snow, drifting mist or embers. Light and weather show on the TV, and weather stays under the fog.
 - **Notes and tokens:** token names and health bars, the size of note numbers, and the turn bar.
 - **Player screen:** TV size, turn and dimming, and whether players see the grid, spell areas, your measuring, and light and weather.
 - **Tools:** hide the tool bar, always show its names, zoom speed, what measuring shows, and **Start like this one** to give new battlemaps this map's style.

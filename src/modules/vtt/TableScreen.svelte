@@ -7,6 +7,7 @@
   import Battlefield from './Battlefield.svelte';
   import TvControls from './TvControls.svelte';
   import {tv} from './tv.svelte';
+  import {ownKey} from './scenery';
   import {pickImage} from '../../lib/image';
 
   let maps=$state<BattleMap[]>();
@@ -55,7 +56,7 @@
       await api.deleteBattlemap(old);
       if(world!==app.worldPath)return;
       maps=maps?.filter(m=>m.id!==old);
-      delete app.settings['battle.'+old];
+      delete app.settings['battle.'+old];delete app.settings[ownKey(old)];
       if(tv.key==='battle.'+old)tv.clear();
       choose('');
     }catch{app.notify('Could not remove this battlemap.','error')}

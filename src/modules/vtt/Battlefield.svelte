@@ -11,6 +11,9 @@
   import {circlePath,reaches,shapePath,squaresAlong,type Reach} from './fog';
   import {camera,tvBox,zoomRange} from './tvView';
   import MapBackdrop from '../../lib/maps/MapBackdrop.svelte';
+  import {pickImage} from '../../lib/image';
+  import SceneryBackdrop from './SceneryBackdrop.svelte';
+  import {ownKey,sceneryPicture} from './scenery';
   import {tv} from './tv.svelte';
   import Mist from './Mist.svelte';
   import Wheel from '../../lib/components/Wheel.svelte';
@@ -26,6 +29,14 @@
   const key=untrack(()=>'battle.'+(map?.id??'blank'));
   let scene=$state<Scene>({...newScene(),...untrack(()=>app.settings[key]?{}:readStart(app.settings.vttStartV1)),...structuredClone($state.snapshot(app.settings[key] as Scene|undefined))});
   initiative.sync();
+  const ownScenery=untrack(()=>ownKey(map?.id??'blank'));
+  const behind=$derived(sceneryPicture(scene.scenery,app.settings[ownScenery]));
+  async function pickScenery(){
+    // Small is enough: it is always blurred.
+    const src=await pickImage(720);
+    if(!src)return;
+    try{await app.setSetting(ownScenery,src);scene.scenery='own';save()}catch{app.notify('Could not save that picture.','error')}
+  }
   // Kept here too, so a slider moves at once and is saved when it rests.
   let table=$state(untrack(()=>readTable(app.settings.vttV1)));
   let resting:ReturnType<typeof setTimeout>|undefined;
@@ -592,7 +603,8 @@
     {/if}
     {#if unreadable}<span>Map image unavailable. Replace the image in battlemap settings.</span>{/if}
     <div class="ground" bind:clientWidth={room.w} bind:clientHeight={room.h}>
-    <MapBackdrop {picture} x={corner0.x} y={corner0.y}/>
+    {#if behind}<SceneryBackdrop picture={behind} blur={table.sceneryBlur} dots={table.dots} tint={lights[scene.light][1]} strength={scene.lightStrength} x={corner0.x} y={corner0.y}/>
+    {:else}<MapBackdrop {picture} x={corner0.x} y={corner0.y}/>{/if}
     <div class="lift" style:left={corner0.x+'px'} style:top={corner0.y+'px'} style:width={1200*unit+'px'} style:height={height*unit+'px'}></div>
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <svg class="mat" class:aim={(tool!=='Move'||aligning)&&!spacebar} class:panning={spacebar||drag?.pan} class:building={tool==='Wall'||tool==='Door'} bind:this={board} viewBox={[pan.x,pan.y,1200/zoom,height/zoom].join(' ')}
@@ -817,7 +829,7 @@
     </div>
   </div>
   {#if settings}
-    <VttSettings bind:scene {table} {change} {save} cover={fog} {basics} onclose={()=>settings=false}
+    <VttSettings bind:scene own={app.settings[ownScenery] as string|undefined} {pickScenery} {table} {change} {save} cover={fog} {basics} onclose={()=>settings=false}
       align={()=>{mode('Move');settings=false;gridOpen=aligning=true}}
       start={()=>app.setSetting('vttStartV1',startFrom($state.snapshot(scene))).then(()=>app.notify('New battlemaps will start like this one.')).catch(()=>app.notify('Could not save that.','error'))}/>
   {/if}

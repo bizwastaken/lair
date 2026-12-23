@@ -321,7 +321,7 @@ export const localApi: LairApi = {
   async deleteBattlemap(id){
     if(!db.battlemaps?.some(m=>m.id===id))return;
     db.battlemaps=db.battlemaps.filter(m=>m.id!==id);
-    delete db.settings['battle.'+id];
+    delete db.settings['battle.'+id];delete db.settings['scenery.'+id];
     if(db.settings.tableMap===id)delete db.settings.tableMap;
     save();
   },

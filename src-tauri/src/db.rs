@@ -847,7 +847,7 @@ impl Db {
     pub fn delete_battlemap(&self, id: &str) -> Result<()> {
         let tx = self.conn.unchecked_transaction().map_err(e)?;
         if tx.execute("DELETE FROM battlemaps WHERE id=?1",[id]).map_err(e)? > 0 {
-            tx.execute("DELETE FROM settings WHERE key=?1 OR (key='tableMap' AND value=json_quote(?2))",params![format!("battle.{id}"),id]).map_err(e)?;
+            tx.execute("DELETE FROM settings WHERE key IN (?1,?3) OR (key='tableMap' AND value=json_quote(?2))",params![format!("battle.{id}"),id,format!("scenery.{id}")]).map_err(e)?;
         }
         tx.commit().map_err(e)
     }
@@ -1110,6 +1110,7 @@ mod tests {
         db.set_setting("tableMap",&serde_json::json!("world")).unwrap();
         db.set_setting("battle.world",&serde_json::json!({"tokens":[{"x":3}]})).unwrap();
         db.set_setting("battle.battle",&serde_json::json!({"grid":15})).unwrap();
+        db.set_setting("scenery.battle",&serde_json::json!("data:image/webp;base64,AA")).unwrap();
         Db::separate_battlemaps(&db.conn).unwrap();
         Db::separate_battlemaps(&db.conn).unwrap();
         assert_eq!(db.list_maps().unwrap().len(),2);
@@ -1125,6 +1126,7 @@ mod tests {
         assert!(db.get_map("world").unwrap().is_some());
         db.delete_battlemap("battle").unwrap();
         assert!(!db.settings().unwrap().contains_key("battle.battle"));
+        assert!(!db.settings().unwrap().contains_key("scenery.battle"));
         let m=db.save_battlemap(BattleMap{id:String::new(),name:"Arena".into(),image:"test".into()}).unwrap();
         assert!(db.get_map(&m.id).unwrap().is_none());
         db.delete_map(&m.id).unwrap();

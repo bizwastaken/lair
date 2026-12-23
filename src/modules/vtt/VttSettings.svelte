@@ -6,15 +6,16 @@
   import Switch from '../../lib/settings/Switch.svelte';
   import {lights,weathers,type Light,type Weather} from './light';
   import type {Scene} from './scene';
+  import {sceneries,sceneryPicture,type Scenery} from './scenery';
   import {tableDefaults,tableLimits,type TablePrefs} from './tablePrefs';
   import TvSize from './TvSize.svelte';
   import {tv} from './tv.svelte';
-  let {scene=$bindable(),table,change,save,align,cover,start,basics,onclose}:{
-    scene:Scene;table:TablePrefs;change:(next:Partial<TablePrefs>)=>void;save:()=>void;align:()=>void;cover:(on:boolean)=>void;
+  let {scene=$bindable(),own,pickScenery,table,change,save,align,cover,start,basics,onclose}:{
+    scene:Scene;/** This map's own scenery. */ own?:string;pickScenery:()=>void;table:TablePrefs;change:(next:Partial<TablePrefs>)=>void;save:()=>void;align:()=>void;cover:(on:boolean)=>void;
     /** Use this map's settings for new ones. */ start:()=>void;
     /** The map's own name and picture. */ basics?:Snippet;onclose:()=>void;
   }=$props();
-  const tabs=$derived([...(basics?[['map','This map','map']]:[]),['grid','Grid','grid-3x3'],['fog','Fog and sight','cloud-fog'],['mood','Light and weather','sun'],['marks','Notes and tokens','sticky-note'],['tv','Player screen','monitor'],['tools','Tools','sliders-horizontal']] as [string,string,string][]);
+  const tabs=$derived([...(basics?[['map','This map','map']]:[]),['grid','Grid','grid-3x3'],['fog','Fog and sight','cloud-fog'],['mood','Scenery and light','sun'],['marks','Notes and tokens','sticky-note'],['tv','Player screen','monitor'],['tools','Tools','sliders-horizontal']] as [string,string,string][]);
   let tab=$state('grid');
   const set=(next:Partial<Scene>)=>{Object.assign(scene,next);save()};
   const inks:[string,string][]=[['Auto',''],['White','#ffffff'],['Black','#15110d'],['Red','#a3342a'],['Blue','#2f5f94'],['Gold','#d9a441']];
@@ -57,6 +58,16 @@
       <Row label="Fog on your map" hint="Every battlemap. The TV always shows solid black.">{@render slide('Fog on your map',table.shade,tableLimits.shade,'%',shade=>change({shade}))}</Row>
       <Row label="Stripes in the fog" hint="Every battlemap. They set fog apart from dark artwork."><Switch label="Stripes in the fog" on={table.stripes} change={stripes=>change({stripes})}/></Row>
     {:else if tab==='mood'}
+      <div class="views" role="group" aria-label="Scenery behind the map">
+        {#each [...Object.entries(sceneries).map(([id,[name]])=>[id,name]),...(own?[['own','Your picture']]:[]),['map','Parchment']] as [id,name] (id)}
+          <button type="button" aria-pressed={scene.scenery===id} onclick={()=>set({scenery:id as Scenery})}><span style:background-image={id==='map'?undefined:'url("'+sceneryPicture(id,own)+'")'}></span>{name}</button>
+        {/each}
+      </div>
+      <Row label="Your own picture" hint="Behind this battlemap. Only you see scenery."><button class="btn small" onclick={pickScenery}>{own?'Replace picture':'Choose picture'}</button></Row>
+      {#if scene.scenery!=='map'}
+        <Row label="Blur" hint="Every battlemap.">{@render slide('Blur',table.sceneryBlur,tableLimits.sceneryBlur,'',sceneryBlur=>change({sceneryBlur}))}</Row>
+        <Row label="Dots over the scenery" hint="Every battlemap."><Switch label="Dots over the scenery" on={table.dots} change={dots=>change({dots})}/></Row>
+      {/if}
       <Row label="Light" hint="Tints your map and the TV."><select class="input" aria-label="Light" value={scene.light} onchange={e=>set({light:e.currentTarget.value as Light})}>{#each Object.entries(lights) as [id,[name]]}<option value={id}>{name}</option>{/each}</select></Row>
       {#if scene.light!=='day'}<Row label="How strong">{@render slide('Light strength',scene.lightStrength,[10,100,5],'%',n=>scene.lightStrength=n,save)}</Row>{/if}
       <Row label="Weather" hint="Moves on the TV, under the fog."><select class="input" aria-label="Weather" value={scene.weather} onchange={e=>set({weather:e.currentTarget.value as Weather})}>{#each Object.entries(weathers) as [id,name]}<option value={id}>{name}</option>{/each}</select></Row>
@@ -103,6 +114,11 @@ button{font:inherit}
 .seg{display:flex;border:1px solid var(--line-strong);border-radius:var(--radius-sm);overflow:hidden}
 .seg button{padding:6px 11px;white-space:nowrap;color:var(--ink-2)}
 .seg button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink)}
+.views{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px;padding-bottom:12px}
+.views button{display:grid;gap:4px;font-size:12px;color:var(--ink-2);text-align:left}
+.views span{height:52px;border-radius:var(--radius-sm);border:1px solid var(--line-strong);background:var(--bg-app) center/cover}
+.views button[aria-pressed=true]{color:var(--accent);font-weight:600}
+.views button[aria-pressed=true] span{outline:2px solid var(--accent);outline-offset:1px}
 .inks{display:flex;gap:7px}
 .inks button{width:22px;height:22px;border-radius:50%;border:1px solid var(--line-strong)}
 .inks .auto{background:linear-gradient(135deg,#fff 50%,#15110d 50%)}

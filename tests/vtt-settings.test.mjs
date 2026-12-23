@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {readStart,readTable,startFrom,tableDefaults} from '../src/modules/vtt/tablePrefs.ts';
 import {newScene,areaSize} from '../src/modules/vtt/scene.ts';
 import {weatherTile} from '../src/modules/vtt/light.ts';
+import {existsSync} from 'node:fs';
+import {sceneries,sceneryPicture} from '../src/modules/vtt/scenery.ts';
 import {readSetup} from '../src/modules/vtt/tvView.ts';
 test('saved VTT settings are read safely',()=>{
   assert.deepEqual(readTable(undefined),tableDefaults);
@@ -15,6 +17,14 @@ test('a new battlemap takes the style of another, never its contents',()=>{
   assert.equal(start.weather,'snow');assert.equal(start.feet,10);
   for(const key of ['grid','fog','walls','party','notes','tokens','strokes'])assert.ok(!(key in start),key);
   assert.deepEqual(readStart({feet:'ten',grid:3}),{});
+});
+test('scenery always has a picture, and a map keeps its own to itself',()=>{
+  assert.equal(sceneryPicture('map'),'');
+  assert.equal(sceneryPicture('own','data:x'),'data:x');
+  for(const kind of ['own','gone','valley'])assert.equal(sceneryPicture(kind),'/art/empire-arcadia.jpg');
+  for(const [,file] of Object.values(sceneries))assert.ok(existsSync(new URL('../public/art/'+file+'.jpg',import.meta.url)),file);
+  assert.ok(!('scenery' in startFrom({...newScene(),scenery:'own'})));
+  assert.equal(startFrom({...newScene(),scenery:'lake'}).scenery,'lake');
 });
 test('an older map keeps looking and playing the same',()=>{
   const old={...newScene(),...{grid:30,feet:5}};
