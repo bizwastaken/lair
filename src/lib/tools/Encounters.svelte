@@ -49,11 +49,11 @@
   const start=$derived(Math.min(page,Math.max(0,Math.ceil(matches.length/rows)-1))*rows);
   async function fromParty(){
     const ticket=++revision;
-    const roster=initiative.ready;
+    const roster=members;
     const found=await initiative.levels(roster);
     if(ticket!==revision)return;
     ranks=Object.fromEntries(roster.map((p,i)=>[p.id,found[i]]));
-    selected=roster.map(p=>p.id);
+    selected=roster.map(p=>p.id).filter(id=>!initiative.sitsOut(id));
   }
   function levelOf(value:unknown){
     return Math.min(20,Math.max(1,Math.trunc(Number(value))||1));
@@ -98,7 +98,7 @@
   $effect(()=>{
     const now=members;
     untrack(()=>{
-      const before=known,fresh=now.filter(p=>!before.includes(p.id)&&!initiative.sitsOut(p.id));
+      const before=known,fresh=now.filter(p=>!before.includes(p.id));
       known=now.map(p=>p.id);
       if(id||!app.prefs.encounterParty)return;
       if(!selected){if(!before.length&&fresh.length&&!levels.trim())void fromParty();return}
@@ -109,7 +109,7 @@
       void initiative.levels(fresh).then(found=>{
         if(ticket!==revision||!selected)return;
         ranks={...ranks,...Object.fromEntries(fresh.map((p,i)=>[p.id,found[i]]))};
-        selected=[...new Set([...selected,...fresh.map(p=>p.id)])];
+        selected=[...new Set([...selected,...fresh.map(p=>p.id).filter(id=>!initiative.sitsOut(id))])];
       });
     });
   });
