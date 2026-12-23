@@ -2,13 +2,14 @@
   import {app} from '../store.svelte';
   import {toolkit,showTool} from '../toolkit.svelte';
   import {showMenu} from '../contextmenu.svelte';
-  import {api} from '../api';
+  import {untrack} from 'svelte';
   import StarterNote from './StarterNote.svelte';
   import {compendium,crOf,xpOf,vitals,type Entry} from './compendium.svelte';
   import {initiative} from './initiative.svelte';
   import {drawer} from './reference.svelte';
   import {budget,type Encounter} from './tableMath';
   import Budget from './Budget.svelte';
+  import type {Player} from './webParty';
   import JoinParty from './JoinParty.svelte';
   import Icon from '../components/Icon.svelte';
   initiative.sync();
@@ -20,12 +21,14 @@
   let ranks=$state<Record<string,number>>({});
   let revision=0;
   const manual=$derived(levels.split(/[, ]+/).map(Number).filter(n=>Number.isInteger(n)&&n>=1&&n<=20));
-  const party=$derived(selected?selected.map(id=>ranks[id]??1):manual);
+  // Sitting out wins over a tick, and the tick is kept for when they return.
+  const active=$derived(selected?.filter(id=>!initiative.sitsOut(id)));
+  const party=$derived(active?active.map(id=>ranks[id]??1):manual);
   const invalid=$derived(!selected&&levels.trim()!==''&&levels.trim().split(/[, ]+/).length!==party.length);
   const roster=$derived(foes.map(f=>({...f,entry:compendium.bySlug(f.slug)})));
   const xp=$derived(roster.reduce((sum,r)=>sum+(r.entry?xpOf(r.entry)*r.count:0),0));
   const ready=$derived(!!foes.length&&!roster.some(r=>!r.entry));
-  const members=$derived(app.pages.filter(p=>p.subtype==='Party member'));
+  const members=$derived(initiative.players);
   const limits=$derived(budget(party,xp));
   const all=$derived(compendium.entries.filter(e=>e.kind==='monster'));
   const typeOf=(e:Entry)=>String(e.data.type?.type??e.data.type??'');
@@ -46,10 +49,10 @@
   const start=$derived(Math.min(page,Math.max(0,Math.ceil(matches.length/rows)-1))*rows);
   async function fromParty(){
     const ticket=++revision;
-    const roster=members.slice();
-    const pages=await Promise.all(roster.map(p=>api.getPage(p.id)));
+    const roster=initiative.ready;
+    const found=await initiative.levels(roster);
     if(ticket!==revision)return;
-    ranks=Object.fromEntries(roster.map((p,i)=>[p.id,levelOf(pages[i]?.props.level)]));
+    ranks=Object.fromEntries(roster.map((p,i)=>[p.id,found[i]]));
     selected=roster.map(p=>p.id);
   }
   function levelOf(value:unknown){
@@ -59,6 +62,16 @@
     revision++;
     levels=party.join(', ');
     selected=undefined;
+  }
+  /** Out of every fight, or back in this one and the rest. */
+  async function sitOut(p:Player){
+    const back=initiative.sitsOut(p.id);
+    if(back&&selected&&!selected.includes(p.id)){
+      const [level]=await initiative.levels([p]);
+      ranks[p.id]=level;
+      selected=[...selected,p.id];
+    }
+    await initiative.sitOut(p,!back);
   }
   function include(member:string){
     if(!selected)return;
@@ -76,10 +89,30 @@
   function load(e?:Encounter){
     id=e?.id??'';name=e?.name??'';foes=e?.foes.map(f=>({...f}))??[];levels=e?.levels.join(', ')??'';q='';page=0;
     revision++;joining=false;
-    selected=e?.memberIds?.slice();
+    selected=e?.memberIds&&initiative.currentIds(e.memberIds);
     ranks=Object.fromEntries((selected??[]).map((member,i)=>[member,levelOf(e?.levels[i])]));
     if(!e&&members.length&&app.prefs.encounterParty)void fromParty();
   }
+  // Players who come across from Wayfarer while this is open join a new encounter's party.
+  let known=untrack(()=>members.map(p=>p.id));
+  $effect(()=>{
+    const now=members;
+    untrack(()=>{
+      const before=known,fresh=now.filter(p=>!before.includes(p.id)&&!initiative.sitsOut(p.id));
+      known=now.map(p=>p.id);
+      if(id||!app.prefs.encounterParty)return;
+      if(!selected){if(!before.length&&fresh.length&&!levels.trim())void fromParty();return}
+      const left=before.filter(id=>!known.includes(id));
+      if(left.length)selected=selected.filter(id=>!left.includes(id));
+      if(!fresh.length)return;
+      const ticket=++revision;
+      void initiative.levels(fresh).then(found=>{
+        if(ticket!==revision||!selected)return;
+        ranks={...ranks,...Object.fromEntries(fresh.map((p,i)=>[p.id,found[i]]))};
+        selected=[...new Set([...selected,...fresh.map(p=>p.id)])];
+      });
+    });
+  });
   function add(e:Entry){
     const row=foes.find(f=>f.slug===e.slug);
     if(row)row.count=Math.min(20,row.count+1);
@@ -87,11 +120,11 @@
   }
   async function save(){
     id||=crypto.randomUUID();
-    const enc={name:name.trim(),id,foes:$state.snapshot(foes),levels:party,memberIds:selected?.slice()};
+    const enc={name:name.trim(),id,foes:$state.snapshot(foes),levels:selected?selected.map(id=>ranks[id]??1):party,memberIds:selected?.slice()};
     await app.setSetting('encountersV1',[enc,...saved.filter(s=>s.id!==id)]);
     app.notify('Encounter updated');
   }
-  async function deploy(start=false,joined=selected){
+  async function deploy(start=false,joined=active){
     if(!ready)return;
     if(start&&!joined&&members.length){joining=true;return}
     joining=false;
@@ -131,7 +164,7 @@
   {#if joining&&!selected&&!initiative.combat.started}
     {#key party.join()}<JoinParty levels={party} start={ids=>deploy(true,ids)} cancel={()=>joining=false}/>{/key}
   {/if}
-  <small>{initiative.combat.started?'Adds reinforcements to the current round.':selected?'Start Combat adds the selected players and keeps everyone already in initiative.':'Manual levels set the budget. Start Combat checks them against your campaign party and lets you choose who joins.'}</small>
+  <small>{initiative.combat.started?'Adds reinforcements to the current round.':selected?'Start Combat brings in the ticked players. Anyone you added to Initiative by hand stays.':'Manual levels set the budget. Start Combat checks them against your campaign party and lets you choose who joins.'}</small>
   <h3>Find creatures
     {#if q||source||type||size||low||high}<button class="btn small ghost" onclick={resetFilters}>Clear filters</button>{/if}
   </h3>
@@ -195,14 +228,22 @@
     {/if}
     <h3>Party <small>{party.length} players</small></h3>
     <div class="line">
-      <button class="btn small" disabled={!members.length} aria-pressed={!!selected} onclick={fromParty}>Use campaign party</button>
+      <button class="btn small" disabled={!members.length} aria-pressed={!!selected} title="Everyone who isn’t sitting out" onclick={fromParty}>Use campaign party</button>
       <button class="btn small" aria-pressed={!selected} onclick={manualMode}>Manual</button>
     </div>
     {#if selected}
+      {#if members.length>1}
+        <div class="line quick">
+          <button class="btn small ghost" disabled={active?.length===members.filter(m=>!initiative.sitsOut(m.id)).length} onclick={fromParty}>Tick all</button>
+          <button class="btn small ghost" disabled={!active?.length} onclick={()=>selected=[]}>Untick all</button>
+        </div>
+      {/if}
       {#each members as m (m.id)}
-        <div class="member">
-          <label class="person"><input type="checkbox" checked={selected.includes(m.id)} onchange={()=>include(m.id)}/>{m.title}</label>
-          <input aria-label={m.title+' level'} type="number" class="input" min="1" max="20" disabled={!selected.includes(m.id)} value={ranks[m.id]??1} onchange={e=>{
+        {@const out=initiative.sitsOut(m.id)}
+        <div class="member" class:out>
+          <label class="person" title={out?'Bring '+m.title+' back to tick them.':'Untick to leave '+m.title+' out of this encounter.'}><input type="checkbox" checked={!out&&selected.includes(m.id)} disabled={out} onchange={()=>include(m.id)}/><span>{m.title}{#if out}<small>Sitting out</small>{/if}</span></label>
+          <button class="btn icon ghost" aria-pressed={out} title={out?'Bring '+m.title+' back':'Sit '+m.title+' out of every fight until you bring them back'} aria-label={out?'Bring '+m.title+' back':'Sit '+m.title+' out'} onclick={()=>sitOut(m)}><Icon name={out?'user-plus':'moon'} size={15}/></button>
+          <input aria-label={m.title+' level'} type="number" class="input" min="1" max="20" disabled={out||!selected.includes(m.id)} value={ranks[m.id]??1} onchange={e=>{
             ranks[m.id]=levelOf(e.currentTarget.value);
             e.currentTarget.value=String(ranks[m.id]);
           }}/>
@@ -244,6 +285,11 @@
   .person input{accent-color:var(--accent)}
   .foe input[type=number]{width:46px;padding:6px 4px}
   .member{display:flex;align-items:center;justify-content:space-between}
+  .member{gap:4px}
+  .person{flex:1;min-width:0}
+  .person small{display:block}
+  .out span{color:var(--ink-2)}
+  .quick{margin-bottom:-5px}
   .filters{display:flex;gap:7px;flex-wrap:wrap}
   .filters input{flex-basis:100%}
   .filters select{flex:1;min-width:95px}

@@ -67,7 +67,7 @@ pub async fn wayfarer(action: String, params: Value) -> Result<Value, String> {
         .timeout(Duration::from_secs(12))
         .build().map_err(|_| "Could not initialise Wayfarer")?;
     let request = match action.as_str() {
-        "start" => client.post(format!("{API}/devices/start")).json(&json!({"name":"Gamemaster · Initiative"})),
+        "start" => client.post(format!("{API}/devices/start")).json(&json!({"name":"Gamemaster"})),
         "poll" => client.post(format!("{API}/devices/poll")).json(&json!({"deviceSecret":params["deviceSecret"]})),
         "campaigns" => client.get(format!("{API}/me/campaigns")),
         "disconnect" => client.post(format!("{API}/devices/disconnect")).json(&json!({})),

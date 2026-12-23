@@ -49,6 +49,8 @@
   import FolderPicker from './lib/components/FolderPicker.svelte';
   import QuickCreate from './lib/components/QuickCreate.svelte';
   import InitiativeSetup from './lib/tools/InitiativeSetup.svelte';
+  import PlayerArrivals from './lib/tools/PlayerArrivals.svelte';
+  import { wayfarer } from './lib/tools/wayfarer.svelte';
   import { initiative } from './lib/tools/initiative.svelte';
   import Icon from './lib/components/Icon.svelte';
   import TableScreen from './modules/vtt/TableScreen.svelte';
@@ -341,6 +343,7 @@
   {#each app.popped as note (app.worldPath+'-'+note.id)}<NoteWindow id={note.id} at={note.at}/>{/each}
   <TabGhost/>
   {#if initiative.setup==='app'}<InitiativeSetup/>{/if}
+  {#if !wayfarer.open&&!initiative.setup&&!initiative.combat.started&&initiative.unanswered.length}<PlayerArrivals/>{/if}
   {#if app.settingsOpen}<SettingsWindow/>{/if}
   {#if app.paletteOpen}
     <CommandPalette />

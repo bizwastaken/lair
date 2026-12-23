@@ -4,30 +4,33 @@
   import {wayfarer} from './wayfarer.svelte';
   import {initiative} from './initiative.svelte';
   import {matchNotes,noteFields,type WebMember} from './webParty';
+  let {ids,later}:{/** Only these characters. */ids?:string[];/** Ask another time. */later?:()=>void}=$props();
   const NEW='new';
+  const people=$derived(ids?wayfarer.party.filter(m=>ids.includes(m.characterId)):wayfarer.party);
   let picked=$state<Record<string,string>>({});
   let busy=$state(false);
   const notes=$derived(app.pages.filter(p=>p.subtype==='Party member'));
-  const found=$derived(matchNotes(wayfarer.party,notes,initiative.remembered));
-  const saved=(id:string)=>found[id]?.linked?found[id].note:'';
+  const found=$derived(matchNotes(wayfarer.party,notes,initiative.remembered,initiative.noNote));
+  const saved=(id:string)=>found[id]?.linked?found[id].note:undefined;
   // A match by name another player has since been given is no longer free.
   const choice=(id:string)=>{
     if(picked[id]!==undefined)return picked[id];
+    if(found[id]?.linked)return found[id].note;
     const note=found[id]?.note;
     return note&&!Object.entries(picked).some(([other,v])=>other!==id&&v===note)?note:NEW;
   };
-  const changed=$derived(wayfarer.party.filter(m=>choice(m.characterId)!==saved(m.characterId)));
-  const asking=$derived(wayfarer.party.some(m=>!found[m.characterId]?.linked));
+  const changed=$derived(people.filter(m=>choice(m.characterId)!==saved(m.characterId)));
+  const asking=$derived(people.some(m=>!found[m.characterId]?.linked));
   const about=(m:WebMember)=>[m.sheet?.level?'Level '+m.sheet.level:'',m.sheet?.classes?.map(c=>c.name).join(' / '),m.player].filter(Boolean).join(' · ');
   const taken=(note:string,id:string)=>wayfarer.party.some(m=>m.characterId!==id&&choice(m.characterId)===note);
   async function save(){
     if(busy)return;
     busy=true;
     const world=app.worldPath,links:Record<string,string>={};
+    const picks=changed.map(m=>({m,pick:choice(m.characterId)}));
     let made=0;
     try{
-      for(const m of [...changed]){
-        const pick=choice(m.characterId);
+      for(const {m,pick} of picks){
         if(pick!==NEW){links[m.characterId]=pick;continue}
         links[m.characterId]=(await app.addPartyNote(m.name,noteFields(m))).id;
         made++;
@@ -39,19 +42,19 @@
       // Keep what was made, so trying again doesn't make it twice.
       if(world===app.worldPath&&Object.keys(links).length){
         await initiative.linkNotes(links).catch(()=>app.notify('Could not save which note is whose.','error'));
-        picked=Object.fromEntries(Object.entries(picked).filter(([id,v])=>!(id in links)||v===''));
+        picked=Object.fromEntries(Object.entries(picked).filter(([id])=>!(id in links)));
       }
       busy=false;
     }
   }
 </script>
 <section aria-label="Player notes">
-  <h4>Player notes</h4>
+  {#if !ids}<h4>Player notes</h4>{/if}
   {#if !wayfarer.heard}<p role="status">Loading players…</p>
-  {:else if !wayfarer.party.length}<p>No characters in this campaign yet.</p>
+  {:else if !people.length}<p>No characters in this campaign yet.</p>
   {:else}
-    {#if asking}<p>Create a note for each player or choose an existing one.</p>{/if}
-    {#each wayfarer.party as m (m.characterId)}
+    {#if asking}<p>Attach each player to a note you already have, or make a new one. Gamemaster remembers your choice.</p>{/if}
+    {#each people as m (m.characterId)}
       <label class="match"><span><b>{m.name}</b>{#if about(m)}<small>{about(m)}</small>{/if}</span>
         <select class="input" aria-label={'Note for '+m.name} disabled={busy} value={choice(m.characterId)} onchange={e=>picked={...picked,[m.characterId]:e.currentTarget.value}}>
           <option value={NEW}>Create new note</option>
@@ -59,7 +62,10 @@
           <option value="">No note</option>
         </select></label>
     {/each}
-    {#if changed.length}<button class="btn small primary" disabled={busy} onclick={save}>{busy?'Saving…':'Save'}</button>{/if}
+    <footer>
+      {#if later}<button class="btn small ghost" disabled={busy} onclick={later}>Not now</button>{/if}
+      {#if changed.length}<button class="btn small primary" disabled={busy} onclick={save}>{busy?'Saving…':'Save'}</button>{/if}
+    </footer>
   {/if}
 </section>
 <style>
@@ -71,5 +77,6 @@
   b{color:var(--ink);font-size:14px;overflow-wrap:anywhere}
   small{font-size:12px;overflow-wrap:anywhere}
   select{width:100%;padding:6px;font-size:13px}
-  .btn{justify-self:end}
+  footer{display:flex;justify-content:end;gap:7px}
+  footer:empty{display:none}
 </style>
