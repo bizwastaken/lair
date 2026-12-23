@@ -6,7 +6,7 @@ export type Territory={id:string;name:string;points:Waypoint[];color:string;owne
   danger?:import('./journey').Danger;encounters?:string;climate?:string;
   /** How easily a forager finds food here. */
   food?:import('./survival').Larder;range?:import('./cartography').Range};
-export type MapIndex={id:string;name:string;pins:MapPin[]}[];
+export type MapIndex={id:string;name:string;noteId?:string|null;pins:MapPin[]}[];
 export type Camera={x:number;y:number;k:number;w?:number;h?:number};
 
 export function restoreCamera(v:Camera,w:number,h:number){

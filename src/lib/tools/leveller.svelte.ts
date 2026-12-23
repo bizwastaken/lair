@@ -1,7 +1,7 @@
 // Measures how loud each song is, one at a time, and remembers it in the campaign
 // (setting `soundLoudness`), so the USB carries the measurements between computers.
 import { app } from '../store.svelte';
-import type { Track } from './library.svelte';
+import type { Track } from './moods';
 import { dbToGain, evenOut, gatedLoudness, levelGain } from './loudness';
 
 const RATE = 16000;

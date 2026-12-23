@@ -118,7 +118,7 @@ export function trim(style:VaultStyle){
   const p=colours(style);
   if(style.theme==='parchment'&&style.ink==='manuscript'&&!style.accent)return {binding:'#36231e',brass:'#e8b46e',art:'#ffda97'};
   const binding=style.theme==='dark'?p.app:legibleUnder(mix(p.accent,'#17120f',.62),ON_ART);
-  return {binding,brass:style.theme==='parchment'?mix(p.accent,ON_ART,.5):p.accent,art:mix(p.accent,ON_ART,.72)};
+  return {binding,brass:style.theme==='dark'?p.accent:legible(mix(p.accent,ON_ART,.5),binding),art:mix(p.accent,ON_ART,.72)};
 }
 const ON_ART='#fff6e4';
 /** Darken a background until light text reads clearly on it. */

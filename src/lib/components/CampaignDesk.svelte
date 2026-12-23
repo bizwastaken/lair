@@ -1,11 +1,11 @@
 <script lang="ts">
-  // The planner and full-width threads share the Dashboard banner and navigation.
+  // Full-width threads share the Dashboard banner and navigation.
   import {app} from '../store.svelte';
   import {cardTypeIds} from '../seed';
   import {kindName} from '../books';
   import {render} from '../markdown';
   import {isPartyMember} from '../noteFolders';
-  import {fmtIso,fmtLong} from '../calendar';
+  import {fmtLong} from '../calendar';
   import {pageMenu,showMenu} from '../contextmenu.svelte';
   import DeskTools from './DeskTools.svelte';
   import CalendarWidget from '../widgets/CalendarWidget.svelte';
@@ -17,7 +17,7 @@
   import {wayfarer} from '../tools/wayfarer.svelte';
   import WayfarerDialog from '../tools/WayfarerDialog.svelte';
   import {threadFeed} from '../threadFeed.svelte';
-  import {readDraft,sessionDesk,written,type Draft,type SessionPlan} from '../sessionPlan';
+  import {sessionDesk,written} from '../sessionPlan';
   import {liveSpot} from '../maps/whereabouts';
   import type {PartyDesk} from '../party';
   import Icon from './Icon.svelte';
@@ -26,7 +26,6 @@
   import Home from './Home.svelte';
   import PartyStrip from './PartyStrip.svelte';
   import ThreadsPanel from './ThreadsPanel.svelte';
-  import SessionPlanning from './SessionPlanning.svelte';
 
   const desk=$derived(app.view.name==='home'?app.view.desk:undefined);
   const ids=$derived(cardTypeIds(app.types));
@@ -40,8 +39,6 @@
   const feed=threadFeed(()=>app.view.name==='home'&&!app.view.board);
   const threadsOn=$derived(app.moduleOn('threads'));
 
-  const draft=$derived(readDraft(app.settings.sessionPlanV1 as Draft|SessionPlan|null,app.pageById,fmtIso(app.today)));
-  const drafting=$derived(!!draft.body.trim());
   const played=$derived(sessionDesk(sessions,feed.sources));
 
   const recent=$derived([...app.pinned,...app.recent.filter(p=>!p.pinned)].slice(0,6));
@@ -85,7 +82,7 @@
   <Home/>
   <button class="btn board-exit" onclick={()=>app.go({name:'home'})}><Icon name="book-open" size={15}/> Dashboard</button>
 {:else}
-  <article class:parchment={app.paintings} class:lap={app.paintings&&!desk&&!!party.length} class:nudge={app.paintings&&!desk&&!party.length} bind:this={scroller}>
+  <article class:parchment={app.paintings} class:lap={app.paintings&&!desk} bind:this={scroller}>
     <header>
       {#if app.paintings}<Painting scope="dashboard" painting="departure" custom={app.settings.banner?app.asset(String(app.settings.banner)):''}/>
       {:else if app.settings.banner}<div class="photo" style:background-image={'url("'+app.asset(String(app.settings.banner))+'")'}></div>
@@ -104,7 +101,7 @@
         {/each}
       </nav>
       {#if !desk&&app.kind!=='oneshot'}
-        <button class="planner" onclick={()=>app.go({name:'home',desk:'plan'})}><Icon name="feather" size={15}/>{drafting?'Continue planning':'Plan a session'}</button>
+        <button class="planner" onclick={()=>app.planSession()}><Icon name="feather" size={15}/>Plan a session</button>
       {/if}
       {#if online}
         <button class="wayfarer" class:live aria-haspopup="dialog" aria-label={'Wayfarer '+link.toLowerCase()} title={linkHint} onclick={()=>sync=true}><i></i>{link}</button>
@@ -117,9 +114,7 @@
       {#if desk}
         <button class="back" onclick={()=>app.go({name:'home'})}><Icon name="arrow-left" size={15}/>Dashboard</button>
       {/if}
-      {#if desk==='plan'}
-        <SessionPlanning/>
-      {:else if desk==='threads'&&threadsOn}
+      {#if desk==='threads'&&threadsOn}
         <ThreadsPanel full items={feed.threads} loaded={feed.loaded} failed={feed.failed} retry={feed.retry}/>
       {:else}
         <PartyStrip members={party} typeId={people}/>
@@ -210,8 +205,6 @@
   .paper{padding:18px var(--side) var(--pet-clearance,50px)}
   /* The party's cards sit half on the banner, as they do on Wayfarer. */
   .lap header{padding-bottom:96px}
-  .nudge header{padding-bottom:38px}
-  .nudge .paper{position:relative;z-index:1;margin-top:-24px;padding-top:0}
   .lap .paper{position:relative;z-index:1;margin-top:-84px;padding-top:0}
   .board-exit{position:absolute;top:12px;right:18px;background:var(--bg-raised);z-index:6}
 

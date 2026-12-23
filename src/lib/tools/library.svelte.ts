@@ -1,33 +1,15 @@
-// The shared library folder (for example F:\Obsidian\Vault Assets): music for the
-// soundbar and the rules glossary, read in place and never copied into a world.
+// Files the app reads in place: the shared library folder (for example F:\Obsidian\Vault Assets)
+// with music and the rules glossary, folders of songs chosen in the Soundbar, and songs added to the world.
 import { api, type LibraryFile } from '../api';
+import { app } from '../store.svelte';
+import { natural, readFolders, type Sorting } from './moods';
 import { readRule, withoutRepeats, type RuleNote } from './ruleSearch';
 
-export type Channel = 'background' | 'ambience';
-export interface Track {
-  name: string;
-  url: string;
-  /** Path inside the shared library, the same on every computer. */
-  rel: string;
-}
-/** A group folder, such as "Boss - Combat" or "Town & Indoors". Subfolders are playlists. */
-export interface MusicGroup {
-  key: string;
-  name: string;
-  channel: Channel;
-  tracks: Track[];
-  playlists: { key: string; name: string; tracks: Track[] }[];
-}
 export interface RuleFile {
   name: string;
   category: string;
   url: string;
 }
-
-const MUSIC = 'music player/';
-const CHANNEL_DIR: Record<string, Channel> = { background: 'background', ambience: 'ambience' };
-const stem = (p: string) => p.slice(p.lastIndexOf('/') + 1).replace(/\.[^.]+$/, '');
-const natural = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true });
 
 class Library {
   files = $state.raw<LibraryFile[]>([]);
@@ -64,48 +46,21 @@ class Library {
     this.reading = false;
   }
 
+  private loadedFor: string | null = null;
   async load(force = false) {
-    if (this.status !== 'idle' && !force) return;
-    this.status = 'loading';
-    try {
-      this.files = await api.listLibrary();
-    } catch {
-      this.files = [];
-    }
+    // Added songs belong to a world, so opening another one reads again.
+    const world = app.worldPath;
+    if (this.status !== 'idle' && this.loadedFor === world && !force) return;
+    this.loadedFor = world;
+    if (!this.files.length) this.status = 'loading';
+    const files = await api.listLibrary().catch(() => []);
+    if (this.loadedFor !== world) return;
+    this.files = files;
     this.status = 'ready';
   }
 
-  /** Music Player/<Background|Ambience>/<Group>/tracks, with deeper folders as playlists (as the Wayfarer soundboard reads it). */
-  music = $derived.by((): MusicGroup[] => {
-    const groups = new Map<string, MusicGroup>();
-    for (const f of this.files) {
-      if (f.kind !== 'audio') continue;
-      const rel = f.rel.toLowerCase();
-      const at = rel.indexOf(MUSIC);
-      if (at < 0) continue;
-      const parts = f.rel.slice(at + MUSIC.length).split('/');
-      const channel = CHANNEL_DIR[parts[0]?.toLowerCase()];
-      if (!channel || parts.length < 2) continue;
-      const gname = parts.length === 2 ? 'Unsorted' : parts[1];
-      const key = `${channel}/${gname}`;
-      const g = groups.get(key) ?? { key, name: gname, channel, tracks: [], playlists: [] };
-      groups.set(key, g);
-      const track = { name: stem(f.rel), url: f.url, rel: f.rel };
-      if (parts.length <= 3) g.tracks.push(track);
-      else {
-        const pkey = `${key}/${parts[2]}`;
-        let pl = g.playlists.find((p) => p.key === pkey);
-        if (!pl) g.playlists.push((pl = { key: pkey, name: parts[2], tracks: [] }));
-        pl.tracks.push(track);
-      }
-    }
-    const list = [...groups.values()];
-    for (const g of list) {
-      g.tracks.sort((a, b) => natural(a.name, b.name));
-      g.playlists.sort((a, b) => natural(a.name, b.name));
-    }
-    return list.sort((a, b) => natural(a.name, b.name));
-  });
+  /** Every folder of songs, as sorted by its name and by the user. */
+  music = $derived(readFolders(this.files, app.settings.soundFoldersV1 as Record<string, Sorting> | undefined));
 
   /** Rules/<Category>/<Rule>.md */
   rules = $derived.by((): RuleFile[] => {

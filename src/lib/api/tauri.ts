@@ -33,6 +33,11 @@ export const tauriApi: LairApi = {
     return typeof r === 'string' ? r : null;
   },
   setLibrary: (path) => invoke('set_library', { path }),
+  setMusicFolders: (paths) => invoke('set_music_folders', { paths }),
+  addSong: async (folder, file) => invoke('add_song', new Uint8Array(await file.arrayBuffer()), {
+    headers: { folder: encodeURIComponent(folder), name: encodeURIComponent(file.name) },
+  }),
+  removeSong: (rel) => invoke('remove_song', { rel }),
   importObsidian: (vault) => invoke('import_obsidian', { vault }),
   wayfarer: (action, params = {}) => invoke('wayfarer', { action, params }),
   exportMarkdown: (name, text) => invoke('export_markdown', { name, text }),
@@ -52,6 +57,7 @@ export const tauriApi: LairApi = {
   listTypes: () => invoke('list_types'),
   saveType: (t: PageType) => invoke('save_type', { t }),
   deleteType: (id) => invoke('delete_type', { id }),
+  moveNotes: (ids, typeId) => invoke('move_notes', { ids, typeId }),
   listPages: () => invoke('list_pages'),
   threadSources: () => invoke('thread_sources'),
   noteFacts: () => invoke('note_facts'),

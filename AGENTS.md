@@ -29,6 +29,7 @@ src/lib/api/local.ts       LairApi over localStorage (browser preview); mirrors 
 src/lib/store.svelte.ts    App state (app.pages, app.types, app.view...) and navigation (app.go)
 src/lib/types.ts           Shared types; mirror the Rust structs
 src/lib/seed.ts            Starter types/templates (match the owner's Obsidian templates)
+src/lib/categories.ts, categoryEdits.svelte.ts, components/SidebarScreen.svelte   Sidebar categories: names, groups, order, hiding, ready-made sets (setting sidebarV1). Show a category's name with app.categoryName
 src/lib/markdown.ts        Markdown + [[wikilinks]] + callouts + secrets (read-only rendering)
 src/lib/editor/            LiveEditor: CodeMirror 6 live preview used on pages (write straight on the page)
 src/lib/palettes.ts        Colour palettes (setting `palette`) and corner radius (setting `corners`)
@@ -42,6 +43,8 @@ src/lib/widgets/           Home widgets (party, calendar, initiative, soundbar, 
 src/lib/tools/             Table tools ported from the Wayfarer Obsidian plugins: initiative (setting `initiative`),
                            compendium (<world>/compendium.json.gz, copied from the vault on import; never commit it),
                            shared library music + Rules/*.md (read in place), audio, dice, stat blocks, reference drawer
+src/lib/tools/soundbar.svelte.ts, moods.ts, src/lib/widgets/sound/   Soundbar: folders become moods (sorting in `soundFoldersV1`, choices in
+                           `soundPanelV1`); chosen folders are per device, added songs live in `<world>/music`
 src/lib/tools/loudness.ts, leveller.svelte.ts   Soundbar volume levelling (ported from the vault's soundboard); measured LUFS in setting `soundLoudness`,
                            per-track volume and loop in `soundPrefsV1`
 src/lib/board/             Boards: infinite canvases (JSON Canvas data, table `boards`)
@@ -59,7 +62,7 @@ src/lib/contextmenu.svelte.ts, menu.ts, components/ContextMenu.svelte   Right-cl
 src/lib/autolink.ts        Unlinked mentions
 src/lib/components/        Screens and shared components
 src/modules/vtt/           VTT battle maps: Battlefield.svelte (grid, walls, fog, tokens), scene.ts (see docs/VTT.md)
-src/lib/components/CampaignDesk.svelte, PartyStrip.svelte, ThreadsPanel.svelte, SessionPlanning.svelte   Dashboard (one page; view.desk opens the planner or full-width threads)
+src/lib/components/CampaignDesk.svelte, PartyStrip.svelte, ThreadsPanel.svelte   Dashboard (one page; view.desk opens full-width threads). Plan a session opens TemplateGallery
 src/lib/threads.ts, threadLog.ts, sessionPlan.ts, party.ts, partyGoals.ts            Threads read from notes, replies (setting `threadLogV1`), session drafts, party
 src/lib/quests.ts, components/QuestJournal.svelte   Quest Journal: objectives are checklist lines in the quest note (settings in `questJournalV1`)
 src/lib/noteTabs.ts, panes.svelte.ts, components/NoteTabs.svelte, WindowPane.svelte   Note tabs, split panes, pop-out windows

@@ -1,5 +1,6 @@
 mod updates;
 mod modules;
+mod sounds;
 mod db;
 mod wayfarer;
 mod import;
@@ -41,6 +42,9 @@ pub struct DeviceConfig {
     pub recent: Vec<String>,
     /// Shared assets folder (for example E:\Obsidian\Vault Assets).
     pub library: Option<String>,
+    /// Extra folders of songs for the Soundbar, played from where they are.
+    #[serde(default)]
+    pub music: Vec<String>,
 }
 
 fn config_path(app: &AppHandle) -> R<PathBuf> {
@@ -91,6 +95,14 @@ fn set_library(app: AppHandle, path: Option<String>) -> R<DeviceConfig> {
     Ok(c)
 }
 
+#[tauri::command]
+fn set_music_folders(app: AppHandle, paths: Vec<String>) -> R<DeviceConfig> {
+    let mut c = read_config(&app);
+    c.music = paths;
+    write_config(&app, &c)?;
+    Ok(c)
+}
+
 /// Open (or create) the world in `folder`. Returns the world's settings.
 #[tauri::command]
 fn open_world(app: AppHandle, s: State<AppState>, folder: String, create: bool) -> R<HashMap<String, Value>> {
@@ -108,6 +120,11 @@ fn open_world(app: AppHandle, s: State<AppState>, folder: String, create: bool) 
     let mut c = read_config(&app);
     if let Some(moved) = c.library.as_deref().and_then(|l| relocate_library(l, &folder, |p| Path::new(p).is_dir())) {
         c.library = Some(moved);
+    }
+    for path in c.music.iter_mut() {
+        if let Some(moved) = relocate_library(path, &folder, |p| Path::new(p).is_dir()) {
+            *path = moved;
+        }
     }
     c.last = Some(folder.clone());
     c.recent.retain(|r| r != &folder);
@@ -218,45 +235,77 @@ fn relocate_library(library: &str, world: &str, exists: impl Fn(&str) -> bool) -
 #[derive(Serialize)]
 pub struct LibraryFile {
     pub path: String,
+    /// Path inside its folder, with forward slashes.
     pub rel: String,
     pub kind: &'static str,
+    /// "music" for a folder chosen in the Soundbar, "added" for songs kept with the world.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub from: Option<&'static str>,
 }
 
-/// Images, audio and Markdown in the shared library folder (searched up to 8 levels deep).
-#[tauri::command]
-fn list_library(app: AppHandle) -> R<Vec<LibraryFile>> {
-    let Some(root) = read_config(&app).library else { return Ok(vec![]) };
-    let root = PathBuf::from(root);
-    let mut out = vec![];
-    fn walk(root: &Path, dir: &Path, depth: u32, out: &mut Vec<LibraryFile>) {
-        if depth > 8 || out.len() > 30000 {
-            return;
-        }
-        let Ok(rd) = std::fs::read_dir(dir) else { return };
-        for entry in rd.flatten() {
-            let p = entry.path();
-            let name = entry.file_name().to_string_lossy().to_string();
-            if name.starts_with('.') {
-                continue;
-            }
-            if p.is_dir() {
-                walk(root, &p, depth + 1, out);
-                continue;
-            }
-            let ext = p.extension().and_then(|e| e.to_str()).unwrap_or("").to_lowercase();
-            let kind = match ext.as_str() {
-                "png" | "jpg" | "jpeg" | "webp" | "gif" | "avif" | "svg" => "image",
-                "mp3" | "ogg" | "wav" | "flac" | "m4a" | "opus" | "webm" => "audio",
-                "md" => "text",
-                _ => continue,
-            };
-            let rel = p.strip_prefix(root).unwrap_or(&p).to_string_lossy().replace('\\', "/");
-            out.push(LibraryFile { path: p.to_string_lossy().to_string(), rel, kind });
-        }
+/// Images, audio and Markdown in a folder (searched up to 8 levels deep).
+fn walk_library(dir: &Path, rel: &str, depth: u32, out: &mut Vec<LibraryFile>) {
+    if depth > 8 || out.len() > 30000 {
+        return;
     }
-    walk(&root, &root, 0, &mut out);
-    out.sort_by(|a, b| a.rel.to_lowercase().cmp(&b.rel.to_lowercase()));
+    let Ok(rd) = std::fs::read_dir(dir) else { return };
+    for entry in rd.flatten() {
+        let p = entry.path();
+        let name = entry.file_name().to_string_lossy().to_string();
+        if name.starts_with('.') {
+            continue;
+        }
+        let rel = if rel.is_empty() { name } else { format!("{rel}/{name}") };
+        if p.is_dir() {
+            walk_library(&p, &rel, depth + 1, out);
+            continue;
+        }
+        let ext = p.extension().and_then(|e| e.to_str()).unwrap_or("").to_lowercase();
+        let kind = match ext.as_str() {
+            "png" | "jpg" | "jpeg" | "webp" | "gif" | "avif" | "svg" => "image",
+            e if sounds::EXTENSIONS.contains(&e) => "audio",
+            "md" => "text",
+            _ => continue,
+        };
+        out.push(LibraryFile { path: p.to_string_lossy().to_string(), rel, kind, from: None });
+    }
+}
+
+/// The shared library, then the Soundbar's own folders and the songs added to this world.
+#[tauri::command(async)]
+fn list_library(app: AppHandle, s: State<AppState>) -> R<Vec<LibraryFile>> {
+    let config = read_config(&app);
+    let mut out = vec![];
+    if let Some(root) = &config.library {
+        walk_library(Path::new(root), "", 0, &mut out);
+    }
+    let mut songs = |dir: &Path, name: &str, from: &'static str| {
+        let mut found = vec![];
+        walk_library(dir, name, 0, &mut found);
+        out.extend(found.into_iter().filter(|f| f.kind == "audio").map(|f| LibraryFile { from: Some(from), ..f }));
+    };
+    for (path, name) in sounds::folder_names(&config.music) {
+        songs(Path::new(&path), &name, "music");
+    }
+    if let Ok(world) = world_dir(&s) {
+        songs(&world.join(sounds::FOLDER), sounds::NAME, "added");
+    }
+    out.sort_by_cached_key(|f| f.rel.to_lowercase());
     Ok(out)
+}
+
+/// Copy one song into the world. The bytes are the request's body; its folder and file name are headers.
+#[tauri::command(async)]
+fn add_song(s: State<AppState>, request: tauri::ipc::Request) -> R<()> {
+    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else { return Err("The song did not arrive in one piece.".into()) };
+    let header = |key: &str| request.headers().get(key).and_then(|v| v.to_str().ok()).map(sounds::decode).unwrap_or_default();
+    sounds::add(&world_dir(&s)?, &header("folder"), &header("name"), bytes)
+}
+
+/// Delete the world's own copy of an added song. Songs in the user's folders can't be named here.
+#[tauri::command(async)]
+fn remove_song(s: State<AppState>, rel: String) -> R<()> {
+    sounds::remove(&world_dir(&s)?, &rel)
 }
 
 fn world_dir(s: &State<AppState>) -> R<PathBuf> {
@@ -301,6 +350,11 @@ fn save_type(s: State<AppState>, t: PageType) -> R<PageType> {
 #[tauri::command]
 fn delete_type(s: State<AppState>, id: String) -> R<()> {
     with_db(&s, |db| db.delete_type(&id))
+}
+
+#[tauri::command]
+fn move_notes(s: State<AppState>, ids: Vec<String>, type_id: String) -> R<Vec<String>> {
+    with_db(&s, |db| db.move_notes(&ids, &type_id))
 }
 
 #[tauri::command]
@@ -535,11 +589,14 @@ pub fn run() {
             updates::open_releases,
             device_config,
             set_library,
+            set_music_folders,
             open_world,
             close_world,
             shelf,
             forget_world,
             list_library,
+            add_song,
+            remove_song,
             export_markdown,
             wayfarer::wayfarer,
             wayfarer::open_wayfarer,
@@ -553,6 +610,7 @@ pub fn run() {
             list_types,
             save_type,
             delete_type,
+            move_notes,
             list_pages,
             thread_sources,
             note_facts,
