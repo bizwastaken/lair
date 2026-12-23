@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  export type RailItem={icon:string;label:string;on?:boolean;run:()=>void;/** A heading above it. */ under?:string};
+  export type RailItem={icon:string;label:string;on?:boolean;run:()=>void;/** A line above it. */ under?:string;/** One way to use the tool, so the bar at the bottom offers it too. */ pick?:boolean};
   export type RailGroup={id:string;icon:string;label:string;key?:string;on:boolean;run?:()=>void;items?:RailItem[]};
 </script>
 <script lang="ts">

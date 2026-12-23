@@ -316,7 +316,9 @@ Open the VTT from the sidebar or press Alt + 7. Start with the blank mat or use 
 
 **The tool bar.** The icons down the left side hold every tool. Point at one for its name and key. A small notch in the corner means it opens more choices beside it, which stay open while you work. Click the icon again to fold them away. **Notes → Notes and tokens** opens the list for this map.
 
-**The wheel.** Right-click anywhere on the map, or press Q, for the same tools where your pointer is. Point at Reveal, Hide, Area, Build or TV to fan out more choices. Note lands where you clicked. Right-click a note, token, door or area to take it off the map as well. A small bar shows the options of the tool in use; **Done** or Escape puts it away.
+**The wheel.** Right-click anywhere on the map, or press Q, for the same tools where your pointer is. Point at Reveal, Hide, Area, Build or TV to fan out more choices. Note lands where you clicked, and pointing at it offers its kinds. The bar at the bottom names the tool in use, says how to use it and holds its choices; **Done** or Escape puts it away.
+
+**Removing things.** Right-click a note, token, door, area or the party marker for a short menu with **Remove** in it. To clear several, take the **Remove** tool (X) and click them, walls and windows included. Undo or Ctrl + Z brings anything back.
 
 When opening an older campaign, unlinked maps with the original Battle map number and no annotations move to the VTT. Other maps stay in Cartography. Existing fights on those maps appear as recovered encounters on blank mats. Use **Settings → This map** to supply battle artwork.
 
@@ -328,17 +330,19 @@ When opening an older campaign, unlinked maps with the original Battle map numbe
 - **Grid:** line it up, columns, position, line colour, strength and thickness, snapping, feet or metres, and how diagonals count.
 - **Fog and sight:** cover or reveal everything, whether the party clears fog as it moves, how far they see, whether walls stop them, and how dark the fog looks to you.
 - **Scenery and light:** the blurred scenery behind the map, which only you see. Pick one of eight paintings, your own picture or the old parchment, and set how blurred it is. Then golden hour, dusk, night, underground or a blood moon, plus rain, snow, drifting mist or embers. Light and weather show on the TV, and weather stays under the fog.
-- **Notes and tokens:** token names and health bars, the size of note numbers, and the turn bar.
+- **Notes and tokens:** token names and health bars, the size of note markers and whether they are numbered, and the turn bar.
 - **Player screen:** TV size, turn and dimming, and whether players see the grid, spell areas, your measuring, and light and weather.
 - **Tools:** hide the tool bar, always show its names, zoom speed, what measuring shows, and **Start like this one** to give new battlemaps this map's style.
 
 ### Set up the battle map
 
-Choose **Grid** on the tool bar, or **Build → Grid** on the wheel. Set the number of squares to trace and choose **Align grid**. Start on a printed grid corner and drag straight along one row or column for that many squares. A longer span improves accuracy. Use the X and Y sliders for fine adjustments. Set the feet per square and change the ink strength, or turn off Visible and keep Snap on for a map that already has lines. Calibration assumes an upright square grid. It leaves existing token centres and walls where you put them.
+Choose **Grid** on the tool bar, or **Build → Grid** on the wheel. Choose **Match the map** and set how many squares you will trace. Start on a printed grid corner and drag straight along one row or column for that many squares. A longer span improves accuracy. Use **Left, right** and **Up, down** for fine adjustments. **More** opens the rest: feet per square, line strength, and whether the lines show, which you can turn off for a map that already has some. Calibration assumes an upright square grid. It leaves existing token centres and walls where you put them.
 
-Scroll or pinch to zoom. You can zoom out well past the edges of the map. Drag the background in Move, hold Space and drag with any tool, or use the middle mouse button to pan. F fits the map. Measure highlights the squares along your path, excluding your starting square. Set Feet per square and choose how diagonal steps count in Grid or Measure. By default each diagonal costs one square. Alternating counts successive diagonals as one, two, one, two. Escape stops a wall you are tracing, cancels a drag or returns to Move.
+Scroll or pinch to zoom. You can zoom out well past the edges of the map. Drag the background in Move, hold Space and drag with any tool, or use the middle mouse button to pan. F fits the map. Measure highlights the squares along your path, excluding your starting square. Set how many feet a square is in the bar at the bottom, and how diagonal steps count in **Settings → Grid**. By default each diagonal costs one square. Alternating counts successive diagonals as one, two, one, two. Escape stops a wall you are tracing, cancels a drag or returns to Move.
 
-**Walls.** Choose **Build → Wall**. Click corner to corner to trace a wall, and right-click, press Escape or return to the first corner to stop. You can still drag a single wall. **Build → Room** drags out all four walls at once. Rooms side by side share a wall, and existing doors stay open. Hold Alt (Option on a Mac) to ignore the grid, for caves. **Build → Door** draws a closed door and makes its own gap along a wall. In Move, click a door to open or close it. With Wall or Door selected, right-click a segment to remove it.
+**Walls.** Choose **Build → Wall**. Click corner to corner to trace a wall, and right-click, press Escape or return to the first corner to stop. You can still drag a single wall. **Build → Room** drags out all four walls at once. Rooms side by side share a wall, and existing doors stay open. Hold Alt (Option on a Mac) to ignore the grid, for caves. **Build → Door** draws a closed door and makes its own gap along a wall. In Move, click a door to open or close it. With any Build tool selected, right-click a segment to remove it.
+
+**Curves and windows.** With **Curve**, drag from one end of the wall to the other, move to bend it and click. **Round room** drags out from the middle. **Door** and **Window** work on straight and curved walls alike: click a wall for an opening one square wide, or drag along it for another width. The party sees through a window but cannot walk through it.
 
 **Fog.** **Hide → All of it** covers the map in fog, which you see as a striped shade so it stands out from dark artwork. Reveal and Hide work in six ways, and holding Alt (Option on a Mac) does the opposite:
 
@@ -351,9 +355,9 @@ Scroll or pinch to zoom. You can zoom out well past the edges of the map. Drag t
 
 **Party** clears fog as the group moves, and **Reveal → All of it** lifts everything. Players see a change when you let go. Undo takes back the last one.
 
-**Areas.** Choose Circle, Cone, Line or Square, pick a colour and drag. The squares it covers light up here and on the TV: a square counts when its centre is inside. **Keep on map** (or Enter) leaves it there for a lasting spell or hazard. In Move, drag a kept area to shift it by whole squares, and right-click it to find **Remove this area**. A cone is as wide at its far end as it is long.
+**Areas.** Choose Circle, Cone, Line or Square, pick a colour and drag. The squares it covers light up here and on the TV: a square counts when its centre is inside. **Keep** (or Enter) leaves it there for a lasting spell or hazard. In Move, drag a kept area to shift it by whole squares, and right-click it to remove it. A cone is as wide at its far end as it is long.
 
-**Notes.** Right-click a room and choose **Note** to number it and write what is there, or drag any note from the sidebar onto the map. The list under **Notes → Notes and tokens** jumps to each one. Only you see these.
+**Notes.** Take the Note tool, or right-click a spot and choose **Note**. A note sits on the nearest middle, corner or side of a square; hold Alt to put it anywhere, and drag it in Move to shift it. Choose its kind from **Journal, Trap, Loot, Fight, Person, Secret, Clue, Puzzle** and **Lock**. Each has its own marker, and some start with headings to fill in, such as Trigger and Disarm for a trap. The note holds as much as you like, with lists, tables, callouts, tick boxes and links to your other notes. The corner button makes it bigger. Tick **Sprung**, **Taken** or **Solved** to fade its marker. You can also drag any note from the sidebar onto the map. The list under **Notes → Notes and tokens** jumps to each one, and **Settings → Notes and tokens** adds numbers to the markers. Only you see these.
 
 | Key | Tool | Key | Tool |
 | --- | --- | --- | --- |
@@ -362,6 +366,7 @@ Scroll or pinch to zoom. You can zoom out well past the edges of the map. Drag t
 | M | Measure | H | Hide |
 | A | Area | N | Note |
 | W | Wall | G | Grid |
+| X | Remove | | |
 | Q | The wheel | F | Fit the map |
 
 ### Player screen for a TV

@@ -46,7 +46,7 @@
       <Row label="Line colour"><span class="inks">{#each inks as [name,ink]}<button type="button" title={name} aria-label={name} aria-pressed={scene.gridInk===ink} class:auto={!ink} style:background={ink||undefined} onclick={()=>set({gridInk:ink})}></button>{/each}</span></Row>
       <Row label="Line strength">{@render slide('Line strength',scene.opacity,[5,100,5],'%',n=>scene.opacity=n,save)}</Row>
       <Row label="Line thickness">{@render slide('Line thickness',scene.gridWidth,[50,300,25],'%',n=>scene.gridWidth=n,save)}</Row>
-      <Row label="Snap to the grid" hint="Hold Alt while drawing walls to ignore it once."><Switch label="Snap to the grid" on={scene.snap} change={snap=>set({snap})}/></Row>
+      <Row label="Snap to the grid" hint="Hold Alt while drawing walls or placing notes to ignore it once."><Switch label="Snap to the grid" on={scene.snap} change={snap=>set({snap})}/></Row>
       <Row label="One square is"><input type="number" aria-label="Distance per square" min=".1" step="any" value={scene.feet} onchange={e=>{const n=e.currentTarget.valueAsNumber;if(n>=.1)set({feet:n});else e.currentTarget.value=String(scene.feet)}}/>
         {@render pick('Units',scene.unit,[['ft','Feet'],['m','Metres']],v=>set({unit:v as Scene['unit']}))}</Row>
       <Row label="Diagonal steps">{@render pick('Diagonal steps',scene.diagonal,[['single','1 square'],['alternating','1, then 2']],v=>set({diagonal:v as Scene['diagonal']}))}</Row>
@@ -76,7 +76,8 @@
     {:else if tab==='marks'}
       <Row label="Names under creature tokens"><Switch label="Names under creature tokens" on={scene.labels} change={labels=>set({labels})}/></Row>
       <Row label="Health bars on creature tokens" hint="Only you see tokens."><Switch label="Health bars on creature tokens" on={scene.bars} change={bars=>set({bars})}/></Row>
-      <Row label="Size of note numbers" hint="Every battlemap.">{@render slide('Size of note numbers',table.noteSize,tableLimits.noteSize,'%',noteSize=>change({noteSize}))}</Row>
+      <Row label="Size of note markers" hint="Every battlemap.">{@render slide('Size of note markers',table.noteSize,tableLimits.noteSize,'%',noteSize=>change({noteSize}))}</Row>
+      <Row label="Numbers on note markers" hint="Every battlemap. Handy for numbered rooms."><Switch label="Numbers on note markers" on={table.noteNumbers} change={noteNumbers=>change({noteNumbers})}/></Row>
       <Row label="Turn bar during a fight" hint="Every battlemap. Shows whose turn it is."><Switch label="Turn bar during a fight" on={table.turnBar} change={turnBar=>change({turnBar})}/></Row>
     {:else if tab==='tv'}
       <Row label="Map size on the TV">{@render pick('Map size on the TV',tv.setup.mode,[['full','Full map'],['real','Mini scale']],v=>tv.remember({mode:v as 'full'}))}</Row>

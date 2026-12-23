@@ -340,7 +340,8 @@
 
   export function jump(start:number){if(view)reveal(view,start)}
 
-  export function focus() {
+  export function focus(at?:number) {
+    if(view&&at!==undefined)view.dispatch({selection:{anchor:Math.min(at,view.state.doc.length)}});
     view?.focus();
   }
 </script>

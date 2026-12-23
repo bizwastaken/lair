@@ -4,12 +4,12 @@ export type Point={x:number;y:number};
 export type Token=Point & {id:string;name:string;foe:boolean;page?:string;combat?:string;cells?:number};
 /** A brush line, or a filled area whose edge is widened by the radius. */
 export type Stroke={path:string;radius:number;reveal:boolean;area?:boolean};
-export type Wall={a:Point;b:Point;door?:boolean;open?:boolean};
+export type Wall={a:Point;b:Point;/** How far the middle stands off the straight line; see walls.ts. */ bend?:number;door?:boolean;open?:boolean;/** Seen through, but not walked through. */ window?:boolean};
 export type AreaKind='circle'|'cone'|'line'|'square';
 /** A spell or hazard drawn on the map. Players see it. */
 export type Area={kind:AreaKind;a:Point;b:Point;ink:string;id?:string};
 /** A private note on the map. Only the DM sees it. */
-export type MapNote=Point & {id:string;text:string;page?:string};
+export type MapNote=Point & {id:string;text:string;page?:string;title?:string;/** Trap, loot and so on; see notes.ts. */ kind?:string;/** Sprung, taken, solved. */ done?:boolean};
 export interface Scene {
   areas:Area[];notes:MapNote[];
   diagonal:'single'|'alternating';grid:number;dx:number;dy:number;show:boolean;snap:boolean;feet:number;opacity:number;labels:boolean;
@@ -168,7 +168,7 @@ export function roomWalls(a:Point,b:Point,walls:Wall[]):Wall[]{
     const ux=(to.x-from.x)/length,uy=(to.y-from.y)/length;
     const along=(p:Point)=>(p.x-from.x)*ux+(p.y-from.y)*uy;
     const away=(p:Point)=>Math.abs((p.x-from.x)*uy-(p.y-from.y)*ux);
-    const taken=walls.filter(w=>away(w.a)<1&&away(w.b)<1)
+    const taken=walls.filter(w=>!w.bend&&away(w.a)<1&&away(w.b)<1)
       .map(w=>[along(w.a),along(w.b)].sort((m,n)=>m-n)).sort((m,n)=>m[0]-n[0]);
     const gaps:Wall[]=[];
     const add=(start:number,end:number)=>{

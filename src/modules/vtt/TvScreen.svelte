@@ -7,6 +7,7 @@
   import Mist from './Mist.svelte';
   import AreaMark from './AreaMark.svelte';
   import Weather from './Weather.svelte';
+  import {wallPath} from './walls';
   import {lights} from './light';
   import TvCard from './TvCard.svelte';
 
@@ -35,7 +36,7 @@
           {#if scene.show&&tv.setup.grid}<rect width="1200" height={tv.height} fill="url(#tv-squares)"/>{/if}
           {#if !tv.image}
             {#each scene.walls as wall}
-              {#if !(wall.door&&wall.open)}<line x1={wall.a.x} y1={wall.a.y} x2={wall.b.x} y2={wall.b.y} stroke={wall.door?'#8a5a2b':'#33251a'} stroke-width={size*.16} stroke-linecap="square"/>{/if}
+              {#if !(wall.door&&wall.open)}<path d={wallPath(wall)} fill="none" stroke={wall.door?'#8a5a2b':wall.window?'#6f9db3':'#33251a'} stroke-width={size*.16} stroke-linecap={wall.bend?'butt':'square'}/>{/if}
             {/each}
           {/if}
           {#if tv.setup.areas}{#each scene.areas as area (area.id)}<AreaMark {area} {scene} height={tv.height}/>{/each}{/if}
