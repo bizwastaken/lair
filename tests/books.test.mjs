@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {besideOthers,coverOf,joinPath,kindOf,leatherOf,listsGroup,modulesWithout,safeFolder,titleOf} from '../src/lib/books.ts';
-import {COVER_FONTS,coverDesign,fontOf,LOOKS,PLAIN_COVER,wear,spineShare,titleShare} from '../src/lib/coverDesign.ts';
+import {COVER_FONTS,coverDesign,fontOf,LOOKS,PLAIN_COVER,wear,titleShare} from '../src/lib/coverDesign.ts';
 import {CORE_MODULES,readOff} from '../src/lib/modules/core.ts';
 import {written} from '../src/lib/sessionPlan.ts';
 
@@ -59,17 +59,11 @@ test('Cover lettering has defaults, limits and no way to break the page',()=>{
   assert.ok(titleShare('Dune')>titleShare('The Long Road Home Again and Back'));
   assert.ok(titleShare('Unquestionableness')<titleShare('Two short words ok'));
 });
-test('A name on the spine shrinks to fit, but stays readable',()=>{
-  assert.ok(spineShare('Dune','campaign')>spineShare('Dune','oneshot'));
-  assert.ok(spineShare('The Long Road Home Again','campaign')<spineShare('Dune','campaign'));
-  assert.ok(spineShare('x'.repeat(60),'oneshot')*146*1.2>=10);
-  assert.ok(spineShare('The Long Road','campaign',{...PLAIN_COVER,font:'future',caps:true})<=spineShare('The Long Road','campaign'));
-});
-test('A ready-made look keeps the words, the picture and the spine',()=>{
-  const mine={...PLAIN_COVER,text:'Mine',small:'By me',zoom:180,px:20,py:70,spineColor:'#c9a227',font:'hand',size:200};
+test('A ready-made look keeps the words, and how the picture sits',()=>{
+  const mine={...PLAIN_COVER,text:'Mine',small:'By me',zoom:180,px:20,py:70,font:'hand',size:200};
   for(const l of LOOKS){
     const d=wear(l.design,mine);
-    assert.deepEqual([d.text,d.small,d.zoom,d.px,d.py,d.spineColor],['Mine','By me',180,20,70,'#c9a227']);
+    assert.deepEqual([d.text,d.small,d.zoom,d.px,d.py],['Mine','By me',180,20,70]);
     assert.deepEqual(coverDesign(d),d,l.id+' is within the limits');
   }
   assert.equal(wear(LOOKS[0].design,mine).size,100);

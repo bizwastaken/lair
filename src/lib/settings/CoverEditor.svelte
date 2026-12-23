@@ -5,7 +5,6 @@
   import {coverOf,LEATHERS,leatherOf} from '../books';
   import {ALIGNS,BEHINDS,BORDERS,COVER_FONTS,coverDesign,LIMITS,LOOKS,PLAIN_COVER,wear,type CoverDesign} from '../coverDesign';
   import BookCover from '../components/BookCover.svelte';
-  import BookSpine from '../components/BookSpine.svelte';
   import Icon from '../components/Icon.svelte';
 
   const title=$derived(app.settings.name||'Gamemaster');
@@ -41,18 +40,17 @@
     {#each list as c}<button class="chip" class:on={design[key]===c.id} aria-pressed={design[key]===c.id} onclick={()=>set({[key]:c.id})}>{c.name}</button>{/each}
   </div></div>
 {/snippet}
-{#snippet colours(name:string,key:'color'|'behindColor'|'spineColor')}
+{#snippet colours(name:string,key:'color'|'behindColor')}
   <div class="line"><span>{name}</span><div class="chips">
-    {#if key!=='color'}<button class="chip" class:on={!design[key]} aria-pressed={!design[key]} onclick={()=>set({[key]:''})}>{key==='spineColor'?'Cream':'Leather'}</button>{/if}
+    {#if key!=='color'}<button class="chip" class:on={!design[key]} aria-pressed={!design[key]} onclick={()=>set({[key]:''})}>Leather</button>{/if}
     {#each COLOURS as c}<button class="swatch small" style:background={c} aria-label={name+' '+c} title={c} aria-pressed={design[key]===c} onclick={()=>set({[key]:c})}></button>{/each}
-    <input type="color" aria-label={name+', any colour'} title="Any colour" value={design[key]||(key==='spineColor'?'#fff6e4':'#1c1712')} oninput={e=>show({[key]:e.currentTarget.value})} onchange={save}/>
+    <input type="color" aria-label={name+', any colour'} title="Any colour" value={design[key]||'#1c1712'} oninput={e=>show({[key]:e.currentTarget.value})} onchange={save}/>
   </div></div>
 {/snippet}
 
 <div class="editor">
   <div class="preview">
-    <div class="both"><BookSpine {title} kind={app.kind} {leather} {design} scale={1.6}/>
-    <BookCover {title} kind={app.kind} {leather} {picture} {design} scale={1.6} change={show} done={save}/></div>
+    <BookCover {title} kind={app.kind} {leather} {picture} {design} scale={1.6} change={show} done={save}/>
     <p>Drag the title or the picture to move it.</p>
     {#if touched}<button class="btn" onclick={()=>set(PLAIN_COVER)}>Start over</button>{/if}
   </div>
@@ -99,20 +97,17 @@
     {@render slider('zoom','Zoom')}
     {@render slider('dim','Darken')}
     {@render choices('Border','border',BORDERS)}
-    <h3>Spine</h3>
     <div class="line"><span>Leather</span><div class="chips">
-      {#each LEATHERS as l}<button class="swatch" style:background={'var(--leather-'+l+')'} title={l[0].toUpperCase()+l.slice(1)} aria-label={l+' spine'} aria-pressed={leather===l} onclick={()=>app.setSetting('leather',l)}></button>{/each}
+      {#each LEATHERS as l}<button class="swatch" style:background={'var(--leather-'+l+')'} title={l[0].toUpperCase()+l.slice(1)} aria-label={l+' leather'} aria-pressed={leather===l} onclick={()=>app.setSetting('leather',l)}></button>{/each}
     </div></div>
-    {@render colours('Name colour','spineColor')}
   </div>
 </div>
 
 <style>
   .editor{display:flex;flex-wrap:wrap;align-items:flex-start;gap:20px 32px}
-  .preview{position:sticky;top:12px;flex:0 0 auto;width:392px;display:flex;flex-direction:column;align-items:flex-start;gap:10px}
-  .both{display:flex;align-items:flex-end;gap:16px}
+  .preview{position:sticky;top:12px;flex:0 0 auto;width:300px;display:flex;flex-direction:column;align-items:flex-start;gap:10px}
   .preview p{margin:0;font-size:12.5px;color:var(--ink-2)}
-  .controls{flex:1 1 320px;min-width:0}
+  .controls{flex:1 1 340px;min-width:0}
   h3{margin:0 0 6px;font:600 17px/1.3 var(--font-display);color:var(--ink)}
   .controls > h3:not(:first-child){margin-top:18px}
   .line{display:grid;grid-template-columns:104px minmax(0,1fr) auto;align-items:center;gap:4px 12px;min-height:36px;padding:3px 0;font-size:13px;color:var(--ink)}
