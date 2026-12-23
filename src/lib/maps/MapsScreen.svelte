@@ -7,7 +7,7 @@
   import Icon from '../components/Icon.svelte';
   import {ancestors,homeMap,type MapIndex} from './atlas';
   import {showMenu} from '../contextmenu.svelte';
-  import { pickImage } from '../image';
+  import { mapStill,pickMap } from '../mapFile';
   import {liveSpot} from './whereabouts';
   import type {PartyDesk} from '../party';
 
@@ -56,7 +56,7 @@
   const setHome=(id:string)=>app.setSetting('homeMap',id).catch(()=>app.notify('Could not save that choice.','error'));
 
   async function create() {
-    const image = await pickImage(4096);
+    const image = await pickMap();
     if (!image) return;
     try {
     const m = await api.saveMap({ name: `Map ${maps.length + 1}`, image });
@@ -83,7 +83,7 @@
     {#if maps.length}
       <label class="find"><Icon name="search" size={16}/><input type="search" aria-label="Search maps" placeholder="Search maps and places" bind:value={filter}/></label>
       <select class="input" aria-label="Sort maps" bind:value={sort}><option value="recent">Recently updated</option><option value="name">Name</option></select>
-      <button class="btn primary" onclick={create} title="Choose a map picture">Add<Icon name="plus" size={15}/></button>
+      <button class="btn primary" onclick={create} title="Choose a map picture or video">Add<Icon name="plus" size={15}/></button>
     {/if}
     {#if facets.length>1}
       <div class="facets">
@@ -100,7 +100,7 @@
     <button class="new" onclick={create}>
       <Icon name="image-plus" size={30} stroke={1.3}/>
       <strong>Add a map</strong>
-      <span>Choose a picture of your world, a region or a town. You can then mark places on it and link them to notes.</span>
+      <span>Choose a picture or video of your world, a region or a town. You can then mark places on it and link them to notes.</span>
     </button>
   {/if}
   <div class="grid">
@@ -112,7 +112,7 @@
         {label:'Delete map',icon:'trash-2',danger:true,confirm:true,run:()=>del(m.id)}
       ])}>
         <button class="open" onclick={() => app.go({ name: 'map', id: m.id,place })}>
-          <div class="thumb" style:background-image={m.image ? `url("${app.asset(m.image)}")` : ''}>
+          <div class="thumb" style:background-image={m.image ? `url("${mapStill(m.image)}")` : ''}>
             {#if m.category?.trim()}<span class="badge">{m.category}</span>{/if}
             {#if !m.image}<Icon name="map" size={26} stroke={1.3} />{/if}
           </div>

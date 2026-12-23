@@ -2,6 +2,7 @@
   // A picture or handout over the map. Players see this, so secrets, links and file names stay out.
   import {app} from '../../lib/store.svelte';
   import {render} from '../../lib/markdown';
+  import MovingMap from '../../lib/components/MovingMap.svelte';
   import {tv,type TvCard} from './tv.svelte';
 
   let {card}:{card:TvCard}=$props();
@@ -42,7 +43,15 @@
 </script>
 <div class="card" style:width={width+'px'} style:height={height+'px'} style:transform={`translate(-50%,-50%) rotate(${tv.setup.cardTurn}deg)`}>
   {#if card.kind==='picture'}
-    <img src={card.src} alt=""/>
+    {#if card.under}
+      {@const {image,width:w,height:h,light}=card.under}
+      {@const fit=Math.min(width*.96/w,height*.96/h)}
+      <div class="film" style:width={w*fit+'px'} style:height={h*fit+'px'}>
+        <MovingMap {image}/>
+        {#if light}<img class="light" src={light} alt=""/>{/if}
+        <img src={card.src} alt=""/>
+      </div>
+    {:else}<img src={card.src} alt=""/>{/if}
   {:else}
     <article class="paper folio" bind:this={paper}>
       {#if card.title}<h1>{card.title}</h1>{/if}
@@ -53,6 +62,10 @@
 <style>
 .card{position:absolute;left:50%;top:50%;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);place-items:center;overflow:hidden}
 img{width:96%;height:96%;min-width:0;min-height:0;object-fit:contain}
+/* A world map that moves: the video, its light, then everything drawn on it. */
+.film{position:relative;isolation:isolate}
+.film img{position:absolute;inset:0;width:100%;height:100%}
+.light{mix-blend-mode:multiply}
 /* Paper keeps its own colours in every palette, like the parchment folio. */
 .paper{box-sizing:border-box;width:min(92%,38em);padding:2em 2.4em;background:#f1e2bf;color:#2e2519;border-radius:3px;overflow-wrap:anywhere;font-family:var(--font-display),Georgia,serif;line-height:1.45}
 h1{font:600 1.7em/1.15 var(--font-display),Georgia,serif;text-align:center;margin:0 0 .7em;color:#1d160d}

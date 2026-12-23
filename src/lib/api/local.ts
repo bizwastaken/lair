@@ -66,6 +66,7 @@ function remember(p:Page,deleted=false){
 }
 
 let added: LibraryFile[] = [];
+const stills = new Map<string, string>();
 
 export const localApi: LairApi = {
   backend: 'browser',
@@ -123,6 +124,13 @@ export const localApi: LairApi = {
   async addSong(folder, file) {
     added.push({ path: file.name, rel: `Added music/${folder}/${file.name}`, kind: 'audio', from: 'added', url: URL.createObjectURL(file) });
   },
+  // Kept until the page is reloaded: the browser's storage is too small for a video.
+  async addMapFile(file, still) {
+    const url = URL.createObjectURL(file) + '#' + encodeURIComponent(file.name);
+    stills.set(url, URL.createObjectURL(still));
+    return url;
+  },
+  mapStill: (image) => stills.get(image) ?? '',
   async removeSong(rel) {
     added = added.filter((f) => f.rel !== rel);
   },

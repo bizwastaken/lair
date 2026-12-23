@@ -70,6 +70,10 @@ export interface LairApi {
   listLibrary(): Promise<LibraryFile[]>;
   /** Copy a song into the world, in a folder named after its mood. */
   addSong(folder: string, file: File): Promise<void>;
+  /** Copy a moving map into the world with a still picture of it. Returns what the map keeps as its image. */
+  addMapFile(file: File, still: Blob): Promise<string>;
+  /** The still picture kept beside a moving map, as something app.asset can load. */
+  mapStill(image: string): string;
   /** Delete the world's copy of an added song. */
   removeSong(rel: string): Promise<void>;
   /** One-time import of an Obsidian vault folder into the open world. */

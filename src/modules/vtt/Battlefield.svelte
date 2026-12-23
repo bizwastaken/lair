@@ -25,6 +25,8 @@
   import NoteCard from './NoteCard.svelte';
   import WallCard from './WallCard.svelte';
   import {mapPicture} from './picture';
+  import MovingMap from '../../lib/components/MovingMap.svelte';
+  import {isMoving} from '../../lib/moving';
   import {barrierName,matchAll,shutters,wallStyles,type WallStyle} from './barriers';
   import {along} from './walls';
   import {showMenu,type MenuItem} from '../../lib/contextmenu.svelte';
@@ -36,6 +38,8 @@
 
   let {map,settings=$bindable(false),basics}:{map?:BattleMap;settings?:boolean;basics?:Snippet}=$props();
   const picturePath=$derived(mapPicture(map?.image));
+  /** The map's video or GIF. It lies under the drawing, which then leaves its picture out. */
+  const moving=$derived(isMoving(map?.image)?map!.image:'');
   const key=untrack(()=>'battle.'+(map?.id??'blank'));
   let scene=$state<Scene>({...newScene(),...untrack(()=>app.settings[key]?{}:readStart(app.settings.vttStartV1)),...structuredClone($state.snapshot(app.settings[key] as Scene|undefined))});
   initiative.sync();
@@ -121,7 +125,7 @@
   const onTv=$derived(tv.open&&tv.key===key);
   $effect(()=>{
     if(!onTv||!ready)return;
-    tv.scene=scene;tv.height=height;tv.image=picturePath;
+    tv.scene=scene;tv.height=height;tv.image=picturePath;tv.moving=moving;
     tv.live=drag?.party?brush:undefined;
     tv.shape=line&&(tool==='Measure'||tool==='Area')?{...line,area:drawn,label:readout(line.a,line.b)}:undefined;
   });
@@ -777,7 +781,7 @@
     <div class="ground" bind:clientWidth={room.w} bind:clientHeight={room.h}>
     {#if behind}<SceneryBackdrop picture={behind} tint={lights[scene.light][1]} strength={scene.lightStrength} x={corner0.x} y={corner0.y}/>
     {:else}<MapBackdrop {picture} x={corner0.x} y={corner0.y}/>{/if}
-    <div class="lift" style:left={corner0.x+'px'} style:top={corner0.y+'px'} style:width={1200*unit+'px'} style:height={height*unit+'px'}></div>
+    <div class="lift" style:left={corner0.x+'px'} style:top={corner0.y+'px'} style:width={1200*unit+'px'} style:height={height*unit+'px'}>{#if moving}<MovingMap image={moving} playing={table.moveHere} tint={scene.light==='day'?'':lights[scene.light][1]} strength={scene.lightStrength}/>{/if}</div>
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <svg class="mat" class:aim={(tool!=='Move'||aligning)&&!spacebar} class:panning={spacebar||drag?.pan} class:removing={tool==='Remove'} class:building bind:this={board} viewBox={[pan.x,pan.y,1200/zoom,height/zoom].join(' ')}
       onpointerleave={()=>hover=undefined} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={cancel} onlostpointercapture={e=>{if(drag?.pointer===e.pointerId)cancel()}}
@@ -793,9 +797,9 @@
         </pattern>
         <Mist id="mist" {scene} {height} live={brush}/>
       </defs>
-      <rect width="1200" {height} fill="var(--bg-note)"/>
-      {#if map?.image}<image href={picturePath} width="1200" {height}/>{/if}
-      {#if scene.light!=='day'}<rect class="tint" width="1200" {height} pointer-events="none" fill={lights[scene.light][1]} fill-opacity={scene.lightStrength/100}/>{/if}
+      <rect width="1200" {height} fill={moving?'transparent':'var(--bg-note)'}/>
+      {#if map?.image&&!moving}<image href={picturePath} width="1200" {height}/>{/if}
+      {#if scene.light!=='day'&&!moving}<rect class="tint" width="1200" {height} pointer-events="none" fill={lights[scene.light][1]} fill-opacity={scene.lightStrength/100}/>{/if}
       {#if scene.show&&!aligning}<rect width="1200" {height} fill="url(#squares)"/>{/if}
       {#each scene.walls as wall,i}
         <g fill="none" stroke-linecap={wall.bend?'butt':'square'} data-wall={i} data-door={wall.door?i:undefined} class:door={wall.door&&tool==='Move'} class:wall={!wall.door} class:chosen={wall===chosen}>

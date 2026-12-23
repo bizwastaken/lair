@@ -37,6 +37,18 @@ export const tauriApi: LairApi = {
   addSong: async (folder, file) => invoke('add_song', new Uint8Array(await file.arrayBuffer()), {
     headers: { folder: encodeURIComponent(folder), name: encodeURIComponent(file.name) },
   }),
+  addMapFile: async (file, still) => {
+    const id = crypto.randomUUID(), step = 8 << 20;
+    try {
+      for (let at = 0; at === 0 || at < file.size; at += step)
+        await invoke('add_map_part', new Uint8Array(await file.slice(at, at + step).arrayBuffer()), { headers: { id, first: at ? '0' : '1' } });
+      return await invoke<string>('finish_map_file', new Uint8Array(await still.arrayBuffer()), { headers: { id, name: encodeURIComponent(file.name) } });
+    } catch (error) {
+      await invoke('cancel_map_file', { id }).catch(() => {});
+      throw error;
+    }
+  },
+  mapStill: (image) => image + '.webp',
   removeSong: (rel) => invoke('remove_song', { rel }),
   importObsidian: (vault) => invoke('import_obsidian', { vault }),
   wayfarer: (action, params = {}) => invoke('wayfarer', { action, params }),

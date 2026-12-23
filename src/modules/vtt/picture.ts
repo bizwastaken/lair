@@ -1,9 +1,9 @@
-import {app} from '../../lib/store.svelte';
+import {mapStill} from '../../lib/mapFile';
 import {groundOf,groundPath} from './grounds';
-/** Where a battlemap's picture is, whether it is the DM's own or a ground that comes with the app. */
+/** Where a battlemap's picture is, whether it is the DM's own or a ground that comes with the app. A moving map gives its still. */
 export function mapPicture(image?:string|null){
   const kind=groundOf(image??undefined);
-  return kind?groundPath(kind,location.href):app.asset(image);
+  return kind?groundPath(kind,location.href):mapStill(image);
 }
 
 const small=new Map<string,Promise<string>>();
@@ -20,7 +20,7 @@ export function thumb(map:{id:string;image:string}){
 }
 async function shrink(src:string){
   try{
-    const img=new Image();img.src=src;await img.decode();
+    const img=new Image();img.crossOrigin='anonymous';img.src=src;await img.decode();
     const w=400,h=258,c=document.createElement('canvas');c.width=w;c.height=h;
     const k=Math.max(w/img.naturalWidth,h/img.naturalHeight),ctx=c.getContext('2d')!;
     ctx.imageSmoothingQuality='high';

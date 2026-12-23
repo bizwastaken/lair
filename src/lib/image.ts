@@ -35,11 +35,11 @@ export async function readPicture(file:File,max=1800):Promise<Picture>{
 export const fileToDataUrl=(file:File,max=1800):Promise<string>=>readPicture(file,max).then(p=>p.url);
 
 /** Ask for pictures. Empty when none were chosen. */
-export function pickFiles(multiple=true):Promise<File[]>{
+export function pickFiles(multiple=true,accept='image/*'):Promise<File[]>{
   return new Promise(resolve=>{
     const input=document.createElement('input');
     input.type='file';
-    input.accept='image/*';
+    input.accept=accept;
     input.multiple=multiple;
     input.oncancel=()=>resolve([]);
     input.onchange=()=>resolve([...input.files??[]]);

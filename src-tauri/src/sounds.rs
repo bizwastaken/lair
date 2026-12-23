@@ -21,7 +21,7 @@ pub fn decode(text: &str) -> String {
 }
 
 /// One folder or file name that works on Windows and Mac. Never a path.
-fn safe(name: &str) -> String {
+pub fn safe(name: &str) -> String {
     let clean: String = name.chars().map(|c| if c.is_control() || r#"<>:"/\|?*"#.contains(c) { '_' } else { c }).take(120).collect();
     clean.trim_matches(|c: char| c == '.' || c.is_whitespace()).to_string()
 }

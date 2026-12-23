@@ -44,7 +44,9 @@
   import {emptyParty,type Entry,type PartyDesk} from '../party';
   import { linkTitle } from '../links';
   import {describe,scaleFor,lengthOf,linkStops,followPins,allRough,curve,trace,nameStretch,byRoad,smooth,step as stepOn,camps,dayReach,type Waypoint,type MapScale,type MapRoute} from './routes';
-  import { fileToDataUrl,pickImage } from '../image';
+  import { mapStill,pickMap,readMap } from '../mapFile';
+  import { canBeMap,isMoving } from '../moving';
+  import MovingMap from '../components/MovingMap.svelte';
 
   let { id,focus,place,via }: { id: string;via?:string[];focus?:string;place?:string } = $props();
 
@@ -84,7 +86,7 @@
     const world=app.worldPath;
     creating=true;
     try{
-      const image=file?await fileToDataUrl(file,4096):await pickImage(4096);
+      const image=file?(await readMap(file))?.url:await pickMap();
       if(!image||world!==app.worldPath||app.view.name!=='map'||app.view.id!==id)return;
       const name=nameOf(pin)||'Map '+(all.length+1);
       const next=await api.saveMap({name,image});
@@ -229,7 +231,7 @@
     e.preventDefault();
     if(drawing||placing||!nat.w||!map)return;
     const at=toMap(e);
-    const file=[...e.dataTransfer?.files??[]].find(f=>f.type.startsWith('image/'));
+    const file=[...e.dataTransfer?.files??[]].find(canBeMap);
     if(file){
       const under=(e.target as Element).closest<HTMLElement>('[data-pin]')?.dataset.pin;
       let pin=map.data.pins.find(p=>p.id===under);
@@ -572,7 +574,7 @@
     touch();
   }
   async function changeImage() {
-    const url = await pickImage(4096);
+    const url = await pickMap();
     if (url && map) {
       map.image = url;
       map.data.view = undefined;
@@ -1118,7 +1120,7 @@
   });
 
   // What players may see, drawn as a picture for the TV. It is redrawn while it stays up there.
-  let cast=$state(''),shown='',casting=false;
+  let cast=$state(''),castLight='',shown='',casting=false;
   const onTv=$derived(!!cast&&tv.card?.kind==='picture'&&tv.card.src===cast);
   const sight=$derived(onTv?JSON.stringify([forPlayers(map!.data),standing&&[standing.x,standing.y],labels,look,map!.image]):'');
   async function showPlayers(){
@@ -1127,12 +1129,12 @@
     try{
       if(!tv.open)tv.show();
       if(!tv.open)return;
-      const url=await playerMap(app.asset(map.image),$state.snapshot(map.data) as WorldMap['data'],standing,
+      const {url,light,width,height}=await playerMap(mapStill(map.image),isMoving(map.image),$state.snapshot(map.data) as WorldMap['data'],standing,
         {finish,routeInk:look.routeInk||finish.route,tint:look.tint,names:labels},{name:nameOf,colour:colorOf});
-      const old=cast;
-      tv.push({kind:'picture',src:url,title:map.name});
-      cast=url;
-      if(old)setTimeout(()=>URL.revokeObjectURL(old),4000);
+      const old=[cast,castLight];
+      tv.push({kind:'picture',src:url,title:map.name,under:isMoving(map.image)?{image:map.image,width,height,light}:undefined});
+      cast=url;castLight=light??'';
+      setTimeout(()=>{for(const url of old)if(url)URL.revokeObjectURL(url)},4000);
     }catch{app.notify('Could not draw the map for the players.','error')}
     finally{casting=false}
   }
@@ -1236,7 +1238,7 @@
     {#if !map.image}
       <div class="empty">
         <h2 class="display">Choose a map picture</h2>
-        <p>Any picture works: a hand-drawn region, a city plan, a dungeon.</p>
+        <p>Any picture works: a hand-drawn region, a city plan, a dungeon. Videos and GIFs play in a loop.</p>
         <button class="btn primary" onclick={changeImage}><Icon name="image-plus" size={14} /> Choose picture</button>
       </div>
     {:else}
@@ -1244,7 +1246,8 @@
       <div class="stage" class:arriving={!!via?.length}
         oncontextmenu={quickPin} ondragover={e=>e.preventDefault()} ondrop={drop} class:editing={adding||!!drawing||!!placing||posting||!!brush||writing} onpointerleave={()=>brushAt=undefined} class:unlocked bind:this={el} bind:clientWidth={size.w} bind:clientHeight={size.h} onwheel={e=>wheel(e)} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} onlostpointercapture={up} ondblclick={dbl}>
         <div class="layer" data-wash={look.wash} style:--unit={1/view.k+'px'} style:transform={`translate(${view.x}px, ${view.y}px) scale(${view.k})`}>
-          <img src={app.asset(map.image)} alt={map.name} onload={onImg} draggable="false" />
+          <img src={mapStill(map.image)} crossorigin={isMoving(map.image)?'anonymous':undefined} alt={map.name} onload={onImg} draggable="false" />
+          {#if isMoving(map.image)&&nat.w}<div class="film"><MovingMap image={map.image} playing={readTable(app.settings.vttV1).moveHere}/></div>{/if}
           {#if nat.w}
             {#if map.data.grid}
               <div class="overlay" style:transform={`scale(${1/view.k})`}><MapGrid w={nat.w*view.k} h={nat.h*view.k} {cell} grid={map.data.grid}/></div>
@@ -1377,7 +1380,7 @@
                     <span class="peek" class:west={view.x+pin.x*nat.w*view.k>size.w-320}
                       class:north={view.y+pin.y*nat.h*view.k>size.h-(page?.banner||inside?310:190)} aria-hidden="true">
                       <PlaceHead small kind={page?.subtype||pin.layer||'Place'} {title} icon={symbolOf(pin)} colour={colorOf(pin)}
-                        picture={page?.banner?app.asset(page.banner):inside?app.asset(inside.image):''}/>
+                        picture={page?.banner?app.asset(page.banner):inside?mapStill(inside.image):''}/>
                       <span class="peek-body">
                         {#if page?.summary}<span class="gist">{page.summary}</span>{/if}
                         {#if standing?.pin?.id===pin.id}<em>The party is here</em>
@@ -1780,10 +1783,11 @@
   @media (prefers-reduced-motion:no-preference){.stage.arriving{animation:arrive .18s cubic-bezier(.2,.7,.2,1)}}
   @keyframes arrive{from{transform:scale(1.04);opacity:.5}}
   .layer{position:absolute;left:0;top:0;transform-origin:0 0}
+  .film{position:absolute;inset:0}
   .layer img{display:block;max-width:none;user-select:none;box-shadow:0 calc(var(--unit)*6) calc(var(--unit)*34) #0007}
   .overlay{position:absolute;left:0;top:0;transform-origin:0 0;pointer-events:none}
-  [data-wash=aged]>img{filter:sepia(.5) saturate(.85) contrast(.96)}
-  [data-wash=ink]>img{filter:grayscale(1) sepia(.42) contrast(1.12) brightness(1.06)}
+  [data-wash=aged]>:is(img,.film){filter:sepia(.5) saturate(.85) contrast(.96)}
+  [data-wash=ink]>:is(img,.film){filter:grayscale(1) sepia(.42) contrast(1.12) brightness(1.06)}
   .regions,.tracks{position:absolute;inset:0;pointer-events:none;overflow:visible}
 
   .pin{position:absolute;width:0;height:0;transform-origin:0 0;cursor:pointer}

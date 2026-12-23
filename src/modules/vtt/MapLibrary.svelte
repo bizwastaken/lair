@@ -174,7 +174,7 @@
     {#each shown.maps as m (m.id)}{@render mapRow(m)}{/each}
     {#if !find.trim()}
       <div class="map" class:current={!current}><button class="row" aria-label="Blank mat" aria-current={!current?'true':undefined} disabled={busy} onclick={()=>choose('')}><span class="pic mat"></span><span class="about"><b>Blank mat</b></span></button></div>
-      {#if !maps.length}<p>Add your first battlemap with <strong>Add map</strong>, or drop pictures here.</p>{/if}
+      {#if !maps.length}<p>Add your first battlemap with <strong>Add map</strong>, or drop pictures and videos here.</p>{/if}
     {:else if !shown.folders.length&&!shown.maps.length}<p>Nothing matches that.</p>{/if}
   </div>
 </aside>

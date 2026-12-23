@@ -16,7 +16,7 @@ function stored():TvSetup{
 /** What the DM is drawing right now: a ruler, or a spell area. */
 export type Shape={area?:Area;a:Point;b:Point;label:string};
 /** A picture or handout shown over the map. `title` on a picture is only for the DM. */
-export type TvCard={kind:'picture';src:string;title:string}|{kind:'handout';title:string;body:string;/** The quest it was made from, so it keeps up with the journal. */quest?:string};
+export type TvCard={kind:'picture';src:string;title:string;/** What lies under it when it is a world map that moves. */ under?:{image:string;width:number;height:number;light?:string}}|{kind:'handout';title:string;body:string;/** The quest it was made from, so it keeps up with the journal. */quest?:string};
 class Tv {
   open=$state(false);
   black=$state(true);
@@ -24,6 +24,8 @@ class Tv {
   key=$state('');
   scene=$state<Scene>();
   image=$state('');
+  /** The map's video or GIF, when it moves. */
+  moving=$state('');
   height=$state(800);
   live=$state<Stroke>();
   shape=$state<Shape>();
@@ -49,7 +51,7 @@ class Tv {
     try{localStorage.setItem(KEY,JSON.stringify(this.setup))}catch{/* Only this session then. */}
   }
   clear(){
-    this.key='';this.scene=undefined;this.image='';this.live=undefined;this.shape=undefined;this.black=true;
+    this.key='';this.scene=undefined;this.image='';this.moving='';this.live=undefined;this.shape=undefined;this.black=true;
   }
   /** Put a picture or handout over the map. The map underneath stays as it was. */
   push(card:TvCard){

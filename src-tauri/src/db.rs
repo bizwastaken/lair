@@ -864,12 +864,16 @@ impl Db {
         Ok(map)
     }
 
-    pub fn delete_battlemap(&self, id: &str) -> Result<()> {
+    /// Returns the moving map it showed, if no other map shows it.
+    pub fn delete_battlemap(&self, id: &str) -> Result<Option<String>> {
         let tx = self.conn.unchecked_transaction().map_err(e)?;
+        let file = moving_file(&tx, "SELECT image FROM battlemaps WHERE id=?1", id)?;
         if tx.execute("DELETE FROM battlemaps WHERE id=?1",[id]).map_err(e)? > 0 {
             tx.execute("DELETE FROM settings WHERE key IN (?1,?3) OR (key='tableMap' AND value=json_quote(?2))",params![format!("battle.{id}"),id,format!("scenery.{id}")]).map_err(e)?;
         }
-        tx.commit().map_err(e)
+        let unused = unused_file(&tx, file)?;
+        tx.commit().map_err(e)?;
+        Ok(unused)
     }
 
     pub fn list_maps(&self) -> Result<Vec<MapSummary>> {
@@ -916,10 +920,26 @@ impl Db {
         Ok(m)
     }
 
-    pub fn delete_map(&self, id: &str) -> Result<()> {
+    /// Returns the moving map it showed, if no other map shows it.
+    pub fn delete_map(&self, id: &str) -> Result<Option<String>> {
+        let file = moving_file(&self.conn, "SELECT image FROM maps WHERE id=?1", id)?;
         self.conn.execute("DELETE FROM maps WHERE id = ?1", params![id]).map_err(e)?;
-        Ok(())
+        unused_file(&self.conn, file)
     }
+}
+
+/// The moving map a map shows. Its pictures live in files, unlike every other map's.
+fn moving_file(conn: &Connection, sql: &str, id: &str) -> Result<Option<String>> {
+    let image: Option<String> = conn.query_row(sql, [id], |r| r.get(0)).optional().map_err(e)?;
+    Ok(image.filter(|i| i.starts_with(crate::moving::FOLDER)))
+}
+
+fn unused_file(conn: &Connection, file: Option<String>) -> Result<Option<String>> {
+    let Some(file) = file else { return Ok(None) };
+    let used: bool = conn
+        .query_row("SELECT EXISTS(SELECT 1 FROM battlemaps WHERE image=?1) OR EXISTS(SELECT 1 FROM maps WHERE image=?1)", [&file], |r| r.get(0))
+        .map_err(e)?;
+    Ok((!used).then_some(file))
 }
 
 #[cfg(test)]
@@ -1154,6 +1174,14 @@ mod tests {
         assert!(db.get_map(&m.id).unwrap().is_none());
         db.delete_map(&m.id).unwrap();
         assert_eq!(db.list_battlemaps().unwrap().len(),2);
+        // A moving map's file goes with the last map that shows it.
+        let film=|| BattleMap{id:String::new(),name:"River".into(),image:"moving-maps/River.mp4".into()};
+        let (one,two)=(db.save_battlemap(film()).unwrap(),db.save_battlemap(film()).unwrap());
+        let world=db.save_map(WorldMap{id:String::new(),name:"River".into(),image:film().image,data:Value::Null,updated:0}).unwrap();
+        assert_eq!(db.delete_battlemap(&one.id).unwrap(),None);
+        assert_eq!(db.delete_battlemap(&two.id).unwrap(),None);
+        assert_eq!(db.delete_map(&world.id).unwrap().as_deref(),Some("moving-maps/River.mp4"));
+        assert_eq!(db.delete_battlemap(&m.id).unwrap(),None);
     }
 
     #[test]

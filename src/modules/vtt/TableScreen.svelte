@@ -12,7 +12,7 @@
   import TvControls from './TvControls.svelte';
   import {tv} from './tv.svelte';
   import {ownKey} from './scenery';
-  import {pickFile,pickFiles,readPicture} from '../../lib/image';
+  import {pickMapFiles,readMap} from '../../lib/mapFile';
   import {menu,showMenu,type MenuItem} from '../../lib/contextmenu.svelte';
   import {groundImage,groundOf,grounds,mapName,squaresIn,type Ground} from './grounds';
   import {newScene} from './scene';
@@ -51,23 +51,16 @@
     finally{busy=false}
   }
   const taken=()=>(maps??[]).map(m=>m.name);
-  /** Read a picture, or say plainly why not. */
-  async function read(file:File|null){
-    if(!file)return;
-    const picture=await readPicture(file,4096).catch(()=>undefined);
-    if(!picture)app.notify('Gamemaster can’t open “'+file.name+'”. Save it as a PNG, JPG or WebP picture and try again.','error');
-    return picture;
-  }
   /** File a new map under the folder it was added to, and show that folder open. */
   async function fileUnder(map:BattleMap|undefined,folder:string){
     if(!map||!folder)return;
     await app.setSetting(SHELF,change(putMap(readShelf(app.settings[SHELF]),map.id,folder),folder,{closed:false})).catch(()=>app.notify('Could not save the library.','error'));
   }
-  /** One picture opens straight away. Several go into the library. */
+  /** One map opens straight away. Several go into the library. */
   async function addPictures(files:File[],folder=''){
     let added=0;
     for(const file of files){
-      const picture=await read(file);
+      const picture=await readMap(file);
       if(world!==app.worldPath)return;
       if(!picture)continue;
       // Squares named in the file set the grid.
@@ -88,7 +81,7 @@
     if(menu.open)menu.open={...menu.open,x:at.left,y:at.bottom+4};
   }
   const adding=(folder='')=>[
-    {label:'Choose pictures',icon:'image-plus',run:async()=>addPictures(await pickFiles(),folder)},{sep:true},
+    {label:'Choose pictures or videos',icon:'image-plus',run:async()=>addPictures(await pickMapFiles(),folder)},{sep:true},
     ...kinds.map(([kind,[label,icon]])=>({label,icon,run:()=>addGround(kind,folder)}))] satisfies MenuItem[];
   // Changing the picture keeps the last one until another map is opened, in case it was a slip.
   let before=$state.raw<BattleMap>();
@@ -98,7 +91,7 @@
     await save({...old,image});
     if(selected?.image===image)before=old;
   }
-  // Pictures dropped anywhere on the VTT become battlemaps.
+  // Pictures and videos dropped anywhere on the VTT become battlemaps.
   let over=$state(false);
   const files=(e:DragEvent)=>!!e.dataTransfer?.types.includes('Files');
   function drop(e:DragEvent){
@@ -140,7 +133,7 @@
       <Row label="Name"><input class="input" aria-label="Battlemap name" value={selected.name} onchange={e=>{const name=e.currentTarget.value.trim();if(name&&selected)void save({...selected,name});else e.currentTarget.value=selected?.name??''}}/></Row>
       <Row label="Map">
         <div class="looks">
-          <button type="button" aria-pressed={!groundOf(selected.image)&&!!selected.image} disabled={busy} onclick={async()=>{const p=await read(await pickFile());if(p)await swap(p.url)}}>{#if selected.image&&!groundOf(selected.image)}<img src={mapPicture(selected.image)} alt=""/>{:else}<span><Icon name="image-plus" size={18}/></span>{/if}{groundOf(selected.image)||!selected.image?'Picture':'Replace'}</button>
+          <button type="button" aria-pressed={!groundOf(selected.image)&&!!selected.image} disabled={busy} onclick={async()=>{const [file]=await pickMapFiles(false),p=file&&await readMap(file);if(p)await swap(p.url)}}>{#if selected.image&&!groundOf(selected.image)}<img src={mapPicture(selected.image)} alt=""/>{:else}<span><Icon name="image-plus" size={18}/></span>{/if}{groundOf(selected.image)||!selected.image?'Picture or video':'Replace'}</button>
           {#each kinds as [kind,[label]]}<button type="button" aria-pressed={groundOf(selected.image)===kind} disabled={busy} onclick={()=>swap(groundImage(kind))}><img src={mapPicture(groundImage(kind))} alt=""/>{label}</button>{/each}
         </div>
       </Row>

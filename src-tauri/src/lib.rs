@@ -1,5 +1,6 @@
 mod updates;
 mod modules;
+mod moving;
 mod sounds;
 mod db;
 mod wayfarer;
@@ -308,6 +309,27 @@ fn remove_song(s: State<AppState>, rel: String) -> R<()> {
     sounds::remove(&world_dir(&s)?, &rel)
 }
 
+/// Add the next piece of a moving map. The bytes are the request's body, so a large video never has to fit in memory.
+#[tauri::command(async)]
+fn add_map_part(s: State<AppState>, request: tauri::ipc::Request) -> R<()> {
+    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else { return Err("The map did not arrive in one piece.".into()) };
+    let header = |key: &str| request.headers().get(key).and_then(|v| v.to_str().ok()).unwrap_or_default();
+    moving::append(&world_dir(&s)?, header("id"), header("first") == "1", bytes)
+}
+
+/// Name a moving map once all of it has arrived. The body is its still picture.
+#[tauri::command(async)]
+fn finish_map_file(s: State<AppState>, request: tauri::ipc::Request) -> R<String> {
+    let tauri::ipc::InvokeBody::Raw(still) = request.body() else { return Err("The map did not arrive in one piece.".into()) };
+    let header = |key: &str| request.headers().get(key).and_then(|v| v.to_str().ok()).map(sounds::decode).unwrap_or_default();
+    moving::finish(&world_dir(&s)?, &header("id"), &header("name"), still)
+}
+
+#[tauri::command(async)]
+fn cancel_map_file(s: State<AppState>, id: String) -> R<()> {
+    moving::cancel(&world_dir(&s)?, &id)
+}
+
 fn world_dir(s: &State<AppState>) -> R<PathBuf> {
     with_db(s, |db| db.path.parent().map(Path::to_path_buf).ok_or_else(|| "No world folder.".into()))
 }
@@ -459,7 +481,8 @@ fn save_battlemap(s: State<AppState>, map: BattleMap) -> R<BattleMap> {
 
 #[tauri::command]
 fn delete_battlemap(s: State<AppState>, id: String) -> R<()> {
-    with_db(&s, |db| db.delete_battlemap(&id))
+    let unused = with_db(&s, |db| db.delete_battlemap(&id))?;
+    drop_map_file(&s, unused)
 }
 
 #[tauri::command]
@@ -479,7 +502,16 @@ fn save_map(s: State<AppState>, map: WorldMap) -> R<WorldMap> {
 
 #[tauri::command]
 fn delete_map(s: State<AppState>, id: String) -> R<()> {
-    with_db(&s, |db| db.delete_map(&id))
+    let unused = with_db(&s, |db| db.delete_map(&id))?;
+    drop_map_file(&s, unused)
+}
+
+/// Delete a moving map's file once no map shows it.
+fn drop_map_file(s: &State<AppState>, image: Option<String>) -> R<()> {
+    if let Some(image) = image {
+        moving::remove(&world_dir(s)?, &image);
+    }
+    Ok(())
 }
 
 #[tauri::command]
@@ -601,6 +633,9 @@ pub fn run() {
             forget_world,
             list_library,
             add_song,
+            add_map_part,
+            finish_map_file,
+            cancel_map_file,
             remove_song,
             export_markdown,
             wayfarer::wayfarer,
