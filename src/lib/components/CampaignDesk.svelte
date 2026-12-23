@@ -8,8 +8,14 @@
   import {isPartyMember} from '../noteFolders';
   import {addDays,fmtDay,fmtIso,fmtLong,moonPhase,parseDate} from '../calendar';
   import {pageMenu,showMenu} from '../contextmenu.svelte';
-  import {isOpen,showTool,toggleTool,toolOn,tools} from '../toolkit.svelte';
-  import {shortcut} from '../shortcuts.svelte';
+  import {showTool} from '../toolkit.svelte';
+  import {hinted} from '../shortcuts.svelte';
+  import {moduleForView} from '../modules/core';
+  import {SCREENS} from '../screens';
+  import {api} from '../api';
+  import {initiative} from '../tools/initiative.svelte';
+  import {wayfarer} from '../tools/wayfarer.svelte';
+  import WayfarerDialog from '../tools/WayfarerDialog.svelte';
   import {threadFeed} from '../threadFeed.svelte';
   import {glance,readDraft,sessionDesk,sessionTitle,written,type Draft,type SessionPlan} from '../sessionPlan';
   import type {PartyDesk} from '../party';
@@ -46,10 +52,13 @@
   let scroller=$state<HTMLElement>();
   $effect(()=>{void desk;if(scroller)scroller.scrollTop=0});
 
-  // Only what a DM reaches for mid-session, and only tools that open in the right sidebar.
-  // Pages and builders have their place in the notes sidebar.
-  const launch=$derived((['Initiative','Creatures','Rules','Compendium','Dice','Soundbar'] as const)
-    .filter(toolOn).map(name=>tools.find(t=>t.name===name)!));
+  // Every button here opens a full page. Tools that open in the right sidebar are in the Tools menu.
+  const screens=$derived(SCREENS.filter(([view])=>app.moduleOn(moduleForView(view)?.id??'')));
+  // Wayfarer needs the desktop app. The light is green only while players can be reached.
+  const online=$derived(api.backend==='sqlite'&&app.moduleOn('initiative'));
+  const live=$derived(!!wayfarer.linked&&!wayfarer.broken);
+  const link=$derived(live?'connected':wayfarer.broken?'sync problem':'not connected');
+  let sync=$state(false);
   // A shorter book: the adventure itself on the left, who and what is in it on the right.
   const short=$derived(app.kind!=='campaign');
   const oneshot=$derived.by(()=>{
@@ -132,11 +141,19 @@
         </div>
       </header>
 
-      <nav aria-label="Quick tools">
-        {#each launch as tool (tool.name)}
-          <button aria-pressed={isOpen(tool.name)} title={[tool.name==='Creatures'?'Creature Pane':tool.name,shortcut('tool:'+tool.name)].filter(Boolean).join(' · ')} onclick={()=>toggleTool(tool)}><Icon name={tool.icon} size={16}/>{tool.name}</button>
+      {#if screens.length||online}
+      <div class="bar">
+      <nav aria-label="World views">
+        {#each screens as [view,label,icon] (view)}
+          <button title={hinted(label,'view:'+view)} onclick={()=>app.go({name:view})}><Icon name={icon} size={16}/>{label}</button>
         {/each}
       </nav>
+      {#if online}
+        <button class="wayfarer" class:live aria-haspopup="dialog" aria-label={'Wayfarer '+link} title={'Wayfarer '+link+'. Click to open sync.'} onclick={()=>sync=true}><i></i>Wayfarer<span>{link}</span></button>
+      {/if}
+      </div>
+      {/if}
+      {#if sync}<WayfarerDialog combat={initiative.combat} close={()=>sync=false}/>{/if}
 
       {#if desk}
         <button class="back" onclick={()=>app.go({name:'home'})}><Icon name="arrow-left" size={15}/>Dashboard</button>
@@ -248,10 +265,16 @@
   .facts button:hover{text-decoration:underline;text-underline-offset:3px}
   .parchment .facts{color:var(--on-art);text-shadow:0 1px 4px #201107}
 
-  nav{display:flex;flex-wrap:wrap;gap:4px;padding:10px 0 14px}
-  nav button{display:flex;align-items:center;gap:7px;height:34px;padding:0 12px;font-size:13px;font-weight:500;color:var(--ink-2);border-radius:var(--radius-sm)}
+  .bar{display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding:10px 0 14px}
+  nav{display:flex;flex-wrap:wrap;gap:4px}
+  nav button,.wayfarer{display:flex;align-items:center;gap:7px;height:34px;padding:0 12px;font-size:13px;font-weight:500;color:var(--ink-2);border-radius:var(--radius-sm)}
   nav button :global(svg){color:var(--accent)}
-  nav button:hover,nav button[aria-pressed=true]{color:var(--ink);background:var(--accent-soft)}
+  .wayfarer{margin-left:auto}
+  .wayfarer span{margin-left:-3px}
+  @container(max-width:600px){.wayfarer span{display:none}}
+  .wayfarer i{width:9px;height:9px;border-radius:50%;background:var(--danger)}
+  .wayfarer.live i{background:var(--good)}
+  nav button:hover,.wayfarer:hover{color:var(--ink);background:var(--accent-soft)}
 
   .back{display:flex;align-items:center;gap:7px;margin:0 0 14px;font-size:13px;color:var(--accent)}
   .back:hover{text-decoration:underline}

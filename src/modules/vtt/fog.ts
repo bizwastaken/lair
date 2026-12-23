@@ -2,12 +2,12 @@ import {squareCenter,type Point,type Scene} from './scene.ts';
 
 export type Reach='brush'|'squares'|'box'|'circle'|'outline'|'room';
 export const reaches:[Reach,string,string][]=[
-  ['brush','Brush',''],
-  ['squares','Squares','Drag over whole grid squares.'],
-  ['box','Box','Drag across the area.'],
+  ['brush','Brush','Paint over the map.'],
+  ['squares','Squares','Drag over the squares.'],
+  ['box','Box','Drag a box.'],
   ['circle','Circle','Drag out from the middle.'],
-  ['outline','Outline','Draw round the area, or click its corners and press Enter.'],
-  ['room','Room','Click a room to take in all you’d see from there.'],
+  ['outline','Outline','Draw around it, or click its corners.'],
+  ['room','Room','Click inside a room.'],
 ];
 
 const n=(v:number)=>v.toFixed(1);

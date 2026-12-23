@@ -267,9 +267,9 @@
   {#if initiative.holding}<div class="paused" role="status">{unrolled.length?'Waiting for '+unrolled.map(x=>x.name).join(', '):'Everyone has rolled'}</div>{/if}
   <Budget levels={c.list.filter(x=>x.side==='party').map(x=>x.level||1)} xp={c.list.reduce((n,x)=>n+(x.side==='foe'?xp(x):0),0)}/>
 
-  {#if wayfarer.linked}
-    {@const trouble=wayfarer.status.startsWith('Sync failed')}
-    <button class="linked" class:trouble aria-haspopup="dialog" onclick={()=>sync=true}>{trouble?'Wayfarer sync problem':'Wayfarer connected'}</button>
+  <!-- The Dashboard shows the connection. Only trouble interrupts the tracker. -->
+  {#if wayfarer.broken}
+    <button class="trouble" aria-haspopup="dialog" onclick={()=>sync=true}>Wayfarer sync problem</button>
   {/if}
   {#if sync}
     <WayfarerDialog combat={c} close={()=>sync=false}/>
@@ -426,8 +426,7 @@
 </div>
 
 <style>
-  .linked{align-self:flex-start;padding:2px 0;color:var(--ally);font-size:12px;text-decoration:underline;text-underline-offset:3px}
-  .linked.trouble{color:var(--danger);font-weight:600}
+  .trouble{align-self:flex-start;padding:2px 0;color:var(--danger);font-size:12px;font-weight:600;text-decoration:underline;text-underline-offset:3px}
   .init.paired{gap:6px;min-height:255px}
   .paired .row{padding-block:3px}
   .paired .row .ini{padding-block:2px;font-size:14px}

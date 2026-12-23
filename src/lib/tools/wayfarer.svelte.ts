@@ -74,6 +74,9 @@ class Wayfarer {
     this.listen();
   }
 
+  /** Linked, but the last update didn't go out or players can't be heard. */
+  get broken() { return !!this.linked && (this.status.startsWith('Sync failed') || this.trouble.startsWith('Can’t hear')); }
+
   /** Waiting on at least one player. */
   get waiting() { return this.asked.filter(id => this.rolls[id] === undefined); }
 

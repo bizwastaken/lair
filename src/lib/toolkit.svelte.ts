@@ -17,7 +17,7 @@ export const tools = [
   {name:'Statblock Builder',group:'Preparation',key:'K',icon:'scroll-text'},
   {name:'Compendium',group:'Reference',key:'L',icon:'book-open'},
   {name:'Rules',group:'Reference',key:'G',icon:'book-marked'},
-  {name:'Templates',group:'Preparation',key:'Y',icon:'scroll-text'},
+  {name:'Templates',group:'Preparation',key:'Y',icon:'file-text'},
   {name:'Roll Tables',group:'Reference',key:'6',icon:'list-ordered'},
 ] as const;
 export type Tool=typeof tools[number]|{name:string;group:'Modules';key:'';icon:string;module:string};

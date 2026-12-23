@@ -43,6 +43,12 @@
   import VtLasso from '@lucide/svelte/icons/lasso';
   import VtScan from '@lucide/svelte/icons/scan';
   import VtSun from '@lucide/svelte/icons/sun';
+  import VtNotebookText from '@lucide/svelte/icons/notebook-text';
+  import VtTriangleAlert from '@lucide/svelte/icons/triangle-alert';
+  import VtLockKeyhole from '@lucide/svelte/icons/lock-keyhole';
+  import VtEraser from '@lucide/svelte/icons/eraser';
+  import VtMinimize from '@lucide/svelte/icons/minimize';
+  import VtSpline from '@lucide/svelte/icons/spline';
   import VtList from '@lucide/svelte/icons/list';
   import DoorOpen from '@lucide/svelte/icons/door-open';
   import Archive from '@lucide/svelte/icons/archive';
@@ -213,7 +219,7 @@
     'heart': IcHeart, 'heart-plus':HeartPlus, 'rows-2':Rows2, 'arrow-down':ArrowDown, 'arrow-up':ArrowUp,
     'book-marked': IcBookMarked, library: Library,
     'monitor': IcMonitor,
-    'cloud-fog': VtCloudFog, 'brush': VtBrush, 'door-closed': VtDoorClosed, 'lasso': VtLasso, 'scan': VtScan, 'list': VtList, 'sun': VtSun,
+    'cloud-fog': VtCloudFog, 'brush': VtBrush, 'door-closed': VtDoorClosed, 'lasso': VtLasso, 'scan': VtScan, 'notebook-text': VtNotebookText, 'triangle-alert': VtTriangleAlert, 'lock-keyhole': VtLockKeyhole, 'eraser': VtEraser, 'minimize': VtMinimize, 'spline': VtSpline, 'list': VtList, 'sun': VtSun,
     'wind': IcWind,
     'list-checks':ListChecks, 'list-ordered': IcListOrdered,
     'skull': IcSkull,

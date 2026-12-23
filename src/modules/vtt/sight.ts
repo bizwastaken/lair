@@ -1,7 +1,8 @@
-import type {Point,Wall} from './scene';
+import type {Point,Wall} from './scene.ts';
+import {pieces} from './walls.ts';
 
-/** What stops sight and movement: every wall, and doors that are shut. */
-export const blocking=(walls:Wall[])=>walls.filter(w=>!(w.door&&w.open));
+/** What stops movement: every wall and window, and doors that are shut. Curves come as short straight pieces. */
+export const blocking=(walls:Wall[])=>walls.filter(w=>!(w.door&&w.open)).flatMap(pieces);
 
 // Where a→b meets c→d, as a fraction of each. Parallel lines never meet.
 function meet(a:Point,b:Point,c:Point,d:Point){
@@ -23,7 +24,7 @@ export function crosses(a:Point,b:Point,walls:Wall[]){
 /** The outline of everything visible from p on a 1200-wide map. A radius of 0 has no limit. */
 export function sightOutline(p:Point,walls:Wall[],height:number,radius=0):Point[]{
   const edge=[{x:0,y:0},{x:1200,y:0},{x:1200,y:height},{x:0,y:height}];
-  const lines=[...blocking(walls),...edge.map((a,i)=>({a,b:edge[(i+1)%4]}))];
+  const lines=[...blocking(walls.filter(w=>!w.window)),...edge.map((a,i)=>({a,b:edge[(i+1)%4]}))];
   const marks:Point[]=lines.flatMap(l=>[l.a,l.b]);
   for(let i=0;i<lines.length;i++)for(let j=i+1;j<lines.length;j++){
     const hit=meet(lines[i].a,lines[i].b,lines[j].a,lines[j].b);
@@ -74,7 +75,7 @@ export function outlinePath(points:Point[]){
 export function cutWalls(walls:Wall[],door:Wall,slack:number):Wall[]{
   return walls.flatMap(w=>{
     const dx=w.b.x-w.a.x,dy=w.b.y-w.a.y,length=Math.hypot(dx,dy);
-    if(w.door||!length)return [w];
+    if(w.door||w.window||w.bend||!length)return [w];
     const along=(p:Point)=>((p.x-w.a.x)*dx+(p.y-w.a.y)*dy)/length;
     const away=(p:Point)=>Math.abs((p.x-w.a.x)*dy-(p.y-w.a.y)*dx)/length;
     if(away(door.a)>slack||away(door.b)>slack)return [w];
