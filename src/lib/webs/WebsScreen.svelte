@@ -15,13 +15,15 @@
     { id: 'factions', label: 'Diplomacy', icon: 'swords' },
     { id: 'hierarchy', label: 'Hierarchy', icon: 'git-fork' },
   ];
-  const tab = $derived(app.view.name === 'graph' ? (app.view.tab ?? 'all') : 'all');
+  // The note in focus carries over between the two views that start from one.
+  const focus = $derived(app.view.name === 'graph' ? app.view.focus : undefined);
+  const tab = $derived(app.view.name === 'graph' ? (app.view.tab ?? (app.view.focus ? 'all' : app.prefs.websTab)) : 'all');
 </script>
 
 <div class="webs">
   <div class="tabs glass">
     {#each TABS as t (t.id)}
-      <button class="tab" class:on={tab === t.id} onclick={() => app.go({ name: 'graph', tab: t.id })}>
+      <button class="tab" class:on={tab === t.id} onclick={() => app.go({ name: 'graph', tab: t.id, focus: t.id === 'all' || t.id === 'relations' ? focus : undefined })}>
         <Icon name={t.icon} size={15} />{t.label}
       </button>
     {/each}

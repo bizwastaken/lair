@@ -3,6 +3,7 @@
   import { api } from '../api';
   import type { Relation } from '../types';
   import PanZoom from './PanZoom.svelte';
+  import Scenery from '../components/Scenery.svelte';
   import NodeCard from './NodeCard.svelte';
   import { CARD_H, CARD_W, kinEdges, layoutFamily } from './family';
 
@@ -21,12 +22,13 @@
 </script>
 
 {#if !people.length}
-  <div class="empty">
+  <Scenery />
+  <div class="empty glass">
     <h2 class="display">No families yet</h2>
     <p class="muted">Add a relationship on a character's page with the Family attitude, or a label like mother, son, wife or brother. The tree builds itself from those.</p>
   </div>
 {:else if tree}
-  <div class="pick">
+  <div class="pick glass">
     <span class="label">Family of</span>
     <select class="input" value={current} onchange={(e) => (focus = e.currentTarget.value)}>
       {#each people as p (p.id)}<option value={p.id}>{p.title}</option>{/each}
@@ -57,10 +59,10 @@
     </svg>
     {#each tree.nodes as n (n.id)}
       {@const p = app.pageById.get(n.id)}
-      {#if p}<NodeCard page={p} x={n.x} y={n.y} w={CARD_W} h={CARD_H} focus={n.id === current} />{/if}
+      {#if p}<NodeCard page={p} x={n.x} y={n.y} w={CARD_W} h={CARD_H} focus={n.id === current} centre={() => (focus = n.id)} />{/if}
     {/each}
   </PanZoom>
-  <div class="legend muted"><span><i class="lp"></i>parent and child</span><span><i class="ls"></i>married</span><span><i class="lb"></i>siblings</span><span><i class="lk"></i>other family</span></div>
+  <div class="legend glass"><span><i class="lp"></i>parent and child</span><span><i class="ls"></i>married</span><span><i class="lb"></i>siblings</span><span><i class="lk"></i>other family</span></div>
 {/if}
 
 <style>
@@ -69,24 +71,25 @@
     left: 0;
     top: 0;
     overflow: visible;
+    filter: drop-shadow(0 0 1.5px #000b);
   }
   path {
     fill: none;
     stroke-width: 2;
   }
   .parent {
-    stroke: color-mix(in srgb, var(--accent) 75%, transparent);
+    stroke: var(--on-art);
   }
   .spouse {
-    stroke: color-mix(in srgb, var(--accent) 90%, transparent);
+    stroke: var(--on-art);
     stroke-width: 1.6;
   }
   .sibling {
-    stroke: color-mix(in srgb, var(--ink) 45%, transparent);
+    stroke: var(--on-art);
     stroke-dasharray: 6 5;
   }
   .kin {
-    stroke: color-mix(in srgb, var(--ink) 30%, transparent);
+    stroke: var(--on-art);
     stroke-dasharray: 2 5;
   }
   .pick {
@@ -97,6 +100,7 @@
     display: flex;
     align-items: center;
     gap: 8px;
+    padding: 6px 6px 6px 12px;
   }
   .pick .input {
     width: 220px;
@@ -109,6 +113,8 @@
     gap: 16px;
     font-size: 13px;
     z-index: 5;
+    padding: 6px 12px;
+    color: var(--ink-2);
   }
   .legend i {
     display: inline-block;
@@ -116,20 +122,22 @@
     height: 0;
     margin-right: 6px;
     vertical-align: middle;
-    border-top: 2px solid color-mix(in srgb, var(--accent) 75%, transparent);
+    border-top: 2px solid var(--ink-2);
   }
   .legend .ls {
-    border-top: 4px double color-mix(in srgb, var(--accent) 90%, transparent);
+    border-top: 5px double var(--ink-2);
   }
   .legend .lb {
-    border-top: 2px dashed color-mix(in srgb, var(--ink) 45%, transparent);
+    border-top: 2px dashed var(--ink-2);
   }
   .legend .lk {
-    border-top: 2px dotted color-mix(in srgb, var(--ink) 40%, transparent);
+    border-top: 2px dotted var(--ink-2);
   }
   .empty {
     margin: auto;
     max-width: 460px;
+    padding: 24px 30px;
+    position: relative;
     text-align: center;
   }
 </style>

@@ -141,14 +141,16 @@ test('locking an NPC name keeps it and rolls a new job', async () => {
   assert.equal(hit.text,'Alex · Baker');
 });
 
-import {tiles,lookup} from '../src/lib/tools/widgetRolls.ts';
+import {sidekickIcon,sidekickIcons} from '../src/lib/tools/sidekickIcons.ts';
+import {tiles,lookup,compose,behind,optionsFor,fresh,several,seenKey,card,noteFrom,asTable} from '../src/lib/tools/widgetRolls.ts';
+import {buttonIcons,tableFor,readLayout,defaultLayout,buttons,moveTile,tableId} from '../src/lib/tools/sidekickLayout.ts';
 import {catalogFor,checkTable} from '../src/lib/tools/tableLibrary.ts';
 const stock=catalogFor([]);
 const readStock=async s=>parseTables(s.body);
 test('all generator tables and nested references resolve without a shared folder',async()=>{
   const catalog=catalogFor([]);assert.ok(catalog.length>=263);
   assert.equal(checkTable(catalog[0].body,catalog[0],catalog),'');
-  for(const [name] of [...tiles,['Locations'],['Explore'],['Weather'],['Wild Magic Surge']]){
+  for(const {name} of tiles){
     const s=lookup(catalog,name);assert.ok(s,name);
     for(const t of await readStock(s))for(const row of t.rows){
       let top=true;
@@ -160,8 +162,8 @@ test('all generator tables and nested references resolve without a shared folder
 });
 test('edits drive generator rolls, including linked NPC details, and protect referenced tables',async()=>{
   const catalog=catalogFor([],{'Details/NPC/Jobs':'- Baker','Generators/Tavern':'- The Bell'});
-  const npc=await quickRoll('NPC','Human',catalog,readStock,()=>({total:1}),{Name:'Alma'});
-  assert.equal(npc.parts.Job,'Baker');assert.equal(npc.parts.Name,'Alma');
+  const npc=await quickRoll('NPC','Human',catalog,readStock,()=>({total:1}));
+  assert.match(npc.text,/ Baker who /);
   const tavern=lookup(catalog,'Tavern');
   assert.equal((await readStock(tavern))[0].rows[0].text,'The Bell');
   assert.match(checkTable('- `table: Tavern`',tavern,catalog),/Circular/);
@@ -198,4 +200,128 @@ test('callout tab skips empty prompts and keeps exact source positions across co
   assert.deepEqual(found.map(c=>c.kind),['clue','clue','secret']);
   assert.deepEqual(found.map(c=>c.start),[doc.indexOf(example),doc.lastIndexOf(example),doc.indexOf('> [!gm]')]);
   assert.deepEqual(noteCallouts('> [!read-aloud] Opening\n> %% Leave blank %%'),[]);
+});
+
+const rollTile=(name,option='',again,catalog=stock)=>compose(lookup(catalog,name),option,catalog,readStock,roll,again);
+test('every Sidekick button rolls from its table, for every type it offers',async()=>{
+  for(const tile of tiles){
+    const options=optionsFor(await readStock(lookup(stock,tile.name)));
+    for(const option of ['',...options])for(let i=0;i<5;i++){
+      const hit=await rollTile(tile.name,option);
+      assert.ok(hit.text&&!/table:|undefined|\x60/.test(hit.text),tile.name+': '+hit.text);
+      const {name,lines}=card(hit);
+      assert.ok(name||lines.length);
+      const kind=hit.parts?.Kind??hit.parts?.Land??hit.parts?.Quest;
+      if(option)assert.ok(hit.name===option||kind===option||hit.text.includes(option),tile.name+' '+option);
+    }
+  }
+  assert.ok(optionsFor(await readStock(lookup(stock,'Shop'))).includes('Bakery'));
+  assert.ok(optionsFor(await readStock(lookup(stock,'NPC'))).includes('Elf'));
+  assert.deepEqual(optionsFor(await readStock(lookup(stock,'Street'))),[]);
+});
+test('results are a name and one short line, and either can be rolled again alone',async()=>{
+  for(const name of ['NPC','Tavern','Shop','Town','Street','Temple','Dungeon','Wilds','Group','Ship','Book','Land','Locations','Explore'])for(let i=0;i<40;i++){
+    const hit=await rollTile(name);const {name:title,lines}=card(hit);
+    assert.ok(title,name);assert.equal(lines.length,1,name+': '+hit.text);assert.equal(lines[0].label,'',hit.text);
+    assert.ok(hit.text.startsWith(title+'\n'));
+    assert.ok(name==='Locations'||lines[0].text.length<=140,hit.text);
+  }
+  for(const name of ['Encounter','Loot','Quest','Weather'])for(let i=0;i<40;i++)assert.equal(card(await rollTile(name)).lines.length,2);
+  for(let i=0;i<20;i++){
+    const first=await rollTile('Shop');
+    const next=await rollTile('Shop','',{hit:first,slots:[0]});
+    assert.equal(next.total,first.total);assert.equal(next.slots[1],first.slots[1]);
+  }
+  const elf=await rollTile('NPC','Elf');
+  assert.equal((await rollTile('NPC','',{hit:elf,slots:[1]})).name,'Elf');
+  await assert.rejects(rollTile('NPC','',{hit:{...elf,slots:['Old']},slots:[0]}),/changed/);
+});
+test('a sentence with a colon stays whole, while short labels still work',()=>{
+  const line=text=>card({text}).lines[0];
+  assert.deepEqual(line('A merchant offers a job: Guard a shipment tonight'),{label:'',text:'A merchant offers a job: Guard a shipment tonight',slot:-1});
+  assert.deepEqual(line('If they lose: the bridge falls'),{label:'If they lose',text:'The bridge falls',slot:-1});
+});
+test('a line leads back to every table it was rolled from',async()=>{
+  const npc=lookup(stock,'NPC');
+  const hit={...await rollTile('NPC','Elf'),total:1};
+  assert.deepEqual((await behind(npc,hit,0,stock,readStock)).map(s=>s.name),['Elf First Names','Elf Family Names']);
+  assert.deepEqual((await behind(npc,hit,1,stock,readStock)).map(s=>s.name),['Jobs','Quirks']);
+});
+test('every button has thousands of possible results and rarely repeats a line',async()=>{
+  const linked=/\x60table:\s*([^\x60#]+)(?:#([^\x60]+))?\x60/g;
+  const find=(name,from)=>{const n=name.trim().toLowerCase();const all=stock.filter(s=>(s.folder+'/'+s.name).toLowerCase()===n||s.name.toLowerCase()===n);return all.find(s=>s.folder===from.folder)??all[0]};
+  const cache=new Map();const parsed=s=>cache.get(s.key)??cache.set(s.key,parseTables(s.body)).get(s.key);
+  const sizes=new Map();
+  const size=(s,t)=>{const key=s.key+'#'+t.name;if(!sizes.has(key))sizes.set(key,t.rows.reduce((n,r)=>n+[...r.text.matchAll(linked)].reduce((m,[,name,section])=>{
+    const next=find(name,s);return m*size(next,section?parsed(next).find(x=>x.name.toLowerCase()===section.trim().toLowerCase()):parsed(next)[0])},1),0));return sizes.get(key)};
+  for(const tile of tiles.filter(t=>!t.extra)){
+    const s=lookup(stock,tile.name);
+    const count=parsed(s).reduce((n,t)=>n+size(s,t),0);
+    if(process.env.SIZES)console.log(tile.name,count.toExponential(1));
+    assert.ok(count>10_000,tile.name+' only has '+count);
+  }
+});
+test('results do not repeat until a table runs out, then the oldest comes back',async()=>{
+  const own=catalogFor([],{'Custom/Three':'- A\n- B\n- C'});
+  let seen=[];
+  const next=async()=>{const hit=await fresh(()=>rollTile('Three','',undefined,own),seen);const key=seenKey(hit);seen=[key,...seen.filter(k=>k!==key)];return hit.text};
+  assert.deepEqual([await next(),await next(),await next()].sort(),['A','B','C']);
+  const oldest=seen.at(-1);
+  // 25 tries can miss one of three results about once in 25,000 runs.
+  assert.equal((await next()).toLowerCase(),oldest);
+});
+test('Explore gives three different places of the chosen kind',async()=>{
+  assert.equal(tiles.find(t=>t.name==='Explore').count,3);
+  for(let i=0;i<10;i++){
+    const hit=await several(3,()=>rollTile('Explore','Wilds'),[]);
+    assert.equal(new Set(hit.set.map(h=>h.parts.Name)).size,3);
+    for(const h of hit.set){assert.equal(h.name,'Wilds');assert.equal(card(h).lines.length,1);assert.ok(hit.text.includes(h.parts.Name))}
+  }
+});
+test('a DM can add, arrange and lose their own table buttons',()=>{
+  const own=catalogFor([],{'Custom/Gossip':asTable('The baker is late\n\nThe well is dry')});
+  const source=own.find(s=>s.name==='Gossip');
+  assert.equal(source.body,'- The baker is late\n- The well is dry');
+  const id=tableId(source);
+  const saved={tiles:[{id:'gen:NPC',label:'Person'},{id,icon:'star'},{id},{id:'gen:Nothing'},null,{id:5}],columns:9,open:'x',screenOff:['Cover',2]};
+  const layout=readLayout(saved);
+  assert.deepEqual([layout.columns,layout.open,layout.wide,layout.screenOff],[4,'last',false,['Cover']]);
+  assert.deepEqual(buttons(layout,own).map(b=>b.label),['Person','Gossip']);
+  assert.deepEqual(buttons(layout,stock).map(b=>b.label),['Person']);
+  assert.equal(layout.tiles.length,3);
+  assert.deepEqual(moveTile(layout.tiles,id,'gen:NPC').map(t=>t.id),[id,'gen:NPC','gen:Nothing']);
+  assert.deepEqual(readLayout(undefined),defaultLayout());
+  assert.deepEqual(readLayout({tiles:[]}).tiles,[]);
+});
+test('pasted Markdown tables are kept as they are',()=>{
+  const table='| d2 | Result |\n| --- | --- |\n| 1 | A |\n| 2 | B |';
+  assert.equal(asTable(table),table);
+});
+test('notes made from a roll take its name and keep the rest DM-only',()=>{
+  const note=noteFrom({parts:{Name:'The Bell',Twist:'A'},text:'Loose line\nName: The Bell\nTwist: A'});
+  assert.equal(note.title,'The Bell');
+  assert.equal(note.body,'> [!secret] From Sidekick\n> Loose line\n>\n> **Twist:** A');
+});
+test('Sidekick wears the crystal ball until a known icon is chosen',()=>{
+  assert.equal(sidekickIcon(undefined),'orb');
+  assert.equal(sidekickIcon('toString'),'orb');
+  for(const id of Object.keys(sidekickIcons))assert.equal(sidekickIcon(id),id);
+});
+test('every Sidekick button has an icon the app can draw',async()=>{
+  const {readFileSync}=await import('node:fs');
+  const drawn=readFileSync(new URL('../src/lib/components/Icon.svelte',import.meta.url),'utf8');
+  const known=name=>new RegExp(`(^|[\\s,{])'?${name}'?\\s*:`,'m').test(drawn);
+  for(const t of tiles)assert.ok(buttonIcons.includes(t.icon),t.name);
+  assert.deepEqual(buttonIcons.filter(i=>!known(i)),[]);
+  assert.equal(new Set(buttonIcons).size,buttonIcons.length);
+});
+test('a Sidekick button keeps its own icon and table, and falls back when they are gone',()=>{
+  const own=[{key:'a',name:'Gossip',folder:'Custom'},{key:'b',name:'Omens',folder:'Custom'}];
+  const layout=readLayout({icons:'beside',tiles:[{id:'gen:NPC',icon:'crown',table:'b'},{id:tableId({key:'a'}),icon:'nope',table:'gone'}]});
+  assert.equal(layout.icons,'beside');
+  const [npc,gossip]=buttons(layout,own);
+  assert.deepEqual([npc.icon,npc.key,tableFor(npc,own).name],['crown','b','Omens']);
+  assert.deepEqual([gossip.icon,gossip.key],['dices','a']);
+  assert.equal(buttons(layout,[])[0].key,undefined);
+  assert.equal(readLayout({icons:'x'}).icons,'above');
 });

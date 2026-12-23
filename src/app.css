@@ -1,6 +1,22 @@
+@import './lib/callouts.css';
 @import '@fontsource-variable/inter/opsz.css';
 @import '@fontsource-variable/newsreader/opsz.css';
 @import '@fontsource-variable/newsreader/opsz-italic.css';
+/* Lettering for book covers. Each file loads only when a cover uses it. */
+@import '@fontsource-variable/cinzel/index.css';
+@import '@fontsource-variable/orbitron/index.css';
+@import '@fontsource-variable/caveat/index.css';
+@import '@fontsource/im-fell-english/latin.css';
+@import '@fontsource/im-fell-english/latin-italic.css';
+@import '@fontsource/unifrakturcook/latin.css';
+@import '@fontsource/uncial-antiqua/latin.css';
+@import '@fontsource/almendra/latin-400.css';
+@import '@fontsource/almendra/latin-700.css';
+@import '@fontsource/almendra/latin-400-italic.css';
+@import '@fontsource/great-vibes/latin.css';
+@import '@fontsource/special-elite/latin.css';
+@import '@fontsource/rye/latin.css';
+@import '@fontsource-variable/grenze-gotisch/index.css';
 
 /*
   Lair's look follows the owner's Obsidian vault (ITS theme + the "Campaign look" snippet):
@@ -9,7 +25,8 @@
   corners are settings (src/lib/palettes.ts sets these variables at runtime).
 */
 :root {
-  --font-display: 'Newsreader Variable', 'Book Antiqua', 'Palatino Linotype', Georgia, serif;
+  --font-display: var(--font-book);
+  --font-book: 'Newsreader Variable', 'Book Antiqua', 'Palatino Linotype', Georgia, serif;
   --font-ui: 'Inter Variable', system-ui, 'Segoe UI', -apple-system, sans-serif;
   --h-rule: 1;
 
@@ -54,6 +71,7 @@
   --gold: var(--h3);
   --accent-soft: color-mix(in srgb, var(--accent) 15%, transparent);
   --danger: #e0786a;
+  --good: #3f8a4c;
 
   --parchment: #e7dbbf;
   --parchment-ink: #2b2318;
@@ -62,9 +80,17 @@
   --radius-sm: 0px;
   --shadow: 0 12px 30px -12px rgba(0, 0, 0, 0.7);
   --blur: none;
+  /* The frosted glass of the wheel, right-click menus and panels that open over the page. */
+  --frost: color-mix(in srgb, var(--bg-raised) 78%, transparent);
+  --frost-blur: blur(9px) saturate(1.3);
+  --frost-line: color-mix(in srgb, var(--ink) 16%, transparent);
+  --frost-radius: 10px;
+  --frost-shadow: 0 10px 34px #0006;
+  --frost-ease: cubic-bezier(.2, .8, .3, 1);
   line-height: 1.1;
 
   color-scheme: dark;
+  accent-color:var(--accent);
   font-family: var(--font-ui);
   font-size: 15px;
   line-height: 1.5;
@@ -110,13 +136,13 @@ a {
 }
 
 ::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
+  width: var(--scroll-width,10px);
+  height: var(--scroll-width,10px);
 }
 ::-webkit-scrollbar-thumb {
   background: color-mix(in srgb, var(--ink) 12%, transparent);
   border-radius: 6px;
-  border: 3px solid transparent;
+  border: 2px solid transparent;
   background-clip: padding-box;
 }
 ::-webkit-scrollbar-track {
@@ -152,7 +178,7 @@ h4,
   padding: 0 12px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--line-strong);
-  background: rgba(10, 12, 10, 0.35);
+  background: var(--bg-raised);
   color: var(--ink-2);
   font-size: 12.5px;
   letter-spacing: 0.01em;
@@ -161,12 +187,12 @@ h4,
 }
 .chip:hover {
   color: var(--ink);
-  border-color: rgba(236, 230, 214, 0.3);
+  border-color: var(--accent);
 }
 .chip.on {
-  color: var(--ink);
-  background: var(--accent-soft);
-  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  color: var(--accent-ink);
+  background: var(--accent);
+  border-color: var(--accent);
 }
 
 .btn {
@@ -224,7 +250,7 @@ h4,
   background: color-mix(in srgb, var(--ink) 6%, transparent);
 }
 .btn:disabled {
-  opacity: 0.45;
+  opacity: .58;
   pointer-events: none;
 }
 
@@ -233,8 +259,9 @@ h4,
   height: 34px;
   padding: 0 11px;
   border-radius: var(--radius-sm);
-  border: 1px solid var(--line);
+  border: 1px solid var(--line-strong);
   background: var(--bg-input);
+  color:var(--ink);
   outline: none;
   transition: border-color 0.15s;
 }
@@ -295,7 +322,7 @@ kbd {
 .prose h2,
 .prose h3,
 .prose h4 {
-  margin: 1.6em 0 0.5em;
+  margin: 1.25em 0 0.4em;
 }
 .prose h1 {
   font-size: 30px;
@@ -343,7 +370,7 @@ kbd {
   color: var(--ink-4);
 }
 .prose strong {
-  color: var(--ink-strong, color-mix(in srgb, var(--ink), #fff 25%));
+  color: var(--ink-strong, var(--ink));
   font-weight: 700;
 }
 .prose hr {
@@ -398,13 +425,9 @@ kbd {
   padding: 0 2px;
   border-radius: var(--radius-sm);
 }
-.prose input[type='checkbox'] {
-  accent-color: var(--accent);
-  margin-right: 6px;
-}
 .prose li:has(> input[type='checkbox']) {
   list-style: none;
-  margin-left: -1.3em;
+  margin-left: -1.4em;
 }
 
 .wikilink {
@@ -464,75 +487,6 @@ kbd {
   margin: 0;
 }
 
-.callout {
-  margin: 1.1em 0;
-  padding: 12px 16px;
-  border-radius: var(--radius-sm);
-  background: color-mix(in srgb, var(--ink) 3.5%, transparent);
-  border: 1px solid var(--line);
-  border-left: 3px solid var(--ink-3);
-}
-.callout-title {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-weight: 600;
-  font-size: 13.5px;
-  color: var(--ink-2);
-  cursor: default;
-}
-details.callout > summary {
-  cursor: pointer;
-  list-style: none;
-}
-.callout-icon {
-  font-size: 13px;
-  opacity: 0.85;
-}
-.callout-body > :first-child {
-  margin-top: 6px;
-}
-.callout-body > :last-child {
-  margin-bottom: 0;
-}
-.callout-secret {
-  border-left-color: #b48ad6;
-  background: rgba(180, 138, 214, 0.07);
-}
-.callout-secret .callout-title {
-  color: var(--secret-ink, #d3b5ec);
-}
-.callout-hazard,
-.callout-encounter,
-.callout-warning,
-.callout-danger {
-  border-left-color: var(--danger);
-}
-.callout-location,
-.callout-place-summary,
-.callout-harvest,
-.callout-tip,
-.callout-success {
-  border-left-color: var(--accent);
-}
-.callout-info,
-.callout-note {
-  border-left-color: #8ea7c9;
-}
-.callout-read-aloud .callout-body {
-  font: italic 1.12em/1.6 var(--font-display);
-}
-details.callout > summary::after { content: '+'; margin-left: auto; }
-details.callout[open] > summary::after { content: '−'; }
-.callout-read-aloud,
-.callout-rumour,
-.callout-treasure,
-.callout-check,
-.callout-clue,
-.callout-quote {
-  border-left-color: var(--gold);
-}
-
 /* ---------- parchment folio (page bodies) ---------- */
 
 .folio {
@@ -577,9 +531,6 @@ details.callout[open] > summary::after { content: '−'; }
 .folio .prose pre {
   background: rgba(70, 48, 22, 0.08);
 }
-.folio .callout {
-  background: rgba(255, 250, 235, 0.35);
-}
 .folio .input,
 .folio textarea {
   color: var(--ink);
@@ -596,34 +547,51 @@ details.callout[open] > summary::after { content: '−'; }
   margin: 0.06em 0.1em 0 0;
   color: #8a4f1a;
 }
-.folio .callout-title {
-  filter: brightness(0.55) saturate(1.4);
-}
-
 /* Gamemaster — stitched binding, paper and ink. */
 :root {
   --binding:#36231e;
   --on-art:#fff6e4;
   --brass:#e8b46e;
+  --art-accent:#ffda97;
   --copper:#984123;
+  /* Book covers (src/lib/books.ts). */
+  --leather-oxblood:#5b241f;
+  --leather-forest:#2d3f2f;
+  --leather-navy:#26344a;
+  --leather-umber:#4a3323;
+  --leather-plum:#452a3d;
+  --leather-slate:#34383b;
   --paper-shadow:0 2px 4px #452a1008;
 }
-html.manuscript { --danger:#90271b; }
-.manuscript .btn.primary { background:var(--accent); color:var(--accent-ink); }
-.manuscript .btn.primary:hover { background:var(--accent-lite); }
-.manuscript .chip { background-color:var(--bg-raised); color:var(--ink-2); border-color:var(--line-strong); }
-.manuscript .chip.on { color:var(--accent-ink); background:var(--accent); }
-.manuscript .input { background-color:var(--bg-input); color:var(--ink); border-color:var(--line-strong); }
-.manuscript .input::placeholder { color:var(--ink-3); }
-.manuscript .btn:disabled { opacity:.62; }
-.manuscript .main { background-color:var(--bg-note); }
-.manuscript .main .painted-title {
+html.dragging-tab,html.dragging-tab *{cursor:grabbing!important;user-select:none}
+html.still *,html.still *::before,html.still *::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+.input::placeholder { color:var(--ink-3); }
+.main .painted-title {
   font:550 clamp(34px,3.5vw,49px)/1.03 var(--font-display);
   color:var(--on-art); text-shadow:0 2px 6px #1a0c06a6; letter-spacing:-.025em;
 }
-.manuscript .main .btn.ghost:hover { background-color:var(--accent-soft); }
-.manuscript .main .title { font-weight:600; }
-.manuscript .main .chapter { letter-spacing:.12em; color:var(--copper); }
-.manuscript .main .cm-h { font-weight:600; }
-.manuscript .main .cm-h2 { color:var(--h2); }
-.manuscript .main .ib-title { color:var(--accent-ink); background:var(--accent); }
+.main .btn.ghost:hover { background-color:var(--accent-soft); }
+.main .title { font-weight:600; }
+.main .chapter { letter-spacing:.12em; color:var(--accent); }
+.main .cm-h { font-weight:600; }
+.main .ib-title { color:var(--accent-ink); background:var(--accent); }
+
+/* Shared vault styles for the editor, previews and detached panes. */
+.main .doc .prose{max-width:100%;font-size:var(--note-size);line-height:var(--note-leading);font-family:var(--note-font)}
+html[data-tabs=bottom] .rail .note.active{box-shadow:inset 0 -2px var(--accent)}
+html.striped .prose table tbody tr:nth-child(even){background:var(--stripe)}
+html.calm :is(.toolbar,.rail,.crumbs):not(:hover,:focus-within){opacity:.68}
+html.line-highlight .live .cm-writing:not(.cm-callout){background-color:color-mix(in srgb,var(--accent) 7%,transparent)}
+html.hide-hints .live .cm-hint{color:transparent;font-size:0;line-height:12px;min-height:12px}
+html.large-checks :is(.cm-check,.prose input[type=checkbox],.sample-check){width:20px;height:20px;vertical-align:-1.5px}
+html.large-checks :is(.cm-check,.prose input[type=checkbox],.sample-check)::before{width:15px;height:15px}
+html.readable-done .live .cm-done{color:var(--ink);text-decoration:none}
+html[data-headings=plain] :is(.live .cm-h,.prose h2,.prose h3,.sample-heading){border-bottom:none}
+html[data-headings=band] :is(.live .cm-h,.prose h2,.prose h3,.sample-heading){
+  background:color-mix(in srgb,currentColor 9%,transparent);
+  border-left:3px solid currentColor;
+  border-bottom:0;
+  padding-left:10px;
+  padding-block:.24em;
+}
+html[data-headings=underline] .live .cm-h3{border-bottom:1px solid color-mix(in srgb,var(--h3) 35%,transparent)}

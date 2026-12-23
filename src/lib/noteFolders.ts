@@ -17,7 +17,20 @@ const sections:Record<string,Record<string,string[]>>={
     Planes:['Plane','Demiplane'],
     Worlds:['World'],
   },
-  character:{NPCs:['NPC'],Merchants:['Merchant'],Patrons:['Patron']},
+  character:{
+    NPCs:['NPC'],
+    Allies:['Ally','Companion','Hireling'],
+    Villains:['Villain','Henchman','Rival'],
+    Rulers:['Ruler','Noble','Official'],
+    Patrons:['Patron'],
+    Merchants:['Merchant','Innkeeper','Artisan'],
+    Guards:['Guard','Soldier'],
+    Clergy:['Priest'],
+    Scholars:['Scholar','Mage'],
+    Underworld:['Criminal','Spy'],
+    Travellers:['Guide','Sailor','Performer'],
+    Gods:['Deity'],
+  },
   item:{Equipment:['Weapon','Armor'],Treasures:['Artifact','Wondrous'],Supplies:['Potion','Consumable','Mundane'],Spells:['Spell']},
   faction:{Guilds:['Guild'],Orders:['Order'],Cults:['Cult'],Houses:['Noble House'],Families:['Family'],Tribes:['Tribe'],Crews:['Crew'],Governments:['Government']},
   quest:{Main:['Main'],Side:['Side'],Personal:['Personal']},
@@ -28,9 +41,15 @@ const sections:Record<string,Record<string,string[]>>={
 const fallback:Record<string,string[]>={species:['Ancestry','Lineage','Culture']};
 
 // Keep older archetypes on their original notes, but file them with other NPCs.
-export const legacyRole = (s:string) => ['Hero','Villain','Mage'].includes(s);
+export const legacyRole = (s:string) => s==='Hero';
 export const isPartyMember = (s:string) => s?.trim().toLowerCase()==='party member';
 export const characterGroup = (s:string) => !s || legacyRole(s) ? 'NPC' : s;
+
+/** The sidebar folder a kind of character is filed in. Kinds the DM added have their own. */
+export function characterFolder(kind:string){
+  const key=kind.trim().toLowerCase();
+  return Object.entries(sections.character).find(([,kinds])=>kinds.some(k=>k.toLowerCase()===key))?.[0]??kind;
+}
 
 export const sessionCategory=(s:string)=>/^(preparation|prep|recap|interlude)$/i.test(s.trim());
 
@@ -57,4 +76,25 @@ export function foldersFor(key:string,type:PageType,pages:PageSummary[],party=fa
   const ids=new Set(pages.map(p=>p.id));
   const roots=pages.filter(p=>!p.parent_id||!ids.has(p.parent_id));
   return list.map(f=>({...f,pages:roots.filter(p=>f.kinds.some(k=>k.toLowerCase()===(group(p.subtype)||'').toLowerCase()))}));
+}
+
+// Only offer actual destinations. Unsorted is for notes that predate a kind.
+export function creationFolders(key:string,type:PageType,pages:PageSummary[]):Folder[]{
+  return foldersFor(key,type,pages.filter(p=>p.type_id===type.id))
+    .filter(f=>f.kinds.some(Boolean))
+    .map(({label,kinds})=>({label,kinds}));
+}
+
+/** `help` is what a kind is for, so "rumours" finds Tavern. Matches by name come first. */
+export function matchingKinds(folders:Folder[],query:string,help:(kind:string)=>string=()=>''){
+  const term=query.trim().toLowerCase();
+  const words=term.split(/\s+/);
+  return folders.flatMap(({label,kinds})=>kinds.map(kind=>({label,kind})))
+    .map(c=>{
+      const has=(text:string)=>words.every(word=>text.toLowerCase().includes(word));
+      const rank=c.kind.toLowerCase()===term?3:has(c.label+' '+c.kind)?2:has(c.label+' '+c.kind+' '+help(c.kind))?1:0;
+      return {...c,rank};
+    })
+    .filter(c=>c.rank).sort((a,b)=>b.rank-a.rank)
+    .map(({label,kind})=>({label,kind}));
 }

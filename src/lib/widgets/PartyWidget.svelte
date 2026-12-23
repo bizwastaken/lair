@@ -2,6 +2,7 @@
   // Party cards: every Character whose subtype is "Party member".
   import { app } from '../store.svelte';
   import { api } from '../api';
+  import { partyStat } from '../party';
   import type { Page } from '../types';
   import Icon from '../components/Icon.svelte';
   import { pageMenu, showMenu } from '../contextmenu.svelte';
@@ -16,15 +17,7 @@
     Promise.all(list.map((p) => api.getPage(p.id))).then((r) => (members = r.filter((x): x is Page => !!x)));
   });
 
-  // Lair's own keys first, then the names the Obsidian party notes use.
-  const ALIASES: Record<string, string[]> = { hp_max: ['hp_max', 'max_hp', 'maxhp'], init: ['init', 'init_bonus', 'initiative'], pp: ['pp', 'passive_perception'], pins: ['pins', 'passive_insight'], pinv: ['pinv', 'passive_investigation'] };
-  const raw = (p: Page, k: string) => {
-    for (const key of ALIASES[k] ?? [k]) {
-      const x = p.props[key];
-      if (x !== undefined && x !== null && x !== '') return x;
-    }
-    return undefined;
-  };
+  const raw = (p: Page, k: string) => partyStat(p.props, k);
   const v = (p: Page, k: string) => {
     const x = raw(p, k);
     if (x === undefined) return '–';
@@ -37,7 +30,7 @@
   };
 
   async function addMember() {
-    await app.newPage('character', '', { subtype: 'Party member' });
+    await app.newPartyMember();
   }
 </script>
 

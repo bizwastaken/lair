@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { emptyTabs, selectTab, mergeTabs, restoreTabs, closeTab } from '../src/lib/noteTabs.ts';
+import { reorder, takeTab, emptyTabs, selectTab, mergeTabs, restoreTabs, closeTab } from '../src/lib/noteTabs.ts';
 import { collectLinks, rolesFor, describeRelation, suggestedRole, directoryCounts, needsDirectory, matchesDirectory } from '../src/lib/connections.ts';
-import { readDraft, sessionTitle, planNote, openTasks } from '../src/lib/sessionPlan.ts';
+import { readDraft, sessionTitle, planNote, openTasks, outline, glance, sessionDesk } from '../src/lib/sessionPlan.ts';
 import { cues } from '../src/lib/callouts.ts';
 
 test('reorder, move across panes and merge without duplicate editors',()=>{
@@ -173,4 +173,46 @@ test('party goals surface active lines and aliases from a character note',()=>{
   const body='## Goals\n- [x] Done\n- [ ] Find [[Aster|the guide]]\n## Notes\nStay here';
   assert.equal(personalGoal({props:{},body}),'Find the guide');
   assert.equal(personalGoal({props:{objective:'Keep watch'},body}),'Keep watch');
+});
+
+import {BUILTIN_TEMPLATES} from '../src/lib/templates.ts';
+import {noteThreads} from '../src/lib/threads.ts';
+test('an untouched party member note adds no goals or threads, and hooks stay out of player view',()=>{
+  const {body}=BUILTIN_TEMPLATES.find(t=>t.subtype==='Party member');
+  const goal=b=>personalGoal({props:{},body:b});
+  assert.equal(goal(body),'');
+  assert.deepEqual(noteThreads(body),[]);
+  assert.equal(goal(body.replace('**Long-term**\n\n- [ ] ','**Long-term**\n\n- [ ] Rebuild the inn')),'Rebuild the inn');
+  assert.equal(goal(body.replace('haunt them? %%','haunt them? %%\nA broken oath')),'A broken oath');
+  const hooks=body.split('## Hooks for the DM')[1].split('\n## ')[0];
+  assert.ok(hooks.includes('Loves:'));
+  assert.ok(hooks.trim().split('\n').slice(1).filter(Boolean).every(line=>line.startsWith('>')));
+});
+test('A session outline lists only headings with writing under them',()=>{
+  const body='Opening\n## Quest Board\n%%? Which quest? %%\n\n## Strong Start\n%%? What interrupts? %%\nA knock\n\n> [!read-aloud] Opening\n> \n\n## Scenes\n| | |\n| --- | --- |\n\n### The gate\n- Guards\n```\n## Code\n```\n## NPCs\n> [!secret] Truth\n> Hidden';
+  assert.deepEqual(outline(body),['Strong Start','The gate','NPCs']);
+  assert.deepEqual(outline(''),[]);
+  assert.deepEqual(glance('- [[The gate|Gate]]\n\n- [ ] Print the map\n%%? Prompt %%'),['Gate','Print the map']);
+  assert.deepEqual(glance('Loose line\n## Scene\nText'),['Scene']);
+});
+test('The next session is the planned one, and the last is the latest already played',()=>{
+  const pages=['C','B','A'].map(id=>({id,title:id}));
+  const desk=sessionDesk(pages,[['A','Done',''],['B','',''],['C',' Planned ','## X']]);
+  assert.equal(desk.next.page.id,'C');
+  assert.equal(desk.last.page.id,'B');
+  assert.deepEqual(sessionDesk(pages,[]),{next:undefined,last:undefined});
+});
+
+test('a dragged tab lands where it is dropped, and a popped one leaves the tabs',()=>{
+  assert.deepEqual(reorder(['a','b','c'],'c','a'),['c','a','b']);
+  assert.deepEqual(reorder(['a','b','c'],'a',null),['b','c','a']);
+  assert.deepEqual(reorder(['a','b','c'],'b','b'),['a','b','c']);
+  assert.deepEqual(reorder(['a'],'new','gone'),['a','new']);
+  const t=emptyTabs();
+  for(const id of ['a','b'])selectTab(t,id,'main');
+  selectTab(t,'s','side');
+  assert.equal(takeTab(t,'b'),'main');
+  assert.deepEqual([t.main,t.active,t.closed],[['a'],'a',[]]);
+  assert.equal(takeTab(t,'s'),'side');
+  assert.equal(t.beside,null);
 });

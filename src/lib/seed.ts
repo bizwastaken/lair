@@ -27,6 +27,14 @@ export function missingAtlasKinds(existing:string[],alreadyExpanded:boolean){
   return (alreadyExpanded?atlasExpansion:ATLAS_KINDS).filter(k=>!known.has(k.toLowerCase()));
 }
 
+export const CHARACTER_KINDS=['NPC','Ally','Companion','Hireling','Villain','Henchman','Rival','Ruler','Noble','Official','Patron',
+  'Merchant','Innkeeper','Artisan','Guard','Soldier','Priest','Scholar','Mage','Criminal','Spy','Guide','Sailor','Performer','Deity'];
+/** Kinds to add once to a campaign made when there were only three. */
+export function missingCharacterKinds(existing:string[]){
+  const known=new Set(existing.map(k=>k.trim().toLowerCase()));
+  return CHARACTER_KINDS.filter(k=>!known.has(k.toLowerCase()));
+}
+
 export const SESSION_BODY = '## Log\n%%? What happened at the table? %%\n\n## Learned\n%%? Which clues changed the party’s plans? %%\n\n## Gained\n%%? What did the party gain or lose? %%\n\n## Next Time\n%%? Where will the next session begin? %%\n\n';
 const previousSessionBody = '## Party Review\n\n- \n\n## Strong Start\n\n\n\n## Scenes\n\n### Major Scenes\n\n#### \n\n### Minor Scenes\n\n#### \n\n## Secrets and Clues\n\n- [ ] \n';
 
@@ -44,7 +52,7 @@ export const STARTER_TYPES: PageType[] = [
       plural: 'Characters',
       icon: 'user-round',
       color: '#c9a36b',
-      subtypes: ['NPC', 'Merchant', 'Patron', 'Party member'],
+      subtypes: [...CHARACTER_KINDS, 'Party member'],
       fields: [
         { key: 'status', label: 'Status', kind: 'select', options: ['Alive', 'Dead', 'Missing', 'Unknown'] },
         { key: 'attitude', label: 'Attitude', kind: 'select', options: ['Friendly', 'Neutral', 'Hostile'] },
@@ -263,4 +271,3 @@ export const GENRES = [
   'Solarpunk', 'Steampunk', 'Cozy', 'Dark Academia', 'Gaslamp',
 ];
 
-export const PURPOSES = ['Running a TTRPG campaign', 'Worldbuilding', 'Writing fiction', 'A game or one-shot', 'Something else'];

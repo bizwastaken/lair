@@ -27,6 +27,7 @@ const display=(x:unknown)=>words(x).split(', ').map(k=>props[k]??cap(k)).join(',
 export function referenceType(e:Entry){
   const d=e.data;
   if(e.kind==='condition')return 'Condition';
+  if(e.kind==='rule')return words(d.type);
   if(e.kind==='spell')return [d.level?'Level '+d.level:'Cantrip',cap(words(d.school)),d.ritual?'Ritual':''].filter(Boolean).join(' · ');
   const type=words(d.type);
   const label=e.kind==='item'?(categories[type]??cap(type||'Item')):cap([words(d.category).replace(/-/g,' '),e.kind].filter(Boolean).join(' '));
@@ -48,7 +49,7 @@ export function referenceFacts(e:Entry){
     add('Saving Throw',cap(words(d.saving_throw?.ability)));
     return facts;
   }
-  if(e.kind==='condition')return facts;
+  if(e.kind==='condition'||e.kind==='rule')return facts;
   if(d.ac?.base!=null)add('Armor Class',d.ac.base+(d.ac.add_dex?' + Dex modifier'+(d.ac.dex_max?' (max '+d.ac.dex_max+')':''):''));
   if(d.stealth_disadvantage)add('Stealth','Disadvantage');
   add('Strength',d.strength_required??d.strength_requirement);

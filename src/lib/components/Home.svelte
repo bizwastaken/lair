@@ -158,8 +158,8 @@
   }
 
   const path = $derived([
-    { label: 'Create your first 3 places or factions', done: app.pages.filter((p) => p.type_id === 'location' || p.type_id === 'faction').length >= 3, icon: 'map-pin', act: () => app.newPage('location') },
-    { label: 'Add your party', done: app.pages.some((p) => p.subtype === 'Party member'), icon: 'user-round', act: () => app.newPage('character', '', { subtype: 'Party member' }) },
+    { label: 'Create your first 3 places or factions', done: app.pages.filter((p) => p.type_id === 'location' || p.type_id === 'faction').length >= 3, icon: 'map-pin', act: () => app.chooseNote('location') },
+    { label: 'Add your party', done: app.pages.some((p) => p.subtype === 'Party member'), icon: 'user-round', act: () => app.newPartyMember() },
     { label: 'Give a page a banner image', done: app.pages.some((p) => !!p.banner), icon: 'image', act: () => app.recent[0] && app.go({ name: 'page', id: app.recent[0].id, edit: true }) },
     { label: 'Set a dashboard banner', done: !!app.settings.banner, icon: 'sparkles', act: setBanner },
   ]);
@@ -242,7 +242,7 @@
             <!-- svelte-ignore a11y_no_static_element_interactions -->
             <header class="head" onpointerdown={(e) => down(e, w, 'move')} title="Drag to move">
               {#if w.kind !== 'party' && w.kind !== 'calendar'}<Icon name={spec.icon} size={13} />{/if}
-              <span>{w.kind === 'calendar' ? app.calendar.name && app.calendar.name !== 'Standard' ? app.calendar.name : 'Calendar' : spec.name}</span>
+              <span>{spec.name}</span>
               {#if w.kind === 'path'}<span class="muted small">{pathDone} of {path.length}</span>{/if}
             </header>
             <div class="content">

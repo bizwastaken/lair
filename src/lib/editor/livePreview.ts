@@ -14,6 +14,17 @@ export interface LiveOptions {
   asset: (src: string) => string;
   /** Rendered HTML for an embed or table (shown when the caret is elsewhere). */
   renderBlock: (markdown: string) => string;
+  /** Put a picture, or a handout callout, on the players' TV. Missing when that is switched off. */
+  onTv?: (what: { src: string } | { callout: string }) => void;
+}
+
+function tvButton(run: () => void) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'show-tv';
+  b.textContent = 'Show on TV';
+  b.onclick = run;
+  return b;
 }
 
 const IMAGE = /\.(png|jpe?g|gif|webp|svg|avif)$/i;
@@ -60,6 +71,7 @@ class ImageWidget extends WidgetType {
   constructor(
     readonly src: string,
     readonly width: string,
+    readonly onTv: LiveOptions['onTv'],
   ) {
     super();
   }
@@ -71,7 +83,11 @@ class ImageWidget extends WidgetType {
     img.className = 'cm-img';
     img.src = this.src;
     if (this.width) img.width = Number(this.width);
-    return img;
+    const box = document.createElement('span');
+    box.className = 'cm-shot';
+    box.append(img);
+    if (this.onTv) box.append(tvButton(() => this.onTv?.({ src: img.src })));
+    return box;
   }
 }
 
@@ -95,7 +111,7 @@ class HtmlWidget extends WidgetType {
 
 // A callout is one visual block until its Markdown intersects the selection.
 class CalloutWidget extends WidgetType {
-  constructor(readonly html:string, readonly from:number, readonly to:number){super()}
+  constructor(readonly html:string, readonly from:number, readonly to:number, readonly onTv?:()=>void){super()}
   eq(other:CalloutWidget){
     return other.from===this.from && other.to===this.to && other.html===this.html;
   }
@@ -103,7 +119,10 @@ class CalloutWidget extends WidgetType {
     const doc=view.dom.ownerDocument;
     const block=doc.createElement('div');
     block.className='cm-rendered-callout prose';
+    block.dataset.start=String(this.from);
+    block.dataset.end=String(this.to);
     block.innerHTML=this.html;
+    if(this.onTv)block.append(tvButton(this.onTv));
     block.onmousedown=e=>{
       const target=e.target as Element;
       if(view.state.readOnly||e.button!==0||target.closest('summary,a,button,input'))return;
@@ -111,10 +130,25 @@ class CalloutWidget extends WidgetType {
       // Map an ordinary text run back to its source. For generated content
       // (embeds or icons), fall back to the end of the quoted text.
       const caret=doc.caretPositionFromPoint?.(e.clientX,e.clientY);
-      const text=caret?.offsetNode.nodeType===3?caret.offsetNode.textContent:null;
+      const fallback=!caret?doc.caretRangeFromPoint?.(e.clientX,e.clientY):undefined;
+      const node=caret?.offsetNode??fallback?.startContainer;
+      const offset=caret?.offset??fallback?.startOffset??0;
       const source=view.state.sliceDoc(this.from,this.to);
-      const index=text?source.indexOf(text):-1;
-      const anchor=index<0?this.to:this.from+index+caret!.offset;
+      let anchor=this.to;
+      if(node?.nodeType===3&&block.contains(node)){
+        // Walk visible runs in order so a repeated phrase lands in the right paragraph.
+        const runs=doc.createTreeWalker(block,4);
+        let at=source.indexOf(']')+1;
+        for(let run=runs.nextNode();run;run=runs.nextNode()){
+          if(run.parentElement?.closest('.callout-icon,.embed'))continue;
+          const text=run.textContent??'';
+          if(!text.trim())continue;
+          const index=source.indexOf(text,at);
+          if(index<0)continue;
+          if(node===run){anchor=this.from+index+offset;break}
+          at=index+text.length;
+        }
+      }
       view.dispatch({selection:{anchor}});
       view.focus();
     };
@@ -217,6 +251,8 @@ function build(state: EditorState, opts: LiveOptions, cache: Map<string,string>)
     const l = doc.line(i);
     const t = l.text;
     const active = i >= activeFrom && i <= activeTo;
+    if(active)decos.push(line('cm-writing').range(l.from));
+    if(/^>?\s*$/.test(t))decos.push(line('cm-blank').range(l.from));
     const head = /^(> ?)\[!([\w-]+)\]([+-]?) ?(.*)$/.exec(t);
     if (head) {
       callout = calloutKind(head[2]);
@@ -238,8 +274,9 @@ function build(state: EditorState, opts: LiveOptions, cache: Map<string,string>)
 
     const prompt = /^%%\?\s?(.*?)\s?%%\s*$/.exec(t);
     if (prompt) {
-      decos.push(line('cm-prompt').range(l.from));
-      if (!active) {
+      const editing=active&&!(sel.from===l.from&&sel.to===l.to);
+      decos.push(line(editing?'cm-prompt':'cm-prompt cm-hint').range(l.from));
+      if (!editing) {
         const open = t.indexOf(prompt[1]);
         decos.push(hideAt(l.from, l.from + open));
         decos.push(hideAt(l.from + open + prompt[1].length, l.to));
@@ -264,7 +301,7 @@ function build(state: EditorState, opts: LiveOptions, cache: Map<string,string>)
       const isEmbed = m[1] === '!';
       const here = rangeActive(from, to);
       if (isEmbed && !active && t.trim() === m[0]) {
-        if (IMAGE.test(title)) decos.push(rep(Decoration.replace({ widget: new ImageWidget(opts.asset(title), /^\d+$/.test(m[4] ?? '') ? m[4]! : '') })).range(from, to));
+        if (IMAGE.test(title)) decos.push(rep(Decoration.replace({ widget: new ImageWidget(opts.asset(title), /^\d+$/.test(m[4] ?? '') ? m[4]! : '', opts.onTv) })).range(from, to));
         else blockRanges.push([from, to]);
         continue;
       }
@@ -289,7 +326,7 @@ function build(state: EditorState, opts: LiveOptions, cache: Map<string,string>)
 
   const previews=noteCallouts(doc.toString()).filter(c=>!rangeActive(c.start,c.start+c.body.length));
   const retained=new Set<string>();
-  for(const {start,body} of previews){
+  for(const {start,body,kind} of previews){
     const end=start+body.length;
     // Avoid parsing and sanitising every unchanged callout on each keystroke.
     // Linked notes and embeds can change independently of the current note.
@@ -298,7 +335,7 @@ function build(state: EditorState, opts: LiveOptions, cache: Map<string,string>)
       cache.set(body,html);
       retained.add(body);
     }
-    const widget=new CalloutWidget(html,start,end);
+    const widget=new CalloutWidget(html,start,end,kind==='handout'&&opts.onTv?()=>opts.onTv?.({callout:body}):undefined);
     decos.push(Decoration.replace({widget,block:true}).range(start,end));
   }
 
@@ -320,7 +357,7 @@ function build(state: EditorState, opts: LiveOptions, cache: Map<string,string>)
 }
 
 export const setFocus = StateEffect.define<boolean>();
-const focusField = StateField.define<boolean>({
+export const focusField = StateField.define<boolean>({
   create: () => false,
   update(v, tr) {
     for (const e of tr.effects) if (e.is(setFocus)) v = e.value;

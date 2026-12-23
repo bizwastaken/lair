@@ -1,11 +1,14 @@
 // The shared library folder (for example F:\Obsidian\Vault Assets): music for the
 // soundbar and the rules glossary, read in place and never copied into a world.
 import { api, type LibraryFile } from '../api';
+import { readRule, withoutRepeats, type RuleNote } from './ruleSearch';
 
 export type Channel = 'background' | 'ambience';
 export interface Track {
   name: string;
   url: string;
+  /** Path inside the shared library, the same on every computer. */
+  rel: string;
 }
 /** A group folder, such as "Boss - Combat" or "Town & Indoors". Subfolders are playlists. */
 export interface MusicGroup {
@@ -29,6 +32,37 @@ const natural = (a: string, b: string) => a.localeCompare(b, undefined, { numeri
 class Library {
   files = $state.raw<LibraryFile[]>([]);
   status = $state<'idle' | 'loading' | 'ready'>('idle');
+
+  /** What each rule note says, by url, for searching. Filled in by readRules. */
+  ruleNotes = $state.raw<Map<string, RuleNote>>(new Map());
+  reading = $state(false);
+  private readFor: LibraryFile[] | null = null;
+
+  /** Read every rule note once. One that can't be read is still found by name. */
+  async readRules() {
+    await this.load();
+    const files = this.files;
+    if (this.status !== 'ready' || this.readFor === files) return;
+    this.readFor = files;
+    this.reading = true;
+    const found = new Map<string, RuleNote>();
+    const queue = [...this.rules];
+    const worker = async () => {
+      for (let rule = queue.pop(); rule; rule = queue.pop()) {
+        try {
+          const response = await fetch(rule.url);
+          const text = response.ok ? await response.text() : '';
+          // An index page only lists the names of other rules.
+          if (text && !/^---\r?\n(?:(?!---).*\n)*?type: reference\b/.test(text)) found.set(rule.url, readRule(text));
+        } catch { /* found by name only */ }
+      }
+    };
+    await Promise.all(Array.from({ length: 8 }, worker));
+    // Another library may have been opened while this one was being read.
+    if (this.readFor !== files) return;
+    this.ruleNotes = found;
+    this.reading = false;
+  }
 
   async load(force = false) {
     if (this.status !== 'idle' && !force) return;
@@ -56,7 +90,7 @@ class Library {
       const key = `${channel}/${gname}`;
       const g = groups.get(key) ?? { key, name: gname, channel, tracks: [], playlists: [] };
       groups.set(key, g);
-      const track = { name: stem(f.rel), url: f.url };
+      const track = { name: stem(f.rel), url: f.url, rel: f.rel };
       if (parts.length <= 3) g.tracks.push(track);
       else {
         const pkey = `${key}/${parts[2]}`;
@@ -83,6 +117,9 @@ class Library {
     }
     return out.sort((a, b) => natural(a.name, b.name));
   });
+
+  /** The rules to list: each one once. Links can still open any note. */
+  listed = $derived(withoutRepeats(this.rules, (r) => this.ruleNotes.get(r.url)));
 }
 
 export const library = new Library();

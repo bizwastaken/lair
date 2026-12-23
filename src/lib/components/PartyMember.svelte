@@ -176,7 +176,7 @@
   {#if tab}
     <div class="paper">
       <header>
-        {#if app.parchment}<Painting painting="departure"/>{/if}
+        {#if app.paintings}<Painting painting="departure"/>{/if}
         <div>
           <h2>{member.title}</h2>
           {#if identity}<div class="identity">{identity}</div>{/if}

@@ -1,7 +1,8 @@
 <script lang="ts">
   import { updates } from './lib/updates.svelte';
   import { onMount, untrack } from 'svelte';
-  import { app } from './lib/store.svelte';
+  import { app, type View } from './lib/store.svelte';
+  import {anywhere,menu,pointMenu} from './lib/contextmenu.svelte';
   import { api } from './lib/api';
   import LinkPreview from './lib/components/LinkPreview.svelte';
   import { sound } from './lib/tools/audio.svelte';
@@ -13,19 +14,31 @@
   import ToolPanel from './lib/components/ToolPanel.svelte';
   import { drawer } from './lib/tools/reference.svelte';
   import CampaignDesk from './lib/components/CampaignDesk.svelte';
+  import NoteWindow from './lib/components/NoteWindow.svelte';
+  import {fit,resize,setSize} from './lib/screenFit.svelte';
+  import TabGhost from './lib/components/TabGhost.svelte';
+  import ToolOptions from './lib/settings/ToolOptions.svelte';
+  import {moduleForView} from './lib/modules/core';
   import NoteTabs from './lib/components/NoteTabs.svelte';
   import PageScreen from './lib/components/PageScreen.svelte';
+  import QuestJournal from './lib/components/QuestJournal.svelte';
   import TypeScreen from './lib/components/TypeScreen.svelte';
   import WebsScreen from './lib/webs/WebsScreen.svelte';
-  import SettingsScreen from './lib/components/SettingsScreen.svelte';
+  import SettingsWindow from './lib/settings/SettingsWindow.svelte';
+  import {hotkeys,hinted,shortcut,isMac} from './lib/shortcuts.svelte';
+  import {comboLabel,comboOf} from './lib/hotkeys';
+  import {community,watchModules} from './lib/modules/community.svelte';
   import CommandPalette from './lib/components/CommandPalette.svelte';
   import PlayerView from './lib/components/PlayerView.svelte';
   import ContextMenu from './lib/components/ContextMenu.svelte';
   import SidekickWidget from './lib/widgets/SidekickWidget.svelte';
+  import {layoutKey,readLayout} from './lib/tools/sidekickLayout';
   import SidekickMascot from './lib/components/SidekickMascot.svelte';
-  import {tools,toolkit,toggleTool,dock,dockVisible,toggleDock,wideTool,utility,preparation,preparationTabs,leavePreparation,parked,parkOrReturn,closeTool,showTool,dismiss} from './lib/toolkit.svelte';
+  import {tools,toolkit,toggleTool,dock,dockVisible,toggleDock,resetDock,preparation,preparationTabs,leavePreparation,placeTool,closeTool,showTool,dismiss,toolOn} from './lib/toolkit.svelte';
   import WindowPane from './lib/components/WindowPane.svelte';
   import {detached,panes,returnPanes} from './lib/panes.svelte';
+  import {tv} from './modules/vtt/tv.svelte';
+  import TvCardBar from './modules/vtt/TvCardBar.svelte';
   import CombatSidebar from './lib/components/CombatSidebar.svelte';
   import ResizeHandle from './lib/components/ResizeHandle.svelte';
   import {sidebarLayout,minIndex,minCombat} from './lib/sidebarLayout';
@@ -33,7 +46,10 @@
   const sidekick=tools.find(t=>t.name==='Sidekick')!;
   import Drawer from './lib/tools/Drawer.svelte';
   import { applyPalette } from './lib/palettes';
+  import FolderPicker from './lib/components/FolderPicker.svelte';
   import QuickCreate from './lib/components/QuickCreate.svelte';
+  import InitiativeSetup from './lib/tools/InitiativeSetup.svelte';
+  import { initiative } from './lib/tools/initiative.svelte';
   import Icon from './lib/components/Icon.svelte';
   import TableScreen from './modules/vtt/TableScreen.svelte';
   import TimelineScreen from './lib/calendar-ui/TimelineScreen.svelte';
@@ -44,7 +60,9 @@
   import MapScreen from './lib/maps/MapScreen.svelte';
 
   let onboardGenre = $state('Fantasy');
-  $effect(() => applyPalette(app.settings.palette as string | undefined, app.settings.corners as string | undefined, app.settings.pageStyle === 'codex' || app.settings.pageStyle === 'parchment', app.parchment));
+  $effect(() => applyPalette(app.style));
+  $effect(()=>{document.documentElement.classList.toggle('still',app.prefs.reduceMotion)});
+  watchModules();
 
   onMount(() => {
     app.init();
@@ -55,19 +73,10 @@
   const onboarding = $derived(!needsWorld && !app.settings.onboarded);
   const genre = $derived(onboarding ? onboardGenre : (app.settings.genre ?? 'Fantasy'));
 
-  const RAIL = [
-    { view: 'home', icon: 'house', label: 'Dashboard' },
-    { view: 'boards', icon: 'shapes', label: 'Boards' },
-    { view: 'maps', icon: 'map', label: 'Cartography' },
-    { view: 'timeline', icon: 'chart-gantt', label: 'Timeline' },
-    { view: 'graph', icon: 'network', label: 'Webs' },
-    { view: 'sidekick', icon: 'list-ordered', label: 'Roll Tables' },
-    { view: 'table', icon: 'swords', label: 'VTT' },
-  ] as const;
-
   let viewport=$state(window.innerWidth);
   let focus=$state(false);
   let leftPref=$state(Number(localStorage.getItem('gm-index-width'))||0);
+  let sidebarHosts=$state<Record<string,HTMLElement|undefined>>({});
   let rightPref=$state(Number(localStorage.getItem('gm-combat-width'))||0);
   const combatOpen=$derived(dockVisible()&&!app.playerView);
   const layout=$derived(sidebarLayout(viewport,!focus&&!detached.notes,combatOpen,leftPref,rightPref));
@@ -85,7 +94,7 @@
 
   // Split view: a second page on the right, resizable, width kept per device.
   const tabTools=$derived(preparationTabs());
-  const showSplit = $derived(!toolkit.current && layout.centre>=706 && !!app.split && !['graph', 'table', 'timeline', 'settings', 'board', 'boards'].includes(app.view.name) && (app.view.name!=='map'||app.view.beside) && !(app.view.name === 'page' && app.view.id === app.split));
+  const showSplit = $derived(!toolkit.current && layout.centre>=706 && !!app.split && !['graph', 'table', 'timeline', 'board', 'boards'].includes(app.view.name) && (app.view.name!=='map'||app.view.beside) && !(app.view.name === 'page' && app.view.id === app.split));
   let splitW = $state(Number(localStorage.getItem('lair-split-w')) || 0);
   function startResize(e: PointerEvent) {
     e.preventDefault();
@@ -106,11 +115,10 @@
   const panel=$derived(toolkit.current&&!detached[toolkit.current.name]?toolkit.current:undefined);
   $effect(() => {
     void app.worldPath;
-    untrack(()=>{returnPanes();drawer.close()});
-    parked.length=0;
-    preparation.length=0;
+    untrack(()=>{returnPanes();tv.close();drawer.close()});
+    untrack(resetDock);
     toolkit.creature=toolkit.editSlug=toolkit.shop=toolkit.encounter=undefined;
-    Object.assign(dock,{tracker:false,browser:false,hidden:false,query:'',tool:undefined});
+
     focus = false;
     toolkit.currencyTarget=undefined;
     toolkit.tableTarget=undefined;
@@ -124,7 +132,11 @@
     if (shortcuts.open) return;
     const key = e.key.toLowerCase();
     const mod = e.ctrlKey || e.metaKey;
-    const search = mod && !e.shiftKey && !e.altKey && ['k', 'p'].includes(key);
+    if(app.settingsOpen&&!detached.settings){
+      if(key==='escape'&&!menu.open){e.preventDefault();app.settingsOpen=null}
+      return;
+    }
+    const search = mod && !e.shiftKey && !e.altKey && key==='p' || comboOf(e)===hotkeys().find(k=>k.id==='app:search')?.combo;
     if (search) {
       e.preventDefault();
       if (!e.repeat) app.paletteOpen = !app.paletteOpen;
@@ -150,63 +162,58 @@
     }
     if (key === 'escape' && (!drawer.item||drawer.owner) && (toolkit.sidekick||panel||combatOpen) && !document.querySelector('dialog[open]')) {
       if(toolkit.sidekick)closeTool(sidekick);
-      else if(combatOpen&&utility())closeTool(utility()!);
+
       else if(panel)leavePreparation();
       else dock.hidden=true;
       return;
     }
-    if (mod && !e.altKey && key === '/') {
-      e.preventDefault();
-      shortcuts.showModal();
-      return;
-    }
-    if (!e.altKey || mod || e.shiftKey || (e.target as Element)?.closest?.('input, textarea, select, [contenteditable]')) return;
-    const action = RAIL[Number(e.code.slice(5)) - 1];
-    const tool = tools.find(t => 'Key'+t.key === e.code);
-    if (e.code==='KeyN') app.quickCreate();
-    else if (e.code==='KeyF') toggleIndex();
-    else if (tool) {drawer.close();toggleTool(tool)}
-    else if (e.code==='KeyJ')toggleDock();
-    else if(e.code==='Digit6')toggleTool(tools.find(t=>t.key==='6')!);
-    else if (e.code.startsWith('Digit') && action && action.view!=='sidekick') app.go({ name: action.view });
-    else if (e.key === 'ArrowLeft') {e.preventDefault();app.back()}
-    else if (e.key === 'ArrowRight') {e.preventDefault();app.forward()}
-    else if (e.code === 'KeyM') sound.stopAll();
-    else return;
+    const combo=comboOf(e);
+    const action=combo&&hotkeys().find(k=>k.combo===combo);
+    if(!action||(!mod&&(e.target as Element)?.closest?.('input, textarea, select, [contenteditable]')))return;
     e.preventDefault();
+    run(action.id);
+  }
+  async function size(change:()=>Promise<void>){
+    if(api.backend!=='sqlite')return app.notify('Use your browser’s zoom here.');
+    await change();
+    app.notify(`Size ${fit.size}%`+(fit.choice==='auto'?', chosen for this screen':''));
+  }
+  function run(id:string){
+    const [kind,name]=id.split(/:(.*)/);
+    if(kind==='view')app.go({name} as View);
+    else if(kind==='tool'){drawer.close();toggleTool(tools.find(t=>t.name===name)!)}
+    else if(kind==='module')community.commands().find(c=>c.key===id)?.run();
+    else ({
+      'app:search':()=>{app.paletteOpen=true},'app:settings':()=>app.go({name:'settings'}),'app:shortcuts':()=>shortcuts.showModal(),
+      'note:new':()=>app.quickCreate(),'nav:back':()=>app.back(),'nav:forward':()=>app.forward(),
+      'sidebar:left':toggleIndex,'sidebar:right':toggleDock,'sound:stop':()=>sound.stopAll(),
+      'size:up':()=>size(()=>resize(1)),'size:down':()=>size(()=>resize(-1)),'size:auto':()=>size(()=>setSize('auto'))
+    } as Record<string,()=>void>)[id]?.();
   }
 </script>
 
 <svelte:window bind:innerWidth={viewport}
   onkeydown={onKey}
   oncontextmenu={(e) => {
-    // Our own menus handle right-clicks; keep the system menu only for text boxes (spelling, paste).
-    const t = e.target as HTMLElement;
-    if (!e.defaultPrevented && !t.closest('input, textarea, select')) e.preventDefault();
+    // Places with a menu of their own have dealt with the click by now.
+    pointMenu(e, () => needsWorld || onboarding || app.playerView || app.settingsOpen || !app.ready ? [] : anywhere());
   }}
 />
 
 <dialog bind:this={shortcuts} class="keys">
   <h2 class="display">Keyboard shortcuts</h2>
-  <p>Search and recent pages <kbd>Ctrl / Cmd + P or K</kbd></p>
+  {#each hotkeys().filter(k=>k.combo) as k (k.id)}<p>{k.label} <kbd>{comboLabel(k.combo,isMac)}</kbd></p>{/each}
   <p>Switch note tabs <kbd>Ctrl + Tab</kbd></p>
   <p>Close note tab <kbd>Ctrl / Cmd + W</kbd></p>
   <p>Reopen closed tab <kbd>Ctrl / Cmd + Shift + T</kbd></p>
   <p>Open search result beside page <kbd>Shift + Enter</kbd></p>
-  {#each RAIL as r, i}<p>{r.label} <kbd>Alt + {i+1}</kbd></p>{/each}
-  <p>Create a card or open a view <kbd>Alt + N</kbd></p>
   <p>Lock or unlock a note <kbd>Ctrl / ⌘ + E</kbd></p>
-  <p>Toggle page sidebar <kbd>Alt + F</kbd></p>
-  {#each tools.filter(t=>t.key!=='6') as t}<p>{'Toggle '+t.name} <kbd>Alt + {t.key}</kbd></p>{/each}
-  <p>Toggle right sidebar <kbd>Alt + J</kbd></p>
   <p>Return to page or dismiss panel <kbd>Esc</kbd></p>
   <p>Roll in Sidekick <kbd>Alt + R</kbd></p>
-  <p>Back or forward <kbd>Alt + ← / →</kbd></p>
   <p>Move section <kbd>Alt + Shift + ↑ / ↓</kbd></p>
   <p>Fold or expand section <kbd>Ctrl / Cmd + Shift + .</kbd></p>
-  <p>Stop all sound <kbd>Alt + M</kbd></p>
-  <p>Shortcuts <kbd>Ctrl / Cmd + /</kbd></p>
-  {#if navigator.platform.includes("Mac")}<p class="note">On a Mac, Alt is the Option (⌥) key.</p>{/if}
+  {#if isMac}<p class="note">On a Mac, Alt is the Option (⌥) key.</p>{/if}
+  <button class="btn" onclick={()=>{shortcuts.close();app.go({name:'settings',tab:'hotkeys'})}}>Change shortcuts</button>
   <button class="btn" onclick={() => shortcuts.close()}>Close</button>
 </dialog>
 {#if !needsWorld && !onboarding && !app.playerView}<LinkPreview />{/if}
@@ -219,40 +226,39 @@
 {:else if onboarding}
   <Onboarding bind:genre={onboardGenre} />
 {:else}
-  <div class="shell" class:focus={!layout.left} style:--sidebar-width={layout.left+'px'} style:--dock-width={layout.right+'px'}>
+  <div class="shell" inert={!!app.settingsOpen&&!detached.settings} class:focus={!layout.left} style:--sidebar-width={layout.left+'px'} style:--dock-width={layout.right+'px'}>
     <div class="toolbar">
-      <button class="glyph" title={!layout.left ? 'Show notes (Alt + F)' : 'Hide notes (Alt + F)'} aria-expanded={!!layout.left} onclick={toggleIndex}>
+      <button class="glyph" title={hinted(!layout.left ? 'Show notes' : 'Hide notes','sidebar:left')} aria-expanded={!!layout.left} onclick={toggleIndex}>
         <Icon name="panel-left" size={17}/>
       </button>
-      <button class="glyph" title="Back (Alt + Left)" disabled={!app.history.length&&!panel} onclick={() => app.back()}><Icon name="arrow-left" size={16}/></button>
-      <button class="glyph forward" title="Forward (Alt + Right)" disabled={!app.forwardStack.length} onclick={()=>app.forward()}><Icon name="arrow-left" size={16}/></button>
-      <button class="glyph" title="Note history" onclick={()=>app.noteHistory={}}><Icon name="history" size={16}/></button>
-      {#if focus}
-        <button class="glyph" title="Dashboard (Alt + 1)" onclick={() => app.go({name:'home'})}><Icon name="house" size={16}/></button>
+      {#if app.prefs.navButtons}
+      <button class="glyph" title={hinted('Back','nav:back')} disabled={!app.history.length&&!panel} onclick={() => app.back()}><Icon name="arrow-left" size={16}/></button>
+      <button class="glyph forward" title={hinted('Forward','nav:forward')} disabled={!app.forwardStack.length} onclick={()=>app.forward()}><Icon name="arrow-left" size={16}/></button>
       {/if}
-      <button class="search-notes" title="Search notes (Ctrl + K)" onclick={() => app.paletteOpen=true}>
-        <Icon name="search" size={15}/><span>Search notes</span><kbd>{navigator.platform.includes("Mac") ? "⌘ K" : "Ctrl K"}</kbd>
+      {#if app.moduleOn('history')}<button class="glyph" title="Note history" onclick={()=>app.noteHistory={}}><Icon name="history" size={16}/></button>{/if}
+      {#if focus}
+        <button class="glyph" title={hinted('Dashboard','view:home')} onclick={() => app.go({name:'home'})}><Icon name="house" size={16}/></button>
+      {/if}
+      <button class="search-notes" title={hinted('Search notes','app:search')} onclick={() => app.paletteOpen=true}>
+        <Icon name="search" size={15}/><span>Search notes</span>{#if app.prefs.shortcutHints}<kbd>{shortcut('app:search').replace(' + ',' ')}</kbd>{/if}
       </button>
-      {#if updates.available}<button class="glyph" title={updates.available+' available'} onclick={()=>app.go({name:'settings',tab:'device'})}><Icon name="flag" size={15}/></button>{/if}
+      {#if updates.available}<button class="glyph" title={updates.available+' available'} onclick={()=>app.go({name:'settings'})}><Icon name="flag" size={15}/></button>{/if}
+      {#if !panel}<ToolOptions module={moduleForView(app.view.name)} glyph/>{/if}
       <ToolsMenu/>
       <button class="glyph dock-toggle" aria-expanded={combatOpen} onclick={toggleDock}
-        title={(combatOpen?'Hide':'Show')+' right sidebar (Alt + J)'}><Icon name="panel-right" size={17}/></button>
-      {#if !app.playerView}
-        <button class="sidekick-launcher wizard" title="Sidekick · Reference, generators and rules (Alt + S)" aria-label="Sidekick"
+        title={hinted((combatOpen?'Hide':'Show')+' right sidebar','sidebar:right')}><Icon name="panel-right" size={17}/></button>
+      {#if !app.playerView&&app.prefs.sidekickButton&&toolOn('Sidekick')}
+        <button class="sidekick-launcher" title={hinted('Sidekick · Right-click to roll again','tool:Sidekick')} aria-label="Sidekick"
           aria-expanded={toolkit.sidekick} aria-controls={toolkit.sidekick?'sidekick-widget':undefined}
-          onclick={()=>toggleTool(sidekick)}>
+          onclick={()=>toggleTool(sidekick)}
+          oncontextmenu={e=>{e.preventDefault();app.sidekick.again++;toolkit.sidekick=true}}>
           <SidekickMascot/>
         </button>
       {/if}
     </div>
     {#if toolkit.sidekick && !app.playerView}
-      <aside id="sidekick-widget" aria-label="Sidekick panel">
-        <header>
-          <Icon name="feather" size={16}/><h2>Sidekick</h2>
-          <button class="btn small ghost" title="Roll Tables (Alt + 6)" onclick={()=>showTool('Roll Tables')}><Icon name="book-open" size={14}/>Roll Tables</button>
-          <button class="btn icon ghost" title="Close Sidekick (Esc)" aria-label="Close Sidekick" onclick={()=>closeTool(sidekick)}><Icon name="x" size={16}/></button>
-        </header>
-        <div class="sidekick-body"><SidekickWidget floating/></div>
+      <aside id="sidekick-widget" aria-label="Sidekick panel" class:wide={readLayout(app.settings[layoutKey]).wide}>
+        <SidekickWidget close={()=>closeTool(sidekick)}/>
       </aside>
     {/if}
     {#if app.noteHistory}<NoteHistory pageId={app.noteHistory.page}/>{/if}
@@ -260,31 +266,18 @@
       <WindowPane id="notes" title="Notes"><Sidebar help={() => shortcuts.showModal()} /></WindowPane>
       <ResizeHandle edge="right" label="Resize notes sidebar" value={layout.left} min={minIndex} max={layout.maxLeft} change={sizeIndex} reset={()=>sizeIndex(0)}/>
     </div>
-    {#if !app.playerView}
       <div class="combat-sidebar" hidden={!combatOpen}>
         <ResizeHandle edge="left" label="Resize right sidebar" value={layout.right} min={minCombat} max={layout.maxRight} change={sizeCombat} reset={()=>sizeCombat(0)}/>
-        {#if dock.tracker||dock.browser}
-          <div class="combat-stack" hidden={!!utility()}>
-            <WindowPane id="combat" title="Combat" onreturn={()=>{dock.hidden=false}}>
-              <CombatSidebar/>
-            </WindowPane>
-          </div>
-        {/if}
-        {#each tools.filter(t=>!wideTool(t)&&(t.name===dock.tool?.name||detached[t.name]||parked.some(p=>p.name===t.name))) as tool (tool.name)}
-          <WindowPane id={tool.name} wide={wideTool(tool)} onreturn={()=>parkOrReturn(tool)}>
-            <ToolPanel {tool} close={()=>dismiss(tool.name)}/>
-          </WindowPane>
-        {/each}
+        {#key app.worldPath}<CombatSidebar bind:hosts={sidebarHosts}/>{/key}
       </div>
-    {/if}
 
     <div class="work" class:split={showSplit} style:--split-w={splitW?splitW+'px':'calc(50% - 3px)'}>
     <div class="pane-stack">
     {#if app.tabs.main.length||app.split||tabTools.length}
       <NoteTabs pane="main" includeSide={!showSplit}/>
     {/if}
-    {#each preparation as tool (tool.name)}
-      <WindowPane id={tool.name} wide onpop={leavePreparation} onreturn={()=>parkOrReturn(tool)}>
+    {#each preparation as tool (app.worldPath+'-'+tool.name)}
+      <WindowPane id={tool.name} wide target={sidebarHosts[tool.name]} onpop={()=>{if(toolkit.current?.name===tool.name)leavePreparation()}} onreturn={()=>placeTool(tool)}>
         <ToolPanel {tool} close={()=>dismiss(tool.name)}/>
       </WindowPane>
     {/each}
@@ -302,7 +295,7 @@
           <PageScreen id={app.view.id} edit={app.view.edit} />
         {/key}
       {:else if app.view.name === 'type'}
-        {#key app.view}<TypeScreen id={app.view.id} initial={app.view.subtype} />{/key}
+        {#key app.view}<TypeScreen id={app.view.id} initial={app.view.subtype} folder={app.view.folder} find={app.view.find} />{/key}
       {:else if app.view.name === 'graph'}
         <WebsScreen />
       {:else if app.view.name === 'boards'}
@@ -313,8 +306,10 @@
         {/key}
       {:else if app.view.name === 'notepad'}
         <Notepad/>
+      {:else if app.view.name === 'quests'}
+        <QuestJournal/>
       {:else if app.view.name === 'maps'}
-        <MapsScreen place={app.view.place} />
+        <MapsScreen place={app.view.place} list={app.view.list} />
       {:else if app.view.name === 'map'}
         {#key app.view.id}
           <MapScreen via={app.view.via} id={app.view.id} focus={app.view.pin} place={app.view.place} />
@@ -327,8 +322,6 @@
           <button class="btn primary" onclick={()=>panes.get('vtt')?.focus()}>Show window</button>
           <button class="btn" onclick={()=>panes.get('vtt')?.toggle()}>Dock here</button>
         </div>
-      {:else if app.view.name === 'settings'}
-        <SettingsScreen tab={app.view.tab} />
       {/if}
     </main>
     </div>
@@ -347,18 +340,25 @@
     </div>
   </div>
 
+  {#each app.popped as note (app.worldPath+'-'+note.id)}<NoteWindow id={note.id} at={note.at}/>{/each}
+  <TabGhost/>
+  {#if initiative.setup==='app'}<InitiativeSetup/>{/if}
+  {#if app.settingsOpen}<SettingsWindow/>{/if}
   {#if app.paletteOpen}
     <CommandPalette />
   {/if}
   {#if app.playerView}
     {#key app.playerView}<PlayerView id={app.playerView} />{/key}
   {/if}
-  {#if app.gallery}
+  {#if app.gallery?.quick}
     <QuickCreate />
+  {:else if app.gallery}
+    <FolderPicker request={app.gallery}/>
   {/if}
 {/if}
 
 <ContextMenu />
+<TvCardBar offset={layout.right}/>
 <Drawer offset={layout.right}/>
 
 {#if app.toast}
@@ -392,7 +392,6 @@
     grid-template-rows:48px minmax(0,1fr);
   }
   .side-wrap { position:relative; grid-area:1/1/3/2; min-height:0; min-width:0; display:flex; }
-  .combat-stack{height:100%}
   .combat-sidebar{grid-area:2/3;min-width:0;min-height:0;position:relative;background:var(--bg-raised);border-left:1px solid var(--line-strong)}
   .dock-toggle[aria-expanded=true]{color:var(--accent);background:var(--accent-soft)}
   .vtt-away{display:grid;justify-items:center;gap:14px;align-content:center;height:100%}
@@ -415,16 +414,14 @@
   }
   .toolbar .sidekick-launcher:hover:not(:disabled){background:transparent}
   .sidekick-launcher:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+  /* The icon sits on the top edge, so the panel starts lower and lets it overflow. */
   #sidekick-widget {
-    position:fixed;z-index:45;top:55px;right:12px;
-    width:min(374px,calc(100vw - 24px));max-height:calc(100dvh - 67px);
+    position:fixed;z-index:45;top:78px;right:12px;
+    width:min(410px,calc(100vw - 24px));max-height:calc(100dvh - 90px);
     display:flex;flex-direction:column;color:var(--ink);background:var(--bg-raised);
-    border:1px solid var(--line-strong);border-top:3px solid var(--accent);
-    border-radius:var(--radius);box-shadow:var(--shadow);
+    border:1px solid var(--line-strong);border-radius:max(var(--radius),6px);box-shadow:var(--shadow);
   }
-  #sidekick-widget header{display:flex;align-items:center;gap:7px;padding:6px 8px 5px 14px;border-bottom:1px solid var(--line);color:var(--accent)}
-  #sidekick-widget h2{margin:3px auto 0 0;font:600 20px/1.2 var(--font-display);color:var(--h1)}
-  .sidekick-body{overflow:auto;overscroll-behavior:contain;padding:2px 12px 10px}
+  #sidekick-widget.wide{width:min(560px,calc(100vw - 24px))}
   @media(prefers-reduced-motion:no-preference){
     #sidekick-widget{animation:unfold .15s ease-out;transform-origin:top right}
     @keyframes unfold{from{opacity:0;transform:translateY(-5px) scale(.98)}}
@@ -479,8 +476,8 @@
     animation: fade-in 0.25s ease;
   }
   .toast.error {
-    border-color: rgba(224, 139, 122, 0.5);
-    color: #f3c3b8;
+    border-color: color-mix(in srgb, var(--danger) 50%, transparent);
+    color: var(--danger);
   }
   .forward :global(svg){transform:rotate(180deg)}
 </style>

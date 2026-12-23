@@ -5,7 +5,7 @@
   import { allFields } from '../props/fields';
   import { compareValues, defaultColumns } from '../props/reference';
   import { cardTypeIds } from '../seed';
-  import { fmtLong, parseDate, validDate } from '../calendar';
+  import { fmtStored } from '../calendar';
   import { linkTitle } from '../links';
   import Icon from './Icon.svelte';
 
@@ -71,8 +71,7 @@
   }
   function display(raw: string, field: Field) {
     if (field.kind !== 'gamedate') return raw;
-    const d = parseDate(raw);
-    return validDate(app.calendar,d) ? fmtLong(app.calendar,d) : raw;
+    return fmtStored(app.calendar,raw) || raw;
   }
 
   const used = $derived(new Set([...fields.keys()].filter(k => full.some(p => value(p,k)))));
@@ -218,8 +217,8 @@
   th button .up { transform:rotate(180deg); }
   td { padding:9px 15px; line-height:1.45; overflow-wrap:anywhere; background:var(--row); }
   tr { --row:var(--bg-raised); }
-  tbody tr:nth-child(even) { --row:color-mix(in srgb,var(--line-strong) 8%,var(--bg-raised)); }
-  tbody tr:hover, tbody tr:focus-within { --row:color-mix(in srgb,var(--brass) 17%,var(--bg-raised)); cursor:pointer; }
+  tbody tr:nth-child(even) { --row:var(--stripe); }
+  tbody tr:hover, tbody tr:focus-within { --row:color-mix(in srgb,var(--accent) 12%,var(--bg-raised)); cursor:pointer; }
   tr + tr td { border-top:1px solid var(--line); }
   td:first-child { position:sticky; left:0; z-index:1; }
   th:first-child { left:0; z-index:3; }

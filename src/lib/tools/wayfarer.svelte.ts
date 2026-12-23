@@ -1,6 +1,15 @@
 import { api } from '../api';
 import type { Combat } from './initiative.svelte';
 import { turnOrder } from './turnOrder';
+import type { WebMember } from './webParty';
+
+/** What the tracker does when players' news arrives. */
+export interface Listener {
+  party(members: WebMember[]): void;
+  /** Totals so far. `done` when nobody is left to roll. */
+  rolls(values: Record<string, number>): { done: boolean; totals: Record<string, number> };
+  active(): boolean;
+}
 
 class Wayfarer {
   code = $state('');
@@ -8,6 +17,19 @@ class Wayfarer {
   linked = $state('');
   status = $state('');
   busy = $state(false);
+  /** The campaign's characters and their summons, as the website last sent them. */
+  party = $state.raw<WebMember[]>([]);
+  /** Characters asked to roll, and the totals they sent. */
+  asked = $state.raw<string[]>([]);
+  rolls = $state.raw<Record<string, number>>({});
+  /** Trouble hearing from players, separate from publishing the order. */
+  trouble = $state('');
+  listener: Listener | null = null;
+  private request = '';
+  private revision = '';
+  private timer: ReturnType<typeof setTimeout> | undefined;
+  /** Replies asked for before a fight began or ended are out of date. */
+  private epoch = 0;
   private secret = '';
   private token = '';
   private published = '';
@@ -49,6 +71,104 @@ class Wayfarer {
     this.linked = id;
     this.status = 'Ready for combat';
     if (combat.started) this.update(combat);
+    this.listen();
+  }
+
+  /** Linked, but the last update didn't go out or players can't be heard. */
+  get broken() { return !!this.linked && (this.status.startsWith('Sync failed') || this.trouble.startsWith('Can’t hear')); }
+
+  /** Waiting on at least one player. */
+  get waiting() { return this.asked.filter(id => this.rolls[id] === undefined); }
+
+  /** Players have been asked for this fight. */
+  get requested() { return !!this.request; }
+
+  /** Prompt these characters' players on the website. */
+  async ask(characters:string[]) {
+    const id = this.linked;
+    if (!id || !characters.length) return;
+    const generation = this.generation, epoch = ++this.epoch;
+    // A new fight clears whatever an unfinished one left on the players' screens.
+    if (!this.listener?.active()) {
+      await api.wayfarer('publish', { id, token:this.token, order:{ running:false } });
+      this.published = '';
+    }
+    const reply = await api.wayfarer('ask', { id, token:this.token, characters });
+    if (generation !== this.generation) return;
+    if (epoch !== this.epoch) {
+      if (reply.id) void api.wayfarer('cancel', { id, token:this.token, requestId:reply.id }).catch(() => {});
+      return;
+    }
+    if (!reply.id) throw Error('Wayfarer did not start the request');
+    this.request = reply.id;
+    this.rolls = {};
+    this.asked = reply.characters ?? characters;
+    this.listen();
+  }
+
+  /** Close the request with the totals the fight is using. Late players can no longer roll. */
+  async settle(totals:Record<string,number>) {
+    const { linked:id, token, request:requestId, generation } = this;
+    if (!id || !requestId || !this.asked.length) return;
+    this.asked = [];
+    try { await api.wayfarer('commit', { id, token, requestId, values:totals }); }
+    catch (e) { if (generation === this.generation) this.trouble = 'Players may still see the roll request. ' + String(e); }
+  }
+
+  /** The fight is over, or the DM stopped waiting before anyone rolled. */
+  close() {
+    this.epoch++;
+    this.asked = [];
+    this.rolls = {};
+    const { linked:id, token, request:requestId } = this;
+    this.request = '';
+    if (id && requestId) void api.wayfarer('cancel', { id, token, requestId }).catch(() => {});
+  }
+
+  /** Check for news now, then keep checking while linked. */
+  private listen() {
+    clearTimeout(this.timer);
+    if (!this.linked) return;
+    const generation = this.generation;
+    this.timer = setTimeout(async () => {
+      const heard = await this.hear();
+      if (generation !== this.generation) return;
+      const wait = !heard ? 10000 : this.asked.length ? 2000 : this.listener?.active() ? 4000 : 15000;
+      clearTimeout(this.timer);
+      this.timer = setTimeout(() => this.listen(), wait);
+    }, 0);
+  }
+
+  private async hear() {
+    const { linked:id, token, generation, epoch, request:requestId } = this;
+    try {
+      const [party, reply] = await Promise.all([
+        api.wayfarer('party', { id, token, revision:this.revision }),
+        this.asked.length ? api.wayfarer('rolls', { id, token, requestId }) : null,
+      ]);
+      if (generation !== this.generation) return false;
+      this.trouble = '';
+      if (epoch !== this.epoch) return true;
+      if (!party.unchanged) {
+        this.revision = party.revision ?? '';
+        this.party = party.party ?? [];
+        this.listener?.party(this.party);
+      }
+      if (reply && requestId === this.request) {
+        if (reply.closed) {
+          this.asked = [];
+          this.trouble = 'The roll request ran out. Ask again if anyone still needs to roll.';
+        } else {
+          this.rolls = reply.values ?? {};
+          const result = this.listener?.rolls(this.rolls);
+          if (result?.done) await this.settle(result.totals);
+        }
+      }
+      return true;
+    } catch (e) {
+      if (generation === this.generation) this.trouble = 'Can’t hear from players. Trying again. ' + String(e);
+      return false;
+    }
   }
 
   update(combat:Combat) {
@@ -77,7 +197,11 @@ class Wayfarer {
 
   reset() {
     const token = this.token;
+    this.close();
+    clearTimeout(this.timer);
     this.generation++;
+    this.party = [];
+    this.revision = this.trouble = '';
     this.token = this.linked = this.code = this.secret = this.published = this.status = '';
     this.campaigns = [];
     this.busy = false;

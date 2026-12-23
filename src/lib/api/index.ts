@@ -4,9 +4,12 @@
 // developed and previewed without building Rust.
 
 import type { BattleMap, Board, BoardSummary, Graph, MapSummary, WorldMap, Page, PageSummary, PageType, Relation, SearchHit, Settings } from '../types';
+import type { Book } from '../books';
+import type { WebMember } from '../tools/webParty';
 import { tauriApi } from './tauri';
 import { localApi } from './local';
 
+export type FactRow=[id:string,key:string,value:unknown];
 export interface NoteVersion {seq:number;page:string;title:string;stamp:number;deleted:boolean}
 
 export interface DeviceConfig {
@@ -38,27 +41,40 @@ export interface ImportReport {
   by_type: Record<string, number>;
 }
 
+export interface ModuleFiles {folder:string;manifest:string;code:string;hash:string}
+
 export interface LairApi {
   backend: 'sqlite' | 'browser';
   githubReleases(): Promise<unknown>;
   openReleases(): Promise<void>;
+  /** The Wayfarer website, or its approval page for a pairing code. */
+  openWayfarer(code?: string): Promise<void>;
   /** Per-device settings: last and recent world folders, shared library. */
   deviceConfig(): Promise<DeviceConfig>;
   /** Open or create the world in a folder; returns its settings. */
   openWorld(folder: string, create?: boolean): Promise<Settings>;
   closeWorld(): Promise<void>;
+  /** Every known world on this device, read without opening it. */
+  shelf(): Promise<Book[]>;
+  /** Take a world off this device's shelf. Its files stay where they are. */
+  forgetWorld(folder: string): Promise<DeviceConfig>;
   /** Ask the user for a folder. Null if cancelled or unsupported. */
   pickFolder(title: string): Promise<string | null>;
   setLibrary(path: string | null): Promise<DeviceConfig>;
   listLibrary(): Promise<LibraryFile[]>;
   /** One-time import of an Obsidian vault folder into the open world. */
   importObsidian(vault: string): Promise<ImportReport>;
-  wayfarer(action:'start'|'poll'|'campaigns'|'publish'|'disconnect', params?: Record<string,unknown>): Promise<{
-    userCode?:string; deviceSecret?:string; pending?:boolean; token?:string; campaigns?:{id:string;name:string;role:string}[]; ok?:boolean
+  wayfarer(action:'start'|'poll'|'campaigns'|'publish'|'disconnect'|'party'|'ask'|'rolls'|'commit'|'cancel', params?: Record<string,unknown>): Promise<{
+    userCode?:string; deviceSecret?:string; pending?:boolean; token?:string; campaigns?:{id:string;name:string;role:string}[]; ok?:boolean;
+    revision?:string; unchanged?:boolean; party?:WebMember[]; id?:string; characters?:string[]; values?:Record<string,number>; closed?:boolean
   }>;
   exportMarkdown(name: string, text: string): Promise<boolean>;
   /** URL for an image stored as a path relative to the world folder. */
   assetUrl(worldPath: string, rel: string): string;
+  /** Community modules in <world>/modules. Only their files: running them is src/lib/modules. */
+  listModules(): Promise<ModuleFiles[]>;
+  saveModule(id: string, manifest: string, code: string): Promise<void>;
+  deleteModule(id: string): Promise<void>;
   getSettings(): Promise<Settings>;
   setSetting(key: string, value: unknown): Promise<void>;
   listTypes(): Promise<PageType[]>;
@@ -66,6 +82,8 @@ export interface LairApi {
   deleteType(id: string): Promise<void>;
   listPages(): Promise<PageSummary[]>;
   threadSources(): Promise<[id:string,status:string,body:string][]>;
+  /** Role, place, faction and the like for every note, one row per property (lower-case key). */
+  noteFacts(): Promise<FactRow[]>;
   noteVersions():Promise<NoteVersion[]>;
   noteVersion(seq:number):Promise<Page>;
   getPage(id: string): Promise<Page | null>;
@@ -81,10 +99,17 @@ export interface LairApi {
   getBoard(id: string): Promise<Board | null>;
   saveBoard(b: Partial<Board> & { name: string }): Promise<Board>;
   deleteBoard(id: string): Promise<void>;
-  mapPins(): Promise<{id:string;name:string;pins:import('../types').MapPin[]}[]>;
+  mapPins(): Promise<{id:string;name:string;noteId?:string|null;pins:import('../types').MapPin[]}[]>;
+  /** Toggle full screen for the player window on the second display. False when the web page should do it. */
+  tvFullscreen(title: string): Promise<boolean>;
+  /** Remove the desktop window of a pop-out that was closed from the app. */
+  closePane(title: string): Promise<void>;
+  /** Draw every window but the player screen at this scale. False where the browser's own zoom is used instead. */
+  setZoom(scale: number): Promise<boolean>;
   listBattlemaps(): Promise<BattleMap[]>;
   saveBattlemap(map: BattleMap): Promise<BattleMap>;
   deleteBattlemap(id:string): Promise<void>;
+  /** Worldbuilding catalogue with category and caption, excluding battle maps. */
   listMaps(): Promise<MapSummary[]>;
   getMap(id: string): Promise<WorldMap | null>;
   saveMap(m: Partial<WorldMap> & { name: string }): Promise<WorldMap>;

@@ -3,6 +3,7 @@
 // shows the prompt as italic placeholder text until the section is written.
 
 import { SESSION_BODY } from './seed.ts';
+import { kindHelp } from './kindHelp.ts';
 import type { Field } from './types';
 
 export interface Template {
@@ -35,20 +36,85 @@ function card(typeId:string, subtype:string, icon:string, fields:Field[], sectio
   return {
     id:'card-'+typeId+'-'+name.toLowerCase().replaceAll(' ','-'), typeId, name,
     subtype:subtype || undefined, icon, fields, body:g(sections),
-    description:sections[0][1],
+    description:(sections.find(([h])=>h!=='At the Table')??sections[0])[1],
   };
 }
 
-const cardTemplates:Template[]=[
-  card('character','Party member','shield',[text('calling','Calling'),links('bonds','Bonds','character')],[
-    ['At the Table','What does this character want to do next?'],
-    ['Connections','Who can call on them for a favour?'],
+// Adapted from the full Player template in TheBadDM's Campaign vault. The hooks
+// sit in a secret callout so player view leaves them out.
+const partyMember:Template={
+  id:'card-character-party-member', name:'Party member', typeId:'character', subtype:'Party member', icon:'shield',
+  description:'A full character note: table reminders, personality, private hooks, goals, ties and backstory.',
+  fields:[text('played_by','Played by'),text('calling','Calling'),{key:'fc-date',label:'Birthday',kind:'gamedate'},links('bonds','Bonds','character')],
+  body:g([
+    ['At the Table','What do you need to remember during play? Include a spell or ability they forget.'],
+  ])+'- **Looks like:** \n- **Plays like:** \n- **Remind them about:** \n\n'+g([
+    ['Appearance','What do other people notice first?'],
+  ])+'- **Build:** \n- **Features:** \n- **Clothes:** \n\n'+g([
+    ['Personality','What drives them? Take this from their sheet or Session Zero.'],
+  ])+'- **Ideal:** \n- **Bond:** \n- **Flaw:** \n\n'+g([
+    ['Hooks for the DM','Who do they love, who do they hate, and which question from their past is still open?'],
+  ])+'> [!secret] Hooks\n> - **Loves:** \n> - **Hates:** \n> - **Wants to know:** \n\n'+g([
+    ['Faith','Who or what do they believe in, and why?'],
+    ['Goals','What does the player want for this character? Tick a goal when it is met.'],
+  ])+'**Short-term**\n\n- [ ] \n\n**Long-term**\n\n- [ ] \n\n'+g([
+    ['Connections','Which people, places and factions are they tied to? Who can call on them for a favour?'],
+  ])+'| Who | Tie | Notes |\n| --- | --- | --- |\n| | | |\n\n'+g([
     ['Unfinished Business','Which choice could come back to haunt them?'],
-  ]),
+    ['Backstory','What was their life before the campaign? Add a heading for each new chapter.'],
+  ])+[
+    ['Birth','Where were they born, and to whom?'],
+    ['Childhood','Who raised them, and what did they learn early?'],
+    ['Chapter 1','What set them on the road to the party?'],
+  ].map(([h,p])=>`### ${h}\n%%? ${p} %%\n\n`).join(''),
+};
+
+const cardTemplates:Template[]=[
+  partyMember,
   card('character','Merchant','store',[text('trade','Trade'),links('shop','Shop','location')],[
     ['Stock','What brings people to this merchant?'],['Bargaining','What would they accept in place of coin?'],['Local news','What have they heard from travellers?']]),
   card('character','Patron','coins',[text('offer','Offer'),links('work','Commissions','quest')],[
     ['Request','What do they need the party to do?'],['Terms','What can they promise in return?'],['Motive','Why are they asking outsiders?']]),
+  card('character','Ally','heart',[text('offers','Can help with')],[
+    ['At the Table','How do they look and sound?'],['Help','What can the party ask of them?'],['Limits','What would they refuse to do?']]),
+  card('character','Companion','users',[text('calling','Calling')],[
+    ['At the Table','How do they look and sound?'],['In a fight','What do they do on their turn?'],['Reason','Why do they travel with the party, and what would make them leave?']]),
+  card('character','Hireling','hand',[text('wage','Wage')],[
+    ['At the Table','How do they look and sound?'],['Work','What are they paid to do?'],['Limits','What was not part of the deal?']]),
+  card('character','Henchman','skull',[links('serves','Serves','character')],[
+    ['At the Table','How do they look and sound?'],['Orders','What have they been told to do?'],['Breaking point','What would make them run, talk or switch sides?']]),
+  card('character','Rival','swords',[text('contest','Competing for')],[
+    ['At the Table','How do they look and sound?'],['Contest','What do they want that the party wants too?'],['Next move','What do they do if the party is slow?']]),
+  card('character','Ruler','crown',[links('rules','Rules over','location')],[
+    ['At the Table','How do they look and sound?'],['Rule','What do their people say about them?'],['Pressure','Who or what threatens their position?']]),
+  card('character','Noble','gem',[text('title','Title')],[
+    ['At the Table','How do they look and sound?'],['Influence','What can they arrange with a word?'],['Scandal','What would they pay to keep quiet?']]),
+  card('character','Official','scale',[text('office','Office')],[
+    ['At the Table','How do they look and sound?'],['Authority','What needs their permission?'],['Way around','What makes them bend the rules?']]),
+  card('character','Innkeeper','beer',[links('inn','Inn','location')],[
+    ['At the Table','How do they look and sound?'],['The house','What do a bed and a meal cost?'],['Overheard','What have they heard this week?']]),
+  card('character','Artisan','hammer',[text('craft','Craft')],[
+    ['At the Table','How do they look and sound?'],['Work','What can they make or mend, and how long does it take?'],['Materials','What are they short of?']]),
+  card('character','Guard','shield',[text('post','Post')],[
+    ['At the Table','How do they look and sound?'],['Orders','Who are they watching for?'],['Off duty','What gets them talking?']]),
+  card('character','Soldier','sword',[text('rank','Rank')],[
+    ['At the Table','How do they look and sound?'],['Orders','Who do they answer to, and where are they headed?'],['Doubt','Which order would they not follow?']]),
+  card('character','Priest','church',[text('office','Office')],[
+    ['At the Table','How do they look and sound?'],['Services','What can they offer, and what do they ask for it?'],['Belief','Where do they and their faith disagree?']]),
+  card('character','Scholar','book-open',[text('field','Field')],[
+    ['At the Table','How do they look and sound?'],['Knowledge','What can they answer?'],['Obsession','What are they trying to find out?']]),
+  card('character','Criminal','lock',[text('trade','Trade')],[
+    ['At the Table','How do they look and sound?'],['Business','What do they deal in, and who protects them?'],['Leverage','Who is after them?']]),
+  card('character','Spy','eye',[text('cover','Cover')],[
+    ['At the Table','How do they look and sound in their cover?'],['Employer','Who do they really work for?'],['Slip','What could give them away?']]),
+  card('character','Guide','compass',[text('knows','Knows the way through')],[
+    ['At the Table','How do they look and sound?'],['Route','Where will they take the party, and for how much?'],['Refusal','Where will they not go?']]),
+  card('character','Sailor','ship',[text('ship','Ship')],[
+    ['At the Table','How do they look and sound?'],['Voyage','Where are they bound next?'],['Cargo','What are they carrying?']]),
+  card('character','Performer','music',[text('act','Act')],[
+    ['At the Table','How do they look and sound?'],['Show','What do people come to see?'],['Travels','Where were they last, and what did they see there?']]),
+  card('character','Deity','sparkles',[text('domains','Domains'),text('symbol','Symbol')],[
+    ['Presence','How do they appear or make themselves known?'],['Worship','What do they ask of followers?'],['Favour','What earns their help or their anger?']]),
   card('character','Hero','star',[text('calling','Calling'),links('allies','Allies','character')],[
     ['First impression','What do people recognise this hero for?'],['Vow','Who are they sworn to protect?'],['Dilemma','What might make them break that promise?']]),
   card('character','Mage','wand',[text('tradition','Arcane tradition'),links('spells','Spells','item')],[
@@ -175,27 +241,21 @@ const cardTemplates:Template[]=[
 export const sessionLayouts: Template[] = [
   {
     id: 'campaign-session', name: 'Campaign session', typeId: 'session', icon: 'book-open',
-    description: 'Pick up last session’s threads with a strong start, flexible scenes and clues.',
+    description: 'Prepare the opening, follow the party’s choices and pick up next time.',
     body: g([
-      ['Quest Board', 'Which open quest needs attention tonight? Link it and name the next decision.'],
-      ['Party Review', 'Give each character one opportunity or complication tied to a personal goal.'],
+      ['Party Review', 'Which goal or loose end could draw a character in tonight?'],
       ['Strong Start', 'What interrupts the party before anyone can settle in?'],
     ]) + '> [!read-aloud] Opening\n> \n\n' + g([
-      ['Major Scenes', 'One or two likely scenes. Where are they, who wants what, and what might go wrong?'],
-      ['Minor Scenes', 'Keep a short encounter or discovery ready for an unexpected detour.'],
-      ['Secrets and Clues', 'List a few discoveries the party can make anywhere. Check them off as they surface.'],
-      ['NPCs', 'Who might appear? Give each a motive and a memorable detail.'],
-      ['Locations', 'Link each place and jot down three things the party will notice.'],
-      ['Downtime', 'What changed between sessions? Who finished a project or called in a favour?'],
-      ['Monsters', 'Link likely foes and note what might end a fight early.'],
-      ['Rewards', 'What treasure, information or favour could change hands?'],
-      ['Log', 'Record decisions, new names and what the party took away.'],
-      ['Next Time', 'Where did you stop? What did the players decide to do next?'],
+      ['Scenes', 'Where could the party go, and what might get in the way?'],
+      ['Secrets and Clues', 'What can they discover wherever they go?'],
+      ['People and Places', 'Link the key locations, allies and foes. What makes each memorable?'],
+      ['Log', 'Record decisions, discoveries and rewards as you play.'],
+      ['Next Time', 'Where did you stop? What did the party decide to do next?'],
     ]),
   },
   {
     id: 'one-shot', name: 'One-shot', typeId: 'session', subtype: 'One-shot', icon: 'hourglass',
-    description: 'Run a self-contained adventure with a time budget and a clear ending.',
+    description: 'Pace a single adventure from hook to finale.',
     fields: [{key:'setting',label:'Setting',kind:'link',ref:'location'},text('levels','Levels'),text('length','Duration')],
     body: g([
       ['Premise', 'What is the job, why does the party care, and how long do they have?'],
@@ -242,7 +302,7 @@ export const BUILTIN_TEMPLATES: Template[] = [
   },
   {
     id: 'region', name: 'Region', typeId: 'location', subtype: 'Region', icon: 'map',
-    description: 'Plan travel, landmarks and the local food web.',
+    description: 'A stretch of land to travel through, with its landmarks and wildlife.',
     fields: [text('climate', 'Climate'), risk, links('flora', 'Flora'), links('fauna', 'Fauna'), links('routes', 'Routes', 'location')],
     body: g([
       ['Crossing the border', 'What changes underfoot, overhead and in the distance?'],
@@ -253,7 +313,7 @@ export const BUILTIN_TEMPLATES: Template[] = [
   },
   {
     id: 'poi', name: 'Point of interest', typeId: 'location', subtype: 'Landmark', icon: 'map-pin',
-    description: 'A single map pin the party can investigate in a few minutes.',
+    description: 'One small spot on the map that the party can look into in a few minutes.',
     fields: [risk, links('nearby', 'Nearby', 'location'), links('leads', 'Leads to', 'quest')],
     body: g([
       ['Approach', 'What is visible from a distance? How can the party reach it?'],
@@ -263,7 +323,7 @@ export const BUILTIN_TEMPLATES: Template[] = [
   },
   {
     id: 'affliction', name: 'Affliction', typeId: 'lore', subtype: 'Affliction', icon: 'skull',
-    description: 'A curse, illness or poisoning with recognisable signs and remedies.',
+    description: 'A curse, illness or poison: its signs, what it does and how to cure it.',
     fields: [text('spread', 'Exposure'), text('save', 'Saving throw'), links('cure', 'Remedies'), links('origin', 'Sources')],
     body: g([
       ['Symptoms', 'What would a companion notice first? What confirms the diagnosis?'],
@@ -273,7 +333,7 @@ export const BUILTIN_TEMPLATES: Template[] = [
   },
   {
     id: 'ancestry', name: 'Ancestry', typeId: 'lore', subtype: 'Ancestry', icon: 'users',
-    description: 'Origins, everyday life and differences between communities.',
+    description: 'Where a people come from, how they live and how their communities differ.',
     fields: [text('size', 'Size'), text('lifespan', 'Lifespan'), links('homeland', 'Homelands', 'location'), links('languages', 'Languages', 'lore')],
     body: g([
       ['Physical traits', 'Which traits vary between individuals? What changes with age?'],
@@ -284,7 +344,7 @@ export const BUILTIN_TEMPLATES: Template[] = [
   },
   {
     id: 'language', name: 'Language', typeId: 'lore', subtype: 'Language', icon: 'feather',
-    description: 'Names, speech patterns and phrases you can use in dialogue.',
+    description: 'A language, with names and phrases to use when you speak as someone.',
     fields: [text('script', 'Script'), links('known_by', 'Speakers'), links('origin', 'Origin'), links('texts', 'Written works')],
     body: g([
       ['Pronunciation', 'Which sounds and stresses make it recognisable?'],
@@ -306,7 +366,7 @@ export const BUILTIN_TEMPLATES: Template[] = [
   },
   {
     id: 'recipe', name: 'Recipe', typeId: 'item', subtype: 'Consumable', icon: 'sparkles',
-    description: 'Connect harvests to ingredients, crafting and effects.',
+    description: 'How to make something: its ingredients, the steps and what it does.',
     fields: [links('ingredients', 'Ingredients'), text('tools', 'Tools'), text('time', 'Preparation time'), text('yield', 'Yield'), links('teachers', 'Taught by', 'character')],
     body: g([
       ['Finished form', 'How can the party recognise a successful batch?'],
@@ -317,7 +377,7 @@ export const BUILTIN_TEMPLATES: Template[] = [
   },
   {
     id: 'plane', name: 'Plane of existence', typeId: 'location', subtype: 'Plane', icon: 'globe',
-    description: 'A realm with its own laws, thresholds and ways home.',
+    description: 'A whole other realm with its own laws, and the ways in and out.',
     fields: [links('portals', 'Thresholds', 'location'), text('time_flow', 'Passage of time'), links('residents', 'Inhabitants'), risk],
     body: g([
       ['Crossing over', 'What opens the way? What tells travellers they have arrived?'],
@@ -328,7 +388,7 @@ export const BUILTIN_TEMPLATES: Template[] = [
   },
   {
     id: 'mystery', name: 'Mystery', typeId: 'quest', subtype: 'Mystery', icon: 'search',
-    description: 'Prepare several paths to a discovery without scripting the solution.',
+    description: 'Something for the party to work out, with several clues that lead to the answer.',
     fields: [links('witnesses', 'Witnesses', 'character'), links('evidence', 'Evidence', 'item'), links('sites', 'Investigation sites', 'location')],
     body: g([
       ['Opening question', 'What feels wrong? What can the party investigate immediately?'],
@@ -340,7 +400,7 @@ export const BUILTIN_TEMPLATES: Template[] = [
   ...sessionLayouts,
   {
     id: 'scene', name: 'Playable scene', typeId: 'session', subtype: 'Scene', icon: 'swords',
-    description: 'Keep the opening, cast and possible exits beside your session notes.',
+    description: 'Prepare one encounter with several ways through.',
     fields: [links('locations', 'Locations', 'location'), links('cast', 'Cast', 'character'), links('creatures', 'Creatures', 'creature'), links('next', 'Possible exits')],
     body: '> [!read-aloud] Opening\n> \n\n' + g([
       ['At stake', 'What is changing right now? What happens if nobody intervenes?'],
@@ -351,14 +411,14 @@ export const BUILTIN_TEMPLATES: Template[] = [
   },
   {
     id: 'roll-table', name: 'Roll table', typeId: 'lore', subtype: 'Roll table', icon: 'list-ordered',
-    description: 'Make a generator for DM Sidekick using a list or weighted table.',
+    description: 'A list you roll on, such as names or weather. Sidekick can roll it for you.',
     body: g([
       ['Results', 'Write one bullet per result, or use a Markdown table with a dice column and non-overlapping ranges.'],
     ]) + '- ',
   },
   {
     id: 'npc-quick', name: 'Quick NPC', typeId: 'character', subtype: 'NPC',
-    description: 'Just enough to play them tonight.',
+    description: 'A short page for anyone the party meets, with just enough to play them tonight.',
     body: g([
       ['At the Table', 'How do they look and sound in one line? What will the players notice first?'],
       ['Wants', 'What do they want right now, and what will they do to get it?'],
@@ -378,7 +438,7 @@ export const BUILTIN_TEMPLATES: Template[] = [
   },
   {
     id: 'settlement', name: 'Settlement', icon:'house', fields:[text('population','Population'),text('trade','Trade'),links('leaders','Leaders','character')], typeId: 'location', subtype: 'Settlement',
-    description: 'A town or city the party can walk around in.',
+    description: 'Any place where people live, with streets to walk, people to meet and trouble to find.',
     body: g([
       ['At a Glance', 'What do travellers see, hear and smell as they arrive?'],
       ['Who Runs It', 'Who is in charge, and who really holds the power?'],
@@ -407,7 +467,7 @@ export const BUILTIN_TEMPLATES: Template[] = [
   },
   {
     id: 'faction', name: 'Faction', typeId: 'faction',
-    description: 'A group with goals, members and enemies.',
+    description: 'Any group with its own goals, members and enemies. Use it when no other kind fits.',
     body: g([
       ['Goals', 'What does the group want, publicly and secretly?'],
       ['Members', 'Who leads it, and who are the faces the party will meet?'],
@@ -417,7 +477,7 @@ export const BUILTIN_TEMPLATES: Template[] = [
   },
   {
     id: 'quest', name: 'Quest log', typeId: 'quest',
-    description: 'A job, mystery or goal for the party.',
+    description: 'A job or goal for the party: who asked, what to do and what they get for it.',
     body: g([
       ['Hook', 'How does the party hear about it, and why should they care?'],
       ['Goal', 'What does success look like?'],
@@ -427,12 +487,12 @@ export const BUILTIN_TEMPLATES: Template[] = [
   },
   {
     id: 'session', name: 'Session log', typeId: 'session',
-    description: 'Record what happened, discoveries, rewards and where to begin next time.',
+    description: 'Record what happened, what changed and where to resume.',
     body: SESSION_BODY,
   },
   {
     id: 'item', name: 'Magic item', typeId: 'item',
-    description: 'An item with a story and an effect.',
+    description: 'A magic item: what it looks like, what it does and where it came from.',
     body: g([
       ['Description', 'What does it look and feel like?'],
       ['Properties', 'What does it do at the table? Rarity, attunement, charges.'],
@@ -441,7 +501,7 @@ export const BUILTIN_TEMPLATES: Template[] = [
   },
   {
     id: 'creature', name: 'Creature', typeId: 'creature',
-    description: 'A monster or beast of your world.',
+    description: 'A monster or animal: how it looks, lives, hunts and fights.',
     body: g([
       ['Appearance', 'What do the players see first?'],
       ['Behaviour', 'How does it act when it is not fighting? What makes it flee?'],
@@ -451,7 +511,7 @@ export const BUILTIN_TEMPLATES: Template[] = [
   },
   {
     id: 'event', name: 'Historic event', typeId: 'event',
-    description: 'Something that happened, with a date on the timeline.',
+    description: 'Something that happened in your world. Give it a date to see it on the Timeline.',
     body: g([
       ['What Happened', 'Describe the event in a few lines.'],
       ['Who Was There', 'Link the people and factions involved.'],
@@ -460,14 +520,15 @@ export const BUILTIN_TEMPLATES: Template[] = [
   },
   {
     id: 'deity', name: 'Deity or spirit', typeId: 'lore', subtype: 'Religion',
-    description: 'A god, spirit or power people worship.',
+    description: 'A god, spirit or power that people worship, and how they worship it.',
     body: g([
       ['Domain', 'What do they rule over or care about?'],
       ['Worship', 'How do people honour them? Who are the faithful?'],
       ['Symbols', 'What signs, colours or places are theirs?'],
     ]),
   },
-];
+// A card named after its kind is explained the same way wherever you pick it.
+].map((t) => ({ ...t, description: kindHelp(t.typeId, t.name) || t.description }));
 
 export function templatesFor(typeId: string | null, custom: Template[]): Template[] {
   const all = [...custom, ...BUILTIN_TEMPLATES];

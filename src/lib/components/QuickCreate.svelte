@@ -2,7 +2,7 @@
   import {onMount} from 'svelte';
   import {app} from '../store.svelte';
   import {QUICK_TYPES,cardTypeIds} from '../seed';
-  import {foldersFor,noteKinds,isPartyMember} from '../noteFolders';
+  import {foldersFor,noteKinds} from '../noteFolders';
   import {api} from '../api';
   import Icon from './Icon.svelte';
   import type {PageType} from '../types';
@@ -19,10 +19,8 @@
     const key=Object.keys(QUICK_TYPES).find(k=>ids.get(k)===t.id);
     const priority=key?QUICK_TYPES[key].map(sub=>sub.toLowerCase()):[];
     const rankSub=(s:string)=>priority.includes(s.toLowerCase())?priority.indexOf(s.toLowerCase()):priority.length;
-    if(t.id===ids.get('session'))return presets.filter(p=>p.typeId===t.id&&p.id!=='scene').map(p=>p.name);
-    const options=noteKinds(t,key).filter(s=>key!=='character'||!isPartyMember(s));
-    if(key==='character' && query.trim() && matches('party member'))options.push('Party member');
-    return options.sort((a,b)=>rankSub(a)-rankSub(b));
+    if(t.id===ids.get('session'))return presets.filter(p=>p.typeId===t.id).map(p=>p.name);
+    return noteKinds(t,key).sort((a,b)=>rankSub(a)-rankSub(b));
   }
   const rank=(id:string)=>order.includes(id)?order.indexOf(id):order.length;
   const types=$derived([...app.types].sort((a,b)=>rank(a.id)-rank(b.id)));
@@ -35,6 +33,10 @@
   function sections(t:PageType){
     const prefix=t.name+' '+t.plural+' ';
     if(t.id===ids.get('location'))return foldersFor('location',t,[]).map(f=>({label:f.label,options:f.kinds.filter(k=>k&&matches(prefix+'Atlas '+f.label+' '+k))})).filter(f=>f.options.length);
+    if(t===people){
+      const list=foldersFor('character',t,[]).map(f=>({label:f.label,options:f.kinds.filter(k=>k&&matches(prefix+f.label+' '+k))})).filter(f=>f.options.length);
+      return query.trim()&&matches('party member')?[...list,{label:'Party',options:['Party member']}]:list;
+    }
     const options=choices(t).filter(sub=>matches(prefix+sub));
     return options.length?[{label:'',options}]:[];
   }
@@ -53,7 +55,7 @@
     busy=true;
     try{
       await action();
-      app.gallery=null;
+      if(app.gallery?.quick)app.gallery=null;
     }catch{
       error='Could not create this entry. Check your campaign folder.';
     }finally{busy=false}
@@ -66,6 +68,7 @@
     });
   }
   function note(t:PageType,sub=''){
+    if(!sub)return create(async()=>{await app.chooseNote(t.id,{blank:true})});
     const guide=sub?preset(t,sub):undefined;
     if(guide&&t.id===ids.get('session'))return create(()=>app.createFrom(guide));
     return create(()=>guide?app.createFrom({...guide,subtype:sub}):app.newPage(t.id,'',{subtype:sub}));
@@ -77,13 +80,13 @@
   <div class="paper">
     <header>
       <h2>Create</h2>
-      <input class="input" type="search" aria-label="Find a card type" placeholder="Find a card type…" bind:value={query} oninput={()=>scroll.scrollTop=0} bind:this={search}/>
+      <input class="input" type="search" aria-label="Find a card type" placeholder="Search types and templates…" bind:value={query} oninput={()=>scroll.scrollTop=0} bind:this={search}/>
       <button class="btn icon ghost" title="Close" onclick={close}><Icon name="x"/></button>
     </header>
     <nav aria-label="Create and explore">
       <button onclick={canvas} disabled={busy} title="New blank canvas"><Icon name="shapes"/>Canvas</button>
-      <button onclick={()=>app.openGallery()} disabled={busy} title="Open the template gallery"><Icon name="layers"/>Card</button>
-      <button onclick={()=>{close();app.go({name:'graph',tab:'relations'})}} disabled={busy}><Icon name="git-fork"/>Relation tree</button>
+      <button onclick={()=>app.openGallery()} disabled={busy} title="Open the template gallery"><Icon name="layers"/>Templates</button>
+      <button onclick={()=>{close();app.go({name:'graph',tab:'relations'})}} disabled={busy}><Icon name="git-fork"/>Relations</button>
       <button onclick={()=>{close();app.go({name:'timeline'})}} disabled={busy}><Icon name="chart-gantt"/>Timeline</button>
       {#if people && !query.trim()}
         <button class="party" disabled={busy} onclick={()=>note(people!, 'Party member')}><Icon name="users" size={15}/>Party member<Icon name="plus" size={13}/></button>
@@ -95,7 +98,7 @@
         <h3>Card types</h3>
         {#each types as t (t.id)}
           <button aria-pressed={current===t&&!query.trim()} onclick={()=>choose(t)}>
-            <Icon name={t.icon} size={15}/>{t.id==='quest'?'Quest log':t.name}
+            <Icon name={t.icon} size={15}/>{t.name}
             <Icon name="chevron-right" size={13}/>
           </button>
         {/each}
@@ -112,9 +115,9 @@
             <div class="options">
               {#each group.options as sub}
                 {@const guide=preset(g.t,sub)}
-                <button class="choice" aria-label={sub} disabled={busy} onclick={()=>note(g.t,sub)}>
+                <button class="choice" title={app.explain(g.t.id,sub)||guide?.description} aria-label={sub} disabled={busy} onclick={()=>note(g.t,sub)}>
                   <Icon name={guide?.icon??g.t.icon} size={18}/>
-                  <span><strong>{sub}</strong>{#if guide?.description}<small>{guide.description}</small>{/if}</span>
+                  <strong>{sub}</strong>
                 </button>
               {/each}
             </div>
@@ -123,10 +126,7 @@
         {:else}<p>No matching cards. Try a place, character or item.</p>{/each}
       </div>
     </div>
-    <footer>
-      <span>Choose a template or start blank.</span>
-      <button class="btn small" disabled={busy} onclick={()=>app.openGallery()}>All templates <Icon name="chevron-right" size={14}/></button>
-    </footer>
+
   </div>
 </dialog>
 
@@ -134,8 +134,8 @@
   dialog {color:var(--ink);background:var(--bg-note);width:min(830px,94vw);max-height:none;padding:0;margin:auto;border:1px solid var(--line-strong);border-radius:var(--radius);box-shadow:var(--shadow)}
   dialog::backdrop{background:rgb(14 9 7 / .54)}
   .paper{max-height:90vh;display:flex;flex-direction:column}
-  header,nav,footer,nav button,aside button,.section-heading,.choice{display:flex;align-items:center;gap:9px}
-  header,footer{padding:16px 22px;background:var(--bg-raised)}
+  header,nav,nav button,aside button,.section-heading,.choice{display:flex;align-items:center;gap:9px}
+  header{padding:16px 22px;background:var(--bg-raised)}
   h2{font:600 30px/1 var(--font-display);margin:4px auto 0 0}
   header input{max-width:49%;font-size:14px}
   nav{padding:0 22px 12px;background:var(--bg-raised);border-bottom:1px solid var(--line-strong);flex-wrap:wrap;gap:16px}
@@ -151,17 +151,15 @@
   aside button[aria-pressed=true] :global(svg:last-child){opacity:1}
   h3{font:650 10px var(--font-ui);text-transform:uppercase;letter-spacing:.13em;color:var(--ink-2);margin:6px 10px 12px}
   .scroll{padding:19px 22px}
-  .section-heading,footer{justify-content:space-between}
+  .section-heading{justify-content:space-between}
   .section-heading{margin-bottom:13px}
   section+section{margin-top:22px}
   h4{font:600 25px var(--font-display);margin:0;color:var(--h1)}
-  h5{color:var(--accent);font:600 18px var(--font-display);margin:18px 0 8px}
-  .options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
-  .choice{padding:14px 12px;text-align:left;background:var(--bg-raised);color:var(--ink);border:1px solid var(--line);border-radius:var(--radius-sm);align-items:flex-start;gap:11px}
+  h5{color:var(--ink-2);font:600 11px var(--font-ui);text-transform:uppercase;letter-spacing:.08em;margin:16px 0 6px}
+  .options{display:flex;flex-wrap:wrap;gap:7px}
+  .choice{flex:1 0 min(155px,100%);min-width:0;overflow-wrap:anywhere;padding:10px 12px;text-align:left;background:var(--bg-raised);color:var(--ink);border:1px solid var(--line);border-radius:var(--radius-sm);align-items:center;gap:10px}
   .choice :global(svg){flex:none}
   .choice:hover,.choice:focus-visible{border-color:var(--accent);background:var(--bg-input)}
-  strong{font:600 18px var(--font-display)}
-  small{display:block;margin-top:4px;font:12px/1.4 var(--font-ui);color:var(--ink-2)}
-  footer{border-top:1px solid var(--line-strong);color:var(--ink-2);font-size:13px;padding-block:10px}
-  @media(max-width:710px){.catalogue{grid-template-columns:150px minmax(0,1fr)}.options{grid-template-columns:1fr}}
+  strong{font:600 16px var(--font-display)}
+  @media(max-width:710px){.catalogue{grid-template-columns:150px minmax(0,1fr)}.choice{flex-basis:100%}}
 </style>

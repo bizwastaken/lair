@@ -1,6 +1,7 @@
 <script lang="ts">
   // Template gallery: start a page from a guided template (built in, or saved
   // from one of your own pages), or from a type's blank page.
+  import {untrack} from 'svelte';
   import {toolkit} from '../toolkit.svelte';
   import { app } from '../store.svelte';
   import {isWorldFact} from '../props/reference';
@@ -18,7 +19,7 @@
   let fields = $state<string[]>([]);
   let blocks = $state<string[]>([]);
   let query = $state('');
-  let mine = $state(false);
+  let mine = $state(untrack(() => app.prefs.templatesMine));
   const people = $derived(cardTypeIds(app.types).get('character'));
   const list = $derived(app.templatesFor(filter === '_party' ? null : filter).filter(t => {
     if (!app.typeById.has(t.typeId) || (mine && !t.custom) || !matchesTemplate(t,query)) return false;
@@ -42,17 +43,20 @@
     const blank: Template = {
       id: '_blank.' + type.id, typeId: type.id, icon: 'file',
       name: 'Blank ' + type.name.toLowerCase(),
-      description: 'Use the standard page layout without guided prompts.',
+      description: 'An empty page with the usual properties and no writing prompts.',
       body: starterBody(type,cardTypeIds(app.types).get('session')===type.id)
     };
     if (type.id===cardTypeIds(app.types).get('session')) {
-      if (blank.body.trim()===SESSION_BODY.trim()) return list;
+      const first=app.kind==='oneshot'?'one-shot':'campaign-session';
+      const ordered=[...list].sort((a,b)=>Number(b.id===first)-Number(a.id===first)||Number(a.id==='scene')-Number(b.id==='scene'));
+      if (blank.body.trim()===SESSION_BODY.trim()) return ordered;
       blank.name='Default session';
       blank.description='Use the session layout set in this campaign.';
-      return matchesTemplate(blank,query) ? [...list,blank] : list;
+      return matchesTemplate(blank,query) ? [...ordered,blank] : ordered;
     }
     return matchesTemplate(blank,query) ? [blank,...list] : list;
   });
+  const sessionId=$derived(cardTypeIds(app.types).get('session'));
   const selected = $derived(options.find(t=>t.id===selectedId) ?? options[0]);
   function configure(t: Template) {
     chosen = t;
@@ -64,7 +68,10 @@
     if (creating) return;
     creating = true;
     try {
-      await app.createFrom(t);
+      if(!t.subtype){
+        await app.chooseNote(t.typeId,{template:t});
+        if(app.gallery)return;
+      }else await app.createFrom(t);
       chosen = null;
     } catch { app.notify('Could not create the page.', 'error'); }
     finally { creating = false; }
@@ -155,12 +162,20 @@
             </div>
             <div class="actions">
               <button class="btn small" disabled={creating} onclick={()=>configure(selected)}>Customise</button>
-              <button class="btn small primary" disabled={creating} onclick={()=>create(selected)}><Icon name="plus" size={14}/>Create page</button>
+              <button class="btn small primary" disabled={creating} onclick={()=>create(selected)}><Icon name="plus" size={14}/>Create {selected.typeId===sessionId?'session':'page'}</button>
             </div>
           </header>
+          {#if selected.custom}
+            {@const own=selected}
+            <label class="own">What it’s for
+              <input class="input" value={own.description} placeholder="One line to remind you when to use it" onchange={e=>app.explainTemplate(own.id,e.currentTarget.value)}/>
+            </label>
+          {:else if selected.typeId!==sessionId}<p class="about">{selected.description}</p>{/if}
           {#if props.length}
-            <h3>Infobox</h3>
-            <div class="props">{#each props as name}<span>{name}</span>{/each}</div>
+            <details open={selected.typeId!==sessionId}>
+              <summary>Infobox · {props.length} fields</summary>
+              <div class="props">{#each props as name}<span>{name}</span>{/each}</div>
+            </details>
           {/if}
           <h3>Sections</h3>
           <ol>
@@ -201,10 +216,14 @@
   .choice[aria-pressed=true]{box-shadow:inset 3px 0 var(--h1);border-color:var(--h1);background:var(--bg-input)}
   strong{font:600 19px/1.15 var(--font-display)}
   .desc,li p{display:block;font:400 13px/1.5 var(--font-ui);margin:4px 0 0;color:var(--ink-2)}
+  .preview summary{cursor:pointer;margin:14px 0 8px;font:500 13px var(--font-ui);color:var(--ink-2)}
   .preview{min-width:0;overflow:auto;background:var(--bg-raised);border:1px solid var(--line-strong);border-top:3px solid var(--h1);border-radius:4px;padding:0 clamp(16px,2cqi,30px) 16px;align-self:start;width:100%;max-height:100%;overflow-wrap:anywhere}
   .preview header{position:sticky;top:0;padding:20px 0 14px;border-bottom:1px solid var(--line-strong);background:var(--bg-raised)}
   h2{font:600 30px/1.1 var(--font-display);color:var(--ink);margin:8px 0 0}
   h3{font:650 11px var(--font-ui);letter-spacing:.1em;text-transform:uppercase;color:var(--h1);margin:24px 0 12px}
+  .about{margin:14px 0 0;font:14.5px/1.5 var(--font-ui);color:var(--ink)}
+  .own{display:block;margin-top:14px;font-size:13px;color:var(--ink-2)}
+  .own input{width:100%;margin-top:5px}
   .props{flex-wrap:wrap;gap:5px}
   .props span{font-size:12px;border:1px solid var(--line-strong);border-radius:4px;padding:4px 8px}
   ol{list-style:none;padding:0;margin:0}

@@ -8,14 +8,17 @@
   import {compendium,type Entry} from './compendium.svelte';
   import {drawer} from './reference.svelte';
   import {library} from './library.svelte';
-  import {roll} from './dice';
+  import {roll,variant,natural} from './dice';
+  import {showMenu} from '../contextmenu.svelte';
   let {entry,preview=false,close}:{entry:Entry;preview?:boolean;close?:()=>void}=$props();
   const d=$derived(entry.data);
+  const rule=$derived(entry.kind==='rule');
+  const ruleNamed=(title:string)=>library.rules.find(r=>r.name.toLowerCase()===title.toLowerCase());
   const facts=$derived(referenceFacts(entry));
   const body=$derived.by(()=>{
     const extra=words(d.at_higher_levels);
     const text=words(d.description)+(extra?'\n\n**At Higher Levels.** '+extra:'');
-    return text?render(text,{resolve:t=>app.pageByTitle.get(t.toLowerCase()),showSecrets:false}):'';
+    return text?render(text,{resolve:t=>rule&&ruleNamed(t)?{id:'rule:'+t,type_id:'rule'}:app.pageByTitle.get(t.toLowerCase()),showSecrets:rule}):'';
   });
   function rollText(node:HTMLElement,html:string){
     function refresh(value:string){
@@ -40,29 +43,51 @@
     refresh(html);
     return {update:refresh};
   }
+  /** Roll into the Dice log, named after the creature and what it is doing. */
+  function throwDice(button:HTMLElement,expr:string,how=''){
+    const result=roll(expr);
+    if(!result)return;
+    const what=button.dataset.label??button.closest('p')?.querySelector('.nm')?.textContent?.trim().replace(/( \(.*\))?\.$/,'');
+    result.label=[entry.name,what,how].filter(Boolean).join(' · ');
+    app.logRoll(result);
+    const face=natural(result);
+    app.notify(result.label+': '+result.total+(face?' (natural '+face+')':''));
+  }
+  function choose(e:MouseEvent){
+    const button=(e.target as HTMLElement).closest<HTMLElement>('[data-roll]');
+    const expr=button?.dataset.roll;
+    if(!button||!expr)return;
+    const d20=/^\s*1?d20(?!\d)/i.test(expr);
+    showMenu(e,d20?[
+      {label:'Roll',icon:'dices',hint:expr,run:()=>throwDice(button,expr)},
+      {label:'Advantage',icon:'arrow-up',run:()=>throwDice(button,variant(expr,'advantage'),'advantage')},
+      {label:'Disadvantage',icon:'arrow-down',run:()=>throwDice(button,variant(expr,'disadvantage'),'disadvantage')}
+    ]:[
+      {label:'Roll',icon:'dices',hint:expr,run:()=>throwDice(button,expr)},
+      {label:'Critical hit',icon:'sparkles',hint:variant(expr,'critical'),run:()=>throwDice(button,variant(expr,'critical'),'critical')}
+    ]);
+  }
   function click(e:MouseEvent){
     const el=e.target as HTMLElement;
-    const dice=el.closest<HTMLElement>('[data-roll]')?.dataset.roll;
-    if(dice){
-      const result=roll(dice);
-      if(result)app.notify(entry.name+' · '+dice+' = '+result.total);
-      return;
-    }
+    const button=el.closest<HTMLElement>('[data-roll]');
+    if(button?.dataset.roll){throwDice(button,button.dataset.roll);return}
     const link=el.closest<HTMLAnchorElement>('a.wikilink');
     if(!link)return;
     e.preventDefault();
     const title=link.dataset.title??'';
     const key=title.split('/').at(-1)?.toLowerCase()??'';
+    // Rules link to other rules, even where an item has the same name.
+    const linked=ruleNamed(title.split('/').at(-1)??'');
+    if(rule&&linked){drawer.showRule(linked.name,linked.category,linked.url);return}
     const hit=compendium.bySlug(title)??compendium.entries.find(x=>x.name.toLowerCase()===key&&x.data.edition===d.edition)??compendium.entries.find(x=>x.name.toLowerCase()===key);
     if(hit){drawer.showEntry(hit);return}
-    const rule=library.rules.find(r=>r.name.toLowerCase()===key);
-    if(rule)drawer.showRule(rule.name,rule.category,rule.url);
+    if(linked)drawer.showRule(linked.name,linked.category,linked.url);
     else if(app.pageByTitle.has(title.toLowerCase()))app.openTitle(title);
     else app.notify('No matching reference found.');
   }
 </script>
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
-<article class="reference-card" onclick={click}>
+<article class="reference-card" onclick={click} oncontextmenu={choose}>
   <header>
     <h3>{entry.name||'New creature'}</h3>
     <small>{sourceName(entry)}</small>
@@ -96,6 +121,11 @@
   }
   :global(.manuscript) .reference-card{--card-paper:var(--bg-embed);--card-red:var(--link)}
   header{display:flex;align-items:start;gap:1px}
+  :global(html.theme-cards) .reference-card{
+    --card-paper:var(--bg-note);--card-ink:var(--ink);--card-red:var(--accent);
+    --card-muted:var(--ink-2);--card-tint:var(--accent-soft);--card-trim:var(--line-strong);
+    --copper:var(--accent);color-scheme:inherit
+  }
   h3{font:650 24px/1.06 var(--font-display);font-variant:small-caps;letter-spacing:.025em;flex:1;min-width:0;margin:2px 4px 0 0;color:var(--card-red)}
   small{font-size:10.5px;line-height:1.22;text-align:right;color:var(--card-muted);max-width:35%;margin:2px 6px 0 0}
   .close{display:grid;place-items:center;color:var(--card-muted);height:24px;width:22px}
@@ -111,5 +141,6 @@
   .copy :global(table){width:100%;font-size:12px;border-collapse:collapse}
   .copy :global(td),.copy :global(th){padding:4px;border:1px solid var(--card-tint)}
   .copy{overflow-x:auto}
+  .copy :global(h2),.copy :global(h3){font:600 16px/1.2 var(--font-display);margin:12px 0 4px;color:var(--card-red)}
   @container(max-width:320px){h3{font-size:20px}small{max-width:30%;font-size:10px}}
 </style>

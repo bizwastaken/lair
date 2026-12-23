@@ -1,36 +1,52 @@
 <script lang="ts">
+  import {untrack} from 'svelte';
   import Icon from '../components/Icon.svelte';
   import { app } from '../store.svelte';
   import { compendium, type Entry } from '../tools/compendium.svelte';
   import { drawer } from '../tools/reference.svelte';
   import { library, type RuleFile } from '../tools/library.svelte';
-  library.load();
+  import StarterNote from '../tools/StarterNote.svelte';
+  import {newest} from '../tools/compendiumFilter';
+  import {excerpt,mentionOnly,normal,plain,rankRule} from '../tools/ruleSearch';
+  import {words} from '../tools/referenceFormat';
+  void library.readRules();
+  // The library may still be loading for another tool, or change in Settings.
+  $effect(()=>{if(library.status==='ready')void library.readRules()});
   compendium.load();
   const groups=['All','Rules','Conditions','Spells'] as const;
-  let group=$state<typeof groups[number]>('All');
+  let group=$state<typeof groups[number]>(untrack(()=>app.prefs.rulesOpen));
   let q=$state(''), cat=$state(''), level=$state(''), limit=$state(40);
   let results:HTMLDivElement;
+  type Found=typeof index[number]&{rank:number};
   type Hit={key:string;name:string;kind:string;detail:string;rule?:RuleFile;entry?:Entry};
-  const normalized=(s:string)=>s.toLowerCase().replace(/[’']/g,'').replace(/[-_]/g,' ').trim();
   const index=$derived.by(()=>{
-    const list:Hit[]=library.rules.map(rule=>({key:rule.url,name:rule.name,kind:rule.category.toLowerCase()==='conditions'?'Conditions':'Rules',detail:rule.category,rule}));
-    for(const entry of compendium.entries){
-      if(!['spell','condition'].includes(entry.kind))continue;
+    const list:Hit[]=library.listed.map(rule=>({key:rule.url,name:rule.name,kind:rule.category.toLowerCase()==='conditions'?'Conditions':'Rules',detail:rule.category,rule}));
+    // The DM's own note comes first, so a condition in both places shows once.
+    const written=new Set(library.listed.filter(r=>library.ruleNotes.get(r.url)?.text).map(r=>normal(r.name)));
+    for(const entry of newest(compendium.entries.filter(e=>e.kind==='spell'||e.kind==='condition'))){
       const spell=entry.kind==='spell';
+      if(!spell&&written.has(normal(entry.name)))continue;
       const detail=[spell?(entry.data.level?'Level '+entry.data.level:'Cantrip'):'Condition',entry.source,entry.data.edition].filter(Boolean).join(' · ');
       list.push({key:entry.kind+entry.slug,name:entry.name,kind:spell?'Spells':'Conditions',detail,entry});
     }
-    return list.map(h=>({...h,text:normalized(h.name),meta:normalized(h.detail+' '+(h.entry?.data.school??''))}));
+    return list.map(h=>{
+      const text=h.rule?library.ruleNotes.get(h.rule.url)?.text??'':plain(words(h.entry?.data.description));
+      return {...h,text,search:normal(text),meta:h.detail+' '+(h.entry?.data.school??'')};
+    });
   });
-  const categories=$derived([...new Set(library.rules.map(r=>r.category))].sort());
-  const needle=$derived(normalized(q));
+  const categories=$derived([...new Set(library.listed.map(r=>r.category))].sort());
+  const needle=$derived(normal(q));
   const hits=$derived.by(()=>{
-    const words=needle.split(/\s+/);
-    const score=(h:typeof index[number])=>h.text===needle?0:h.text.startsWith(needle)?1:h.text.includes(needle)?2:3;
-    return index.filter(h=>(group==='All'||h.kind===group)&&(!cat||h.rule?.category===cat)&&(!level||String(h.entry?.data.level)===level)&&words.every(w=>h.text.includes(w)||h.meta.includes(w)))
-      .sort((a,b)=>score(a)-score(b)||a.name.localeCompare(b.name)||Number(!!b.rule)-Number(!!a.rule)||b.detail.localeCompare(a.detail));
+    const found:Found[]=[];
+    for(const h of index){
+      if(group!=='All'&&h.kind!==group||cat&&h.rule?.category!==cat||level&&String(h.entry?.data.level)!==level)continue;
+      const rank=rankRule(h.name,h.meta,h.search,needle);
+      if(rank>=0)found.push({...h,rank});
+    }
+    return found.sort((a,b)=>a.rank-b.rank||Number(!!b.rule)-Number(!!a.rule)||a.name.localeCompare(b.name));
   });
-  const browsing=$derived(!needle&&!cat&&group==='All');
+  // With no rulebooks to pick from, All lists the conditions and spells instead.
+  const browsing=$derived(!needle&&!cat&&group==='All'&&!!categories.length);
   function reset(){limit=40;if(results)results.scrollTop=0;}
   function open(hit:Hit){
     if(hit.rule)drawer.showRule(hit.name,hit.detail,hit.rule.url);
@@ -40,7 +56,7 @@
 <div class="rules">
   <div class="search">
     <Icon name="search" size={15}/>
-    <input type="search" placeholder="Rule, spell, condition or school" bind:value={q} oninput={reset} onkeydown={e=>{if(e.key==='Enter' && hits[0]&&!browsing)open(hits[0])}}/>
+    <input type="search" placeholder="Search rules, conditions and spells" bind:value={q} oninput={reset} onkeydown={e=>{if(e.key==='Enter' && hits[0]&&!browsing)open(hits[0])}}/>
   </div>
   <nav>
     {#each groups as g}<button aria-pressed={g===group&&!cat} onclick={()=>{group=g;cat='';level='';reset()}}>{g}</button>{/each}
@@ -51,29 +67,31 @@
       {#each Array(10) as _,i}<option value={String(i)}>{i?'Level '+i:'Cantrips'}</option>{/each}
     </select>
   {/if}
+  <StarterNote/>
   <div class="results" bind:this={results}>
     {#if browsing && index.length}
       <div class="label">Rulebooks</div>
       {#each categories as c}
-        <button class="row" onclick={()=>{cat=c;reset()}}><Icon name="book-open" size={14}/><b>{c}</b><small>{library.rules.filter(r=>r.category===c).length}</small></button>
+        <button class="row" onclick={()=>{cat=c;reset()}}><Icon name="book-open" size={14}/><b>{c}</b><small>{library.listed.filter(r=>r.category===c).length}</small></button>
       {/each}
-      {#if !categories.length}<p>Choose Conditions or Spells to browse the compendium.</p>{/if}
     {:else if hits.length}
       <div class="meta">
         {#if cat}<button onclick={()=>{cat='';reset()}}>‹ {cat}</button>{:else}<span>{group}</span>{/if}
         <span>{hits.length} {hits.length===1?'entry':'entries'}</span>
       </div>
-      {#each hits.slice(0,limit) as h}
-        <button class="row" onclick={()=>open(h)}><Icon name={h.rule?'book-open':h.kind==='Spells'?'sparkles':'shield'} size={14}/><b>{h.name}</b><small>{h.detail}</small></button>
+      {#each hits.slice(0,limit) as h,i (h.key)}
+        {#if mentionOnly(h.rank)&&!mentionOnly(hits[i-1]?.rank)}<div class="label">Mentioned in</div>{/if}
+        <button class="row hit" onclick={()=>open(h)}>
+          <b>{h.name}</b><small>{h.detail}</small>
+          {#if h.text&&app.prefs.rulesText}<span>{#each excerpt(h.text,needle,h.name,90) as piece}{#if piece.hit}<mark>{piece.text}</mark>{:else}{piece.text}{/if}{/each}</span>{/if}
+        </button>
       {/each}
       {#if hits.length>limit}<button class="btn" onclick={()=>limit+=40}>Show more</button>{/if}
-    {:else if library.status!=='loading' && compendium.status!=='loading'}
-      <p>{index.length?'No entries match these filters.':'Connect a library with a Rules folder or import a Wayfarer compendium.'}</p>
+    {:else if library.status!=='loading' && !library.reading && compendium.status!=='loading'}
+      <p>{index.length?'No entries match these filters.':'There are no rules to show yet.'}</p>
       {#if index.length}<button class="btn" onclick={()=>{q=cat=level='';group='All';reset()}}>Clear filters</button>{/if}
     {/if}
-    {#if library.status==='loading'||compendium.status==='loading'}<p>Reading local books…</p>
-    {:else if !categories.length||compendium.status==='missing'}
-      <button class="setup" onclick={()=>app.go({name:'settings',tab:categories.length?'world':'device'})}>{categories.length?'Import a vault for spells and conditions':'Set up the rules library'} ↗</button>
+    {#if library.status==='loading'||library.reading||compendium.status==='loading'}<p>Reading local books…</p>
     {/if}
   </div>
 </div>
@@ -90,9 +108,11 @@ nav button[aria-pressed=true]{border-color:var(--accent);color:var(--accent);fon
 .results{overflow:auto;min-height:0;flex:1}
 .meta,.label{justify-content:space-between;padding:5px;color:var(--ink-2);font-size:12px}
 .row{width:100%;border-bottom:1px solid var(--line);gap:9px;padding:9px 6px;text-align:left}
+.row.hit{flex-wrap:wrap;gap:1px 9px;padding:6px}
+.row.hit span{flex-basis:100%;min-width:0;color:var(--ink-2);font-size:12px;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+mark{background:var(--accent-soft);color:var(--ink);font-weight:600}
 .row b{flex:1;font-weight:500;overflow-wrap:anywhere}
 small{max-width:45%;text-align:right;color:var(--ink-2);font-size:11px}
-.row :global(svg),.setup{color:var(--accent)}
-.setup{padding:12px 4px}
+.row :global(svg){color:var(--accent)}
 .row:hover,nav button:hover{background:color-mix(in srgb,var(--accent) 8%,transparent)}
 </style>

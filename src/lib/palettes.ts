@@ -1,3 +1,4 @@
+import type {VaultStyle} from './styleSettings';
 // Colour palettes, the same ones as the "Campaign look" snippet in the owner's Obsidian vault
 // (Style Settings > Campaign look > Palette), so Lair looks like the vault they already use.
 
@@ -64,15 +65,105 @@ const PARCHMENT = P('Manuscript', ['#d8c39f','#e4ceaa','#ecdbb8','#f8ebcf','#fdf
   ['#322119','#5f402d','#796043'], ['#87322a','#a54030','#672119','#80321e','#e6cca1','#713425','#724325','#fff2d6'],
   ['#41231c','#692d22','#823324','#64412d','#71532f','#664636']);
 
-export function applyPalette(id: string | undefined, corners: string | undefined, light = false, parchment = false) {
-  document.documentElement.classList.toggle('manuscript',parchment);
-  light ||= parchment;
-  const base = PALETTES[id ?? ''] ?? PALETTES[DEFAULT_PALETTE];
-  const p = parchment ? PARCHMENT : light
-    ? { ...base, ...LIGHT, accent: base.accentDark, accentLite: base.accent, accentDark: base.accentDark, onAccent: '#fff', tag: '#e6dece', tagText: '#5a5040', rule: base.rule }
+function channels(hex:string){
+  return [1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));
+}
+function mix(a:string,b:string,amount:number){
+  const end=channels(b);
+  return '#'+channels(a).map((v,i)=>Math.round(v+(end[i]-v)*amount).toString(16).padStart(2,'0')).join('');
+}
+function luminance(hex:string){
+  const [r,g,b]=channels(hex).map(n=>n<=10?n/3294.6:((n/255+.055)/1.055)**2.4);
+  return .2126*r+.7152*g+.0722*b;
+}
+export function contrast(a:string,b:string){
+  const x=luminance(a)+.05,y=luminance(b)+.05;
+  return Math.max(x/y,y/x);
+}
+function legible(colour:string,background:string){
+  const direction=luminance(background)>.18?'#000000':'#ffffff';
+  for(let i=0;i<=40;i++){
+    const value=mix(colour,direction,i/40);
+    if(contrast(value,background)>=4.5)return value;
+  }
+  return direction;
+}
+
+export const inks={
+  manuscript:{name:'Manuscript',accent:PARCHMENT.accent},
+  forest:{name:'Forest',accent:'#365438'},
+  indigo:{name:'Indigo',accent:'#394579'},
+  sepia:{name:'Sepia',accent:'#63432c'}
+};
+
+export function colours(style:VaultStyle){
+  const base=PALETTES[style.palette]??PALETTES[DEFAULT_PALETTE];
+  const light=style.theme!=='dark';
+  const p=style.theme==='parchment'?PARCHMENT:light
+    ? {...base,...LIGHT,accent:base.accentDark,tag:LIGHT.input,tagText:LIGHT.soft,link:base.accentDark}
     : base;
-  const r = document.documentElement.style;
+  const surface=light?p.note:p.input;
+  const paperInk=style.theme==='parchment'&&style.ink!=='manuscript'?inks[style.ink].accent:'';
+  const accent=legible(style.accent||paperInk||p.accent,surface);
+  const onAccent=contrast(p.onAccent,accent)>=4.5?p.onAccent:luminance(accent)>.18?'#000000':'#ffffff';
+  const hover=mix(accent,light?'#000000':'#ffffff',.11);
+  const h=p.h.map(c=>style.mono?accent:legible(paperInk?mix(c,paperInk,.7):c,p.note));
+  return {...p,h,accent,onAccent,accentLite:contrast(hover,onAccent)>=4.5?hover:accent,
+    link:style.accent||paperInk?accent:legible(p.link,surface),faint:legible(p.faint,surface)};
+}
+
+/** Trim, leather and lettering over pictures. The brown and gold set belongs to the Manuscript ink;
+ *  every other look gets the same three roles from its own accent. */
+export function trim(style:VaultStyle){
+  const p=colours(style);
+  if(style.theme==='parchment'&&style.ink==='manuscript'&&!style.accent)return {binding:'#36231e',brass:'#e8b46e',art:'#ffda97'};
+  const binding=style.theme==='dark'?p.app:legibleUnder(mix(p.accent,'#17120f',.62),ON_ART);
+  return {binding,brass:style.theme==='parchment'?mix(p.accent,ON_ART,.5):p.accent,art:mix(p.accent,ON_ART,.72)};
+}
+const ON_ART='#fff6e4';
+/** Darken a background until light text reads clearly on it. */
+function legibleUnder(background:string,text:string){
+  for(let i=0;i<=20;i++){
+    const value=mix(background,'#000000',i/20);
+    if(contrast(value,text)>=7)return value;
+  }
+  return '#000000';
+}
+
+export function applyPalette(style:VaultStyle) {
+  const root=document.documentElement;
+  const {corners}=style;
+  const light=style.theme!=='dark',parchment=style.theme==='parchment';
+  root.classList.toggle('manuscript',parchment);
+  root.classList.toggle('line-highlight',style.activeLine);
+  root.classList.toggle('calm',style.calm);
+  root.classList.toggle('striped',style.stripes);
+  root.classList.toggle('box-left',style.boxLeft);
+  root.classList.toggle('hide-hints',!style.hints);
+  root.classList.toggle('large-checks',style.largeChecks);
+  root.classList.toggle('readable-done',style.readableDone);
+  root.dataset.headings=style.headings;
+  root.dataset.tabs=style.tabs;
+  root.classList.toggle('theme-cards',style.cards==='theme');
+  const p=colours(style);
+  const r=root.style;
   const set = (k: string, v: string) => r.setProperty(k, v);
+  set('--font-display',style.sans?'var(--font-ui)':'var(--font-book)');
+  set('--note-font',style.body==='serif'?'var(--font-book)':'var(--font-ui)');
+  set('--note-size',style.size+'px');
+  set('--note-leading',String(style.spacing));
+  set('--text-width',style.width+'px');
+  set('--box-width',style.boxWidth+'px');
+  set('--scroll-width',style.scroll+'px');
+  set('--stripe',style.stripes?'color-mix(in srgb,var(--ink) 4%,var(--bg-raised))':'var(--bg-raised)');
+  set('--nav-bg',parchment?'var(--binding)':p.side);
+  set('--nav-ink',parchment?'var(--on-art)':p.text);
+  const {binding,brass,art}=trim(style);
+  set('--binding',binding);
+  set('--brass',brass);
+  set('--art-accent',art);
+  set('--nav-accent',parchment?(style.accent||style.ink!=='manuscript'?legible(mix(p.accent,ON_ART,.65),binding):'var(--brass)'):p.accent);
+  set('--danger',light?'#90271b':'#f18e7f');
   set('--bg-app', p.app);
   set('--bg-side', p.side);
   set('--bg-note', p.note);
@@ -93,7 +184,7 @@ export function applyPalette(id: string | undefined, corners: string | undefined
   set('--tag-text', p.tagText);
   set('--code', p.code);
   p.h.forEach((c, i) => set(`--h${i + 1}`, c));
-  set('--h-rule', p.rule === false ? '0' : '1');
+  set('--h-rule', style.headings==='underline'?'1':'0');
   const rad = corners === 'round' ? ['10px', '7px'] : corners === 'square' ? ['0px', '0px'] : ['6px', '4px'];
   set('--radius', rad[0]);
   set('--radius-sm', rad[1]);
@@ -106,5 +197,5 @@ export function applyPalette(id: string | undefined, corners: string | undefined
 /** Obsidian Style Settings palette class (cl-pal-dungeon) to a Lair palette id. */
 export function fromStyleSettings(value: string | undefined): string | undefined {
   const id = value?.replace(/^cl-pal-/, '');
-  return id && PALETTES[id] ? id : undefined;
+  return id && Object.hasOwn(PALETTES,id) ? id : undefined;
 }

@@ -1,5 +1,7 @@
 <script lang="ts">
   // 5e travel pace (PHB): speeds, daily distance, and time for a given distance.
+  import {untrack} from 'svelte';
+  import {app} from '../store.svelte';
   const PACES = {
     Slow: { mph: 2, day: 18, note: 'Able to use stealth.' },
     Normal: { mph: 3, day: 24, note: '' },
@@ -7,20 +9,24 @@
   } as const;
   type Pace = keyof typeof PACES;
 
-  let pace = $state<Pace>('Normal');
+  let pace = $state<Pace>(untrack(()=>app.prefs.travelPace));
   let difficult = $state(false);
   let miles = $state<number | null>(null);
 
   const p = $derived(PACES[pace]);
-  const mph = $derived(difficult ? p.mph / 2 : p.mph);
-  const perDay = $derived(difficult ? p.day / 2 : p.day);
+  const km = $derived(app.prefs.travelUnit === 'km');
+  const unit = $derived(km ? 'km' : 'miles');
+  // The book's distances are for an 8 hour day. Kilometres round to the half, so they stay easy to say.
+  const inUnit = (miles: number) => (km ? Math.round(miles * 3.218) / 2 : Math.round(miles * 100) / 100);
+  const mph = $derived(inUnit(difficult ? p.mph / 2 : p.mph));
+  const perDay = $derived(inUnit(((difficult ? p.day / 2 : p.day) * app.prefs.travelHours) / 8));
   const result = $derived.by(() => {
-    if (!miles || miles <= 0) return 'Enter miles to see the travel time.';
+    if (!miles || miles <= 0) return `Enter ${unit} to see the travel time.`;
     const hours = miles / mph;
     const days = Math.floor(miles / perDay);
     const rem = (miles - days * perDay) / mph;
     const h = (x: number) => `${Math.round(x * 10) / 10} h`;
-    return days ? `${days} day${days > 1 ? 's' : ''} and ${h(rem)} at 8 h a day (${h(hours)} total)` : h(hours);
+    return days ? `${days} day${days > 1 ? 's' : ''} and ${h(rem)} at ${app.prefs.travelHours} h a day (${h(hours)} total)` : h(hours);
   });
 </script>
 
@@ -31,13 +37,13 @@
     {/each}
   </div>
   <div class="line">
-    <span><b>{mph}</b> mph</span>
-    <span><b>{perDay}</b> miles a day</span>
+    <span><b>{mph}</b> {km ? 'km/h' : 'mph'}</span>
+    <span><b>{perDay}</b> {unit} a day</span>
     <label class="chk"><input type="checkbox" bind:checked={difficult} /> Difficult terrain</label>
   </div>
   {#if p.note}<div class="note">{p.note}</div>{/if}
   <div class="calc">
-    <input class="input" type="number" min="0" placeholder="Miles" bind:value={miles} />
+    <input class="input" type="number" min="0" placeholder={km ? 'Km' : 'Miles'} aria-label={'Distance in ' + unit} bind:value={miles} />
     <span class="muted">{result}</span>
   </div>
 </div>

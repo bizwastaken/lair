@@ -3,7 +3,9 @@
   import {app} from '../store.svelte';
   import {showMenu} from '../contextmenu.svelte';
   import type {Pane} from '../noteTabs';
-  import {preparationTabs,toolkit,showTool,closeTool} from '../toolkit.svelte';
+  import {grab,markerIn} from '../tabDrag.svelte';
+  import {panes} from '../panes.svelte';
+  import {preparationTabs,toolkit,showTool,closeTool,placeTool,sidekickPage,type Tool} from '../toolkit.svelte';
   import Icon from './Icon.svelte';
 
   let {pane,includeSide=false}:{pane:Pane;includeSide?:boolean}=$props();
@@ -12,9 +14,8 @@
   const activeTool=$derived(pane==='main'?toolkit.current?.name:undefined);
   const current=$derived(pane==='main'?(activeTool?null:app.tabs.active):app.split);
   const destination=$derived(pane==='main'?'side':'main');
-  const format='application/x-gamemaster-tab';
   let strip:HTMLDivElement;
-  let marker=$state<string|null>(null);
+  const marker=$derived(markerIn(pane));
   let stripWidth=$state(0);
 
   $effect(()=>{
@@ -36,38 +37,35 @@
     if(pane==='main')app.go({name:'page',id});
     else app.openSplit(id);
   }
-  function options(e:MouseEvent,id:string){
-    const pinned=app.tabs.locked.includes(id);
+  function toolOptions(e:MouseEvent,tool:Tool){
     showMenu(e,[
+      {head:tool.name,icon:tool.icon},
+      ...(tool===sidekickPage?[]:[{label:'Move to right sidebar',icon:'panel-right',run:()=>placeTool(tool,'top')}]),
+      {label:'Open in its own window',icon:'popout',run:()=>panes.get(tool.name)?.toggle()},
+      {sep:true},
+      {label:'Close tab',icon:'x',run:()=>closeTool(tool)}
+    ]);
+  }
+  function options(e:MouseEvent,id:string){
+    const pinned=app.tabs.locked.includes(id),p=app.pageById.get(id);
+    showMenu(e,[
+      {head:p?.title,icon:app.typeById.get(p?.type_id??'')?.icon},
       {label:pinned?'Unpin tab':'Pin tab',icon:'pin',run:()=>app.pinTab(id)},
       {label:pane==='main'?'Move to right pane':'Move to main pane',icon:'columns-2',run:()=>app.moveTab(id,destination)},
+      {label:'Open in its own window',icon:'popout',run:()=>app.popNote(id)},
       {sep:true},
       {label:'Close tab',icon:'x',disabled:pinned,run:()=>app.closeTab(id)},
-      {label:'Close other tabs',run:()=>{
+      {label:'Close other tabs',icon:'layers',disabled:ids.length<2,run:()=>{
         for(const other of [...ids])if(other!==id&&!app.tabs.locked.includes(other))app.closeTab(other);
       }},
       {label:'Reopen closed tab',icon:'rotate-ccw',hint:'Ctrl Shift T',disabled:!app.tabs.closed.length,run:()=>app.reopenTab()}
     ]);
   }
-  function hover(e:DragEvent){
-    if(!e.dataTransfer?.types.includes(format))return;
-    e.preventDefault();
-    e.dataTransfer.dropEffect='move';
-    marker=(e.target as Element).closest<HTMLElement>('[data-note]')?.dataset.note??'';
-  }
-  function drop(e:DragEvent){
-    const id=e.dataTransfer?.getData(format);
-    if(!id)return;
-    e.preventDefault();
-    app.moveTab(id,pane,marker||null);
-    marker=null;
-  }
 </script>
 
 <nav aria-label={pane==='main'?'Open notes':'Notes beside'} class="rail">
   <!-- svelte-ignore a11y_no_static_element_interactions -->
-  <div class="strip" bind:this={strip} bind:clientWidth={stripWidth} class:atEnd={marker===''} ondragover={hover} ondrop={drop}
-    ondragleave={e=>{if(!strip.contains(e.relatedTarget as Node))marker=null}}
+  <div class="strip" bind:this={strip} bind:clientWidth={stripWidth} class:atEnd={marker===''} data-tab-bar={pane}
     onwheel={e=>{if(Math.abs(e.deltaY)>Math.abs(e.deltaX)&&strip.scrollWidth>strip.clientWidth){e.preventDefault();strip.scrollLeft+=e.deltaY}}}>
     {#if !ids.length&&!workspaces.length}<span class="empty">Drop a note tab here</span>{/if}
     {#each ids as id (id)}
@@ -75,13 +73,12 @@
       {@const pinned=app.tabs.locked.includes(id)}
       {#if p}
         <!-- svelte-ignore a11y_no_static_element_interactions -->
-        <div class="note" data-note={id} class:active={current===id} class:target={marker===id}
+        <div class="note" data-tab={id} class:active={current===id} class:target={marker===id}
           oncontextmenu={e=>options(e,id)}
           onmousedown={e=>{if(e.button===1)e.preventDefault()}}
           onauxclick={e=>{if(e.button===1){e.preventDefault();app.closeTab(id)}}}>
-          <button class="pick" aria-current={current===id?'page':undefined} title={p.title} draggable="true"
-            ondragstart={e=>{if(e.dataTransfer){e.dataTransfer.effectAllowed='move';e.dataTransfer.setData(format,id)}}}
-            ondragend={()=>marker=null}
+          <button class="pick" aria-current={current===id?'page':undefined} title={p.title}
+            onpointerdown={e=>grab(e,{note:id,title:p.title,icon:app.typeById.get(p.type_id)?.icon??'file-text'})}
             onclick={()=>focus(id)}>
             <Icon name={app.typeById.get(p.type_id)?.icon??'file-text'} size={14}/>
             <span>{p.title}</span>
@@ -94,9 +91,10 @@
       {/if}
     {/each}
     {#each workspaces as tool (tool.name)}
-      <div class="note" class:active={activeTool===tool.name}>
+      <!-- svelte-ignore a11y_no_static_element_interactions -->
+      <div class="note" data-tab={tool.name} class:active={activeTool===tool.name} class:target={marker===tool.name} oncontextmenu={e=>toolOptions(e,tool)}>
         <button class="pick" aria-current={activeTool===tool.name?'page':undefined}
-          title={tool.name} onclick={()=>showTool(tool.name)}>
+          title={tool.name} onpointerdown={e=>grab(e,{tool,title:tool.name,icon:tool.icon})} onclick={()=>showTool(tool.name)}>
           <Icon name={tool.icon} size={14}/><span>{tool.name}</span>
         </button>
         <button class="end" aria-label={'Close tab '+tool.name} title="Close tab" onclick={()=>closeTool(tool)}>
@@ -111,8 +109,8 @@
   <button class="add" title="Tab list" onclick={e=>showMenu(e,[
     {label:'Reopen closed tab',icon:'rotate-ccw',disabled:!app.tabs.closed.length,run:()=>app.reopenTab()},
     {sep:true},
-    ...workspaces.map(tool=>({label:tool.name,icon:activeTool===tool.name?'check':tool.icon,run:()=>showTool(tool.name)})),
-    ...ids.map(id=>({label:app.pageById.get(id)?.title,icon:id===current?'check':'file-text',run:()=>focus(id)}))
+    ...workspaces.map(tool=>({label:tool.name,icon:tool.icon,on:activeTool===tool.name,run:()=>showTool(tool.name)})),
+    ...ids.map(id=>({label:app.pageById.get(id)?.title,icon:app.typeById.get(app.pageById.get(id)?.type_id??'')?.icon,on:id===current,run:()=>focus(id)}))
   ])}><Icon name="chevron-down" size={15}/></button>
 </nav>
 

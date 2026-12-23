@@ -5,6 +5,9 @@ import type { LairApi, NoteVersion } from './index';
 import type { BattleMap, Board, Page, PageSummary, PageType, Relation, Settings, WorldMap } from '../types';
 import { extractLinks } from '../links.ts';
 
+// Keep in step with note_facts in db.rs.
+const FACT_KEYS=['role','status','attitude','ancestry','aliases','faction','factions','location','home','residence','settlement','region','residents','inhabitants','locals','leaders','leader','ruler','owner','giver','habitat'];
+
 interface Store {
   settings: Settings;
   types: PageType[];
@@ -13,6 +16,7 @@ interface Store {
   boards?: Board[];
   maps?: WorldMap[];
   battlemaps?:BattleMap[];
+  modules?:{id:string;manifest:string;code:string}[];
   versions?:(NoteVersion & {snapshot:Page})[];
 }
 
@@ -69,6 +73,7 @@ export const localApi: LairApi = {
     return res.json();
   },
   async openReleases() { window.open('https://github.com/bizwastaken/lair/releases','_blank','noopener'); },
+  async openWayfarer(code) { window.open('https://wayfarerclient.party/'+(code?'play.html?device='+encodeURIComponent(code):''),'_blank','noopener'); },
   async deviceConfig() {
     return { last: 'browser', recent: ['browser'], library: null };
   },
@@ -97,6 +102,12 @@ export const localApi: LairApi = {
     return structuredClone(db.settings);
   },
   async closeWorld() {},
+  async shelf() {
+    return [{ folder: 'browser', found: true, settings: structuredClone(db.settings) }];
+  },
+  async forgetWorld() {
+    return { last: null, recent: [], library: null };
+  },
   async pickFolder() {
     return null;
   },
@@ -125,6 +136,20 @@ export const localApi: LairApi = {
       return [];
     }
   },
+  async listModules(){
+    return Promise.all((db.modules??[]).toSorted((a,b)=>a.id.localeCompare(b.id)).map(async m=>{
+      const sum=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(m.manifest.length+':'+m.manifest+m.code));
+      return {folder:m.id,manifest:m.manifest,code:m.code,hash:[...new Uint8Array(sum)].map(b=>b.toString(16).padStart(2,'0')).join('')};
+    }));
+  },
+  async saveModule(id,manifest,code){
+    db.modules=(db.modules??[]).filter(m=>m.id!==id).concat({id,manifest,code});
+    save();
+  },
+  async deleteModule(id){
+    db.modules=(db.modules??[]).filter(m=>m.id!==id);
+    save();
+  },
   async getSettings() {
     return structuredClone(db.settings);
   },
@@ -152,6 +177,13 @@ export const localApi: LairApi = {
   },
   async threadSources(){
     return db.pages.map(p=>[p.id,String(p.props.status??p.props.Status??''),p.body]);
+  },
+  async noteFacts(){
+    return db.pages.flatMap(p=>Object.entries(p.props).flatMap(([key,v])=>{
+      const k=key.toLowerCase();
+      if(!FACT_KEYS.includes(k)||!(Array.isArray(v)||typeof v==='string'||typeof v==='number'))return [];
+      return [[p.id,k,Array.isArray(v)?structuredClone(v):String(v)] as [string,string,unknown]];
+    }));
   },
   async noteVersions(){
     return (db.versions??[]).map(({snapshot,...metadata})=>metadata);
@@ -269,9 +301,12 @@ export const localApi: LairApi = {
     save();
   },
   async mapPins(){
-    return (db.maps??[]).filter(m=>m.data?.pins?.length)
-      .map(m=>({id:m.id,name:m.name,pins:structuredClone(m.data.pins)})).sort((a,b)=>a.name.localeCompare(b.name));
+    return (db.maps??[]).filter(m=>m.data?.pins?.length||m.data?.noteId)
+      .map(m=>({id:m.id,name:m.name,noteId:m.data.noteId,pins:structuredClone(m.data.pins??[])})).sort((a,b)=>a.name.localeCompare(b.name));
   },
+  tvFullscreen: async () => false,
+  closePane: async () => {},
+  setZoom: async () => false,
   async listBattlemaps(){
     return structuredClone(db.battlemaps??[]).sort((a,b)=>a.name.localeCompare(b.name));
   },
@@ -286,13 +321,13 @@ export const localApi: LairApi = {
   async deleteBattlemap(id){
     if(!db.battlemaps?.some(m=>m.id===id))return;
     db.battlemaps=db.battlemaps.filter(m=>m.id!==id);
-    delete db.settings['battle.'+id];
+    delete db.settings['battle.'+id];delete db.settings['scenery.'+id];
     if(db.settings.tableMap===id)delete db.settings.tableMap;
     save();
   },
   async listMaps() {
     return (db.maps ?? [])
-      .map((m) => ({ id: m.id, name: m.name, image: m.image, updated: m.updated, pins: m.data?.pins?.length ?? 0 }))
+      .map((m) => ({ id: m.id, name: m.name, image: m.image, category:m.data?.category, caption:m.data?.caption, updated: m.updated, pins: m.data?.pins?.length ?? 0 }))
       .sort((a, b) => a.name.localeCompare(b.name));
   },
   async getMap(id) {

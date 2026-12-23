@@ -1,4 +1,65 @@
 <script lang="ts" module>
+  import MkFlameKindling from '@lucide/svelte/icons/flame-kindling';
+  import MkLandmark from '@lucide/svelte/icons/landmark';
+  import MkPyramid from '@lucide/svelte/icons/pyramid';
+  import MkGhost from '@lucide/svelte/icons/ghost';
+  import MkKeyRound from '@lucide/svelte/icons/key-round';
+  import MkWandSparkles from '@lucide/svelte/icons/wand-sparkles';
+  import MkMoonStar from '@lucide/svelte/icons/moon-star';
+  import MkSnowflake from '@lucide/svelte/icons/snowflake';
+  import MkTreePalm from '@lucide/svelte/icons/tree-palm';
+  import MkAnvil from '@lucide/svelte/icons/anvil';
+  import DmActivity from '@lucide/svelte/icons/activity';
+  import DmAnchor from '@lucide/svelte/icons/anchor';
+  import DmArrowDownToLine from '@lucide/svelte/icons/arrow-down-to-line';
+  import DmBatteryLow from '@lucide/svelte/icons/battery-low';
+  import DmBed from '@lucide/svelte/icons/bed';
+  import DmBicepsFlexed from '@lucide/svelte/icons/biceps-flexed';
+  import DmBone from '@lucide/svelte/icons/bone';
+  import DmBox from '@lucide/svelte/icons/box';
+  import DmCloudLightning from '@lucide/svelte/icons/cloud-lightning';
+  import DmCrosshair from '@lucide/svelte/icons/crosshair';
+  import DmDice5 from '@lucide/svelte/icons/dice-5';
+  import DmFootprints from '@lucide/svelte/icons/footprints';
+  import DmGrid3x3 from '@lucide/svelte/icons/grid-3x3';
+  import DmHammer from '@lucide/svelte/icons/hammer';
+  import DmHand from '@lucide/svelte/icons/hand';
+  import DmHeartCrack from '@lucide/svelte/icons/heart-crack';
+  import DmLamp from '@lucide/svelte/icons/lamp';
+  import DmMessageCircleQuestion from '@lucide/svelte/icons/message-circle-question';
+  import DmMoveHorizontal from '@lucide/svelte/icons/move-horizontal';
+  import DmPiggyBank from '@lucide/svelte/icons/piggy-bank';
+  import DmRabbit from '@lucide/svelte/icons/rabbit';
+  import DmSailboat from '@lucide/svelte/icons/sailboat';
+  import DmShieldHalf from '@lucide/svelte/icons/shield-half';
+  import DmSpade from '@lucide/svelte/icons/spade';
+  import DmTarget from '@lucide/svelte/icons/target';
+  import DmUtensils from '@lucide/svelte/icons/utensils';
+  import DmArmchair from '@lucide/svelte/icons/armchair';
+  import DmSlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
+  import VtCloudFog from '@lucide/svelte/icons/cloud-fog';
+  import VtBrush from '@lucide/svelte/icons/brush';
+  import VtDoorClosed from '@lucide/svelte/icons/door-closed';
+  import VtLasso from '@lucide/svelte/icons/lasso';
+  import VtScan from '@lucide/svelte/icons/scan';
+  import VtSun from '@lucide/svelte/icons/sun';
+  import VtNotebookText from '@lucide/svelte/icons/notebook-text';
+  import VtTriangleAlert from '@lucide/svelte/icons/triangle-alert';
+  import VtLockKeyhole from '@lucide/svelte/icons/lock-keyhole';
+  import VtEraser from '@lucide/svelte/icons/eraser';
+  import VtMinimize from '@lucide/svelte/icons/minimize';
+  import VtSpline from '@lucide/svelte/icons/spline';
+  import VtCloudRain from '@lucide/svelte/icons/cloud-rain';
+  import VtList from '@lucide/svelte/icons/list';
+  import DoorOpen from '@lucide/svelte/icons/door-open';
+  import Archive from '@lucide/svelte/icons/archive';
+  import Keyboard from '@lucide/svelte/icons/keyboard';
+  import Puzzle from '@lucide/svelte/icons/puzzle';
+  import Toolbox from '@lucide/svelte/icons/toolbox';
+  import Rows2 from '@lucide/svelte/icons/rows-2';
+  import ArrowDown from '@lucide/svelte/icons/arrow-down';
+  import ArrowUp from '@lucide/svelte/icons/arrow-up';
+  import HeartPlus from '@lucide/svelte/icons/heart-plus';
   import Lock from '@lucide/svelte/icons/lock';
   import LockOpen from '@lucide/svelte/icons/lock-open';
   import Waves from '@lucide/svelte/icons/waves';
@@ -27,9 +88,11 @@
   import IcSquare from '@lucide/svelte/icons/square';
   import IcVolume2 from '@lucide/svelte/icons/volume-2';
   import IcHeart from '@lucide/svelte/icons/heart';
+  import Library from '@lucide/svelte/icons/library';
   import IcBookMarked from '@lucide/svelte/icons/book-marked';
   import IcMonitor from '@lucide/svelte/icons/monitor';
   import IcWind from '@lucide/svelte/icons/wind';
+  import ListChecks from '@lucide/svelte/icons/list-checks';
   import IcListOrdered from '@lucide/svelte/icons/list-ordered';
   import IcSkull from '@lucide/svelte/icons/skull';
   import Popout from '@lucide/svelte/icons/square-arrow-out-up-right';
@@ -67,6 +130,7 @@
   import FileText from '@lucide/svelte/icons/file-text';
   import Folder from '@lucide/svelte/icons/folder';
   import Gem from '@lucide/svelte/icons/gem';
+  import Flame from '@lucide/svelte/icons/flame';
   import Hourglass from '@lucide/svelte/icons/hourglass';
   import House from '@lucide/svelte/icons/house';
   import ImageIcon from '@lucide/svelte/icons/image';
@@ -101,6 +165,9 @@
   import UserRound from '@lucide/svelte/icons/user-round';
   import X from '@lucide/svelte/icons/x';
 
+  import Shuffle from '@lucide/svelte/icons/shuffle';
+  import CloudSun from '@lucide/svelte/icons/cloud-sun';
+  import FilePlus from '@lucide/svelte/icons/file-plus';
   import Dna from '@lucide/svelte/icons/dna';
   import Crown from '@lucide/svelte/icons/crown';
   import Wand from '@lucide/svelte/icons/wand';
@@ -115,7 +182,9 @@
   import Grid2X2 from '@lucide/svelte/icons/grid-2x2';
 
   export const ICONS = {
-    lock:Lock, 'lock-open':LockOpen, waves:Waves, orbit:Orbit, route: Route, ruler: Ruler, 'brick-wall': BrickWall, circle: Circle, triangle: Triangle, 'grid-2x2': Grid2X2,
+    'activity':DmActivity, 'anchor':DmAnchor, 'arrow-down-to-line':DmArrowDownToLine, 'battery-low':DmBatteryLow, 'bed':DmBed, 'biceps-flexed':DmBicepsFlexed, 'bone':DmBone, 'box':DmBox, 'cloud-lightning':DmCloudLightning, 'crosshair':DmCrosshair, 'dice-5':DmDice5, 'footprints':DmFootprints, 'grid-3x3':DmGrid3x3, 'hammer':DmHammer, 'hand':DmHand, 'heart-crack':DmHeartCrack, 'lamp':DmLamp, 'message-circle-question':DmMessageCircleQuestion, 'move-horizontal':DmMoveHorizontal, 'piggy-bank':DmPiggyBank, 'rabbit':DmRabbit, 'sailboat':DmSailboat, 'shield-half':DmShieldHalf, 'spade':DmSpade, 'target':DmTarget, 'utensils':DmUtensils, 'armchair':DmArmchair, 'sliders-horizontal':DmSlidersHorizontal,
+    archive:Archive, 'door-open':DoorOpen, lock:Lock, 'lock-open':LockOpen, waves:Waves, orbit:Orbit, route: Route, ruler: Ruler, 'brick-wall': BrickWall, circle: Circle, triangle: Triangle, 'grid-2x2': Grid2X2,
+    puzzle:Puzzle, shuffle:Shuffle, 'cloud-sun':CloudSun, 'file-plus':FilePlus,
     dna:Dna, crown:Crown, wand:Wand, star:Star, tent:Tent, sword:Sword,
     'beer': IcBeer,
     'store': IcStore,
@@ -126,6 +195,7 @@
     'mountain': IcMountain,
     'coins': IcCoins,
     'message-square': IcMessageSquare,
+    keyboard:Keyboard, toolbox:Toolbox,
     'flag': IcFlag,
     'flask-conical': IcFlaskConical,
     'sprout': IcSprout,
@@ -135,9 +205,10 @@
     'panel-left':PanelLeft, 'popout':Popout, 'panel-right':PanelRight, leaf: Leaf, 'arrow-left': ArrowLeft, 'book-open': BookOpen, 'calendar-days': CalendarDays, castle: Castle, check: Check,
     'shapes': Shapes, 'sticky-note': StickyNote, 'image-plus': ImagePlus, 'maximize': Maximize, 'undo-2': Undo2, 'redo-2': Redo2, 'globe': Globe, 'square-dashed': SquareDashed, 'palette': Palette, 'move-right': MoveRight, 'arrow-right-left': ArrowRightLeft, 'minus': Minus,
     'chevron-down': ChevronDown, 'chevron-left': ChevronLeft, 'chart-gantt': ChartGantt, moon: Moon, 'columns-2': Columns2, 'chevron-right': ChevronRight, dices: Dices, eye: Eye, 'eye-off': EyeOff,
-    feather: Feather, 'file-text': FileText, folder: Folder, gem: Gem, hourglass: Hourglass, house: House, image: ImageIcon,
+    feather: Feather, 'file-text': FileText, folder: Folder, gem: Gem, hourglass: Hourglass, flame: Flame, house: House, image: ImageIcon,
     layers: Layers, move: IcMove, 'scissors': IcScissors, 'copy': IcCopy, 'clipboard-paste': IcClipboardPaste, 'bold': IcBold, 'italic': IcItalic, 'heading-2': IcHeading2, 'eye-closed': IcEyeClosed, 'rotate-ccw': IcRotateCcw, ellipsis: Ellipsis, 'corner-left-up': CornerLeftUp, 'layout-dashboard': LayoutDashboard, link: Link, map: MapIcon, 'map-pin': MapPin, network: Network, 'paw-print': PawPrint,
     pencil: Pencil, pin: Pin, plus: Plus, 'scroll-text': ScrollText, search: Search, settings: Settings,
+    'flame-kindling': MkFlameKindling, 'landmark': MkLandmark, 'pyramid': MkPyramid, 'ghost': MkGhost, 'key-round': MkKeyRound, 'wand-sparkles': MkWandSparkles, 'moon-star': MkMoonStar, 'snowflake': MkSnowflake, 'tree-palm': MkTreePalm, 'anvil': MkAnvil,
     shield: Shield, sparkles: Sparkles, swords: Swords, users: Users, 'git-fork': GitFork, 'trash-2': Trash2, 'user-round': UserRound, x: X,
     'music': IcMusic,
     'play': IcPlay,
@@ -146,11 +217,12 @@
     'skip-back': IcSkipBack,
     'square': IcSquare,
     'volume-2': IcVolume2,
-    'heart': IcHeart,
-    'book-marked': IcBookMarked,
+    'heart': IcHeart, 'heart-plus':HeartPlus, 'rows-2':Rows2, 'arrow-down':ArrowDown, 'arrow-up':ArrowUp,
+    'book-marked': IcBookMarked, library: Library,
     'monitor': IcMonitor,
+    'cloud-fog': VtCloudFog, 'brush': VtBrush, 'door-closed': VtDoorClosed, 'lasso': VtLasso, 'scan': VtScan, 'notebook-text': VtNotebookText, 'triangle-alert': VtTriangleAlert, 'lock-keyhole': VtLockKeyhole, 'eraser': VtEraser, 'minimize': VtMinimize, 'spline': VtSpline, 'cloud-rain': VtCloudRain, 'list': VtList, 'sun': VtSun,
     'wind': IcWind,
-    'list-ordered': IcListOrdered,
+    'list-checks':ListChecks, 'list-ordered': IcListOrdered,
     'skull': IcSkull,
 
   } as const;

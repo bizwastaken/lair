@@ -1,5 +1,6 @@
 import { invoke, convertFileSrc } from '@tauri-apps/api/core';
 import { open } from '@tauri-apps/plugin-dialog';
+import { TV_TITLE } from '../screenFit';
 import type { LairApi, LibraryFile } from './index';
 import type { Board, Page, PageType, Relation, WorldMap } from '../types';
 
@@ -21,9 +22,12 @@ export const tauriApi: LairApi = {
   backend: 'sqlite',
   githubReleases: () => invoke('github_releases'),
   openReleases: () => invoke('open_releases'),
+  openWayfarer: (code) => invoke('open_wayfarer', { code: code ?? null }),
   deviceConfig: () => invoke('device_config'),
   openWorld: (folder, create = false) => invoke('open_world', { folder, create }),
   closeWorld: () => invoke('close_world'),
+  shelf: () => invoke('shelf'),
+  forgetWorld: (folder) => invoke('forget_world', { folder }),
   pickFolder: async (title) => {
     const r = await open({ directory: true, multiple: false, title });
     return typeof r === 'string' ? r : null;
@@ -40,6 +44,9 @@ export const tauriApi: LairApi = {
     const files = await invoke<Omit<LibraryFile, 'url'>[]>('list_library');
     return files.map((f) => ({ ...f, url: convertFileSrc(f.path) }));
   },
+  listModules: () => invoke('list_modules'),
+  saveModule: (id, manifest, code) => invoke('save_module', { id, manifest, code }),
+  deleteModule: (id) => invoke('delete_module', { id }),
   getSettings: () => invoke('get_settings'),
   setSetting: (key, value) => invoke('set_setting', { key, value }),
   listTypes: () => invoke('list_types'),
@@ -47,6 +54,7 @@ export const tauriApi: LairApi = {
   deleteType: (id) => invoke('delete_type', { id }),
   listPages: () => invoke('list_pages'),
   threadSources: () => invoke('thread_sources'),
+  noteFacts: () => invoke('note_facts'),
   noteVersions: () => invoke('note_versions'),
   noteVersion: (seq) => invoke('note_version',{seq}),
   getPage: (id) => invoke('get_page', { id }),
@@ -63,6 +71,9 @@ export const tauriApi: LairApi = {
   saveBoard: (b) => invoke('save_board', { board: { id: '', data: { nodes: [], edges: [] }, updated: 0, ...b } as Board }),
   deleteBoard: (id) => invoke('delete_board', { id }),
   mapPins: () => invoke('map_pins'),
+  tvFullscreen: (title) => invoke('tv_fullscreen', { title }),
+  closePane: (title) => invoke('close_pane', { title }),
+  setZoom: async (scale) => { await invoke('set_zoom', { scale, except: TV_TITLE }); return true; },
   listBattlemaps: () => invoke('list_battlemaps'),
   saveBattlemap: (map) => invoke('save_battlemap',{map}),
   deleteBattlemap: (id) => invoke('delete_battlemap',{id}),

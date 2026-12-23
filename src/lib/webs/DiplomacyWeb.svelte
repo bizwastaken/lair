@@ -4,6 +4,7 @@
   import { api } from '../api';
   import type { Relation } from '../types';
   import PanZoom from './PanZoom.svelte';
+  import Scenery from '../components/Scenery.svelte';
   import NodeCard from './NodeCard.svelte';
   import { ATTITUDE_COLORS, attColor } from './attitudes';
 
@@ -53,7 +54,8 @@
 </div>
 
 {#if !members.length}
-  <div class="empty">
+  <Scenery />
+  <div class="empty glass">
     <h2 class="display">Nothing to map yet</h2>
     <p class="muted">
       {everyone ? 'Add relationships on your pages and they appear here.' : 'Add relationships between faction pages (Ally, Rival, Hostile and so on) and the web draws itself. Or show everyone with relationships.'}
@@ -70,7 +72,7 @@
         {@const qy = (a.y + b.y) / 2 + ((m.y * 0.8 - (a.y + b.y) / 2) * 0.35)}
         <path d={`M${a.x},${a.y} Q${qx},${qy} ${b.x},${b.y}`} stroke={attColor(l.attitude)} class:dash={l.attitude === 'rival' || l.attitude === 'neutral'} />
         {#if l.label}
-          <text x={(a.x + b.x) / 4 + qx / 2} y={(a.y + b.y) / 4 + qy / 2} fill={attColor(l.attitude)}>{l.label}</text>
+          <text x={(a.x + b.x) / 4 + qx / 2} y={(a.y + b.y) / 4 + qy / 2}>{l.label}</text>
         {/if}
       {/each}
     </svg>
@@ -95,11 +97,11 @@
     left: 0;
     top: 0;
     overflow: visible;
+    filter: drop-shadow(0 0 1.5px #000b);
   }
   path {
     fill: none;
     stroke-width: 2.2;
-    opacity: 0.85;
   }
   path.dash {
     stroke-dasharray: 7 6;
@@ -108,8 +110,10 @@
     font: italic 13px var(--font-display, serif);
     text-anchor: middle;
     paint-order: stroke;
-    stroke: #0f141c;
-    stroke-width: 4px;
+    fill: var(--ink);
+    stroke: var(--bg-raised);
+    stroke-width: 6px;
+    stroke-linejoin: round;
   }
   .pick {
     position: absolute;
@@ -135,6 +139,8 @@
   .empty {
     margin: auto;
     max-width: 460px;
+    padding: 24px 30px;
+    position: relative;
     text-align: center;
   }
 </style>

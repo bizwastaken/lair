@@ -36,6 +36,20 @@ function remove(t:Tabs,pane:Pane,id:string) {
   if(t[key]===id)t[key]=list[i]??list[i-1]??null;
 }
 
+/** Take a note out of the tabs without closing it, for a window of its own. */
+export function takeTab(t:Tabs,id:string):Pane {
+  const pane=t.side.includes(id)?'side':'main';
+  remove(t,pane,id);
+  return pane;
+}
+
+/** Put `item` before `before`, or at the end. */
+export function reorder<T>(list:T[],item:T,before:T|null):T[]{
+  if(item===before)return list;
+  const rest=list.filter(x=>x!==item),i=before===null?-1:rest.indexOf(before);
+  return i<0?[...rest,item]:[...rest.slice(0,i),item,...rest.slice(i)];
+}
+
 // One editor per note, including during cross-pane moves.
 export function selectTab(t:Tabs,id:string,pane:Pane,before?:string|null) {
   remove(t,pane==='main'?'side':'main',id);

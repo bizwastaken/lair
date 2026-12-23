@@ -1,0 +1,77 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { followOwners, linkParty, mergeSummons } from '../src/lib/tools/webParty.ts';
+import { turnOrder } from '../src/lib/tools/turnOrder.ts';
+
+const row = (name, over = {}) => ({ id: name, name, side: 'party', init: null, bonus: 0, hp: 10, max: 10, temp: 0, ac: 10, conditions: [], ...over });
+let n = 0;
+const options = (over = {}) => ({ uid: () => 'u' + n++, conditions: ['Prone', 'Frightened'], removed: [], rolls: true, ...over });
+const wolf = { id: 'w', name: 'Wolf', init: 2, hp: 11, hpMax: 11, temp: 0, ac: 12, conditions: [] };
+
+test('party rows find their website character by memory, name, then a unique first name', () => {
+  const rows = [row('Élan Dusk'), row('Borin'), row('Sam Reed'), row('Sam Oak'), row('Nickname', { page: 'p1' }), row('Goblin', { side: 'foe' })];
+  linkParty(rows, [
+    { characterId: 'e', name: 'elan dusk' }, { characterId: 'b', name: 'Borin Stone' },
+    { characterId: 's', name: 'Sam' }, { characterId: 'n', name: 'Something Else' }, { characterId: 'g', name: 'Goblin' },
+  ], { p1: 'n' });
+  assert.deepEqual(rows.map((r) => r.character), ['e', 'b', undefined, undefined, 'n', undefined]);
+  assert.equal(linkParty(rows, [{ characterId: 'e', name: 'Borin' }]), false);
+});
+
+test('sharing summons follow their owner and others wait for a roll', () => {
+  let list = [row('Ari', { character: 'a', init: 12 }), row('Orc', { side: 'foe', init: 12 })];
+  mergeSummons(list, [{ characterId: 'a', name: 'Ari', summons: [wolf, { ...wolf, id: 'b', name: 'Beast', shares: true }] }], options());
+  list = followOwners(list);
+  assert.deepEqual(list.map((r) => [r.name, r.init]), [['Ari', 12], ['Beast', 12], ['Orc', 12], ['Wolf', null]]);
+  list[0].init = 20;
+  assert.equal(followOwners(list)[1].init, 20);
+});
+
+test('a player roll replaces an automatic number but never the DM’s', () => {
+  const list = [row('Ari', { character: 'a', init: 12 })];
+  const send = (over, opts) => mergeSummons(list, [{ characterId: 'a', name: 'Ari', summons: [{ ...wolf, ...over }] }], options(opts));
+  send({ roll: 19 }, { rolls: false });
+  assert.equal(list[1].init, null, 'a roll from before this fight is ignored');
+  Object.assign(list[1], { init: 4 });
+  list[1].summon.auto = true;
+  assert.equal(send({ roll: 9 }), true);
+  assert.equal(list[1].init, 9);
+  assert.equal(send({ roll: 9 }), false, 'no news, no change');
+  list[1].init = 15;
+  send({ roll: 9, hp: 6 });
+  assert.equal(list[1].init, 15);
+});
+
+test('health follows the sheet only when the sheet changes', () => {
+  const list = [row('Ari', { character: 'a' })];
+  const send = (over) => mergeSummons(list, [{ characterId: 'a', name: 'Ari', summons: [{ ...wolf, ...over }] }], options());
+  send({});
+  list[1].hp = 3;
+  send({ roll: 5 });
+  assert.equal(list[1].hp, 3);
+  send({ hp: 8, conditions: ['prone', 'Mystery'] });
+  assert.equal(list[1].hp, 8);
+  assert.deepEqual(list[1].conditions, ['Prone']);
+});
+
+test('dismissed summons leave, removed ones stay out, and missing data changes nothing', () => {
+  const list = [row('Ari', { character: 'a' }), row('Wolf', { side: 'foe' })];
+  const member = { characterId: 'a', name: 'Ari' };
+  mergeSummons(list, [{ ...member, summons: [wolf] }], options());
+  assert.equal(list[2].name, 'Wolf (Ari)');
+  assert.equal(mergeSummons(list, [member], options()), false);
+  mergeSummons(list, [{ ...member, summons: [] }], options());
+  assert.equal(list.length, 2);
+  mergeSummons(list, [{ ...member, summons: [wolf] }], options({ removed: ['a w'] }));
+  assert.equal(list.length, 2);
+  mergeSummons(list, [{ characterId: 'zed', name: 'Zed', summons: [wolf] }], options());
+  assert.equal(list.length, 2, 'summons wait until their owner is in the fight');
+});
+
+test('players see whose summon it is but not its health', () => {
+  const list = [row('Ari', { id: 'p', character: 'a', init: 12 }), row('Wolf', { id: 'w', side: 'ally', init: 9, hp: 3, summon: { owner: 'a', key: 'w' } })];
+  assert.deepEqual(turnOrder({ started: true, list, turn: 0, round: 1 }).rows, [
+    { id: 'p', kind: 'party', name: 'Ari', init: 12, characterId: 'a' },
+    { id: 'w', kind: 'enemy', faction: 'friendly', enemyNumber: 1, name: 'Wolf', revealName: true, init: 9, revealDetails: true, revealHp: false, revealAc: false, summonOf: 'a' },
+  ]);
+});

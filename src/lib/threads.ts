@@ -17,11 +17,24 @@ export interface Thread {
   days?:number;
 }
 export const closed=(status:string)=>/^(?:done|complete[d]?|closed|failed|cancelled|canceled|resolved|abandoned|finished|archived|inactive|expired)$/i.test(status.trim());
-export function noteThreads(md:string){
-  const out:{kind:Kind;text:string}[]=[];
+export function noteThreads(md:string){return scan(md).map(({kind,text})=>({kind,text}))}
+
+/** Tick a thread off in its note. Returns undefined when the note no longer lists it. */
+export function finishLine(md:string,kind:Kind,text:string):string|undefined{
+  const lines=md.split('\n');
+  const found=scan(md).filter(t=>t.kind===kind&&t.text===text);
+  for(const {line} of found){
+    lines[line]=lines[line].replace(/^(\s*(?:>\s*)*)([-*+]\s+|\d+[.)]\s+)?(?:\[ \]\s+)?/,(_,lead,bullet)=>lead+(bullet??'- ')+'[x] ');
+  }
+  return found.length?lines.join('\n'):undefined;
+}
+
+function scan(md:string){
+  const out:{kind:Kind;text:string;line:number}[]=[];
   const stack:{level:number;kind?:Kind}[]=[];
   let fence='';
-  for(const raw of md.replace(/%%[\s\S]*?(?:%%|$)/g,'').split(/\r?\n/)){
+  // Comments leave their line breaks behind, so every line keeps its number in the note.
+  for(const [at,raw] of md.replace(/%%[\s\S]*?(?:%%|$)/g,c=>c.replace(/[^\n]/g,'')).split(/\r?\n/).entries()){
     const line=raw.replace(/^\s*(?:>\s*)+/,'').trim();
     if(fence){
       if(line.startsWith(fence)&&!line.replaceAll(fence[0],''))fence='';
@@ -54,7 +67,7 @@ export function noteThreads(md:string){
     if(prefix)text=text.slice(prefix[0].length);
     if(tag)text=text.replace(/(^|\s)#(?:promise|thread)(?=\s|$)/ig,' ');
     text=text.trim();
-    if(text&&!/^~~.*~~$/.test(text))out.push({kind,text});
+    if(text&&!/^~~.*~~$/.test(text))out.push({kind,text,line:at});
   }
   return out;
 }
@@ -100,17 +113,6 @@ export function collectThreads(sources:Source[],pages:ReadonlyMap<string,PageSum
     }
   }
   return [...entries.values()].sort((a,b)=>(a.days??Infinity)-(b.days??Infinity)||b.note.updated-a.note.updated||a.note.title.localeCompare(b.note.title));
-}
-
-// Give each kind a chance on the Overview, even in a campaign with years of events.
-export function highlights(all:Thread[],limit=4){
-  const seen=new Set<Kind>();
-  const first:Thread[]=[],rest:Thread[]=[];
-  for(const t of all){
-    (seen.has(t.kind)?rest:first).push(t);
-    seen.add(t.kind);
-  }
-  return [...first,...rest].slice(0,limit);
 }
 
 export function planLine(t:Thread){

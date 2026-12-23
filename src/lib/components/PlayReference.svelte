@@ -3,6 +3,15 @@
   import type { Heading } from '../editor/sections';
   import Icon from './Icon.svelte';
 
+  import { app } from '../store.svelte';
+  import { handoutOf } from '../handout';
+  import { tv } from '../../modules/vtt/tv.svelte';
+
+  function show(callout:string){
+    const handout=handoutOf(callout);
+    if(handout)tv.push({kind:'handout',...handout});
+  }
+
   let { blocks, outline, renderBlock, follow, jump }: {
     blocks: NoteCallout[];
     outline: Heading[];
@@ -34,6 +43,7 @@
     <article>
       <header>
         <span>{entry.section}</span>
+        {#if entry.kind==='handout'&&app.moduleOn('vtt')}<button class="btn small" onclick={()=>show(entry.body)}><Icon name="monitor" size={14}/>Show on TV</button>{/if}
         <button class="btn ghost small" onclick={()=>jump(entry.start)}>
           <Icon name="corner-left-up" size={14}/>Show in page
         </button>

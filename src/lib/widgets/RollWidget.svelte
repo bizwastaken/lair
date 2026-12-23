@@ -1,5 +1,6 @@
 <script lang="ts">
   // A one-button roll: long rest interruptions, weather and similar quick checks.
+  import { app } from '../store.svelte';
   import Icon from '../components/Icon.svelte';
 
   let { kind, compact=false }: { kind: 'rest' | 'weather'; compact?:boolean } = $props();
@@ -10,13 +11,15 @@
     'Thick fog', 'Light rain', 'Steady rain', 'Heavy rain', 'Strong winds', 'Thunderstorm', 'Humid and still',
   ];
 
+  /** The lowest d100 roll that interrupts a rest. */
+  const from = $derived(101 - app.prefs.restChance);
   let result = $state<string | null>(null);
   let die = $state<number | null>(null);
 
   function roll() {
     if (kind === 'rest') {
       die = 1 + Math.floor(Math.random() * 100);
-      result = die >= 51 ? 'Something happens during the rest.' : 'The night passes quietly.';
+      result = die >= from ? 'Something happens during the rest.' : 'The night passes quietly.';
     } else {
       die = 1 + Math.floor(Math.random() * WEATHER.length);
       result = WEATHER[die - 1];
@@ -26,11 +29,11 @@
 
 <div class="roll">
   <div class="top">
-    {#if compact}<strong class="hint">{kind==='rest'?'Long rest':'Weather'}</strong>{:else}<span class="hint muted">{kind === 'rest' ? 'Roll a d100. 51 or higher, something happens.' : 'Roll for today’s weather.'}</span>{/if}
-    <button title={kind==='rest'?'Roll for a long rest interruption (51+ on d100)':'Roll for weather'} class="btn primary sm" onclick={roll}><Icon name="dices" size={14} /> Roll</button>
+    {#if compact}<strong class="hint">{kind==='rest'?'Long rest':'Weather'}</strong>{:else}<span class="hint muted">{kind === 'rest' ? 'Roll a d100. ' + (from > 100 ? 'Nothing ever happens.' : from + ' or higher, something happens.') : 'Roll for today’s weather.'}</span>{/if}
+    <button title={kind==='rest'?'Roll for a long rest interruption ('+(from>100?'never':from+'+ on d100')+')':'Roll for weather'} class="btn primary sm" onclick={roll}><Icon name="dices" size={14} /> Roll</button>
   </div>
   {#if result}
-    <div class="result fade-in" class:alert={kind === 'rest' && (die ?? 0) >= 51}>
+    <div class="result fade-in" class:alert={kind === 'rest' && (die ?? 0) >= from}>
       <span class="die">{kind === 'rest' ? `d100: ${die}` : `d${WEATHER.length}: ${die}`}</span>
       {result}
     </div>

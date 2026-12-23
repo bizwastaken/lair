@@ -2,6 +2,7 @@
 // props._fields), and any other keys (usually imported Obsidian frontmatter),
 // shown with a kind guessed from their value.
 
+import { parseYearly } from '../calendar.ts';
 import type { Field, FieldKind, Page, PageType } from '../types';
 
 /** Keys Lair keeps for itself and never shows as properties. */
@@ -31,6 +32,7 @@ export function guessKind(v: unknown, key = ''): FieldKind {
   if (Array.isArray(v)) return v.length && v.every((x) => /^\[\[.*\]\]$/.test(String(x).trim())) ? 'links' : 'list';
   const s = String(v ?? '');
   if (/^\[\[.*\]\]$/.test(s.trim())) return 'link';
+  if (parseYearly(s)) return 'gamedate';
   if (/^-?\d{1,5}-\d{1,2}-\d{1,2}$/.test(s.trim())) return /^(date|created|modified|updated|played|real[-_ ]?date)$/i.test(key) ? 'text' : 'gamedate';
   return s.length > 80 || s.includes('\n') ? 'longtext' : 'text';
 }

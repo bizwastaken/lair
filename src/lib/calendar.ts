@@ -70,6 +70,41 @@ export function parseDate(s: unknown): GDate | null {
   return { year: +m[1], month: +m[2] - 1, day: +m[3] };
 }
 
+/** A date that comes round every year, written as Calendarium does: *-10-16, *-03-[21-23], or [1990-*]-10-08 from a set year. */
+export interface Yearly { from: number | null; to: number | null; month: number; day: number; last: number }
+export function parseYearly(s: unknown): Yearly | null {
+  if (typeof s !== 'string') return null;
+  const m = /^\s*(?:\*|\[(-?\d{1,6})-(\*|-?\d{1,6})\])-(\d{1,2})-(?:(\d{1,2})|\[(\d{1,2})-(\d{1,2})\])\s*$/.exec(s);
+  if (!m) return null;
+  const day = +(m[4] ?? m[5]);
+  return { from: m[1] ? +m[1] : null, to: m[2] && m[2] !== '*' ? +m[2] : null, month: +m[3] - 1, day, last: Math.max(day, +(m[6] ?? day)) };
+}
+/** When a yearly date falls in one year, or null when it doesn't. */
+export function yearlyIn(c: Calendar, y: Yearly, year: number): { start: GDate; end: GDate | null } | null {
+  if (y.from !== null && year < y.from || y.to !== null && year > y.to) return null;
+  const start = { year, month: y.month, day: y.day };
+  if (!validDate(c, start)) return null;
+  const last = Math.min(y.last, monthDays(c, year, y.month));
+  return { start, end: last > y.day ? { ...start, day: last } : null };
+}
+export function fmtYearly(c: Calendar, y: Yearly) {
+  const days = y.last > y.day ? `${y.day} to ${y.last}` : String(y.day);
+  const range = y.from === null ? '' : y.to === null ? `, from ${yearLabel(c, y.from)}` : `, ${yearLabel(c, y.from)} to ${yearLabel(c, y.to)}`;
+  return `${days} ${c.months[y.month]?.name ?? `Month ${y.month + 1}`}, every year${range}`;
+}
+/** A stored date as people read it, or '' when it isn't one. */
+export function fmtStored(c: Calendar, value: unknown) {
+  const d = parseDate(value), y = parseYearly(value);
+  return validDate(c, d) ? fmtLong(c, d) : y && c.months[y.month] ? fmtYearly(c, y) : '';
+}
+/** How long two dates cover, both days included, in the largest unit that reads well. */
+export function fmtSpan(c: Calendar, start: GDate, end: GDate) {
+  const some = (n: number, unit: string) => `${n.toLocaleString('en')} ${unit}${n === 1 ? '' : 's'}`;
+  const after = addDays(c, end, 1), months = (after.year - start.year) * c.months.length + after.month - start.month - Number(after.day < start.day);
+  const years = Math.floor(months / Math.max(1, c.months.length));
+  return years >= 2 ? some(years, 'year') : months >= 2 ? some(months, 'month') : some(absDay(c, after) - absDay(c, start), 'day');
+}
+
 export const fmtIso = (d: GDate) => `${d.year}-${String(d.month + 1).padStart(2, '0')}-${String(d.day).padStart(2, '0')}`;
 
 /** Days since the start of year 1 (negative before it). */
@@ -114,27 +149,51 @@ export function fmtDay(c:Calendar,d:GDate){
   return (label?label+', ':'')+fmtLong(c,d);
 }
 
+export interface Week { n: number; feast?: boolean; days: (GDate | null)[] }
+/** A month as rows of days. When weeks run on, neighbouring months fill the ends; otherwise those places are null. Festivals between weeks get a row of their own. */
+export function monthWeeks(c: Calendar, year: number, month: number): Week[] {
+  const w = c.weekdays.length || 7, rows: Week[] = [], len = monthDays(c, year, month);
+  const lead = weekday(c, { year, month, day: 1 });
+  const newYear = weekday(c, { year, month: 0, day: 1 });
+  const start = absDay(c, { year, month: 0, day: 1 }), first = absDay(c, { year, month, day: 1 });
+  let before = 0;
+  if (!c.overflow) for (let m = 0; m < month; m++) before += Math.ceil((lead + c.months[m].length) / w);
+  let row: Week | null = null;
+  for (let day = 1; day <= len; day++) {
+    const d = { year, month, day };
+    if (festival(c, d)) {
+      rows.push({ n: 0, feast: true, days: [d] });
+      row = null;
+      continue;
+    }
+    const at = weekday(c, d);
+    if (!row || at === 0) {
+      row = { n: c.overflow ? Math.floor((first + day - 1 - start + newYear) / w) + 1 : before + rows.length + 1, days: Array(w).fill(null) };
+      rows.push(row);
+    }
+    row.days[at] = d;
+  }
+  if (c.overflow) {
+    for (let i = 0; i < lead; i++) rows[0].days[i] = fromAbs(c, first - lead + i);
+    const end = rows[rows.length - 1].days;
+    for (let i = end.lastIndexOf(null), n = first + len + (i - end.indexOf(null)); i >= 0 && !end[i]; i--, n--) end[i] = fromAbs(c, n);
+  }
+  return rows;
+}
+/** The row of the calendar one day is in. */
+export const weekOf = (c: Calendar, d: GDate) => monthWeeks(c, d.year, d.month).find((r) => r.days.some((x) => sameDay(x, d)))!;
+
 const PHASES = ['New moon', 'Waxing crescent', 'First quarter', 'Waxing gibbous', 'Full moon', 'Waning gibbous', 'Last quarter', 'Waning crescent'];
 const PHASE_ICONS = ['●', '◔', '◑', '◕', '○', '◕', '◐', '◔'];
 
 export function moonPhase(c: Calendar, d: GDate, moon = c.moons[0]) {
   if (!moon) return null;
-  const f = mod(absDay(c, d) + moon.offset, moon.cycle) / moon.cycle;
+  const age = mod(absDay(c, d) + moon.offset, moon.cycle), f = age / moon.cycle;
   const i = Math.round(f * 8) % 8;
-  return { name: moon.name, phase: PHASES[i], icon: PHASE_ICONS[i], index: i };
+  // `turns` is true only on the day it becomes new or full.
+  return { name: moon.name, phase: PHASES[i], icon: PHASE_ICONS[i], index: i, at: f, turns: age < 1 || age >= moon.cycle / 2 && age < moon.cycle / 2 + 1 };
 }
 
 export function sameDay(a: GDate | null, b: GDate | null) {
   return !!a && !!b && a.year === b.year && a.month === b.month && a.day === b.day;
-}
-
-/** "New" or "Full" when a moon turns on this exact day, for marking calendars. */
-export function moonMark(c: Calendar, d: GDate) {
-  const n = absDay(c, d);
-  for (const m of c.moons) {
-    const p = mod(n + m.offset, m.cycle);
-    if (p < 1) return { icon: '●', title: `${m.name}: New moon` };
-    if (p >= m.cycle / 2 && p < m.cycle / 2 + 1) return { icon: '○', title: `${m.name}: Full moon` };
-  }
-  return null;
 }

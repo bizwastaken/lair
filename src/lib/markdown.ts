@@ -3,7 +3,7 @@
 // and are hidden when secrets are switched off (for showing players).
 
 import { Marked, type Tokens } from 'marked';
-import { calloutIcons,calloutKind } from './callouts';
+import { calloutKind } from './callouts';
 import DOMPurify from 'dompurify';
 
 export interface RenderOptions {
@@ -44,11 +44,6 @@ export function sectionOf(md: string, heading: string): string {
 }
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
-
-const CALLOUT_ICONS: Record<string, string> = {
-  ...calloutIcons,
-  secret: '✦', note: '✎', info: 'ℹ', tip: '✧', warning: '⚠', danger: '☠', quote: '❝', example: '◆', question: '?', success: '✓', clue: '⌕', infobox: '❖', stats: '▤',
-};
 
 export function render(md: string, opts: RenderOptions): string {
   const marked = new Marked({ gfm: true, breaks: false });
@@ -134,14 +129,9 @@ export function render(md: string, opts: RenderOptions): string {
           const t = token as unknown as { kind: string; fold: string; title: string; tokens: Tokens.Generic[] };
           if (t.kind === 'secret' && !opts.showSecrets) return '';
           const title = t.title || t.kind.charAt(0).toUpperCase() + t.kind.slice(1);
-          const icon = CALLOUT_ICONS[t.kind] ?? '◆';
           const body = this.parser.parse(t.tokens);
-          const tag = t.fold ? 'details' : 'div';
-          const open = t.fold === '+' ? ' open' : '';
-          const head = t.fold
-            ? `<summary class="callout-title"><span class="callout-icon">${icon}</span>${esc(title)}</summary>`
-            : `<div class="callout-title"><span class="callout-icon">${icon}</span>${esc(title)}</div>`;
-          return `<${tag} class="callout callout-${esc(t.kind)}"${open}>${head}<div class="callout-body">${body}</div></${tag}>`;
+          // Every callout folds. A minus sign after its kind starts it closed, as in Obsidian.
+          return `<details class="callout callout-${esc(t.kind)}"${t.fold === '-' ? '' : ' open'}><summary class="callout-title"><span class="callout-icon"></span><span>${esc(title)}</span><span class="callout-chevron"></span></summary><div class="callout-body">${body}</div></details>`;
         },
       },
     ],

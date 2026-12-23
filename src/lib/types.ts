@@ -75,10 +75,15 @@ export interface Graph {
 }
 
 export interface Settings {
+  styleV1?: import('./styleSettings').VaultStyle;
   onboarded?: boolean;
   name?: string;
   genre?: string;
-  purpose?: string;
+  /** A campaign, a mini adventure or a one-shot (src/lib/books.ts). Missing in older worlds, which are campaigns. */
+  kind?: string;
+  /** The book's own cover picture and leather. */
+  cover?: string;
+  leather?: string;
   backdrop?: string; // data URL or empty for the built-in backdrop
   showSecrets?: boolean;
   palette?: string; // id in src/lib/palettes.ts
@@ -143,6 +148,10 @@ export interface BoardSummary {
 
 /** A pin on a map. x and y are fractions of the image (0..1). */
 export interface MapPin {
+  layer?:string;
+  major?:boolean;
+  nameMode?:'always'|'hover';
+  shape?:import('./maps/cartography').MapLook['marker'];
   pageId?: string;
   symbol?: string;
   id: string;
@@ -155,19 +164,44 @@ export interface MapPin {
   /** Text shown when there's no page. */
   label?: string;
   color?: string;
+  /** Only the DM sees it. Left off the players' map. */
+  secret?: boolean;
+  /** Players see a question mark where it is, without its name. */
+  rumour?: boolean;
+  range?:import('./maps/cartography').Range;
 }
 
 export interface WorldMap {
   id: string;
   name: string;
   image: string;
-  data: { pins: MapPin[]; routes?: import('./maps/routes').MapRoute[]; scale?: import('./maps/routes').MapScale; view?: import('./maps/atlas').Camera; territories?:import('./maps/atlas').Territory[]; hideBorders?:boolean; hideNames?:boolean };
+  data: {
+    category?:string;
+    caption?:string;
+    look?:Partial<import('./maps/cartography').MapLook>;
+    noteId?:string;
+    hiddenLayers?:string[];
+    pins: MapPin[]; routes?: import('./maps/routes').MapRoute[]; scale?: import('./maps/routes').MapScale; view?: import('./maps/atlas').Camera; territories?:import('./maps/atlas').Territory[]; hideBorders?:boolean; hideNames?:boolean;
+    grid?:import('./maps/cartography').MapGridStyle;
+    /** Rings around the party for one, two and three days' travel. */
+    reach?:boolean;
+    /** Land the players haven't seen yet. */
+    mist?:import('./maps/mist').Mist;
+    /** The journey the party is on, a day at a time. */
+    journey?:import('./maps/journey').Journey;
+    /** Where the party has been on this map, oldest first. A break starts a new line. */
+    trail?:{x:number;y:number;break?:true}[]; hideTrail?:boolean; recordMoves?:boolean;
+    light?:'dusk'|'night';
+    /** Text written straight on the map. */
+    words?:import('./maps/cartography').MapText[] };
   updated: number;
 }
 
 export interface BattleMap {id:string; name:string; image:string}
 
 export interface MapSummary {
+  category?:string;
+  caption?:string;
   id: string;
   name: string;
   image: string;

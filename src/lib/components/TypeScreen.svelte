@@ -3,26 +3,35 @@
   import {pageMenu,showMenu} from '../contextmenu.svelte';
   import { app } from '../store.svelte';
   import PartyOverview from './PartyOverview.svelte';
+  import PeopleList from './PeopleList.svelte';
   import NoteTable from './NoteTable.svelte';
   import Painting, { galleries } from './Painting.svelte';
   import Icon from './Icon.svelte';
 
   import {cardTypeIds} from '../seed';
   import {foldersFor,characterGroup,isPartyMember,noteKinds} from '../noteFolders';
+  import {placeFolder} from '../kindHelp';
   import {untrack} from 'svelte';
-  let { id, initial }: { id: string; initial?:string } = $props();
+  let { id, initial, folder, find }: { id: string; initial?:string; folder?:string; find?:string } = $props();
 
   const type = $derived(app.typeById.get(id));
   const atlas=$derived(cardTypeIds(app.types).get('location')===id);
+  const quests=$derived(cardTypeIds(app.types).get('quest')===id);
   const sessions = $derived(cardTypeIds(app.types).get('session') === id);
   const people = $derived(cardTypeIds(app.types).get('character') === id);
   const party = $derived(people && isPartyMember(initial ?? ''));
   const collection = $derived(party ? 'party.' + id : id);
   const viewKey = $derived('noteView.' + collection);
-  const mode = $derived(app.settings[viewKey] === 'table' || (sessions && app.settings[viewKey] !== 'cards') ? 'table' :
-    party && app.settings[viewKey] !== 'cards' ? 'overview' : 'cards');
-  function show(view: 'cards' | 'table' | 'overview') {
+  const mode = $derived((app.settings[viewKey] === 'table' && (atlas || (!folder && !find))) || (sessions && app.settings[viewKey] !== 'cards') ? 'table' :
+    party && app.settings[viewKey] !== 'cards' ? 'overview' :
+    people && !party && (folder || find || app.settings[viewKey] !== 'cards') ? 'people' : 'cards');
+  function show(view: 'cards' | 'table' | 'overview' | 'people') {
+    if (view !== 'people') keepSearch('', '');
     if (mode !== view) app.setSetting(viewKey, view).catch(() => app.notify('Could not save this view.', 'error'));
+  }
+  // Kept on the view, so Back returns to the same search.
+  function keepSearch(find: string, folder: string) {
+    if (app.view.name === 'type') { app.view.find = find; app.view.folder = folder; }
   }
   let sub = $state(untrack(()=>initial??''));
   const entries = $derived(app.pages.filter(p => p.type_id === id && (!people || party === isPartyMember(p.subtype))));
@@ -33,41 +42,70 @@
     return [...new Set([...options, ...entries.map(p => group(p.subtype))])]
       .filter(s => s && (!people || !isPartyMember(s)));
   });
-  const locationGroups=$derived(atlas&&type?foldersFor('location',type,entries):[]);
+  const kindGroups=$derived(!type||party?[]:atlas?foldersFor('location',type,entries):people?foldersFor('character',{...type,subtypes:[]},entries):[]);
+  // The Atlas opens on the same folders as the sidebar, empty ones included.
+  const inKinds=(kinds:string[],s:string)=>kinds.some(k=>k.toLowerCase()===s.toLowerCase());
+  const shelf=$derived(atlas?kindGroups.map(g=>({label:g.label,kinds:g.kinds,count:entries.filter(p=>inKinds(g.kinds,p.subtype)).length})):[]);
+  const opened=$derived(atlas&&folder?shelf.find(g=>g.label===folder):undefined);
+  let was=untrack(()=>folder);
+  $effect(()=>{if(folder!==was){was=folder;if(atlas)sub=''}});
   const preset = $derived(sub ? app.templatesFor(id).find((t) => t.subtype?.toLowerCase() === sub.toLowerCase() && !t.custom) : undefined);
-  const pages = $derived(entries.filter(p => party || sessions || !sub || group(p.subtype).toLowerCase() === sub.toLowerCase()));
+  const pages = $derived(entries.filter(p => party || sessions || !sub || group(p.subtype).toLowerCase() === sub.toLowerCase()).filter(p => !opened || inKinds(opened.kinds, p.subtype)));
 
 </script>
 
 {#if type}
-  <div class="type-screen fade-in" class:parchment={app.parchment}>
+  <div class="type-screen fade-in" class:parchment={app.paintings}>
     <div class="gallery-head">
     <header>
       <div class="heading">
-        {#if app.parchment}<Painting painting={party ? 'return' : galleries[id] || 'departure'} />{/if}
+        {#if app.paintings}<Painting scope={'collection.'+collection} painting={party ? 'return' : galleries[id] || 'departure'} />{/if}
       <span class="ticon" style:color={type.color}><Icon name={type.icon} size={22} stroke={1.5} /></span>
-      <h1 class:painted-title={app.parchment}>{party ? 'Party' : sessions ? 'Session Notes' : type.plural}</h1>
+      <h1 class:painted-title={app.paintings}>{party ? 'Party' : sessions ? 'Session Notes' : atlas ? 'Atlas' : quests ? 'Quests' : type.plural}</h1>
       <span class="count">{pages.length}</span>
       </div>
       <div class="tools">
         <div class="seg">
+          {#if quests&&app.moduleOn('quests')}<button onclick={()=>app.go({name:'quests'})}>Journal</button>{/if}
           {#if party}<button aria-pressed={mode === 'overview'} class:on={mode === 'overview'} onclick={() => show('overview')}>Overview</button>{/if}
-          <button aria-pressed={mode === 'cards'} class:on={mode === 'cards'} onclick={() => show('cards')}>Cards</button>
+          {#if people && !party}<button aria-pressed={mode === 'people'} class:on={mode === 'people'} onclick={() => show('people')}>List</button>{/if}
+          <button aria-pressed={mode === 'cards'} class:on={mode === 'cards'} onclick={() => show('cards')}>{quests?'Board':'Cards'}</button>
           <button aria-pressed={mode === 'table'} class:on={mode === 'table'} onclick={() => show('table')}>Table</button>
         </div>
         {#if !party&&!sessions}<button class="btn" onclick={() => app.openGallery(type.id)}><Icon name="layers" size={14} /> Templates</button>{/if}
-        <button class="btn primary" onclick={() => sessions ? app.openGallery(type.id) : preset ? app.createFrom(preset) : app.newPage(type.id, '', { subtype: sub })}>
+        <button class="btn primary" onclick={() => sessions ? app.openGallery(type.id) : !sub ? opened?.kinds.length === 1 ? app.newPage(type.id, '', { subtype: opened.kinds[0] }) : app.chooseNote(type.id, opened ? { folder: opened.label } : undefined) : preset ? app.createFrom(preset) : app.newPage(type.id, '', { subtype: sub })}>
           <Icon name="plus" size={14} /> {party ? 'Add party member' : 'New ' + (sub || type.name)}
         </button>
       </div>
     </header>
 
-    {#if atlas && type}
+    {#if mode === 'people'}
+      <!-- The list has its own search and filters. -->
+    {:else if opened}
+      <nav class="subs inside" aria-label="Folder">
+        <button class="btn" onclick={() => app.go({ name: 'type', id })}><Icon name="arrow-left" size={14} /> All folders</button>
+        <h2>{opened.label}</h2>
+        {#if opened.kinds.length > 1}
+          <button class="chip" class:on={!sub} onclick={() => (sub = '')}>All</button>
+          {#each opened.kinds as s}<button class="chip" class:on={sub === s} onclick={() => (sub = s)}>{s}</button>{/each}
+        {/if}
+      </nav>
+    {:else if atlas}
+      <div class="shelf">
+        {#each shelf as g (g.label)}
+          {@const about = placeFolder(g.label)}
+          <button class="drawer" title={about.help} onclick={() => app.go({ name: 'type', id, folder: g.label })}>
+            <i class="seal"><Icon name={about.icon} size={20} stroke={1.5} /></i>
+            <strong>{g.label}</strong><span>{g.count}</span>
+          </button>
+        {/each}
+      </div>
+    {:else if people && !party && type}
       <div class="subs">
-        <select class="input" aria-label="Filter locations" bind:value={sub}>
-          <option value="">All locations</option>
-          {#each locationGroups as folder}
-            {#if folder.kinds[0]}<optgroup label={folder.label}>{#each folder.kinds as name}<option value={name}>{name}</option>{/each}</optgroup>{/if}
+        <select class="input" aria-label="Filter characters" bind:value={sub}>
+          <option value="">All characters</option>
+          {#each kindGroups as group}
+            {#if group.kinds[0]}<optgroup label={group.label}>{#each group.kinds as name}<option value={name}>{name}</option>{/each}</optgroup>{/if}
           {/each}
         </select>
       </div>
@@ -84,16 +122,20 @@
     <div class="collection">
     {#if party && mode === 'overview'}
       <PartyOverview members={pages}/>
+    {:else if mode === 'people'}
+      <PeopleList {find} {folder} onchange={keepSearch}/>
+    {:else if !pages.length && atlas && !opened}
+      <!-- The folders above are all there is to show. -->
     {:else if !pages.length}
       <div class="empty glass">
-        <p>No {party ? 'party members' : sub || type.plural.toLowerCase()} yet.</p>
+        <p>No {party ? 'party members' : sub || opened?.label.toLowerCase() || type.plural.toLowerCase()} yet.</p>
       </div>
     {:else if mode === 'cards'}
       <div class="cards">
         {#each pages as p (p.id)}
           <button class="card" onclick={e=>app.openPage(p.id,e)} oncontextmenu={e=>showMenu(e,pageMenu(p.id))}>
             <div class="art" class:missing={!p.banner} style:background-image={p.banner ? `url("${app.asset(p.banner)}")` : undefined} style:--c={type.color}>
-              {#if !p.banner && app.parchment}
+              {#if !p.banner && app.paintings}
                 <div class="crest"><Icon name={type.icon} size={38} stroke={1.25}/></div>
               {:else if !p.banner}<Icon name={type.icon} size={28} stroke={1.2} />{/if}
             </div>
@@ -125,10 +167,11 @@
   .parchment .gallery-head { padding-bottom:24px; }
   .parchment header { flex-wrap:wrap; gap:0; }
   .parchment .heading { width:100%; min-height:145px; position:relative; isolation:isolate; margin:24px 0 20px; padding:24px 34px; }
+  @media(max-height:880px){.parchment .heading{min-height:110px;margin:16px 0 14px;padding:18px 30px}}
   .parchment h1 { position:relative; overflow-wrap:anywhere; }
   .parchment .ticon, .parchment .count { display:none; }
   .parchment .tools { width:100%; margin:0; flex-wrap:wrap; }
-  .parchment .tools .primary { order:-1; height:42px; padding:0 20px; }
+  .parchment .tools .primary { order:-1; height:34px; padding:0 14px; }
   .parchment .tools .seg { margin-left:auto; background:var(--bg-input); }
   .parchment .seg button.on { color:var(--accent-ink); background:var(--accent); }
   .parchment .cards { grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:22px; margin-top:0; }
@@ -165,13 +208,13 @@
   .seg {
     display: flex;
     padding: 3px;
-    border-radius: 6px;
+    border-radius: var(--radius);
     background: rgba(0, 0, 0, 0.3);
     border: 1px solid var(--line);
   }
   .seg button {
     padding: 4px 12px;
-    border-radius: 7px;
+    border-radius: var(--radius);
     font-size: 12.5px;
     color: var(--ink-3);
   }
@@ -185,6 +228,25 @@
     gap: 6px;
     margin: 18px 0 4px;
   }
+  .shelf { display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin:18px 0 4px;container-type:inline-size }
+  .drawer { flex:1 0 calc((100% - 40px)/5);min-width:0;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;padding:12px;text-align:left;border:1px solid var(--line);border-radius:var(--radius);background:var(--bg-raised);transition:border-color .15s ease }
+  @container (875px < width <= 1110px){
+    .drawer:nth-child(4n+1):nth-last-child(5),.drawer:nth-child(4n+1):nth-last-child(5)~.drawer{flex-basis:30%}
+  }
+  @container (650px < width <= 875px){
+    .drawer:nth-child(3n+1):nth-last-child(4),.drawer:nth-child(3n+1):nth-last-child(4)~.drawer{flex-basis:45%}
+  }
+  @container(max-width:1110px){.drawer{flex-basis:calc((100% - 30px)/4)}}
+  @container(max-width:875px){.drawer{flex-basis:calc((100% - 20px)/3)}}
+  @container(max-width:650px){.drawer{flex-basis:calc((100% - 10px)/2)}}
+  @container(max-width:430px){.drawer{flex-basis:100%}}
+  .drawer:hover, .drawer:focus-visible { border-color:var(--accent); }
+  .seal { display:grid; place-items:center; width:42px; height:42px; border:3px double var(--brass); border-radius:50%; background:var(--binding); color:var(--on-art); transition:background-color .15s ease, color .15s ease; }
+  .drawer:hover .seal, .drawer:focus-visible .seal { background:var(--accent); color:var(--accent-ink); }
+  .drawer strong { overflow-wrap:anywhere;font:600 17px/1.25 var(--font-display); color:var(--ink); }
+  .drawer span { font-size:13px; color:var(--ink-2); line-height:23px; }
+  .inside { align-items:center; }
+  .inside h2 { margin:0 10px 0 6px; font:600 22px/1.2 var(--font-display); color:var(--ink); }
   .empty {
     margin-top: 24px;
     padding: 30px;
@@ -249,4 +311,5 @@
     .parchment .heading{padding:18px;min-height:104px}
     .heading h1{font-size:32px}
   }
+  .gallery-head header .heading:has(.painted-title){min-height:var(--banner-height,clamp(130px,15vw,220px));align-items:flex-end;padding:18px 24px}
 </style>

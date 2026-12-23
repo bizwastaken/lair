@@ -5,6 +5,7 @@
   import {initiative} from './initiative.svelte';
   import {drawer} from './reference.svelte';
   import {type Encounter} from './tableMath';
+  import JoinParty from './JoinParty.svelte';
   import Icon from '../components/Icon.svelte';
   let {pageId,reading}:{pageId:string;reading:boolean}=$props();
   const all=$derived((app.settings.encountersV1 as Encounter[]|undefined)??[]);
@@ -16,10 +17,13 @@
   function attach(next:string[]){
     app.setSetting('sessionEncountersV1',{...links,[pageId]:next});
   }
-  async function deploy(e:Encounter,start=false){
+  let joining=$state('');
+  async function deploy(e:Encounter,start=false,joined=e.memberIds){
     const foes=e.foes.map(f=>({...f,entry:compendium.bySlug(f.slug)!}));
     if(foes.some(f=>!f.entry))return;
-    await initiative.addEncounter(foes,start);
+    if(start&&!joined&&app.pages.some(p=>p.subtype==='Party member')){joining=e.id;return}
+    joining='';
+    await initiative.addEncounter(foes,start,joined,e.memberIds?e.levels:undefined);
     drawer.close();showTool('Initiative');
   }
 </script>
@@ -37,6 +41,9 @@
       <button class="btn small" disabled={missing} onclick={()=>deploy(e)}>Add to combat</button>
       {#if !reading}<button class="btn ghost icon" title="Unlink encounter" onclick={()=>attach(ids.filter(x=>x!==id))}><Icon name="x" size={14}/></button>{/if}
     </header>
+    {#if joining===id&&!initiative.combat.started}
+      <JoinParty levels={e.levels} start={ids=>deploy(e,true,ids)} cancel={()=>joining=''}/>
+    {/if}
     {#each rows as r}
       {#if r.entry}
         {@const v=vitals(r.entry)}

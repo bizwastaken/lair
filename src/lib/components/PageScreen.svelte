@@ -5,7 +5,7 @@
   import ShopReference from '../tools/ShopReference.svelte';
   import SessionEncounters from '../tools/SessionEncounters.svelte';
   import { tick, untrack } from 'svelte';
-  import { fmtLong, parseDate } from '../calendar';
+  import { fmtStored } from '../calendar';
   import { app } from '../store.svelte';
   import { api } from '../api';
   import { embedTitles, render } from '../markdown';
@@ -15,7 +15,7 @@
   import {collectLinks} from '../connections';
   import ConnectedNotes from './ConnectedNotes.svelte';
   import { fileToDataUrl, pickImage } from '../image';
-  import { linkMenu, pageMenu, showMenu } from '../contextmenu.svelte';
+  import { linkMenu, pageMenu, pointMenu, showMenu, tvPicture } from '../contextmenu.svelte';
   import type { Page, PageSummary, Relation } from '../types';
   import FactHeading from './FactHeading.svelte';
   import Icon from './Icon.svelte';
@@ -26,6 +26,8 @@
   import Relations from './Relations.svelte';
   import UnlinkedMentions from './UnlinkedMentions.svelte';
   import {headings} from '../editor/sections';
+  import NoteFinder from '../editor/NoteFinder.svelte';
+  let finder=$state<NoteFinder>();
   import LiveEditor from '../editor/LiveEditor.svelte';
   import PropInput from '../props/PropInput.svelte';
   import AddProperty from '../props/AddProperty.svelte';
@@ -34,10 +36,13 @@
   import { isWorldFact,referenceRows } from '../props/reference';
   import type { Field } from '../types';
 
-  let { id, secondary = false }: { id: string; edit?: boolean; secondary?: boolean } = $props();
+  import PaneButton from './PaneButton.svelte';
+  import {noteKey} from '../panes.svelte';
+  let { id, secondary = false, popped = false }: { id: string; edit?: boolean; secondary?: boolean; popped?: boolean } = $props();
 
   let page = $state<Page | null>(null);
   let findingPins=$state(true);
+  let linkedMaps=$state<{id:string;name:string}[]>([]);
   let atlas=$state<{id:string;name:string;pin:string}[]>([]);
   let revision=0;
   let backlinks = $state<PageSummary[]>([]);
@@ -46,8 +51,9 @@
   let saved = $state(true);
   let confirmDelete = $state(false);
   let tab = $state<'page' | 'links' | 'callouts'>('page');
-  const callouts=$derived(noteCallouts(page?.body??''));
-  async function jumpToCallout(start:number){
+  const secrets=$derived(app.settings.showSecrets!==false);
+  const callouts=$derived(noteCallouts(page?.body??'').filter(c=>secrets||c.kind!=='secret'));
+  async function jumpToText(start:number){
     tab='page';
     await tick();
     editor?.jump(start);
@@ -64,9 +70,10 @@
     if(pid!==id)return;
     page = p;
     saved=!app.hasDraft(pid);revision++;
-    atlas=[];findingPins=true;
+    atlas=[];linkedMaps=[];findingPins=true;
     if(p)api.mapPins().then(maps=>{
       if(pid!==id)return;
+      linkedMaps=maps.filter(m=>m.noteId===pid);
       atlas=maps.flatMap(m=>m.pins.filter(pin=>pin.pageId?pin.pageId===pid:
         !!pin.title&&linkTitle(pin.title).toLowerCase()===p.title.toLowerCase()).map(pin=>({id:m.id,name:m.name,pin:pin.id})));
     }).catch(()=>app.notify('Could not find this note on the atlas.','error')).finally(()=>{if(pid===id)findingPins=false});
@@ -135,6 +142,18 @@
     }catch{app.notify('Could not create the linked note.','error')}
     finally{creating=false}
   }
+
+  // Changes from a community module or the Threads panel join what is being typed.
+  $effect(()=>{
+    const pid=id;
+    app.editors.set(pid,async change=>{
+      if(!page||page.id!==pid)throw Error('That note is still opening.');
+      change(page);
+      touch();
+      await flush();
+    });
+    return ()=>{app.editors.delete(pid)};
+  });
 
   $effect(() => {
     load(id);
@@ -257,7 +276,7 @@
   const renderBlock = (md: string) =>
     render(md, {
       resolve: (t) => app.pageByTitle.get(t.toLowerCase()),
-      showSecrets: true,
+      showSecrets: secrets,
       asset: (src) => app.asset(src),
       embed: (t) => embeds[t.toLowerCase()],
     });
@@ -269,7 +288,7 @@
       if(e.ctrlKey||e.metaKey||e.shiftKey)app.openPage(target.id);
       else app.openSplit(target.id);
     }
-    else if (target && (e.ctrlKey || e.metaKey || e.shiftKey)) app.openSplit(target.id);
+    else if (target && (e.ctrlKey || e.metaKey || e.shiftKey || app.prefs.linkTarget==='beside')) app.openSplit(target.id);
     else app.openTitle(title);
   }
 
@@ -347,6 +366,11 @@
   let root=$state<HTMLDivElement>();
   const shortcut=navigator.platform.includes('Mac')?'⌘ + E':'Ctrl + E';
 
+  async function remove(){
+    await flush();
+    if(saved&&page?.id===id)await app.deletePage(id);
+  }
+
   function toggleLock(){
     locked=!locked;
     if(locked){
@@ -366,13 +390,36 @@
     openTitle(link.dataset.title,e);
   }
 
+  /** For the page itself: its usual menu, with the lock on top. */
+  function noteMenu(){
+    const [head,...rest]=pageMenu(id,locked);
+    if(!head)return [];
+    // It is open already.
+    return [head,{label:locked?'Unlock to edit':'Lock for reading',icon:locked?'lock-open':'lock',hint:shortcut,run:toggleLock},{sep:true},...rest.filter(i=>i.label!=='Open'&&!(popped&&i.label==='Open in its own window'))];
+  }
+
+  // Right-click any picture in the text, in both the reader and the editor.
+  function pictureMenu(e:MouseEvent){
+    const img=(e.target as Element).closest?.<HTMLImageElement>('img.cm-img,img.embed-img');
+    const items=img?tvPicture(img.src):[];
+    if(items.length)showMenu(e,items);
+  }
+  function infoboxMenu(e:MouseEvent){
+    const items=tvPicture(image,page?.title);
+    if(items.length)showMenu(e,items);
+  }
+
   function onKey(e: KeyboardEvent) {
     if(root?.closest('[hidden]'))return;
-    if ((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='e'&&!e.shiftKey&&!e.altKey
+    if ((e.ctrlKey||e.metaKey)&&['e','f'].includes(e.key.toLowerCase())&&!e.shiftKey&&!e.altKey
       &&!e.defaultPrevented&&!e.isComposing&&!app.playerView&&!app.paletteOpen&&!app.noteHistory&&!app.gallery
       &&(root?.contains(e.target as Node)||(!secondary && e.target===document.body))){
       e.preventDefault();
-      if(!e.repeat)toggleLock();
+      if(!e.repeat){
+        menu=false;
+        if(e.key.toLowerCase()==='f')void finder?.show();
+        else toggleLock();
+      }
       return;
     }
     if (!!(e.target as Element)?.closest?.('.split-pane')!==secondary) return;
@@ -380,6 +427,12 @@
       e.preventDefault();
       flush();
     }
+  }
+  /** The main window doesn't hear keys pressed in a note's own window. */
+  function ownKeys(el:HTMLElement){
+    const doc=el.ownerDocument;
+    doc.addEventListener('keydown',onKey);
+    return ()=>doc.removeEventListener('keydown',onKey);
   }
   const connections = $derived(connected.length);
   let directorySection=$state('');
@@ -390,7 +443,7 @@
 
   // The original picture belongs to the infobox. A banner is optional and independent.
   const cover = $derived(typeof page?.props._gmBanner === 'string' ? page.props._gmBanner : undefined);
-  const showCover = $derived(cover === undefined ? app.parchment : !!cover);
+  const showCover = $derived(cover === undefined ? app.paintings : !!cover);
   const image = $derived(page?.banner ? app.asset(page.banner) : '');
 
   function grow(el: HTMLTextAreaElement) {
@@ -417,12 +470,12 @@
   }
 </script>
 
-<svelte:window onkeydown={onKey} />
+<svelte:window onkeydown={popped?undefined:onKey} />
 
 {#if page}
-  <div class="pg" bind:this={root} class:paired={secondary||!!app.split&&app.view.name==='page'&&app.view.id!==app.split} role="region" aria-label="Page" ondragover={(e) => { if (e.dataTransfer?.types.includes('Files')) e.preventDefault(); }} ondrop={e=>locked?e.preventDefault():dropImage(e)}>
+  <div class="pg" bind:this={root} class:paired={secondary||!!app.split&&app.view.name==='page'&&app.view.id!==app.split} role="region" aria-label="Page" {@attach popped&&ownKeys} oncontextmenucapture={pictureMenu} oncontextmenu={e=>pointMenu(e,noteMenu)} ondragover={(e) => { if (e.dataTransfer?.types.includes('Files')) e.preventDefault(); }} ondrop={e=>locked?e.preventDefault():dropImage(e)}>
     <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <header class="crumbs" oncontextmenu={(e) => {if(!locked)showMenu(e, pageMenu(page!.id))}}>
+    <header class="crumbs" >
       <button class="crumb" onclick={() => app.go({ name: 'type', id: page!.type_id, subtype: partyNote ? 'Party member' : undefined })}>
         <span style:color="var(--accent)"><Icon name={partyNote ? 'users' : type?.icon ?? 'file-text'} size={13} /></span>{partyNote ? 'Party' : type?.plural ?? 'Pages'}
       </button>
@@ -431,10 +484,12 @@
       }}>{parent.title}</button>{/if}
       <span class="sep">/</span><span class="here">{page.title || 'Untitled'}</span>
       <span class="grow"></span>
+      <NoteFinder bind:this={finder} body={page.body} {outline} go={jumpToText}/>
       <button class="switch-view" class:on={locked} aria-pressed={locked} aria-keyshortcuts="Control+E Meta+E" title={(locked?'Unlock note':'Lock note')+' ('+shortcut+')'} onclick={toggleLock}>
         <Icon name={locked?'lock':'lock-open'} size={15}/>{locked?'Unlock':'Lock'}
       </button>
-      {#if secondary}
+      {#if popped}<PaneButton id={noteKey(id)} label="note"/>
+      {:else if secondary}
         <button class="ib" title="Open here in the main view" onclick={() => app.moveTab(page!.id,'main')}><Icon name="arrow-left" size={15} /></button>
         <button class="ib" title="Close split view" onclick={() => app.joinPanes()}><Icon name="x" size={15} /></button>
       {:else}
@@ -450,7 +505,7 @@
             <button onclick={exportPage}><Icon name="file-text" size={14} />Export Markdown</button>
             <button onclick={chooseCover}><Icon name="image" size={14} />{showCover ? "Change banner" : "Add banner"}</button>
             {#if showCover}<button onclick={() => setCover("")}><Icon name="x" size={14} />Hide banner</button>{/if}
-            {#if cover !== undefined && app.parchment}<button onclick={() => setCover(null)}><Icon name="image" size={14} />Restore painting</button>{/if}
+            {#if cover !== undefined && app.paintings}<button onclick={() => setCover(null)}><Icon name="image" size={14} />Restore painting</button>{/if}
             <button onclick={setBanner}><Icon name="image" size={14} />{page.banner ? 'Change picture' : 'Add picture'}</button>
             {#if page.banner}<button onclick={() => ((page!.banner = ''), touch(), (menu = false))}><Icon name="x" size={14} />Remove picture</button>{/if}
             {#if tplName === null}
@@ -463,9 +518,9 @@
               </div>
             {/if}
             {#if confirmDelete}
-              <button class="danger" onclick={async()=>{await flush();if(saved&&page?.id===id)await app.deletePage(id)}}><Icon name="trash-2" size={14} />Confirm deletion of "{page.title}"</button>
+              <button class="danger" onclick={remove}><Icon name="trash-2" size={14} />Confirm deletion of "{page.title}"</button>
             {:else}
-              <button class="danger" onclick={() => (confirmDelete = true)}><Icon name="trash-2" size={14} />Delete page</button>
+              <button class="danger" onclick={() => {if(app.prefs.confirmDelete)confirmDelete=true;else void remove()}}><Icon name="trash-2" size={14} />Delete page</button>
             {/if}
           </div>
         {/if}
@@ -476,7 +531,7 @@
     <div class="wiki">
       <header class="art-head">
         <div class:illustrated={showCover}>
-        {#if showCover}<Painting painting={galleries[page.type_id] || "empire-arcadia"} custom={cover || ""} />{/if}
+        {#if showCover}<Painting scope={'note.'+page.id} change={setCover} {locked} painting={galleries[page.type_id] || "empire-arcadia"} custom={cover || ""} />{/if}
         <div class="chapter"><Icon name={type?.icon ?? 'file-text'} size={14}/>{type?.name ?? 'Page'}{#if visibleSubtype}<span>◇</span>{visibleSubtype}{/if}</div>
         <input class="title" readonly={locked} bind:value={page.title} oninput={touch} placeholder="Untitled" aria-label="Title" />
         </div>
@@ -539,17 +594,17 @@
           <div hidden={tab!=='page'}>
             {#if tab==='page'}<ConnectedNotes {locked} compact {browse} {kind} pageId={page.id} {relations} links={connected} create={addLinked} {secondary}/>{/if}
             {#key page.id}
-              <LiveEditor {locked} bind:this={editor} bind:value={page.body} oninput={touch} {renderBlock} onopen={openTitle} />
+              {#key secrets}<LiveEditor {locked} bind:this={editor} bind:value={page.body} oninput={touch} {renderBlock} onopen={openTitle} />{/key}
             {/key}
           </div>
           {#if tab==='callouts'}
-            <PlayReference blocks={callouts} {outline} {follow} {renderBlock} jump={jumpToCallout}/>
+            <PlayReference blocks={callouts} {outline} {follow} {renderBlock} jump={jumpToText}/>
           {:else if tab==='links'}
             <div class="links">
               <ConnectedNotes {locked} initial={directorySection} {kind} pageId={page.id} {relations} links={connected} create={addLinked} {secondary}/>
               {#if !locked}
               <Relations pageId={page.id} bind:relations />
-              <UnlinkedMentions {page} onchange={(b) => ((page!.body = b), (saved = false), flush())} />
+              {#if app.prefs.unlinked}<UnlinkedMentions {page} onchange={(b) => ((page!.body = b), (saved = false), flush())} />{/if}
               {/if}
             </div>
           {/if}
@@ -562,12 +617,12 @@
             <FactHeading icon={template?.icon||type?.icon||'book-open'} kind={visibleSubtype||type?.name||'Note'}
               title={page.title||'Untitled'}/>
             {#if locked}
-              {#if image}<div class="ib-img"><img src={image} alt={page.title} style:object-position={kind==='character'?'50% 25%':'center'} /></div>{:else}<div class="ib-img"><span class="drop"><Icon name="image" size={26}/>No picture</span></div>{/if}
+              {#if image}<div class="ib-img" role="presentation" oncontextmenu={infoboxMenu}><img src={image} alt={page.title} style:object-position={kind==='character'?'50% 25%':'center'} /></div>{:else}<div class="ib-img"><span class="drop"><Icon name="image" size={26}/>No picture</span></div>{/if}
             {:else}
             <button class="ib-img" class:overImage title={image?'Change picture':'Add a picture'} onclick={setBanner}
               ondragover={e=>{if(e.dataTransfer?.types.includes('Files')){e.preventDefault();overImage=true}}}
               ondragleave={()=>overImage=false} ondrop={e=>{overImage=false;e.stopPropagation();void dropImage(e)}}
-              oncontextmenu={(e) => showMenu(e, [{ label: 'Change picture', icon: 'image', run: setBanner }, ...(image?[{ label: 'Remove picture', icon: 'x', danger: true, run: () => ((page!.banner = ''), touch()) }]:[])])}>
+              oncontextmenu={(e) => showMenu(e, [...tvPicture(image,page!.title),{ label: 'Change picture', icon: 'image', run: setBanner }, ...(image?[{ label: 'Remove picture', icon: 'x', danger: true, run: () => ((page!.banner = ''), touch()) }]:[])])}>
               {#if image}<img src={image} alt={page.title} draggable="false" style:object-position={page.type_id==='character'?'50% 25%':'center'}/>
               {:else}
                 <span class="drop"><Icon name="image-plus" size={26}/>Drop an image<small>or click to choose</small></span>
@@ -578,6 +633,11 @@
               {#each currencies as c}
                 <button class="on-map" title="Open currency converter" onclick={()=>{toolkit.currencyTarget=c.id;showTool('Currency')}}><Icon name="coins" size={15}/><span>{c.name}</span><Icon name="chevron-right" size={14}/></button>
               {/each}
+            {#if app.moduleOn('cartography')}
+              {#each linkedMaps as m}
+                <button class="on-map" title="Open linked map" onclick={()=>app.go({name:'map',id:m.id})}><Icon name="map" size={15}/><span>{m.name}</span><Icon name="chevron-right" size={14}/></button>
+              {/each}
+            {/if}
             {#each atlas as m,i}
               <button class="on-map" onclick={()=>app.go({name:'map',id:m.id,pin:m.pin})}><Icon name="map-pin" size={15}/><span>{m.name}{#if atlas.some((v,j)=>j!==i&&v.id===m.id)} · {atlas.slice(0,i+1).filter(v=>v.id===m.id).length}{/if}</span><Icon name="chevron-right" size={14}/></button>
             {/each}
@@ -640,8 +700,8 @@
                       {#if locked&&!hasValue(v)}—
                       {:else if !hasValue(v) && sessionFact(f)}
                         <button class="plink" onclick={()=>editingFact=f.key}>{f.key==='quests'?'Link quest':'Set date'}</button>
-                      {:else if f.kind === 'gamedate' && parseDate(v)}
-                        {fmtLong(app.calendar, parseDate(v)!)}
+                      {:else if f.kind === 'gamedate' && fmtStored(app.calendar, v)}
+                        {fmtStored(app.calendar, v)}
                       {:else}
                         {@const parts=valueParts(v)}
                         {#snippet values()}
@@ -792,12 +852,14 @@
     align-items: center;
   }
   .wiki {
-    max-width: 1120px;
+    max-width: calc(var(--text-width) + var(--box-width) + 120px);
     margin: 0 auto;
     padding: 14px 40px 72px;
   }
-  .illustrated { position:relative; isolation:isolate; padding:28px 30px; min-height:clamp(120px,14cqw,184px); display:flex; flex-direction:column; justify-content:center; margin-bottom:14px; }
-  .illustrated .chapter { color:#ffda97!important; }
+  .illustrated { position:relative; isolation:isolate; padding:28px 30px; min-height:clamp(120px,14cqw,184px); display:flex; flex-direction:column; justify-content:flex-end; margin-bottom:14px; }
+  /* A short window has better uses for the height than a tall banner. */
+  @media(max-height:880px){.illustrated{min-height:116px;padding:18px 28px}}
+  .illustrated .chapter { color:var(--art-accent)!important; }
   .illustrated .title, .illustrated .title::placeholder { color:var(--on-art); text-shadow:0 1px 5px #21130b9e; }
   .art-head {
     margin-bottom: 18px;
@@ -837,13 +899,14 @@
   }
   .art-body {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 300px;
+    --box-column:min(var(--box-width),40%);
+    grid-template-columns: minmax(0,1fr) var(--box-column);
     gap: 40px;
     align-items: start;
   }
   .doc {
     min-width: 0;
-    max-width: 760px;
+    max-width: var(--text-width);
   }
   .plink {
     color: var(--link);
@@ -1016,6 +1079,10 @@
   }
   .outline {
     position: sticky;
+    max-height:calc(100vh - 170px);
+    overflow-y:auto;
+    overscroll-behavior:contain;
+    overflow-wrap:anywhere;
     top: 56px;
     display: flex;
     flex-direction: column;
@@ -1040,9 +1107,13 @@
   .outline button:hover {
     color: var(--ink);
   }
+  @container (min-width:761px){
+    :global(.box-left) .art-body{grid-template-columns:var(--box-column) minmax(0,1fr)}
+    :global(.box-left) .side{order:-1}
+  }
   @container (min-width: 761px) and (max-width: 980px) {
     .wiki { padding-inline:24px; }
-    .art-body { grid-template-columns:minmax(0,1fr) 230px; gap:20px; }
+    .art-body { --box-column:min(var(--box-width),36%); gap:20px; }
     .illustrated .title { font-size:34px; }
   }
   .reveal{display:none}
@@ -1111,10 +1182,12 @@
   .switch-view:hover,.switch-view:focus-visible { background:var(--bg-raised) }
   .crumbs .ib { flex:none }
   .crumbs .crumb { min-width:0; white-space:nowrap; overflow:hidden }
-  .switch-view.on{background:var(--accent);color:var(--bg-raised)}
+  .switch-view.on{background:var(--accent);color:var(--accent-ink)}
   @container(max-width:519px){
     .crumbs .here,.crumbs .sep,.crumbs .crumb ~ .crumb{display:none}
     .crumbs{gap:2px;padding-inline:8px}
     .switch-view{padding:6px}
   }
+  .art-head .illustrated{min-height:var(--banner-height,clamp(136px,18cqw,232px));padding-bottom:17px}
+  .art-head .illustrated .title{font-size:clamp(26px,3.4cqw,38px)}
 </style>

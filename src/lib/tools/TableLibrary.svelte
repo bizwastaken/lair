@@ -1,9 +1,12 @@
 <script lang="ts">
+  import {untrack} from 'svelte';
   import {app} from '../store.svelte';
   import {isOpen,toolkit} from '../toolkit.svelte';
-  import {api} from '../api';
   import Icon from '../components/Icon.svelte';
-  import {catalogFor,checkTable,tableKey,type Edits} from './tableLibrary';
+  import {catalogFor,tableKey,type Edits} from './tableLibrary';
+  import {deleteTable,nameProblem,saveTable} from './saveTable';
+  import {layoutKey,readLayout,tableId,builtInId} from './sidekickLayout';
+  import {builtIn} from './widgetRolls';
   import {generate,parseTables,type Source,type Table,type Draw} from './rollTables';
   import {read} from './readTable';
   import {roll} from './dice';
@@ -11,7 +14,7 @@
   const tool=$derived(app.sidekick);
   const edits=$derived((app.settings[tableKey] as Edits)??{});
   const catalog=$derived(catalogFor(app.pages,edits));
-  let query=$state(''),filter=$state('All'),error=$state(''),busy=$state(false),reset=$state(false);
+  let query=$state(''),filter=$state<string>(untrack(()=>app.prefs.tablesOpen)),error=$state(''),busy=$state(false),reset=$state(false);
   let tables=$state.raw<Table[]>([]),hit=$state<Draw>(),revision=$state(0);
   const draft=$derived(tool.tableDraft);
   const pins=$derived((app.settings.pinnedTables as string[])??[]);
@@ -62,23 +65,35 @@
     if(busy)return;
     const session=tool, name=draft?.name.trim()??selected?.name??'';
     const path=selected?selected.key.slice(5):'Custom/'+name;
-    if(!selected&&(!name||/[#\x60/|\n]/.test(name)||catalog.some(s=>s.name.toLowerCase()===name.toLowerCase()))){
-      error='Choose a unique table name without slashes, pipes, backticks or #.';return;
-    }
-    const next={...edits};
-    if(restore)delete next[path];else if(draft)next[path]=draft.body;
-    const updated=catalogFor(app.pages,next);
-    const src=updated.find(s=>s.key==='pack:'+path);
-    if(!src){error='The source is unavailable.';return}
-    error=checkTable(src.body??'',src,updated);
-    if(error)return;
+    const problem=selected?'':nameProblem(name,catalog);
+    if(problem){error=problem;return}
+    if(!restore&&!draft)return;
     busy=true;
-    try{
-      await api.setSetting(tableKey,next);
-      if(session!==app.sidekick)return;
-      app.settings={...app.settings,[tableKey]:next};
-      session.tableDraft=null;session.locked={};session.previous=undefined;focus(src);revision++;
-    }catch{error='Could not update this table. Your edits are still here.'}finally{busy=false}
+    const saved=await saveTable(path,restore?null:draft!.body);
+    busy=false;
+    if(session!==app.sidekick)return;
+    if('error' in saved){error=saved.error;return}
+    session.tableDraft=null;session.locked={};session.previous=undefined;focus(saved.source);revision++;
+  }
+  async function drop(){
+    if(busy||!selected)return;
+    const s=selected,session=tool;
+    busy=true;
+    const problem=await deleteTable(s);
+    busy=false;
+    if(session!==app.sidekick)return;
+    if(problem){error=problem;reset=false;return}
+    if(layout.tiles.some(t=>t.id===tableId(s)))void app.setSetting(layoutKey,{...layout,tiles:layout.tiles.filter(t=>t.id!==tableId(s))});
+    app.notify('Deleted '+s.name+'.');
+  }
+  const layout=$derived(readLayout(app.settings[layoutKey]));
+  /** The Sidekick button for a table: a bundled recipe uses its own button. */
+  const buttonId=(s:Source)=>s.folder==='Generators'&&builtIn(s.name)?builtInId(s.name):tableId(s);
+  const onSidekick=$derived(!!selected&&layout.tiles.some(t=>t.id===buttonId(selected!)));
+  function toggleSidekick(){
+    const id=buttonId(selected!),was=onSidekick;
+    void app.setSetting(layoutKey,{...layout,tiles:was?layout.tiles.filter(t=>t.id!==id):[...layout.tiles,{id}]});
+    app.notify(selected!.name+(was?' is off Sidekick.':' is on Sidekick.'));
   }
 </script>
 
@@ -120,16 +135,21 @@
         <h3>{selected.name}</h3>
         <button class="btn icon" title={pins.includes(selected.key)?'Unpin table':'Pin table'} aria-pressed={pins.includes(selected.key)}
           onclick={()=>app.setSetting('pinnedTables',pins.includes(selected!.key)?pins.filter(k=>k!==selected!.key):[...pins,selected!.key])}><Icon name="pin" size={14}/></button>
+        <button class="btn" aria-pressed={onSidekick} onclick={toggleSidekick}><Icon name={onSidekick?'check':'plus'} size={14}/>{onSidekick?'On Sidekick':'Add to Sidekick'}</button>
         {#if selected.pageId}
           <button class="btn" onclick={()=>app.openPage(selected!.pageId!)}>Open source</button>
         {:else}
           {#if selected.edited&&selected.original}
             <button class="btn" onclick={()=>reset=!reset}>Restore</button>
+          {:else if selected.edited}
+            <button class="btn" onclick={()=>reset=!reset}>Delete</button>
           {/if}
           <button class="btn" disabled={busy} onclick={()=>tool.tableDraft={key:selected!.key,name:selected!.name,body:selected!.body??''}}><Icon name="pencil" size={14}/>Edit</button>
         {/if}
       </div>
-      {#if reset}
+      {#if reset&&!selected.original}
+        <div class="line"><small>Delete this table for good?</small><button class="btn" onclick={()=>reset=false}>Cancel</button><button class="btn primary" disabled={busy} onclick={drop}>Delete table</button></div>
+      {:else if reset}
         <div class="line"><small>Replace your edits with the current default?</small><button class="btn" onclick={()=>reset=false}>Cancel</button><button class="btn primary" disabled={busy} onclick={()=>apply(true)}>Restore default</button></div>
       {/if}
       {#if hit}<div class="hit">{#if hit.die!=='d1'}<b>{hit.die} · {hit.total}</b>{/if} {hit.text.replace(/\*\*/g,'')}</div>{/if}

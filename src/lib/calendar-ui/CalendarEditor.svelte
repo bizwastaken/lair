@@ -29,7 +29,6 @@
 <h2>Calendar</h2>
 <p class="muted">
   Gamemaster dates use your calendar everywhere: the Home calendar, the timeline, and in-world date fields (written like {fmtIso(app.today)}).
-  Importing an Obsidian vault brings over its Calendarium calendar.
 </p>
 
 <label class="field"><span>Calendar name</span><input class="input" bind:value={cal.name} oninput={save} /></label>

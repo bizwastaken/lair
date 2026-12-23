@@ -3,6 +3,7 @@
   import { app } from '../store.svelte';
   import type { PageSummary } from '../types';
   import PanZoom from './PanZoom.svelte';
+  import Scenery from '../components/Scenery.svelte';
   import NodeCard from './NodeCard.svelte';
 
   const W = 190;
@@ -48,12 +49,13 @@
 </script>
 
 {#if !roots.length}
-  <div class="empty">
+  <Scenery />
+  <div class="empty glass">
     <h2 class="display">Nothing nested yet</h2>
     <p class="muted">Set a page's Inside field (a town inside a region, a shop inside a town) and the hierarchy builds itself.</p>
   </div>
 {:else}
-  <div class="pick">
+  <div class="pick glass">
     <span class="label">Starting from</span>
     <select class="input" value={rootId} onchange={(e) => (rootId = e.currentTarget.value)}>
       <option value="">Everything</option>
@@ -79,10 +81,11 @@
     left: 0;
     top: 0;
     overflow: visible;
+    filter: drop-shadow(0 0 1.5px #000b);
   }
   path {
     fill: none;
-    stroke: color-mix(in srgb, var(--accent) 55%, transparent);
+    stroke: var(--on-art);
     stroke-width: 1.8;
   }
   .pick {
@@ -93,6 +96,7 @@
     display: flex;
     align-items: center;
     gap: 8px;
+    padding: 6px 6px 6px 12px;
   }
   .pick .input {
     width: 220px;
@@ -100,6 +104,8 @@
   .empty {
     margin: auto;
     max-width: 460px;
+    padding: 24px 30px;
+    position: relative;
     text-align: center;
   }
 </style>

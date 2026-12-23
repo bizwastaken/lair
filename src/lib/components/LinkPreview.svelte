@@ -5,7 +5,7 @@
   import { referenceRows } from '../props/reference';
   import { linkTitle, WIKILINK } from '../links';
   import { cardTypeIds } from '../seed';
-  import { fmtLong, parseDate, validDate } from '../calendar';
+  import { fmtStored } from '../calendar';
   import type { PageSummary } from '../types';
 
   type Preview = {
@@ -29,7 +29,7 @@
     const link = (e.target as Element)?.closest<HTMLElement>('[data-title], [data-preview]');
     if (link === active) return;
     hide();
-    if (!link) return;
+    if (!link||!app.moduleOn('previews')) return;
     const p = link.dataset.preview ? app.pageById.get(link.dataset.preview) : app.pageByTitle.get(link.dataset.title?.toLowerCase() ?? '');
     if (!p) return;
     active = link;
@@ -42,19 +42,18 @@
       const type=app.typeById.get(p.type_id);
       const key=[...ids].find(([,id])=>id===p.type_id)?.[0]??p.type_id;
       const fields=note ? allFields(note,type).filter(f=>hasValue(note.props[f.key])) : [];
-      const facts=referenceRows(fields,key).slice(0,3).map(f=>({
+      const facts=referenceRows(fields,key).slice(0,app.prefs.previewFacts).map(f=>({
         label:f.label,value:linkTitle(String(note?.props[f.key]))
       }));
-      const date=parseDate(p.date);
       const excerpt=(note?.body??'').replace(/%%[\s\S]*?(?:%%|$)/g,'')
         .replace(/^\s*([~]{3,}|[\x60]{3,})[^\n]*\n[\s\S]*?^\s*\1\s*$/gm,'')
         .split(/\r?\n/).map(s=>s.trim()).find(s=>s && !/^(?:#|>|!\[|---|[-*]\s*\[|[-*]$)/.test(s));
       const text=(p.summary||excerpt||'').replace(WIKILINK,(_,title,alias)=>alias||title)
         .replace(/\[([^\]]+)\]\([^)]+\)/g,'$1').replace(/\*\*|__|\x60/g,'').slice(0,300);
       preview={page:p,kind:p.subtype||type?.name||'Note',facts,text,
-        date:validDate(app.calendar,date)?fmtLong(app.calendar,date):'',
+        date:fmtStored(app.calendar,p.date),
         x:Math.max(8,Math.min(e.clientX,innerWidth-360)),y:e.clientY};
-    }, 380);
+    }, app.prefs.previewDelay);
   }
 </script>
 
@@ -63,13 +62,13 @@
   <aside role="tooltip" style:left={preview.x+'px'} style:top={preview.y<=innerHeight/2?preview.y+18+'px':undefined}
     style:bottom={preview.y>innerHeight/2?innerHeight-preview.y+12+'px':undefined}>
     <header>
-      {#if preview.page.banner}<img src={app.asset(preview.page.banner)} alt=""/>{/if}
+      {#if preview.page.banner&&app.prefs.previewImage}<img src={app.asset(preview.page.banner)} alt=""/>{/if}
       <div>
         <small>{preview.kind}{#if preview.date} · {preview.date}{/if}</small>
         <strong>{preview.page.title}</strong>
       </div>
     </header>
-    {#if preview.text}<p>{preview.text}</p>{/if}
+    {#if preview.text&&app.prefs.previewText}<p>{preview.text}</p>{/if}
     {#if preview.facts.length}
       <dl>
         {#each preview.facts as f}

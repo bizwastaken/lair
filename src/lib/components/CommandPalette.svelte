@@ -1,5 +1,8 @@
 <script lang="ts">
-  import {showTool} from '../toolkit.svelte';
+  import {showTool,toolOn} from '../toolkit.svelte';
+  import {moduleForView} from '../modules/core';
+  import {community} from '../modules/community.svelte';
+  import {SETTINGS_TABS} from '../settings/tabs';
   // Ctrl/Cmd+K: jump to any page, search all text, or create something new.
   import {tick} from 'svelte';
   import { app } from '../store.svelte';
@@ -7,6 +10,11 @@
   import type { SearchHit } from '../types';
   import Icon from './Icon.svelte';
 
+  import {peopleFeed} from '../peopleFeed.svelte';
+  import {findPeople,describePerson} from '../people';
+
+  const feed = peopleFeed();
+  const persons = $derived(new Map(feed.people.map(p => [p.page.id, p])));
   let q = $state('');
   let index = $state(0);
   let hits = $state<SearchHit[]>([]);
@@ -36,8 +44,14 @@
     const seen = new Set(titled.map((p) => p.id));
     const out: Item[] = titled.map((p) => {
       const t = app.typeById.get(p.type_id);
-      return { group:s?'Notes':'Recent notes',page:p.id,key:p.id, icon: t?.icon ?? 'file-text', color: t?.color, label: p.title, hint:p.subtype || t?.name || '', run: () => app.go({ name: 'page', id: p.id }) };
+      return { group:s?'Notes':'Recent notes',page:p.id,key:p.id, icon: t?.icon ?? 'file-text', color: t?.color, label: p.title, hint:persons.has(p.id) ? describePerson(persons.get(p.id)!) : p.subtype || t?.name || '', run: () => app.go({ name: 'page', id: p.id }) };
     });
+    // Someone whose name you've forgotten: match their role, place or faction instead.
+    for (const p of s ? findPeople(feed.people, s).filter(p => !p.page.title.toLowerCase().includes(s)).slice(0, 6) : []) {
+      seen.add(p.page.id);
+      const t = app.typeById.get(p.page.type_id);
+      out.push({group:'People',page:p.page.id,key:p.page.id,icon:t?.icon ?? 'user-round',color:t?.color,label:p.page.title,hint:describePerson(p),run:() => app.go({name:'page',id:p.page.id})});
+    }
     for (const h of hits) {
       if (seen.has(h.id)) continue;
       const t = app.typeById.get(h.type_id);
@@ -51,37 +65,45 @@
     const actions:Item[]=[];
     for (const t of s?createTypes:[]) {
       {
-        actions.push({ group:'Create',key: 'new' + t.id, icon: 'plus', color: t.color, label: creatable.length || !title ? `New ${t.name}` : `New ${t.name}: “${title}”`, hint: 'Create', run: () => app.newPage(t.id, creatable.length ? '' : title) });
+        actions.push({ group:'Create',key: 'new' + t.id, icon: 'plus', color: t.color, label: creatable.length || !title ? `New ${t.name}` : `New ${t.name}: “${title}”`, hint: 'Create', run: () => app.chooseNote(t.id, {title:creatable.length ? '' : title}) });
       }
     }
-    const nav: [string, string, () => void][] = [
+    const viewOn=(view:string)=>{const m=moduleForView(view);return !m||app.moduleOn(m.id)};
+    // The third entry names the tool or screen, so switched-off modules stay out of search.
+    const nav: [string, string, () => void, string?][] = [
       ['Dashboard · Home', 'house', () => app.go({ name: 'home' })],
-      ['Open Threads','git-fork',()=>{app.go({name:'home'});void app.setSetting('deskMode','Threads')}],
-      ['Session Planning','feather',()=>{app.go({name:'home'});void app.setSetting('deskMode','Prep')}],
-      ['Notepad','feather',()=>app.go({name:'notepad'})],
+      ['Open Threads','message-square',()=>app.go({name:'home',desk:'threads'})],
+      ['Session Planning','feather',()=>app.go({name:'home',desk:'plan'})],
+      ['Notepad','feather',()=>app.go({name:'notepad'}),'notepad'],
+      ['Quest Journal','notebook-text',()=>app.go({name:'quests'}),'quests'],
       ['Free board', 'layout-dashboard', () => app.go({name:'home',board:true})],
+      ...(api.backend==='sqlite'?[['Bookshelf','library',()=>app.closeWorld()] as [string,string,()=>void]]:[]),
       ['Create card', 'plus', () => app.quickCreate()],
-      ['Canvas · Boards', 'shapes', () => app.go({name:'boards'})],
-      ['Relation tree','git-fork',()=>app.go({name:'graph',tab:'relations'})],
-      ['Templates', 'layers', () => app.openGallery()],
-      ['Timeline', 'chart-gantt', () => app.go({ name: 'timeline' })],
-      ['Cartography', 'map', () => app.go({ name: 'maps' })],
-      ['Relationship graph', 'network', () => app.go({ name: 'graph' })],
-      ['Sidekick', 'feather', () => showTool('Sidekick')],
-      ['Roll tables', 'list-ordered', () => showTool('Roll Tables')],
-      ['Creatures','skull',()=>showTool('Creatures')],
-      ['Currency','coins',()=>showTool('Currency')],
-      ['Encounter Builder','layers',()=>showTool('Encounter Builder')],
-      ['Shops','store',()=>showTool('Shops')],
-      ['Statblock Builder','scroll-text',()=>showTool('Statblock Builder')],
-      ['Compendium','book-open',()=>showTool('Compendium')],
-      ['Travel','compass',()=>showTool('Travel')],
-      ['Rules','scale',()=>showTool('Rules')],
-      ['Dice','dices',()=>showTool('Dice')],
-      ['VTT', 'swords', () => app.go({ name: 'table' })],
-      ['World settings', 'settings', () => app.go({ name: 'settings' })],
+      ['Canvas · Boards', 'shapes', () => app.go({name:'boards'}),'boards'],
+      ['Relation tree','git-fork',()=>app.go({name:'graph',tab:'relations'}),'graph'],
+      ['Templates', 'layers', () => app.openGallery(),'Templates'],
+      ['Timeline', 'chart-gantt', () => app.go({ name: 'timeline' }),'timeline'],
+      ['Cartography', 'map', () => app.go({ name: 'maps' }),'maps'],
+      ['Relationship graph', 'network', () => app.go({ name: 'graph', tab: 'all' }),'graph'],
+      ['Sidekick', 'feather', () => showTool('Sidekick'),'Sidekick'],
+      ['Customise Sidekick', 'sliders-horizontal', () => showTool('Customise Sidekick'),'Customise Sidekick'],
+      ['Roll tables', 'list-ordered', () => showTool('Roll Tables'),'Roll Tables'],
+      ['Creature Pane','skull',()=>showTool('Creatures'),'Creatures'],
+      ['Currency','coins',()=>showTool('Currency'),'Currency'],
+      ['Encounter Builder','layers',()=>showTool('Encounter Builder'),'Encounter Builder'],
+      ['Shops','store',()=>showTool('Shops'),'Shops'],
+      ['Statblock Builder','scroll-text',()=>showTool('Statblock Builder'),'Statblock Builder'],
+      ['Compendium','book-open',()=>showTool('Compendium'),'Compendium'],
+      ['Travel','compass',()=>showTool('Travel'),'Travel'],
+      ['Rules','scale',()=>showTool('Rules'),'Rules'],
+      ['Dice','dices',()=>showTool('Dice'),'Dice'],
+      ['VTT', 'swords', () => app.go({ name: 'table' }),'table'],
+      ['Settings', 'settings', () => app.go({ name: 'settings' })],
+      ...SETTINGS_TABS.map(t=>['Settings · '+t.label,t.icon,()=>app.go({name:'settings',tab:t.id})] as [string,string,()=>void]),
+      ...community.commands().map(c=>[`${c.module}: ${c.name}`,c.icon,c.run] as [string,string,()=>void]),
     ];
-    for(const [label,icon,run] of nav){
+    for(const [label,icon,run,where] of nav){
+      if(where&&(!toolOn(where)||!viewOn(where)))continue;
       if(s?!(label+(label==='Cartography'?' maps atlas':label==='VTT'?' battle table':'')).toLowerCase().includes(s):!['Create card','Notepad','Cartography','Timeline','VTT'].includes(label))continue;
       out.push({group:'Shortcuts',key:'nav'+label,icon,label,hint:'',run:()=>{app.paletteOpen=false;run()}});
     }
@@ -205,7 +227,7 @@
   .search input::placeholder{color:var(--ink-3)}
   footer{display:flex;align-items:center;gap:8px;border-top:1px solid var(--line);padding:10px 15px;font-size:12px;color:var(--ink-2)}
   footer kbd:not(:first-child){margin-left:10px}
-  :global(.manuscript) .ic{color:var(--accent)!important}
+  :global(.light) .ic{color:var(--accent)!important}
   .result-copy {
     flex: 1;
     min-width: 0;

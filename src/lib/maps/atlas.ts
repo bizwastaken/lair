@@ -1,7 +1,11 @@
 import type {MapPin} from '../types';
 import type {Waypoint} from './routes';
 
-export type Territory={id:string;name:string;points:Waypoint[];color:string;owner?:string;hidden?:boolean;dashed?:boolean};
+export type Territory={id:string;name:string;points:Waypoint[];color:string;owner?:string;hidden?:boolean;dashed?:boolean;secret?:boolean;
+  /** Travel through here: how likely trouble is, which table it comes from, and the weather. */
+  danger?:import('./journey').Danger;encounters?:string;climate?:string;
+  /** How easily a forager finds food here. */
+  food?:import('./survival').Larder;range?:import('./cartography').Range};
 export type MapIndex={id:string;name:string;pins:MapPin[]}[];
 export type Camera={x:number;y:number;k:number;w?:number;h?:number};
 
@@ -94,4 +98,58 @@ export function labelPoint(points:Waypoint[]){
     }
   }
   return {x,y};
+}
+
+type Bounds={l:number;r:number;t:number;b:number};
+/** Where a territory's name fits best: inside the border, near the middle, clear of pins and their names.
+ *  Works in screen pixels. Returns nothing when the area is too small to name. */
+export function nameSpot(points:{x:number;y:number}[],name:string,taken:Bounds[]){
+  const ys=points.map(p=>p.y),top=Math.min(...ys),bottom=Math.max(...ys);
+  const middle=labelPoint(points);
+  let best:{x:number;y:number;size:number}|undefined,score=-Infinity;
+  for(let row=1;row<16;row++){
+    const y=top+(bottom-top)*row/16;
+    const cuts:number[]=[];
+    points.forEach((p,i)=>{
+      const q=points[(i+1)%points.length];
+      if((p.y>y)!==(q.y>y))cuts.push(p.x+(q.x-p.x)*(y-p.y)/(q.y-p.y));
+    });
+    cuts.sort((a,b)=>a-b);
+    for(let i=1;i<cuts.length;i+=2){
+      const left=cuts[i-1],width=cuts[i]-left;
+      // Capitals with wide spacing take about .82 of the type size each.
+      const size=Math.min(26,width*.84/(Math.max(3,name.length)*.82));
+      if(size<11)continue;
+      for(const type of [size,Math.max(11,size*.7)])for(const at of [.5,.35,.65]){
+        const half=name.length*.41*type,x=left+width*at;
+        if(x-half<left+width*.05||x+half>left+width*.95)continue;
+        const box={l:x-half,r:x+half,t:y-type*.7,b:y+type*.7};
+        const covered=taken.reduce((n,t)=>n+Math.max(0,Math.min(box.r,t.r)-Math.max(box.l,t.l))*Math.max(0,Math.min(box.b,t.b)-Math.max(box.t,t.t)),0);
+        const value=type*1.5-covered/type-Math.hypot(x-middle.x,(y-middle.y)*1.4)/(bottom-top+1)*22;
+        if(value>score){score=value;best={x,y,size:type}}
+      }
+    }
+  }
+  return best;
+}
+/** The pin the party is at, or the pin whose nested map leads there. */
+export function partyPin(pins:MapPin[],index:MapIndex,here:(pin:MapPin)=>boolean):MapPin|undefined{
+  const direct=pins.find(here);
+  if(direct)return direct;
+  const inside=(id:string,seen:Set<string>):boolean=>{
+    if(seen.has(id))return false;
+    seen.add(id);
+    return !!index.find(m=>m.id===id)?.pins.some(p=>here(p)||!!p.map&&inside(p.map,seen));
+  };
+  return pins.find(p=>p.map&&inside(p.map,new Set()));
+}
+
+/** The map Cartography opens on: the one the DM chose, or the only one that isn't inside another. */
+export function homeMap(maps:{id:string;category?:string}[],index:MapIndex,picked?:unknown){
+  if(maps.some(m=>m.id===picked))return picked as string;
+  const inside=new Set(index.flatMap(m=>m.pins.flatMap(p=>p.map&&p.map!==m.id?[p.map]:[])));
+  const top=maps.filter(m=>!inside.has(m.id));
+  if(top.length===1)return top[0].id;
+  const worlds=top.filter(m=>m.category?.trim().toLowerCase()==='world');
+  return worlds.length===1?worlds[0].id:undefined;
 }

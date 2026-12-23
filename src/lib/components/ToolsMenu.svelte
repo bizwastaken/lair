@@ -2,12 +2,18 @@
   import {slide} from 'svelte/transition';
   import {cubicOut} from 'svelte/easing';
   import {tick} from 'svelte';
-  import {isOpen,tools,showTool,type Tool} from '../toolkit.svelte';
+  import {isOpen,availableTools,showTool,wideTool,type Tool} from '../toolkit.svelte';
+  import {shortcut} from '../shortcuts.svelte';
+  import {app} from '../store.svelte';
   import {drawer} from '../tools/reference.svelte';
   import {detached} from '../panes.svelte';
   import Icon from './Icon.svelte';
 
-  const sections=[...new Set(tools.map(tool=>tool.group))];
+  // Only tools that open beside the page. Modules, at the foot of the notes sidebar, has these and the ones that open as a page.
+  const sections=$derived([
+    {title:'Beside your page',list:availableTools().filter(t=>!wideTool(t)&&!('module' in t))},
+    {title:'Added by you',list:availableTools().filter(t=>!wideTool(t)&&'module' in t)}
+  ].filter(s=>s.list.length));
   let root:HTMLElement, trigger:HTMLButtonElement;
   let open=$state(false);
   function select(t:Tool){
@@ -37,17 +43,17 @@
   </button>
   {#if open}
     <div class="menu" inert={!open} transition:slide={{duration:window.matchMedia('(prefers-reduced-motion: reduce)').matches?0:185,easing:cubicOut}}>
-      {#each sections as title}
+      {#each sections as {title,list} (title)}
         <section>
           <h3>{title}</h3>
-          {#each tools.filter(t=>t.group===title) as tool}
+          {#each list as tool (tool.name)}
             {@const name=tool.name}
-            <button class="choice" aria-label={name} aria-current={isOpen(name)?'true':undefined} onclick={()=>select(tool)}>
-              <Icon name={tool.icon} size={15}/>{name}
-              {#if detached[name==='Initiative'||name==='Creatures'?'combat':name]&&isOpen(name)}
+            <button class="choice" aria-label={name==='Creatures'?'Creature Pane':name} aria-current={isOpen(name)?'true':undefined} onclick={()=>select(tool)}>
+              <Icon name={tool.icon} size={15}/>{name==='Creatures'?'Creature Pane':name}
+              {#if detached[name]&&isOpen(name)}
                 <span title="In another window"><Icon name="popout" size={13}/></span>
               {/if}
-              <kbd>Alt + {tool.key}</kbd>
+              {#if app.prefs.shortcutHints}<kbd>{shortcut('tool:'+name)}</kbd>{/if}
             </button>
           {/each}
         </section>

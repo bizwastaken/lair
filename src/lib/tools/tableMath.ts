@@ -38,7 +38,12 @@ export function budget(levels:number[],xp:number){
   const [low,moderate,high]=[0,1,2].map(i=>levels.reduce((n,l)=>n+(budgets[l]?.[i]??0),0));
   return {low,moderate,high,label:!high?'Add a party':!xp?'No foes':xp<=low?'Low':xp<=moderate?'Moderate':xp<=high?'High':'Over budget'};
 }
-export interface Encounter {id:string;name:string;levels:number[];foes:{slug:string;count:number}[]}
+// A budget made from levels alone matches a party with the same levels in any order.
+export function sameLevels(a:number[],b:number[]){
+  const sort=(list:number[])=>[...list].sort((x,y)=>x-y).join();
+  return sort(a)===sort(b);
+}
+export interface Encounter {id:string;name:string;levels:number[];memberIds?:string[];foes:{slug:string;count:number}[]}
 
 export interface ShopPricing {percent:number; attitude?:number; haggle?:number}
 export function pricePercent(shop:ShopPricing,haggle=shop.haggle??0){
@@ -47,4 +52,73 @@ export function pricePercent(shop:ShopPricing,haggle=shop.haggle??0){
 // The compendium quotes gold. Round only once, at the copper piece.
 export function asking(gold:number,shop:ShopPricing,haggle?:number){
   return Math.max(1,Math.round(gold*pricePercent(shop,haggle)));
+}
+
+export interface StockLine {slug:string;qty:number;name?:string;baseCp?:number;variation?:number}
+export interface Sale {id:string;at:number;name:string;price:number;line:StockLine}
+export interface Shop extends ShopPricing {
+  /** Newest first. */
+  sales?:Sale[];
+  id:string;name:string;kind:string;detail?:string;keeper?:string;page?:string;
+  /** Currency id for displayed prices. Unset follows the shop's location. */
+  currency?:string;till:number;stock:StockLine[];
+}
+
+export function sellOne(shop:Shop,line:StockLine,price:number,name:string,id:string,at:number){
+  if(!price||!line.qty)return;
+  line.qty--;shop.till+=price;
+  shop.sales=[{id,at,name,price,line:{...line,qty:0}},...shop.sales??[]].slice(0,500);
+}
+// Return the item to its row, or bring the row back if it has been removed since.
+export function reverseSale(shop:Shop,id:string){
+  const sale=shop.sales?.find(s=>s.id===id);
+  if(!sale)return;
+  const row=shop.stock.find(r=>r.slug===sale.line.slug);
+  if(row)row.qty++;
+  else shop.stock.push({...sale.line,qty:1});
+  shop.till-=sale.price;
+  shop.sales=shop.sales!.filter(s=>s.id!==id);
+}
+
+// Bare prices are gold, while saved overrides and transactions are whole copper.
+export function copper(value:unknown):number|undefined{
+  const text=String(value??'').trim().toUpperCase();
+  let total=0;
+  if(/^\d+(?:\.\d+)?$/.test(text))total=Number(text)*100;
+  else{
+    const rest=text.replace(/(\d+(?:\.\d+)?)\s*(PP|GP|EP|SP|CP)/g,(_,qty,unit)=>{
+      total+=Number(qty)*coins.find(([code])=>unit===code)![2];
+      return '';
+    });
+    if(rest.trim())return;
+  }
+  const cp=Math.round(total);
+  return cp>0&&cp<=100_000_000?cp:undefined;
+}
+export function basePrice(line:StockLine,cost:unknown){
+  return line.baseCp??copper(cost);
+}
+export function stockPrice(line:StockLine,cost:unknown,shop:ShopPricing,haggle?:number){
+  const cp=basePrice(line,cost);
+  if(!cp)return 0;
+  return Math.max(1,Math.round(cp*(100+(line.variation??0))*pricePercent(shop,haggle)/10000));
+}
+export function priceText(cp:number){
+  return [Math.floor(cp/100),Math.floor(cp%100/10),cp%10].map((n,i)=>n?n+[' gp',' sp',' cp'][i]:'').filter(Boolean).join(' ');
+}
+
+export function shopCatalogue(text:string){
+  const rows=[];
+  const seen=new Set<string>();
+  for(const line of text.split(/\r?\n/)){
+    if(!/^\s*[-*]\s+/.test(line))continue;
+    const [name,price,limit,extra]=line.replace(/^\s*[-*]\s+/,'').split('·').map(v=>v.trim());
+    const baseCp=copper(price);
+    const max=Number(limit);
+    const key=name.toLowerCase();
+    if(!name||!baseCp||!Number.isInteger(max)||max<1||max>999||extra!==undefined||seen.has(key))return [];
+    rows.push({name,baseCp,max});
+    seen.add(key);
+  }
+  return rows;
 }

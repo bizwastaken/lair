@@ -5,6 +5,20 @@ export interface Roll {
   /** Each die group: what was rolled and which dice counted. */
   parts: { die: number; rolls: number[]; kept: boolean[] }[];
   mod: number;
+  /** What it was for, such as "Goblin · Scimitar". */
+  label?: string;
+}
+
+/** The same roll with advantage, disadvantage or a critical hit's extra dice. */
+export function variant(expr: string, how: 'advantage' | 'disadvantage' | 'critical') {
+  if (how === 'critical') return expr.replace(/(\d*)d(\d+)/gi, (_, n, die) => `${2 * Number(n || 1)}d${die}`);
+  return expr.replace(/^\s*1?d20(?!\d)/i, how === 'advantage' ? '2d20kh1' : '2d20kl1');
+}
+
+/** 20 or 1 when that is the face a lone d20 landed on. */
+export function natural(r: Roll) {
+  const kept = r.parts.length === 1 && r.parts[0].die === 20 ? r.parts[0].rolls.filter((_, i) => r.parts[0].kept[i]) : [];
+  return kept.length === 1 && (kept[0] === 20 || kept[0] === 1) ? kept[0] : undefined;
 }
 
 export const d = (sides: number) => 1 + Math.floor(Math.random() * sides);

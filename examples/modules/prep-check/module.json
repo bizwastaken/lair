@@ -1,0 +1,10 @@
+{
+  "id": "prep-check",
+  "name": "Prep Check",
+  "version": "1.0.0",
+  "api": 1,
+  "description": "Shows unticked tasks and links with no note behind them in the note you have open.",
+  "author": "Gamemaster",
+  "icon": "list-checks",
+  "permissions": ["notes:read"]
+}

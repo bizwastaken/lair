@@ -6,7 +6,7 @@
 
 use once_cell::sync::Lazy;
 use regex::Regex;
-use rusqlite::{params, Connection, OptionalExtension};
+use rusqlite::{params, Connection, OpenFlags, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::HashMap;
@@ -205,6 +205,10 @@ pub struct BattleMap {
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct MapSummary {
+    #[serde(default)]
+    pub category: String,
+    #[serde(default)]
+    pub caption: String,
     pub id: String,
     pub name: String,
     pub image: String,
@@ -284,6 +288,23 @@ impl Db {
             return Err("No world.lair found. Check the campaign folder or reconnect the drive.".into());
         }
         Self::open(&path)
+    }
+
+    /// What a book's cover shows, read without changing the file. None when there is no world to read.
+    pub fn cover(dir: &Path) -> Option<HashMap<String, Value>> {
+        let path = dir.join("world.lair");
+        if !path.is_file() {
+            return None;
+        }
+        let read = || -> rusqlite::Result<HashMap<String, Value>> {
+            let conn = Connection::open_with_flags(&path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+            conn.busy_timeout(std::time::Duration::from_millis(500))?;
+            let mut st = conn.prepare("SELECT key, value FROM settings WHERE key IN ('name','kind','genre','cover','coverText','banner','leather')")?;
+            let rows = st.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?;
+            rows.map(|row| row.map(|(k, v)| (k, serde_json::from_str(&v).unwrap_or(Value::String(v))))).collect()
+        };
+        // The file is there even if it can't be read just now, so the book stays on the shelf under its folder's name.
+        Some(read().unwrap_or_default())
     }
 
     pub fn open(path: &Path) -> Result<Db> {
@@ -439,6 +460,23 @@ impl Db {
              CAST(json_extract(props,'$.Status') AS TEXT), ''), body FROM pages"
         ).map_err(e)?;
         let rows = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).map_err(e)?;
+        rows.collect::<std::result::Result<_, _>>().map_err(e)
+    }
+
+    /// The few properties that say who someone is and where they are, for every note.
+    /// Portraits and other large properties stay out of it.
+    pub fn note_facts(&self) -> Result<Vec<(String, String, Value)>> {
+        let mut st = self.conn.prepare(
+            "SELECT p.id, lower(j.key), j.type, CAST(j.value AS TEXT) FROM pages p, json_each(p.props) j
+             WHERE lower(j.key) IN ('role','status','attitude','ancestry','aliases','faction','factions',
+             'location','home','residence','settlement','region',
+             'residents','inhabitants','locals','leaders','leader','ruler','owner','giver','habitat') AND j.type IN ('text','array','integer','real')"
+        ).map_err(e)?;
+        let rows = st.query_map([], |r| {
+            let (kind, text): (String, String) = (r.get(2)?, r.get(3)?);
+            let value = if kind == "array" { serde_json::from_str(&text).unwrap_or_default() } else { Value::String(text) };
+            Ok((r.get(0)?, r.get(1)?, value))
+        }).map_err(e)?;
         rows.collect::<std::result::Result<_, _>>().map_err(e)
     }
 
@@ -730,13 +768,13 @@ impl Db {
     // Notes need reverse links without loading every atlas image or route.
     pub fn map_pins(&self) -> Result<Vec<Value>> {
         let mut st = self.conn.prepare(
-            "SELECT id, name, json_extract(data, '$.pins') FROM maps
-             WHERE json_array_length(data, '$.pins') > 0 ORDER BY name COLLATE NOCASE"
+            "SELECT id, name, coalesce(json_extract(data, '$.pins'),'[]'), json_extract(data, '$.noteId') FROM maps
+             WHERE json_array_length(data, '$.pins') > 0 OR json_type(data, '$.noteId')='text' ORDER BY name COLLATE NOCASE"
         ).map_err(e)?;
         let rows = st.query_map([], |r| {
             let raw: String = r.get(2)?;
             let pins: Value = serde_json::from_str(&raw).unwrap_or_default();
-            Ok(serde_json::json!({"id":r.get::<_,String>(0)?, "name":r.get::<_,String>(1)?, "pins":pins}))
+            Ok(serde_json::json!({"id":r.get::<_,String>(0)?, "name":r.get::<_,String>(1)?, "pins":pins,"noteId":r.get::<_,Option<String>>(3)?}))
         }).map_err(e)?;
         rows.collect::<std::result::Result<_, _>>().map_err(e)
     }
@@ -809,7 +847,7 @@ impl Db {
     pub fn delete_battlemap(&self, id: &str) -> Result<()> {
         let tx = self.conn.unchecked_transaction().map_err(e)?;
         if tx.execute("DELETE FROM battlemaps WHERE id=?1",[id]).map_err(e)? > 0 {
-            tx.execute("DELETE FROM settings WHERE key=?1 OR (key='tableMap' AND value=json_quote(?2))",params![format!("battle.{id}"),id]).map_err(e)?;
+            tx.execute("DELETE FROM settings WHERE key IN (?1,?3) OR (key='tableMap' AND value=json_quote(?2))",params![format!("battle.{id}"),id,format!("scenery.{id}")]).map_err(e)?;
         }
         tx.commit().map_err(e)
     }
@@ -817,10 +855,10 @@ impl Db {
     pub fn list_maps(&self) -> Result<Vec<MapSummary>> {
         let mut st = self
             .conn
-            .prepare("SELECT id, name, image, updated, COALESCE(json_array_length(data, '$.pins'), 0) FROM maps ORDER BY name COLLATE NOCASE")
+            .prepare("SELECT id, name, image, updated, COALESCE(json_array_length(data, '$.pins'), 0), COALESCE(json_extract(data, '$.category'), ''), COALESCE(json_extract(data, '$.caption'), '') FROM maps ORDER BY name COLLATE NOCASE")
             .map_err(e)?;
         let rows = st
-            .query_map([], |r| Ok(MapSummary { id: r.get(0)?, name: r.get(1)?, image: r.get(2)?, updated: r.get(3)?, pins: r.get(4)? }))
+            .query_map([], |r| Ok(MapSummary { id: r.get(0)?, name: r.get(1)?, image: r.get(2)?, updated: r.get(3)?, pins: r.get(4)?, category: r.get(5)?, caption: r.get(6)? }))
             .map_err(e)?;
         rows.collect::<std::result::Result<_, _>>().map_err(e)
     }
@@ -883,6 +921,28 @@ mod tests {
         std::fs::remove_dir(dir).unwrap();
     }
 
+    #[test]
+    fn a_cover_is_read_without_touching_the_world() {
+        let dir = std::env::temp_dir().join(format!("gm-test-{}", uuid::Uuid::new_v4()));
+        assert!(Db::cover(&dir).is_none());
+        std::fs::create_dir(&dir).unwrap();
+        let db = Db::campaign(&dir, true).unwrap();
+        db.set_setting("name", &serde_json::json!("The Well")).unwrap();
+        db.set_setting("coverText", &serde_json::json!({"font": "carved"})).unwrap();
+        db.set_setting("prefsV1", &serde_json::json!({"a": 1})).unwrap();
+        // Readable while it is open, and unchanged afterwards.
+        assert_eq!(Db::cover(&dir).unwrap().len(), 2);
+        drop(db);
+        let before = std::fs::read(dir.join("world.lair")).unwrap();
+        assert_eq!(Db::cover(&dir).unwrap()["name"], serde_json::json!("The Well"));
+        assert_eq!(std::fs::read(dir.join("world.lair")).unwrap(), before);
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1);
+        std::fs::write(dir.join("world.lair"), b"not a database").unwrap();
+        assert!(Db::cover(&dir).unwrap().is_empty());
+        std::fs::remove_file(dir.join("world.lair")).unwrap();
+        std::fs::remove_dir(dir).unwrap();
+    }
+
     fn temp_db() -> Db {
         let dir = std::env::temp_dir().join(format!("lair-test-{}", uuid::Uuid::new_v4()));
         Db::open(&dir.join("world.db")).unwrap()
@@ -904,6 +964,21 @@ mod tests {
             created: 0,
             updated: 0,
         }
+    }
+
+    #[test]
+    fn note_facts_leave_large_and_empty_properties_behind() {
+        let mut db = temp_db();
+        let mut p = page("Someone", "");
+        p.props = serde_json::json!({"Location":"[[Town]]","faction":["[[Guild]]","Watch"],"banner":"omit","role":null,"status":"Dead"});
+        let p = db.save_page(p).unwrap();
+        let mut facts = db.note_facts().unwrap();
+        facts.sort_by(|a, b| a.1.cmp(&b.1));
+        assert_eq!(facts, vec![
+            (p.id.clone(), "faction".into(), serde_json::json!(["[[Guild]]","Watch"])),
+            (p.id.clone(), "location".into(), "[[Town]]".into()),
+            (p.id.clone(), "status".into(), "Dead".into()),
+        ]);
     }
 
     #[test]
@@ -1008,14 +1083,21 @@ mod tests {
             .save_map(WorldMap { id: String::new(), name: "Obojima".into(), image: "assets/map.png".into(), data: Value::Null, updated: 0 })
             .unwrap();
         assert_eq!(m.data["pins"], serde_json::json!([]));
+        assert!(db.list_maps().unwrap()[0].category.is_empty());
         let mut m2 = m.clone();
-        m2.data = serde_json::json!({ "pins": [{ "id": "p", "x": 0.5, "y": 0.25, "title": "Yatamon" }] });
+        m2.data = serde_json::json!({"pins":[],"noteId":"world-note"});
+        db.save_map(m2.clone()).unwrap();
+        assert_eq!(db.map_pins().unwrap()[0]["noteId"], "world-note");
+        m2.data = serde_json::json!({ "category":"Settlement", "caption":"Trading port", "look":{"finish":"woodland"}, "pins": [{ "id": "p", "x": 0.5, "y": 0.25, "title": "Yatamon" }] });
         db.save_map(m2).unwrap();
         let directory = db.map_pins().unwrap();
         assert_eq!(directory[0]["pins"][0]["id"], "p");
         assert!(directory[0].get("image").is_none());
         let list = db.list_maps().unwrap();
         assert_eq!((list.len(), list[0].pins), (1, 1));
+        assert_eq!(list[0].category, "Settlement");
+        assert_eq!(list[0].caption, "Trading port");
+        assert_eq!(db.get_map(&m.id).unwrap().unwrap().data["look"]["finish"], "woodland");
         assert_eq!(db.get_map(&m.id).unwrap().unwrap().data["pins"][0]["title"], "Yatamon");
         db.delete_map(&m.id).unwrap();
         assert!(db.list_maps().unwrap().is_empty());
@@ -1031,6 +1113,7 @@ mod tests {
         db.set_setting("tableMap",&serde_json::json!("world")).unwrap();
         db.set_setting("battle.world",&serde_json::json!({"tokens":[{"x":3}]})).unwrap();
         db.set_setting("battle.battle",&serde_json::json!({"grid":15})).unwrap();
+        db.set_setting("scenery.battle",&serde_json::json!("data:image/webp;base64,AA")).unwrap();
         Db::separate_battlemaps(&db.conn).unwrap();
         Db::separate_battlemaps(&db.conn).unwrap();
         assert_eq!(db.list_maps().unwrap().len(),2);
@@ -1046,6 +1129,7 @@ mod tests {
         assert!(db.get_map("world").unwrap().is_some());
         db.delete_battlemap("battle").unwrap();
         assert!(!db.settings().unwrap().contains_key("battle.battle"));
+        assert!(!db.settings().unwrap().contains_key("scenery.battle"));
         let m=db.save_battlemap(BattleMap{id:String::new(),name:"Arena".into(),image:"test".into()}).unwrap();
         assert!(db.get_map(&m.id).unwrap().is_none());
         db.delete_map(&m.id).unwrap();

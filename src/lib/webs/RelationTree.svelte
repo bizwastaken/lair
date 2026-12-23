@@ -4,11 +4,13 @@
   import type { Relation } from '../types';
   import NodeCard from './NodeCard.svelte';
   import PanZoom from './PanZoom.svelte';
+  import Scenery from '../components/Scenery.svelte';
+  import NoteFind from './NoteFind.svelte';
   import {connections,relationTree} from './relations';
 
   let data=$state.raw<{relations:Relation[];links:[string,string][]}>();
   let failed=$state(false);
-  let focus=$state('');
+  const focus=$derived(app.view.name==='graph'?app.view.focus??'':'');
   let depth=$state(1);
   let includeLinks=$state(true);
   Promise.all([api.listRelations(),api.graph()]).then(([relations,graph])=>{
@@ -20,12 +22,8 @@
   const tree=$derived(root?relationTree(graph,root,depth):undefined);
 </script>
 
-<div class="controls">
-  <label>Start from
-    <select class="input" value={root} onchange={e=>focus=e.currentTarget.value} disabled={!roots.length}>
-      {#each roots as p}<option value={p.id}>{p.title}</option>{/each}
-    </select>
-  </label>
+<div class="controls glass">
+  <NoteFind pages={roots} placeholder="Start from a note" onpick={id=>app.go({name:'graph',tab:'relations',focus:id})}/>
   <label>Depth
     <select class="input" bind:value={depth}>
       {#each [1,2,3] as n}<option value={n}>{n}</option>{/each}
@@ -41,13 +39,14 @@
       </svg>
       {#each tree.nodes as n (n.id)}
         {@const page=app.pageById.get(n.id)}
-        {#if page}<NodeCard {page} x={n.x} y={n.y} w={202} h={60} focus={n.id===root} sub={n.sub}/>{/if}
+        {#if page}<NodeCard {page} x={n.x} y={n.y} w={202} h={60} focus={n.id===root} centre={()=>app.go({name:'graph',tab:'relations',focus:n.id})} sub={n.sub}/>{/if}
       {/each}
     </PanZoom>
   {/key}
-  <footer>{tree.nodes.length} cards · Each card appears once, on its shortest path. Choose Everything to see all connections.</footer>
+  <footer class="glass">{tree.nodes.length} cards. Each appears once, on its shortest path.</footer>
 {:else}
-  <div class="empty">
+  <Scenery />
+  <div class="empty glass">
     {#if failed}Could not read relationships.
     {:else if data}
       <h2>Connect two cards</h2>
@@ -58,10 +57,11 @@
 {/if}
 <style>
   .controls,label{display:flex;align-items:center;gap:8px}
-  .controls{margin-top:76px;padding:8px 15px;justify-content:center;flex-wrap:wrap;gap:18px;color:var(--ink-2);font-size:13px}
+  .controls{position:absolute;top:74px;left:18px;z-index:5;padding:6px 12px;gap:18px;color:var(--ink-2);font-size:13px}
   select.input{width:auto;max-width:260px;font-size:13px}
   input{accent-color:var(--accent)}
-  .empty{margin:auto;text-align:center;max-width:400px}
-  path{stroke:var(--accent);stroke-width:1.6;fill:none}
-  footer{padding:12px;text-align:center;color:var(--ink-2);font-size:12px}
+  .empty{margin:auto;text-align:center;max-width:400px;padding:24px 30px;position:relative}
+  svg{overflow:visible;filter:drop-shadow(0 0 1.5px #000b)}
+  path{stroke:var(--on-art);stroke-width:2;fill:none}
+  footer{position:absolute;left:18px;bottom:14px;z-index:5;padding:6px 12px;color:var(--ink-2);font-size:12px}
 </style>

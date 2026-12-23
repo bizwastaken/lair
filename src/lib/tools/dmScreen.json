@@ -1,0 +1,1346 @@
+[
+ {
+  "name": "Checks and damage",
+  "items": [
+   {
+    "title": "Setting a DC",
+    "short": "DC",
+    "icon": "target",
+    "parts": [
+     {
+      "rows": [
+       [
+        "Very easy",
+        "5"
+       ],
+       [
+        "Easy",
+        "10"
+       ],
+       [
+        "Medium",
+        "15"
+       ],
+       [
+        "Hard",
+        "20"
+       ],
+       [
+        "Very hard",
+        "25"
+       ],
+       [
+        "Nearly impossible",
+        "30"
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "title": "Improvised damage",
+    "short": "Damage",
+    "icon": "flame",
+    "parts": [
+     {
+      "head": [
+       "Level",
+       "Setback · Dangerous · Deadly"
+      ],
+      "rows": [
+       [
+        "1–4",
+        "1d10 · 2d10 · 4d10"
+       ],
+       [
+        "5–10",
+        "2d10 · 4d10 · 10d10"
+       ],
+       [
+        "11–16",
+        "4d10 · 10d10 · 18d10"
+       ],
+       [
+        "17–20",
+        "10d10 · 18d10 · 24d10"
+       ]
+      ],
+      "notes": [
+       "Setback: unlikely to kill. Dangerous: could badly hurt. Deadly: could kill outright."
+      ]
+     },
+     {
+      "head": [
+       "Save DC or attack",
+       "Setback · Dangerous · Deadly"
+      ],
+      "rows": [
+       [
+        "Save DC",
+        "10–11 · 12–15 · 16–20"
+       ],
+       [
+        "Attack bonus",
+        "+3 to +5 · +6 to +8 · +9 to +12"
+       ]
+      ]
+     },
+     {
+      "head": [
+       "Damage",
+       "For example"
+      ],
+      "rows": [
+       [
+        "1d10",
+        "Hot coals, a falling bookcase, a poison needle"
+       ],
+       [
+        "2d10",
+        "A lightning strike, stumbling into a fire pit"
+       ],
+       [
+        "4d10",
+        "Falling rubble in a cave-in, a vat of acid"
+       ],
+       [
+        "10d10",
+        "Walls closing in, whirling blades, wading through lava"
+       ],
+       [
+        "18d10",
+        "Sinking into lava, a crashing flying fortress"
+       ],
+       [
+        "24d10",
+        "A vortex of elemental fire, the jaws of a god-sized creature"
+       ]
+      ],
+      "notes": [
+       "From the 2014 Dungeon Master's Guide. It works the same with 2024 rules."
+      ]
+     }
+    ]
+   },
+   {
+    "title": "Objects",
+    "short": "Objects",
+    "icon": "box",
+    "parts": [
+     {
+      "head": [
+       "Material",
+       "AC"
+      ],
+      "rows": [
+       [
+        "Cloth, paper, rope",
+        "11"
+       ],
+       [
+        "Crystal, glass, ice",
+        "13"
+       ],
+       [
+        "Wood, bone",
+        "15"
+       ],
+       [
+        "Stone",
+        "17"
+       ],
+       [
+        "Iron, steel",
+        "19"
+       ],
+       [
+        "Mithral",
+        "21"
+       ],
+       [
+        "Adamantine",
+        "23"
+       ]
+      ]
+     },
+     {
+      "head": [
+       "Size",
+       "Fragile · Sturdy"
+      ],
+      "rows": [
+       [
+        "Tiny (bottle, lock)",
+        "2 (1d4) · 5 (2d4)"
+       ],
+       [
+        "Small (chest, lute)",
+        "3 (1d6) · 10 (3d6)"
+       ],
+       [
+        "Medium (barrel, chandelier)",
+        "4 (1d8) · 18 (4d8)"
+       ],
+       [
+        "Large (cart, window)",
+        "5 (1d10) · 27 (5d10)"
+       ]
+      ],
+      "notes": [
+       "Objects are immune to poison and psychic damage."
+      ]
+     }
+    ]
+   },
+   {
+    "title": "Falling",
+    "short": "Falling",
+    "icon": "arrow-down-to-line",
+    "parts": [
+     {
+      "rows": [
+       [
+        "Damage",
+        "1d6 bludgeoning per 10 ft, up to 20d6"
+       ],
+       [
+        "Landing",
+        "Prone, unless you take no damage"
+       ],
+       [
+        "Into water",
+        "Reaction: DC 15 Str (Athletics) or Dex (Acrobatics). Success halves the damage"
+       ]
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "Environment",
+  "items": [
+   {
+    "title": "Light and vision",
+    "short": "Light",
+    "icon": "lamp",
+    "parts": [
+     {
+      "rows": [
+       [
+        "Bright light",
+        "See normally"
+       ],
+       [
+        "Dim light",
+        "Lightly obscured: disadvantage on Perception that uses sight"
+       ],
+       [
+        "Darkness",
+        "Heavily obscured: you are effectively Blinded"
+       ],
+       [
+        "Darkvision",
+        "Dim light counts as bright, darkness as dim, in grey only"
+       ]
+      ]
+     },
+     {
+      "head": [
+       "Source",
+       "Bright + dim · lasts"
+      ],
+      "rows": [
+       [
+        "Candle",
+        "5 + 5 ft · 1 hour"
+       ],
+       [
+        "Torch",
+        "20 + 20 ft · 1 hour"
+       ],
+       [
+        "Lamp",
+        "15 + 30 ft · 6 hours a flask of oil"
+       ],
+       [
+        "Hooded lantern",
+        "30 + 30 ft · 6 hours (hood down: 5 ft dim)"
+       ],
+       [
+        "Bullseye lantern",
+        "60-ft cone + 60 ft · 6 hours"
+       ],
+       [
+        "Light (cantrip)",
+        "20 + 20 ft · 1 hour"
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "title": "Hiding",
+    "short": "Hiding",
+    "icon": "eye-off",
+    "parts": [
+     {
+      "notes": [
+       "Hide action: you must be heavily obscured or behind three-quarters or total cover, and out of sight of enemies.",
+       "Roll DC 15 Dex (Stealth). On a success you are Invisible. Your total is the DC to find you with Wis (Perception).",
+       "It ends if you make a noise louder than a whisper, attack, cast a spell with a Verbal component, or are found.",
+       "Passive Perception = 10 + Perception bonus. +5 with advantage, −5 with disadvantage."
+      ]
+     }
+    ]
+   },
+   {
+    "title": "Suffocation",
+    "short": "Breath",
+    "icon": "waves",
+    "parts": [
+     {
+      "notes": [
+       "Hold your breath for 1 + Con modifier minutes (at least 30 seconds).",
+       "Out of breath or choking: gain 1 Exhaustion level at the end of each of your turns.",
+       "Breathe again and those levels go away."
+      ]
+     }
+    ]
+   },
+   {
+    "title": "Food and water",
+    "short": "Food",
+    "icon": "utensils",
+    "parts": [
+     {
+      "rows": [
+       [
+        "Food",
+        "1 lb a day"
+       ],
+       [
+        "Water",
+        "1 gallon a day, 2 in hot weather"
+       ]
+      ],
+      "notes": [
+       "No food: fine for 3 + Con modifier days (at least 1). Then 1 Exhaustion level at the end of each day.",
+       "Less than half the water you need: 1 Exhaustion level at the end of the day.",
+       "These levels can't be removed until you eat and drink properly."
+      ]
+     }
+    ]
+   },
+   {
+    "title": "Extreme weather",
+    "short": "Weather",
+    "icon": "cloud-lightning",
+    "parts": [
+     {
+      "rows": [
+       [
+        "Cold (0 °F or below)",
+        "DC 10 Con save each hour or 1 Exhaustion. Cold resistance or cold-weather gear passes"
+       ],
+       [
+        "Heat (100 °F or above)",
+        "Without water: Con save each hour, DC 5 then +1 each hour, or 1 Exhaustion. Disadvantage in medium or heavy armour or heavy clothes"
+       ],
+       [
+        "Strong wind",
+        "Disadvantage on ranged attacks and on Perception that uses hearing. Puts out open flames. Flyers must land at the end of their turn"
+       ],
+       [
+        "Heavy rain or snow",
+        "Lightly obscured. Disadvantage on Perception that uses hearing. Puts out open flames"
+       ],
+       [
+        "Freezing water",
+        "Safe for Con score minutes. Then DC 10 Con save each minute or 1 Exhaustion"
+       ],
+       [
+        "High altitude",
+        "Above 10,000 ft each hour of travel counts as 2 hours toward a forced march"
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "title": "Forced march",
+    "short": "March",
+    "icon": "footprints",
+    "parts": [
+     {
+      "notes": [
+       "Travel is 8 hours a day. For each hour past 8, every traveller makes a Con save at the end of the hour.",
+       "DC 10 + 1 for each hour past 8. Fail: 1 Exhaustion level."
+      ]
+     }
+    ]
+   },
+   {
+    "title": "Travel and getting lost",
+    "short": "Travel",
+    "icon": "compass",
+    "parts": [
+     {
+      "head": [
+       "Pace",
+       "An hour · a day"
+      ],
+      "rows": [
+       [
+        "Slow",
+        "2 miles · 18 miles. Advantage on Wis (Perception or Survival)"
+       ],
+       [
+        "Normal",
+        "3 miles · 24 miles. Disadvantage on Dex (Stealth)"
+       ],
+       [
+        "Fast",
+        "4 miles · 30 miles. Disadvantage on Wis (Perception or Survival)"
+       ]
+      ],
+      "notes": [
+       "Difficult terrain halves the distance.",
+       "Getting lost: the navigator makes a Wis (Survival) check. DC 5 grassland or farmland, DC 10 desert, hills, arctic or open sea with clear skies, DC 15 forest, jungle, swamp, mountains or open sea under cloud.",
+       "Fail: the party drifts off course and loses 1d6 hours finding the way back."
+      ]
+     }
+    ]
+   },
+   {
+    "title": "Foraging",
+    "short": "Foraging",
+    "icon": "sprout",
+    "parts": [
+     {
+      "rows": [
+       [
+        "Plenty (forest, farmland, river)",
+        "DC 10"
+       ],
+       [
+        "Some (hills, plains)",
+        "DC 15"
+       ],
+       [
+        "Very little (desert, tundra)",
+        "DC 20"
+       ]
+      ],
+      "notes": [
+       "While travelling at a slow or normal pace, a character can forage: Wis (Survival) check against the DC above.",
+       "Success finds 1d6 + Wis modifier pounds of food and the same in gallons of water."
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "Combat",
+  "items": [
+   {
+    "title": "Cover",
+    "short": "Cover",
+    "icon": "shield-half",
+    "parts": [
+     {
+      "rows": [
+       [
+        "Half",
+        "+2 AC and Dex saves (low wall, another creature)"
+       ],
+       [
+        "Three-quarters",
+        "+5 AC and Dex saves (arrow slit, thick tree)"
+       ],
+       [
+        "Total",
+        "Can't be targeted directly"
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "title": "Grapple and shove",
+    "short": "Grapple",
+    "icon": "hand",
+    "parts": [
+     {
+      "notes": [
+       "Use an Unarmed Strike. The target can be up to one size larger and within reach. Grappling needs a free hand.",
+       "Target makes a Str or Dex save (its choice), DC 8 + your Str modifier + Proficiency Bonus.",
+       "Grapple: on a fail it is Grappled. It escapes with an action: Str (Athletics) or Dex (Acrobatics) against the same DC.",
+       "Moving a grappled creature costs 1 extra foot per foot, unless it is Tiny or two sizes smaller than you.",
+       "Shove: on a fail, push it 5 ft or knock it Prone."
+      ]
+     }
+    ]
+   },
+   {
+    "title": "Mounted combat",
+    "short": "Mounted",
+    "icon": "armchair",
+    "parts": [
+     {
+      "notes": [
+       "Mounting or dismounting costs half your speed.",
+       "A controlled mount acts on your initiative and can only Dash, Disengage or Dodge. An independent mount keeps its own initiative.",
+       "If your mount is moved against its will or you are knocked Prone: DC 10 Dex save or fall off and land Prone within 5 ft."
+      ]
+     }
+    ]
+   },
+   {
+    "title": "Underwater combat",
+    "short": "Water",
+    "icon": "anchor",
+    "parts": [
+     {
+      "notes": [
+       "Melee without a swim speed: disadvantage, unless using a dagger, javelin, shortsword, spear or trident.",
+       "Ranged: misses past normal range. Disadvantage within normal range, unless it is a crossbow, net or thrown weapon such as a javelin, spear, trident or dart.",
+       "Anything fully underwater has resistance to fire damage."
+      ]
+     }
+    ]
+   },
+   {
+    "title": "Conditions",
+    "short": "Conditions",
+    "icon": "activity",
+    "parts": [
+     {
+      "rows": [
+       [
+        "Blinded",
+        "Can't see. Attacks against you have advantage; yours have disadvantage"
+       ],
+       [
+        "Charmed",
+        "Can't harm the charmer. It has advantage on social checks with you"
+       ],
+       [
+        "Deafened",
+        "Can't hear. Fails checks that need hearing"
+       ],
+       [
+        "Frightened",
+        "Disadvantage on checks and attacks while you can see the source. Can't move closer to it"
+       ],
+       [
+        "Grappled",
+        "Speed 0. Disadvantage on attacks against anyone but the grappler"
+       ],
+       [
+        "Incapacitated",
+        "No actions, Bonus Actions or Reactions. Can't speak. Concentration ends"
+       ],
+       [
+        "Invisible",
+        "Advantage on initiative. Attacks against you have disadvantage; yours have advantage"
+       ],
+       [
+        "Paralyzed",
+        "Incapacitated, speed 0, fails Str and Dex saves. Attacks have advantage; hits within 5 ft are critical"
+       ],
+       [
+        "Petrified",
+        "Stone. Incapacitated, speed 0, resists all damage, fails Str and Dex saves. Attacks have advantage"
+       ],
+       [
+        "Poisoned",
+        "Disadvantage on attacks and ability checks"
+       ],
+       [
+        "Prone",
+        "Crawl, or stand for half your speed. Disadvantage on attacks. Attacks within 5 ft have advantage, further away disadvantage"
+       ],
+       [
+        "Restrained",
+        "Speed 0. Disadvantage on attacks and Dex saves. Attacks against you have advantage"
+       ],
+       [
+        "Stunned",
+        "Incapacitated, fails Str and Dex saves. Attacks against you have advantage"
+       ],
+       [
+        "Unconscious",
+        "Incapacitated, Prone, drops what it holds, fails Str and Dex saves. Attacks have advantage; hits within 5 ft are critical"
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "title": "Exhaustion",
+    "short": "Exhausted",
+    "icon": "battery-low",
+    "parts": [
+     {
+      "notes": [
+       "Each level: −2 to every d20 test and −5 ft speed.",
+       "Level 6: you die.",
+       "A long rest removes 1 level."
+      ]
+     }
+    ]
+   },
+   {
+    "title": "Chases",
+    "short": "Chases",
+    "icon": "rabbit",
+    "parts": [
+     {
+      "rows": [
+       [
+        "City",
+        "Crowd (difficult terrain) · cart in the way (DC 10 Str or Dex to get past) · washing line or low sign (DC 10 Dex or 1d4 damage) · guards shout to stop · stray dog trips you (DC 10 Dex or Prone) · narrow alley (one at a time)"
+       ],
+       [
+        "Wilds",
+        "Thick brush (difficult terrain) · root or hole (DC 10 Dex or Prone) · stream (DC 10 Str to cross) · loose scree (DC 10 Dex or slide 10 ft) · branch at head height (DC 10 Dex or 1d4 damage) · animal startled into the path"
+       ]
+      ],
+      "notes": [
+       "Anyone can Dash 3 + Con modifier times for free. Each extra Dash: DC 10 Con save or 1 Exhaustion.",
+       "Out of sight at the end of a round, the quarry rolls Dex (Stealth) against the pursuers' passive Perception to get away.",
+       "Each round, roll a d20 for a complication: on 1–10 there isn't one."
+      ]
+     }
+    ]
+   },
+   {
+    "title": "Death saves",
+    "short": "Dying",
+    "icon": "heart-crack",
+    "parts": [
+     {
+      "rows": [
+       [
+        "Each turn at 0 HP",
+        "Roll a d20. 10 or higher is a success, 9 or lower a failure"
+       ],
+       [
+        "3 successes",
+        "Stable. Regain 1 HP after 1d4 hours"
+       ],
+       [
+        "3 failures",
+        "Dead"
+       ],
+       [
+        "Natural 1",
+        "Two failures"
+       ],
+       [
+        "Natural 20",
+        "Regain 1 HP and wake up"
+       ],
+       [
+        "Hit at 0 HP",
+        "One failure. A critical hit is two"
+       ],
+       [
+        "Massive damage",
+        "If the damage left over after reaching 0 HP equals your HP maximum, you die"
+       ],
+       [
+        "Stabilize someone",
+        "Action: DC 10 Wis (Medicine), or use a Healer's Kit"
+       ]
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "Games",
+  "icon": "dices",
+  "items": [
+   {
+    "title": "Running a game",
+    "short": "How to run",
+    "icon": "list-checks",
+    "sub": "Start here",
+    "blurb": "Checks, stakes, bluffing and cheating",
+    "parts": [
+     {
+      "rows": [
+       [
+        "Each round",
+        "Every player makes a check. Add Proficiency Bonus if proficient with that gaming set. Highest wins the round"
+       ],
+       [
+        "Winning",
+        "Best of three rounds takes the pot"
+       ],
+       [
+        "Which check",
+        "Wis for luck and reading the table. Int for strategy. Cha for bluffing. Dex for skill games"
+       ],
+       [
+        "Read a bluff",
+        "Wis (Insight) against their Cha (Deception). Win: advantage on your next round"
+       ],
+       [
+        "Cheat",
+        "Dex (Sleight of Hand) against the best passive Perception at the table. Win: advantage. Lose: caught"
+       ],
+       [
+        "Caught cheating",
+        "Lose the pot, get thrown out, or start a brawl. The DM picks"
+       ],
+       [
+        "Stakes",
+        "Common room 1 sp–1 gp a round. High table 10–100 gp. Some bet favours, maps or secrets"
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "title": "Table twists",
+    "short": "Twists",
+    "icon": "shuffle",
+    "sub": "Start here",
+    "blurb": "Something happens at the table",
+    "parts": [
+     {
+      "head": [
+       "d8",
+       "What happens"
+      ],
+      "rows": [
+       [
+        "1",
+        "A sore loser accuses the winner of cheating"
+       ],
+       [
+        "2",
+        "The dealer is working with one of the players"
+       ],
+       [
+        "3",
+        "A stranger sits down with a heavy purse and wants a big game"
+       ],
+       [
+        "4",
+        "Someone bets an item instead of coin: a map, a key, a deed"
+       ],
+       [
+        "5",
+        "The watch walks in. Gambling here may not be legal"
+       ],
+       [
+        "6",
+        "A pickpocket works the crowd while everyone watches"
+       ],
+       [
+        "7",
+        "The winner is offered a job by someone who was watching"
+       ],
+       [
+        "8",
+        "A drunk knocks the table over. Roll the round again"
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "title": "Liar's dice",
+    "short": "Liar's dice",
+    "icon": "dice-5",
+    "sub": "Dice",
+    "blurb": "Bluff about hidden dice",
+    "stat": "Cha",
+    "parts": [
+     {
+      "notes": [
+       "Everyone hides 5 dice under a cup, shakes and looks at their own.",
+       "On your turn, bid how many of one face are on the whole table (“four 3s”). Each bid must raise the number or the face.",
+       "Or call “liar”: everyone shows their dice. If the bid was true the caller loses a die, if not the bidder does. Common rule: 1s are wild.",
+       "Last player with dice wins.",
+       "Quick version: Cha (Deception) against Wis (Insight), best of three."
+      ]
+     }
+    ]
+   },
+   {
+    "title": "Ship, Captain, Crew",
+    "short": "Ship & Crew",
+    "icon": "sailboat",
+    "sub": "Dice",
+    "blurb": "Roll 6, 5, 4, then score the cargo",
+    "stat": "Wis",
+    "parts": [
+     {
+      "notes": [
+       "Roll 5d6, up to three times. Set aside a 6 (ship), then a 5 (captain), then a 4 (crew), in that order.",
+       "Once you have all three, the other two dice are your cargo. You can use any rolls you have left to reroll the cargo.",
+       "Highest cargo wins. No ship, captain and crew scores nothing.",
+       "Quick version: Wis checks, best of three."
+      ]
+     }
+    ]
+   },
+   {
+    "title": "Pig",
+    "short": "Pig",
+    "icon": "piggy-bank",
+    "sub": "Dice",
+    "blurb": "Push your luck to 100",
+    "stat": "Wis",
+    "parts": [
+     {
+      "notes": [
+       "Roll one d6 as many times as you like, adding each roll to your turn total. Stop to bank the total.",
+       "Roll a 1 and you lose everything from that turn.",
+       "First to 100 wins (50 for a quick game).",
+       "Good for letting a player push their luck for real at the table."
+      ]
+     }
+    ]
+   },
+   {
+    "title": "Knucklebones",
+    "short": "Knucklebones",
+    "icon": "bone",
+    "sub": "Dice",
+    "blurb": "Toss and catch the bones",
+    "stat": "Dex",
+    "parts": [
+     {
+      "notes": [
+       "Five small bones or stones. Toss one up, grab one from the table, catch the falling one. Then two at a time, then three.",
+       "Drop one and your turn ends. Furthest through wins.",
+       "Run it as Dex (Sleight of Hand), best of three."
+      ]
+     }
+    ]
+   },
+   {
+    "title": "Playing cards",
+    "short": "Cards",
+    "icon": "spade",
+    "sub": "Cards and boards",
+    "blurb": "Poker, blackjack, any deck",
+    "stat": "Cha",
+    "parts": [
+     {
+      "notes": [
+       "Any card game the table knows works: poker, blackjack or a made-up local game.",
+       "Run it as Cha checks (add proficiency with playing cards), best of three. Bluffing and cheating as in How to run.",
+       "Marked decks are a common trick: a DC 15 Wis (Perception) check spots the marks."
+      ]
+     }
+    ]
+   },
+   {
+    "title": "Three-Dragon Ante",
+    "short": "Ante",
+    "icon": "flame",
+    "sub": "Cards and boards",
+    "blurb": "Dragons, gold and a growing pot",
+    "stat": "Cha",
+    "parts": [
+     {
+      "notes": [
+       "A card game of dragons and gold. Each hand, players ante a card and pay gold into the pot, then take turns adding dragons to their “flight” of three cards.",
+       "Many cards have powers that steal gold or cards from others. The strongest flight wins the pot.",
+       "Run it as Cha checks (add proficiency with a Three-Dragon Ante set), three rounds. The winner of each round takes a third of the pot.",
+       "It is also sold as a real card game, if the table wants to play it."
+      ]
+     }
+    ]
+   },
+   {
+    "title": "Dragonchess",
+    "short": "Dragonchess",
+    "icon": "castle",
+    "sub": "Cards and boards",
+    "blurb": "Chess on three boards",
+    "stat": "Int",
+    "parts": [
+     {
+      "notes": [
+       "Chess on three stacked boards: sky, land and underworld, with dragons, griffons and dwarves as pieces.",
+       "Run it as Int checks (add proficiency with a Dragonchess set), best of three. A full game takes an hour or more.",
+       "A player who knows real chess can play it out against the NPC on a normal board."
+      ]
+     }
+    ]
+   },
+   {
+    "title": "Nine men's morris",
+    "short": "Morris",
+    "icon": "grid-3x3",
+    "sub": "Cards and boards",
+    "blurb": "Make mills, take pieces",
+    "stat": "Int",
+    "parts": [
+     {
+      "notes": [
+       "A board of three squares inside each other. Each player has 9 pieces.",
+       "Take turns placing pieces on the points. Three in a row along a line is a mill: take one of the other player's pieces.",
+       "When all are placed, take turns moving a piece to a free point next to it. With 3 pieces left you may jump anywhere.",
+       "Down to 2 pieces, or no move left, and you lose.",
+       "Run it as Int checks, best of three."
+      ]
+     }
+    ]
+   },
+   {
+    "title": "Arm wrestling",
+    "short": "Wrestling",
+    "icon": "biceps-flexed",
+    "sub": "Contests",
+    "blurb": "Best of three, hand to hand",
+    "stat": "Str",
+    "parts": [
+     {
+      "notes": [
+       "Contested Str (Athletics), best of three.",
+       "Win a round by 5 or more and it ends at once.",
+       "A crowd usually bets on it: 1 sp to 1 gp a head."
+      ]
+     }
+    ]
+   },
+   {
+    "title": "Drinking contest",
+    "short": "Drinking",
+    "icon": "beer",
+    "sub": "Contests",
+    "blurb": "Con saves that get harder",
+    "stat": "Con",
+    "parts": [
+     {
+      "notes": [
+       "Each round, everyone drinks and makes a Con save. DC 10, then +2 each round.",
+       "Fail and you are Poisoned. Fail twice and you are out.",
+       "Last one still drinking wins. Anyone with resistance to poison damage has advantage."
+      ]
+     }
+    ]
+   },
+   {
+    "title": "Darts and knives",
+    "short": "Darts",
+    "icon": "crosshair",
+    "sub": "Contests",
+    "blurb": "Three throws at the board",
+    "stat": "Dex",
+    "parts": [
+     {
+      "notes": [
+       "Three throws each. Each throw is a ranged attack roll against the board.",
+       "Score: AC 10 = 1 point, AC 15 = 2, AC 20 = 3 (bullseye). A natural 20 is always a bullseye.",
+       "Most points wins. Proficiency with darts or daggers applies."
+      ]
+     }
+    ]
+   },
+   {
+    "title": "Archery",
+    "short": "Archery",
+    "icon": "target",
+    "sub": "Contests",
+    "blurb": "Three arrows at 60 ft",
+    "stat": "Dex",
+    "parts": [
+     {
+      "notes": [
+       "Three arrows each at a target 60 ft away. Each is a ranged attack roll.",
+       "Score: AC 12 = 1 point, AC 16 = 2, AC 20 = 3 (gold). A natural 20 is always gold.",
+       "Final round: move the target past normal range, with disadvantage."
+      ]
+     }
+    ]
+   },
+   {
+    "title": "Tug of war",
+    "short": "Tug of war",
+    "icon": "move-horizontal",
+    "sub": "Contests",
+    "blurb": "Two teams, one rope",
+    "stat": "Str",
+    "parts": [
+     {
+      "notes": [
+       "Two teams on a rope. Each pull, one member of each team makes a Str (Athletics) check. Everyone else on the team gives a +1 to it.",
+       "The higher total drags the other team one step. Three steps (or into the mud) wins.",
+       "A creature one size larger counts as two people. A tie means nobody moves."
+      ]
+     }
+    ]
+   },
+   {
+    "title": "Footrace",
+    "short": "Footrace",
+    "icon": "footprints",
+    "sub": "Contests",
+    "blurb": "Three legs, fastest wins",
+    "stat": "Str/Dex",
+    "parts": [
+     {
+      "notes": [
+       "Three legs. Each leg, contested Str (Athletics) or Dex (Acrobatics), the runner's choice.",
+       "+1 to the roll for every 5 ft of speed over 30. Win two legs to win.",
+       "Long race: add a DC 10 Con save each leg. Fail and you drop back (disadvantage next leg)."
+      ]
+     }
+    ]
+   },
+   {
+    "title": "Riddles",
+    "short": "Riddles",
+    "icon": "message-circle-question",
+    "sub": "Contests",
+    "blurb": "Answer for real, roll for hints",
+    "stat": "Int",
+    "parts": [
+     {
+      "notes": [
+       "Take turns asking riddles. Players answer for real first.",
+       "Stuck? An Int check gives a hint: DC 10 easy, 15 hard, 20 fiendish.",
+       "First to miss twice loses."
+      ]
+     }
+    ]
+   },
+   {
+    "title": "Performance",
+    "short": "Performance",
+    "icon": "music",
+    "sub": "Contests",
+    "blurb": "Win the crowd, earn tips",
+    "stat": "Cha",
+    "parts": [
+     {
+      "notes": [
+       "Each performer makes a Cha (Performance) check. Highest wins the crowd.",
+       "Advantage with a good instrument or a crowd-pleasing song. A natural 1 gets the crowd heckling.",
+       "A good night pays tips: 1d6 sp, or 1d6 gp at a fine venue."
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "Money and downtime",
+  "items": [
+   {
+    "title": "Lifestyle",
+    "short": "Lifestyle",
+    "icon": "house",
+    "parts": [
+     {
+      "rows": [
+       [
+        "Wretched",
+        "Free"
+       ],
+       [
+        "Squalid",
+        "1 sp a day"
+       ],
+       [
+        "Poor",
+        "2 sp a day"
+       ],
+       [
+        "Modest",
+        "1 gp a day"
+       ],
+       [
+        "Comfortable",
+        "2 gp a day"
+       ],
+       [
+        "Wealthy",
+        "4 gp a day"
+       ],
+       [
+        "Aristocratic",
+        "10 gp+ a day"
+       ]
+      ],
+      "notes": [
+       "Covers food, lodging and upkeep while not adventuring."
+      ]
+     }
+    ]
+   },
+   {
+    "title": "Inns, food and drink",
+    "short": "Inns",
+    "icon": "bed",
+    "parts": [
+     {
+      "head": [
+       "Quality",
+       "A night · a meal"
+      ],
+      "rows": [
+       [
+        "Squalid",
+        "7 cp · 3 cp"
+       ],
+       [
+        "Poor",
+        "1 sp · 6 cp"
+       ],
+       [
+        "Modest",
+        "5 sp · 3 sp"
+       ],
+       [
+        "Comfortable",
+        "8 sp · 5 sp"
+       ],
+       [
+        "Wealthy",
+        "2 gp · 8 sp"
+       ],
+       [
+        "Aristocratic",
+        "4 gp · 2 gp"
+       ]
+      ],
+      "notes": [
+       "Ale 4 cp a mug, 2 sp a gallon. Common wine 2 sp a pitcher, fine wine 10 gp a bottle.",
+       "Stabling a horse: 5 sp a night."
+      ]
+     }
+    ]
+   },
+   {
+    "title": "Hirelings and travel",
+    "short": "Hirelings",
+    "icon": "hammer",
+    "parts": [
+     {
+      "rows": [
+       [
+        "Untrained worker",
+        "2 sp a day"
+       ],
+       [
+        "Skilled worker (mason, scribe, guide)",
+        "2 gp a day"
+       ],
+       [
+        "Messenger",
+        "2 cp a mile"
+       ],
+       [
+        "Coach in town",
+        "1 cp a mile"
+       ],
+       [
+        "Coach between towns",
+        "3 cp a mile"
+       ],
+       [
+        "Ship passage",
+        "1 sp a mile"
+       ],
+       [
+        "Road or gate toll",
+        "1 cp"
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "title": "Spellcasting services",
+    "short": "Spells",
+    "icon": "sparkles",
+    "parts": [
+     {
+      "rows": [
+       [
+        "Cantrip",
+        "30 gp"
+       ],
+       [
+        "Level 1",
+        "50 gp"
+       ],
+       [
+        "Level 2",
+        "200 gp"
+       ],
+       [
+        "Level 3",
+        "300 gp"
+       ],
+       [
+        "Level 4–5",
+        "2,000 gp"
+       ],
+       [
+        "Level 6–8",
+        "20,000 gp"
+       ],
+       [
+        "Level 9",
+        "100,000 gp"
+       ]
+      ],
+      "notes": [
+       "Plus the cost of any material components the spell uses up. Higher levels are only found in big cities."
+      ]
+     }
+    ]
+   },
+   {
+    "title": "Magic item prices",
+    "short": "Items",
+    "icon": "gem",
+    "parts": [
+     {
+      "rows": [
+       [
+        "Common",
+        "100 gp"
+       ],
+       [
+        "Uncommon",
+        "400 gp"
+       ],
+       [
+        "Rare",
+        "4,000 gp"
+       ],
+       [
+        "Very rare",
+        "40,000 gp"
+       ],
+       [
+        "Legendary",
+        "200,000 gp"
+       ]
+      ],
+      "notes": [
+       "Potions and scrolls: half price.",
+       "Selling: merchants usually pay half. Gems, art and trade goods sell for full value."
+      ]
+     }
+    ]
+   },
+   {
+    "title": "Coins",
+    "short": "Coins",
+    "icon": "coins",
+    "parts": [
+     {
+      "head": [
+       "Coin",
+       "Worth"
+      ],
+      "rows": [
+       [
+        "Copper (cp)",
+        "1/100 gp"
+       ],
+       [
+        "Silver (sp)",
+        "10 cp"
+       ],
+       [
+        "Electrum (ep)",
+        "5 sp"
+       ],
+       [
+        "Gold (gp)",
+        "10 sp"
+       ],
+       [
+        "Platinum (pp)",
+        "10 gp"
+       ]
+      ],
+      "notes": [
+       "50 coins weigh 1 lb.",
+       "Money changers usually take a small cut, about 1 in 10."
+      ]
+     }
+    ]
+   },
+   {
+    "title": "Gems and art",
+    "short": "Gems",
+    "icon": "palette",
+    "parts": [
+     {
+      "head": [
+       "Value",
+       "For example"
+      ],
+      "rows": [
+       [
+        "10 gp gem",
+        "Azurite, hematite, turquoise"
+       ],
+       [
+        "50 gp gem",
+        "Bloodstone, moonstone, onyx"
+       ],
+       [
+        "100 gp gem",
+        "Amber, garnet, jade, pearl"
+       ],
+       [
+        "500 gp gem",
+        "Alexandrite, aquamarine, topaz"
+       ],
+       [
+        "1,000 gp gem",
+        "Black opal, sapphire, emerald"
+       ],
+       [
+        "5,000 gp gem",
+        "Diamond, jacinth, ruby"
+       ],
+       [
+        "25 gp art",
+        "Silver ewer, carved bone statuette"
+       ],
+       [
+        "250 gp art",
+        "Gold ring set with bloodstones, embroidered silk"
+       ],
+       [
+        "750 gp art",
+        "Gold dragon comb with red garnets"
+       ],
+       [
+        "2,500 gp art",
+        "Fine gold chain with a fire opal"
+       ],
+       [
+        "7,500 gp art",
+        "Jewelled gold crown"
+       ]
+      ],
+      "notes": [
+       "Gems and art sell for their full value."
+      ]
+     }
+    ]
+   }
+  ]
+ }
+]

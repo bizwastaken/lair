@@ -1,7 +1,7 @@
 <script lang="ts">
-  // An infinite board (Obsidian Canvas compatible): white dots on a near-black
-  // backdrop, page cards, notes, images, groups and arrows. Scroll to pan,
-  // Ctrl/Cmd + scroll (or pinch) to zoom, double-click to write.
+  // An infinite board (Obsidian Canvas compatible): the battlemap's
+  // scenery and dots, page cards, notes, images, groups and arrows. It moves like
+  // the battlemap: scroll or pinch to zoom, drag to pan. Double-click to write.
   import { onMount, untrack } from 'svelte';
   import { app } from '../store.svelte';
   import { api } from '../api';
@@ -9,6 +9,9 @@
   import { fileToDataUrl, pickImage } from '../image';
   import type { Board, CanvasEdge, CanvasNode } from '../types';
   import Icon from '../components/Icon.svelte';
+  import Scenery from '../components/Scenery.svelte';
+  import {readTable} from '../../modules/vtt/tablePrefs';
+  import { linkMenu, showMenu, type MenuItem } from '../contextmenu.svelte';
   import LinkInput from '../components/LinkInput.svelte';
   import { linkTitle } from '../links';
   import { PRESETS, bounds, colorOf, curve, anchor, edgeGeometry, facing, hit, inside, isImage, nid, type Pt, type Side } from './geometry';
@@ -27,6 +30,8 @@
   let spaceDown = $state(false);
   let addingPage = $state(false);
   let pageDraft = $state('');
+  /** Where the next page card goes, when it was asked for with a right-click. */
+  let pageAt: Pt | undefined;
 
   const byId = $derived(new Map(nodes.map((n) => [n.id, n])));
   // Groups sit underneath everything else.
@@ -113,14 +118,11 @@
   }
 
   function onWheel(e: WheelEvent) {
-    if ((e.target as HTMLElement).closest('.scrollable') && !(e.ctrlKey || e.metaKey)) return;
+    // A chosen note with more to read scrolls. Anywhere else the wheel zooms.
+    const text = (e.target as HTMLElement).closest<HTMLElement>('.node.sel .scrollable, .text-edit');
+    if (text && text.scrollHeight > text.clientHeight + 1 && !e.ctrlKey && !e.metaKey) return;
     e.preventDefault();
-    if (e.ctrlKey || e.metaKey) zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * 0.0025 * (e.deltaMode ? 30 : 1)));
-    else {
-      const k = e.deltaMode ? 30 : 1;
-      view = { ...view, x: view.x - (e.shiftKey ? e.deltaY : e.deltaX) * k, y: view.y - (e.shiftKey ? 0 : e.deltaY) * k };
-      save();
-    }
+    if (e.deltaY) zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * (e.ctrlKey || e.metaKey ? 0.01 : 0.0015) * (e.deltaMode ? 30 : 1) * readTable(app.settings.vttV1).zoomSpeed / 100));
   }
 
   // ----- dragging -----
@@ -131,7 +133,7 @@
     | { kind: 'connect'; from: string; side: Side; to: Pt }
     | { kind: 'box'; start: Pt; to: Pt };
   let drag = $state<Drag | null>(null);
-  const snapTo = (v: number, alt: boolean) => (alt ? v : Math.round(v / 20) * 20);
+  const snapTo = (v: number, alt: boolean) => (alt === app.prefs.boardSnap ? v : Math.round(v / app.prefs.boardGrid) * app.prefs.boardGrid);
 
   function bgDown(e: PointerEvent) {
     if (e.button !== 0 && e.button !== 1) return;
@@ -254,11 +256,11 @@
     if ((e.target as HTMLElement).closest('.node, .ui')) return;
     add({ type: 'text', text: '', ...at(toWorld(e.clientX, e.clientY), 260, 120) }, true);
   }
-  const addNote = () => add({ type: 'text', text: '', ...at(centerWorld(), 260, 120) }, true);
-  const addGroup = () => add({ type: 'group', label: 'Group', ...at(centerWorld(), 640, 420) });
-  async function addImage() {
+  const addNote = (p = centerWorld()) => add({ type: 'text', text: '', ...at(p, 260, 120) }, true);
+  const addGroup = (p = centerWorld()) => add({ type: 'group', label: 'Group', ...at(p, 640, 420) });
+  async function addImage(p = centerWorld()) {
     const url = await pickImage(1600);
-    if (url) add({ type: 'file', file: url, ...at(centerWorld(), 360, 260) });
+    if (url) add({ type: 'file', file: url, ...at(p, 360, 260) });
   }
   function addPageByTitle(title: string, p: Pt = centerWorld()) {
     const t = linkTitle(title).trim();
@@ -267,7 +269,8 @@
     add({ type: 'file', file: pg?.title ?? t, ...at(p, 300, pg?.banner ? 260 : 150) });
   }
   function pageChosen() {
-    addPageByTitle(pageDraft);
+    addPageByTitle(pageDraft, pageAt);
+    pageAt = undefined;
     pageDraft = '';
     addingPage = false;
   }
@@ -329,6 +332,81 @@
     save();
   }
 
+  // ----- right-click -----
+  const colours = (current?: string): MenuItem => ({
+    colours: ['', ...Object.keys(PRESETS)].map((value, i) => ({ value, label: value ? 'Colour ' + i : 'No colour', colour: colorOf(value), on: (current ?? '') === value })),
+    pick: setColor,
+  });
+  /** Move the chosen cards over or under the others. */
+  function stack(top: boolean) {
+    checkpoint();
+    const mine = nodes.filter((n) => selected.has(n.id)), rest = nodes.filter((n) => !selected.has(n.id));
+    nodes = top ? [...rest, ...mine] : [...mine, ...rest];
+    save();
+  }
+  function groupChosen() {
+    const b = bounds(nodes.filter((n) => selected.has(n.id)));
+    if (b) add({ type: 'group', label: 'Group', x: b.x - 30, y: b.y - 50, width: b.width + 60, height: b.height + 80 }, true);
+  }
+  function boardMenu(e: MouseEvent) {
+    const el = e.target as HTMLElement;
+    if (el.closest('.ui, textarea, input')) return;
+    const p = toWorld(e.clientX, e.clientY);
+    selected = new Set();
+    selEdge = null;
+    showMenu(e, [
+      { quick: [
+        { label: 'Note', icon: 'sticky-note', run: () => void addNote(p) },
+        { label: 'Page', icon: 'file-text', run: () => { pageAt = p; addingPage = true; } },
+        { label: 'Image', icon: 'image-plus', run: () => addImage(p) },
+        { label: 'Group', icon: 'square-dashed', run: () => void addGroup(p) },
+      ] },
+      { sep: true },
+      { label: 'Undo', icon: 'undo-2', hint: 'Ctrl Z', disabled: !undoStack.length, run: undo },
+      { label: 'Redo', icon: 'redo-2', hint: 'Ctrl Y', disabled: !redoStack.length, run: redo },
+      { sep: true },
+      { label: 'Select everything', icon: 'scan', hint: 'Ctrl A', disabled: !nodes.length, run: () => void (selected = new Set(nodes.map((n) => n.id))) },
+      { label: 'Show the whole board', icon: 'maximize', hint: 'Shift 1', disabled: !nodes.length, run: fit },
+    ]);
+  }
+  function cardMenu(e: MouseEvent, n: CanvasNode) {
+    if (editing === n.id) return;
+    const link = (e.target as HTMLElement).closest<HTMLElement>('a.wikilink');
+    if (link?.dataset.title) return showMenu(e, linkMenu(link.dataset.title));
+    selEdge = null;
+    if (!selected.has(n.id)) selected = new Set([n.id]);
+    const many = selected.size > 1, picture = n.type === 'file' && isImage(n.file);
+    const pg = n.type === 'file' && !picture ? app.pageByTitle.get((n.file ?? '').toLowerCase()) : undefined;
+    const writes = n.type === 'text' || n.type === 'group';
+    showMenu(e, [
+      many ? { head: selected.size + ' cards', icon: 'layers' }
+        : { head: pg?.title ?? (n.type === 'file' && !picture ? n.file : n.type === 'group' ? n.label || 'Group' : picture ? 'Picture' : n.type === 'link' ? 'Link' : 'Note'), icon: pg ? app.typeById.get(pg.type_id)?.icon : picture ? 'image' : n.type === 'group' ? 'square-dashed' : 'sticky-note' },
+      ...(many ? [{ label: 'Group these', icon: 'square-dashed', run: groupChosen }]
+        : writes ? [{ label: n.type === 'group' ? 'Rename' : 'Edit', icon: 'pencil', hint: 'Enter', run: () => { checkpoint(); editing = n.id; } }]
+        : pg ? [{ label: 'Open', icon: 'file-text', run: () => app.go({ name: 'page', id: pg.id }) }, { label: 'Open beside', icon: 'columns-2', run: () => app.openSplit(pg.id) }]
+        : picture ? [] : [{ label: n.type === 'link' ? 'Open link' : 'Create this page', icon: n.type === 'link' ? 'globe' : 'plus', run: () => openNode(n, e) }]),
+      colours(many ? undefined : n.color),
+      { sep: true },
+      { label: 'Duplicate', icon: 'copy', hint: 'Ctrl D', run: duplicate },
+      { label: 'Bring to front', icon: 'arrow-up', run: () => stack(true) },
+      { label: 'Send to back', icon: 'arrow-down', run: () => stack(false) },
+      { sep: true },
+      { label: many ? 'Delete these' : 'Delete', icon: 'trash-2', hint: 'Del', danger: true, run: remove },
+    ]);
+  }
+  function arrowMenu(e: MouseEvent, ed: CanvasEdge) {
+    selEdge = ed.id;
+    selected = new Set();
+    showMenu(e, [
+      { head: ed.label || 'Arrow', icon: 'move-right' },
+      { label: ed.label ? 'Change the label' : 'Add a label', icon: 'pencil', run: () => void setTimeout(() => root?.querySelector<HTMLInputElement>('.elabel-input')?.focus()) },
+      { label: 'Arrow at both ends', icon: 'arrow-right-left', on: ed.fromEnd === 'arrow', run: () => { checkpoint(); updateEdge({ fromEnd: ed.fromEnd === 'arrow' ? 'none' : 'arrow' }); } },
+      colours(ed.color),
+      { sep: true },
+      { label: 'Delete arrow', icon: 'trash-2', hint: 'Del', danger: true, run: remove },
+    ]);
+  }
+
   function onKey(e: KeyboardEvent) {
     const t = e.target as HTMLElement;
     if (t.closest('input, textarea, select, [contenteditable]')) return;
@@ -380,7 +458,6 @@
   }
 
   const SIDES: Side[] = ['top', 'right', 'bottom', 'left'];
-  const dotSize = $derived(24 * view.zoom);
 </script>
 
 <svelte:window onkeydown={onKey} onkeyup={(e) => e.key === ' ' && (spaceDown = false)} />
@@ -394,12 +471,12 @@
   bind:clientHeight={size.h}
   onpointerdown={bgDown}
   ondblclick={bgDouble}
+  oncontextmenu={boardMenu}
   onwheel={onWheel}
   ondragover={(e) => e.preventDefault()}
   ondrop={onDrop}
-  style:background-size={dotSize < 7 ? `${dotSize * 4}px ${dotSize * 4}px` : `${dotSize}px ${dotSize}px`}
-  style:background-position={`${view.x}px ${view.y}px`}
 >
+  <Scenery x={view.x} y={view.y} />
   <div class="layer" style:transform={`translate(${view.x}px, ${view.y}px) scale(${view.zoom})`}>
     <svg class="edges" width="1" height="1">
       <defs>
@@ -413,8 +490,8 @@
         {#if a && b}
           {@const g = edgeGeometry(ed, a, b)}
           <!-- svelte-ignore a11y_click_events_have_key_events -->
-          <g class="edge" class:sel={selEdge === ed.id} style:--ec={colorOf(ed.color) || 'color-mix(in srgb, var(--ink) 55%, transparent)'}>
-            <path class="hitline" d={g.path} onpointerdown={(e) => (e.stopPropagation(), (selEdge = ed.id), (selected = new Set()))} />
+          <g class="edge" class:sel={selEdge === ed.id} style:--ec={colorOf(ed.color) || 'var(--on-art)'}>
+            <path class="hitline" d={g.path} onpointerdown={(e) => (e.stopPropagation(), (selEdge = ed.id), (selected = new Set()))} oncontextmenu={(e) => arrowMenu(e, ed)} />
             <path
               class="line"
               d={g.path}
@@ -453,6 +530,7 @@
         style:height={`${n.height}px`}
         style:--c={c || (t?.color ?? '')}
         onpointerdown={(e) => nodeDown(e, n)}
+        oncontextmenu={(e) => cardMenu(e, n)}
         ondblclick={(e) => (e.stopPropagation(), openNode(n, e))}
       >
         {#if n.type === 'group'}
@@ -512,7 +590,7 @@
   {/if}
 
   <!-- header -->
-  <div class="ui top">
+  <div class="ui top glass">
     <button class="btn icon ghost" title="All boards" onclick={() => app.go({ name: 'boards' })}><Icon name="arrow-left" size={16} /></button>
     {#if board}
       <input class="name display" value={board.name} onchange={(e) => rename(e.currentTarget.value)} />
@@ -542,10 +620,10 @@
 
   <!-- bottom toolbar -->
   <div class="ui dock glass">
-    <button title="Note (or double-click the board)" onclick={addNote}><Icon name="sticky-note" size={17} /><span>Note</span></button>
-    <button title="Add a page card" onclick={() => (addingPage = !addingPage)}><Icon name="file-text" size={17} /><span>Page</span></button>
-    <button title="Image" onclick={addImage}><Icon name="image-plus" size={17} /><span>Image</span></button>
-    <button title="Group" onclick={addGroup}><Icon name="square-dashed" size={17} /><span>Group</span></button>
+    <button title="Note (or double-click the board)" onclick={() => addNote()}><Icon name="sticky-note" size={17} /><span>Note</span></button>
+    <button title="Add a page card" onclick={() => ((pageAt = undefined), (addingPage = !addingPage))}><Icon name="file-text" size={17} /><span>Page</span></button>
+    <button title="Image" onclick={() => addImage()}><Icon name="image-plus" size={17} /><span>Image</span></button>
+    <button title="Group" onclick={() => addGroup()}><Icon name="square-dashed" size={17} /><span>Group</span></button>
     <span class="sep"></span>
     <button title="Undo (Ctrl Z)" onclick={undo}><Icon name="undo-2" size={17} /></button>
     <button title="Redo (Ctrl Shift Z)" onclick={redo}><Icon name="redo-2" size={17} /></button>
@@ -561,9 +639,9 @@
   </div>
 
   {#if board && !nodes.length}
-    <div class="ui hint">
+    <div class="ui hint glass">
       <p class="display">An empty board</p>
-      <p class="muted">Double-click to write a note, drag pages in from the sidebar, or use the tools below.<br />Scroll to move around, Ctrl + scroll to zoom, drag from a card's edge dot to draw an arrow.</p>
+      <p class="muted">Double-click to write a note, drag pages in from the sidebar, or use the tools below.<br />Scroll to zoom, drag to move around. Drag from a card's edge dot to draw an arrow.</p>
     </div>
   {/if}
 </div>
@@ -575,8 +653,7 @@
     height: 100%;
     overflow: hidden;
     background-color: var(--bg-app);
-    background-image: radial-gradient(circle at center, rgba(255, 255, 255, 0.2) 1.1px, transparent 1.4px);
-    cursor: default;
+    cursor: grab;
     touch-action: none;
     user-select: none;
   }
@@ -597,6 +674,7 @@
     pointer-events: none;
   }
   .edge .line {
+    filter: drop-shadow(0 0 1.5px #000b);
     fill: none;
     stroke: var(--ec);
     stroke-width: 2.2;
@@ -623,7 +701,7 @@
     justify-content: center;
   }
   .elabel span {
-    background: var(--bg-app);
+    background: var(--bg-raised);
     border: 1px solid var(--line-strong);
     color: var(--ink-2);
     font-size: 12px;
@@ -652,8 +730,8 @@
     box-shadow: 0 0 0 1px var(--accent), 0 10px 30px -14px rgba(0, 0, 0, 0.9);
   }
   .node.group {
-    background: color-mix(in srgb, var(--c, var(--ink)) 5%, transparent);
-    border: 1.5px dashed color-mix(in srgb, var(--c, var(--ink)) 32%, transparent);
+    background: color-mix(in srgb, var(--c, #000) 16%, transparent);
+    border: 1.5px dashed color-mix(in srgb, var(--c, var(--on-art)) 60%, var(--on-art));
     box-shadow: none;
     border-radius: 6px;
   }
@@ -666,10 +744,13 @@
     font-family: var(--font-display);
     font-size: 22px;
     font-weight: 600;
-    color: color-mix(in srgb, var(--c, var(--ink)) 85%, white);
+    color: var(--on-art);
+    text-shadow: 0 0 5px #000c;
     white-space: nowrap;
   }
   .glabel-input {
+    color: var(--ink);
+    text-shadow: none;
     background: var(--bg-app);
     border: 1px solid var(--accent);
     border-radius: 6px;
@@ -746,7 +827,7 @@
     gap: 5px;
     font-size: 13px;
     font-style: italic;
-    color: color-mix(in srgb, var(--c, #868174) 80%, white);
+    color: var(--ink-2);
   }
   .card-title {
     font-family: var(--font-display);
@@ -822,6 +903,7 @@
   .top {
     top: 14px;
     left: 14px;
+    padding: 4px 6px;
     display: flex;
     align-items: center;
     gap: 6px;
@@ -835,12 +917,13 @@
     font-weight: 600;
     padding: 0 8px;
     outline: none;
-    width: 420px;
+    width: 300px;
+    text-overflow: ellipsis;
   }
   .name:hover,
   .name:focus {
     border-color: var(--line-strong);
-    background: rgba(0, 0, 0, 0.4);
+    background: var(--bg-input);
   }
   .dock {
     left: 50%;
@@ -851,7 +934,6 @@
     gap: 2px;
     padding: 6px;
     border-radius: 6px;
-    background: color-mix(in srgb, var(--bg-app) 88%, transparent);
     box-shadow: var(--shadow);
   }
   .dock button {
@@ -886,7 +968,6 @@
     width: 340px;
     padding: 8px;
     border-radius: 6px;
-    background: color-mix(in srgb, var(--bg-app) 95%, transparent);
   }
   .page-pop :global(.menu) {
     top: auto !important;
@@ -901,7 +982,6 @@
     gap: 5px;
     padding: 6px 8px;
     border-radius: 6px;
-    background: color-mix(in srgb, var(--bg-app) 90%, transparent);
   }
   .swatch {
     width: 20px;
@@ -925,6 +1005,7 @@
     top: 42%;
     transform: translate(-50%, -50%);
     text-align: center;
+    padding: 20px 30px;
     pointer-events: none;
   }
   .hint .display {

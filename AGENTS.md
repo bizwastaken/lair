@@ -37,18 +37,31 @@ src/lib/calendar-ui/       Month grid, timeline screen, calendar editor, in-worl
 src/lib/props/             Page properties: type fields + per-page fields (props._fields) + extra frontmatter keys
 src/lib/templates.ts       Guided templates; prompts are `%%? question %%` lines under headings
 src/lib/dashboard.ts       Home board layout (setting `dashboard4`, pixels; view in `dashboardView`)
+src/lib/notepad.ts         Notepad layout (setting `notepadLayoutV1`); components/NotepadGrid.svelte arranges it, NotepadWriting.svelte is the note editor in a section
 src/lib/widgets/           Home widgets (party, calendar, initiative, soundbar, rules, dice, map/VTT...)
 src/lib/tools/             Table tools ported from the Wayfarer Obsidian plugins: initiative (setting `initiative`),
                            compendium (<world>/compendium.json.gz, copied from the vault on import; never commit it),
                            shared library music + Rules/*.md (read in place), audio, dice, stat blocks, reference drawer
+src/lib/tools/loudness.ts, leveller.svelte.ts   Soundbar volume levelling (ported from the vault's soundboard); measured LUFS in setting `soundLoudness`,
+                           per-track volume and loop in `soundPrefsV1`
 src/lib/board/             Boards: infinite canvases (JSON Canvas data, table `boards`)
-src/lib/maps/              Maps with pins (table `maps`); a pin links a page by title and/or opens another map
+src/lib/maps/              Maps with pins (table `maps`); a pin links a page by title and/or opens another map.
+                           MapContents = the one list of what is on a map, playerMap.ts = the TV picture (skips `secret`)
 src/lib/webs/              Family trees, diplomacy web, hierarchy (derived from relations and parent_id)
+src/lib/settings/          Settings window: pages, and options.ts, the list of simple options
+public/starter/            Free rules (SRD 5.2.1, CC-BY-4.0) used when no compendium is found. Built by scripts/build-starter.mjs; keep CREDITS.md
+src/lib/prefs.ts           Behaviour options (setting `prefsV1`), read as app.prefs
+src/lib/hotkeys.ts, shortcuts.svelte.ts   Changeable shortcuts and their labels
+src/lib/modules/           core.ts = built-in tools that can be switched off (setting `modulesOff`);
+                           the rest runs community modules in a sandbox (see docs/MODULES.md)
+src-tauri/src/modules.rs   Stores community modules in <world>/modules
+src/lib/contextmenu.svelte.ts, menu.ts, components/ContextMenu.svelte   Right-click menus: showMenu(e, items), pageMenu, pointMenu (whatever is under the pointer)
 src/lib/autolink.ts        Unlinked mentions
 src/lib/components/        Screens and shared components
 src/modules/vtt/           VTT battle maps: Battlefield.svelte (grid, walls, fog, tokens), scene.ts (see docs/VTT.md)
-src/lib/components/CampaignDesk.svelte, SessionPlanning.svelte, OpenThreads.svelte   Dashboard tabs
-src/lib/threads.ts, sessionPlan.ts, party.ts, partyGoals.ts                          Open Threads index, session drafts, party
+src/lib/components/CampaignDesk.svelte, PartyStrip.svelte, ThreadsPanel.svelte, SessionPlanning.svelte   Dashboard (one page; view.desk opens the planner or full-width threads)
+src/lib/threads.ts, threadLog.ts, sessionPlan.ts, party.ts, partyGoals.ts            Threads read from notes, replies (setting `threadLogV1`), session drafts, party
+src/lib/quests.ts, components/QuestJournal.svelte   Quest Journal: objectives are checklist lines in the quest note (settings in `questJournalV1`)
 src/lib/noteTabs.ts, panes.svelte.ts, components/NoteTabs.svelte, WindowPane.svelte   Note tabs, split panes, pop-out windows
 src/lib/toolkit.svelte.ts, components/ToolsMenu.svelte, CombatSidebar.svelte          Tools menu, right sidebar, shortcuts
 src/lib/maps/atlas.ts, routes.ts                                                      Atlas kinds, routes and travel time
@@ -63,6 +76,9 @@ src-tauri/src/import.rs, updates.rs, wayfarer.rs                                
 - **Page links are by title.** `[[Title]]` links resolve case-insensitively against page titles. Both `extract_links` (Rust) and `extractLinks` (TS) must agree.
 - **Secrets:** `> [!secret]` callouts are DM-only. Anything shown to players (the VTT player view, handouts) must render with `showSecrets: false`.
 - **Styling:** use the CSS variables and primitives in `src/app.css` (`.chip`, `.btn`, `.input`, `.label`, `--bg-*`, `--ink-*`, `--accent`, `--radius`, `--font-display`). Never hard-code colours: palettes swap the variables. Headings use the serif. Keep motion subtle.
+- **Trim colours:** use `--brass`, `--binding` and `--art-accent` for trim, leather and lettering on pictures. They follow the chosen look (`trim` in palettes.ts), so never hard-code gold or blue.
+- **New tools and screens** need an entry in `src/lib/modules/core.ts`, so they can be switched off. Give it `core` only if other tools stop working without it. A new option needs a field in `prefs.ts` and a row in `settings/options.ts`, and must do something. Give its page as `tab` (`core:<module id>`), and `store` when it already lives in another setting. The row then shows in Settings and behind the options button on the tool. A tool has to be useful the first time it is opened, or say what to do next with a button that does it.
+- **Right-click:** use `showMenu` with a `head`, words and icons, and put long lists in a `sub`. Never draw another menu. Glass that opens over the page uses the `--frost` variables. The VTT and Cartography keep their wheel.
 - **Icons:** add Lucide icons to the map in `src/lib/components/Icon.svelte`, then use `<Icon name="..." />`.
 - **Content:** don't invent campaign lore in seeds or examples. Use structure only.
 - **In-world dates** are `YYYY-MM-DD` strings with 1-based months (Calendarium `fc-date`). Periods add `fc-end`. Use `app.calendar` and the helpers in `calendar.ts`; never assume Gregorian months.

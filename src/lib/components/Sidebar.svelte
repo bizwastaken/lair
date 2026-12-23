@@ -1,33 +1,41 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { app } from '../store.svelte';
+  import { api } from '../api';
   import PaneButton from './PaneButton.svelte';
-  import {toolkit,showTool,isOpen,toggleTool,tools,type Tool} from '../toolkit.svelte';
+  import ModulesPanel from './ModulesPanel.svelte';
+  import {toolkit,showTool,isOpen,toggleTool,tools,toolOn,type Tool} from '../toolkit.svelte';
   import {drawer} from '../tools/reference.svelte';
   import Icon from './Icon.svelte';
   import type { PageSummary } from '../types';
+  import {hinted} from '../shortcuts.svelte';
+  import {listsGroup} from '../books';
+  import {moduleForView} from '../modules/core';
   import { pageMenu, showMenu } from '../contextmenu.svelte';
 
   import {foldersFor,isPartyMember} from '../noteFolders';
   import { cardTypeIds } from '../seed';
+  import {peopleFeed} from '../peopleFeed.svelte';
+  import {findPeople,describePerson} from '../people';
   let { help }:{help:()=>void} = $props();
-  const atlas = [
-    ['table','VTT','swords'], ['timeline','Timeline','chart-gantt'], ['graph','Webs','network'], ['boards','Boards','shapes']
-  ] as const;
+  const canSwitch=api.backend==='sqlite';
+  const viewOn=(view:string)=>app.moduleOn(moduleForView(view)?.id??'');
   let filter = $state('');
   let collapsed = $state<Record<string, boolean>>({});
 
   const resources=[
     ['Assets',[
       ['Encounters','layers','Encounter Builder','encountersV1'],
-      ['Shops','store','Shops','shopsV1'],
-      ['Roll Tables','dices','Roll Tables',''],
-      ['Templates','scroll-text','Templates','']
+      ['Shops','store','Shops','shopsV1']
     ]],
     ['Library',[
       ['Compendium','book-open','Compendium',''],
       ['Rules Glossary','book-marked','Rules','']
     ]]
   ] as const;
+  const recordsOf=(key:string)=>key?(app.settings[key] as {id:string;name:string}[]|undefined)??[]:[];
+  // Assets lists what the DM has saved. An empty one would only repeat the Modules panel.
+  const listed=(item:readonly [string,string,Tool['name'],string])=>toolOn(item[2])&&(!item[3]||recordsOf(item[3]).length>0);
   function openResource(tool:Tool['name'],id?:string){
     drawer.close();
     if(!id){toggleTool(tools.find(t=>t.name===tool)!);return}
@@ -35,41 +43,74 @@
     if(tool==='Encounter Builder')toolkit.encounter=id;
     showTool(tool);
   }
+  // The filter also finds people by role, place or faction, so a forgotten name isn't a dead end.
+  const feed=peopleFeed(()=>!!filter.trim());
+  const ties=$derived(new Map(filter.trim()?feed.people.map(p=>[p.page.id,describePerson(p)]):[]));
+  const LONG=30,RECENT=10;
+  /** A long folder lists who was edited last, plus the open note. The rest are one click away in the full list. */
+  function shortlist(pages:PageSummary[]){
+    const recent=[...pages].sort((a,b)=>b.updated-a.updated).slice(0,RECENT);
+    const open=pages.find(p=>p.id===activeId);
+    return open&&!recent.includes(open)?[open,...recent]:recent;
+  }
   const titleOrder=new Intl.Collator(undefined,{numeric:true,sensitivity:'base'});
   const groups=$derived.by(()=>{
     const ids=cardTypeIds(app.types);
     const result=app.types.map(type=>{
       const key=[...ids].find(([,id])=>id===type.id)?.[0]??type.id;
-      const label=({notepad:'Saved notepads',location:'Atlas',session:'Session Notes',quest:'Quest Board',creature:'Bestiary'} as Record<string,string>)[key]??type.plural;
+      const label=({notepad:'Saved notepads',location:'Atlas',session:'Session Notes',quest:'Quests',creature:'Bestiary'} as Record<string,string>)[key]??type.plural;
       const log=['session','quest','notepad','note','party'].includes(key);
       return {type,label,log,id:type.id,party:false,key};
     });
+    result.sort((a,b)=>Number(b.key==='location')-Number(a.key==='location'));
     const people=result.find(g=>g.key==='character');
     if(people&&!result.some(g=>g.key==='party')){
       result.push({...people,id:'_party',label:'Party',party:true,log:true});
     }
     const splitParty=result.some(g=>g.party);
     return result.filter(g=>g.key!=='notepad'||filter.trim()).map(g=>{
-      const pages=app.pages.filter(p=>p.type_id===g.type.id&&
+      const pages=g.key==='character'&&!g.party&&filter.trim()?findPeople(feed.people,filter).map(p=>p.page):app.pages.filter(p=>p.type_id===g.type.id&&
         (g.key!=='character'||!splitParty||g.party===isPartyMember(p.subtype))&&
         p.title.toLowerCase().includes(filter.toLowerCase()));
       if(g.key==='session')pages.sort((a,b)=>titleOrder.compare(a.title,b.title));
       return {...g,pages,folders:foldersFor(g.key,g.type,pages,g.party)};
-    }).filter(g=>!filter||g.pages.length);
+    }).filter(g=>filter?g.pages.length:g.party||listsGroup(app.kind,g.key,g.pages.length));
   });
-  function create(g:typeof groups[number],kind=g.party?'Party member':''){
+  function create(g:typeof groups[number],kind:string|undefined=g.party?'Party member':undefined){
     if(g.key==='session'&&!kind)return app.openGallery(g.type.id);
+    if(kind===undefined)return app.chooseNote(g.type.id);
     const t=kind&&app.templatesFor(g.type.id).find(t=>t.subtype===kind);
     return t?app.createFrom(t):app.newPage(g.type.id,'',{subtype:kind});
   }
+  function fold(section:typeof groups,shut:boolean){
+    if(section[0])collapsed[section[0].log?'Adventure Log':'World Encyclopedia']=false;
+    for(const g of section)collapsed[g.id]=shut;
+  }
   function openGroup(g:typeof groups[number]){
+    if(g.key==='quest'&&viewOn('quests'))return app.go({name:'quests'});
     if(g.key==='notepad')return app.go({name:'notepad'});
     app.go({name:'type',id:g.type.id,subtype:g.party?'Party member':undefined});
   }
-  function addIn(e:MouseEvent,g:typeof groups[number],kinds:string[]){
-    if(kinds.length===1)return void create(g,kinds[0]);
-    showMenu(e,kinds.map(s=>({label:'New '+s,icon:'plus',run:()=>void create(g,s)})));
+  function addIn(g:typeof groups[number],folder:{kinds:string[];label:string}){
+    if(folder.kinds.length===1)return void create(g,folder.kinds[0]);
+    app.chooseNote(g.type.id,{folder:folder.label});
   }
+
+  // Reveal the destination once, leaving subsequent folding up to the user.
+  $effect(()=>{
+    const view=app.view;
+    if(view.name!=='page'||!view.edit)return;
+    untrack(()=>{
+      for(const g of groups){
+        const folder=g.folders.find(f=>f.pages.some(p=>p.id===view.id));
+        if(!folder)continue;
+        collapsed[g.log?'Adventure Log':'World Encyclopedia']=false;
+        collapsed[g.id]=false;
+        collapsed[g.id+'/'+folder.label]=false;
+        break;
+      }
+    });
+  });
 
   const sessionType=$derived(cardTypeIds(app.types).get('session'));
   const activeId = $derived(!toolkit.current && app.view.name === 'page' ? app.view.id : null);
@@ -79,7 +120,8 @@
 {#snippet leaf(p: PageSummary, depth: number)}
   <button class="item leaf" data-preview={p.id} class:active={activeId === p.id} style:padding-left={`${8 + depth * 14}px`} onclick={(e) => app.openPage(p.id, e)} oncontextmenu={(e) => showMenu(e, pageMenu(p.id))} title={p.title+' · Ctrl click to open beside, or drag onto a board, map or VTT'} draggable="true" ondragstart={(e) => e.dataTransfer?.setData('text/lair-page', p.title)}>
     <span class="t">{p.title}</span>
-    {#if p.subtype&&!isPartyMember(p.subtype)&&p.type_id!==sessionType}<span class="sub">{p.subtype}</span>{/if}
+    {#if ties.has(p.id)}<span class="sub">{ties.get(p.id)}</span>
+    {:else if p.subtype&&!isPartyMember(p.subtype)&&p.type_id!==sessionType}<span class="sub">{p.subtype}</span>{/if}
   </button>
 {/snippet}
 
@@ -106,19 +148,19 @@
   </button><PaneButton id="notes" label="notes sidebar"/></div>
   <nav class="shortcuts" aria-label="Workspace">
     <button class:chosen={!toolkit.current&&app.view.name==='home'} onclick={() => app.go({name:'home'})}><Icon name="layout-dashboard" size={16}/>Dashboard</button>
-    <button class:chosen={!toolkit.current&&(app.view.name==='maps'||app.view.name==='map')} title="Cartography (Alt + 3)" onclick={()=>app.go({name:'maps'})}><Icon name="map" size={16}/>Cartography</button>
-    <button class:chosen={!toolkit.current&&app.view.name==='notepad'} onclick={()=>app.go({name:'notepad'})}><Icon name="feather" size={16}/>Notepad</button>
+    {#if viewOn('maps')}<button class:chosen={!toolkit.current&&(app.view.name==='maps'||app.view.name==='map')} title={hinted('Cartography','view:maps')} onclick={()=>app.go({name:'maps'})}><Icon name="map" size={16}/>Cartography</button>{/if}
+    {#if viewOn('notepad')}<button class:chosen={!toolkit.current&&app.view.name==='notepad'} onclick={()=>app.go({name:'notepad'})}><Icon name="feather" size={16}/>Notepad</button>{/if}
   </nav>
   <div class="find">
     <div class="filter">
       <Icon name="search" size={13}/>
-      <input placeholder="Filter by title" aria-label="Filter notes by title" bind:value={filter} />
+      <input placeholder="Filter notes" aria-label="Filter notes by title, or people by role, place or faction" bind:value={filter} />
       {#if filter}<button title="Clear filter" onclick={() => filter=''}><Icon name="x" size={14}/></button>{/if}
     </div>
-    <button title="Create a note" aria-label="Create" aria-keyshortcuts="Alt+N" onclick={() => app.quickCreate()}><Icon name="plus" size={14}/> Create</button>
+    <button title={hinted('Create a note','note:new')} aria-label="Create" onclick={() => app.quickCreate()}><Icon name="plus" size={14}/> Create</button>
   </div>
   <nav class="tree" aria-label="Notes">
-  {#if app.pinned.length && !filter}
+  {#if app.pinned.length && !filter && app.prefs.showPinned}
     <div class="section-label label">Pinned</div>
     {#each app.pinned as p (p.id)}
       <button class="item" data-preview={p.id} class:active={activeId === p.id} onclick={(e) => app.openPage(p.id, e)} oncontextmenu={(e) => showMenu(e, pageMenu(p.id))} title="Ctrl click to open beside, or drag onto a board, map or battle table" draggable="true" ondragstart={(e) => e.dataTransfer?.setData('text/lair-page', p.title)}>
@@ -132,7 +174,11 @@
     {#each ['World Encyclopedia','Adventure Log'] as heading,i}
       {@const section=groups.filter(g=>g.log===!!i)}
       {#if section.length||i===1&&!filter}
-        <button class="division label" aria-expanded={!!filter||!collapsed[heading]} onclick={()=>collapsed[heading]=!collapsed[heading]}>
+        <button class="division label" aria-expanded={!!filter||!collapsed[heading]} onclick={()=>collapsed[heading]=!collapsed[heading]}
+          oncontextmenu={e=>showMenu(e,[
+            {label:'New note',icon:'plus',run:()=>app.quickCreate()},{sep:true},
+            {label:'Open every folder',icon:'chevron-down',run:()=>fold(section,false)},
+            {label:'Close every folder',icon:'chevron-right',run:()=>fold(section,true)}])}>
           <Icon name={collapsed[heading]&&!filter?'chevron-right':'chevron-down'} size={13}/>{heading}
         </button>
       {/if}
@@ -142,9 +188,10 @@
         <!-- svelte-ignore a11y_no_static_element_interactions -->
         <div
           class="group-head"
-          class:active={g.key==='notepad'?app.view.name==='notepad':activeType===g.type.id&&app.view.name==='type'&&g.party===(app.view.subtype==='Party member')}
+          class:active={g.key==='quest'&&app.view.name==='quests'?true:g.key==='notepad'?app.view.name==='notepad':activeType===g.type.id&&app.view.name==='type'&&g.party===(app.view.subtype==='Party member')}
           oncontextmenu={(e) =>
             showMenu(e, [
+              { head: g.label, icon: g.party ? 'users' : g.key === 'location' ? 'globe' : g.type.icon, hint: g.pages.length ? String(g.pages.length) : undefined },
               { label: `New ${(g.party?'Party member':g.type.name).toLowerCase()}`, icon: 'plus', run: () => void create(g) },
               { label: `Open all ${g.label.toLowerCase()}`, icon: g.type.icon, run: () => openGroup(g) },
               { label: open ? 'Collapse' : 'Expand', icon: open ? 'chevron-right' : 'chevron-down', run: () => void (collapsed[g.id] = open) },
@@ -156,7 +203,7 @@
           <button class="group-title" aria-label={g.key==='location'?'Atlas locations':g.label} onclick={() => openGroup(g)}>
             <span class="type-icon"><Icon name={g.party?'users':g.key==='location'?'globe':g.type.icon} size={15} stroke={1.85} /></span>
             <span class="t">{g.label}</span>
-            <span class="count">{g.pages.length || ''}</span>
+            <span class="count">{app.prefs.showCounts&&g.pages.length || ''}</span>
           </button>
           <button class="add" title={`New ${(g.party?'Party member':g.type.name)}`} onclick={() => create(g)}>
             <Icon name="plus" size={13} />
@@ -165,7 +212,9 @@
         {#if open}
           <div class="children">
             {#if filter}
-              {#each g.pages as p (p.id)}{@render leaf(p, 0)}{/each}
+              {@const some=g.key==='character'&&!g.party&&g.pages.length>LONG}
+              {#each some?g.pages.slice(0,LONG):g.pages as p (p.id)}{@render leaf(p, 0)}{/each}
+              {#if some}<button class="empty-folder" onclick={()=>app.go({name:'type',id:g.type.id,find:filter})}>See all {g.pages.length}</button>{/if}
             {:else if g.key==='session'}
               {#each g.pages as p (p.id)}{@render leaf(p, 0)}
               {:else}<button class="empty-folder" onclick={()=>create(g)}>+ New session</button>{/each}
@@ -176,16 +225,23 @@
               {#each g.folders as folder}
                 {@const key=g.id+'/'+folder.label}
                 {@const expanded=!(collapsed[key]??(folder.pages.length===0||folder.pages.length>6))}
-                <div class="subfolder">
+                <!-- svelte-ignore a11y_no_static_element_interactions -->
+                <div class="subfolder" oncontextmenu={e=>showMenu(e,[
+                  {head:folder.label,icon:'folder',hint:folder.pages.length?String(folder.pages.length):undefined},
+                  {label:'New note here',icon:'plus',run:()=>addIn(g,folder)},
+                  {label:'See them all as a list',icon:'list',run:()=>app.go({name:'type',id:g.type.id,folder:folder.label})},
+                  {label:expanded?'Close folder':'Open folder',icon:expanded?'chevron-right':'chevron-down',run:()=>void(collapsed[key]=expanded)}])}>
                   <button class="folder-name" title={folder.kinds.filter(Boolean).join(', ') || folder.label} aria-expanded={expanded} onclick={()=>collapsed[key]=expanded}>
                     <Icon name={expanded?'chevron-down':'chevron-right'} size={11}/><Icon name="folder" size={13}/>
-                    <span class="t">{folder.label}</span><span class="count">{folder.pages.length||''}</span>
+                    <span class="t">{folder.label}</span><span class="count">{app.prefs.showCounts&&folder.pages.length||''}</span>
                   </button>
-                  <button class="folder-add" title={'Add to '+folder.label} onclick={e=>addIn(e,g,folder.kinds)}><Icon name="plus" size={13}/></button>
+                  <button class="folder-add" title={'Add to '+folder.label} onclick={()=>addIn(g,folder)}><Icon name="plus" size={13}/></button>
                 </div>
                 {#if expanded}
-                  {#each folder.pages as p (p.id)}{@render branch(p, 1,g.pages)}
-                  {:else}<button class="empty-folder" onclick={e=>addIn(e,g,folder.kinds)}>+ Add {folder.kinds.length===1?folder.kinds[0]||g.type.name:g.type.name}</button>{/each}
+                  {@const long=g.key==='character'&&folder.pages.length>LONG}
+                  {#if long}<button class="empty-folder" onclick={()=>app.go({name:'type',id:g.type.id,folder:folder.label})}>Find among all {folder.pages.length}</button>{/if}
+                  {#each long?shortlist(folder.pages):folder.pages as p (p.id)}{@render branch(p, 1,g.pages)}
+                  {:else}<button class="empty-folder" onclick={()=>addIn(g,folder)}>+ Add {folder.kinds.length===1?folder.kinds[0]||g.type.name:g.type.name}</button>{/each}
                 {/if}
               {/each}
             {/if}
@@ -195,13 +251,13 @@
       {/each}
     {/each}
     {#if !filter}
-      {#each resources as [heading,items]}
+      {#each resources.filter(([heading,items])=>(heading==='Assets'?app.prefs.showAssets:app.prefs.showLibrary)&&items.some(listed)) as [heading,items]}
         <button class="division label" aria-expanded={!collapsed[heading]} onclick={()=>collapsed[heading]=!collapsed[heading]}>
           <Icon name={collapsed[heading]?'chevron-right':'chevron-down'} size={13}/>{heading}
         </button>
         {#if !collapsed[heading]}
-          {#each items as [label,icon,tool,key]}
-            {@const records=key?(app.settings[key] as {id:string;name:string}[]|undefined)??[]:[]}
+          {#each items.filter(listed) as [label,icon,tool,key]}
+            {@const records=recordsOf(key)}
             {@const expanded=collapsed['resources/'+key]===false}
             <div class="group-head" class:active={isOpen(tool)}>
               {#if records.length}
@@ -209,7 +265,7 @@
               {:else}<span class="caret"></span>{/if}
               <button class="group-title resource" aria-label={label} onclick={()=>openResource(tool)}>
                 <span class="type-icon"><Icon name={icon} size={15}/></span>{label}
-                {#if records.length}<span class="count">{records.length}</span>{/if}
+                {#if records.length&&app.prefs.showCounts}<span class="count">{records.length}</span>{/if}
               </button>
             </div>
             {#if expanded}
@@ -223,41 +279,39 @@
     {/if}
     {#if !groups.length}<div class="no-results">No matching notes</div>{/if}
   </nav>
-  <nav class="atlas" aria-label="World views">
-    {#each atlas as [view,label,icon]}
-      <button class:chosen={app.view.name===view} title={label} onclick={() => app.go({ name:view })}><Icon name={icon} size={16}/>{label}</button>
-    {/each}
-  </nav>
+  <ModulesPanel pick={name=>{drawer.close();showTool(name)}}/>
   <footer>
-    <button class="folder" title={app.worldPath ?? 'Campaign settings'} onclick={() => app.go({name:'settings',tab:'device'})}>
+    <button class="folder" title={app.worldPath ?? 'Campaign settings'} onclick={() => app.go({name:'settings',tab:'campaign'})}
+      oncontextmenu={e=>showMenu(e,[{label:'Bookshelf',icon:'book-open',disabled:!canSwitch,run:()=>app.closeWorld()},{label:'Settings',icon:'settings',run:()=>app.go({name:'settings',tab:'campaign'})}])}>
       <Icon name="folder" size={16}/><span><b>{app.settings.name || 'Campaign'}</b></span>
     </button>
-    <button class="help" title="Keyboard shortcuts (Ctrl + /)" onclick={help}>?</button>
-    <button title="Settings" onclick={() => app.go({ name:'settings' })}><Icon name="settings" size={16}/></button>
+    {#if canSwitch}<button title="Bookshelf: open or start another campaign, adventure or one-shot" aria-label="Bookshelf" onclick={()=>app.closeWorld()}><Icon name="library" size={16}/></button>{/if}
+    <button class="help" title={hinted('Keyboard shortcuts','app:shortcuts')} onclick={help}>?</button>
+    <button title={hinted('Settings','app:settings')} onclick={() => app.go({ name:'settings' })}><Icon name="settings" size={16}/></button>
   </footer>
 </aside>
 
 <style>
   .sidebar {
     display:flex; flex-direction:column; min-height:0; width:100%; min-width:0;
-    background:var(--binding); color:var(--on-art); padding:0 12px;
-    --ink:var(--on-art); --ink-2:#f1dfbf; --ink-3:#d9be99; --ink-4:#ceb594;
-    --line:color-mix(in srgb,var(--on-art) 15%,transparent); --accent:var(--brass);
-    --lantern:var(--brass); --bg-input:color-mix(in srgb,var(--on-art) 5%,transparent);
+    background:var(--nav-bg); color:var(--nav-ink); padding:0 12px;
+    --ink:var(--nav-ink); --ink-2:color-mix(in srgb,var(--nav-ink) 90%,var(--nav-bg)); --ink-3:color-mix(in srgb,var(--nav-ink) 76%,var(--nav-bg)); --ink-4:var(--ink-3);
+    --line:color-mix(in srgb,var(--nav-ink) 15%,transparent); --accent:var(--nav-accent);
+    --lantern:var(--nav-accent); --bg-input:color-mix(in srgb,var(--nav-ink) 5%,transparent);
   }
   .masthead{display:flex;align-items:center;justify-content:space-between;container-type:inline-size}
-  .masthead :global(.btn){color:var(--brass)}
+  .masthead :global(.btn){color:var(--nav-accent)}
   @container(max-width:221px){.masthead .brand{font-size:18px;gap:4px}.brand img{width:27px;height:27px}}
   .brand { display:flex; align-items:center; gap:8px; padding:13px 4px 11px; font:650 clamp(20px,1.75vw,25px)/1 var(--font-display); letter-spacing:-.025em; }
   .shortcuts { padding-bottom:9px; }
-  .shortcuts button { display:flex; align-items:center; gap:9px; width:100%; padding:8px 9px; font-size:13.5px; font-weight:500; color:var(--ink-2); border-radius:5px; }
-  .shortcuts button :global(svg), .atlas button :global(svg), footer button :global(svg) { color:var(--brass); }
-  .sidebar .chosen, .shortcuts button:hover, .atlas button:hover { background:color-mix(in srgb,var(--on-art) 10%, transparent); color:var(--on-art); }
-  .sidebar .chosen { box-shadow:inset 2px 0 var(--brass); }
+  .shortcuts button { display:flex; align-items:center; gap:9px; width:100%; padding:8px 9px; font-size:13.5px; font-weight:500; color:var(--ink-2); border-radius:var(--radius-sm); }
+  .shortcuts button :global(svg), footer button :global(svg) { color:var(--nav-accent); }
+  .sidebar .chosen, .shortcuts button:hover { background:color-mix(in srgb,var(--nav-ink) 10%, transparent); color:var(--nav-ink); }
+  .sidebar .chosen { box-shadow:inset 2px 0 var(--nav-accent); }
   .find { display:flex; align-items:center; gap:10px; padding:0 3px 6px; }
-  .find > button { display:flex; align-items:center; gap:3px; font:550 12px var(--font-ui); color:var(--brass); padding:6px 0 }
+  .find > button { display:flex; align-items:center; gap:3px; font:550 12px var(--font-ui); color:var(--nav-accent); padding:6px 0 }
   .find > button:hover { color:var(--ink) }
-  .filter { flex:1; min-width:0; display:flex; align-items:center; gap:6px; padding:0 9px; height:30px; color:var(--ink-3); border:1px solid var(--line); border-radius:4px; background:var(--bg-input); }
+  .filter { flex:1; min-width:0; display:flex; align-items:center; gap:6px; padding:0 9px; height:30px; color:var(--ink-3); border:1px solid var(--line); border-radius:var(--radius-sm); background:var(--bg-input); }
   .filter input::placeholder { color:var(--ink-4); }
   .filter input {
     flex: 1;
@@ -272,7 +326,7 @@
     display:flex; align-items:center; justify-content:space-between; padding:8px 6px 6px;
     font:600 10px/1.6 var(--font-ui); letter-spacing:.15em; text-transform:uppercase; color:var(--ink-2);
   }
-  .division{display:flex;font-family:var(--font-ui);font-style:normal;text-transform:uppercase;align-items:center;gap:6px;color:var(--brass);width:100%;padding:11px 2px 6px;letter-spacing:.12em;font-size:10px;font-weight:600}
+  .division{display:flex;font-family:var(--font-ui);font-style:normal;text-transform:uppercase;align-items:center;gap:6px;color:var(--nav-accent);width:100%;padding:11px 2px 6px;letter-spacing:.12em;font-size:10px;font-weight:600}
   .division:not(:first-child){border-top:1px solid var(--line);margin-top:8px}
   .tree {
     flex: 1;
@@ -318,7 +372,7 @@
     place-items: center;
     width: 16px;
     flex: none;
-    color: var(--brass);
+    color: var(--nav-accent);
   }
   .count {
     margin-left: auto;
@@ -331,7 +385,7 @@
     width: 24px;
     height: 24px;
     margin-right: 3px;
-    border-radius: 6px;
+    border-radius:var(--radius-sm);
     color: var(--ink-4);
     opacity: 0;
     transition: opacity 0.15s;
@@ -345,12 +399,12 @@
   }
   .subfolder,.folder-name{display:flex;align-items:center;min-width:0}
   .folder-name{flex:1;gap:6px;min-height:25px;font:500 12px var(--font-ui);color:var(--ink-2);text-align:left}
-  .descendants{color:var(--brass)}
+  .descendants{color:var(--nav-accent)}
   .descendants:hover{text-decoration:underline}
-  .folder-name :global(svg){color:var(--brass);flex:none}
+  .folder-name :global(svg){color:var(--nav-accent);flex:none}
   .folder-add{opacity:0;display:grid;place-items:center;width:23px;height:24px;color:var(--ink-3)}
-  .subfolder:hover,.folder-add:hover{background:color-mix(in srgb,var(--on-art) 7%,transparent)}
-  .empty-folder{color:var(--brass);padding:3px 0 6px 24px;font-size:12px}
+  .subfolder:hover,.folder-add:hover{background:color-mix(in srgb,var(--nav-ink) 7%,transparent)}
+  .empty-folder{color:var(--nav-accent);padding:3px 0 6px 24px;font-size:12px}
   .children {
     margin: 1px 0 3px 10px;
     padding-left: 8px;
@@ -391,12 +445,10 @@
   }
   footer button { display:flex; align-items:center; justify-content:center; }
   .no-results { color:var(--ink-3); font-size:13px; padding:10px; }
-  .atlas,footer { display:flex; border-top:1px solid var(--line); }
-  .atlas { padding:5px 0; }
-  .atlas button { flex:1; display:grid; gap:6px; justify-items:center; font-size:11px; padding:7px 0; color:var(--ink-2); }
+  footer { display:flex; border-top:1px solid var(--line); }
   footer { align-items:center; padding:8px 3px; gap:5px; }
   footer button { color:var(--ink-2); width:25px; height:32px; }
-  footer button:hover { color:var(--brass); }
+  footer button:hover { color:var(--nav-accent); }
   .folder { flex:1; min-width:0; gap:9px; justify-content:flex-start; text-align:left; }
   .folder :global(svg) { flex:none; }
   .folder span { min-width:0; }

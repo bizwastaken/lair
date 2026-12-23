@@ -1,20 +1,34 @@
+import {campaignStyle} from './styleSettings';
 // App-wide state (Svelte 5 runes). Components read `app` directly and call
 // the actions below; all persistence goes through `api`.
 
+import {kindOf,type Kind} from './books';
+import {focusPane,noteKey} from './panes.svelte';
 import {leavePreparation, showTool, toolkit} from './toolkit.svelte';
-import {emptyTabs, restoreTabs, selectTab, closeTab, mergeTabs, type Pane} from './noteTabs';
+import {emptyTabs, restoreTabs, selectTab, closeTab, mergeTabs, takeTab, type Pane} from './noteTabs';
 import { wayfarer } from './tools/wayfarer.svelte';
 import { pageFields } from './props/fields';
 import type { Roll } from './tools/dice';
 import type { Draw, Generator } from './tools/rollTables';
+import type { Rolled } from './tools/widgetRolls';
+import {readPrefs,type Prefs} from './prefs';
+import {moduleForView,readOff} from './modules/core';
 import { api, type DeviceConfig } from './api';
 import type { Page, PageSummary, PageType, Settings } from './types';
-import { starterBody, missingAtlasKinds, cardTypeAdditions, cardTypeIds, PARTY_FIELDS, STARTER_TYPES } from './seed';
+import { creationFolders } from './noteFolders';
+import { kindHelp } from './kindHelp';
+import { starterBody, missingAtlasKinds,missingCharacterKinds, cardTypeAdditions, cardTypeIds, PARTY_FIELDS, STARTER_TYPES } from './seed';
 import { joinSections, splitSections, sessionDefaults, templateProps, templatesFor, type Template } from './templates';
-import { resolveCalendar, fmtIso, parseDate, type Calendar, type GDate } from './calendar';
+import { resolveCalendar, fmtIso, parseDate, parseYearly, yearlyIn, type Calendar, type GDate } from './calendar';
 
 function newSidekick() {
   return {
+    // Where the panel was left, so closing it mid-scene loses nothing.
+    page:'' as ''|'roll'|'screen'|'rules'|'tables'|'history', thing:'', choice:'', topic:'', result:undefined as Rolled|undefined, 
+    // Every roll this session, so Back can return to one.
+    trail:[] as Rolled[], at:-1,
+    /** Counts right-clicks on the icon, which roll the last button again. */
+    again:0,
     tableDraft:null as null|{key:string;name:string;body:string},
     source:'', dice:[] as Roll[], history:[] as Draw[], mode:'Tables' as Generator | 'Tables', option:'', query:'',
     locked:{} as Record<string,string>, previous:undefined as { name:string; parts:Record<string,string> } | undefined,
@@ -22,15 +36,16 @@ function newSidekick() {
 }
 
 export type View =
-  | { name: 'home'; board?: boolean }
+  | { name: 'home'; board?: boolean; desk?: 'plan' | 'threads' }
   | { name: 'page'; id: string; edit?: boolean }
-  | { name: 'type'; id: string; subtype?:string }
-  | { name: 'graph'; tab?: string }
+  | { name: 'type'; id: string; subtype?:string; folder?:string; find?:string }
+  | { name: 'graph'; tab?: string; focus?: string }
   | { name: 'timeline' }
   | { name: 'boards' }
   | { name: 'board'; id: string }
   | { name:'notepad' }
-  | { name: 'maps'; place?:string }
+  | { name:'quests'; quest?:string }
+  | { name: 'maps'; place?:string; list?:boolean }
   | { name: 'map'; id: string; via?:string[]; beside?:boolean; pin?:string; place?:string }
   | { name: 'table' }
   | { name: 'settings'; tab?: string };
@@ -43,9 +58,15 @@ class AppState {
   worldPath = $state<string | null>(null);
   device = $state<DeviceConfig>({ last: null, recent: [], library: null });
   settings = $state<Settings>({});
-  // Give legacy Quiet worlds the new default without overwriting their saved palette.
-  parchment = $derived(this.settings.pageStyle === 'wayfarer' ||
-    ((!this.settings.pageStyle || this.settings.pageStyle === 'night') && (!this.settings.palette || this.settings.palette === 'quiet')));
+  style = $derived(campaignStyle(this.settings));
+  prefs = $derived(readPrefs(this.settings));
+  /** A campaign, a mini adventure or a one-shot. */
+  kind = $derived(kindOf(this.settings));
+  private modulesOff = $derived(readOff(this.settings.modulesOff,this.kind));
+  /** The settings window, and which page it shows. Null when closed. */
+  settingsOpen = $state<{tab:string}|null>(null);
+  parchment = $derived(this.style.theme==='parchment');
+  paintings = $derived(this.style.artwork==='always'||(this.style.artwork==='theme'&&this.parchment));
   types = $state<PageType[]>([]);
   pages = $state<PageSummary[]>([]);
   relationVersion=$state(0);
@@ -57,6 +78,28 @@ class AppState {
     while(this.writes.has(id))await this.writes.get(id)!.catch(()=>undefined);
     const draft=this.drafts.get(id);
     return draft?structuredClone(draft):api.getPage(id);
+  }
+  setPref<K extends keyof Prefs>(key:K,value:Prefs[K]){return this.setSetting('prefsV1',{...this.prefs,[key]:value})}
+  moduleOn(id:string){return !this.modulesOff.includes(id)}
+  moduleIsOff(name:string){this.notify(`${name} is switched off in Modules › Switch on or off.`)}
+  async setModule(id:string,on:boolean){
+    await this.setSetting('modulesOff',on?this.modulesOff.filter(m=>m!==id):[...this.modulesOff,id]);
+  }
+  /** The type used for a note made from a link to nowhere. */
+  noteType = $derived(this.types.find(t=>t.id===this.prefs.newNoteType)?.id??this.types[0]?.id??'lore');
+  logRoll(r:Roll){this.sidekick.dice=[r,...this.sidekick.dice].slice(0,this.prefs.diceLog)}
+  /** Open editors, so a change made from elsewhere joins what is being typed instead of racing it. */
+  readonly editors=new Map<string,(change:(page:Page)=>void)=>Promise<void>>();
+  async editNote(id:string,change:(page:Page)=>void){
+    const open=this.editors.get(id);
+    if(open)return open(change);
+    const p=await this.readNote(id);
+    if(!p)throw Error('That note does not exist.');
+    change(p);
+    await this.savePage(p);
+  }
+  appendToNote(id:string,text:string){
+    return this.editNote(id,p=>{p.body+=(p.body?'\n\n':'')+text});
   }
   hasDraft(id:string){return this.drafts.has(id)}
   private async finishWrites(){
@@ -78,7 +121,7 @@ class AppState {
   private get tabKey() { return 'gamemaster.tabs.v1.'+this.worldPath; }
   private keepTabs(){
     if(!this.worldPath)return;
-    try { localStorage.setItem(this.tabKey,JSON.stringify({...this.tabs,closed:[]})); }
+    try { localStorage.setItem(this.tabKey,JSON.stringify({...this.tabs,main:[...this.tabs.main,...this.popped.map(p=>p.id)],closed:[]})); }
     catch { this.notify('Could not remember the tab layout on this device.','error'); }
   }
   private syncTabs(){
@@ -87,14 +130,35 @@ class AppState {
     }
     this.keepTabs();
   }
+  /** Notes in windows of their own, and the pane each came from. They come back as tabs after a restart. */
+  popped=$state.raw<{id:string;pane:Pane;at?:{x:number;y:number}}[]>([]);
+  private showPopped(id:string){return this.popped.some(p=>p.id===id)&&focusPane(noteKey(id))}
+  popNote(id:string,at?:{x:number;y:number}){
+    if(!this.pageById.has(id)||this.showPopped(id))return;
+    const pane=takeTab(this.tabs,id);
+    this.popped=[...this.popped,{id,pane,at}];
+    this.syncTabs();
+  }
+  /** The note's window has closed, so it is a tab again. */
+  dockNote(id:string){
+    const note=this.popped.find(p=>p.id===id);
+    if(!note)return;
+    this.popped=this.popped.filter(p=>p!==note);
+    this.moveTab(id,note.pane);
+  }
   moveTab(id:string,pane:Pane,before?:string|null){
-    if(!this.pageById.has(id))return;
+    if(!this.pageById.has(id)||this.showPopped(id))return;
     leavePreparation();
     if(pane==='main' && this.tabs.active!==id)this.rememberView();
+    this.lockNew(id);
     selectTab(this.tabs,id,pane,before);
     if(pane==='main')this.view={name:'page',id};
     else if(this.view.name==='map')this.view.beside=true;
     this.syncTabs();
+  }
+  /** With "Open notes locked" on, a note that wasn't in a tab opens for reading. */
+  private lockNew(id:string){
+    if(this.prefs.openLocked&&!this.tabs.main.includes(id)&&!this.tabs.side.includes(id))this.lockedTabs.add(id);
   }
   closeTab(id:string){
     if(this.tabs.locked.includes(id))return this.notify('Unpin this tab before closing it.');
@@ -124,8 +188,10 @@ class AppState {
     this.moveTab(list[next],pane);
   }
   splitPad: { id: string; append(text: string): Promise<Page> } | null = null;
-  /** The quick-create dialog. The full template gallery has its own tab. */
-  gallery = $state<null | { typeId: string | null; quick?:boolean }>(null);
+  gallery = $state<null | {quick:true} | {
+    quick:false; type:PageType; folders:ReturnType<typeof creationFolders>;
+    title?:string; template?:Template; blank?:boolean;
+  }>(null);
   toast = $state<{ text: string; kind: 'info' | 'error' } | null>(null);
 
   typeById = $derived(new Map(this.types.map((t) => [t.id, t])));
@@ -148,6 +214,13 @@ class AppState {
       .filter((d): d is { page: PageSummary; start: GDate; end: GDate | null } => !!d.start),
   );
 
+  /** Pages whose date comes round every year, such as birthdays and holidays. */
+  yearly = $derived(this.pages.flatMap((page) => { const on = parseYearly(page.date); return on ? [{ page, on }] : []; }));
+  /** Everything on the calendar in one year, yearly dates included. */
+  datedIn(year: number) {
+    return [...this.dated, ...this.yearly.flatMap(({ page, on }) => { const at = yearlyIn(this.calendar, on, year); return at ? [{ page, ...at }] : []; })];
+  }
+
   customTemplates = $derived<Template[]>(((this.settings.templates as Template[]) ?? []).map((t) => ({ ...t, custom: true })));
 
   templatesFor(typeId: string | null) {
@@ -162,7 +235,19 @@ class AppState {
 
   quickCreate(){
     this.paletteOpen=false;
-    this.gallery={typeId:null,quick:true};
+    this.gallery={quick:true};
+  }
+
+  chooseNote(typeId:string, options:{title?:string;folder?:string;template?:Template;blank?:boolean}={}){
+    const type=this.typeById.get(typeId);
+    if(!type)return;
+    const key=[...cardTypeIds(this.types)].find(([,id])=>id===typeId)?.[0]??typeId;
+    const folders=creationFolders(key,type,this.pages).filter(f=>!options.folder||f.label===options.folder);
+    this.paletteOpen=false;
+    if(!folders.length){
+      return options.template?this.createFrom(options.template,options.title):this.newPage(typeId,options.title);
+    }
+    this.gallery={quick:false,type,folders,...options};
   }
 
   openGallery(typeId: string | null = null) {
@@ -172,8 +257,14 @@ class AppState {
     showTool('Templates');
   }
 
-  createFrom(t: Template) {
-    return this.newPage(t.typeId, '', { subtype: t.subtype ?? '', body: t.body, props: {...sessionDefaults(t,fmtIso(this.today)), ...templateProps(t)} });
+  createFrom(t: Template, title = '') {
+    return this.newPage(t.typeId, title, { subtype: t.subtype ?? '', body: t.body, props: {...sessionDefaults(t,fmtIso(this.today)), ...templateProps(t)} });
+  }
+
+  /** A new party member from their template, wherever the button is. */
+  newPartyMember(typeId = cardTypeIds(this.types).get('character') ?? 'character') {
+    const t = this.templatesFor(typeId).find((t) => t.subtype === 'Party member');
+    return t ? this.createFrom(t) : this.newPage(typeId, '', { subtype: 'Party member' });
   }
 
   /** Save a page's body as a reusable template. Prompts are kept; written text is dropped. */
@@ -185,8 +276,23 @@ class AppState {
     this.notify(`Saved “${name}” to your templates.`);
   }
 
+  /** Say what one of your own templates is for. */
+  async explainTemplate(id: string, description: string) {
+    await this.setSetting('templates', ((this.settings.templates as Template[]) ?? []).map((t) => (t.id === id ? { ...t, description: description.trim() } : t)));
+  }
+
+  /** One line on what a kind of note is, or '' for kinds you made up. */
+  explain(typeId: string, kind: string) {
+    return kindHelp([...cardTypeIds(this.types)].find(([, id]) => id === typeId)?.[0] ?? typeId, kind);
+  }
+
   async deleteTemplate(id: string) {
     await this.setSetting('templates', ((this.settings.templates as Template[]) ?? []).filter((t) => t.id !== id));
+  }
+
+  /** A new event dated to one day. */
+  newEvent(on: GDate) {
+    return this.newPage(this.typeById.has('event') ? 'event' : (this.types[0]?.id ?? 'lore'), '', { props: { 'fc-date': fmtIso(on) } });
   }
 
   setToday(d: GDate) {
@@ -211,7 +317,7 @@ class AppState {
     this.settings = await api.openWorld(folder, create);
     wayfarer.reset();
     this.lockedTabs.clear();
-    this.tabs=emptyTabs();
+    this.tabs=emptyTabs();this.popped=[];
     this.sidekick = newSidekick();
     this.worldPath = folder;
     this.view = { name: 'home' };
@@ -220,6 +326,7 @@ class AppState {
     await this.refresh();
     try { this.tabs=restoreTabs(localStorage.getItem(this.tabKey),this.pageById); }
     catch { this.tabs=emptyTabs(); }
+    if(this.tabs.active&&this.prefs.startView==='home')this.tabs.active=null;
     if(this.tabs.active)this.view={name:'page',id:this.tabs.active};
     this.device = await api.deviceConfig();
   }
@@ -228,12 +335,13 @@ class AppState {
     try { await this.finishWrites(); }
     catch { return this.notify('Save your unsaved notes before switching campaigns.','error'); }
     await api.closeWorld();
+    this.settingsOpen=null;
     wayfarer.reset();
     this.history = [];
     this.forwardStack=[];this.noteHistory=null;
     this.sidekick = newSidekick();
     this.lockedTabs.clear();
-    this.tabs=emptyTabs();
+    this.tabs=emptyTabs();this.popped=[];
     this.view={name:"home"};
     this.worldPath = null;
     this.types = [];
@@ -259,6 +367,17 @@ class AppState {
           types=await api.listTypes();
         }
         await this.setSetting('atlasKindsV2',true);
+      }
+    }
+    if(this.settings.onboarded&&!this.settings.characterKindsV1){
+      const people=types.find(t=>t.id===cardTypeIds(types).get('character'));
+      if(people){
+        const additions=missingCharacterKinds(people.subtypes);
+        if(additions.length){
+          await api.saveType({...people,subtypes:[...people.subtypes,...additions]});
+          types=await api.listTypes();
+        }
+        await this.setSetting('characterKindsV1',true);
       }
     }
     if(this.settings.onboarded&&!this.settings.notepadV1){
@@ -300,18 +419,24 @@ class AppState {
   }
 
   /** Finish onboarding: save answers and seed starter types once. */
-  async createWorld(answers: { name: string; genre: string; purpose: string }) {
+  async createWorld(answers: { name: string; genre: string; kind?: Kind }) {
     if (!this.types.length) for (const t of STARTER_TYPES) await api.saveType(t);
     await this.setSetting('name', answers.name);
     await this.setSetting('genre', answers.genre);
-    await this.setSetting('purpose', answers.purpose);
+    await this.setSetting('kind', answers.kind ?? 'campaign');
     await this.setSetting('onboarded', true);
     await this.refresh();
   }
 
   private navigate(v:View){
+    const core=moduleForView(v.name);
+    if(core&&!this.moduleOn(core.id))v={name:'home'};
+    if(v.name==='page'&&this.showPopped(v.id))return;
     leavePreparation();
-    if(v.name==='page')selectTab(this.tabs,v.id,'main');
+    if(v.name==='page'){
+      if(!v.edit)this.lockNew(v.id);
+      selectTab(this.tabs,v.id,'main');
+    }
     else this.tabs.active=null;
     this.view=v;
     this.paletteOpen=false;
@@ -322,7 +447,10 @@ class AppState {
     this.forwardStack=[];
   }
   go(v: View) {
-    if(v.name==='page' && (!this.pageById.has(v.id)||this.deleting.has(v.id)))return;
+    if(v.name==='settings'){this.paletteOpen=false;this.settingsOpen={tab:v.tab??'general'};return}
+    const core=moduleForView(v.name);
+    if(core&&!this.moduleOn(core.id)){this.paletteOpen=false;return this.moduleIsOff(core.name)}
+    if(v.name==='page' && (!this.pageById.has(v.id)||this.deleting.has(v.id)||this.showPopped(v.id)))return;
     if(v.name!=='page'||this.tabs.active!==v.id)this.rememberView();
     this.navigate(v);
   }
@@ -358,7 +486,7 @@ class AppState {
   openTitle(title: string) {
     const p = this.pageByTitle.get(title.trim().toLowerCase());
     if (p) this.go({ name: 'page', id: p.id });
-    else this.newPage(this.types[0]?.id ?? 'lore', title.trim());
+    else this.newPage(this.noteType, title.trim());
   }
 
   async newPage(typeId: string, title = '', extra: Partial<Page> = {}) {
@@ -403,6 +531,7 @@ class AppState {
     }
     catch(error){this.deleting.delete(id); throw error}
     this.lockedTabs.delete(id);
+    this.popped=this.popped.filter(p=>p.id!==id);
     closeTab(this.tabs,id,true);
     if(this.noteHistory?.page===id)this.noteHistory=null;
     if(this.playerView===id)this.playerView=null;
@@ -424,7 +553,7 @@ class AppState {
     this.toast = { text, kind };
     setTimeout(() => {
       if (this.toast?.text === text) this.toast = null;
-    }, 3200);
+    }, this.prefs.toastSeconds*1000+(kind==='error'?1000:200));
   }
 }
 

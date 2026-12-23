@@ -17,15 +17,15 @@ How they work:
 - The campaign lives on a **USB stick** that moves between the two machines. Its drive letter changes (E: or F: on Windows).
 - They review builds by running the portable app from the USB, then send short feedback ("player cards are too big", "you can't right-click anything").
 - Obojima-specific work is deprioritised for now. Sidekick, quick rolls, shortcuts and real session use come first.
-- Wayfarer (their online player site) is only used to publish initiative. Don't add new player integrations.
+- Wayfarer (their online player site) handles initiative only: player rolls, summons and the published turn order (asked for on 22 December 2026). Ask before adding other player integrations.
 
 Lasting preferences. These are as important as the code rules.
 - **Low upkeep.** Never add features that make them track something new every session (faction clocks, spotlight trackers, session logs). Derive from what they already write.
 - **Never invent lore.** For campaign content, do only what's asked (for example a name plus one trait). Seeds and examples use structure only.
 - **In-world dates** are `YYYY-MM-DD` (Lantern Calendar, imported from Calendarium).
-- **Look.** They dislike anything that feels "AI-made": glows, gradients, glassy panels, corner light. The current look is **Parchment**: warm parchment, brown leather sidebar, muted red, broad painted banners with an inset rule, infoboxes. Dark and Light remain in Settings › Look. They rejected an earlier green-and-ivory palette and a design too close to Wayfarer's. The paintings in `public/art` are public-domain and approved.
+- **Look.** They dislike anything that feels "AI-made": glows, gradients, glassy panels, corner light. The current look is **Parchment**: warm parchment, brown leather sidebar, muted red, broad painted banners with an inset rule, infoboxes. Dark and Light remain in Settings › Appearance. They rejected an earlier green-and-ivory palette and a design too close to Wayfarer's. The paintings in `public/art` are public-domain and approved.
 - **Pages** should read somewhat like a Wikipedia article: summary, infobox, contents.
-- **Dashboard** (Home) has Overview, Session Planning and Open Threads tabs. The older free board (Mithos-style GM table) is still reachable by searching "Free board".
+- **Dashboard** (Home) is one page of widgets, without tabs. `deskLayout.ts` has the list of widgets with their sizes, the starting layouts and the saved shape (setting `deskLayoutV2`; the older four-place `deskLayoutV1` is still read when there is no newer one); `DeskGrid.svelte` places, resizes and rearranges them; `CampaignDesk.svelte` draws them. A new widget needs an entry in the first and a branch in the last. Brodie wants anyone to be able to arrange it, and most widgets to have one set size: give a widget several only if it shows more when bigger. Its row holds the world screens (`src/lib/screens.ts`), which all open as pages; Brodie found a mix of pages and sidebars incoherent, and later suggested these over the sidebar tools. Builders, Shops, Templates, Roll Tables and added community modules sit behind one **Modules** button at the foot of the notes sidebar (`ModulesPanel.svelte`), because Brodie expects their number to grow; new page tools appear there by themselves. Brodie disliked the old Overview and Session Planning tabs, and wants threads to feel like Discord threads. The older free board (Mithos-style GM table) is still reachable by searching "Free board".
 - **Right-click should work everywhere.**
 - They liked these as references: vvd.world (fantasy worldbuilding look), LegendKeeper, World Anvil, Chronicler (wiki infobox app), and their own Obsidian Campaign Dashboard (party portrait cards with ornate corner frames, Lantern Calendar, weather, long rest, travel and timer widgets).
 
@@ -39,29 +39,30 @@ Tauri 2 (Rust, SQLite) with a Svelte 5 + TypeScript interface. AGENTS.md has the
 
 | Area | State |
 | --- | --- |
-| Campaigns | One per folder (`<folder>/world.lair`). **Open folder** and **New campaign** are separate, so a missing folder never silently becomes a blank world. Daily backups (14 kept) go to the app data folder on each computer. Each note keeps up to 24 snapshots (Note history, Version history, Recovery). |
+| Campaigns | One per folder (`<folder>/world.lair`), shown as books on the shelf (`books.ts`, `BookCover.svelte`). The `kind` setting is campaign, adventure or oneshot; missing means campaign. **Open folder** and **New book** are separate, so a missing folder never silently becomes a blank world. Daily backups (14 kept) go to the app data folder on each computer. Each note keeps up to 24 snapshots (Note history, Version history, Recovery). |
 | Notes | Wiki pages with painted banner, infobox, Contents, Page / At the table / Connections / Callouts tabs. Live-preview editor, `/` commands, foldable and draggable sections, lock mode (Ctrl/Cmd+E), note tabs in two panes, hover previews, Markdown export of one note. |
-| Organising | Sidebar groups: World Encyclopedia (Characters, Atlas, Factions, Items, Bestiary, Events, Lore, Ecology, Species), Adventure Log (Quest Board, Session Notes, Notepad, Party), Assets, Library. Collections have card and table views. Relationships by note ID, local directories for big locations. |
-| Dashboard | Overview (Idea pad, recent and pinned notes, campaign details, thread preview), Session Planning (draft with Look back, becomes a session note), Open Threads (quests, objectives, `- [ ]` tasks, Promises / Loose ends, `#thread`, upcoming dated events). |
+| Organising | Sidebar groups: World Encyclopedia (Characters, Atlas, Factions, Items, Bestiary, Events, Lore, Ecology, Species), Adventure Log (Quest Board, Session Notes, Notepad, Party), Assets, Library. Collections have card and table views. Characters have 25 archetypes and a searchable list by place, faction, kind or name (`people.ts`, `peopleFeed.svelte.ts`, `api.noteFacts`); reuse these for anything that asks who is where. Relationships by note ID, local directories for big locations. |
+| Dashboard | One page: tool bar, party, next and last session, today and coming events, recent and pinned notes, Idea pad, and Threads with replies. Plan a session opens the planner (draft with Look back, becomes a session note). Threads come from the notes (quests, objectives, `- [ ]` tasks, Promises / Loose ends, `#thread`, upcoming dated events). |
 | Party | Roster, objectives, journal, party location, shared inventory. |
-| Table tools | Initiative + Creatures combat sidebar (pops out to its own window), Encounter Builder (2024 XP budget), Statblock Builder, Compendium, Shops, Currency, Soundbar with presets, Rules glossary, Dice, Travel (pace, weather, long rest, calendar), Sidekick wizard and Roll Tables library. |
-| Maps | Cartography (atlas maps with pins, nested maps, territories, routes with travel time) and VTT battle maps (grid calibration, measure, walls, fog, tokens linked to notes, shared initiative). DM view only. |
+| Table tools | Initiative + Creatures combat sidebar (pops out to its own window), Encounter Builder (2024 XP budget), Statblock Builder, Compendium, Shops, Currency, Soundbar with volume levelling and presets, Rules glossary, Dice, Travel (pace, weather, long rest, calendar), Sidekick (setting `sidekickIcon`) and Roll Tables library. |
+| Maps | Cartography (atlas maps with pins, nested maps, territories, routes with travel time, day-by-day journeys, exploration mist, grids, a player map for the TV) and VTT battle maps (grid calibration, measure, walls, fog, tokens linked to notes, shared initiative), with a player screen for a TV and a hidden party marker that clears fog. |
 | Calendar | Imported Calendarium calendars win. Worlds without one use the Calendar of Harptos. |
-| Obsidian import | Settings › World. Notes, frontmatter, images, canvases and the Calendarium calendar. Re-running updates instead of duplicating. Tested 21 Dec on a copy of the real world with ~100 vault notes: Lantern Calendar and today (1989-10-11) came through. |
-| Updates | Settings › This computer checks GitHub releases once a day. Install is manual. |
-| Wayfarer | Optional: publishes initiative order to the owner's Wayfarer campaign. |
+| Obsidian import | Not offered in the app: Brodie had it taken out of Settings on 22 Dec 2026. The import code (`import.rs`, `api.importObsidian`) is kept. Notes, frontmatter, images, canvases and the Calendarium calendar. Re-running updates instead of duplicating. Tested 21 Dec on a copy of the real world with ~100 vault notes: Lantern Calendar and today (1989-10-11) came through. |
+| Updates | Settings › General checks GitHub releases once a day. Install is manual. |
+| Settings and modules | A pop-out Settings window with search, behaviour options and changeable hotkeys. Built-in tools can be switched off per campaign. Community modules (beta) run in a sandbox: see [MODULES.md](MODULES.md). |
+| Wayfarer | Optional: asks players to roll, brings in their totals and summons, and publishes the turn order to the owner's Wayfarer campaign. |
 
 ### Where things live on the owner's machines
 
 ```
-<USB>:\Lair\Windows\Lair.exe            portable Windows build (from CI)
-<USB>:\Lair\Mac\Lair-mac.app.zip        Mac build (unzipped on the Mac)
-<USB>:\Lair\Worlds\<Campaign>\world.lair a campaign (+ assets/)
+<USB>:\Gamemaster\Windows\Gamemaster Preview\Gamemaster.exe   the Windows copy Brodie opens (built from claude/combined-build)
+<USB>:\Gamemaster\Mac\Lair-mac.app.zip        Mac build (unzipped on the Mac)
+<USB>:\Gamemaster\Worlds\<Campaign>\world.lair a campaign (+ assets/)
 <USB>:\Obsidian\Obojima Campaign\       the original vault (read-only for us)
 <USB>:\Obsidian\Vault Assets\           shared library: Music Player/, Rules/, Roll Tables/, art, compendium.json.gz
 ```
 
-`F:\Lair\Source` is an old working copy from before the merge. Don't build from it; clone the repo instead.
+`<USB>:\Gamemaster\Source` (`F:\Lair` until the folder is renamed) is a clone on `claude/combined-build`. Don't run npm on the USB; build in a copy on C:. When work is finished, also replace the Gamemaster.exe above, because that is the copy Brodie uses.
 
 ---
 
@@ -107,8 +108,8 @@ The ideas doc "Gamemaster: what comes next" (21 Dec) has the reasoning. In order
 1. **Try the Mac build at the table.** Check Alt (Option) shortcuts, Cmd+W closing a tab, the pop-out combat window, dragging notes onto maps, and dropping pictures on an infobox.
 2. **Run session mode.** One button on a session note: lock it, dock Initiative + Creatures, show Look back, keep the Soundbar handy; a short Wrap-up offers unfinished tasks to Open Threads. No new tracking.
 3. **Scene sound.** Link a Soundbar preset to a scene heading or location (the vault already uses `music:`). Click to play; nothing autoplays.
-4. **Sidekick → note.** Save a rolled NPC, shop or rumour as a note in one click. Rolling alone never writes.
-5. **Player screen.** A second local window for a TV: battle map with fog applied and hidden tokens removed, a pushed handout or picture, initiative names. Offline only.
+4. ~~**Sidekick → note.**~~ Done. **Keep as note** on a card creates the note. Rolling alone never writes.
+5. **Player screen.** The TV window, true-size squares and hidden party marker are built (see VTT.md), and so are pictures and handouts over the map. Still to add: the vault's paper styles for handouts (wanted poster, letter, scroll and so on) and its handout maker. Test full screen on the Mac with the TV connected. Offline only.
 6. **Whole-campaign Markdown export**, optionally mirrored into the campaign folder on close.
 7. Split the large JS bundle (VTT, compendium) for faster start-up.
 
