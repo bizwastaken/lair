@@ -1,5 +1,6 @@
 <script lang="ts">
   // Players who came across from Wayfarer and have no note yet. The DM attaches one, makes one or leaves it for later.
+  import {movable} from '../floating.svelte';
   import {onMount} from 'svelte';
   import {initiative} from './initiative.svelte';
   import PlayerNotes from './PlayerNotes.svelte';
@@ -7,7 +8,7 @@
   let dialog:HTMLDialogElement;
   onMount(()=>dialog.showModal());
 </script>
-<dialog bind:this={dialog} aria-label="Players from Wayfarer" onclose={()=>initiative.askLater()}>
+<dialog use:movable bind:this={dialog} aria-label="Players from Wayfarer" onclose={()=>initiative.askLater()}>
   <header>
     <img src="/wayfarer-logo.png" alt="" width="34" height="34"/>
     <h3>Players from Wayfarer</h3>
