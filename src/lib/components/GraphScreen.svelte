@@ -121,6 +121,11 @@
       defaultDrawNodeHover: () => {},
     });
     const r = renderer;
+    if (spots) {
+      // Keep the focused note in the middle, however few notes surround it.
+      const x = Math.max(15, ...[...spots.values()].map((p) => Math.abs(p.x))), y = Math.max(8, ...[...spots.values()].map((p) => Math.abs(p.y)));
+      r.setCustomBBox({ x: [-x, x], y: [-y, y] });
+    }
     r.on('afterRender', () => {
       const at = r.graphToViewport({ x: 0, y: 0 });
       if (at.x !== corner.x || at.y !== corner.y) corner = at;
