@@ -48,6 +48,7 @@
   function tabMenu(e:MouseEvent,tool:Tool,slot:Slot){
     const other=opposite(slot);
     const items:MenuItem[]=[
+      {head:label(tool),icon:tool.icon},
       {label:'Move to '+other,icon:slot==='top'?'arrow-down':'arrow-up',run:()=>placeTool(tool,other)},
       {label:'Open in its own window',icon:'popout',run:()=>panes.get(tool.name)?.toggle()}
     ];

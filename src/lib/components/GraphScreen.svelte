@@ -167,7 +167,7 @@
         ...(node === focus ? [] : [{ label: 'Focus on this', icon: 'crosshair', run: () => lookAt(node) }]),
         { label: 'Show as a relation tree', icon: 'git-fork', run: () => app.go({ name: 'graph', tab: 'relations', focus: node }) },
         { sep: true },
-        ...pageMenu(node),
+        ...pageMenu(node).filter((it) => it.label !== 'Show connections'), // this is that screen
       ]);
     });
   }

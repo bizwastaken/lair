@@ -298,6 +298,7 @@
 
   function topicMenu(t:Topic):MenuItem[]{
     return [
+      {head:plain(t.title),icon:topicGroups[t.kind][1]},
       ...(canFinish(t)?[{label:'Mark as done',icon:'check',run:()=>finish(t)}]:[]),
       ...(t.gone?[]:[{label:pins.has(t.key)?'Unpin':'Pin to top',icon:'pin',run:()=>togglePin(t)}]),
       ...(t.note?[{label:'Open note beside',icon:'columns-2',run:()=>app.openSplit(t.note!.id)}]:[]),

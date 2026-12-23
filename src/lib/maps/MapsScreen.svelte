@@ -108,6 +108,8 @@
   <div class="grid">
     {#each catalogue as m (m.id)}
       <div class="tile" role="group" aria-label={m.name} oncontextmenu={e=>showMenu(e,[
+        {head:m.name,icon:'map'},
+        {label:'Open',icon:'map',run:()=>app.go({name:'map',id:m.id,place})},
         {label:home===m.id?'Cartography opens here':'Open Cartography here',icon:'house',disabled:home===m.id&&app.settings.homeMap===m.id,run:()=>setHome(m.id)},
         {label:'Delete map',icon:'trash-2',danger:true,confirm:true,run:()=>del(m.id)}
       ])}>

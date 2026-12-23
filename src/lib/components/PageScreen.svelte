@@ -15,7 +15,7 @@
   import {collectLinks} from '../connections';
   import ConnectedNotes from './ConnectedNotes.svelte';
   import { fileToDataUrl, pickImage } from '../image';
-  import { linkMenu, pageMenu, showMenu, tvPicture } from '../contextmenu.svelte';
+  import { linkMenu, pageMenu, pointMenu, showMenu, tvPicture } from '../contextmenu.svelte';
   import type { Page, PageSummary, Relation } from '../types';
   import FactHeading from './FactHeading.svelte';
   import Icon from './Icon.svelte';
@@ -388,6 +388,14 @@
     openTitle(link.dataset.title,e);
   }
 
+  /** For the page itself: its usual menu, with the lock on top. */
+  function noteMenu(){
+    const [head,...rest]=pageMenu(id,locked);
+    if(!head)return [];
+    // It is open already.
+    return [head,{label:locked?'Unlock to edit':'Lock for reading',icon:locked?'lock-open':'lock',hint:shortcut,run:toggleLock},{sep:true},...rest.filter(i=>i.label!=='Open'&&!(popped&&i.label==='Open in its own window'))];
+  }
+
   // Right-click any picture in the text, in both the reader and the editor.
   function pictureMenu(e:MouseEvent){
     const img=(e.target as Element).closest?.<HTMLImageElement>('img.cm-img,img.embed-img');
@@ -463,9 +471,9 @@
 <svelte:window onkeydown={popped?undefined:onKey} />
 
 {#if page}
-  <div class="pg" bind:this={root} class:paired={secondary||!!app.split&&app.view.name==='page'&&app.view.id!==app.split} role="region" aria-label="Page" {@attach popped&&ownKeys} oncontextmenucapture={pictureMenu} ondragover={(e) => { if (e.dataTransfer?.types.includes('Files')) e.preventDefault(); }} ondrop={e=>locked?e.preventDefault():dropImage(e)}>
+  <div class="pg" bind:this={root} class:paired={secondary||!!app.split&&app.view.name==='page'&&app.view.id!==app.split} role="region" aria-label="Page" {@attach popped&&ownKeys} oncontextmenucapture={pictureMenu} oncontextmenu={e=>pointMenu(e,noteMenu)} ondragover={(e) => { if (e.dataTransfer?.types.includes('Files')) e.preventDefault(); }} ondrop={e=>locked?e.preventDefault():dropImage(e)}>
     <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <header class="crumbs" oncontextmenu={(e) => {if(!locked)showMenu(e, pageMenu(page!.id))}}>
+    <header class="crumbs" >
       <button class="crumb" onclick={() => app.go({ name: 'type', id: page!.type_id, subtype: partyNote ? 'Party member' : undefined })}>
         <span style:color="var(--accent)"><Icon name={partyNote ? 'users' : type?.icon ?? 'file-text'} size={13} /></span>{partyNote ? 'Party' : type?.plural ?? 'Pages'}
       </button>

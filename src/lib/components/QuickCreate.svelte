@@ -117,7 +117,7 @@
                 {@const guide=preset(g.t,sub)}
                 <button class="choice" aria-label={sub} disabled={busy} onclick={()=>note(g.t,sub)}>
                   <Icon name={guide?.icon??g.t.icon} size={18}/>
-                  <span><strong>{sub}</strong>{#if guide?.description}<small>{guide.description}</small>{/if}</span>
+                  <span><strong>{sub}</strong>{#if app.explain(g.t.id,sub)||guide?.description}<small>{app.explain(g.t.id,sub)||guide?.description}</small>{/if}</span>
                 </button>
               {/each}
             </div>

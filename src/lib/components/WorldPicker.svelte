@@ -42,6 +42,7 @@
     await load();
   }
   const menu = (e: MouseEvent, b: Book) => showMenu(e, [
+    { head: titleOf(b), icon: 'book-open' },
     { label: 'Open', icon: 'book-open', disabled: !b.found, run: () => open(b.folder) },
     { label: 'Change the cover', icon: 'image', disabled: !b.found, run: () => open(b.folder, true) },
     { sep: true },

@@ -42,7 +42,7 @@
     const blank: Template = {
       id: '_blank.' + type.id, typeId: type.id, icon: 'file',
       name: 'Blank ' + type.name.toLowerCase(),
-      description: 'Use the standard page layout without guided prompts.',
+      description: 'An empty page with the usual properties and no writing prompts.',
       body: starterBody(type,cardTypeIds(app.types).get('session')===type.id)
     };
     if (type.id===cardTypeIds(app.types).get('session')) {
@@ -161,6 +161,12 @@
               <button class="btn small primary" disabled={creating} onclick={()=>create(selected)}><Icon name="plus" size={14}/>Create page</button>
             </div>
           </header>
+          {#if selected.custom}
+            {@const own=selected}
+            <label class="own">What it’s for
+              <input class="input" value={own.description} placeholder="One line to remind you when to use it" onchange={e=>app.explainTemplate(own.id,e.currentTarget.value)}/>
+            </label>
+          {:else}<p class="about">{selected.description}</p>{/if}
           {#if props.length}
             <h3>Infobox</h3>
             <div class="props">{#each props as name}<span>{name}</span>{/each}</div>
@@ -208,6 +214,9 @@
   .preview header{position:sticky;top:0;padding:20px 0 14px;border-bottom:1px solid var(--line-strong);background:var(--bg-raised)}
   h2{font:600 30px/1.1 var(--font-display);color:var(--ink);margin:8px 0 0}
   h3{font:650 11px var(--font-ui);letter-spacing:.1em;text-transform:uppercase;color:var(--h1);margin:24px 0 12px}
+  .about{margin:14px 0 0;font:14.5px/1.5 var(--font-ui);color:var(--ink)}
+  .own{display:block;margin-top:14px;font-size:13px;color:var(--ink-2)}
+  .own input{width:100%;margin-top:5px}
   .props{flex-wrap:wrap;gap:5px}
   .props span{font-size:12px;border:1px solid var(--line-strong);border-radius:4px;padding:4px 8px}
   ol{list-style:none;padding:0;margin:0}

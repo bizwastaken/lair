@@ -81,6 +81,10 @@
     const t=kind&&app.templatesFor(g.type.id).find(t=>t.subtype===kind);
     return t?app.createFrom(t):app.newPage(g.type.id,'',{subtype:kind});
   }
+  function fold(section:typeof groups,shut:boolean){
+    if(section[0])collapsed[section[0].log?'Adventure Log':'World Encyclopedia']=false;
+    for(const g of section)collapsed[g.id]=shut;
+  }
   function openGroup(g:typeof groups[number]){
     if(g.key==='notepad')return app.go({name:'notepad'});
     app.go({name:'type',id:g.type.id,subtype:g.party?'Party member':undefined});
@@ -168,7 +172,11 @@
     {#each ['World Encyclopedia','Adventure Log'] as heading,i}
       {@const section=groups.filter(g=>g.log===!!i)}
       {#if section.length||i===1&&!filter}
-        <button class="division label" aria-expanded={!!filter||!collapsed[heading]} onclick={()=>collapsed[heading]=!collapsed[heading]}>
+        <button class="division label" aria-expanded={!!filter||!collapsed[heading]} onclick={()=>collapsed[heading]=!collapsed[heading]}
+          oncontextmenu={e=>showMenu(e,[
+            {label:'New note',icon:'plus',run:()=>app.quickCreate()},{sep:true},
+            {label:'Open every folder',icon:'chevron-down',run:()=>fold(section,false)},
+            {label:'Close every folder',icon:'chevron-right',run:()=>fold(section,true)}])}>
           <Icon name={collapsed[heading]&&!filter?'chevron-right':'chevron-down'} size={13}/>{heading}
         </button>
       {/if}
@@ -181,6 +189,7 @@
           class:active={g.key==='notepad'?app.view.name==='notepad':activeType===g.type.id&&app.view.name==='type'&&g.party===(app.view.subtype==='Party member')}
           oncontextmenu={(e) =>
             showMenu(e, [
+              { head: g.label, icon: g.party ? 'users' : g.key === 'location' ? 'globe' : g.type.icon, hint: g.pages.length ? String(g.pages.length) : undefined },
               { label: `New ${(g.party?'Party member':g.type.name).toLowerCase()}`, icon: 'plus', run: () => void create(g) },
               { label: `Open all ${g.label.toLowerCase()}`, icon: g.type.icon, run: () => openGroup(g) },
               { label: open ? 'Collapse' : 'Expand', icon: open ? 'chevron-right' : 'chevron-down', run: () => void (collapsed[g.id] = open) },
@@ -214,7 +223,12 @@
               {#each g.folders as folder}
                 {@const key=g.id+'/'+folder.label}
                 {@const expanded=!(collapsed[key]??(folder.pages.length===0||folder.pages.length>6))}
-                <div class="subfolder">
+                <!-- svelte-ignore a11y_no_static_element_interactions -->
+                <div class="subfolder" oncontextmenu={e=>showMenu(e,[
+                  {head:folder.label,icon:'folder',hint:folder.pages.length?String(folder.pages.length):undefined},
+                  {label:'New note here',icon:'plus',run:()=>addIn(g,folder)},
+                  {label:'See them all as a list',icon:'list',run:()=>app.go({name:'type',id:g.type.id,folder:folder.label})},
+                  {label:expanded?'Close folder':'Open folder',icon:expanded?'chevron-right':'chevron-down',run:()=>void(collapsed[key]=expanded)}])}>
                   <button class="folder-name" title={folder.kinds.filter(Boolean).join(', ') || folder.label} aria-expanded={expanded} onclick={()=>collapsed[key]=expanded}>
                     <Icon name={expanded?'chevron-down':'chevron-right'} size={11}/><Icon name="folder" size={13}/>
                     <span class="t">{folder.label}</span><span class="count">{app.prefs.showCounts&&folder.pages.length||''}</span>

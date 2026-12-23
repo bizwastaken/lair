@@ -42,20 +42,21 @@
   }
   function savedMenu(e: MouseEvent, text: string) {
     showMenu(e, [
-      { label: 'Roll', run: () => void go(text) },
-      { label: 'Remove from saved rolls', run: () => save(saved.filter((s) => s !== text)) },
+      { head: text, icon: 'dices' },
+      { label: 'Roll', icon: 'dices', run: () => void go(text) },
+      { label: 'Remove from saved rolls', icon: 'x', run: () => save(saved.filter((s) => s !== text)) },
     ]);
   }
   function rollMenu(e: MouseEvent, r: Roll) {
     showMenu(e, [
-      { label: 'Roll again', hint: r.expr, run: () => void go(r.expr, r.label) },
-      { label: 'Save this roll', disabled: saved.includes(r.expr), run: () => save([...saved, r.expr]) },
-      { label: 'Copy result', run: async () => {
+      { label: 'Roll again', icon: 'rotate-ccw', hint: r.expr, run: () => void go(r.expr, r.label) },
+      { label: 'Save this roll', icon: 'star', disabled: saved.includes(r.expr), run: () => save([...saved, r.expr]) },
+      { label: 'Copy result', icon: 'copy', run: async () => {
         try { await navigator.clipboard.writeText(`${r.label ?? r.expr}: ${r.total}`); app.notify('Copied.'); }
         catch { app.notify('Could not reach the clipboard.', 'error'); }
       } },
       { sep: true },
-      { label: 'Clear the log', run: () => { app.sidekick.dice = []; } },
+      { label: 'Clear the log', icon: 'eraser', run: () => { app.sidekick.dice = []; } },
     ]);
   }
   const working = (r: Roll) => r.parts.map((p) => p.rolls.map((x, j) => (p.kept[j] ? x : `(${x})`)).join(' ')).join(' | ') + (r.mod ? ` ${r.mod > 0 ? '+' : '−'} ${Math.abs(r.mod)}` : '');

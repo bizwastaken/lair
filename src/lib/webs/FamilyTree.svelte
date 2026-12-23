@@ -59,7 +59,7 @@
     </svg>
     {#each tree.nodes as n (n.id)}
       {@const p = app.pageById.get(n.id)}
-      {#if p}<NodeCard page={p} x={n.x} y={n.y} w={CARD_W} h={CARD_H} focus={n.id === current} />{/if}
+      {#if p}<NodeCard page={p} x={n.x} y={n.y} w={CARD_W} h={CARD_H} focus={n.id === current} centre={() => (focus = n.id)} />{/if}
     {/each}
   </PanZoom>
   <div class="legend glass"><span><i class="lp"></i>parent and child</span><span><i class="ls"></i>married</span><span><i class="lb"></i>siblings</span><span><i class="lk"></i>other family</span></div>

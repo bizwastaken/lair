@@ -6,6 +6,8 @@
   import { absDay, addDays, monthDays, fmtIso, fmtLong, fromAbs, sameDay, yearLabel, type GDate } from '../calendar';
   import MonthGrid from './MonthGrid.svelte';
   import Icon from '../components/Icon.svelte';
+  import { showMenu } from '../contextmenu.svelte';
+  import type { PageSummary } from '../types';
   import ChronicleView from './ChronicleView.svelte';
   import LineView from './LineView.svelte';
   import { entries, splitEras } from './timeline';
@@ -80,6 +82,15 @@
     app.newPage(eventType, 'New period', { subtype: 'Era', props: { 'fc-date': fmtIso(from), 'fc-end': fmtIso(addDays(cal, from, yearStart(from.year+1)-yearStart(from.year))) } });
   }
   const dayItems = $derived(selected ? inRange(absDay(cal, selected), absDay(cal, selected), inYear(selected.year)) : []);
+  /** For a year or a month: add to it, or open something in it. */
+  function cardMenu(e: MouseEvent, name: string, from: GDate, found: { page: PageSummary }[]) {
+    showMenu(e, [
+      { head: name, icon: 'calendar-days', hint: found.length ? String(found.length) : undefined },
+      { label: 'New event here', icon: 'plus', run: () => newEvent(from) },
+      ...(found.length ? [{ sep: true }] : []),
+      ...found.slice(0, 12).map(({ page }) => ({ label: page.title, icon: app.typeById.get(page.type_id)?.icon, run: () => app.go({ name: 'page', id: page.id }) })),
+    ]);
+  }
 </script>
 
 <div class="timeline fade-in">
@@ -142,7 +153,7 @@
       {#each { length: 24 } as _, i}
         {@const y = yearsFrom + i}
         {@const evs = inRange(yearStart(y), yearStart(y+1)-1)}
-        <button class="card glass" class:now={y === app.today.year} class:dim={!evs.length} onclick={() => ((cursor = { year: y, month: 0 }), (mode = 'months'))}>
+        <button class="card glass" class:now={y === app.today.year} class:dim={!evs.length} onclick={() => ((cursor = { year: y, month: 0 }), (mode = 'months'))} oncontextmenu={(e) => cardMenu(e, yearLabel(cal, y), { year: y, month: 0, day: 1 }, evs)}>
           <div class="card-head"><strong>{yearLabel(cal, y)}</strong>{#if evs.length}<span class="count">{evs.length}</span>{/if}</div>
           {#each evs.slice(0, 4) as e (e.page.id)}<div class="mini" style:--c={color(e.page.type_id)}>{e.page.title}</div>{/each}
           {#if evs.length > 4}<div class="muted small">and {evs.length - 4} more</div>{/if}
@@ -155,7 +166,7 @@
       {#each cal.months as m, i}
         {@const from = monthStart(cursor.year, i)}
         {@const evs = inRange(from, from+monthDays(cal,cursor.year,i)-1, all)}
-        <button class="card glass" class:now={cursor.year === app.today.year && i === app.today.month} class:dim={!evs.length} onclick={() => ((cursor = { year: cursor.year, month: i }), (mode = 'days'))}>
+        <button class="card glass" class:now={cursor.year === app.today.year && i === app.today.month} class:dim={!evs.length} onclick={() => ((cursor = { year: cursor.year, month: i }), (mode = 'days'))} oncontextmenu={(e) => cardMenu(e, m.name + ' ' + yearLabel(cal, cursor.year), { year: cursor.year, month: i, day: 1 }, evs)}>
           <div class="card-head"><strong>{m.name}</strong>{#if evs.length}<span class="count">{evs.length}</span>{/if}</div>
           {#each evs.slice(0, 5) as e (e.page.id)}
             <div class="mini" style:--c={color(e.page.type_id)}><span class="d">{e.s >= from ? fromAbs(cal, e.s).day : '…'}</span>{e.page.title}</div>
@@ -171,7 +182,7 @@
         {#if selected}
           <h3 class="display">{fmtLong(cal, selected)}</h3>
           {#each dayItems as e (e.page.id)}
-            <button class="ev" style:--c={color(e.page.type_id)} onclick={() => app.go({ name: 'page', id: e.page.id })}>{e.page.title}</button>
+            <button class="ev" data-about={e.page.id} style:--c={color(e.page.type_id)} onclick={() => app.go({ name: 'page', id: e.page.id })}>{e.page.title}</button>
           {:else}
             <p class="muted">Nothing on this day.</p>
           {/each}

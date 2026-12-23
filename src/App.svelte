@@ -2,7 +2,7 @@
   import { updates } from './lib/updates.svelte';
   import { onMount, untrack } from 'svelte';
   import { app, type View } from './lib/store.svelte';
-  import {menu} from './lib/contextmenu.svelte';
+  import {anywhere,menu,pointMenu} from './lib/contextmenu.svelte';
   import { api } from './lib/api';
   import LinkPreview from './lib/components/LinkPreview.svelte';
   import { sound } from './lib/tools/audio.svelte';
@@ -192,9 +192,8 @@
 <svelte:window bind:innerWidth={viewport}
   onkeydown={onKey}
   oncontextmenu={(e) => {
-    // Our own menus handle right-clicks; keep the system menu only for text boxes (spelling, paste).
-    const t = e.target as HTMLElement;
-    if (!e.defaultPrevented && !t.closest('input, textarea, select')) e.preventDefault();
+    // Places with a menu of their own have dealt with the click by now.
+    pointMenu(e, () => needsWorld || onboarding || app.playerView || app.settingsOpen || !app.ready ? [] : anywhere());
   }}
 />
 

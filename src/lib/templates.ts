@@ -3,6 +3,7 @@
 // shows the prompt as italic placeholder text until the section is written.
 
 import { SESSION_BODY } from './seed.ts';
+import { kindHelp } from './kindHelp.ts';
 import type { Field } from './types';
 
 export interface Template {
@@ -240,7 +241,7 @@ const cardTemplates:Template[]=[
 export const sessionLayouts: Template[] = [
   {
     id: 'campaign-session', name: 'Campaign session', typeId: 'session', icon: 'book-open',
-    description: 'Pick up last session’s threads with a strong start, flexible scenes and clues.',
+    description: 'Plan your next session: last time’s loose ends, a strong start, scenes and clues.',
     body: g([
       ['Quest Board', 'Which open quest needs attention tonight? Link it and name the next decision.'],
       ['Party Review', 'Give each character one opportunity or complication tied to a personal goal.'],
@@ -260,7 +261,7 @@ export const sessionLayouts: Template[] = [
   },
   {
     id: 'one-shot', name: 'One-shot', typeId: 'session', subtype: 'One-shot', icon: 'hourglass',
-    description: 'Run a self-contained adventure with a time budget and a clear ending.',
+    description: 'Plan an adventure that starts and ends in one evening, with a time for each scene.',
     fields: [{key:'setting',label:'Setting',kind:'link',ref:'location'},text('levels','Levels'),text('length','Duration')],
     body: g([
       ['Premise', 'What is the job, why does the party care, and how long do they have?'],
@@ -307,7 +308,7 @@ export const BUILTIN_TEMPLATES: Template[] = [
   },
   {
     id: 'region', name: 'Region', typeId: 'location', subtype: 'Region', icon: 'map',
-    description: 'Plan travel, landmarks and the local food web.',
+    description: 'A stretch of land to travel through, with its landmarks and wildlife.',
     fields: [text('climate', 'Climate'), risk, links('flora', 'Flora'), links('fauna', 'Fauna'), links('routes', 'Routes', 'location')],
     body: g([
       ['Crossing the border', 'What changes underfoot, overhead and in the distance?'],
@@ -318,7 +319,7 @@ export const BUILTIN_TEMPLATES: Template[] = [
   },
   {
     id: 'poi', name: 'Point of interest', typeId: 'location', subtype: 'Landmark', icon: 'map-pin',
-    description: 'A single map pin the party can investigate in a few minutes.',
+    description: 'One small spot on the map that the party can look into in a few minutes.',
     fields: [risk, links('nearby', 'Nearby', 'location'), links('leads', 'Leads to', 'quest')],
     body: g([
       ['Approach', 'What is visible from a distance? How can the party reach it?'],
@@ -328,7 +329,7 @@ export const BUILTIN_TEMPLATES: Template[] = [
   },
   {
     id: 'affliction', name: 'Affliction', typeId: 'lore', subtype: 'Affliction', icon: 'skull',
-    description: 'A curse, illness or poisoning with recognisable signs and remedies.',
+    description: 'A curse, illness or poison: its signs, what it does and how to cure it.',
     fields: [text('spread', 'Exposure'), text('save', 'Saving throw'), links('cure', 'Remedies'), links('origin', 'Sources')],
     body: g([
       ['Symptoms', 'What would a companion notice first? What confirms the diagnosis?'],
@@ -338,7 +339,7 @@ export const BUILTIN_TEMPLATES: Template[] = [
   },
   {
     id: 'ancestry', name: 'Ancestry', typeId: 'lore', subtype: 'Ancestry', icon: 'users',
-    description: 'Origins, everyday life and differences between communities.',
+    description: 'Where a people come from, how they live and how their communities differ.',
     fields: [text('size', 'Size'), text('lifespan', 'Lifespan'), links('homeland', 'Homelands', 'location'), links('languages', 'Languages', 'lore')],
     body: g([
       ['Physical traits', 'Which traits vary between individuals? What changes with age?'],
@@ -349,7 +350,7 @@ export const BUILTIN_TEMPLATES: Template[] = [
   },
   {
     id: 'language', name: 'Language', typeId: 'lore', subtype: 'Language', icon: 'feather',
-    description: 'Names, speech patterns and phrases you can use in dialogue.',
+    description: 'A language, with names and phrases to use when you speak as someone.',
     fields: [text('script', 'Script'), links('known_by', 'Speakers'), links('origin', 'Origin'), links('texts', 'Written works')],
     body: g([
       ['Pronunciation', 'Which sounds and stresses make it recognisable?'],
@@ -371,7 +372,7 @@ export const BUILTIN_TEMPLATES: Template[] = [
   },
   {
     id: 'recipe', name: 'Recipe', typeId: 'item', subtype: 'Consumable', icon: 'sparkles',
-    description: 'Connect harvests to ingredients, crafting and effects.',
+    description: 'How to make something: its ingredients, the steps and what it does.',
     fields: [links('ingredients', 'Ingredients'), text('tools', 'Tools'), text('time', 'Preparation time'), text('yield', 'Yield'), links('teachers', 'Taught by', 'character')],
     body: g([
       ['Finished form', 'How can the party recognise a successful batch?'],
@@ -382,7 +383,7 @@ export const BUILTIN_TEMPLATES: Template[] = [
   },
   {
     id: 'plane', name: 'Plane of existence', typeId: 'location', subtype: 'Plane', icon: 'globe',
-    description: 'A realm with its own laws, thresholds and ways home.',
+    description: 'A whole other realm with its own laws, and the ways in and out.',
     fields: [links('portals', 'Thresholds', 'location'), text('time_flow', 'Passage of time'), links('residents', 'Inhabitants'), risk],
     body: g([
       ['Crossing over', 'What opens the way? What tells travellers they have arrived?'],
@@ -393,7 +394,7 @@ export const BUILTIN_TEMPLATES: Template[] = [
   },
   {
     id: 'mystery', name: 'Mystery', typeId: 'quest', subtype: 'Mystery', icon: 'search',
-    description: 'Prepare several paths to a discovery without scripting the solution.',
+    description: 'Something for the party to work out, with several clues that lead to the answer.',
     fields: [links('witnesses', 'Witnesses', 'character'), links('evidence', 'Evidence', 'item'), links('sites', 'Investigation sites', 'location')],
     body: g([
       ['Opening question', 'What feels wrong? What can the party investigate immediately?'],
@@ -405,7 +406,7 @@ export const BUILTIN_TEMPLATES: Template[] = [
   ...sessionLayouts,
   {
     id: 'scene', name: 'Playable scene', typeId: 'session', subtype: 'Scene', icon: 'swords',
-    description: 'Keep the opening, cast and possible exits beside your session notes.',
+    description: 'One scene to run at the table: how it opens, who’s there and how it might end.',
     fields: [links('locations', 'Locations', 'location'), links('cast', 'Cast', 'character'), links('creatures', 'Creatures', 'creature'), links('next', 'Possible exits')],
     body: '> [!read-aloud] Opening\n> \n\n' + g([
       ['At stake', 'What is changing right now? What happens if nobody intervenes?'],
@@ -416,14 +417,14 @@ export const BUILTIN_TEMPLATES: Template[] = [
   },
   {
     id: 'roll-table', name: 'Roll table', typeId: 'lore', subtype: 'Roll table', icon: 'list-ordered',
-    description: 'Make a generator for DM Sidekick using a list or weighted table.',
+    description: 'A list you roll on, such as names or weather. Sidekick can roll it for you.',
     body: g([
       ['Results', 'Write one bullet per result, or use a Markdown table with a dice column and non-overlapping ranges.'],
     ]) + '- ',
   },
   {
     id: 'npc-quick', name: 'Quick NPC', typeId: 'character', subtype: 'NPC',
-    description: 'Just enough to play them tonight.',
+    description: 'A short page for anyone the party meets, with just enough to play them tonight.',
     body: g([
       ['At the Table', 'How do they look and sound in one line? What will the players notice first?'],
       ['Wants', 'What do they want right now, and what will they do to get it?'],
@@ -443,7 +444,7 @@ export const BUILTIN_TEMPLATES: Template[] = [
   },
   {
     id: 'settlement', name: 'Settlement', icon:'house', fields:[text('population','Population'),text('trade','Trade'),links('leaders','Leaders','character')], typeId: 'location', subtype: 'Settlement',
-    description: 'A town or city the party can walk around in.',
+    description: 'Any place where people live, with streets to walk, people to meet and trouble to find.',
     body: g([
       ['At a Glance', 'What do travellers see, hear and smell as they arrive?'],
       ['Who Runs It', 'Who is in charge, and who really holds the power?'],
@@ -472,7 +473,7 @@ export const BUILTIN_TEMPLATES: Template[] = [
   },
   {
     id: 'faction', name: 'Faction', typeId: 'faction',
-    description: 'A group with goals, members and enemies.',
+    description: 'Any group with its own goals, members and enemies. Use it when no other kind fits.',
     body: g([
       ['Goals', 'What does the group want, publicly and secretly?'],
       ['Members', 'Who leads it, and who are the faces the party will meet?'],
@@ -482,7 +483,7 @@ export const BUILTIN_TEMPLATES: Template[] = [
   },
   {
     id: 'quest', name: 'Quest log', typeId: 'quest',
-    description: 'A job, mystery or goal for the party.',
+    description: 'A job or goal for the party: who asked, what to do and what they get for it.',
     body: g([
       ['Hook', 'How does the party hear about it, and why should they care?'],
       ['Goal', 'What does success look like?'],
@@ -492,12 +493,12 @@ export const BUILTIN_TEMPLATES: Template[] = [
   },
   {
     id: 'session', name: 'Session log', typeId: 'session',
-    description: 'Record what happened, discoveries, rewards and where to begin next time.',
+    description: 'A record of a session you’ve played: what happened, rewards and where to begin next.',
     body: SESSION_BODY,
   },
   {
     id: 'item', name: 'Magic item', typeId: 'item',
-    description: 'An item with a story and an effect.',
+    description: 'A magic item: what it looks like, what it does and where it came from.',
     body: g([
       ['Description', 'What does it look and feel like?'],
       ['Properties', 'What does it do at the table? Rarity, attunement, charges.'],
@@ -506,7 +507,7 @@ export const BUILTIN_TEMPLATES: Template[] = [
   },
   {
     id: 'creature', name: 'Creature', typeId: 'creature',
-    description: 'A monster or beast of your world.',
+    description: 'A monster or animal: how it looks, lives, hunts and fights.',
     body: g([
       ['Appearance', 'What do the players see first?'],
       ['Behaviour', 'How does it act when it is not fighting? What makes it flee?'],
@@ -516,7 +517,7 @@ export const BUILTIN_TEMPLATES: Template[] = [
   },
   {
     id: 'event', name: 'Historic event', typeId: 'event',
-    description: 'Something that happened, with a date on the timeline.',
+    description: 'Something that happened in your world. Give it a date to see it on the Timeline.',
     body: g([
       ['What Happened', 'Describe the event in a few lines.'],
       ['Who Was There', 'Link the people and factions involved.'],
@@ -525,14 +526,15 @@ export const BUILTIN_TEMPLATES: Template[] = [
   },
   {
     id: 'deity', name: 'Deity or spirit', typeId: 'lore', subtype: 'Religion',
-    description: 'A god, spirit or power people worship.',
+    description: 'A god, spirit or power that people worship, and how they worship it.',
     body: g([
       ['Domain', 'What do they rule over or care about?'],
       ['Worship', 'How do people honour them? Who are the faithful?'],
       ['Symbols', 'What signs, colours or places are theirs?'],
     ]),
   },
-];
+// A card named after its kind is explained the same way wherever you pick it.
+].map((t) => ({ ...t, description: kindHelp(t.typeId, t.name) || t.description }));
 
 export function templatesFor(typeId: string | null, custom: Template[]): Template[] {
   const all = [...custom, ...BUILTIN_TEMPLATES];

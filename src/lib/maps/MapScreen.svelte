@@ -497,6 +497,7 @@
     if(drawing||placing||brush)return;
     const page=pageOf(pin),inside=pin.map&&all.some(m=>m.id===pin.map);
     showMenu(e,[
+      {head:nameOf(pin)||'Unnamed place',icon:'map-pin'},
       ...(page?[{label:'Open page',icon:'file-text',run:()=>leave(page.id)},{label:'Open beside map',icon:'columns-2',run:()=>beside(page.id)}]:[]),
       ...(inside?[{label:'Open its map',icon:'map',run:()=>travel(pin.map!,[...path,id])}]:[{label:'Add a map inside',icon:'image-plus',run:()=>createInside(pin)}]),
       ...(standing?.pin!==pin&&nameOf(pin)?[{label:'Move the party here',icon:'flag',run:()=>moveParty(pin)}]:[]),
