@@ -34,11 +34,14 @@
     return () => clearTimeout(timer);
   });
 
+  /** Rows can only be measured once the menu shows, and the highlight inside it gets here first. */
+  const show = (el: HTMLElement) => { if (!el.matches(':popover-open')) el.showPopover(); };
+
   /** Put a menu where it fits, measured before it is seen. */
   function place(depth: number, x: number, y: number) {
     return (el: HTMLElement) => {
       panels[depth] = el;
-      el.showPopover();
+      show(el);
       const win = el.ownerDocument.defaultView!, room = { w: win.innerWidth, h: win.innerHeight };
       const size = { w: el.offsetWidth, h: el.offsetHeight }, row = branch?.row;
       const at = depth && row ? flyout({ x: row.left, y: row.top, w: row.width, h: row.height }, size, room) : beside({ x, y }, size, room);
@@ -128,6 +131,7 @@
   /** The highlight, laid under the lit row so it can glide from one to the next. */
   function glide(depth: number, i: number) {
     return (el: HTMLElement) => {
+      if (el.parentElement) show(el.parentElement);
       const row = el.parentElement?.querySelector<HTMLElement>(`[data-row="${i}"]`);
       if (!row) return;
       let x = 0, y = 0;

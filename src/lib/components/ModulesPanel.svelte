@@ -6,6 +6,7 @@
   import {moduleForTool} from '../modules/core';
   import {community} from '../modules/community.svelte';
   import {hinted,shortcut} from '../shortcuts.svelte';
+  import {showMenu,toolMenu} from '../contextmenu.svelte';
   import Icon from './Icon.svelte';
   let {pick}:{pick:(name:Tool['name'])=>void}=$props();
   interface Entry {tool:Tool;name:string;text:string;added:boolean}
@@ -47,6 +48,10 @@
     try{await app.setSetting(PINS,pins.includes(name)?pins.filter(p=>p!==name):[...pins,name])}
     catch{app.notify('Could not save that pin.','error')}
   }
+  function options(ev:MouseEvent,e:Entry){
+    const pinned=pins.includes(e.tool.name);
+    showMenu(ev,[...toolMenu(e.tool,e.name),{sep:true},{label:pinned?'Unpin':'Pin to the top',icon:'pin',run:()=>pin(e)}]);
+  }
   /** Arrow keys walk the grid as it is laid out. Enter in the search box opens the first match. */
   function keys(e:KeyboardEvent){
     const cards=[...panel.querySelectorAll<HTMLButtonElement>('.open')],here=panel.ownerDocument.activeElement;
@@ -81,7 +86,8 @@
       <div class="grid">
         {#each s.list as e (e.tool.name)}
           {@const pinned=pins.includes(e.tool.name)}
-          <div class="card" class:current={isOpen(e.tool.name)} style:--i={Math.min(all.indexOf(e),14)}>
+          <!-- svelte-ignore a11y_no_static_element_interactions -->
+          <div class="card" oncontextmenu={ev=>options(ev,e)} class:current={isOpen(e.tool.name)} style:--i={Math.min(all.indexOf(e),14)}>
             <button class="open" title={hinted(e.tool.name,'tool:'+e.tool.name)} aria-label={e.name} aria-current={isOpen(e.tool.name)?'true':undefined} onclick={()=>choose(e)}>
               <span class="seal"><Icon name={e.tool.icon} size={19}/></span>
               <b>{e.name}</b>

@@ -120,7 +120,8 @@
         command('Heading','heading-2','heading'),
         command('Checklist','list-checks','task'),
       ] },
-      { label: 'Callout', icon: 'message-square', sub: calloutBlocks.map(b => ({ label: b.label, disabled: !format(state.doc,state.selection.main,{callout:b.text}), run: () => { apply(v,{callout:b.text},state); } })) },
+      // The ones made for play. The rest are in the callout button and under /.
+      { label: 'Callout', icon: 'message-square', sub: calloutBlocks.slice(0, 17).map(b => ({ label: b.label, disabled: !format(state.doc,state.selection.main,{callout:b.text}), run: () => { apply(v,{callout:b.text},state); } })) },
       { label: 'Insert', icon: 'plus', sub: BLOCKS.filter(b => !calloutBlocks.includes(b as typeof calloutBlocks[number]) && !b.text.endsWith('[[')).map(insert) },
     ]);
     return true;

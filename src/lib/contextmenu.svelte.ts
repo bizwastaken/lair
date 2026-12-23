@@ -124,7 +124,6 @@ export function linkMenu(title: string): MenuItem[] {
 export function toolMenu(tool: Tool, name: string = tool.name): MenuItem[] {
   return [
     { head: name, icon: tool.icon },
-    { label: 'Open', icon: tool.icon, run: () => showTool(tool.name) },
     ...(wideTool(tool) ? [{ label: 'Open as a page', icon: 'file-text', run: () => workspace(tool) }] : []),
     { label: 'Open in the right sidebar', icon: 'panel-right', run: () => placeTool(tool, 'top') },
     // A tool has to be on screen before it can move to a window.
@@ -181,12 +180,13 @@ export function pointMenu(e: MouseEvent, rest: () => MenuItem[]) {
   const field = el.closest<Field>('input, textarea');
   if (field) {
     if (/^(checkbox|radio|range|color|file|button|submit)$/.test(field.type)) return void e.preventDefault();
-    // The system menu is the only one that can suggest spellings. It also shows above a modal window.
-    if (app.prefs.spellcheck || el.closest('dialog')) return;
+    // The system menu is the only one that can suggest spellings. It also shows above a modal
+    // window, and leaves a panel open that would close on a click outside it.
+    if (app.prefs.spellcheck || el.closest('dialog, [popover]')) return;
     return showMenu(e, fieldMenu(field));
   }
   if (el.closest('select')) return;
-  if (el.closest('dialog')) return void e.preventDefault();
+  if (el.closest('dialog, [popover]')) return void e.preventDefault();
   const link = el.closest<HTMLElement>('a[data-title], button[data-title], [data-preview], [data-about]');
   const { title, preview, about: id } = link?.dataset ?? {};
   const about = title ? linkMenu(title) : preview || id ? pageMenu((preview || id)!) : [];
