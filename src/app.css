@@ -602,3 +602,5 @@ html[data-headings=underline] .live .cm-h3{border-bottom:1px solid color-mix(in 
 .main .page-banner .btn:not(.primary):hover{border-color:var(--accent)}
 .main .page-banner .chip{color:var(--on-art);background:color-mix(in srgb,var(--binding) 76%,transparent);border-color:color-mix(in srgb,var(--on-art) 40%,transparent)}
 .main .page-banner .chip.on{color:var(--accent-ink);background:var(--accent);border-color:var(--accent)}
+/* The empty space beside a title must not block the banner controls behind it. */
+.main .page-banner :is(h1,.heading){pointer-events:none}

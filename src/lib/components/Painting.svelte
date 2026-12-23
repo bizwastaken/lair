@@ -55,6 +55,8 @@
 </div>
 
 {#if scope&&!locked}
+  <!-- Behind the page's own buttons: only the far right of the banner shows the banner controls. -->
+  <div class="edge"></div>
   <div class="adjust" class:open={draft}>
     {#if draft}
       <label>Height<input type="range" min="100" max="460" step="5" value={draft.height??host?.parentElement?.offsetHeight} oninput={e=>draft={...draft,height:e.currentTarget.valueAsNumber}}/></label>
@@ -72,11 +74,12 @@
 
 <style>
   .adjust{position:absolute;top:9px;right:10px;z-index:3;display:flex;max-width:calc(100% - 20px);flex-wrap:wrap;align-items:center;gap:3px;padding:3px;color:var(--ink);background:var(--bg-raised);border-radius:var(--radius);opacity:0;font:500 12px var(--font-ui)}
-  :global(*:hover)>.adjust,.adjust.open,.adjust:focus-within{opacity:1}
+  .edge{position:absolute;inset:0 0 0 auto;width:min(150px,30%);z-index:-1}
+  .edge:hover+.adjust,.adjust:hover,.adjust.open,.adjust:has(:focus-visible){opacity:1}
   .adjust button,.adjust label{display:flex;align-items:center;justify-content:center;gap:6px;min-height:27px;padding:0 7px;color:var(--ink)}
   .adjust button:hover{color:var(--accent);background:var(--accent-soft)}
   .adjust input{width:clamp(56px,10vw,110px);accent-color:var(--accent)}
-  .painting.banner::after{background:linear-gradient(0deg,color-mix(in srgb,var(--binding) 92%,transparent),color-mix(in srgb,var(--binding) 27%,transparent) 50%,transparent);outline:none;border-bottom:4px double var(--art-accent)}
+  .painting.banner::after{background:linear-gradient(0deg,color-mix(in srgb,var(--binding) 92%,transparent),color-mix(in srgb,var(--binding) 27%,transparent) 50%,transparent);background-origin:border-box;outline:none;border-bottom:4px double var(--art-accent)}
 
   .painting { position:absolute; inset:0; overflow:hidden; background:var(--binding); z-index:-1; }
   .landscape { position:absolute; inset:0; background-size:cover; }
