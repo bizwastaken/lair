@@ -8,6 +8,7 @@
   import type {BattleMap} from '../../lib/types';
   import {newScene,place,calibrate,distance,squareCenter,squares,pathCells,areaInks,areaStart,areaEnd,areaSize,slideArea,roomWalls,type Area,type AreaKind,type MapNote,type Scene,type Point,type Token,type Stroke} from './scene';
   import {sightOutline,outlinePath,crosses,cutWalls} from './sight';
+  import {circlePath,reaches,shapePath,squaresAlong,type Reach} from './fog';
   import {camera,tvBox,zoomRange} from './tvView';
   import MapBackdrop from '../../lib/maps/MapBackdrop.svelte';
   import {tv} from './tv.svelte';
@@ -44,7 +45,15 @@
   let hover=$state<Point>();
   let tool=$state<typeof tools[number]>('Move');
   let line=$state<{a:Point;b:Point}>(), brush=$state<Stroke>();
-  let box=$state<{a:Point;b:Point}>(), reach=$state<'brush'|'box'|'room'>('brush');
+  let box=$state<{a:Point;b:Point}>(), reach=$state<Reach>('brush');
+  // An outline is drawn in one go, or clicked corner by corner. Holding Alt swaps Reveal and Hide.
+  let loop=$state.raw<Point[]>([]),trail:Point[]=[],showing=true;
+  const fogging=$derived(tool==='Reveal'||tool==='Hide');
+  const within=(p:Point)=>({x:Math.max(0,Math.min(1200,p.x)),y:Math.max(0,Math.min(height,p.y))});
+  function closeLoop(){
+    if(loop.length>2){scene.strokes.push({path:shapePath(loop),radius:0,reveal:showing,area:true});save()}
+    loop=[];
+  }
   let drag=$state.raw<{sx:number;sy:number;note?:Point;area?:Area;start:Point;origin?:Point;party?:Point;frame?:Point;pointer:number;pan:boolean}>();
   let failed=$state(false), aligning=$state(false), span=$state(5), brushSize=$state(1.4);
   let amount=$state(1);
@@ -122,13 +131,13 @@
     else{future=[...future,saved];past=stack.slice(0,-1)}
     saved=stack[stack.length-1];
     scene=structuredClone(saved);
-    line=undefined;chain=undefined;
+    line=undefined;chain=undefined;loop=[];
     aligning=false;
     persist();
   }
   function mode(t:typeof tool){
     cancel();
-    tool=t;aligning=false;gridOpen=false;line=undefined;chain=undefined;clearing=false;
+    tool=t;aligning=false;gridOpen=false;line=undefined;chain=undefined;loop=[];clearing=false;
   }
   function keep(){
     if(!drawn||areaSize(drawn,scene).startsWith('0 '))return;
@@ -159,7 +168,7 @@
     if(e.defaultPrevented||(!detached.vtt&&(document.querySelector('aside.wide:not([hidden])')||(e.target as Element)?.closest('.combat-sidebar')))||app.paletteOpen||app.gallery||document.querySelector('dialog[open]')||
       (e.target as Element)?.closest('input,textarea,select,[contenteditable]'))return;
     const key=e.key.toLowerCase();
-    if(key==='escape'){if(chain){chain=undefined;cancel()}else mode('Move');return}
+    if(key==='escape'){if(loop.length)loop=[];else if(chain){chain=undefined;cancel()}else mode('Move');return}
     if(drag)return;
     if(e.ctrlKey||e.metaKey){
       if(key==='z'||key==='y'){e.preventDefault();restore(key==='y'||e.shiftKey)}
@@ -170,6 +179,7 @@
     if(e.repeat)return;
     if(Object.hasOwn(hotkeys,key)){mode(hotkeys[key as keyof typeof hotkeys]);return}
     if(key==='g'){const open=!gridOpen;mode('Move');gridOpen=open;return}
+    if(key==='enter'&&loop.length){e.preventDefault();closeLoop();return}
     if(key==='enter'&&drawn&&!(e.target as Element)?.closest('button,summary,a')){keep();return}
     if(key==='delete'&&note&&!selected&&tool==='Move'){removeNote(note);return}
     if(key==='delete'&&selected&&tool==='Move'&&!aligning)remove(selected);
@@ -284,11 +294,13 @@
     const area=held&&!pinned&&!id&&!party&&!framing?scene.areas.find(a=>a.id===held):undefined;
     const panning=e.button===1||spacebar||(!aligning&&tool==='Move'&&!id&&!party&&!framing&&!mark&&!area);
     const at={sx:e.clientX,sy:e.clientY,pointer:e.pointerId,start:p};
-    if(!panning&&!framing&&(p.x<0||p.x>1200||p.y<0||p.y>height))return;
+    const outlining=fogging&&reach==='outline';
+    if(!panning&&!framing&&!outlining&&(p.x<0||p.x>1200||p.y<0||p.y>height))return;
     e.preventDefault();
     if(tool==='Party'&&!party&&!framing&&!mark&&!panning&&!aligning){setParty(p);return}
     if(tool==='Note'&&!panning&&!aligning){addNote(p);return}
-    if((tool==='Reveal'||tool==='Hide')&&reach==='room'&&!panning){sweep(p);return}
+    if(fogging&&!panning&&!loop.length)showing=(tool==='Reveal')!==e.altKey;
+    if(fogging&&reach==='room'&&!panning){sweep(p);return}
     board.setPointerCapture(e.pointerId);
     if(party||framing){
       drag={...at,party,frame:framing,pan:false};
@@ -311,11 +323,16 @@
     }
     if(tool==='Wall'&&rooms)box={a:corner(p,e.altKey),b:corner(p,e.altKey)};
     else if(tool==='Wall'||tool==='Door')line={a:chain?.last??corner(p,e.altKey),b:corner(p,e.altKey)};
-    if((tool==='Reveal'||tool==='Hide')&&reach==='box')box={a:p,b:p};
-    else if(tool==='Reveal'||tool==='Hide')brush={path:'M'+p.x+' '+p.y+' l0.01 0',radius:size*brushSize,reveal:tool==='Reveal'};
+    if(!fogging)return;
+    if(reach==='box')box={a:p,b:p};
+    else if(reach==='outline')trail=[within(p)];
+    else if(reach==='circle')brush={path:circlePath(p,0),radius:0,reveal:showing,area:true};
+    // A hair wider than the squares, so no seam shows between them.
+    else if(reach==='squares'){trail=[p];brush={path:squaresAlong(p,p,scene,height).join(''),radius:size*.01,reveal:showing,area:true}}
+    else brush={path:'M'+p.x+' '+p.y+' l0.01 0',radius:size*brushSize,reveal:showing};
   }
   function move(e:PointerEvent){
-    if(tool==='Reveal'||tool==='Hide')hover=point(e);
+    if(fogging)hover=point(e);
     if(!drag&&chain)line={a:chain.last,b:corner(point(e),e.altKey)};
     if(!drag||drag.pointer!==e.pointerId)return;
     const p=point(e);
@@ -342,6 +359,17 @@
     }else if(drag.frame)tv.center[key]={x:Math.max(0,Math.min(1200,drag.frame.x+p.x-drag.start.x)),y:Math.max(0,Math.min(height,drag.frame.y+p.y-drag.start.y))};
     else if(box&&tool==='Wall')box.b=corner(p,e.altKey);
     else if(box)box.b={x:Math.max(0,Math.min(1200,p.x)),y:Math.max(0,Math.min(height,p.y))};
+    else if(fogging&&reach==='outline'){
+      const last=trail[trail.length-1],q=within(p);
+      if(!loop.length&&dragged(e)&&Math.hypot(q.x-last.x,q.y-last.y)*unit>3){
+        trail.push(q);
+        brush={path:shapePath(trail),radius:0,reveal:showing,area:true};
+      }
+    }else if(brush&&reach==='circle')brush.path=circlePath(drag.start,Math.hypot(p.x-drag.start.x,p.y-drag.start.y));
+    else if(brush&&reach==='squares'){
+      for(const cell of squaresAlong(trail[0],p,scene,height))if(!brush.path.includes(cell))brush.path+=cell;
+      trail=[p];
+    }
     else if(brush)brush.path+=' L'+p.x.toFixed(1)+' '+p.y.toFixed(1);
     else if(line){
       if(aligning)line.b=p;
@@ -357,11 +385,11 @@
   const dragged=(e:PointerEvent)=>!!drag&&Math.hypot(e.clientX-drag.sx,e.clientY-drag.sy)>5;
   // Everything in view from one spot, so a click fills a room.
   function sweep(p:Point){
-    if(!scene.walls.length){app.notify('Draw the room’s walls first, or use Brush or Box.');return}
+    if(!scene.walls.length){app.notify('Draw the room’s walls first, or use Outline.');return}
     const path=roomView(p);
     if(!path)return;
-    if(tool==='Hide'&&!scene.fog)scene.fog=true;
-    scene.strokes.push({path,radius:tool==='Reveal'?size*.12:0,reveal:tool==='Reveal',area:true});
+    if(!showing&&!scene.fog)scene.fog=true;
+    scene.strokes.push({path,radius:showing?size*.12:0,reveal:showing,area:true});
     save();
   }
   function up(e:PointerEvent){
@@ -377,6 +405,17 @@
     const {origin,party,frame:framing,pan:panning}=drag;
     drag=undefined;
     if(panning||framing)return;
+    if(fogging&&reach==='outline'){
+      const drawing=brush;
+      brush=undefined;
+      if(drawing&&trail.length>2){scene.strokes.push(drawing);save();return}
+      const q=within(point(e)),near=(c?:Point)=>!!c&&Math.hypot(c.x-q.x,c.y-q.y)*unit<10;
+      // Back at the first corner, or a double-click, closes it.
+      if(loop.length>2&&(near(loop[0])||near(loop[loop.length-1])))closeLoop();
+      else if(!near(loop[loop.length-1]))loop=[...loop,q];
+      return;
+    }
+    if(fogging&&reach==='circle'&&clicked){brush=undefined;return}
     if(party){
       const seen=brush,moved=scene.party&&(party.x!==scene.party.x||party.y!==scene.party.y);
       brush=undefined;
@@ -392,7 +431,7 @@
           if(added.length){scene.walls.push(...added);save()}
           return;
         }
-        scene.strokes.push({path:`M${a.x.toFixed(1)} ${a.y.toFixed(1)} H${b.x.toFixed(1)} V${b.y.toFixed(1)} H${a.x.toFixed(1)} Z`,radius:0,reveal:tool==='Reveal',area:true});
+        scene.strokes.push({path:`M${a.x.toFixed(1)} ${a.y.toFixed(1)} H${b.x.toFixed(1)} V${b.y.toFixed(1)} H${a.x.toFixed(1)} Z`,radius:0,reveal:showing,area:true});
         save();
       }
       return;
@@ -433,6 +472,7 @@
   }
   function eraseWall(e:MouseEvent){
     if(chain){e.preventDefault();e.stopPropagation();chain=undefined;cancel();return}
+    if(loop.length){e.preventDefault();e.stopPropagation();closeLoop();return}
     const area=(e.target as Element).closest('[data-area]')?.getAttribute('data-area');
     if(area&&tool==='Move'){e.preventDefault();e.stopPropagation();cancel();erase(area);return}
     const wall=(e.target as Element).closest('[data-wall]')?.getAttribute('data-wall');
@@ -490,10 +530,11 @@
     {:else if tool==='Reveal'||tool==='Hide'}
       <div class="config">
         <span class="seg" role="group" aria-label={tool+' with'}>
-          {#each [['brush','Brush'],['box','Box'],['room','Room']] as [value,label]}<button aria-pressed={reach===value} onclick={()=>{reach=value as typeof reach;hover=undefined}}>{label}</button>{/each}
+          {#each reaches as [value,label]}<button aria-pressed={reach===value} onclick={()=>{reach=value;hover=undefined;loop=[]}}>{label}</button>{/each}
         </span>
         {#if reach==='brush'}<label>Radius <input type="range" min=".2" max="5" step=".1" bind:value={brushSize}/> {+(brushSize*scene.feet).toFixed(2)} ft</label>
-        {:else}<span>{reach==='box'?'Drag across the area.':'Click inside a room to '+(tool==='Reveal'?'show':'cover')+' everything in view from there. Walls and shut doors stop it.'}</span>{/if}
+        {:else}<span>{loop.length?'Click the next corner. Press Enter or right-click to finish, Esc to start over.':reaches.find(r=>r[0]===reach)?.[2]}</span>{/if}
+        <span class="aside">Hold Alt to {tool==='Reveal'?'hide':'reveal'} instead.</span>
         {#if !scene.fog&&tool==='Reveal'}<span class="aside">Nothing is covered yet. Use Cover first.</span>{/if}
       </div>
     {:else if tool==='Area'}
@@ -572,7 +613,14 @@
         <g data-area={area.id} class="grab" pointer-events={tool==='Move'?undefined:'none'}><title>{areaSize(area,scene)}. Drag to move, right-click to remove.</title><AreaMark {area} {scene} {height}/></g>
       {/each}
       {#if box}<rect x={Math.min(box.a.x,box.b.x)} y={Math.min(box.a.y,box.b.y)} width={Math.abs(box.a.x-box.b.x)} height={Math.abs(box.a.y-box.b.y)} fill="var(--brass)" fill-opacity=".25" stroke="var(--brass)" stroke-width={3/zoom}/>{/if}
-      {#if hover&&reach==='brush'&&(tool==='Reveal'||tool==='Hide')}
+      {#if fogging&&brush&&(reach==='circle'||reach==='outline')}<path d={brush.path} pointer-events="none" fill="var(--brass)" fill-opacity=".2" stroke="var(--brass)" stroke-width={3/zoom}/>{/if}
+      {#if loop.length}
+        <g pointer-events="none" stroke="var(--brass)" stroke-width={3/zoom}>
+          <path d={shapePath(hover?[...loop,within(hover)]:loop)} fill="var(--brass)" fill-opacity=".2"/>
+          {#each loop as p,i}<circle cx={p.x} cy={p.y} r={(i?4:7)/unit} fill="var(--brass)" stroke="var(--mat-dark)" stroke-width={1.5/unit}/>{/each}
+        </g>
+      {/if}
+      {#if hover&&reach==='brush'&&fogging}
         <circle cx={hover.x} cy={hover.y} r={size*brushSize} fill="none" stroke="var(--mat-dark)" stroke-width={4/zoom}/>
         <circle cx={hover.x} cy={hover.y} r={size*brushSize} fill="none" stroke="var(--on-art)" stroke-width={2/zoom}/>
       {/if}

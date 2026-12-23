@@ -318,7 +318,16 @@ Scroll or pinch to zoom. You can zoom out well past the edges of the map. Drag t
 
 **Walls.** Click corner to corner to trace a wall, and right-click, press Escape or return to the first corner to stop. You can still drag a single wall. Choose **Room** to drag out all four walls at once. Rooms side by side share a wall, and existing doors stay open. Hold Alt (Option on a Mac) to ignore the grid, for caves. Door draws a closed door and makes its own gap along a wall. In Move, click a door to open or close it. With Wall or Door selected, right-click a segment to remove it.
 
-**Fog.** Cover adds fog, which you see as a striped shade so it stands out from dark artwork. Reveal and Hide can use a brush, a box or **Room**. Room takes one click and shows or covers everything in view from that spot, up to the walls and shut doors.
+**Fog.** Cover adds fog, which you see as a striped shade so it stands out from dark artwork. Reveal and Hide work in six ways, and holding Alt (Option on a Mac) does the opposite:
+
+- **Brush** paints freely. Set its radius.
+- **Squares** paints whole grid squares as you drag.
+- **Box** takes a drag from corner to corner.
+- **Circle** drags out from the middle, for a torch or a round room.
+- **Outline** follows any shape. Draw round it in one go, or click its corners and press Enter, right-click or return to the first corner.
+- **Room** takes one click and does everything in view from that spot, up to the walls and shut doors.
+
+**Party** clears fog as the group moves, and **Clear** lifts all of it. Players see a change when you let go. Undo takes back the last one.
 
 **Areas.** Choose Circle, Cone, Line or Square, pick a colour and drag. The squares it covers light up here and on the TV: a square counts when its centre is inside. **Keep on map** (or Enter) leaves it there for a lasting spell or hazard. In Move, drag a kept area to shift it by whole squares, and right-click it to remove it. A cone is as wide at its far end as it is long.
 
