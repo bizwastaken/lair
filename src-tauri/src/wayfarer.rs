@@ -33,13 +33,21 @@ fn initiative_body(action: &str, params: &Value) -> Result<Value, String> {
     }
 }
 
-/// Only what the tracker needs from the party: no portraits, money or notes.
+/// The numbers a new player note starts with.
+fn sheet(stats: &Value) -> Value {
+    ["level", "ac", "hp", "hpMax", "initiative", "speed", "species", "classes", "passives"].iter()
+        .filter(|key| !stats[**key].is_null())
+        .map(|key| (key.to_string(), stats[*key].clone()))
+        .collect::<serde_json::Map<_, _>>().into()
+}
+
+/// Only what the tracker and a new player note need: no portraits, money or notes.
 fn party_view(party: &Value) -> Value {
     let members: Vec<Value> = party["party"].as_array().into_iter().flatten()
         .filter(|m| m["characterId"].is_string())
         .map(|m| json!({
             "characterId":m["characterId"], "name":m["name"], "connected":m["connected"],
-            "summons":m["stats"]["summons"]
+            "summons":m["stats"]["summons"], "player":m["displayName"], "sheet":sheet(&m["stats"])
         }))
         .collect();
     json!({"revision":party["revision"], "party":members})
@@ -128,10 +136,10 @@ fn initiative_actions_only_send_their_own_fields() {
 }
 
 #[test]
-fn party_keeps_only_names_and_summons() {
+fn party_keeps_only_names_summons_and_sheet_numbers() {
     let view = party_view(&json!({"revision":"abc", "party":[
-        {"characterId":"a", "name":"Ari", "connected":true, "portrait":{"url":"x"}, "currency":{"gp":9}, "stats":{"hp":3, "summons":[{"id":"w"}]}},
+        {"characterId":"a", "name":"Ari", "displayName":"Dana", "connected":true, "portrait":{"url":"x"}, "currency":{"gp":9}, "stats":{"hp":3, "exhaustion":1, "summons":[{"id":"w"}]}},
         {"characterId":null, "name":"Offline"}
     ]}));
-    assert_eq!(view, json!({"revision":"abc", "party":[{"characterId":"a", "name":"Ari", "connected":true, "summons":[{"id":"w"}]}]}));
+    assert_eq!(view, json!({"revision":"abc", "party":[{"characterId":"a", "name":"Ari", "connected":true, "summons":[{"id":"w"}], "player":"Dana", "sheet":{"hp":3}}]}));
 }

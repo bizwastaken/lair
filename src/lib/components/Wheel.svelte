@@ -82,7 +82,7 @@
   .ring,.list,.extra{background:color-mix(in srgb,var(--bg-raised) 93%,transparent);backdrop-filter:blur(10px);box-shadow:var(--shadow);border:1px solid var(--line-strong)}
   .ring{display:block;width:100%;border-radius:50%}
   g[role]{cursor:pointer;outline:0;color:var(--ink)}
-  g[role]>path{fill:var(--bg-raised);stroke:var(--line);stroke-width:.8;transition:fill .12s}
+  g[role]>path{fill:var(--bg-raised);stroke:var(--line);stroke-width:.8}
   g[role] g,text,polyline{pointer-events:none}
   text{font:550 12px var(--font-ui);fill:currentColor}
   polyline{fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
@@ -97,5 +97,5 @@
   .list button:hover,.list .on,.hub:hover{color:var(--accent);background:var(--accent-soft)}
   .extra{position:absolute;top:calc(100% + 5px);max-width:100%;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;padding:5px 12px;border-radius:var(--radius)}
   button.extra{color:var(--danger)}
-  @media(prefers-reduced-motion:no-preference){.ring,.list{animation:show .12s ease-out}@keyframes show{from{opacity:0;transform:scale(.95)}}}
+  @media(prefers-reduced-motion:no-preference){.ring,.list{animation:show .1s ease-out}@keyframes show{from{opacity:.5;transform:scale(.95)}}}
 </style>

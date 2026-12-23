@@ -36,6 +36,6 @@
   .scrim.away{display:none}
   .window{width:min(1120px,calc(100vw - 48px));height:min(820px,calc(100dvh - 56px));display:flex;overflow:hidden;background:var(--bg-note);
     border:1px solid var(--line-strong);border-radius:var(--radius);box-shadow:var(--shadow)}
-  @media(prefers-reduced-motion:no-preference){.window{animation:rise .15s ease-out}}
-  @keyframes rise{from{opacity:0;transform:translateY(6px) scale(.99)}}
+  @media(prefers-reduced-motion:no-preference){.window{animation:rise .1s ease-out}}
+  @keyframes rise{from{opacity:.5;transform:translateY(4px) scale(.99)}}
 </style>
