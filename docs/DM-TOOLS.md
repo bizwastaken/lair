@@ -171,7 +171,7 @@ Choose **New Session** under **Session Notes** for a Campaign session, One-shot 
 
 The campaign Dashboard has the banner across the top, with your party as portrait cards on its lower edge, then the calendar, open threads and your notes. Weather, long rest, travel and a timer sit there too; switch them off with **Travel** in **Settings → Built-in modules**. A card shows the picture from the party member's note, their hit points, armour class, initiative and passive Perception. Click it to open the note. When the portraits no longer fit on one row, for a big party or a small screen, they become short cards with the picture at the side. **Plan a session** opens Session Planning. If you have a draft, choose **Continue planning** to pick it up. Planned and last played sessions appear as links when available.
 
-Hover over a banner on the Dashboard, a note, a collection, Timeline or Boards. Choose **Adjust banner** to change its height and the position of the artwork, then **Done**. Choose **Change banner** to use your own artwork. Each page remembers its framing.
+The Dashboard, collections, Quests, Notepad, Boards and Timeline have a full-width banner with the page's cards on its lower edge. Hover over a banner on one of these pages or on a note. Choose **Adjust banner** to change its height and the position of the artwork, then **Done**. Choose **Change banner** to use your own artwork. Each page remembers its framing.
 
 Choose **Week**, **Month** or **Year** on the calendar. The arrows browse dates without changing the campaign date. **Today** returns to the current in-world date. Select a day to see its notes.
 

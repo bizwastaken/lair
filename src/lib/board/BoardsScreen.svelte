@@ -42,12 +42,11 @@
   };
 </script>
 
-<div class="boards fade-in">
-  <header class:illustrated={app.paintings}>
+<div class="boards fade-in" class:painted={app.paintings}>
+  <header class:page-banner={app.paintings} class:lap={app.paintings}>
     {#if app.paintings}<Painting scope="boards" painting="architects-dream"/>{/if}
     <div>
       <h1 class="display">Boards</h1>
-      <p class="muted">Infinite canvases for plots, mysteries, factions and session flow.</p>
     </div>
     {#if boards.length}<button class="btn primary" onclick={create}><Icon name="plus" size={14} /> New board</button>{/if}
   </header>
@@ -91,9 +90,6 @@
   h1 {
     font-size: 40px;
     margin: 0;
-  }
-  header p {
-    margin: 4px 0 0;
   }
   .grid {
     display: grid;
@@ -161,6 +157,8 @@
     display: flex;
     gap: 4px;
   }
-  .boards header.illustrated{position:relative;isolation:isolate;align-items:flex-end;min-height:var(--banner-height,clamp(110px,16vh,192px));padding:16px 20px;flex-wrap:wrap;flex-shrink:0}
-  header.illustrated h1,header.illustrated .muted{color:var(--on-art);text-shadow:0 1px 5px var(--binding)}
+  .painted{--side:max(clamp(14px,2.4cqw,40px),calc(50cqw - 620px));container-type:inline-size;max-width:none;padding:0 0 60px}
+  .painted .page-banner{justify-content:space-between}
+  .painted .grid{padding:0 var(--side)}
+  .painted .tile{background:var(--bg-raised);box-shadow:var(--paper-shadow)}
 </style>

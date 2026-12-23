@@ -594,3 +594,14 @@ html[data-headings=band] :is(.live .cm-h,.prose h2,.prose h3,.sample-heading){
   padding-block:.24em;
 }
 html[data-headings=underline] .live .cm-h3{border-bottom:1px solid color-mix(in srgb,var(--h3) 35%,transparent)}
+/* The banner on every page but notes: edge to edge, with the title and buttons on it in line with
+   the page below. With .lap the first row of cards sits half on it. The page sets --side. */
+.main .page-banner{position:relative;isolation:isolate;overflow:hidden;box-sizing:border-box;display:flex;flex-wrap:wrap;align-items:flex-end;align-content:flex-end;gap:10px;flex-shrink:0;
+  width:auto;margin:0;min-height:var(--banner-height,clamp(150px,15cqw,240px));padding:18px var(--side) 14px;border:0}
+.main .page-banner.lap{min-height:var(--banner-height,clamp(236px,21cqw,360px));padding-bottom:98px}
+.main .page-banner.lap+*{position:relative;z-index:1;margin-top:-84px}
+.main .page-banner :is(h1,h2,.muted){color:var(--on-art);text-shadow:0 1px 5px var(--binding)}
+.main .page-banner .btn:not(.primary){color:var(--ink);background:var(--bg-raised);border-color:var(--line-strong)}
+.main .page-banner .btn:not(.primary):hover{border-color:var(--accent)}
+.main .page-banner .chip{color:var(--on-art);background:color-mix(in srgb,var(--binding) 76%,transparent);border-color:color-mix(in srgb,var(--on-art) 40%,transparent)}
+.main .page-banner .chip.on{color:var(--accent-ink);background:var(--accent);border-color:var(--accent)}
