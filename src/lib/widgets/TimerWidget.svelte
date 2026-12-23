@@ -132,11 +132,13 @@
   }
   .row {
     display: flex;
+    flex-wrap: wrap;
     gap: 4px;
   }
   .row .btn {
     height: 26px;
     padding: 0 8px;
     font-size: 11.5px;
+    white-space: nowrap;
   }
 </style>
