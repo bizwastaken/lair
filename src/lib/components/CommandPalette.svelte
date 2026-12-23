@@ -75,6 +75,7 @@
       ['Open Threads','message-square',()=>app.go({name:'home',desk:'threads'})],
       ['Session Planning','feather',()=>app.go({name:'home',desk:'plan'})],
       ['Notepad','feather',()=>app.go({name:'notepad'}),'notepad'],
+      ['Quest Journal','notebook-text',()=>app.go({name:'quests'}),'quests'],
       ['Free board', 'layout-dashboard', () => app.go({name:'home',board:true})],
       ...(api.backend==='sqlite'?[['Bookshelf','library',()=>app.closeWorld()] as [string,string,()=>void]]:[]),
       ['Create card', 'plus', () => app.quickCreate()],

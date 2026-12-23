@@ -144,6 +144,17 @@ Hover over a sidebar page or wiki link to preview it. Pin a page from its header
 - **The stage.** Everything playing has a string that sways slowly with the sound. Slide the peg on the song's string to move through it, and on an ambience string to change its volume. **More** has loop and volume for the song. Volumes are remembered per track. Reduce motion keeps the strings still.
 - **Set lists** remember the current background queue, ambience and both volumes, using paths inside the shared library.
 
+## Quest Journal
+
+**Quest Journal** in the sidebar (Alt + 8) reads the same quest notes as the Quest Board, one objective at a time. The Quest Board hasn't changed. If you don't want the journal, switch it off under **Modules**; your quests stay as they are.
+
+- **Objectives** are the checklist lines under an **Objectives** heading in the quest's note. The first one not ticked is the current one. The rest are listed under **Still to come**, which only you see. A quest without that heading uses any checklist in its note. One with no checklist shows its Goal and Leads, and can copy the leads into objectives.
+- **Done** ticks the line, links your last played session and asks what happened. The answer is optional and is kept as a bullet under the line. **Not done yet** puts it back.
+- **Only you** shows the `[!secret]` blocks in the note.
+- **Show players** previews the current objective and the story so far, then puts them on the TV. While the quest is up, the TV follows what you tick and write.
+- **Customise** groups quests by kind, place, giver or status, and hides the parts you don't use. It is saved with the campaign.
+- To put a quest inside another, right-click it and choose **New quest inside**, or set the parent in its note.
+
 ## Dashboard
 
 Choose **New Session** under **Session Notes** for a Campaign session, One-shot or short Session log. Campaign sessions use the light prep structure from your TheBadDM vault. One-shots add setting, levels, duration and a scene timing table. Customise the outline to skip optional sections. In an empty Session Planning draft, use **Use a template** to start either adventure format.

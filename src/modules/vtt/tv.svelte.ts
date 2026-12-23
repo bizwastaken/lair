@@ -16,7 +16,7 @@ function stored():TvSetup{
 /** What the DM is drawing right now: a ruler, or a spell area. */
 export type Shape={area?:Area;a:Point;b:Point;label:string};
 /** A picture or handout shown over the map. `title` on a picture is only for the DM. */
-export type TvCard={kind:'picture';src:string;title:string}|{kind:'handout';title:string;body:string};
+export type TvCard={kind:'picture';src:string;title:string}|{kind:'handout';title:string;body:string;/** The quest it was made from, so it keeps up with the journal. */quest?:string};
 class Tv {
   open=$state(false);
   black=$state(true);

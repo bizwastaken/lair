@@ -19,6 +19,7 @@
   import TabGhost from './lib/components/TabGhost.svelte';
   import NoteTabs from './lib/components/NoteTabs.svelte';
   import PageScreen from './lib/components/PageScreen.svelte';
+  import QuestJournal from './lib/components/QuestJournal.svelte';
   import TypeScreen from './lib/components/TypeScreen.svelte';
   import WebsScreen from './lib/webs/WebsScreen.svelte';
   import SettingsWindow from './lib/settings/SettingsWindow.svelte';
@@ -302,6 +303,8 @@
         {/key}
       {:else if app.view.name === 'notepad'}
         <Notepad/>
+      {:else if app.view.name === 'quests'}
+        <QuestJournal/>
       {:else if app.view.name === 'maps'}
         <MapsScreen place={app.view.place} list={app.view.list} />
       {:else if app.view.name === 'map'}
