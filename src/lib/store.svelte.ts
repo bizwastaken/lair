@@ -16,6 +16,7 @@ import {moduleForView,readOff} from './modules/core';
 import { api, type DeviceConfig } from './api';
 import type { Page, PageSummary, PageType, Settings } from './types';
 import { creationFolders } from './noteFolders';
+import { kindHelp } from './kindHelp';
 import { starterBody, missingAtlasKinds,missingCharacterKinds, cardTypeAdditions, cardTypeIds, PARTY_FIELDS, STARTER_TYPES } from './seed';
 import { joinSections, splitSections, sessionDefaults, templateProps, templatesFor, type Template } from './templates';
 import { resolveCalendar, fmtIso, parseDate, parseYearly, yearlyIn, type Calendar, type GDate } from './calendar';
@@ -276,6 +277,16 @@ class AppState {
     const list = ((this.settings.templates as Template[]) ?? []).concat(t);
     await this.setSetting('templates', list);
     this.notify(`Saved “${name}” to your templates.`);
+  }
+
+  /** Say what one of your own templates is for. */
+  async explainTemplate(id: string, description: string) {
+    await this.setSetting('templates', ((this.settings.templates as Template[]) ?? []).map((t) => (t.id === id ? { ...t, description: description.trim() } : t)));
+  }
+
+  /** One line on what a kind of note is, or '' for kinds you made up. */
+  explain(typeId: string, kind: string) {
+    return kindHelp([...cardTypeIds(this.types)].find(([, id]) => id === typeId)?.[0] ?? typeId, kind);
   }
 
   async deleteTemplate(id: string) {
