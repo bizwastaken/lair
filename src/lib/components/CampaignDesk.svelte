@@ -67,7 +67,8 @@
   // Wayfarer needs the desktop app. The light is green only while players can be reached.
   const online=$derived(api.backend==='sqlite'&&app.moduleOn('initiative'));
   const live=$derived(!!wayfarer.linked&&!wayfarer.broken);
-  const link=$derived(live?'connected':wayfarer.broken?'sync problem':'not connected');
+  const link=$derived(live?'Online':'Offline');
+  const linkHint=$derived('Wayfarer '+(live?'is connected':wayfarer.broken?'has a sync problem':'is not connected')+'. Click to open sync.');
   let sync=$state(false);
   let editing=$state(false);
   $effect(()=>{if(desk)editing=false});
@@ -242,7 +243,7 @@
       </nav>
       {#if !desk}<button class="custom" aria-pressed={editing} title="Choose and arrange the widgets on this page" onclick={()=>editing=!editing}><Icon name="sliders-horizontal" size={15}/>Customise</button>{/if}
       {#if online}
-        <button class="wayfarer" class:live aria-haspopup="dialog" aria-label={'Wayfarer '+link} title={'Wayfarer '+link+'. Click to open sync.'} onclick={()=>sync=true}><i></i>Wayfarer<span>{link}</span></button>
+        <button class="wayfarer" class:live aria-haspopup="dialog" aria-label={'Wayfarer '+link.toLowerCase()} title={linkHint} onclick={()=>sync=true}><i></i>{link}</button>
       {/if}
       </div>
       {#if sync}<WayfarerDialog combat={initiative.combat} close={()=>sync=false}/>{/if}
@@ -280,8 +281,6 @@
   nav button :global(svg),.custom :global(svg){color:var(--accent)}
   .custom{margin-left:auto}
   nav+.wayfarer{margin-left:auto}
-  .wayfarer span{margin-left:-3px}
-  @container(max-width:600px){.wayfarer span{display:none}}
   .wayfarer i{width:9px;height:9px;border-radius:50%;background:var(--danger)}
   .wayfarer.live i{background:var(--good)}
   nav button:hover,.wayfarer:hover,.custom:hover,.custom[aria-pressed=true]{color:var(--ink);background:var(--accent-soft)}
