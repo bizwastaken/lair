@@ -30,7 +30,7 @@ export function toolOn(name:string){
   return !core||app.moduleOn(core.id);
 }
 export function findTool(name:string):Tool|undefined{return tools.find(t=>t.name===name)??moduleTools.find(t=>t.name===name)}
-export const toolkit=$state<{sidekick:boolean; currencyTarget?:string; tableTarget?:string; templateFilter?:{typeId:string|null}; current?:Tool; editSlug?:string; shop?:string; encounter?:string; creature?:string}>({sidekick:false});
+export const toolkit=$state<{sidekick:boolean; currencyTarget?:string; /** Open Currency on its list of currencies. */ currencies?:boolean; tableTarget?:string; templateFilter?:{typeId:string|null}; current?:Tool; editSlug?:string; shop?:string; encounter?:string; creature?:string}>({sidekick:false});
 
 // Keep a builder mounted while its tab is in the background. Drafts belong to
 // this campaign session and are never serialized as note IDs.

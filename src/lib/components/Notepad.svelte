@@ -30,6 +30,7 @@
     })).then(pairs=>{if(active)stories=Object.fromEntries(pairs)});
     return ()=>{active=false};
   });
+  const on=(part:string)=>app.prefs.notepadParts.includes(part);
   const catalog=$derived(catalogFor(app.pages,app.settings[tableKey] as Edits));
   let task=$state(''),target=$state(''),goal=$state('');
   let pending=$state<boolean[]>([]);
@@ -88,6 +89,7 @@
 
 <section class="notepad">
   <h1>Notepad</h1>
+  {#if on('prompts')}
   <div class="prompts">
     {#each [0,1,2] as i}
       <article>
@@ -104,6 +106,8 @@
       </article>
     {/each}
   </div>
+  {/if}
+  {#if on('tasks')}
   <h2>To-Do</h2>
   {#each pad.tasks as t (t.id)}
     <div class="task" class:done={t.done}>
@@ -116,6 +120,8 @@
     <input class="write" aria-label="New task" placeholder="Add a task…" bind:value={task}/>
     <button class="btn small ghost" disabled={!task.trim()}><Icon name="plus" size={14}/>Add task</button>
   </form>
+  {/if}
+  {#if on('events')}
   <h2>Random Events</h2>
   {#each [3,4,5] as i}
     <div class="event">
@@ -123,6 +129,8 @@
       <span aria-live="polite" class:empty={!pad.results[i]}>{pad.results[i]||'Not rolled yet.'}</span>
     </div>
   {/each}
+  {/if}
+  {#if on('goals')}
   <h2>Players’ Personal Goals</h2>
   {#each members as member (member.id)}
     {@const goals=(party.objectives[member.id]??[]).filter(g=>!g.done)}
@@ -141,9 +149,12 @@
   {:else}
     <button class="link" onclick={()=>app.go({name:'type',id:people,subtype:'Party member'})}>Open Party to add characters</button>
   {/each}
+  {/if}
+  {#if on('time')}
   <h2>Timeframes</h2>
   <textarea class="write" rows="2" aria-label="Timeframes" bind:value={pad.time} placeholder="Deadlines, arrivals and events to keep in mind…" oninput={changed} onblur={persist}></textarea>
-  <Scratchpad standalone/>
+  {/if}
+  {#if on('scratch')}<Scratchpad standalone/>{/if}
 </section>
 
 <style>

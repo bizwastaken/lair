@@ -13,11 +13,32 @@ export interface Entry {
   data: Record<string, any>;
 }
 
+type Pack={entities?:{slug:string;name:string;entityType:string;data:Record<string,any>}[]};
+/** What a compendium file holds: null when there is no file, and no entities when it can't be read. */
+async function readPack(url:string):Promise<Pack|null>{
+  const res=await fetch(url,{cache:'no-store'}).catch(()=>null);
+  // The browser preview answers with its own page when there is no such file.
+  if(!res?.ok||res.headers.get('content-type')?.includes('text/html'))return null;
+  try{
+    const bytes=new Uint8Array(await res.arrayBuffer());
+    // Some servers unpack .gz on the way; only decompress when it's still gzip.
+    const text=bytes[0]===0x1f&&bytes[1]===0x8b
+      ?await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text()
+      :new TextDecoder().decode(bytes);
+    const pack=JSON.parse(text) as Pack;
+    return Array.isArray(pack?.entities)?pack:{};
+  }catch{return {}}
+}
+
 class Compendium {
   private pack = $state.raw<Entry[]>([]);
   get custom():Entry[]{return (app.settings.customCreatures as Entry[]|undefined)??[]}
   get entries(){return this.custom.length?[...this.custom,...this.pack]:this.pack}
   status = $state<'idle' | 'loading' | 'ready' | 'missing'>('idle');
+  /** Showing the free rules that come with the app, because no compendium file was found. */
+  starter = $state(false);
+  /** There is a compendium file, but it could not be read. */
+  damaged = $state(false);
   private loadedFor: string | null = null;
 
   async load(force=false) {
@@ -29,25 +50,23 @@ class Compendium {
     this.pack=[];
     try {
       if (!app.worldPath && api.backend === 'sqlite') throw new Error('no world');
-      const loadPack=(path:string)=>fetch(api.assetUrl(path,'compendium.json.gz'),{cache:'no-store'}).catch(()=>null);
-      let res=shared?await loadPack(shared):null;
-      if(!res?.ok)res=await loadPack(app.worldPath??'');
-      if(!res?.ok)throw new Error('missing');
-      const bytes = new Uint8Array(await res.arrayBuffer());
-      // Some servers unpack .gz on the way; only decompress when it's still gzip.
-      const text = bytes[0] === 0x1f && bytes[1] === 0x8b
-        ? await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text()
-        : new TextDecoder().decode(bytes);
-      const raw = JSON.parse(text) as { entities: { slug: string; name: string; entityType: string; data: Record<string, any> }[] };
+      let raw=shared?await readPack(api.assetUrl(shared,'compendium.json.gz')):null;
+      if(!raw?.entities)raw=await readPack(api.assetUrl(app.worldPath??'','compendium.json.gz'))??raw;
+      const own=!!raw?.entities,damaged=!own&&!!raw;
+      if(!raw?.entities)raw=await readPack('/starter/srd.json.gz');
+      if(!raw?.entities)throw new Error('missing');
       if(this.loadedFor!==world)return;
       this.pack = raw.entities.filter(e=>!/obojima|yatamon/i.test(e.data?.source??'')).map((e) => {
         const { raw: _drop, ...data } = e.data ?? {};
         return { slug: e.slug, name: e.name, kind: e.entityType, source: String(data.source ?? ''), data };
       });
+      this.starter = !own;
+      this.damaged = damaged;
       this.status = 'ready';
     } catch {
       if(this.loadedFor!==world)return;
       this.pack = [];
+      this.starter = false;
       this.status = 'missing';
     }
   }
@@ -69,7 +88,12 @@ class Compendium {
   }
 
   bySlug(slug: string) {
-    return this.entries.find((e) => e.slug === slug);
+    const exact = this.entries.find((e) => e.slug === slug);
+    // Encounters and links made with the starter rules keep working once the DM adds a compendium of their own.
+    const [, kind, name] = /^srd-([a-z]+)-(.+)$/.exec(slug ?? '') ?? [];
+    if (exact || !name || this.starter) return exact;
+    const alike = this.pack.filter((e) => e.kind === kind && e.name.toLowerCase().replace(/[’']/g, '').replace(/[^a-z0-9]+/g, '-') === name);
+    return alike.find((e) => e.data.edition === '2024') ?? alike[0];
   }
 }
 

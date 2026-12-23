@@ -23,7 +23,7 @@
     items:Thread[];loaded:boolean;failed:boolean;retry:()=>void;full?:boolean;docked?:boolean
   }=$props();
 
-  const FEW=6;
+  const FEW=$derived(app.prefs.threadRows);
   const kinds=Object.keys(topicGroups) as TopicKind[];
   const logs=$derived((app.settings[LOG_KEY] as Logs|undefined)??{});
   const pins=$derived(new Set((app.settings.threadPinsV1 as string[]|undefined)??[]));
@@ -40,8 +40,9 @@
   let folded=$state<Record<string,boolean>>({});
   let more=$state<Record<string,boolean>>({});
   const query=$derived(search.trim().toLowerCase());
-  const visible=$derived((archive?archived:open).filter(t=>!query||
-    [t.title,t.detail,t.note?.title,t.note?.summary,...t.posts.map(p=>p.text)].some(s=>s?.toLowerCase().includes(query))));
+  // A search still finds the kinds left out in Threads options.
+  const visible=$derived((archive?archived:open).filter(t=>(query||app.prefs.threadKinds.includes(t.kind))&&(!query||
+    [t.title,t.detail,t.note?.title,t.note?.summary,...t.posts.map(p=>p.text)].some(s=>s?.toLowerCase().includes(query)))));
   // Beside a note, its own threads come first. Pinned ones follow, then the rest by kind.
   const here=$derived(docked&&app.view.name==='page'?app.pageById.get(app.view.id):undefined);
   const sections=$derived.by(()=>{

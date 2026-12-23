@@ -16,7 +16,8 @@
   import ScreenSize from './ScreenSize.svelte';
   import OptionRow from './OptionRow.svelte';
   import SongLevels from './SongLevels.svelte';
-  import {OPTIONS} from './options';
+  import {OPTIONS,optionsOn} from './options';
+  import ToolPage from './ToolPage.svelte';
   import {SETTINGS_TABS} from './tabs';
   let {close,pop}:{close:()=>void;pop:()=>void}=$props();
 
@@ -29,11 +30,11 @@
   const wanted=$derived(ALIAS[app.settingsOpen?.tab??'']??app.settingsOpen?.tab??'general');
   const known=$derived(SETTINGS_TABS.some(t=>t.id===wanted)||coreTabs.some(m=>'core:'+m.id===wanted)||communityTabs.some(m=>'community:'+m.id===wanted));
   const tab=$derived(known?wanted:'general');
-  const options=$derived(OPTIONS.filter(o=>o.tab===tab));
+  const options=$derived(optionsOn(tab));
   const sections=$derived([...new Set(options.map(o=>o.section))]);
   const query=$derived(search.trim().toLowerCase());
   const sizeFound=$derived(query.length>2&&'size on this computer zoom scale laptop screen bigger smaller larger interface'.includes(query));
-  const found=$derived(query?OPTIONS.filter(o=>(!o.module||app.moduleOn(o.module))&&[o.label,o.hint,o.section,label(o.tab)].join(' ').toLowerCase().includes(query)):[]);
+  const found=$derived(query?OPTIONS.filter(o=>[o.tab,...o.also??[]].some(t=>!t.startsWith('core:')||app.moduleOn(t.slice(5)))&&[o.label,o.hint,o.section,label(o.tab)].join(' ').toLowerCase().includes(query)):[]);
   const PAGES:Record<string,string>={general:'version update startup github',campaign:'world name genre secrets folder switch assets library',
     look:'appearance style theme palette colour accent font heading banner backdrop artwork corners scrollbar cartography',hotkeys:'keyboard shortcuts keys',
     types:'properties fields template icons colours',calendar:'months weekdays moons eras today date',core:'plugins tools switch off '+CORE_MODULES.map(m=>m.name).join(' '),
@@ -96,12 +97,13 @@
         {:else if tab==='community'}<CommunityModules {open}/>
         {:else if tab.startsWith('community:')}
           {#each communityTabs.filter(m=>'community:'+m.id===tab) as m (m.id)}<ModuleOptions manifest={m}/>{/each}
+        {:else if tab.startsWith('core:')}{#key tab}<ToolPage id={tab.slice(5)}/>{/key}
         {:else}<h2>{label(tab)}</h2>{/if}
         {#if tab==='interface'}<ScreenSize/>{/if}
-        {#each sections as section}
+        {#if !tab.startsWith('core:')}{#each sections as section}
           {#if section}<h3>{section}</h3>{/if}
           {#each options.filter(o=>o.section===section) as o (o.key)}<OptionRow option={o}/>{/each}
-        {/each}
+        {/each}{/if}
         {#if tab==='core:soundbar'}<SongLevels/>{/if}
       {/if}
     </section>

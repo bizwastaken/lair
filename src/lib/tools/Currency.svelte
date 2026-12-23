@@ -1,5 +1,6 @@
 <script lang="ts">
   import {app} from '../store.svelte';
+  import {showMenu} from '../contextmenu.svelte';
   import {toolkit} from '../toolkit.svelte';
   import {standard,exchange,purseValue,type Purse} from './currency';
   import {isPartyMember} from '../noteFolders';
@@ -20,6 +21,11 @@
 
   function select(id:string){source=id;target=''}
   $effect(()=>{
+    if(!toolkit.currencies)return;
+    manage=true;
+    toolkit.currencies=undefined;
+  });
+  $effect(()=>{
     if(!toolkit.currencyTarget)return;
     select(toolkit.currencyTarget);
     toolkit.currencyTarget=undefined;
@@ -39,6 +45,10 @@
   }
   function setAmounts(next:Record<string,number>){
     return update(from.id===standard.id?{amounts:next}:{balances:{...purse.balances,[from.id]:next}});
+  }
+  function clear(e:MouseEvent){
+    if(!app.prefs.purseAsk)return void setAmounts({});
+    showMenu(e,[{head:'Clear every coin?',icon:'coins'},{label:'Clear coins',icon:'rotate-ccw',danger:true,run:()=>{void setAmounts({})}}]);
   }
   function setCoin(input:HTMLInputElement,id:string){
     const next={...amounts};
@@ -66,7 +76,7 @@
         </select>
       {:else}<h3>{from.name}</h3>{/if}
       <button class="btn small ghost" onclick={()=>manage=true}><Icon name="settings" size={14}/>Currencies</button>
-      <button class="btn icon ghost" title="Clear coins" disabled={!value} onclick={()=>setAmounts({})}><Icon name="rotate-ccw" size={15}/></button>
+      <button class="btn icon ghost" title="Clear coins" disabled={!value} onclick={clear}><Icon name="rotate-ccw" size={15}/></button>
     </header>
     <div class="coins">
       {#each from.coins as c (c.id)}
@@ -85,6 +95,7 @@
     {/if}
     <section aria-live="polite">
       <div class="line"><span>Total</span><strong>{total.total}</strong></div>
+      {#if app.prefs.purseSplit}
       <label class="line">Split between
         <input aria-label="Split between" class="input" type="number" min="1" max="999" value={purse.size??count}
           oninput={e=>update({size:e.currentTarget.value?Math.max(1,Math.min(999,Math.trunc(e.currentTarget.valueAsNumber))):undefined})}
@@ -92,13 +103,14 @@
       </label>
       <div class="line payout"><span>Each player</span><strong>{total.share}</strong></div>
       {#if total.remainder}<div class="line"><span>Left over</span><span>{total.left}</span></div>{/if}
+      {/if}
     </section>
     <details>
       <summary>Coin values</summary>
       <table>
-        <thead><tr><th>Coin</th><th>In CP</th><th>Total</th><th>Each</th></tr></thead>
+        <thead><tr><th>Coin</th><th>In CP</th><th>Total</th>{#if app.prefs.purseSplit}<th>Each</th>{/if}</tr></thead>
         <tbody>{#each to.coins as c}
-          <tr><td>{c.code}</td><td>{fmt(c.rate)}</td><td>{fmt(value/c.rate)}</td><td>{fmt(total.each/c.rate)}</td></tr>
+          <tr><td>{c.code}</td><td>{fmt(c.rate)}</td><td>{fmt(value/c.rate)}</td>{#if app.prefs.purseSplit}<td>{fmt(total.each/c.rate)}</td>{/if}</tr>
         {/each}</tbody>
       </table>
       {#if to.id===standard.id}
