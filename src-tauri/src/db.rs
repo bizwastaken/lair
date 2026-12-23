@@ -422,6 +422,26 @@ impl Db {
         Ok(())
     }
 
+    /// File notes under another type. Nothing else about them changes, not even when they were edited.
+    /// Returns the notes that moved, so the move can be undone.
+    pub fn move_notes(&mut self, ids: &[String], type_id: &str) -> Result<Vec<String>> {
+        let tx = self.conn.transaction().map_err(e)?;
+        let known: i64 = tx
+            .query_row("SELECT COUNT(*) FROM types WHERE id = ?1", params![type_id], |r| r.get(0))
+            .map_err(e)?;
+        if known == 0 {
+            return Err("That category does not exist.".into());
+        }
+        let mut moved = vec![];
+        for id in ids {
+            if tx.execute("UPDATE pages SET type_id = ?2 WHERE id = ?1 AND type_id <> ?2", params![id, type_id]).map_err(e)? > 0 {
+                moved.push(id.clone());
+            }
+        }
+        tx.commit().map_err(e)?;
+        Ok(moved)
+    }
+
     // ---------- pages ----------
 
     pub fn list_pages(&self) -> Result<Vec<PageSummary>> {
@@ -1131,6 +1151,28 @@ mod tests {
         assert!(db.get_map(&m.id).unwrap().is_none());
         db.delete_map(&m.id).unwrap();
         assert_eq!(db.list_battlemaps().unwrap().len(),2);
+    }
+
+    #[test]
+    fn moving_notes_keeps_everything_but_their_type() {
+        let mut db = temp_db();
+        let kind = |id: &str| PageType {
+            id: id.into(), name: id.into(), plural: id.into(), icon: String::new(), color: String::new(),
+            subtypes: serde_json::json!([]), fields: serde_json::json!([]), body_template: String::new(), sort: 0,
+        };
+        db.save_type(kind("ships")).unwrap();
+        db.save_type(kind("item")).unwrap();
+        let mut p = page("The Gull", "Links to [[Port]].");
+        p.type_id = "ships".into();
+        p.subtype = "Sloop".into();
+        let p = db.save_page(p).unwrap();
+        assert!(db.delete_type("ships").is_err());
+        assert!(db.move_notes(&[p.id.clone()], "gone").is_err());
+        assert_eq!(db.move_notes(&[p.id.clone(), "nobody".into()], "item").unwrap(), vec![p.id.clone()]);
+        assert!(db.move_notes(&[p.id.clone()], "item").unwrap().is_empty());
+        let after = db.get_page(&p.id).unwrap().unwrap();
+        assert_eq!((after.type_id.as_str(), after.subtype.as_str(), after.body.as_str(), after.updated), ("item", "Sloop", p.body.as_str(), p.updated));
+        db.delete_type("ships").unwrap();
     }
 
     #[test]

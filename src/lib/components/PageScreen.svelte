@@ -475,7 +475,7 @@
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <header class="crumbs" >
       <button class="crumb" onclick={() => app.go({ name: 'type', id: page!.type_id, subtype: partyNote ? 'Party member' : undefined })}>
-        <span style:color="var(--accent)"><Icon name={partyNote ? 'users' : type?.icon ?? 'file-text'} size={13} /></span>{partyNote ? 'Party' : type?.plural ?? 'Pages'}
+        <span style:color="var(--accent)"><Icon name={partyNote ? app.categoryById.get('_party')?.icon ?? 'users' : type?.icon ?? 'file-text'} size={13} /></span>{partyNote ? app.categoryName('', true) : type?.plural ?? 'Pages'}
       </button>
       {#if parent}<span class="sep">/</span><button class="crumb" onclick={()=>{
         app.go({name:'page',id:parent.id});

@@ -1,4 +1,5 @@
 <script lang="ts" module>
+  import GripVertical from '@lucide/svelte/icons/grip-vertical';
   import MkFlameKindling from '@lucide/svelte/icons/flame-kindling';
   import MkLandmark from '@lucide/svelte/icons/landmark';
   import MkPyramid from '@lucide/svelte/icons/pyramid';
@@ -184,7 +185,7 @@
   export const ICONS = {
     'activity':DmActivity, 'anchor':DmAnchor, 'arrow-down-to-line':DmArrowDownToLine, 'battery-low':DmBatteryLow, 'bed':DmBed, 'biceps-flexed':DmBicepsFlexed, 'bone':DmBone, 'box':DmBox, 'cloud-lightning':DmCloudLightning, 'crosshair':DmCrosshair, 'dice-5':DmDice5, 'footprints':DmFootprints, 'grid-3x3':DmGrid3x3, 'hammer':DmHammer, 'hand':DmHand, 'heart-crack':DmHeartCrack, 'lamp':DmLamp, 'message-circle-question':DmMessageCircleQuestion, 'move-horizontal':DmMoveHorizontal, 'piggy-bank':DmPiggyBank, 'rabbit':DmRabbit, 'sailboat':DmSailboat, 'shield-half':DmShieldHalf, 'spade':DmSpade, 'target':DmTarget, 'utensils':DmUtensils, 'armchair':DmArmchair, 'sliders-horizontal':DmSlidersHorizontal,
     archive:Archive, 'door-open':DoorOpen, lock:Lock, 'lock-open':LockOpen, waves:Waves, orbit:Orbit, route: Route, ruler: Ruler, 'brick-wall': BrickWall, circle: Circle, triangle: Triangle, 'grid-2x2': Grid2X2,
-    puzzle:Puzzle, shuffle:Shuffle, 'cloud-sun':CloudSun, 'file-plus':FilePlus,
+    'grip-vertical':GripVertical, puzzle:Puzzle, shuffle:Shuffle, 'cloud-sun':CloudSun, 'file-plus':FilePlus,
     dna:Dna, crown:Crown, wand:Wand, star:Star, tent:Tent, sword:Sword,
     'beer': IcBeer,
     'store': IcStore,
@@ -228,7 +229,9 @@
   } as const;
 
   /** Icons offered when editing a type. */
-  export const TYPE_ICONS = ['dna','leaf', 'user-round', 'map-pin', 'castle', 'shield', 'scroll-text', 'calendar-days', 'gem', 'paw-print', 'hourglass', 'book-open', 'feather', 'swords', 'sparkles', 'map', 'file-text', 'layers'];
+  export const TYPE_ICONS = ['user-round', 'users', 'crown', 'skull', 'ghost', 'globe', 'map', 'map-pin', 'compass', 'castle', 'landmark', 'tent', 'church', 'mountain', 'trees',
+    'store', 'ship', 'orbit', 'shield', 'swords', 'wand', 'flask-conical', 'anvil', 'gem', 'coins', 'key-round', 'box', 'paw-print', 'dna', 'leaf', 'book-open',
+    'scroll-text', 'feather', 'file-text', 'layers', 'hourglass', 'calendar-days', 'moon-star', 'star', 'sparkles', 'music', 'flag'];
 </script>
 
 <script lang="ts">

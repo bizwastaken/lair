@@ -76,6 +76,12 @@ Automatic columns prioritise populated worldbuilding fields and adapt to the pan
 
 Expand a collection to browse its starter folders. Open Atlas → Settlements and click + to add a town, village or city. Atlas uses the same groups when you create a place from a map pin. Look under **Routes** for passes and portals, **Dungeons** for crypts and lairs, and **Planes** for demiplanes. **Worlds** holds the worlds themselves. The sidebar groups notes by subtype and keeps child pages with their parents. These folders are views of your campaign database. Changing a subtype can move a note between groups without moving files on disk.
 
+### Your own sidebar
+
+Choose **Customise sidebar** under the note index, or right-click any category. Rename a category, change its icon, drag it to another place, hide it, or add your own. Groups such as World Encyclopedia can be renamed, moved, added and removed too. **Start from** applies a ready-made set: Everything, Essentials, One-shot or Science fiction. A new world asks which one you want.
+
+Hidden categories stay in search, links and tools, and the sidebar filter still finds their notes. Built-in categories can be hidden but not removed, because tools save notes to them. When you remove a category of your own, its notes move to the category you choose first. **Undo** takes back each change until you close the world.
+
 Ctrl-click a page or press Shift + Enter in search to open it alongside another note. Drag the divider to resize the panes. Double-click it to restore equal widths. In narrow panes, select Show infobox to reveal the picture and facts.
 
 Notes and map previews share a heading and a short list of worldbuilding facts. Edit the values directly in the note or open All properties for the full worldbuilding fields. Character references lead with role, ancestry, whereabouts and faction. Existing combat values stay in the campaign and are available to initiative.

@@ -23,12 +23,13 @@
     return noteKinds(t,key).sort((a,b)=>rankSub(a)-rankSub(b));
   }
   const rank=(id:string)=>order.includes(id)?order.indexOf(id):order.length;
-  const types=$derived([...app.types].sort((a,b)=>rank(a.id)-rank(b.id)));
+  // A category hidden from the sidebar is still found by searching.
+  const types=$derived(app.types.filter(t=>query.trim()||!app.categoryById.get(t.id)?.hidden).sort((a,b)=>rank(a.id)-rank(b.id)));
   const terms=$derived(query.trim().toLowerCase().split(/\s+/));
   const matches=(value:string)=>terms.every(term=>value.toLowerCase().includes(term==='oneshot'?'one-shot':term));
   let selected=$state('');
   let scroll:HTMLDivElement;
-  const people=$derived(types.find(t=>t.id===ids.get('character')));
+  const people=$derived(app.types.find(t=>t.id===ids.get('character')));
   const current=$derived(types.find(t=>t.id===selected)??types[0]);
   function sections(t:PageType){
     const prefix=t.name+' '+t.plural+' ';
@@ -98,7 +99,7 @@
         <h3>Card types</h3>
         {#each types as t (t.id)}
           <button aria-pressed={current===t&&!query.trim()} onclick={()=>choose(t)}>
-            <Icon name={t.icon} size={15}/>{t.id==='quest'?'Quest log':t.name}
+            <Icon name={t.icon} size={15}/>{t.id==='quest'&&t.name==='Quest'?'Quest log':t.name}
             <Icon name="chevron-right" size={13}/>
           </button>
         {/each}

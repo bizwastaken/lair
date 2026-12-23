@@ -29,6 +29,7 @@ src/lib/api/local.ts       LairApi over localStorage (browser preview); mirrors 
 src/lib/store.svelte.ts    App state (app.pages, app.types, app.view...) and navigation (app.go)
 src/lib/types.ts           Shared types; mirror the Rust structs
 src/lib/seed.ts            Starter types/templates (match the owner's Obsidian templates)
+src/lib/categories.ts, categoryEdits.svelte.ts, components/SidebarScreen.svelte   Sidebar categories: names, groups, order, hiding, ready-made sets (setting sidebarV1). Show a category's name with app.categoryName
 src/lib/markdown.ts        Markdown + [[wikilinks]] + callouts + secrets (read-only rendering)
 src/lib/editor/            LiveEditor: CodeMirror 6 live preview used on pages (write straight on the page)
 src/lib/palettes.ts        Colour palettes (setting `palette`) and corner radius (setting `corners`)

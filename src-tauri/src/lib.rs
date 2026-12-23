@@ -304,6 +304,11 @@ fn delete_type(s: State<AppState>, id: String) -> R<()> {
 }
 
 #[tauri::command]
+fn move_notes(s: State<AppState>, ids: Vec<String>, type_id: String) -> R<Vec<String>> {
+    with_db(&s, |db| db.move_notes(&ids, &type_id))
+}
+
+#[tauri::command]
 fn list_pages(s: State<AppState>) -> R<Vec<PageSummary>> {
     with_db(&s, |db| db.list_pages())
 }
@@ -553,6 +558,7 @@ pub fn run() {
             list_types,
             save_type,
             delete_type,
+            move_notes,
             list_pages,
             thread_sources,
             note_facts,

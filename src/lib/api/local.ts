@@ -172,6 +172,13 @@ export const localApi: LairApi = {
     db.types = db.types.filter((t) => t.id !== id);
     save();
   },
+  async moveNotes(ids, typeId) {
+    if (!db.types.some((t) => t.id === typeId)) throw 'That category does not exist.';
+    const moving = db.pages.filter((p) => ids.includes(p.id) && p.type_id !== typeId);
+    for (const p of moving) p.type_id = typeId;
+    save();
+    return moving.map((p) => p.id);
+  },
   async listPages() {
     return db.pages.map(summary).sort(byTitle);
   },

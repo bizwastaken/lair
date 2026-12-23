@@ -5,11 +5,12 @@
   import PaneButton from './PaneButton.svelte';
   import ModulesPanel from './ModulesPanel.svelte';
   import {toolkit,showTool,isOpen,toggleTool,tools,toolOn,type Tool} from '../toolkit.svelte';
+  import {categoryEdits} from '../categoryEdits.svelte';
   import {drawer} from '../tools/reference.svelte';
   import Icon from './Icon.svelte';
   import type { PageSummary } from '../types';
   import {hinted} from '../shortcuts.svelte';
-  import {listsGroup} from '../books';
+  import {isHidden,isNotepad} from '../categories';
   import {moduleForView} from '../modules/core';
   import { pageMenu, showMenu } from '../contextmenu.svelte';
 
@@ -55,26 +56,21 @@
   }
   const titleOrder=new Intl.Collator(undefined,{numeric:true,sensitivity:'base'});
   const groups=$derived.by(()=>{
-    const ids=cardTypeIds(app.types);
-    const result=app.types.map(type=>{
-      const key=[...ids].find(([,id])=>id===type.id)?.[0]??type.id;
-      const label=({notepad:'Saved notepads',location:'Atlas',session:'Session Notes',quest:'Quest Board',creature:'Bestiary'} as Record<string,string>)[key]??type.plural;
-      const log=['session','quest','notepad','note','party'].includes(key);
-      return {type,label,log,id:type.id,party:false,key};
-    });
-    const people=result.find(g=>g.key==='character');
-    if(people&&!result.some(g=>g.key==='party')){
-      result.push({...people,id:'_party',label:'Party',party:true,log:true});
-    }
+    const result=app.categories.flatMap(section=>section.cats.map(c=>({...c,label:c.name,section:section.id})));
+    // Saved notepads have their own button above, so only a filter lists them.
+    const pads=filter.trim()?app.types.filter(isNotepad):[];
+    for(const type of pads)result.push({id:type.id,type,party:false,key:'notepad',builtIn:true,name:'Saved notepads',label:'Saved notepads',one:type.name,icon:type.icon,section:app.categories.at(-1)!.id});
     const splitParty=result.some(g=>g.party);
-    return result.filter(g=>g.key!=='notepad'||filter.trim()).map(g=>{
+    return result.map(g=>{
       const pages=g.key==='character'&&!g.party&&filter.trim()?findPeople(feed.people,filter).map(p=>p.page):app.pages.filter(p=>p.type_id===g.type.id&&
         (g.key!=='character'||!splitParty||g.party===isPartyMember(p.subtype))&&
         p.title.toLowerCase().includes(filter.toLowerCase()));
       if(g.key==='session')pages.sort((a,b)=>titleOrder.compare(a.title,b.title));
       return {...g,pages,folders:foldersFor(g.key,g.type,pages,g.party)};
-    }).filter(g=>filter?g.pages.length:g.party||listsGroup(app.kind,g.key,g.pages.length));
+    }).filter(g=>filter?g.pages.length:!isHidden(g,app.kind,g.pages.length));
   });
+  const hiddenCount=$derived(filter?0:app.categories.reduce((n,g)=>n+g.cats.length,0)-groups.length);
+  const customise=(category?:string)=>app.go({name:'sidebar',category});
   function create(g:typeof groups[number],kind:string|undefined=g.party?'Party member':undefined){
     if(g.key==='session'&&!kind)return app.openGallery(g.type.id);
     if(kind===undefined)return app.chooseNote(g.type.id);
@@ -82,7 +78,7 @@
     return t?app.createFrom(t):app.newPage(g.type.id,'',{subtype:kind});
   }
   function fold(section:typeof groups,shut:boolean){
-    if(section[0])collapsed[section[0].log?'Adventure Log':'World Encyclopedia']=false;
+    if(section[0])collapsed['group/'+section[0].section]=false;
     for(const g of section)collapsed[g.id]=shut;
   }
   function openGroup(g:typeof groups[number]){
@@ -102,7 +98,7 @@
       for(const g of groups){
         const folder=g.folders.find(f=>f.pages.some(p=>p.id===view.id));
         if(!folder)continue;
-        collapsed[g.log?'Adventure Log':'World Encyclopedia']=false;
+        collapsed['group/'+g.section]=false;
         collapsed[g.id]=false;
         collapsed[g.id+'/'+folder.label]=false;
         break;
@@ -169,15 +165,17 @@
   {/if}
 
 
-    {#each ['World Encyclopedia','Adventure Log'] as heading,i}
-      {@const section=groups.filter(g=>g.log===!!i)}
-      {#if section.length||i===1&&!filter}
+    {#each app.categories as {id,name:title} (id)}
+      {@const heading='group/'+id}
+      {@const section=groups.filter(g=>g.section===id)}
+      {#if section.length}
         <button class="division label" aria-expanded={!!filter||!collapsed[heading]} onclick={()=>collapsed[heading]=!collapsed[heading]}
           oncontextmenu={e=>showMenu(e,[
             {label:'New note',icon:'plus',run:()=>app.quickCreate()},{sep:true},
             {label:'Open every folder',icon:'chevron-down',run:()=>fold(section,false)},
-            {label:'Close every folder',icon:'chevron-right',run:()=>fold(section,true)}])}>
-          <Icon name={collapsed[heading]&&!filter?'chevron-right':'chevron-down'} size={13}/>{heading}
+            {label:'Close every folder',icon:'chevron-right',run:()=>fold(section,true)},{sep:true},
+            {label:'Customise sidebar',icon:'pencil',run:()=>customise()}])}>
+          <Icon name={collapsed[heading]&&!filter?'chevron-right':'chevron-down'} size={13}/><span class="t">{title}</span>
         </button>
       {/if}
       {#each filter||!collapsed[heading]?section:[] as g (g.id)}
@@ -189,21 +187,24 @@
           class:active={g.key==='notepad'?app.view.name==='notepad':activeType===g.type.id&&app.view.name==='type'&&g.party===(app.view.subtype==='Party member')}
           oncontextmenu={(e) =>
             showMenu(e, [
-              { head: g.label, icon: g.party ? 'users' : g.key === 'location' ? 'globe' : g.type.icon, hint: g.pages.length ? String(g.pages.length) : undefined },
-              { label: `New ${(g.party?'Party member':g.type.name).toLowerCase()}`, icon: 'plus', run: () => void create(g) },
-              { label: `Open all ${g.label.toLowerCase()}`, icon: g.type.icon, run: () => openGroup(g) },
+              { head: g.label, icon: g.icon, hint: g.pages.length ? String(g.pages.length) : undefined },
+              { label: `New ${g.one.toLowerCase()}`, icon: 'plus', run: () => void create(g) },
+              { label: `Open all ${g.label.toLowerCase()}`, icon: g.icon, run: () => openGroup(g) },
               { label: open ? 'Collapse' : 'Expand', icon: open ? 'chevron-right' : 'chevron-down', run: () => void (collapsed[g.id] = open) },
+              ...(g.key==='notepad'?[]:[{ sep: true },
+                { label: 'Hide from sidebar', icon: 'eye-off', run: () => void categoryEdits.hide(g,true) },
+                { label: 'Rename or change icon', icon: 'pencil', run: () => customise(g.id) }]),
             ])}
         >
           <button class="caret" onclick={() => (collapsed[g.id] = open)} aria-label={(open ? "Collapse " : "Expand ")+g.label} aria-expanded={open}>
             <Icon name={open ? 'chevron-down' : 'chevron-right'} size={13} />
           </button>
-          <button class="group-title" aria-label={g.key==='location'?'Atlas locations':g.label} onclick={() => openGroup(g)}>
-            <span class="type-icon"><Icon name={g.party?'users':g.key==='location'?'globe':g.type.icon} size={15} stroke={1.85} /></span>
+          <button class="group-title" aria-label={g.label} onclick={() => openGroup(g)}>
+            <span class="type-icon"><Icon name={g.icon} size={15} stroke={1.85} /></span>
             <span class="t">{g.label}</span>
             <span class="count">{app.prefs.showCounts&&g.pages.length || ''}</span>
           </button>
-          <button class="add" title={`New ${(g.party?'Party member':g.type.name)}`} onclick={() => create(g)}>
+          <button class="add" title={`New ${g.one}`} onclick={() => create(g)}>
             <Icon name="plus" size={13} />
           </button>
         </div>
@@ -249,6 +250,7 @@
       {/each}
     {/each}
     {#if !filter}
+      <button class="customise" onclick={()=>customise()}><Icon name="sliders-horizontal" size={13}/>Customise sidebar{hiddenCount?` (${hiddenCount} hidden)`:''}</button>
       {#each resources.filter(([heading,items])=>(heading==='Assets'?app.prefs.showAssets:app.prefs.showLibrary)&&items.some(listed)) as [heading,items]}
         <button class="division label" aria-expanded={!collapsed[heading]} onclick={()=>collapsed[heading]=!collapsed[heading]}>
           <Icon name={collapsed[heading]?'chevron-right':'chevron-down'} size={13}/>{heading}
@@ -275,7 +277,7 @@
         {/if}
       {/each}
     {/if}
-    {#if !groups.length}<div class="no-results">No matching notes</div>{/if}
+    {#if filter&&!groups.length}<div class="no-results">No matching notes</div>{/if}
   </nav>
   <ModulesPanel pick={name=>{drawer.close();showTool(name)}}/>
   <footer>
@@ -325,6 +327,8 @@
     font:600 10px/1.6 var(--font-ui); letter-spacing:.15em; text-transform:uppercase; color:var(--ink-2);
   }
   .division{display:flex;font-family:var(--font-ui);font-style:normal;text-transform:uppercase;align-items:center;gap:6px;color:var(--nav-accent);width:100%;padding:11px 2px 6px;letter-spacing:.12em;font-size:10px;font-weight:600}
+  .customise{display:flex;align-items:center;gap:8px;width:100%;padding:7px 4px;margin-top:4px;font-size:12px;text-align:left;color:var(--ink-3)}
+  .customise:hover{color:var(--ink)}
   .division:not(:first-child){border-top:1px solid var(--line);margin-top:8px}
   .tree {
     flex: 1;

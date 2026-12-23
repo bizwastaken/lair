@@ -36,7 +36,7 @@
   const found=$derived(query?OPTIONS.filter(o=>(!o.module||app.moduleOn(o.module))&&[o.label,o.hint,o.section,label(o.tab)].join(' ').toLowerCase().includes(query)):[]);
   const PAGES:Record<string,string>={general:'version update startup github',campaign:'world name genre secrets folder switch assets library',
     look:'appearance style theme palette colour accent font heading banner backdrop artwork corners scrollbar cartography',hotkeys:'keyboard shortcuts keys',
-    types:'properties fields template icons colours',calendar:'months weekdays moons eras today date',core:'plugins tools switch off '+CORE_MODULES.map(m=>m.name).join(' '),
+    types:'properties fields template icons colours sidebar categories hide reorder rename',calendar:'months weekdays moons eras today date',core:'plugins tools switch off '+CORE_MODULES.map(m=>m.name).join(' '),
     community:'plugins beta install permissions'};
   const pages=$derived(query?SETTINGS_TABS.filter(t=>(t.label+' '+(PAGES[t.id]??'')).toLowerCase().includes(query)):[]);
   function label(id:string){return SETTINGS_TABS.find(t=>t.id===id)?.label??CORE_MODULES.find(m=>'core:'+m.id===id)?.name??''}
