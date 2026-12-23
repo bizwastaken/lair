@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {beside,byLetter,flyout,step} from '../src/lib/menu.ts';
+import {beside,byLetter,flyout,step,towards} from '../src/lib/menu.ts';
 const room={w:1000,h:700},size={w:200,h:300};
 test('a menu opens from the pointer, towards the side with room',()=>{
   assert.deepEqual(beside({x:100,y:100},size,room),{x:100,y:100,from:'left top'});
@@ -15,6 +15,16 @@ test('a menu that fits on neither side still stays on screen',()=>{
 test('a second menu sits beside its row and flips at the edge',()=>{
   assert.equal(flyout({x:100,y:50,w:200,h:30},size,room).x,304);
   assert.deepEqual(flyout({x:780,y:600,w:200,h:30},size,room),{x:576,y:392,from:'right top'});
+});
+test('only a pointer on its way into the second menu keeps it open',()=>{
+  const menu={x:300,y:100,w:200,h:200};
+  assert.equal(towards({x:200,y:110},{x:206,y:116},menu),true);
+  assert.equal(towards({x:200,y:110},{x:200,y:116},menu),false);
+  assert.equal(towards({x:200,y:110},{x:201,y:116},menu),false);
+  assert.equal(towards({x:200,y:110},{x:190,y:112},menu),false);
+  // The same when it opened on the left.
+  assert.equal(towards({x:600,y:110},{x:592,y:114},menu),true);
+  assert.equal(towards({x:600,y:110},{x:608,y:114},menu),false);
 });
 test('arrow keys skip dividers and disabled rows, and go round',()=>{
   const rows=[false,true,false,true];

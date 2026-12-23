@@ -375,7 +375,6 @@
     color: var(--ink-2);
     cursor: move;
     opacity: 0;
-    transition: opacity 0.15s;
   }
   .widget:hover .grip {
     opacity: 1;
@@ -392,7 +391,6 @@
     border-bottom: 2px solid var(--accent);
     border-radius: 0 0 4px 0;
     opacity: 0;
-    transition: opacity 0.15s;
   }
   .widget:hover .resizer,
   .dragging .resizer {
@@ -646,7 +644,7 @@
     overflow: hidden;
     border: 1px solid var(--line);
     background: rgba(0, 0, 0, 0.2);
-    transition: all 0.18s ease;
+    transition: transform 0.14s ease-out;
   }
   .tile:hover {
     transform: translateY(-2px);

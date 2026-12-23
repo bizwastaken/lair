@@ -181,7 +181,6 @@ h4,
   color: var(--ink-2);
   font-size: 12.5px;
   letter-spacing: 0.01em;
-  transition: all 0.18s ease;
   white-space: nowrap;
 }
 .chip:hover {
@@ -207,7 +206,6 @@ h4,
   color: var(--ink-2);
   border: 1px solid var(--line);
   background: var(--glass-soft);
-  transition: all 0.15s ease;
 }
 .btn:hover {
   color: var(--ink);
@@ -262,7 +260,6 @@ h4,
   background: var(--bg-input);
   color:var(--ink);
   outline: none;
-  transition: border-color 0.15s;
 }
 .input:focus {
   border-color: color-mix(in srgb, var(--accent) 50%, transparent);
@@ -299,13 +296,14 @@ kbd {
   color: var(--ink-3);
 }
 
+/* Movement is decoration: what opens is readable from the first frame, and hovering answers at once. */
 .fade-in {
-  animation: fade-in 0.45s ease both;
+  animation: fade-in 0.14s ease-out both;
 }
 @keyframes fade-in {
   from {
-    opacity: 0;
-    transform: translateY(6px);
+    opacity: 0.5;
+    transform: translateY(4px);
   }
 }
 
@@ -433,7 +431,6 @@ kbd {
   color: var(--link);
   text-decoration: none;
   border-bottom: 1px solid color-mix(in srgb, var(--link) 35%, transparent);
-  transition: border-color 0.15s;
 }
 .wikilink:hover {
   border-bottom-color: currentColor;
