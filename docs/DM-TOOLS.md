@@ -48,7 +48,7 @@ From this update onwards, each campaign database keeps up to 24 snapshots per no
 
 ## Find a note
 
-World Encyclopedia holds the Atlas, Bestiary and other reference collections. Adventure Log groups the Quest Board, Session Notes and Party. Notepad sits below Cartography. Its Random section shares a draft with the Dashboard. Open **Party** under Adventure Log to add or browse party members. Characters holds NPCs, merchants and patrons. Older Hero, Villain and Mage notes keep their original labels under NPCs. To move a character into Party, change Kind to Party member on the note.
+World Encyclopedia holds the Atlas, Bestiary and other reference collections. Adventure Log groups the Quest Board, Session Notes and Party. Notepad sits below Cartography. Its writing is shared with the Dashboard’s Idea pad. Open **Party** under Adventure Log to add or browse party members. Characters holds NPCs, merchants and patrons. Older Hero, Villain and Mage notes keep their original labels under NPCs. To move a character into Party, change Kind to Party member on the note.
 
 ### Party overview
 
@@ -180,7 +180,9 @@ Open **Settings → Appearance** or search for **Appearance** with Ctrl + K. Cha
 
 **Artwork** controls built-in paintings, the campaign banner and the backdrop. Each note keeps its own banner and infobox picture. Use More to change or hide a note banner, or restore the painting. Dropping a picture on a note changes the infobox picture. Reset keeps your custom images.
 
-Click Save to notepad or press Ctrl + Enter in the draft. Choose a new notepad and folder or append the text to an existing notepad. Saving clears the draft after the note is saved. Open **Notepad** below Cartography to browse saved ideas, track tasks and deadlines or add goals to the Party. Each of the three quick rolls has a table selector. Use Random Events to roll an event, complication or rumour.
+Open **Notepad** below Cartography. It starts as a page you write on like any note, with the same formatting, `/` blocks and `[[` links. Choose **Customise** to add Quick rolls, To-Do, Timeframes, Players’ Personal Goals, Random Events or extra writing. Drag sections to move them, rename them, or make them half width. **Just a page**, **Page and tools** and **Original layout** set the whole page at once. Taking a section off keeps what is in it.
+
+Press Ctrl + Enter in the writing, or click **Turn into a note** (**Save to notepad** on the Dashboard). Choose a new notepad and folder or append the text to an existing notepad. Saving clears the draft after the note is saved. Saved notes are listed under the page. Each of the three quick rolls has a table selector, and **Add to my writing** puts a result on the page.
 
 ### Session Notes
 

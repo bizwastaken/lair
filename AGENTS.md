@@ -37,6 +37,7 @@ src/lib/calendar-ui/       Month grid, timeline screen, calendar editor, in-worl
 src/lib/props/             Page properties: type fields + per-page fields (props._fields) + extra frontmatter keys
 src/lib/templates.ts       Guided templates; prompts are `%%? question %%` lines under headings
 src/lib/dashboard.ts       Home board layout (setting `dashboard4`, pixels; view in `dashboardView`)
+src/lib/notepad.ts         Notepad layout (setting `notepadLayoutV1`); components/NotepadGrid.svelte arranges it, NotepadWriting.svelte is the note editor in a section
 src/lib/widgets/           Home widgets (party, calendar, initiative, soundbar, rules, dice, map/VTT...)
 src/lib/tools/             Table tools ported from the Wayfarer Obsidian plugins: initiative (setting `initiative`),
                            compendium (<world>/compendium.json.gz, copied from the vault on import; never commit it),

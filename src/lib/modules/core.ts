@@ -23,7 +23,7 @@ export const CORE_MODULES:CoreModule[]=[
   {id:'statblocks',name:'Statblock Builder',icon:'scroll-text',group:'Preparation',tools:['Statblock Builder'],core:'Creatures are made and edited here',text:'Make and edit your own creatures.'},
   {id:'shops',name:'Shops',icon:'store',group:'Preparation',tools:['Shops'],text:'Stock shops and record sales.'},
   {id:'templates',name:'Templates',icon:'file-text',group:'Preparation',tools:['Templates'],core:'New notes start here',text:'Start notes from a layout.'},
-  {id:'notepad',name:'Notepad',icon:'feather',group:'Preparation',views:['notepad'],text:'Write down quick ideas before they have a home.'},
+  {id:'notepad',name:'Notepad',icon:'feather',group:'Preparation',views:['notepad'],text:'A page for quick ideas, with rolls, tasks and other sections you can add.'},
   {id:'cartography',name:'Cartography',icon:'map',group:'World',views:['maps','map'],text:'World maps with pins, routes and territories.'},
   {id:'timeline',name:'Timeline',icon:'chart-gantt',group:'World',views:['timeline'],text:'See dated notes in order on your calendar.'},
   {id:'webs',name:'Webs',icon:'network',group:'World',views:['graph'],text:'Family trees, diplomacy and the note graph.'},
