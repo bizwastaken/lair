@@ -14,8 +14,8 @@
   import {ownKey} from './scenery';
   import {pickMapFiles,readMap} from '../../lib/mapFile';
   import {menu,showMenu,type MenuItem} from '../../lib/contextmenu.svelte';
-  import {groundImage,groundOf,grounds,mapName,squaresIn,type Ground} from './grounds';
-  import {newScene} from './scene';
+  import {groundImage,groundOf,grounds,isWide,mapName,squaresIn,tvSquares,type Ground} from './grounds';
+  import {newScene,type Scene} from './scene';
   import {readStart} from './tablePrefs';
 
   let maps=$state<BattleMap[]>();
@@ -83,13 +83,17 @@
   const adding=(folder='')=>[
     {label:'Choose pictures or videos',icon:'image-plus',run:async()=>addPictures(await pickMapFiles(),folder)},{sep:true},
     ...kinds.map(([kind,[label,icon]])=>({label,icon,run:()=>addGround(kind,folder)}))] satisfies MenuItem[];
+  /** A map already on one of the older 3:2 grounds stays that shape, so nothing on it moves. */
+  const groundFor=(kind:Ground,now?:string)=>groundImage(kind,!groundOf(now)||isWide(now));
   // Changing the picture keeps the last one until another map is opened, in case it was a slip.
-  let before=$state.raw<BattleMap>();
-  async function swap(image:string){
+  let before=$state.raw<BattleMap&{squares?:Pick<Scene,'grid'|'dx'|'dy'>}>();
+  async function swap(image:string,squares?:Pick<Scene,'grid'|'dx'|'dy'>){
     if(!selected||image===selected.image)return;
     const old=$state.snapshot(selected);
     await save({...old,image});
-    if(selected?.image===image)before=old;
+    if(selected?.image!==image)return;
+    if(isWide(image)&&!isWide(old.image))squares={grid:tvSquares.across,dx:0,dy:0};
+    before={...old,squares:squares&&field?.regrid(squares)};
   }
   // Pictures and videos dropped anywhere on the VTT become battlemaps.
   let over=$state(false);
@@ -121,7 +125,7 @@
 <div class="table" ondragovercapture={e=>{if(files(e)){e.preventDefault();over=true}}} ondragleave={e=>{if(!(e.currentTarget as Element).contains(e.relatedTarget as Node))over=false}} ondropcapture={drop}>
   <header>
     <Icon name="swords" size={19}/><h1>VTT</h1>
-    <span class="title" title={selected?.name}>{maps?selected?.name??'Blank mat':''}</span>
+    <span class="title" title={selected?.name}>{maps?selected?.name??'Default map':''}</span>
     <button class="btn small ghost" title="Clear what you have put on this map" aria-haspopup="menu" disabled={!field?.clearable().length} onclick={e=>under(e,field!.clearable())}>Clear</button>
     <button class="btn small ghost" class:live={tv.open&&!tv.black} aria-expanded={tv.panel} onclick={()=>panel(!tv.panel)}><Icon name="monitor" size={14}/>{!tv.open?'Player screen':tv.black?'TV is black':'TV is on'}</button>
     <button class="btn small ghost" class:live={settings} aria-expanded={settings} onclick={()=>{if(!settings)panel(false);settings=!settings}}><Icon name="settings" size={14}/>Settings</button>
@@ -134,18 +138,25 @@
       <Row label="Map">
         <div class="looks">
           <button type="button" aria-pressed={!groundOf(selected.image)&&!!selected.image} disabled={busy} onclick={async()=>{const [file]=await pickMapFiles(false),p=file&&await readMap(file);if(p)await swap(p.url)}}>{#if selected.image&&!groundOf(selected.image)}<img src={mapPicture(selected.image)} alt=""/>{:else}<span><Icon name="image-plus" size={18}/></span>{/if}{groundOf(selected.image)||!selected.image?'Picture or video':'Replace'}</button>
-          {#each kinds as [kind,[label]]}<button type="button" aria-pressed={groundOf(selected.image)===kind} disabled={busy} onclick={()=>swap(groundImage(kind))}><img src={mapPicture(groundImage(kind))} alt=""/>{label}</button>{/each}
+          {#each kinds as [kind,[label]]}<button type="button" aria-pressed={groundOf(selected.image)===kind} disabled={busy} onclick={()=>swap(groundFor(kind,selected?.image))}><img src={mapPicture(groundImage(kind))} alt=""/>{label}</button>{/each}
         </div>
       </Row>
-      {#if before&&before.id===selected.id&&before.image!==selected.image}<Row label="Changed by mistake?"><button class="btn small" disabled={busy} onclick={()=>before&&swap(before.image)}>Restore previous map</button></Row>{/if}
+      {#if before&&before.id===selected.id&&before.image!==selected.image}<Row label="Changed by mistake?"><button class="btn small" disabled={busy} onclick={()=>before&&swap(before.image,before.squares)}>Restore previous map</button></Row>{/if}
+    {:else}
+      <Row label="Ground" hint="What shows when no battlemap is open. On a plain mat, players also see the walls you draw.">
+        <div class="looks">
+          {#each kinds as [kind,[label]]}<button type="button" aria-pressed={field?.ground()===kind} onclick={()=>field?.lay(kind)}><img src={mapPicture(groundImage(kind))} alt=""/>{label}</button>{/each}
+          <button type="button" aria-pressed={!field?.ground()} onclick={()=>field?.lay()}><span></span>Plain</button>
+        </div>
+      </Row>
     {/if}
   {/snippet}
   <div class="body">
   <div class="stage">
   {#if over}<div class="dropping">Drop to add to your library</div>{/if}
-  {#if tv.panel}<TvControls id={mapKey} name={selected?.name??'blank mat'} onclose={()=>panel(false)}/>{/if}
+  {#if tv.panel}<TvControls id={mapKey} name={selected?.name??'the default map'} onclose={()=>panel(false)}/>{/if}
   {#if maps}
-    {#key selected?.id}<Battlefield bind:this={field} map={selected} bind:settings basics={selected?basics:undefined}/>{/key}
+    {#key selected?.id}<Battlefield bind:this={field} map={selected} bind:settings {basics}/>{/key}
   {/if}
   </div>
   {#if library.open&&maps}<MapLibrary {maps} {id} {busy} {choose} {duplicate} {remove} {adding} add={e=>under(e,adding())} rename={(map,name)=>save({...map,name},{stay:true})}/>{/if}

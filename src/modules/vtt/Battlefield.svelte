@@ -6,7 +6,7 @@
   import {detached} from '../../lib/panes.svelte';
   import Icon from '../../lib/components/Icon.svelte';
   import type {BattleMap} from '../../lib/types';
-  import {newScene,place,calibrate,distance,squareCenter,squares,pathCells,areaInks,areaStart,areaEnd,areaSize,slideArea,roomWalls,type Area,type AreaKind,type MapNote,type Scene,type Point,type Token,type Stroke,type Wall} from './scene';
+  import {newScene,untouched,place,calibrate,distance,squareCenter,squares,pathCells,areaInks,areaStart,areaEnd,areaSize,slideArea,roomWalls,type Area,type AreaKind,type MapNote,type Scene,type Point,type Token,type Stroke,type Wall} from './scene';
   import {bendTo,nearest,opening,openWall,part,roundWall,wallAt,wallPath,type Run} from './walls';
   import {sightOutline,outlinePath,crosses,cutWalls} from './sight';
   import {circlePath,reaches,shapePath,squaresAlong,type Reach} from './fog';
@@ -27,6 +27,7 @@
   import {mapPicture} from './picture';
   import MovingMap from '../../lib/components/MovingMap.svelte';
   import {isMoving} from '../../lib/moving';
+  import {defaultGround,groundImage,groundOf,isWide,tvSquares,type Ground} from './grounds';
   import {barrierName,matchAll,shutters,wallStyles,type WallStyle} from './barriers';
   import {along} from './walls';
   import {showMenu,type MenuItem} from '../../lib/contextmenu.svelte';
@@ -37,11 +38,19 @@
   import {readStart,readTable,startFrom} from './tablePrefs';
 
   let {map,settings=$bindable(false),basics}:{map?:BattleMap;settings?:boolean;basics?:Snippet}=$props();
-  const picturePath=$derived(mapPicture(map?.image));
-  /** The map's video or GIF. It lies under the drawing, which then leaves its picture out. */
-  const moving=$derived(isMoving(map?.image)?map!.image:'');
   const key=untrack(()=>'battle.'+(map?.id??'blank'));
-  let scene=$state<Scene>({...newScene(),...untrack(()=>app.settings[key]?{}:readStart(app.settings.vttStartV1)),...structuredClone($state.snapshot(app.settings[key] as Scene|undefined))});
+  /** The grounds that come with the app start at the TV's size. */
+  function startSize():Partial<Scene>{
+    const kept=app.settings[key] as Scene|undefined;
+    if(map)return !kept&&isWide(map.image)?{grid:tvSquares.across}:{};
+    const ground=defaultGround(kept);
+    return ground!==undefined&&kept?.ground===undefined?{ground,grid:tvSquares.across}:{};
+  }
+  let scene=$state<Scene>({...newScene(),...untrack(()=>app.settings[key]?{}:readStart(app.settings.vttStartV1)),...structuredClone($state.snapshot(app.settings[key] as Scene|undefined)),...untrack(startSize)});
+  const image=$derived(map?map.image:scene.ground);
+  const picturePath=$derived(mapPicture(image));
+  /** The map's video or GIF. It lies under the drawing, which then leaves its picture out. */
+  const moving=$derived(isMoving(image)?image!:'');
   initiative.sync();
   const ownScenery=untrack(()=>ownKey(map?.id??'blank'));
   const behind=$derived(sceneryPicture(scene.scenery,app.settings[ownScenery]));
@@ -52,7 +61,7 @@
     try{await app.setSetting(ownScenery,src);scene.scenery='own';save()}catch{app.notify('Could not save that picture.','error')}
   }
   const table=$derived(readTable(app.settings.vttV1));
-  let height=$state(800), zoom=$state(1), pan=$state({x:0,y:0});
+  let height=$state(untrack(()=>!map&&scene.ground===''?1200*tvSquares.down/tvSquares.across:800)), zoom=$state(1), pan=$state({x:0,y:0});
   let picture=$state.raw<HTMLImageElement>(),room=$state({w:0,h:0});
   /** Screen pixels to one map unit, and where the map's corner is. */
   const unit=$derived(Math.min(room.w/1200,room.h/height)*zoom);
@@ -121,7 +130,7 @@
   let saved=untrack(()=>$state.snapshot(scene));
   let revision=0;
   // The picture sets the map's height, so nothing goes to the TV before it loads.
-  let ready=$state(untrack(()=>!map?.image));
+  let ready=$state(untrack(()=>!image));
   const onTv=$derived(tv.open&&tv.key===key);
   $effect(()=>{
     if(!onTv||!ready)return;
@@ -569,6 +578,20 @@
     scene.fog=on;scene.strokes=[];look();save();
   }
   /** What can be cleared off this map, for the Clear button. Undo brings it back. */
+  /** The ground when no battlemap is open. It keeps the mat's shape, so nothing on it moves. */
+  export const ground=()=>groundOf(scene.ground);
+  export function lay(kind?:Ground){
+    const tvShape=scene.ground===''||isWide(scene.ground);
+    scene.ground=kind?groundImage(kind,tvShape):tvShape?'':undefined;
+    save();
+  }
+  /** Give the grid another size, if nothing stands on it yet. Returns how it was. */
+  export function regrid(to:Pick<Scene,'grid'|'dx'|'dy'>){
+    if(!untouched(scene))return;
+    const {grid,dx,dy}=scene;
+    Object.assign(scene,to);save();
+    return {grid,dx,dy};
+  }
   export function clearable():MenuItem[]{
     const doors=scene.walls.length,parts:[number,string,string,string,()=>void][]=[
       [scene.tokens.length,'Tokens','users','Tokens',()=>{scene.tokens=[]}],
@@ -774,7 +797,7 @@
 
 <div class="field">
   <div class="surface">
-    {#if map?.image}
+    {#if image}
       <img hidden alt="" src={picturePath} onerror={()=>unreadable=true} onload={e=>{unreadable=false;ready=true;picture=e.currentTarget as HTMLImageElement;height=1200*(e.currentTarget as HTMLImageElement).naturalHeight/(e.currentTarget as HTMLImageElement).naturalWidth;fit()}}/>
     {/if}
     {#if unreadable}<span>This map’s picture can’t be shown. Choose it again under Settings, This map.</span>{/if}
@@ -789,7 +812,7 @@
       onwheel={e=>{e.preventDefault();if(!drag)scale(zoomFactor(e,table.zoomSpeed/100),point(e))}}>
       <defs>
         <pattern id="squares" patternUnits="userSpaceOnUse" width={size} height={size} x={scene.dx*size/100} y={scene.dy*size/100}>
-          <path d={'M0 '+size+' V0 H'+size} fill="none" stroke={scene.gridInk||(map?.image?'var(--on-art)':'var(--ink)')} stroke-width={size*.046*scene.gridWidth/100} opacity={scene.opacity/100}/>
+          <path d={'M0 '+size+' V0 H'+size} fill="none" stroke={scene.gridInk||(image?'var(--on-art)':'var(--ink)')} stroke-width={size*.046*scene.gridWidth/100} opacity={scene.opacity/100}/>
         </pattern>
         <pattern id="veil" patternUnits="userSpaceOnUse" width={size*.4} height={size*.4} patternTransform="rotate(45)">
           <rect width={size*.4} height={size*.4} fill="var(--mat-dark)" fill-opacity={table.shade/100}/>
@@ -798,7 +821,7 @@
         <Mist id="mist" {scene} {height} live={brush}/>
       </defs>
       <rect width="1200" {height} fill={moving?'transparent':'var(--bg-note)'}/>
-      {#if map?.image&&!moving}<image href={picturePath} width="1200" {height}/>{/if}
+      {#if image&&!moving}<image href={picturePath} width="1200" {height}/>{/if}
       {#if scene.light!=='day'&&!moving}<rect class="tint" width="1200" {height} pointer-events="none" fill={lights[scene.light][1]} fill-opacity={scene.lightStrength/100}/>{/if}
       {#if scene.show&&!aligning}<rect width="1200" {height} fill="url(#squares)"/>{/if}
       {#each scene.walls as wall,i}

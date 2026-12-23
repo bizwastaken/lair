@@ -2,8 +2,7 @@ import {mapStill} from '../../lib/mapFile';
 import {groundOf,groundPath} from './grounds';
 /** Where a battlemap's picture is, whether it is the DM's own or a ground that comes with the app. A moving map gives its still. */
 export function mapPicture(image?:string|null){
-  const kind=groundOf(image??undefined);
-  return kind?groundPath(kind,location.href):mapStill(image);
+  return image&&groundOf(image)?groundPath(image,location.href):mapStill(image);
 }
 
 const small=new Map<string,Promise<string>>();

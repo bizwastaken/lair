@@ -50,6 +50,7 @@ src/lib/tools/loudness.ts, leveller.svelte.ts   Soundbar volume levelling (porte
 src/lib/board/             Boards: infinite canvases (JSON Canvas data, table `boards`)
 src/lib/maps/              Maps with pins (table `maps`); a pin links a page by title and/or opens another map.
                            MapContents = the one list of what is on a map, playerMap.ts = the TV picture (skips `secret`)
+src/lib/moving.ts, mapFile.ts, components/MovingMap.svelte   Maps that are videos or GIFs, kept as files in <world>/moving-maps (src-tauri/src/moving.rs)
 src/lib/webs/              Family trees, diplomacy web, hierarchy (derived from relations and parent_id)
 src/lib/settings/          Settings window: pages, and options.ts, the list of simple options
 public/starter/            Free rules (SRD 5.2.1, CC-BY-4.0) used when no compendium is found. Built by scripts/build-starter.mjs; keep CREDITS.md

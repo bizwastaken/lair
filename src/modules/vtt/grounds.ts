@@ -1,14 +1,26 @@
+import {untouched,type Scene} from './scene.ts';
 // Plain grounds to fight on when there is no map picture. They come with the app and are kept by name, not copied.
 export const grounds={grass:['Grass','leaf'],snow:['Snow','snowflake'],rock:['Rock','mountain']} as const;
 export type Ground=keyof typeof grounds;
-export const groundImage=(kind:Ground)=>'ground:'+kind;
+/** Squares across and down. On a 55-inch 16:9 TV that is one inch a square, edge to edge; the pictures are 4K, one pixel for each of the TV's. */
+export const tvSquares={across:48,down:27} as const;
+const WIDE='-tv';
+/** The TV's shape, or the 3:2 one that maps were made on before. */
+export const groundImage=(kind:Ground,wide=true)=>'ground:'+kind+(wide?WIDE:'');
+export const isWide=(image?:string)=>!!groundOf(image)&&image!.endsWith(WIDE);
 /** Which ground a battlemap uses, if it uses one. */
 export function groundOf(image?:string):Ground|undefined{
-  const kind=image?.startsWith('ground:')?image.slice(7):'';
+  const kind=image?.startsWith('ground:')?image.slice(7).replace(/-tv$/,''):'';
   return Object.hasOwn(grounds,kind)?kind as Ground:undefined;
 }
 /** Where the ground's picture is. The player screen is a window of its own, so the address is a full one. */
-export const groundPath=(kind:Ground,base:string)=>new URL('/ground/'+kind+'.webp',base).href;
+export const groundPath=(image:string,base:string)=>new URL('/ground/'+image.slice(7)+'.webp',base).href;
+
+/** What lies on the table when no battlemap is open: grass, until another ground is chosen. A mat that was already drawn on stays as it was. */
+export function defaultGround(kept?:Partial<Scene>):string|undefined{
+  if(!kept||kept.ground!==undefined)return kept?kept.ground:groundImage('grass');
+  return (kept.grid??24)===24&&!kept.dx&&!kept.dy&&untouched(kept)?groundImage('grass'):undefined;
+}
 
 /** Names for a new battlemap: what the file is called, tidied, and never twice the same. */
 export function mapName(file:string,taken:string[]){

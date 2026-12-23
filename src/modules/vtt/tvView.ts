@@ -29,10 +29,10 @@ export function tvBox(setup:TvSetup,window:{width:number;height:number},screen:{
   return {center:center??{x:600,y:height/2},width:window.width*units,height:window.height*units};
 }
 
-/** Whole map squares that fit on the TV at mini scale. */
+/** Whole map squares that fit on the TV at mini scale. A 55-inch TV is 47.94 by 26.97 inches, which counts as 48 by 27. */
 export function squaresShown(setup:TvSetup,window:{width:number;height:number},screen:{width:number;height:number}){
   const cell=pixelsPerInch(screen,setup)*setup.square/25.4;
-  const [across,down]=[window.width,window.height].map(px=>Math.floor(px/cell+1e-6));
+  const [across,down]=[window.width,window.height].map(px=>Math.floor(px/cell+.1));
   return setup.rotation%180?{across:down,down:across}:{across,down};
 }
 

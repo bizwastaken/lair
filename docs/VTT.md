@@ -36,7 +36,9 @@ The virtual tabletop is built as a self-contained module. Read [AGENTS.md](../AG
 - `scene.notes` are the DM's numbered room notes. They never go to the player screen. Dropping any note from the sidebar on the map makes one.
 - `sight.ts` works out what the party sees and is tested in `tests/tv.test.mjs`. Explored areas are saved as filled strokes in `scene.strokes`.
 - `tvView.ts` turns the TV's size into true-size squares.
+- `grounds.ts` names the built-in grounds. `ground:grass-tv` is 48 × 27 squares at 3840 × 2160, one inch a square on a 55-inch TV; `ground:grass` is the older 24 × 16 picture. Keep both: maps are saved by these names. Draw them again with `make(kind)` in `scripts/make-grounds.html`.
 - `tv_fullscreen` in `lib.rs` moves the window to a display the DM isn't using. In the browser preview the page uses its own full screen.
+- A map can be a video or an animated GIF, WebP, PNG or AVIF (`src/lib/moving.ts`, `mapFile.ts`, `src-tauri/src/moving.rs`). Its image is then a path in `<world>/moving-maps/`, with a still at the same path plus `.webp`. `mapPicture` and `mapStill` return the still; `MovingMap.svelte` plays the file as HTML under the SVG, because WebKit misplaces video inside one. The fog stays in the SVG above it. MP4 (H.264) plays on both Windows and Mac.
 - The owner plays with real minis on a flat TV and doesn't want creature tokens. Keep them optional and off the player screen.
 
 ## Constraints
