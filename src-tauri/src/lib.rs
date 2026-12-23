@@ -19,28 +19,17 @@ pub struct AppState {
 
 type R<T> = Result<T, String>;
 
-/// Ask where to save a text file, and write it. False when the user cancels.
-fn save_text(app: &AppHandle, kind: &str, ext: &str, name: String, text: String) -> R<bool> {
+#[tauri::command]
+async fn export_markdown(app: AppHandle, name: String, text: String) -> R<bool> {
     use tauri_plugin_dialog::DialogExt;
-    let Some(file) = app.dialog().file().add_filter(kind, &[ext])
+    let Some(file) = app.dialog().file().add_filter("Markdown", &["md"])
         .set_file_name(name).blocking_save_file() else { return Ok(false) };
     let path = file.into_path().map_err(|e| e.to_string())?;
-    if path.extension().and_then(|s| s.to_str()) != Some(ext) {
-        return Err(format!("Choose a file ending in .{ext}"));
+    if path.extension().and_then(|s| s.to_str()) != Some("md") {
+        return Err("Choose a Markdown file".into());
     }
     std::fs::write(path, text).map_err(|e| e.to_string())?;
     Ok(true)
-}
-
-#[tauri::command]
-async fn export_markdown(app: AppHandle, name: String, text: String) -> R<bool> {
-    save_text(&app, "Markdown", "md", name, text)
-}
-
-/// A wiki for the players: one web page with its pictures inside.
-#[tauri::command]
-async fn export_guide(app: AppHandle, name: String, html: String) -> R<bool> {
-    save_text(&app, "Web page", "html", name, html)
 }
 
 /// Per-device settings, kept in the app's config folder (never on the USB).
@@ -552,7 +541,6 @@ pub fn run() {
             forget_world,
             list_library,
             export_markdown,
-            export_guide,
             wayfarer::wayfarer,
             wayfarer::open_wayfarer,
             import_obsidian,

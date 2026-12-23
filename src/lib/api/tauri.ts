@@ -36,7 +36,6 @@ export const tauriApi: LairApi = {
   importObsidian: (vault) => invoke('import_obsidian', { vault }),
   wayfarer: (action, params = {}) => invoke('wayfarer', { action, params }),
   exportMarkdown: (name, text) => invoke('export_markdown', { name, text }),
-  exportGuide: (name, html) => invoke('export_guide', { name, html }),
   assetUrl: (worldPath, rel) => {
     const sep = worldPath.includes('\\') ? '\\' : '/';
     return convertFileSrc(worldPath.replace(/[\\/]+$/, '') + sep + rel.replace(/\//g, sep));
