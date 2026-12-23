@@ -20,7 +20,7 @@ export const tools = [
   {name:'Templates',group:'Preparation',key:'Y',icon:'file-text'},
   {name:'Roll Tables',group:'Reference',key:'6',icon:'list-ordered'},
 ] as const;
-export type Tool=typeof tools[number]|{name:string;group:'Modules';key:'';icon:string;module:string};
+export type Tool=typeof tools[number]|{name:string;group:'Modules';key:'';icon:string;module:string;page?:boolean};
 /** Panels added by running community modules. */
 export const moduleTools=$state<Extract<Tool,{module:string}>[]>([]);
 /** Every tool that is switched on, core first. */
@@ -41,7 +41,8 @@ function activate(tool:Tool){
   if(!preparation.some(t=>t.name===tool.name))preparation.push(tool);
   toolkit.current=tool;
 }
-export function wideTool(t:Tool){return t.group==='Preparation'||t.name==='Roll Tables'}
+/** Page modules open as a tab of their own. The rest are tools, which open beside the page. */
+export function wideTool(t:Tool){return t.group==='Preparation'||t.name==='Roll Tables'||'page' in t&&!!t.page}
 export function sidebarTools(){return availableTools().filter(t=>t.name!=='Sidekick')}
 export function inDock(tool:Tool){return dock.tabs.some(t=>t.name===tool.name)}
 export function workspace(tool:Tool){

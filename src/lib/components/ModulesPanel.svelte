@@ -15,6 +15,8 @@
   interface Entry {tool:Tool;name:string;text:string;group:string}
   const names:Partial<Record<Tool['name'],string>>={'Encounter Builder':'Encounters','Statblock Builder':'Statblocks',Creatures:'Creature Pane',Rules:'Rules Glossary'};
   const GROUPS=['Core','At the table','Preparation','World','Reference','Added by you'];
+  /** The two ways a module can work, the same for built-in and added ones. */
+  const kindOf=(m:CoreModule)=>m.views||tools.some(t=>m.tools?.includes(t.name)&&wideTool(t))?'Page':m.tools?'Tool':'';
   const groupOf=(m:CoreModule)=>m.core?'Core':m.group==='Table'?'At the table':m.group;
   const PINS='modulePinsV1';
   const all=$derived<Entry[]>([
@@ -36,10 +38,10 @@
   let managing=$state(false),show=$state<'all'|'on'|'off'>('all');
   const rows=$derived([
     ...CORE_MODULES.map(m=>({id:m.id,name:m.name,icon:m.icon,text:m.text,on:app.moduleOn(m.id),locked:!!m.core,options:m.options?'core:'+m.id:'',
-      tags:[m.core??'',m.usedBy?'Used by '+m.usedBy:''].filter(Boolean),group:groupOf(m),
+      tags:[kindOf(m),m.core??'',m.usedBy?'Used by '+m.usedBy:''].filter(Boolean),group:groupOf(m),
       change:(on:boolean)=>void switchModule(m,on)})),
     ...community.installed.flatMap(m=>m.manifest?[{id:'added:'+m.folder,name:m.manifest.name,icon:m.manifest.icon,text:m.manifest.description,on:community.enabled&&community.isOn(m),locked:false,
-      options:m.manifest.settings.length?'community:'+m.manifest.id:'',tags:['v'+m.manifest.version,m.manifest.author].filter(Boolean),group:'Added by you',
+      options:m.manifest.settings.length?'community:'+m.manifest.id:'',tags:[m.manifest.opens==='page'?'Page':'Tool','v'+m.manifest.version,m.manifest.author].filter(Boolean),group:'Added by you',
       // Switching one on lists what it may see first, and that is asked in Settings.
       change:(on:boolean)=>on?settings('community'):community.setOn(m,false)}]:[])
   ]);
@@ -113,7 +115,7 @@
       {#each g.list as r (r.id)}
         <div class="row" class:off={!r.on}>
           <span class="seal"><Icon name={r.icon} size={16}/></span>
-          <div class="about"><b>{r.name}</b>{#each r.tags as t (t)}<i>{t}</i>{/each}<small>{r.text}</small></div>
+          <div class="about"><b>{r.name}</b>{#each r.tags as t (t)}<i class:kind={t==='Tool'||t==='Page'} title={t==='Tool'?'Opens beside your page':t==='Page'?'Opens as a page of its own':undefined}>{t}</i>{/each}<small>{r.text}</small></div>
           {#if r.options&&r.on}<button class="cog" title={r.name+' options'} aria-label={r.name+' options'} onclick={()=>settings(r.options)}><Icon name="settings" size={15}/></button>{/if}
           {#if r.locked}<span class="locked"><Icon name="lock" size={12}/>Always on</span>
           {:else}<Switch on={r.on} label={r.name} change={r.change}/>{/if}
@@ -216,6 +218,7 @@
   .about small{color:var(--ink-3)}
   .off .seal,.off b{opacity:.6}
   i{display:inline-block;margin-right:5px;padding:1px 7px;border-radius:20px;font:500 10.5px/1.5 var(--font-ui);color:var(--ink-2);background:color-mix(in srgb,var(--nav-ink) 11%,transparent)}
+  i.kind{color:var(--nav-accent);background:color-mix(in srgb,var(--nav-accent) 16%,transparent)}
   .cog{flex:none;display:grid;place-items:center;width:28px;height:28px;border-radius:50%;color:var(--ink-3)}
   .locked{flex:none;display:flex;align-items:center;gap:5px;font-size:11.5px;color:var(--ink-3)}
   p{margin:0;padding:26px;text-align:center;font-size:13px;color:var(--ink-2)}

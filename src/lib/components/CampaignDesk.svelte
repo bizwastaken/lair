@@ -200,7 +200,8 @@
     </section>
   {:else}
     <section class="card tool" aria-label={w.name}>
-      <h2><Icon name={w.icon} size={16}/>{w.name}</h2>
+      <!-- The calendar shows its own name. -->
+      {#if w.id!=='calendar'}<h2><Icon name={w.icon} size={16}/>{w.name}</h2>{/if}
       <div class="scroll" class:tall={w.id==='calendar'}>
         {#if w.id.startsWith(ADDED)}<ModulePanel id={w.id.slice(ADDED.length)}/>
         {:else if w.id==='calendar'}<CalendarWidget/>

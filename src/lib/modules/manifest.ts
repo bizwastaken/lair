@@ -13,6 +13,7 @@ export interface ModuleOption {
 export interface Manifest {
   id:string;name:string;version:string;api:number;description:string;author:string;icon:string;
   permissions:Permission[];settings:ModuleOption[];
+  /** Where its panel opens: a tool beside the page, or a page of its own. */ opens:'beside'|'page';
 }
 
 const text=(v:unknown,max:number)=>typeof v==='string'?v.trim().slice(0,max):'';
@@ -38,6 +39,7 @@ export function readManifest(raw:string):Manifest{
   const permissions=Array.isArray(data.permissions)?data.permissions:[];
   const unknown=permissions.find(p=>typeof p!=='string'||!Object.hasOwn(PERMISSIONS,p));
   if(unknown!==undefined)throw Error(`Unknown permission: ${String(unknown).slice(0,40)}.`);
+  if(data.opens!==undefined&&data.opens!=='beside'&&data.opens!=='page')throw Error('In module.json, "opens" is "beside" or "page".');
   const settings:ModuleOption[]=[];
   for(const s of (Array.isArray(data.settings)?data.settings:[]).slice(0,40) as Record<string,unknown>[]){
     const key=text(s?.key,40),label=text(s?.label,80);
@@ -52,5 +54,5 @@ export function readManifest(raw:string):Manifest{
     settings.push(option);
   }
   return {id,name,api:data.api,version:text(data.version,20)||'0.0.0',description:text(data.description,300),
-    author:text(data.author,60),icon:text(data.icon,40)||'sparkles',permissions:[...new Set(permissions)] as Permission[],settings};
+    author:text(data.author,60),icon:text(data.icon,40)||'sparkles',permissions:[...new Set(permissions)] as Permission[],settings,opens:data.opens==='page'?'page':'beside'};
 }
