@@ -308,15 +308,29 @@ Use **Measure → Set scale** to calibrate the map. The distance bar updates as 
 
 ## VTT and maps
 
-Open the VTT from the sidebar or press Alt + 7. Start with the blank mat or use **New battlemap** to import an image. Use the pencil to rename, replace the image or remove a battlemap. Cartography has a separate collection for world, regional and settlement maps. Each battlemap keeps its own tokens, walls, square grid and fog in the campaign. Initiative is shared across maps. The VTT itself is the DM’s view. Players see the separate **Player screen**.
+Open the VTT from the sidebar or press Alt + 7. Start with the blank mat or use **New battlemap** to import an image. **Settings → This map** renames it, replaces its image or deletes it. Cartography has a separate collection for world, regional and settlement maps. Each battlemap keeps its own tokens, walls, square grid and fog in the campaign. Initiative is shared across maps. The VTT itself is the DM’s view. Players see the separate **Player screen**.
 
-**The wheel.** Right-click anywhere on the map, or press Q, for every tool. Point at Reveal, Hide, Area, Build or TV to fan out more choices. Note lands where you clicked. Right-click a note, token, door or area to take it off the map as well. A small bar shows the options of the tool in use; **Done** or Escape puts it away. **Notes and tokens** in the corner opens the list for this map.
+**The tool bar.** The icons down the left side hold every tool. Point at one for its name and key. A small notch in the corner means it opens more choices beside it, which stay open while you work. Click the icon again to fold them away. **Notes → Notes and tokens** opens the list for this map.
 
-When opening an older campaign, unlinked maps with the original Battle map number and no annotations move to the VTT. Other maps stay in Cartography. Existing fights on those maps appear as recovered encounters on blank mats. Use the pencil to supply battle artwork.
+**The wheel.** Right-click anywhere on the map, or press Q, for the same tools where your pointer is. Point at Reveal, Hide, Area, Build or TV to fan out more choices. Note lands where you clicked. Right-click a note, token, door or area to take it off the map as well. A small bar shows the options of the tool in use; **Done** or Escape puts it away.
+
+When opening an older campaign, unlinked maps with the original Battle map number and no annotations move to the VTT. Other maps stay in Cartography. Existing fights on those maps appear as recovered encounters on blank mats. Use **Settings → This map** to supply battle artwork.
+
+### VTT settings
+
+**Settings** in the VTT header opens every option beside the map, so you see each change as you make it. Undo works on the ones for a single battlemap.
+
+- **This map:** name, image and delete.
+- **Grid:** line it up, columns, position, line colour, strength and thickness, snapping, feet or metres, and how diagonals count.
+- **Fog and sight:** cover or reveal everything, whether the party clears fog as it moves, how far they see, whether walls stop them, and how dark the fog looks to you.
+- **Light and weather:** golden hour, dusk, night, underground or a blood moon, plus rain, snow, drifting mist or embers. Both show on the TV, and weather stays under the fog.
+- **Notes and tokens:** token names and health bars, the size of note numbers, and the turn bar.
+- **Player screen:** TV size, turn and dimming, and whether players see the grid, spell areas, your measuring, and light and weather.
+- **Tools:** hide the tool bar, always show its names, zoom speed, what measuring shows, and **Start like this one** to give new battlemaps this map's style.
 
 ### Set up the battle map
 
-Choose **Build → Grid** on the wheel, set the number of squares to trace and choose **Align grid**. Start on a printed grid corner and drag straight along one row or column for that many squares. A longer span improves accuracy. Use the X and Y sliders for fine adjustments. Set the feet per square and change the ink strength, or turn off Visible and keep Snap on for a map that already has lines. Calibration assumes an upright square grid. It leaves existing token centres and walls where you put them.
+Choose **Grid** on the tool bar, or **Build → Grid** on the wheel. Set the number of squares to trace and choose **Align grid**. Start on a printed grid corner and drag straight along one row or column for that many squares. A longer span improves accuracy. Use the X and Y sliders for fine adjustments. Set the feet per square and change the ink strength, or turn off Visible and keep Snap on for a map that already has lines. Calibration assumes an upright square grid. It leaves existing token centres and walls where you put them.
 
 Scroll or pinch to zoom. You can zoom out well past the edges of the map. Drag the background in Move, hold Space and drag with any tool, or use the middle mouse button to pan. F fits the map. Measure highlights the squares along your path, excluding your starting square. Set Feet per square and choose how diagonal steps count in Grid or Measure. By default each diagonal costs one square. Alternating counts successive diagonals as one, two, one, two. Escape stops a wall you are tracing, cancels a drag or returns to Move.
 
@@ -335,7 +349,7 @@ Scroll or pinch to zoom. You can zoom out well past the edges of the map. Drag t
 
 **Areas.** Choose Circle, Cone, Line or Square, pick a colour and drag. The squares it covers light up here and on the TV: a square counts when its centre is inside. **Keep on map** (or Enter) leaves it there for a lasting spell or hazard. In Move, drag a kept area to shift it by whole squares, and right-click it to find **Remove this area**. A cone is as wide at its far end as it is long.
 
-**Notes.** Right-click a room and choose **Note** to number it and write what is there, or drag any note from the sidebar onto the map. The list under **Notes and tokens** jumps to each one. Only you see these.
+**Notes.** Right-click a room and choose **Note** to number it and write what is there, or drag any note from the sidebar onto the map. The list under **Notes → Notes and tokens** jumps to each one. Only you see these.
 
 | Key | Tool | Key | Tool |
 | --- | --- | --- | --- |
@@ -350,7 +364,7 @@ Scroll or pinch to zoom. You can zoom out well past the edges of the map. Drag t
 
 Choose **Player screen** in the VTT header, then **Open player screen**, or **TV → Open** on the wheel. Drag the new window onto the TV and double-click it, or choose **Full screen**. The screen starts black. Press **Show map** when you are ready, and **Blackout** to hide it again. On the player screen itself, F toggles full screen and B toggles the blackout.
 
-Players see the map, solid fog, the grid, your Measure line and spell areas. Kept areas stay under the fog. They never see the party marker, your notes, creature tokens, names, or walls drawn over map art. The TV keeps its map while you read notes or prepare another battlemap. Use **Put … on TV** to switch. The same button in the header holds all the TV settings, and the wheel has the quick ones.
+Players see the map, solid fog, the grid, your Measure line and spell areas. Kept areas stay under the fog. They never see the party marker, your notes, creature tokens, names, or walls drawn over map art. The TV keeps its map while you read notes or prepare another battlemap. Use **Put … on TV** to switch. The same button in the header holds the TV controls, and the wheel has the quick ones.
 
 **Full map** fits everything on the screen. **Mini scale** makes one square match a mini’s base. Choose **Screen size** in the TV settings and pick your TV, or type its size from corner to corner. It starts at 55 inches. A soft grey area on the map shows what will fit. For an exact match, open the player screen and choose **Show test bar**. If the bar doesn’t measure 152 mm, type what you measured and choose **Correct**. In Mini scale, the grey area on your map shows what fits on the TV. Drag its edge to move it, or right-click a spot and choose **TV → Look here**. **Turn** rotates the picture and **Dim** cuts glare. These settings stay on this computer.
 
@@ -371,7 +385,7 @@ Choose **Party** and click where the party stands. The first time, this covers t
 
 ### Run an encounter
 
-Tokens are optional and only you see them. Open **Notes and tokens → Creature tokens** to place a named token, search for a character or creature, or use + beside an existing combatant. Linked tokens use the note banner when available. Select a size from 1 × 1 to 4 × 4. Duplicate creates an independent token. Enable Show names on map for labels.
+Tokens are optional and only you see them. Open **Notes → Notes and tokens → Creature tokens** to place a named token, search for a character or creature, or use + beside an existing combatant. Linked tokens use the note banner when available. Select a size from 1 × 1 to 4 × 4. Duplicate creates an independent token. Enable Show names on map for labels.
 
 Select a token and choose **Add to initiative**. Set current HP, maximum HP and AC. Enter the damage or healing amount between the two HP buttons, then click minus or plus. During a fight, a small bar on the map shows whose turn it is and **Next turn**. A gold dot marks a condition. Hover for details. Click the active combatant’s name to find its token. Alt + I opens the full tracker.
 

@@ -6,6 +6,8 @@
   import {pathCells} from './scene';
   import Mist from './Mist.svelte';
   import AreaMark from './AreaMark.svelte';
+  import Weather from './Weather.svelte';
+  import {lights} from './light';
   import TvCard from './TvCard.svelte';
 
   const scene=$derived(tv.black||tv.card?undefined:tv.scene);
@@ -15,30 +17,44 @@
 </script>
 <div class="tv">
   {#if scene}
-    <svg viewBox={[box.center.x-box.width/2,box.center.y-box.height/2,box.width,box.height].join(' ')}>
+    {@const view=[box.center.x-box.width/2,box.center.y-box.height/2,box.width,box.height].join(' ')}
+    {@const turn=`rotate(${tv.setup.rotation} ${box.center.x} ${box.center.y})`}
+    {@const weather=tv.setup.mood&&scene.weather!=='none'?scene.weather:undefined}
+    <svg viewBox={view}>
       <defs>
         <pattern id="tv-squares" patternUnits="userSpaceOnUse" width={size} height={size} x={scene.dx*size/100} y={scene.dy*size/100}>
-          <path d={'M0 '+size+' V0 H'+size} fill="none" stroke={tv.image?'#fff4da':'#33251a'} stroke-width={size*.046} opacity={scene.opacity/100}/>
+          <path d={'M0 '+size+' V0 H'+size} fill="none" stroke={scene.gridInk||(tv.image?'#fff4da':'#33251a')} stroke-width={size*.046*scene.gridWidth/100} opacity={scene.opacity/100}/>
         </pattern>
-        <Mist id="tv-mist" {scene} height={tv.height} live={tv.live}/>
         <clipPath id="tv-edge"><rect width="1200" height={tv.height}/></clipPath>
       </defs>
-      <g transform={`rotate(${tv.setup.rotation} ${box.center.x} ${box.center.y})`}>
+      <g transform={turn}>
         <g clip-path="url(#tv-edge)">
           <rect width="1200" height={tv.height} fill="#dcc79c"/>
           {#if tv.image}<image href={tv.image} width="1200" height={tv.height}/>{/if}
-          {#if scene.show}<rect width="1200" height={tv.height} fill="url(#tv-squares)"/>{/if}
+          {#if tv.setup.mood&&scene.light!=='day'}<rect class="tint" width="1200" height={tv.height} fill={lights[scene.light][1]} fill-opacity={scene.lightStrength/100}/>{/if}
+          {#if scene.show&&tv.setup.grid}<rect width="1200" height={tv.height} fill="url(#tv-squares)"/>{/if}
           {#if !tv.image}
             {#each scene.walls as wall}
               {#if !(wall.door&&wall.open)}<line x1={wall.a.x} y1={wall.a.y} x2={wall.b.x} y2={wall.b.y} stroke={wall.door?'#8a5a2b':'#33251a'} stroke-width={size*.16} stroke-linecap="square"/>{/if}
             {/each}
           {/if}
-          {#each scene.areas as area (area.id)}<AreaMark {area} {scene} height={tv.height}/>{/each}
+          {#if tv.setup.areas}{#each scene.areas as area (area.id)}<AreaMark {area} {scene} height={tv.height}/>{/each}{/if}
         </g>
+      </g>
+    </svg>
+    <!-- Weather lies between the map and the fog, so it never moves over what is hidden. -->
+    {#if weather}<Weather kind={weather} strength={scene.weatherStrength}/>{/if}
+    <svg viewBox={view}>
+      <defs>
+        <Mist id="tv-mist" {scene} height={tv.height} live={tv.live}/>
+        <clipPath id="tv-top"><rect width="1200" height={tv.height}/></clipPath>
+      </defs>
+      <g transform={turn}>
+        {#if weather}<path d={'M-9999-9999H11199V'+(tv.height+9999)+'H-9999ZM0 0V'+tv.height+'H1200V0Z'} fill="#000" fill-rule="evenodd"/>{/if}
         <!-- The fog is not clipped: it has to lie over the map's edge, or a thin line shows where the map ends. -->
         <rect x="-4" y="-4" width="1208" height={tv.height+8} mask="url(#tv-mist)" fill="#000"/>
-        <g clip-path="url(#tv-edge)">
-          {#if tv.shape}
+        <g clip-path="url(#tv-top)">
+          {#if tv.shape&&(tv.shape.area?tv.setup.areas:tv.setup.measure)}
             {@const {a,b,area,label}=tv.shape}
             {#if area}<AreaMark {area} {scene} height={tv.height}/>
             {:else}
@@ -61,7 +77,8 @@
 </div>
 <style>
 .tv{position:fixed;inset:0;background:#000;cursor:none;overflow:hidden;font:600 20px var(--font-ui,sans-serif)}
-svg{display:block;width:100%;height:100%}
+svg{position:absolute;inset:0;display:block;width:100%;height:100%}
+.tint{mix-blend-mode:multiply}
 .dim{position:absolute;inset:0;background:#000}
 .ruler{position:absolute;inset:auto 0 12%;display:grid;justify-items:center;gap:12px;color:#fff}
 .ruler i{display:block;height:34px;background:#fff}

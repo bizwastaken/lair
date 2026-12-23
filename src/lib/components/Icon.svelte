@@ -37,6 +37,13 @@
   import DmUtensils from '@lucide/svelte/icons/utensils';
   import DmArmchair from '@lucide/svelte/icons/armchair';
   import DmSlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
+  import VtCloudFog from '@lucide/svelte/icons/cloud-fog';
+  import VtBrush from '@lucide/svelte/icons/brush';
+  import VtDoorClosed from '@lucide/svelte/icons/door-closed';
+  import VtLasso from '@lucide/svelte/icons/lasso';
+  import VtScan from '@lucide/svelte/icons/scan';
+  import VtSun from '@lucide/svelte/icons/sun';
+  import VtList from '@lucide/svelte/icons/list';
   import DoorOpen from '@lucide/svelte/icons/door-open';
   import Archive from '@lucide/svelte/icons/archive';
   import Keyboard from '@lucide/svelte/icons/keyboard';
@@ -206,6 +213,7 @@
     'heart': IcHeart, 'heart-plus':HeartPlus, 'rows-2':Rows2, 'arrow-down':ArrowDown, 'arrow-up':ArrowUp,
     'book-marked': IcBookMarked, library: Library,
     'monitor': IcMonitor,
+    'cloud-fog': VtCloudFog, 'brush': VtBrush, 'door-closed': VtDoorClosed, 'lasso': VtLasso, 'scan': VtScan, 'list': VtList, 'sun': VtSun,
     'wind': IcWind,
     'list-checks':ListChecks, 'list-ordered': IcListOrdered,
     'skull': IcSkull,

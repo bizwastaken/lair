@@ -7,8 +7,9 @@ export interface TvSetup {
   mode:'full'|'real'; rotation:number; dim:number;
   /** Which defaults it was saved under. */ v?:number;
   /** Which way a picture or handout faces, in degrees. Separate from the map. */ cardTurn:number;
+  /** What the players see besides the map and the fog. */ grid:boolean;areas:boolean;measure:boolean;mood:boolean;
 }
-export const defaultSetup=():TvSetup=>({v:2,diagonal:55,square:25.4,calibration:1,mode:'full',rotation:0,dim:0,cardTurn:0});
+export const defaultSetup=():TvSetup=>({v:2,diagonal:55,square:25.4,calibration:1,mode:'full',rotation:0,dim:0,cardTurn:0,grid:true,areas:true,measure:true,mood:true});
 /** What was saved on this device. An untouched 43 inches was the old default, not a choice. */
 export function readSetup(saved:Partial<TvSetup>):TvSetup{
   const old=!saved.v&&saved.diagonal===43&&(saved.calibration??1)===1;

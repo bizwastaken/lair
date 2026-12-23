@@ -1,3 +1,4 @@
+import type {Light,Weather} from './light.ts';
 export type Point={x:number;y:number};
 export type Token=Point & {id:string;name:string;foe:boolean;page?:string;combat?:string;cells?:number};
 /** A brush line, or a filled area whose edge is widened by the radius. */
@@ -14,9 +15,15 @@ export interface Scene {
   walls:Wall[];tokens:Token[];fog:boolean;strokes:Stroke[];
   /** Where the party stands. Only the DM sees it. */ party?:Point;
   /** How far the party sees, in feet. 0 has no limit. */ sight:number;
+  /** What a square's distance is counted in. */ unit:'ft'|'m';
+  /** Grid line colour, or '' to suit the map. */ gridInk:string;/** Percent. */ gridWidth:number;
+  /** Health bars on tokens. */ bars:boolean;
+  /** The party clears fog as it moves. */ clears:boolean;/** Walls hold the party marker back. */ blocks:boolean;
+  light:Light;lightStrength:number;weather:Weather;weatherStrength:number;
 }
 export function newScene():Scene {
-  return {diagonal:'single',grid:24,dx:0,dy:0,show:true,snap:true,feet:5,opacity:44,labels:false,areas:[],notes:[],walls:[],tokens:[],fog:false,strokes:[],sight:0};
+  return {diagonal:'single',grid:24,dx:0,dy:0,show:true,snap:true,feet:5,opacity:44,labels:false,areas:[],notes:[],walls:[],tokens:[],fog:false,strokes:[],sight:0,
+    unit:'ft',gridInk:'',gridWidth:100,bars:true,clears:true,blocks:true,light:'day',lightStrength:70,weather:'none',weatherStrength:70};
 }
 
 // A horizontal or vertical run on a printed grid. Ignore wobble on the other axis.
@@ -143,7 +150,7 @@ export function areaCells(area:Area,scene:Scene,height:number):Point[]{
 export function areaSize({kind,a,b}:Area,scene:Scene){
   const size=1200/scene.grid;
   const count=Math.round((kind==='square'?Math.abs(b.x-a.x):Math.hypot(b.x-a.x,b.y-a.y))/size);
-  return +(count*scene.feet).toFixed(4)+' ft '+(kind==='circle'?'radius':kind);
+  return +(count*scene.feet).toFixed(4)+' '+scene.unit+' '+(kind==='circle'?'radius':kind);
 }
 /** Slide an area by whole squares so it stays lined up with the grid. */
 export function slideArea(area:Area,by:Point,scene:Scene):Area{
