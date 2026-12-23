@@ -22,21 +22,21 @@
   {:else if here}
     <button class="btn" class:primary={tv.black} title="B on the player screen does the same" onclick={()=>tv.black?tv.showMap():tv.blackout()}>{tv.black?'Show map':'Blackout'}</button>
   {:else}
-    <button class="btn primary" title="Puts this map on the TV, black until you show it" onclick={send}>Put {name} on TV</button>
+    <button class="btn primary" title="The screen stays black until you choose Show map" onclick={send}>Put {name} on TV</button>
     {#if tv.key&&!tv.black}<button class="btn" onclick={()=>tv.blackout()}>Blackout</button>{/if}
   {/if}
   <span class="seg" role="group" aria-label="TV scale">
-    <button aria-pressed={tv.setup.mode==='full'} title="Fit the whole map on the TV" onclick={()=>tv.remember({mode:'full'})}>Full map</button>
-    <button aria-pressed={tv.setup.mode==='real'} title="One map square matches a mini's base" onclick={()=>tv.remember({mode:'real'})}>Mini scale</button>
+    <button aria-pressed={tv.setup.mode==='full'} title="Show the whole map" onclick={()=>tv.remember({mode:'full'})}>Whole map</button>
+    <button aria-pressed={tv.setup.mode==='real'} title="One square matches a miniature’s base" onclick={()=>tv.remember({mode:'real'})}>Miniature scale</button>
   </span>
   <button class="line" aria-expanded={tv.sizing} onclick={()=>{tv.sizing=!tv.sizing;tv.ruler=false}}>Screen size <span>{tv.setup.diagonal}″</span></button>
   {#if tv.sizing}<TvSize/>{/if}
   {#if tv.open}
-    <button class="line" title="Turn the picture on the TV" onclick={()=>tv.remember({rotation:(tv.setup.rotation+90)%360})}>Turn <span>{tv.setup.rotation}°</span></button>
-    <label class="line" title="Darken the TV to cut glare">Dim <input type="range" min="0" max=".8" step=".05" value={tv.setup.dim} oninput={e=>tv.remember({dim:+e.currentTarget.value})}/></label>
-    <button class="line" title="Show a picture file over the map" onclick={choose}>Show picture</button>
+    <button class="line" title="Rotate the picture on the TV" onclick={()=>tv.remember({rotation:(tv.setup.rotation+90)%360})}>Rotate <span>{tv.setup.rotation}°</span></button>
+    <label class="line" title="Lower the brightness on the TV">Dim <input type="range" min="0" max=".8" step=".05" value={tv.setup.dim} oninput={e=>tv.remember({dim:+e.currentTarget.value})}/></label>
+    <button class="line" title="Show a picture in place of the map" onclick={choose}>Show picture</button>
     <button class="line" title="Or double-click the player screen" onclick={()=>tv.fullscreen()}>Full screen</button>
-    <button class="line" onclick={()=>tv.close()}>Close TV</button>
+    <button class="line" onclick={()=>tv.close()}>Close player screen</button>
   {/if}
 </div>
 <style>

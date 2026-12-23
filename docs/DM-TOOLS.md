@@ -352,7 +352,7 @@ Use **Measure → Set scale** to calibrate the map. The distance bar updates as 
 
 ## VTT and maps
 
-Open the VTT from the sidebar or press Alt + 7. Start with the blank mat or use **New battlemap** to import an image. **Settings → This map** renames it, replaces its image or deletes it. Cartography has a separate collection for world, regional and settlement maps. Each battlemap keeps its own tokens, walls, square grid and fog in the campaign. Initiative is shared across maps. The VTT itself is the DM’s view. Players see the separate **Player screen**.
+Open the VTT from the sidebar or press Alt + 7. Start with the blank mat, or use **Add +** to choose a picture or start on **Grass**, **Snow** or **Rock**. You can also drop a picture from your computer onto the VTT. Any size and shape works, and very large pictures are made smaller to keep the app quick. Squares in the file name, as in “Crypt 30x20”, set the grid when they fit the picture. Open the list at the top to switch battlemaps, and use the bin beside one to delete it. **Clear** takes everything, or only the tokens, notes, walls or spell areas, off the current map; Ctrl + Z brings it back. If players can see a map with fog, clearing everything turns their screen black first. **Settings → This map** renames it or changes its picture or ground. Cartography has a separate collection for world, regional and settlement maps. Each battlemap keeps its own tokens, walls, square grid and fog in the campaign. Initiative is shared across maps. The VTT itself is the DM’s view. Players see the separate **Player screen**.
 
 **The tool bar.** The icons down the left side hold every tool. Point at one for its name and key. A small notch in the corner means it opens more choices beside it, which stay open while you work. Click the icon again to fold them away. **Notes → Notes and tokens** opens the list for this map.
 
@@ -366,17 +366,17 @@ When opening an older campaign, unlinked maps with the original Battle map numbe
 
 **Settings** in the VTT header opens every option beside the map, so you see each change as you make it. Undo works on the ones for a single battlemap.
 
-- **This map:** name, image and delete.
-- **Grid:** line it up, columns, position, line colour, strength and thickness, snapping, feet or metres, and how diagonals count.
-- **Fog and sight:** cover or reveal everything, whether the party clears fog as it moves, how far they see, whether walls stop them, and how dark the fog looks to you.
-- **Scenery and light:** the blurred scenery behind the map, which only you see. Pick one of eight paintings, your own picture or the old parchment, and set how blurred it is. Then golden hour, dusk, night, underground or a blood moon, and the weather: how heavy it is, and which way and how hard the wind blows. Light and weather show on the TV, and weather stays under the fog.
-- **Notes and tokens:** token names and health bars, the size of note markers and whether they are numbered, and the turn bar.
-- **Player screen:** TV size, turn and dimming, and whether players see the grid, spell areas, your measuring, and light and weather.
-- **Tools:** hide the tool bar, always show its names, zoom speed, what measuring shows, and **Start like this one** to give new battlemaps this map's style.
+- **This map:** name, picture or ground, and **Use as default** to give new battlemaps this map's style.
+- **Grid:** match it to the map, squares across, line colour and opacity, snapping, feet or metres, and diagonal movement.
+- **Fog and sight:** hide or reveal the whole map, whether the map is revealed as the party moves, sight distance, and whether walls block the party marker.
+- **Weather and light:** the background around the map, which only you see: one of eight paintings, your own picture or parchment. Then the light, the weather, its strength and the wind. Players see light and weather, and weather stays under the fog.
+- **Tokens:** creature names and health bars.
+- **Player screen:** scale, rotation, dimming and screen size, and whether players see the grid, spell areas, measurements, and light and weather.
+- **All battlemaps** opens the VTT page in the main Settings: the left toolbar, zoom speed, turn order, fog opacity, note numbers and weather on your map.
 
 ### Set up the battle map
 
-Choose **Grid** on the tool bar, or **Build → Grid** on the wheel. Choose **Match the map** and set how many squares you will trace. Start on a printed grid corner and drag straight along one row or column for that many squares. A longer span improves accuracy. Use **Left, right** and **Up, down** for fine adjustments. **More** opens the rest: feet per square, line strength, and whether the lines show, which you can turn off for a map that already has some. Calibration assumes an upright square grid. It leaves existing token centres and walls where you put them.
+Choose **Grid** on the tool bar, or **Build → Grid** on the wheel. Choose **Match the map** and set how many squares you will trace. Start on a printed grid corner and drag straight along one row or column for that many squares. A longer span improves accuracy. Use **Left, right** and **Up, down** for fine adjustments. **More** opens the rest: feet per square, line opacity, and whether the lines show, which you can turn off for a map that already has some. Calibration assumes an upright square grid. It leaves existing token centres and walls where you put them.
 
 Scroll or pinch to zoom. You can zoom out well past the edges of the map. Drag the background in Move, hold Space and drag with any tool, or use the middle mouse button to pan. F fits the map. Measure highlights the squares along your path, excluding your starting square. Set how many feet a square is in the bar at the bottom, and how diagonal steps count in **Settings → Grid**. By default each diagonal costs one square. Alternating counts successive diagonals as one, two, one, two. Escape stops a wall you are tracing, cancels a drag or returns to Move.
 
@@ -392,7 +392,7 @@ Scroll or pinch to zoom. You can zoom out well past the edges of the map. Drag t
 
 **Same for all** gives the others of that kind on the map the same settings. Distances count from the edge of the party’s square.
 
-**Fog.** **Hide → All of it** covers the map in fog, which you see as a striped shade so it stands out from dark artwork. Reveal and Hide work in six ways, and holding Alt (Option on a Mac) does the opposite:
+**Fog.** **Hide → Hide all** covers the map in fog, which you see as a striped shade so it stands out from dark artwork. Reveal and Hide work in six ways, and holding Alt (Option on a Mac) does the opposite:
 
 - **Brush** paints freely. Set its radius.
 - **Squares** paints whole grid squares as you drag.
@@ -401,13 +401,13 @@ Scroll or pinch to zoom. You can zoom out well past the edges of the map. Drag t
 - **Outline** follows any shape. Draw round it in one go, or click its corners and press Enter, right-click or return to the first corner.
 - **Room** takes one click and does everything in view from that spot, up to the walls and shut doors.
 
-**Party** clears fog as the group moves, and **Reveal → All of it** lifts everything. Players see a change when you let go. Undo takes back the last one.
+**Party** clears fog as the group moves, and **Reveal → Reveal all** lifts everything. Players see a change when you let go. Undo takes back the last one.
 
-**Weather.** The weather button on the tool bar starts rain, snow, autumn leaves, harsh wind, drifting mist or embers, and **Clear** stops them. It drifts slowly over your map and the TV, a little fainter on yours. **How heavy** in Settings thins it out or thickens it. **Wind and light** opens the settings: snow with a strong wind makes a blizzard, and rain with a strong wind a storm. **Weather on your map too** turns it off for you while players keep it.
+**Weather.** The weather button on the tool bar starts rain, a storm, snow, a blizzard, autumn leaves, harsh wind, drifting mist or embers, and **Clear** stops them. It moves slowly over your map and the TV, a little fainter on yours. Rain and snow come down onto the map, as seen from above. A storm glows softly with lightning now and then, without flickering. **Weather strength** in Settings thins it out or thickens it. **Wind and light** opens the settings: stronger wind makes rain and snow slant. To turn it off for you only, use **Show weather on your map** under **All battlemaps**.
 
 **Areas.** Choose Circle, Cone, Line or Square, pick a colour and drag. The squares it covers light up here and on the TV: a square counts when its centre is inside. **Keep** (or Enter) leaves it there for a lasting spell or hazard. In Move, drag a kept area to shift it by whole squares, and right-click it to remove it. A cone is as wide at its far end as it is long.
 
-**Notes.** Take the Note tool, or right-click a spot and choose **Note**. A note sits on the nearest middle, corner or side of a square; hold Alt to put it anywhere, and drag it in Move to shift it. Choose its kind from **Journal, Trap, Loot, Fight, Person, Secret, Clue, Puzzle** and **Lock**. Each has its own marker, and some start with headings to fill in, such as Trigger and Disarm for a trap. The note holds as much as you like, with lists, tables, callouts, tick boxes and links to your other notes. The corner button makes it bigger. Tick **Sprung**, **Taken** or **Solved** to fade its marker. You can also drag any note from the sidebar onto the map. The list under **Notes → Notes and tokens** jumps to each one, and **Settings → Notes and tokens** adds numbers to the markers. Only you see these.
+**Notes.** Take the Note tool, or right-click a spot and choose **Note**. A note sits on the nearest middle, corner or side of a square; hold Alt to put it anywhere, and drag it in Move to shift it. Choose its kind from **Journal, Trap, Loot, Fight, Person, Secret, Clue, Puzzle** and **Lock**. Each has its own marker, and some start with headings to fill in, such as Trigger and Disarm for a trap. The note holds as much as you like, with lists, tables, callouts, tick boxes and links to your other notes. The corner button makes it bigger. Tick **Sprung**, **Taken** or **Solved** to fade its marker. You can also drag any note from the sidebar onto the map. The list under **Notes → Notes and tokens** jumps to each one, and **Number the note markers** under **All battlemaps** adds numbers to them. Only you see these.
 
 | Key | Tool | Key | Tool |
 | --- | --- | --- | --- |
@@ -425,7 +425,7 @@ Choose **Player screen** in the VTT header, then **Open player screen**, or **TV
 
 Players see the map, solid fog, the grid, your Measure line and spell areas. Kept areas stay under the fog. They never see the party marker, your notes, creature tokens, names, or walls drawn over map art. The TV keeps its map while you read notes or prepare another battlemap. Use **Put … on TV** to switch. The same button in the header holds the TV controls, and the wheel has the quick ones.
 
-**Full map** fits everything on the screen. **Mini scale** makes one square match a mini’s base. Choose **Screen size** in the TV settings and pick your TV, or type its size from corner to corner. It starts at 55 inches. A soft grey area on the map shows what will fit. For an exact match, open the player screen and choose **Show test bar**. If the bar doesn’t measure 152 mm, type what you measured and choose **Correct**. In Mini scale, the grey area on your map shows what fits on the TV. Drag its edge to move it, or right-click a spot and choose **TV → Look here**. **Turn** rotates the picture and **Dim** cuts glare. These settings stay on this computer.
+**Whole map** fits everything on the screen. **Miniature scale** makes one square match a miniature’s base. Choose **Screen size** in the TV settings and pick your TV, or type its size from corner to corner. It starts at 55 inches. A soft grey area on the map shows what will fit. For an exact match, open the player screen and choose **Show test bar**. If the bar doesn’t measure 152 mm, type what you measured and choose **Correct**. In Mini scale, the grey area on your map shows what fits on the TV. Drag its edge to move it, or right-click a spot and choose **TV → Look here**. **Turn** rotates the picture and **Dim** cuts glare. These settings stay on this computer.
 
 ### Pictures and handouts on the TV
 
@@ -440,7 +440,7 @@ If the player screen isn't open, this opens it. A small bar stays in the corner 
 
 ### Party marker
 
-Choose **Party** and click where the party stands. The first time, this covers the map except for what they can see from there. Drag the marker, or use the arrow keys, to clear more fog. Walls and closed doors block both sight and the marker. Opening a door reveals what is behind it from where the party stands. To jump past a wall, choose **Party** and click the new spot. **Sees** limits how far they see, in feet. **Hide → All of it** forgets explored areas and keeps only what the party sees now. Undo restores the marker and the fog together.
+Choose **Party** and click where the party stands. The first time, this covers the map except for what they can see from there. Drag the marker, or use the arrow keys, to clear more fog. Walls and closed doors block both sight and the marker. Opening a door reveals what is behind it from where the party stands. To jump past a wall, choose **Party** and click the new spot. **Sees** limits how far they see, in feet. **Hide → Hide all** forgets explored areas and keeps only what the party sees now. Undo restores the marker and the fog together.
 
 ### Run an encounter
 
