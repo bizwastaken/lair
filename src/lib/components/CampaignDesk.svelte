@@ -82,7 +82,7 @@
   <Home/>
   <button class="btn board-exit" onclick={()=>app.go({name:'home'})}><Icon name="book-open" size={15}/> Dashboard</button>
 {:else}
-  <article class:parchment={app.paintings} class:lap={app.paintings&&!desk&&!!party.length} class:nudge={app.paintings&&!desk&&!party.length} bind:this={scroller}>
+  <article class:parchment={app.paintings} class:lap={app.paintings&&!desk} bind:this={scroller}>
     <header>
       {#if app.paintings}<Painting scope="dashboard" painting="departure" custom={app.settings.banner?app.asset(String(app.settings.banner)):''}/>
       {:else if app.settings.banner}<div class="photo" style:background-image={'url("'+app.asset(String(app.settings.banner))+'")'}></div>
@@ -205,8 +205,6 @@
   .paper{padding:18px var(--side) var(--pet-clearance,50px)}
   /* The party's cards sit half on the banner, as they do on Wayfarer. */
   .lap header{padding-bottom:96px}
-  .nudge header{padding-bottom:38px}
-  .nudge .paper{position:relative;z-index:1;margin-top:-24px;padding-top:0}
   .lap .paper{position:relative;z-index:1;margin-top:-84px;padding-top:0}
   .board-exit{position:absolute;top:12px;right:18px;background:var(--bg-raised);z-index:6}
 
