@@ -1,7 +1,7 @@
 <script lang="ts">
-  // An infinite board (Obsidian Canvas compatible): white dots on a near-black
-  // backdrop, page cards, notes, images, groups and arrows. Scroll to pan,
-  // Ctrl/Cmd + scroll (or pinch) to zoom, double-click to write.
+  // An infinite board (Obsidian Canvas compatible): the battlemap's
+  // scenery and dots, page cards, notes, images, groups and arrows. It moves like
+  // the battlemap: scroll or pinch to zoom, drag to pan. Double-click to write.
   import { onMount, untrack } from 'svelte';
   import { app } from '../store.svelte';
   import { api } from '../api';
@@ -9,6 +9,8 @@
   import { fileToDataUrl, pickImage } from '../image';
   import type { Board, CanvasEdge, CanvasNode } from '../types';
   import Icon from '../components/Icon.svelte';
+  import Scenery from '../components/Scenery.svelte';
+  import {readTable} from '../../modules/vtt/tablePrefs';
   import LinkInput from '../components/LinkInput.svelte';
   import { linkTitle } from '../links';
   import { PRESETS, bounds, colorOf, curve, anchor, edgeGeometry, facing, hit, inside, isImage, nid, type Pt, type Side } from './geometry';
@@ -113,14 +115,11 @@
   }
 
   function onWheel(e: WheelEvent) {
-    if ((e.target as HTMLElement).closest('.scrollable') && !(e.ctrlKey || e.metaKey)) return;
+    // A chosen note with more to read scrolls. Anywhere else the wheel zooms.
+    const text = (e.target as HTMLElement).closest<HTMLElement>('.node.sel .scrollable, .text-edit');
+    if (text && text.scrollHeight > text.clientHeight + 1 && !e.ctrlKey && !e.metaKey) return;
     e.preventDefault();
-    if (e.ctrlKey || e.metaKey) zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * 0.0025 * (e.deltaMode ? 30 : 1)));
-    else {
-      const k = e.deltaMode ? 30 : 1;
-      view = { ...view, x: view.x - (e.shiftKey ? e.deltaY : e.deltaX) * k, y: view.y - (e.shiftKey ? 0 : e.deltaY) * k };
-      save();
-    }
+    if (e.deltaY) zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * (e.ctrlKey || e.metaKey ? 0.01 : 0.0015) * (e.deltaMode ? 30 : 1) * readTable(app.settings.vttV1).zoomSpeed / 100));
   }
 
   // ----- dragging -----
@@ -380,7 +379,6 @@
   }
 
   const SIDES: Side[] = ['top', 'right', 'bottom', 'left'];
-  const dotSize = $derived(24 * view.zoom);
 </script>
 
 <svelte:window onkeydown={onKey} onkeyup={(e) => e.key === ' ' && (spaceDown = false)} />
@@ -397,9 +395,8 @@
   onwheel={onWheel}
   ondragover={(e) => e.preventDefault()}
   ondrop={onDrop}
-  style:background-size={dotSize < 7 ? `${dotSize * 4}px ${dotSize * 4}px` : `${dotSize}px ${dotSize}px`}
-  style:background-position={`${view.x}px ${view.y}px`}
 >
+  <Scenery x={view.x} y={view.y} />
   <div class="layer" style:transform={`translate(${view.x}px, ${view.y}px) scale(${view.zoom})`}>
     <svg class="edges" width="1" height="1">
       <defs>
@@ -413,7 +410,7 @@
         {#if a && b}
           {@const g = edgeGeometry(ed, a, b)}
           <!-- svelte-ignore a11y_click_events_have_key_events -->
-          <g class="edge" class:sel={selEdge === ed.id} style:--ec={colorOf(ed.color) || 'color-mix(in srgb, var(--ink) 55%, transparent)'}>
+          <g class="edge" class:sel={selEdge === ed.id} style:--ec={colorOf(ed.color) || 'var(--on-art)'}>
             <path class="hitline" d={g.path} onpointerdown={(e) => (e.stopPropagation(), (selEdge = ed.id), (selected = new Set()))} />
             <path
               class="line"
@@ -512,7 +509,7 @@
   {/if}
 
   <!-- header -->
-  <div class="ui top">
+  <div class="ui top glass">
     <button class="btn icon ghost" title="All boards" onclick={() => app.go({ name: 'boards' })}><Icon name="arrow-left" size={16} /></button>
     {#if board}
       <input class="name display" value={board.name} onchange={(e) => rename(e.currentTarget.value)} />
@@ -561,9 +558,9 @@
   </div>
 
   {#if board && !nodes.length}
-    <div class="ui hint">
+    <div class="ui hint glass">
       <p class="display">An empty board</p>
-      <p class="muted">Double-click to write a note, drag pages in from the sidebar, or use the tools below.<br />Scroll to move around, Ctrl + scroll to zoom, drag from a card's edge dot to draw an arrow.</p>
+      <p class="muted">Double-click to write a note, drag pages in from the sidebar, or use the tools below.<br />Scroll to zoom, drag to move around. Drag from a card's edge dot to draw an arrow.</p>
     </div>
   {/if}
 </div>
@@ -575,8 +572,7 @@
     height: 100%;
     overflow: hidden;
     background-color: var(--bg-app);
-    background-image: radial-gradient(circle at center, rgba(255, 255, 255, 0.2) 1.1px, transparent 1.4px);
-    cursor: default;
+    cursor: grab;
     touch-action: none;
     user-select: none;
   }
@@ -597,6 +593,7 @@
     pointer-events: none;
   }
   .edge .line {
+    filter: drop-shadow(0 0 1.5px #000b);
     fill: none;
     stroke: var(--ec);
     stroke-width: 2.2;
@@ -623,7 +620,7 @@
     justify-content: center;
   }
   .elabel span {
-    background: var(--bg-app);
+    background: var(--bg-raised);
     border: 1px solid var(--line-strong);
     color: var(--ink-2);
     font-size: 12px;
@@ -652,8 +649,8 @@
     box-shadow: 0 0 0 1px var(--accent), 0 10px 30px -14px rgba(0, 0, 0, 0.9);
   }
   .node.group {
-    background: color-mix(in srgb, var(--c, var(--ink)) 5%, transparent);
-    border: 1.5px dashed color-mix(in srgb, var(--c, var(--ink)) 32%, transparent);
+    background: color-mix(in srgb, var(--c, #000) 16%, transparent);
+    border: 1.5px dashed color-mix(in srgb, var(--c, var(--on-art)) 60%, var(--on-art));
     box-shadow: none;
     border-radius: 6px;
   }
@@ -666,10 +663,13 @@
     font-family: var(--font-display);
     font-size: 22px;
     font-weight: 600;
-    color: color-mix(in srgb, var(--c, var(--ink)) 85%, white);
+    color: var(--on-art);
+    text-shadow: 0 0 5px #000c;
     white-space: nowrap;
   }
   .glabel-input {
+    color: var(--ink);
+    text-shadow: none;
     background: var(--bg-app);
     border: 1px solid var(--accent);
     border-radius: 6px;
@@ -746,7 +746,7 @@
     gap: 5px;
     font-size: 13px;
     font-style: italic;
-    color: color-mix(in srgb, var(--c, #868174) 80%, white);
+    color: var(--ink-2);
   }
   .card-title {
     font-family: var(--font-display);
@@ -822,6 +822,7 @@
   .top {
     top: 14px;
     left: 14px;
+    padding: 4px 6px;
     display: flex;
     align-items: center;
     gap: 6px;
@@ -835,12 +836,13 @@
     font-weight: 600;
     padding: 0 8px;
     outline: none;
-    width: 420px;
+    width: 300px;
+    text-overflow: ellipsis;
   }
   .name:hover,
   .name:focus {
     border-color: var(--line-strong);
-    background: rgba(0, 0, 0, 0.4);
+    background: var(--bg-input);
   }
   .dock {
     left: 50%;
@@ -851,7 +853,6 @@
     gap: 2px;
     padding: 6px;
     border-radius: 6px;
-    background: color-mix(in srgb, var(--bg-app) 88%, transparent);
     box-shadow: var(--shadow);
   }
   .dock button {
@@ -886,7 +887,6 @@
     width: 340px;
     padding: 8px;
     border-radius: 6px;
-    background: color-mix(in srgb, var(--bg-app) 95%, transparent);
   }
   .page-pop :global(.menu) {
     top: auto !important;
@@ -901,7 +901,6 @@
     gap: 5px;
     padding: 6px 8px;
     border-radius: 6px;
-    background: color-mix(in srgb, var(--bg-app) 90%, transparent);
   }
   .swatch {
     width: 20px;
@@ -925,6 +924,7 @@
     top: 42%;
     transform: translate(-50%, -50%);
     text-align: center;
+    padding: 20px 30px;
     pointer-events: none;
   }
   .hint .display {

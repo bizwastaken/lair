@@ -2,10 +2,13 @@
   // The world's timeline: every page with an in-world date (fc-date), with
   // periods for pages that also have an end date (fc-end). Chronicle, a
   // zoomable line, and Years / Months / Days calendar views.
+  import { flushSync } from 'svelte';
   import { app } from '../store.svelte';
   import { absDay, addDays, monthDays, daysPerYear, fmtIso, fmtLong, fromAbs, sameDay, yearLabel, type GDate } from '../calendar';
   import MonthGrid from './MonthGrid.svelte';
   import Icon from '../components/Icon.svelte';
+  import Scenery from '../components/Scenery.svelte';
+  import {readTable} from '../../modules/vtt/tablePrefs';
 
   type Mode = 'chronicle' | 'line' | 'years' | 'months' | 'days';
   let mode = $state<Mode>('chronicle');
@@ -76,6 +79,8 @@
   let width = $state(900);
   let zoom = $state(1);
   let scroller = $state<HTMLDivElement>();
+  let moved = $state({ x: 0, y: 0 });
+  const EDGE = 20;
   const range = $derived.by(() => {
     const lo = Math.min(todayAbs, ...items.map((i) => i.s));
     const hi = Math.max(todayAbs, ...items.map((i) => i.e));
@@ -114,15 +119,31 @@
     return out.filter((t) => t.x >= -50 && t.x <= x(range.hi) + 50);
   });
   function scrollToAbs(n: number) {
-    scroller?.scrollTo({ left: Math.max(0, x(n) - width / 2), behavior: 'smooth' });
+    scroller?.scrollTo({ left: Math.max(0, x(n) + EDGE - width / 2), behavior: 'smooth' });
   }
+  /** Zoom, keeping the day at `px` from the left where it is. */
+  function zoomBy(times: number, px = width / 2) {
+    if (!scroller) return;
+    const at = range.lo + (scroller.scrollLeft + px - EDGE) / ppd;
+    zoom = Math.min(4000, Math.max(1, zoom * times));
+    flushSync();
+    scroller.scrollLeft = x(at) + EDGE - px;
+  }
+  // The line moves like the battlemap: scroll to zoom where the pointer is, drag to move.
   function onWheel(e: WheelEvent) {
-    if (!(e.ctrlKey || e.metaKey) || !scroller) return;
     e.preventDefault();
-    const rect = scroller.getBoundingClientRect();
-    const at = range.lo + (scroller.scrollLeft + e.clientX - rect.left) / ppd;
-    zoom = Math.min(4000, Math.max(1, zoom * (e.deltaY < 0 ? 1.25 : 0.8)));
-    requestAnimationFrame(() => scroller && (scroller.scrollLeft = x(at) - (e.clientX - rect.left)));
+    if (e.deltaY) zoomBy(Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0022) * readTable(app.settings.vttV1).zoomSpeed / 100), e.clientX - scroller!.getBoundingClientRect().left);
+  }
+  function grab(e: PointerEvent) {
+    const el = scroller, r = el?.getBoundingClientRect();
+    // Leave the scrollbars and the entries to themselves.
+    if (!el || !r || e.button !== 0 || (e.target as HTMLElement).closest('button') || e.clientX - r.left > el.clientWidth || e.clientY - r.top > el.clientHeight) return;
+    e.preventDefault();
+    const sx = e.clientX + el.scrollLeft, sy = e.clientY + el.scrollTop;
+    const move = (ev: PointerEvent) => { el.scrollLeft = sx - ev.clientX; el.scrollTop = sy - ev.clientY; };
+    const up = () => (window.removeEventListener('pointermove', move), window.removeEventListener('pointerup', up));
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
   }
 
   // ----- create -----
@@ -166,9 +187,9 @@
       </div>
     {:else}
       <div class="nav">
-        <button class="btn icon small ghost" title="Zoom out" onclick={() => (zoom = Math.max(1, zoom / 1.6))}>−</button>
-        <span class="muted small">Ctrl + scroll to zoom</span>
-        <button class="btn icon small ghost" title="Zoom in" onclick={() => (zoom = Math.min(4000, zoom * 1.6))}>+</button>
+        <button class="btn icon small ghost" title="Zoom out" onclick={() => zoomBy(1 / 1.6)}>−</button>
+        <span class="muted small">Scroll to zoom, drag to move</span>
+        <button class="btn icon small ghost" title="Zoom in" onclick={() => zoomBy(1.6)}>+</button>
       </div>
     {/if}
     <button class="btn small" onclick={toToday}>Today</button>
@@ -218,11 +239,17 @@
       {#if items[items.length-1].s<todayAbs}<div class="present">Today · {fmtLong(cal,app.today)}</div>{/if}
     </div>
   {:else if mode === 'line'}
-    <div class="line glass" bind:clientWidth={width} bind:this={scroller} onwheel={onWheel}>
+    <div class="line">
+    <Scenery x={-moved.x} y={-moved.y} />
+    <!-- svelte-ignore a11y_no_static_element_interactions -->
+    <div class="scroll" bind:clientWidth={width} bind:this={scroller} onwheel={onWheel} onpointerdown={grab} onscroll={(e) => (moved = { x: e.currentTarget.scrollLeft, y: e.currentTarget.scrollTop })}>
       <div class="canvas" style:width={`${x(range.hi) + 220}px`} style:height={`${laneCount * LANE + 70}px`}>
         {#each ticks as t}
-          <div class="tick" class:major={t.major} style:left={`${t.x}px`}><span>{t.label}</span></div>
+          <div class="tick" class:major={t.major} style:left={`${t.x}px`}></div>
         {/each}
+        <div class="ruler">
+          {#each ticks as t}<span class:major={t.major} style:left={`${t.x + EDGE}px`}>{t.label}</span>{/each}
+        </div>
         <div class="today-line" style:left={`${x(todayAbs)}px`}><span>Today</span></div>
         {#each lanes as it (it.page.id)}
           <button
@@ -240,6 +267,7 @@
           </button>
         {/each}
       </div>
+    </div>
     </div>
   {:else if mode === 'years'}
     <div class="cards years">
@@ -401,8 +429,18 @@
     flex: 1;
     min-height: 260px;
     border-radius: var(--radius);
-    overflow: auto;
+    border: 1px solid var(--line-strong);
+    overflow: hidden;
     position: relative;
+  }
+  .scroll {
+    position: absolute;
+    inset: 0;
+    overflow: auto;
+    cursor: grab;
+  }
+  .scroll:active {
+    cursor: grabbing;
   }
   .canvas {
     position: relative;
@@ -413,21 +451,29 @@
     position: absolute;
     top: 0;
     bottom: 0;
-    border-left: 1px dashed var(--line);
+    border-left: 1px dashed color-mix(in srgb, var(--on-art) 35%, transparent);
   }
   .tick.major {
-    border-left: 1px solid var(--line-strong);
+    border-left: 1px solid color-mix(in srgb, var(--on-art) 45%, transparent);
   }
-  .tick span {
+  .ruler {
     position: sticky;
     top: 0;
-    display: block;
+    z-index: 3;
+    height: 32px;
+    margin: 0 -20px;
+    overflow: hidden;
+    background: var(--bg-raised);
+    border-bottom: 1px solid var(--line-strong);
+  }
+  .ruler span {
+    position: absolute;
     font-size: 11px;
     color: var(--ink-3);
     padding: 8px 6px;
     white-space: nowrap;
   }
-  .tick.major span {
+  .ruler .major {
     color: var(--ink-2);
     font-weight: 600;
   }
@@ -435,15 +481,17 @@
     position: absolute;
     top: 0;
     bottom: 0;
-    border-left: 2px solid var(--accent);
+    border-left: 3px solid var(--accent);
     z-index: 1;
   }
   .today-line span {
     position: absolute;
     bottom: 6px;
-    left: 4px;
+    left: 0;
+    padding: 3px 7px;
     font-size: 10.5px;
-    color: var(--accent);
+    color: var(--accent-ink);
+    background: var(--accent);
     text-transform: uppercase;
     letter-spacing: 0.08em;
   }
@@ -468,14 +516,18 @@
     box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.35);
     flex: none;
   }
+  /* The name stays in sight while any of the period does. */
+  .item.period {
+    width: var(--w);
+  }
   .item.period .bar {
     position: absolute;
     left: 0;
     width: var(--w);
     height: 100%;
     border-radius: 6px;
-    background: color-mix(in srgb, var(--c, var(--accent)) 30%, transparent);
-    border: 1px solid color-mix(in srgb, var(--c, var(--accent)) 70%, transparent);
+    background: color-mix(in srgb, var(--c, var(--accent)) 55%, var(--bg-raised));
+    border: 1px solid color-mix(in srgb, var(--c, var(--accent)) 70%, #000);
   }
   .item.period .ttl {
     position: relative;
@@ -592,7 +644,7 @@
   .record strong{display:block;font:550 22px/1.16 var(--font-display);margin-top:5px}
   .entry small{display:block;font:600 10px/1.4 var(--font-ui);color:var(--ink-2);letter-spacing:.08em;text-transform:uppercase}
   .record span{display:-webkit-box;line-clamp:2;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:13px;color:var(--ink-2);margin-top:4px}
-  .item .ttl{position:relative;background:var(--bg-note);max-width:185px;overflow:hidden;text-overflow:ellipsis;padding:4px 7px;border:1px solid var(--line);border-radius:var(--radius-sm)}
-  .item.period .ttl{margin-left:5px}
+  .item .ttl{position:relative;background:var(--bg-raised);max-width:185px;overflow:hidden;text-overflow:ellipsis;padding:4px 7px;border:1px solid var(--line);border-radius:var(--radius-sm)}
+  .item.period .ttl{position:sticky;left:5px;margin-left:5px;flex:none}
   @media(max-width:1100px){.timeline{padding:16px}.top{align-items:center}.actions{flex-wrap:wrap}}
 </style>

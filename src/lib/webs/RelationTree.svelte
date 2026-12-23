@@ -4,6 +4,7 @@
   import type { Relation } from '../types';
   import NodeCard from './NodeCard.svelte';
   import PanZoom from './PanZoom.svelte';
+  import Scenery from '../components/Scenery.svelte';
   import {connections,relationTree} from './relations';
 
   let data=$state.raw<{relations:Relation[];links:[string,string][]}>();
@@ -20,7 +21,7 @@
   const tree=$derived(root?relationTree(graph,root,depth):undefined);
 </script>
 
-<div class="controls">
+<div class="controls glass">
   <label>Start from
     <select class="input" value={root} onchange={e=>focus=e.currentTarget.value} disabled={!roots.length}>
       {#each roots as p}<option value={p.id}>{p.title}</option>{/each}
@@ -45,9 +46,10 @@
       {/each}
     </PanZoom>
   {/key}
-  <footer>{tree.nodes.length} cards · Each card appears once, on its shortest path. Choose Everything to see all connections.</footer>
+  <footer class="glass">{tree.nodes.length} cards. Each appears once, on its shortest path.</footer>
 {:else}
-  <div class="empty">
+  <Scenery />
+  <div class="empty glass">
     {#if failed}Could not read relationships.
     {:else if data}
       <h2>Connect two cards</h2>
@@ -58,10 +60,11 @@
 {/if}
 <style>
   .controls,label{display:flex;align-items:center;gap:8px}
-  .controls{margin-top:76px;padding:8px 15px;justify-content:center;flex-wrap:wrap;gap:18px;color:var(--ink-2);font-size:13px}
+  .controls{position:absolute;top:74px;left:18px;z-index:5;padding:6px 12px;gap:18px;color:var(--ink-2);font-size:13px}
   select.input{width:auto;max-width:260px;font-size:13px}
   input{accent-color:var(--accent)}
-  .empty{margin:auto;text-align:center;max-width:400px}
-  path{stroke:var(--accent);stroke-width:1.6;fill:none}
-  footer{padding:12px;text-align:center;color:var(--ink-2);font-size:12px}
+  .empty{margin:auto;text-align:center;max-width:400px;padding:24px 30px;position:relative}
+  svg{overflow:visible;filter:drop-shadow(0 0 1.5px #000b)}
+  path{stroke:var(--on-art);stroke-width:2;fill:none}
+  footer{position:absolute;left:18px;bottom:14px;z-index:5;padding:6px 12px;color:var(--ink-2);font-size:12px}
 </style>
