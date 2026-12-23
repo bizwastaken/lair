@@ -162,6 +162,7 @@
   import Sparkles from '@lucide/svelte/icons/sparkles';
   import Swords from '@lucide/svelte/icons/swords';
   import Trash2 from '@lucide/svelte/icons/trash-2';
+  import UserPlus from '@lucide/svelte/icons/user-plus';
   import UserRound from '@lucide/svelte/icons/user-round';
   import X from '@lucide/svelte/icons/x';
 
@@ -209,7 +210,7 @@
     layers: Layers, move: IcMove, 'scissors': IcScissors, 'copy': IcCopy, 'clipboard-paste': IcClipboardPaste, 'bold': IcBold, 'italic': IcItalic, 'heading-2': IcHeading2, 'eye-closed': IcEyeClosed, 'rotate-ccw': IcRotateCcw, ellipsis: Ellipsis, 'corner-left-up': CornerLeftUp, 'layout-dashboard': LayoutDashboard, link: Link, map: MapIcon, 'map-pin': MapPin, network: Network, 'paw-print': PawPrint,
     pencil: Pencil, pin: Pin, plus: Plus, 'scroll-text': ScrollText, search: Search, settings: Settings,
     'flame-kindling': MkFlameKindling, 'landmark': MkLandmark, 'pyramid': MkPyramid, 'ghost': MkGhost, 'key-round': MkKeyRound, 'wand-sparkles': MkWandSparkles, 'moon-star': MkMoonStar, 'snowflake': MkSnowflake, 'tree-palm': MkTreePalm, 'anvil': MkAnvil,
-    shield: Shield, sparkles: Sparkles, swords: Swords, users: Users, 'git-fork': GitFork, 'trash-2': Trash2, 'user-round': UserRound, x: X,
+    shield: Shield, sparkles: Sparkles, swords: Swords, users: Users, 'git-fork': GitFork, 'trash-2': Trash2, 'user-plus': UserPlus, 'user-round': UserRound, x: X,
     'music': IcMusic,
     'play': IcPlay,
     'pause': IcPause,

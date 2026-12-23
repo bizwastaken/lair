@@ -16,6 +16,7 @@
   import {showTool} from '../toolkit.svelte';
   import Budget from '../tools/Budget.svelte';
   import WayfarerDialog from '../tools/WayfarerDialog.svelte';
+  import BasicCreatures from '../tools/BasicCreatures.svelte';
   import InitiativeSetup from '../tools/InitiativeSetup.svelte';
   import {describeChange} from '../tools/combatLog';
   import {type Encounter} from '../tools/tableMath';
@@ -377,7 +378,9 @@
     <button class="btn sm ghost" aria-label="Add creature" title="Add creature" aria-expanded={adding} onclick={toggleSearch}><Icon name="plus" size={15}/>{#if !c.list.length}Creature{/if}</button>
     <button class="btn sm ghost" aria-label="Players in this fight" title="Players in this fight" onclick={players}><Icon name="users" size={15}/>{#if !c.list.length}Party{/if}</button>
     <button class="btn sm" onclick={savedEncounters}>Saved Encounters</button>
-    {#if !c.started}<button class="btn sm ghost end" title="Roll creatures" aria-label="Roll creatures" disabled={!c.list.length} onclick={()=>initiative.rollMissing()}><Icon name="dices" size={15}/></button>{/if}
+    <span class="end"></span>
+    {#if !c.started}<button class="btn sm ghost" title="Roll creatures" aria-label="Roll creatures" disabled={!c.list.length} onclick={()=>initiative.rollMissing()}><Icon name="dices" size={15}/></button>{/if}
+    <BasicCreatures/>
   </div>
 </div>
 
