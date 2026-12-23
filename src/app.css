@@ -70,6 +70,7 @@
   --gold: var(--h3);
   --accent-soft: color-mix(in srgb, var(--accent) 15%, transparent);
   --danger: #e0786a;
+  --good: #3f8a4c;
 
   --parchment: #e7dbbf;
   --parchment-ink: #2b2318;

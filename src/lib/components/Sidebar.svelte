@@ -3,7 +3,7 @@
   import { app } from '../store.svelte';
   import { api } from '../api';
   import PaneButton from './PaneButton.svelte';
-  import {toolkit,showTool,isOpen,toggleTool,tools,toolOn,type Tool} from '../toolkit.svelte';
+  import {toolkit,showTool,isOpen,toggleTool,tools,toolOn,wideTool,type Tool} from '../toolkit.svelte';
   import {drawer} from '../tools/reference.svelte';
   import Icon from './Icon.svelte';
   import type { PageSummary } from '../types';
@@ -19,24 +19,25 @@
   let { help }:{help:()=>void} = $props();
   const canSwitch=api.backend==='sqlite';
   const viewOn=(view:string)=>app.moduleOn(moduleForView(view)?.id??'');
-  const atlas = [
-    ['table','VTT','swords'], ['timeline','Timeline','chart-gantt'], ['graph','Webs','network'], ['boards','Boards','shapes']
-  ] as const;
+  // Tools that open as a page. The rest open in the right sidebar, from the Tools menu.
+  const names:Partial<Record<Tool['name'],string>>={'Encounter Builder':'Encounters','Statblock Builder':'Statblocks'};
+  const pageTools=$derived(tools.filter(t=>wideTool(t)&&toolOn(t.name)));
   let filter = $state('');
   let collapsed = $state<Record<string, boolean>>({});
 
   const resources=[
     ['Assets',[
       ['Encounters','layers','Encounter Builder','encountersV1'],
-      ['Shops','store','Shops','shopsV1'],
-      ['Roll Tables','dices','Roll Tables',''],
-      ['Templates','scroll-text','Templates','']
+      ['Shops','store','Shops','shopsV1']
     ]],
     ['Library',[
       ['Compendium','book-open','Compendium',''],
       ['Rules Glossary','book-marked','Rules','']
     ]]
   ] as const;
+  const recordsOf=(key:string)=>key?(app.settings[key] as {id:string;name:string}[]|undefined)??[]:[];
+  // Assets lists what the DM has saved. An empty one would only repeat the buttons below.
+  const listed=(item:readonly [string,string,Tool['name'],string])=>toolOn(item[2])&&(!item[3]||recordsOf(item[3]).length>0);
   function openResource(tool:Tool['name'],id?:string){
     drawer.close();
     if(!id){toggleTool(tools.find(t=>t.name===tool)!);return}
@@ -236,13 +237,13 @@
       {/each}
     {/each}
     {#if !filter}
-      {#each resources.filter(([heading,items])=>(heading==='Assets'?app.prefs.showAssets:app.prefs.showLibrary)&&items.some(i=>toolOn(i[2]))) as [heading,items]}
+      {#each resources.filter(([heading,items])=>(heading==='Assets'?app.prefs.showAssets:app.prefs.showLibrary)&&items.some(listed)) as [heading,items]}
         <button class="division label" aria-expanded={!collapsed[heading]} onclick={()=>collapsed[heading]=!collapsed[heading]}>
           <Icon name={collapsed[heading]?'chevron-right':'chevron-down'} size={13}/>{heading}
         </button>
         {#if !collapsed[heading]}
-          {#each items.filter(i=>toolOn(i[2])) as [label,icon,tool,key]}
-            {@const records=key?(app.settings[key] as {id:string;name:string}[]|undefined)??[]:[]}
+          {#each items.filter(listed) as [label,icon,tool,key]}
+            {@const records=recordsOf(key)}
             {@const expanded=collapsed['resources/'+key]===false}
             <div class="group-head" class:active={isOpen(tool)}>
               {#if records.length}
@@ -264,11 +265,13 @@
     {/if}
     {#if !groups.length}<div class="no-results">No matching notes</div>{/if}
   </nav>
-  <nav class="atlas" aria-label="World views">
-    {#each atlas.filter(([view])=>viewOn(view)) as [view,label,icon]}
-      <button class:chosen={app.view.name===view} title={label} onclick={() => app.go({ name:view })}><Icon name={icon} size={16}/>{label}</button>
+  {#if pageTools.length}
+  <nav class="atlas" aria-label="Page tools">
+    {#each pageTools as tool (tool.name)}
+      <button class:chosen={isOpen(tool.name)} title={hinted(tool.name,'tool:'+tool.name)} onclick={()=>openResource(tool.name)}><Icon name={tool.icon} size={16}/>{names[tool.name]??tool.name}</button>
     {/each}
   </nav>
+  {/if}
   <footer>
     <button class="folder" title={app.worldPath ?? 'Campaign settings'} onclick={() => app.go({name:'settings',tab:'campaign'})}
       oncontextmenu={e=>showMenu(e,[{label:'Bookshelf',icon:'book-open',disabled:!canSwitch,run:()=>app.closeWorld()},{label:'Settings',icon:'settings',run:()=>app.go({name:'settings',tab:'campaign'})}])}>
@@ -435,8 +438,8 @@
   footer button { display:flex; align-items:center; justify-content:center; }
   .no-results { color:var(--ink-3); font-size:13px; padding:10px; }
   .atlas,footer { display:flex; border-top:1px solid var(--line); }
-  .atlas { padding:5px 0; }
-  .atlas button { flex:1; display:grid; gap:6px; justify-items:center; font-size:11px; padding:7px 0; color:var(--ink-2); }
+  .atlas { display:grid; grid-template-columns:repeat(auto-fit,minmax(68px,1fr)); padding:5px 0; }
+  .atlas button { display:grid; white-space:nowrap; gap:6px; justify-items:center; font-size:11px; padding:7px 0; color:var(--ink-2); }
   footer { align-items:center; padding:8px 3px; gap:5px; }
   footer button { color:var(--ink-2); width:25px; height:32px; }
   footer button:hover { color:var(--nav-accent); }
