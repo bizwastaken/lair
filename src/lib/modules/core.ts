@@ -1,10 +1,13 @@
 // Core modules: the built-in tools and screens a DM can switch off per campaign
 // (setting `modulesOff`). Switching one off hides it and never deletes its data.
+// Parts that other tools rely on have `core` and are always on.
 import {modulesWithout,type Kind} from '../books.ts';
 export interface CoreModule {
   id:string; name:string; icon:string; text:string; group:'Table'|'Preparation'|'World'|'Reference';
   /** Tool names in toolkit.svelte.ts and view names in store.svelte.ts that belong to it. */
   tools?:string[]; views?:string[]; options?:boolean;
+  /** Why it can't be switched off. */ core?:string;
+  /** Other tools with buttons that open it. */ usedBy?:string;
 }
 export const CORE_MODULES:CoreModule[]=[
   {id:'initiative',name:'Initiative',icon:'swords',group:'Table',tools:['Initiative'],options:true,text:'Track turns, hit points and conditions.'},
@@ -16,10 +19,10 @@ export const CORE_MODULES:CoreModule[]=[
   {id:'currency',name:'Currency',icon:'coins',group:'Table',tools:['Currency'],text:'Convert between the coins of each nation.'},
   {id:'sidekick',name:'Sidekick',icon:'feather',group:'Table',tools:['Sidekick'],text:'Roll names, people and places from your tables, with a DM Screen.'},
   {id:'threads',name:'Threads',icon:'message-square',group:'Table',tools:['Threads'],text:'Follow open quests, tasks and promises, and reply to them.'},
-  {id:'encounters',name:'Encounter Builder',icon:'layers',group:'Preparation',tools:['Encounter Builder'],text:'Balance fights against your party.'},
-  {id:'statblocks',name:'Statblock Builder',icon:'scroll-text',group:'Preparation',tools:['Statblock Builder'],text:'Make and edit your own creatures.'},
+  {id:'encounters',name:'Encounter Builder',icon:'layers',group:'Preparation',tools:['Encounter Builder'],usedBy:'Initiative',text:'Balance fights against your party.'},
+  {id:'statblocks',name:'Statblock Builder',icon:'scroll-text',group:'Preparation',tools:['Statblock Builder'],core:'Creatures are made and edited here',text:'Make and edit your own creatures.'},
   {id:'shops',name:'Shops',icon:'store',group:'Preparation',tools:['Shops'],text:'Stock shops and record sales.'},
-  {id:'templates',name:'Templates',icon:'file-text',group:'Preparation',tools:['Templates'],text:'Start notes from a layout.'},
+  {id:'templates',name:'Templates',icon:'file-text',group:'Preparation',tools:['Templates'],core:'New notes start here',text:'Start notes from a layout.'},
   {id:'notepad',name:'Notepad',icon:'feather',group:'Preparation',views:['notepad'],text:'Write down quick ideas before they have a home.'},
   {id:'cartography',name:'Cartography',icon:'map',group:'World',views:['maps','map'],text:'World maps with pins, routes and territories.'},
   {id:'timeline',name:'Timeline',icon:'chart-gantt',group:'World',views:['timeline'],text:'See dated notes in order on your calendar.'},
@@ -27,13 +30,13 @@ export const CORE_MODULES:CoreModule[]=[
   {id:'boards',name:'Boards',icon:'shapes',group:'World',views:['boards','board'],text:'Freeform canvases for cards and pictures.'},
   {id:'compendium',name:'Compendium',icon:'book-open',group:'Reference',tools:['Compendium'],text:'Look up spells, items and other rules content.'},
   {id:'rules',name:'Rules Glossary',icon:'book-marked',group:'Reference',tools:['Rules'],text:'Search conditions and rules at the table.'},
-  {id:'tables',name:'Roll Tables',icon:'list-ordered',group:'Reference',tools:['Roll Tables'],text:'Keep and roll on your own tables.'},
+  {id:'tables',name:'Roll Tables',icon:'list-ordered',group:'Reference',tools:['Roll Tables'],core:'Sidekick and Shops roll on these',text:'Keep and roll on your own tables.'},
   {id:'previews',name:'Hover previews',icon:'eye',group:'Reference',options:true,text:'Show a short preview when you point at a link.'},
   {id:'history',name:'Note history',icon:'history',group:'Reference',text:'Show the button for old versions and deleted notes. Versions are kept either way.'}
 ];
 /** The switched-off modules: the DM's own choice, or what this kind of book starts without. */
 export function readOff(value:unknown,kind:Kind='campaign'):string[]{
-  return Array.isArray(value)?CORE_MODULES.filter(m=>value.includes(m.id)).map(m=>m.id):modulesWithout(kind);
+  return Array.isArray(value)?CORE_MODULES.filter(m=>!m.core&&value.includes(m.id)).map(m=>m.id):modulesWithout(kind);
 }
 export const moduleForTool=(name:string)=>CORE_MODULES.find(m=>m.tools?.includes(name));
 export const moduleForView=(name:string)=>CORE_MODULES.find(m=>m.views?.includes(name));

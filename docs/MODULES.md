@@ -1,6 +1,6 @@
 # Modules
 
-Gamemaster is made of **core modules**, the built-in tools, and can run **community modules** that anyone can write. Both are in Settings.
+Gamemaster is made of **built-in modules** and can run **community modules** that anyone can write. Both are in Settings.
 
 Community modules are a **beta**. The API below may still change; `"api": 1` in `module.json` says which version a module was written for.
 
