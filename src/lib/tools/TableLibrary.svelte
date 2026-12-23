@@ -1,4 +1,5 @@
 <script lang="ts">
+  import {untrack} from 'svelte';
   import {app} from '../store.svelte';
   import {isOpen,toolkit} from '../toolkit.svelte';
   import Icon from '../components/Icon.svelte';
@@ -13,7 +14,7 @@
   const tool=$derived(app.sidekick);
   const edits=$derived((app.settings[tableKey] as Edits)??{});
   const catalog=$derived(catalogFor(app.pages,edits));
-  let query=$state(''),filter=$state('All'),error=$state(''),busy=$state(false),reset=$state(false);
+  let query=$state(''),filter=$state<string>(untrack(()=>app.prefs.tablesOpen)),error=$state(''),busy=$state(false),reset=$state(false);
   let tables=$state.raw<Table[]>([]),hit=$state<Draw>(),revision=$state(0);
   const draft=$derived(tool.tableDraft);
   const pins=$derived((app.settings.pinnedTables as string[])??[]);

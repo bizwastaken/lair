@@ -48,6 +48,8 @@
   // Kept here too, so a slider moves at once and is saved when it rests.
   let table=$state(untrack(()=>readTable(app.settings.vttV1)));
   let resting:ReturnType<typeof setTimeout>|undefined;
+  // The same options are in Settings, which can be open beside the map.
+  $effect(()=>{const saved=app.settings.vttV1;untrack(()=>{if(!resting)table=readTable(saved)})});
   const keepTable=()=>{clearTimeout(resting);resting=undefined;app.setSetting('vttV1',$state.snapshot(table)).catch(()=>app.notify('Could not save the VTT settings.','error'))};
   function change(next:Partial<TablePrefs>){Object.assign(table,next);clearTimeout(resting);resting=setTimeout(keepTable,300)}
   $effect(()=>()=>{if(resting)keepTable()});

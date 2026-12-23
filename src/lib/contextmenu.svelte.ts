@@ -5,6 +5,7 @@ import { app } from './store.svelte';
 import { api } from './api';
 import { fmtLong, sameDay, type GDate } from './calendar';
 import { tv } from '../modules/vtt/tv.svelte';
+import { moduleForTool } from './modules/core';
 import { panes } from './panes.svelte';
 import { initiative } from './tools/initiative.svelte';
 import type { PageSummary } from './types';
@@ -139,6 +140,11 @@ export function linkMenu(title: string): MenuItem[] {
 }
 
 /** Where a tool can go. */
+/** Opens a tool's own options, for the built-in tools that have some. */
+export function optionsItem(name: string): MenuItem[] {
+  const module = moduleForTool(name);
+  return module?.options ? [{ label: 'Options', icon: 'sliders-horizontal', run: () => app.go({ name: 'settings', tab: 'core:' + module.id }) }] : [];
+}
 export function toolMenu(tool: Tool, name: string = tool.name): MenuItem[] {
   return [
     { head: name, icon: tool.icon },
@@ -146,6 +152,7 @@ export function toolMenu(tool: Tool, name: string = tool.name): MenuItem[] {
     { label: 'Open in the right sidebar', icon: 'panel-right', run: () => placeTool(tool, 'top') },
     // A tool has to be on screen before it can move to a window.
     { label: 'Open in its own window', icon: 'popout', run: () => { showTool(tool.name); setTimeout(() => { const p = panes.get(tool.name); if (p && !p.active()) p.toggle(); }, 60); } },
+    ...optionsItem(tool.name),
   ];
 }
 

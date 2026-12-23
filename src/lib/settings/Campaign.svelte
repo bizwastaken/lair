@@ -1,8 +1,7 @@
 <script lang="ts">
   import {app} from '../store.svelte';
   import {api} from '../api';
-  import {compendium} from '../tools/compendium.svelte';
-  import {library} from '../tools/library.svelte';
+  import {chooseLibrary} from './sharedLibrary';
   import {GENRES} from '../seed';
   import {KINDS} from '../books';
   import CoverEditor from './CoverEditor.svelte';
@@ -10,14 +9,6 @@
   import Row from './Row.svelte';
   import Switch from './Switch.svelte';
 
-  async function chooseLibrary() {
-    const p = await api.pickFolder('Choose your shared assets folder');
-    if (p) {
-      app.device = await api.setLibrary(p);
-      void compendium.load(true);
-      await library.load(true);
-    }
-  }
 </script>
 
       <h2>Campaign</h2>
@@ -54,7 +45,7 @@
         <span>Shared assets folder</span>
         <div class="path">{app.device.library ?? 'Not set'}</div>
         <div class="row"><button class="btn" onclick={chooseLibrary} disabled={api.backend !== 'sqlite'}><Icon name="folder" size={14} /> Choose folder</button></div>
-        <p class="muted small">Choose the folder containing compendium.json.gz, music, artwork and rules. All campaigns can use these assets.</p>
+        <p class="muted small">Choose the folder containing compendium.json.gz, music, artwork and rules. All campaigns can use these assets. Without a compendium of your own, Gamemaster uses the free D&amp;D rules (SRD 5.2.1).</p>
       </div>
 
 <style>

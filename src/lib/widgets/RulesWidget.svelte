@@ -1,9 +1,11 @@
 <script lang="ts">
+  import {untrack} from 'svelte';
   import Icon from '../components/Icon.svelte';
   import { app } from '../store.svelte';
   import { compendium, type Entry } from '../tools/compendium.svelte';
   import { drawer } from '../tools/reference.svelte';
   import { library, type RuleFile } from '../tools/library.svelte';
+  import StarterNote from '../tools/StarterNote.svelte';
   import {newest} from '../tools/compendiumFilter';
   import {excerpt,mentionOnly,normal,plain,rankRule} from '../tools/ruleSearch';
   import {words} from '../tools/referenceFormat';
@@ -12,7 +14,7 @@
   $effect(()=>{if(library.status==='ready')void library.readRules()});
   compendium.load();
   const groups=['All','Rules','Conditions','Spells'] as const;
-  let group=$state<typeof groups[number]>('All');
+  let group=$state<typeof groups[number]>(untrack(()=>app.prefs.rulesOpen));
   let q=$state(''), cat=$state(''), level=$state(''), limit=$state(40);
   let results:HTMLDivElement;
   type Found=typeof index[number]&{rank:number};
@@ -43,7 +45,8 @@
     }
     return found.sort((a,b)=>a.rank-b.rank||Number(!!b.rule)-Number(!!a.rule)||a.name.localeCompare(b.name));
   });
-  const browsing=$derived(!needle&&!cat&&group==='All');
+  // With no rulebooks to pick from, All lists the conditions and spells instead.
+  const browsing=$derived(!needle&&!cat&&group==='All'&&!!categories.length);
   function reset(){limit=40;if(results)results.scrollTop=0;}
   function open(hit:Hit){
     if(hit.rule)drawer.showRule(hit.name,hit.detail,hit.rule.url);
@@ -64,13 +67,13 @@
       {#each Array(10) as _,i}<option value={String(i)}>{i?'Level '+i:'Cantrips'}</option>{/each}
     </select>
   {/if}
+  <StarterNote/>
   <div class="results" bind:this={results}>
     {#if browsing && index.length}
       <div class="label">Rulebooks</div>
       {#each categories as c}
         <button class="row" onclick={()=>{cat=c;reset()}}><Icon name="book-open" size={14}/><b>{c}</b><small>{library.listed.filter(r=>r.category===c).length}</small></button>
       {/each}
-      {#if !categories.length}<p>Choose Conditions or Spells to browse the compendium.</p>{/if}
     {:else if hits.length}
       <div class="meta">
         {#if cat}<button onclick={()=>{cat='';reset()}}>‹ {cat}</button>{:else}<span>{group}</span>{/if}
@@ -80,17 +83,15 @@
         {#if mentionOnly(h.rank)&&!mentionOnly(hits[i-1]?.rank)}<div class="label">Mentioned in</div>{/if}
         <button class="row hit" onclick={()=>open(h)}>
           <b>{h.name}</b><small>{h.detail}</small>
-          {#if h.text}<span>{#each excerpt(h.text,needle,h.name,90) as piece}{#if piece.hit}<mark>{piece.text}</mark>{:else}{piece.text}{/if}{/each}</span>{/if}
+          {#if h.text&&app.prefs.rulesText}<span>{#each excerpt(h.text,needle,h.name,90) as piece}{#if piece.hit}<mark>{piece.text}</mark>{:else}{piece.text}{/if}{/each}</span>{/if}
         </button>
       {/each}
       {#if hits.length>limit}<button class="btn" onclick={()=>limit+=40}>Show more</button>{/if}
     {:else if library.status!=='loading' && !library.reading && compendium.status!=='loading'}
-      <p>{index.length?'No entries match these filters.':'Connect a library with a Rules folder or a compendium file.'}</p>
+      <p>{index.length?'No entries match these filters.':'There are no rules to show yet.'}</p>
       {#if index.length}<button class="btn" onclick={()=>{q=cat=level='';group='All';reset()}}>Clear filters</button>{/if}
     {/if}
     {#if library.status==='loading'||library.reading||compendium.status==='loading'}<p>Reading local books…</p>
-    {:else if !categories.length||compendium.status==='missing'}
-      <button class="setup" onclick={()=>app.go({name:'settings',tab:categories.length?'world':'device'})}>{categories.length?'Choose a shared assets folder with spells and conditions':'Set up the rules library'} ↗</button>
     {/if}
   </div>
 </div>
@@ -112,7 +113,6 @@ nav button[aria-pressed=true]{border-color:var(--accent);color:var(--accent);fon
 mark{background:var(--accent-soft);color:var(--ink);font-weight:600}
 .row b{flex:1;font-weight:500;overflow-wrap:anywhere}
 small{max-width:45%;text-align:right;color:var(--ink-2);font-size:11px}
-.row :global(svg),.setup{color:var(--accent)}
-.setup{padding:12px 4px}
+.row :global(svg){color:var(--accent)}
 .row:hover,nav button:hover{background:color-mix(in srgb,var(--accent) 8%,transparent)}
 </style>

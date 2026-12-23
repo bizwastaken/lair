@@ -1,6 +1,7 @@
 <script lang="ts">
   // Template gallery: start a page from a guided template (built in, or saved
   // from one of your own pages), or from a type's blank page.
+  import {untrack} from 'svelte';
   import {toolkit} from '../toolkit.svelte';
   import { app } from '../store.svelte';
   import {isWorldFact} from '../props/reference';
@@ -18,7 +19,7 @@
   let fields = $state<string[]>([]);
   let blocks = $state<string[]>([]);
   let query = $state('');
-  let mine = $state(false);
+  let mine = $state(untrack(() => app.prefs.templatesMine));
   const people = $derived(cardTypeIds(app.types).get('character'));
   const list = $derived(app.templatesFor(filter === '_party' ? null : filter).filter(t => {
     if (!app.typeById.has(t.typeId) || (mine && !t.custom) || !matchesTemplate(t,query)) return false;

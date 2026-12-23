@@ -3,6 +3,7 @@
   import {toolkit,showTool} from '../toolkit.svelte';
   import {showMenu} from '../contextmenu.svelte';
   import {api} from '../api';
+  import StarterNote from './StarterNote.svelte';
   import {compendium,crOf,xpOf,vitals,type Entry} from './compendium.svelte';
   import {initiative} from './initiative.svelte';
   import {drawer} from './reference.svelte';
@@ -39,9 +40,10 @@
       return (!source||e.source===source)&&(!type||typeOf(e)===type)&&(!size||sizeOf(e).includes(size))
         &&(!low||rank>=ratings.indexOf(low))&&(!high||rank>=0&&rank<=ratings.indexOf(high))
         &&(!query||e.name.toLowerCase().includes(query));
-    }).sort((a,b)=>Number(b.name.toLowerCase()===query)-Number(a.name.toLowerCase()===query)||a.name.localeCompare(b.name));
+    }).sort((a,b)=>Number(b.name.toLowerCase()===query)-Number(a.name.toLowerCase()===query)||(app.prefs.encounterSort==='cr'?ratings.indexOf(crOf(a))-ratings.indexOf(crOf(b)):0)||a.name.localeCompare(b.name));
   });
-  const start=$derived(Math.min(page,Math.max(0,Math.ceil(matches.length/40)-1))*40);
+  const rows=$derived(app.prefs.encounterRows);
+  const start=$derived(Math.min(page,Math.max(0,Math.ceil(matches.length/rows)-1))*rows);
   async function fromParty(){
     const ticket=++revision;
     const roster=members.slice();
@@ -76,7 +78,7 @@
     revision++;joining=false;
     selected=e?.memberIds?.slice();
     ranks=Object.fromEntries((selected??[]).map((member,i)=>[member,levelOf(e?.levels[i])]));
-    if(!e&&members.length)void fromParty();
+    if(!e&&members.length&&app.prefs.encounterParty)void fromParty();
   }
   function add(e:Entry){
     const row=foes.find(f=>f.slug===e.slug);
@@ -133,6 +135,7 @@
   <h3>Find creatures
     {#if q||source||type||size||low||high}<button class="btn small ghost" onclick={resetFilters}>Clear filters</button>{/if}
   </h3>
+  <StarterNote/>
   <div class="filters" oninput={()=>page=0}>
     <input class="input" type="search" placeholder="Find a creature" bind:value={q}/>
     <select class="input" aria-label="Source" bind:value={source}>
@@ -157,12 +160,12 @@
     </select>
   </div>
   <div class="line pager">
-    <small>{matches.length?start+1:0}–{Math.min(start+40,matches.length)} of {matches.length.toLocaleString()}</small>
-    <button class="btn small" disabled={!start} onclick={()=>page=start/40-1}>Previous</button>
-    <button class="btn small" disabled={start+40>=matches.length} onclick={()=>page=start/40+1}>Next</button>
+    <small>{matches.length?start+1:0}–{Math.min(start+rows,matches.length)} of {matches.length.toLocaleString()}</small>
+    <button class="btn small" disabled={!start} onclick={()=>page=start/rows-1}>Previous</button>
+    <button class="btn small" disabled={start+rows>=matches.length} onclick={()=>page=start/rows+1}>Next</button>
   </div>
   <div class="options">
-    {#each matches.slice(start,start+40) as e (e.slug)}
+    {#each matches.slice(start,start+rows) as e (e.slug)}
       <div>
         <button class="pick" onclick={()=>add(e)} aria-label={'Add '+e.name}>
           <Icon name="plus" size={14}/><b>{e.name}<small>{e.source}</small></b>
@@ -171,7 +174,7 @@
         </button>
         <button class="btn icon ghost" aria-label={'View '+e.name} title="View statblock" onclick={()=>drawer.showEntry(e)}><Icon name="book-open" size={14}/></button>
       </div>
-    {:else}<small>{compendium.status==='missing'?'Choose a shared compendium in Settings.':'No matching creatures.'}</small>{/each}
+    {:else}<small>{compendium.status==='loading'?'Opening the compendium…':'No matching creatures.'}</small>{/each}
   </div>
   </article>
   <aside>

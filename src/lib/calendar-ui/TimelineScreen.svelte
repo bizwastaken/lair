@@ -2,6 +2,7 @@
   // The world's timeline: every page with an in-world date (fc-date), with
   // periods for pages that also have an end date (fc-end). Chronicle, a
   // zoomable line, and Years / Months / Days calendar views.
+  import { untrack } from 'svelte';
   import { app } from '../store.svelte';
   import { absDay, addDays, monthDays, fmtIso, fmtLong, fromAbs, yearLabel, type GDate } from '../calendar';
   import MonthGrid from './MonthGrid.svelte';
@@ -14,7 +15,7 @@
   import { entries, splitEras } from './timeline';
 
   type Mode = 'chronicle' | 'line' | 'years' | 'months' | 'days';
-  let mode = $state<Mode>('chronicle');
+  let mode = $state<Mode>(untrack(() => app.prefs.timelineView));
   let chronicle=$state<ChronicleView>();
   let line=$state<LineView>();
   let span=$state('');

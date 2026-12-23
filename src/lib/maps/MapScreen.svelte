@@ -7,6 +7,7 @@
   import MapContents from './MapContents.svelte';
   import MapGrid from './MapGrid.svelte';
   import {forPlayers,playerMap} from './playerMap';
+  import {readTable} from '../../modules/vtt/tablePrefs';
   import {tv} from '../../modules/vtt/tv.svelte';
   import {categories,chosen,finishes,mapLook,labelLayout,distanceBar,gather,pinScale,inkOn,inRange,ranges,textEdge,textInk,textPale,textSizes,zoomLevel,type MapText,type Range,type TextSize} from './cartography';
   import {cardTypeIds} from '../seed';
@@ -333,20 +334,20 @@
     else if(focus==='place-party')posting=true;
   }
 
-  function wheel(e: WheelEvent) {
+  function wheel(e: WheelEvent, speed = readTable(app.settings.vttV1).zoomSpeed / 100) {
     e.preventDefault();
     if(drag)return;
     const r = el!.getBoundingClientRect();
     const px = e.clientX - r.left;
     const py = e.clientY - r.top;
-    const k = Math.min(8, Math.max(0.05, view.k * Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0022))));
+    const k = Math.min(8, Math.max(0.05, view.k * Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0022) * speed)));
     view = { k, x: px - ((px - view.x) / view.k) * k, y: py - ((py - view.y) / view.k) * k };
     touch();
   }
   /** Zoom around the middle of the window. */
   function step(by:number){
     const r=el!.getBoundingClientRect();
-    wheel(new WheelEvent('wheel',{deltaY:by,clientX:r.left+size.w/2,clientY:r.top+size.h/2}));
+    wheel(new WheelEvent('wheel',{deltaY:by,clientX:r.left+size.w/2,clientY:r.top+size.h/2}),1);
   }
   function toMap(e: { clientX: number; clientY: number }) {
     const r = el!.getBoundingClientRect();
@@ -1109,7 +1110,7 @@
     {:else}
       <!-- svelte-ignore a11y_no_static_element_interactions -->
       <div class="stage" class:diving={!!diving} class:arriving={!!via?.length} style:transform-origin={diving?diving.x+'px '+diving.y+'px':undefined}
-        oncontextmenu={quickPin} ondragover={e=>e.preventDefault()} ondrop={drop} class:editing={adding||!!drawing||!!placing||posting||!!brush||writing} onpointerleave={()=>brushAt=undefined} class:unlocked bind:this={el} bind:clientWidth={size.w} bind:clientHeight={size.h} onwheel={wheel} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} onlostpointercapture={up} ondblclick={dbl}>
+        oncontextmenu={quickPin} ondragover={e=>e.preventDefault()} ondrop={drop} class:editing={adding||!!drawing||!!placing||posting||!!brush||writing} onpointerleave={()=>brushAt=undefined} class:unlocked bind:this={el} bind:clientWidth={size.w} bind:clientHeight={size.h} onwheel={e=>wheel(e)} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} onlostpointercapture={up} ondblclick={dbl}>
         <div class="layer" data-wash={look.wash} style:--unit={1/view.k+'px'} style:transform={`translate(${view.x}px, ${view.y}px) scale(${view.k})`}>
           <img src={app.asset(map.image)} alt={map.name} onload={onImg} draggable="false" />
           {#if nat.w}

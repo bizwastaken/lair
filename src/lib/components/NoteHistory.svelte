@@ -7,7 +7,7 @@
 
   let {pageId}:{pageId?:string}=$props();
   let dialog:HTMLDialogElement;
-  let tab=$state(untrack(()=>pageId?'Recovery':'Recently edited'));
+  let tab=$state<string>(untrack(()=>pageId?'Recovery':app.prefs.historyTab));
   let scope=$state(untrack(()=>pageId));
   let versions=$state.raw<NoteVersion[]>([]);
   let selected=$state.raw<NoteVersion>();

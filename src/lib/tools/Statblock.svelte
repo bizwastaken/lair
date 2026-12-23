@@ -1,6 +1,7 @@
 <script lang="ts">
   // A creature's stat block from the compendium. Attack and damage numbers are
   // buttons that roll.
+  import {app} from '../store.svelte';
   import {cap,words as list,speedLine} from './referenceFormat';
   import { crOf, xpOf, profBonus, vitals, type Entry } from './compendium.svelte';
   import { mod, signed } from './dice';
@@ -51,7 +52,7 @@
   const spells = $derived((s.spellcasting ?? []) as any[]);
 </script>
 
-<div class="sb">
+<div class="sb" style:zoom={app.prefs.statText/100}>
   <p class="type">{cap(typeLine)}</p>
   <div class="rule"></div>
   <div class="top">
@@ -79,14 +80,15 @@
     <div><dt>Languages</dt><dd>{list(s.languages)||'—'}</dd></div>
     <div><dt>Challenge</dt><dd>{crOf(entry) || '–'} ({xpOf(entry).toLocaleString()} XP · PB {signed(profBonus(crOf(entry)))})</dd></div>
   </dl>
-  {#if tabs.length}
+  {#if tabs.length&&app.prefs.statTabs}
     <div class="rule"></div>
     <nav>{#each tabs as name}
       <button type="button" aria-pressed={name===(tabs.includes(tab)?tab:tabs[0])} class:selected={name===(tabs.includes(tab)?tab:tabs[0])} onclick={()=>tab=name}>{name}</button>
     {/each}</nav>
   {/if}
   {#each sections as [title, items]}
-    {#if items?.length && title===(tabs.includes(tab)?tab:tabs[0])}
+    {#if items?.length && (!app.prefs.statTabs || title===(tabs.includes(tab)?tab:tabs[0]))}
+      {#if !app.prefs.statTabs}<h4>{title}</h4>{/if}
       {#each items as it}
         {@const feature=featureName(it)}
         <p><b class="nm">{feature.name}{#if feature.limit}{" "}({#if feature.rolls}<button type="button" class="r" title="Roll to recharge" data-label={feature.name+' recharge'} data-roll="1d6">{feature.limit}</button>{:else}{feature.limit}{/if}){/if}.</b> {@html rich({ entries: it.entries ?? [] })}</p>
