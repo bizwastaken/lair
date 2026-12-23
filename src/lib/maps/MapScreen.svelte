@@ -648,7 +648,7 @@
   /** The flag follows the pointer until it is put down. */
   let ghost=$state<{x:number;y:number}>();
   /** `loose` is the flag taken from the plate at the bottom, which goes wherever the pointer is. */
-  let carry=$state<{x:number;y:number;pin?:MapPin;pointer:number;sx:number;sy:number;moved:boolean;loose?:boolean}>();
+  let carry=$state<{x:number;y:number;pin?:MapPin;pointer:number;sx:number;sy:number;dx:number;dy:number;moved:boolean;loose?:boolean}>();
   /** The place the flag was let go on, waiting for a yes. */
   let asking=$state.raw<MapPin>();
   /** Where the right-click wheel is open, on screen and on the map, and the place it is about. */
@@ -764,7 +764,7 @@
     return pin&&nameOf(pin)?entryOf(pin):undefined;
   });
   const homeHere=$derived(!!home&&!!desk.location&&(home.note?home.note===desk.location.note:!desk.location.note&&home.name===desk.location.name));
-  let moved=$state.raw<{desk:PartyDesk;trail?:Trail;mist?:WorldMap['data']['mist']}>();
+  let moved=$state.raw<{desk:PartyDesk;journey?:WorldMap['data']['journey'];trail?:Trail;mist?:WorldMap['data']['mist']}>();
   async function setParty(next:PartyDesk){
     const world=app.worldPath,before=$state.snapshot(desk) as PartyDesk;
     try{await app.setSetting('partyDeskV1',next);return before}
@@ -772,14 +772,16 @@
   }
   async function moveParty(at:MapPin|Waypoint,onFoot=true){
     if(!map)return;
-    const {trail,mist}=$state.snapshot(map.data) as WorldMap['data'],from=standing&&{x:standing.x,y:standing.y};
+    const {trail,mist,journey}=$state.snapshot(map.data) as WorldMap['data'],from=standing&&{x:standing.x,y:standing.y};
     const pin='id' in at?at:undefined;
     const close=pin&&nameOf(pin)?undefined:nearest(at,map.data.pins.filter(p=>nameOf(p)),aspect);
     const stop:Stop={x:at.x,y:at.y,...(pin&&{pin:pin.id}),...(pin&&nameOf(pin)?{entry:entryOf(pin)}:{near:close&&nameOf(close)})};
     const before=await setParty(moveTo($state.snapshot(desk) as PartyDesk,{id,name:map.name},stop,home));
     if(!before)return;
-    moved={desk:before,trail,mist};
+    moved={desk:before,trail,mist,journey};
     if(onFoot){
+      // Moved by hand, they have left the planned way, so its line would only mislead.
+      endJourney();
       if(map.data.recordMoves&&from&&(from.x!==at.x||from.y!==at.y))tread([from,at]);
       clear([at]);
       touch();
@@ -793,11 +795,13 @@
     // Only the place goes back; treasure and goals may have changed since.
     if(!await setParty({...now,location:back.desk.location,spot:back.desk.spot}))return;
     map.data.trail=back.trail;map.data.mist=back.mist;moved=undefined;
+    if(back.journey){map.data.journey=back.journey;ended=undefined}
     touch();
   }
-  function snap(at:Waypoint){
-    return snapPlace(present.filter(p=>nameOf(p)),at,nat.w*view.k,nat.h*view.k,
-      p=>minor(p)||(p.shape||look.marker)==='dot'?0:markerSize(p)*.55);
+  function snap(at:Waypoint,reach?:number){
+    // Reaching further never pulls them back to the place they are leaving.
+    return snapPlace(present.filter(p=>nameOf(p)&&(!reach||p.id!==standing?.pin?.id)),at,nat.w*view.k,nat.h*view.k,
+      p=>reach||minor(p)||(p.shape||look.marker)==='dot'?0:markerSize(p)*.55,reach);
   }
   /** Put the flag down: on open ground at once, on a place after asking. */
   function bring(at:MapPin|Waypoint){
@@ -810,7 +814,20 @@
   async function arrive(){
     const pin=asking;asking=undefined;
     if(!pin||!await moveParty(pin))return;
-    if(pin.map&&all.some(m=>m.id===pin.map))await travel(pin.map,[...path,id],'place-party');
+    const inside=insideOf(pin);
+    if(!inside)return;
+    if(pin.map!==inside){
+      // Keep the link, so the town still leads back up to this map.
+      const here=map?.data.pins.find(p=>p.id===pin.id);
+      if(here){here.map=inside;touch()}
+    }
+    await travel(inside,[...path,id],'place-party');
+  }
+  /** The map of a place: the one inside its pin, or the one linked to the same note. */
+  function insideOf(pin:MapPin){
+    if(all.some(m=>m.id===pin.map))return pin.map;
+    const note=pageOf(pin)?.id;
+    return note?index.find(m=>m.noteId===note&&!blocked.has(m.id)&&all.some(v=>v.id===m.id))?.id:undefined;
   }
   const askTrip=$derived(asking&&tripsTo(asking)[0]);
   const askAt=$derived.by(()=>{
@@ -859,16 +876,18 @@
     e.stopPropagation();
     carried=false;asking=undefined;
     (e.currentTarget as Element).setPointerCapture(e.pointerId);
-    carry={x:standing?.x??0,y:standing?.y??0,loose,pointer:e.pointerId,sx:e.clientX,sy:e.clientY,moved:false};
+    const at=toMap(e);
+    carry={dx:standing?(at.x-standing.x)*nat.w*view.k-flagShift:0,dy:standing?(at.y-standing.y)*nat.h*view.k:0,x:standing?.x??0,y:standing?.y??0,loose,pointer:e.pointerId,sx:e.clientX,sy:e.clientY,moved:false};
   }
   function haul(e:PointerEvent){
     if(!carry||carry.pointer!==e.pointerId)return;
     e.stopPropagation();
     const dx=e.clientX-carry.sx,dy=e.clientY-carry.sy;
     if(!carry.moved&&Math.hypot(dx,dy)<=4)return;
-    const p=toMap(e),to=carry.loose||!standing?p:{x:standing.x+(dx+flagShift)/view.k/nat.w,y:standing.y+dy/view.k/nat.h};
+    // Measured from where the flag was gripped, so zooming in the middle of a drag keeps it under the hand.
+    const p=toMap(e),to=carry.loose||!standing?p:{x:p.x-carry.dx/view.k/nat.w,y:p.y-carry.dy/view.k/nat.h};
     const x=Math.max(0,Math.min(1,to.x)),y=Math.max(0,Math.min(1,to.y));
-    const pin=e.altKey?undefined:snap(toMap(e))??snap({x,y});
+    const pin=e.altKey?undefined:snap(p)??snap({x,y})??(home?undefined:snap({x,y},84));
     carry={...carry,moved:true,x:pin?.x??x,y:pin?.y??y,pin};
   }
   function settle(e:PointerEvent){

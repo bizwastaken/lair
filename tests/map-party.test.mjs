@@ -13,6 +13,14 @@ test('flag drops snap to the closest marker face or tip at any zoom',()=>{
   assert.equal(find(.45,.47),undefined);
   assert.equal(find(.45,.47,400),a);
 });
+test('a dragged flag can reach further for a place, and still takes the closest',()=>{
+  const a={x:.5,y:.5},b={x:.6,y:.5};
+  const find=(x,reach)=>snapPlace([a,b],{x,y:.5},1000,500,()=>0,reach);
+  assert.equal(find(.46),undefined);
+  assert.equal(find(.46,56),a);
+  assert.equal(find(.56,56),b);
+  assert.equal(find(.4,56),undefined);
+});
 
 const stop=(x,y,pin,rough)=>({x,y,...(pin&&{pin}),...(rough&&{rough})});
 const route=(id,points)=>({id,name:id,points});

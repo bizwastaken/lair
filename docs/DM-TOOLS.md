@@ -488,7 +488,7 @@ Set the map scale, then right-click a route in **Contents** and choose **Travel 
 
 **Travel for a day** moves the party along the way, turns the calendar when they make camp, and rolls the weather plus one encounter check on the road and one at night. Pick **Slow**, **Normal** or **Fast** for each day. Each hexagon is the d20 roll: on 18 or higher something happens, rolled from your Encounter tables. Use **Roll again**, or **Roll one** when you want trouble anyway. Click the weather to roll it again. A campfire marks each camp, red when something happened. **Take back a day** undoes the day, the calendar included. **Copy log** copies the journey for a session note.
 
-The journey shows as a wide see-through line. Click it to open the journey, or right-click it and choose **Remove this journey**. **Contents** has **Remove journey** too. **Put journey back** at the foot of the map brings it back until you leave the map.
+The journey shows as a wide see-through line. Click it to open the journey, or right-click it and choose **Remove this journey**. **Contents** has **Remove journey** too. Moving the party by its flag ends the journey too. **Put journey back** at the foot of the map brings it back until you leave the map.
 
 Tick **Track food and getting lost** for harder travel. It works like this:
 
