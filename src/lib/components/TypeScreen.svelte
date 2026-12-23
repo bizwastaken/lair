@@ -52,15 +52,13 @@
   $effect(()=>{if(folder!==was){was=folder;if(atlas)sub=''}});
   const preset = $derived(sub ? app.templatesFor(id).find((t) => t.subtype?.toLowerCase() === sub.toLowerCase() && !t.custom) : undefined);
   const pages = $derived(entries.filter(p => party || sessions || !sub || group(p.subtype).toLowerCase() === sub.toLowerCase()).filter(p => !opened || inKinds(opened.kinds, p.subtype)));
-
 </script>
 
 {#if type}
   <div class="type-screen fade-in" class:parchment={app.paintings}>
-    <div class="gallery-head">
-    <header>
-      <div class="heading">
+    <header class:page-banner={app.paintings} class:lap={app.paintings}>
         {#if app.paintings}<Painting scope={'collection.'+collection} painting={party ? 'return' : galleries[id] || 'departure'} />{/if}
+      <div class="heading">
       <span class="ticon" style:color={type.color}><Icon name={type.icon} size={22} stroke={1.5} /></span>
       <h1 class:painted-title={app.paintings}>{party ? 'Party' : sessions ? 'Session Notes' : atlas ? 'Atlas' : quests ? 'Quests' : type.plural}</h1>
       <span class="count">{pages.length}</span>
@@ -79,8 +77,6 @@
           <Icon name="plus" size={14} /> {party ? 'Add party member' : 'New ' + (sub || type.name)}
         </button>
       </div>
-    </header>
-
     {#if mode === 'people'}
       <!-- The list has its own search and filters. -->
     {:else if opened}
@@ -116,9 +112,10 @@
         {/each}
       </div>
     {/if}
-
-    </div>
+    </header>
     <div class="collection">
+    <!-- Cards reach up into the banner one by one. Anything else does it as one card. -->
+    <div class:slab={app.paintings && mode !== 'cards'}>
     {#if party && mode === 'overview'}
       <PartyOverview members={pages}/>
     {:else if mode === 'people'}
@@ -150,6 +147,7 @@
       <NoteTable {type} {pages} {party} {collection} />
     {/if}
     </div>
+    </div>
   </div>
 {/if}
 
@@ -162,11 +160,11 @@
   }
   .type-screen.parchment { padding:0 0 65px; max-width:none; }
   .heading { display:flex; align-items:center; gap:12px; }
-  .parchment .gallery-head, .parchment .collection { width:90%; max-width:1240px; margin:0 auto; }
-  .parchment .gallery-head { padding-bottom:24px; }
-  .parchment header { flex-wrap:wrap; gap:0; }
-  .parchment .heading { width:100%; min-height:145px; position:relative; isolation:isolate; margin:24px 0 20px; padding:24px 34px; }
-  @media(max-height:880px){.parchment .heading{min-height:110px;margin:16px 0 14px;padding:18px 30px}}
+  .type-screen{--side:max(clamp(14px,2.4cqw,40px),calc(50cqw - 620px))}
+  .parchment .collection{padding:0 var(--side)}
+  .slab{padding:16px 20px 20px;background:var(--bg-raised);border:1px solid var(--line-strong);border-radius:var(--radius);box-shadow:var(--paper-shadow)}
+  .parchment .empty{margin-top:0}
+  .parchment .heading { width:100%; }
   .parchment h1 { position:relative; overflow-wrap:anywhere; }
   .parchment .ticon, .parchment .count { display:none; }
   .parchment .tools { width:100%; margin:0; flex-wrap:wrap; }
@@ -185,6 +183,7 @@
   .parchment .sub { color:var(--accent); font-style:normal; }
   header {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 12px;
   }
@@ -222,11 +221,13 @@
     color: var(--ink);
   }
   .subs {
+    flex-basis: 100%;
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
     margin: 18px 0 4px;
   }
+  .parchment .subs { margin:0; }
   .inside { align-items:center; }
   .inside h2 { margin:0 10px 0 6px; font:600 22px/1.2 var(--font-display); color:var(--ink); }
   .empty {
@@ -290,8 +291,6 @@
   @container(max-width:640px){
     header,.tools{flex-wrap:wrap}
     .parchment .tools .seg{margin-left:0}
-    .parchment .heading{padding:18px;min-height:104px}
     .heading h1{font-size:32px}
   }
-  .gallery-head header .heading:has(.painted-title){min-height:var(--banner-height,clamp(130px,15vw,220px));align-items:flex-end;padding:18px 24px}
 </style>
