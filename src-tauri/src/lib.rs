@@ -495,6 +495,10 @@ fn close_pane(app: AppHandle, title: String) {
     }
 }
 
+/// A screen left of or above the main one has negative positions, which WebView2 reports as huge
+/// unsigned numbers. Placing a window there would crash the app.
+fn signed(place: f64) -> f64 { place as i64 as i32 as f64 }
+
 /// Draw the app's windows larger or smaller, as a browser's zoom does. The player screen (`except`) stays at
 /// its true size, because the map on it is measured against the TV.
 #[tauri::command]
@@ -555,15 +559,16 @@ pub fn run() {
             let builder = builder.on_new_window(move |url, features| {
                 use tauri::webview::NewWindowResponse;
                 if url.as_str() != "about:blank" { return NewWindowResponse::Deny; }
-                let child = tauri::WebviewWindowBuilder::new(
+                let dropped = features.position();
+                let mut child = tauri::WebviewWindowBuilder::new(
                     &handle, format!("pane-{}",uuid::Uuid::new_v4()), tauri::WebviewUrl::External(url)
                 ).window_features(features)
                  .min_inner_size(370.0, 340.0)
                  .disable_drag_drop_handler()
                  .on_navigation(|url| url.as_str()=="about:blank")
-                 .on_document_title_changed(|window, title| { let _ = window.set_title(&title); })
-                 .build();
-                match child {
+                 .on_document_title_changed(|window, title| { let _ = window.set_title(&title); });
+                if let Some(at) = dropped { child = child.position(signed(at.x), signed(at.y)); }
+                match child.build() {
                     Ok(window) => NewWindowResponse::Create { window },
                     Err(_) => NewWindowResponse::Deny,
                 }
@@ -683,7 +688,14 @@ fn mac_menu<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> tauri::Result<tauri
 
 #[cfg(test)]
 mod tests {
-    use super::relocate_library;
+    use super::{relocate_library, signed};
+
+    #[test]
+    fn a_window_can_open_on_a_screen_to_the_left() {
+        assert_eq!(signed(4_294_966_596.0), -700.0);
+        assert_eq!(signed(-700.0), -700.0);
+        assert_eq!(signed(2560.0), 2560.0);
+    }
 
     #[test]
     fn library_follows_the_usb_drive_letter() {
