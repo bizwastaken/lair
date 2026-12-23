@@ -4,7 +4,7 @@
   // Built to hold many more than the few that come with Gamemaster: search, pins and headings.
   import {app} from '../store.svelte';
   import {isOpen,moduleTools,toolOn,tools,wideTool,type Tool} from '../toolkit.svelte';
-  import {CORE_MODULES,moduleForTool} from '../modules/core';
+  import {CORE_MODULES,moduleForTool,type CoreModule} from '../modules/core';
   import {switchModule} from '../modules/switch';
   import Switch from '../settings/Switch.svelte';
   import {community} from '../modules/community.svelte';
@@ -12,12 +12,14 @@
   import {showMenu,toolMenu} from '../contextmenu.svelte';
   import Icon from './Icon.svelte';
   let {pick}:{pick:(name:Tool['name'])=>void}=$props();
-  interface Entry {tool:Tool;name:string;text:string;kind:'core'|'module'|'added'}
-  const names:Partial<Record<Tool['name'],string>>={'Encounter Builder':'Encounters','Statblock Builder':'Statblocks'};
+  interface Entry {tool:Tool;name:string;text:string;group:string}
+  const names:Partial<Record<Tool['name'],string>>={'Encounter Builder':'Encounters','Statblock Builder':'Statblocks',Creatures:'Creature Pane',Rules:'Rules Glossary'};
+  const GROUPS=['Core','At the table','Preparation','World','Reference','Added by you'];
+  const groupOf=(m:CoreModule)=>m.core?'Core':m.group==='Table'?'At the table':m.group;
   const PINS='modulePinsV1';
   const all=$derived<Entry[]>([
-    ...tools.filter(t=>wideTool(t)&&toolOn(t.name)).map(tool=>({tool,name:names[tool.name]??tool.name,text:moduleForTool(tool.name)?.text??'',kind:moduleForTool(tool.name)?.core?'core' as const:'module' as const})),
-    ...moduleTools.map(tool=>({tool,name:tool.name,text:community.installed.find(m=>m.manifest?.id===tool.module)?.manifest?.description??'',kind:'added' as const}))
+    ...tools.filter(t=>toolOn(t.name)).map(tool=>{const m=moduleForTool(tool.name)!;return {tool,name:names[tool.name]??tool.name,text:m.text,group:groupOf(m)}}),
+    ...moduleTools.map(tool=>({tool,name:tool.name,text:community.installed.find(m=>m.manifest?.id===tool.module)?.manifest?.description??'',group:'Added by you'}))
   ]);
   const pins=$derived((app.settings[PINS] as string[]|undefined)??[]);
   let find=$state(''),open=$state(false);
@@ -27,14 +29,14 @@
   const found=$derived(all.filter(e=>(e.name+' '+e.tool.name+' '+e.text).toLowerCase().includes(wanted)));
   const sections=$derived([
     {title:'Pinned',list:found.filter(e=>pins.includes(e.tool.name))},
-    ...([['Core','core'],['Modules','module'],['Added by you','added']] as const).map(([title,kind])=>({title,list:found.filter(e=>e.kind===kind&&!pins.includes(e.tool.name))}))
+    ...GROUPS.map(title=>({title,list:found.filter(e=>e.group===title&&!pins.includes(e.tool.name))}))
   ].filter(s=>s.list.length));
 
   // The list, after Foundry's Manage Modules: everything there is, with tags and a filter for what is on.
   let managing=$state(false),show=$state<'all'|'on'|'off'>('all');
   const rows=$derived([
     ...CORE_MODULES.map(m=>({id:m.id,name:m.name,icon:m.icon,text:m.text,on:app.moduleOn(m.id),locked:!!m.core,options:m.options?'core:'+m.id:'',
-      tags:[m.core??'',m.usedBy?'Used by '+m.usedBy:''].filter(Boolean),group:m.core?'Core':m.group==='Table'?'At the table':m.group,
+      tags:[m.core??'',m.usedBy?'Used by '+m.usedBy:''].filter(Boolean),group:groupOf(m),
       change:(on:boolean)=>void switchModule(m,on)})),
     ...community.installed.flatMap(m=>m.manifest?[{id:'added:'+m.folder,name:m.manifest.name,icon:m.manifest.icon,text:m.manifest.description,on:community.enabled&&community.isOn(m),locked:false,
       options:m.manifest.settings.length?'community:'+m.manifest.id:'',tags:['v'+m.manifest.version,m.manifest.author].filter(Boolean),group:'Added by you',
@@ -43,9 +45,9 @@
   ]);
   const matching=$derived(rows.filter(r=>(r.name+' '+r.text+' '+r.group+' '+r.tags.join(' ')).toLowerCase().includes(wanted)));
   const listed=$derived(matching.filter(r=>show==='all'||r.on===(show==='on')));
-  const groups=$derived(['Core','At the table','Preparation','World','Reference','Added by you'].map(title=>({title,list:listed.filter(r=>r.group===title)})).filter(g=>g.list.length));
+  const groups=$derived(GROUPS.map(title=>({title,list:listed.filter(r=>r.group===title)})).filter(g=>g.list.length));
   function turn(to:boolean){managing=to;find='';show='all';search?.focus({preventScroll:true})}
-  const using=$derived(all.some(e=>isOpen(e.tool.name)));
+  const using=$derived(all.some(e=>wideTool(e.tool)&&isOpen(e.tool.name)));
 
   /** Sit against the sidebar's edge, or over it when the window has no room beside it. */
   function place(){
@@ -68,7 +70,7 @@
   }
   function options(ev:MouseEvent,e:Entry){
     const pinned=pins.includes(e.tool.name);
-    showMenu(ev,[...toolMenu(e.tool,e.name),{sep:true},{label:pinned?'Unpin':'Pin to the top',icon:'pin',run:()=>pin(e)}]);
+    showMenu(ev,[...(e.tool.name==='Sidekick'?[]:[...toolMenu(e.tool,e.name),{sep:true}]),{label:pinned?'Unpin':'Pin to the top',icon:'pin',run:()=>pin(e)}]);
   }
   /** Arrow keys walk the grid as it is laid out. Enter in the search box opens the first match. */
   function keys(e:KeyboardEvent){
@@ -132,7 +134,8 @@
               <span class="seal"><Icon name={e.tool.icon} size={19}/></span>
               <b>{e.name}</b>
               <small>{e.text}</small>
-              {#if app.prefs.shortcutHints&&e.tool.key}<kbd>{shortcut('tool:'+e.tool.name)}</kbd>{/if}
+              <span class="how">{#if app.prefs.shortcutHints&&e.tool.key}<kbd>{shortcut('tool:'+e.tool.name)}</kbd>{/if}
+                {#if !wideTool(e.tool)&&e.tool.name!=='Sidekick'}<span title="Opens beside your page"><Icon name="panel-right" size={13}/></span>{/if}</span>
             </button>
             <button class="pin" class:on={pinned} aria-pressed={pinned} title={pinned?'Unpin':'Pin to the top'} aria-label={(pinned?'Unpin ':'Pin ')+e.name} onclick={()=>pin(e)}><Icon name="pin" size={13}/></button>
           </div>
@@ -161,7 +164,7 @@
 
   /* The same frosted glass as the right-click wheel, in the sidebar's colours, so it reads as the sidebar sliding out. */
   .panel{
-    position:fixed;inset:auto auto 8px 8px;margin:0;padding:0;width:600px;max-height:min(680px,calc(100dvh - 72px));overflow:hidden;color:var(--ink);
+    position:fixed;inset:auto auto 8px 8px;margin:0;padding:0;width:760px;max-height:min(780px,calc(100dvh - 72px));overflow:hidden;color:var(--ink);
     background:color-mix(in srgb,var(--nav-bg) 84%,transparent);backdrop-filter:blur(9px) saturate(1.3);
     border:1px solid color-mix(in srgb,var(--nav-ink) 16%,transparent);border-radius:calc(var(--radius) + 6px);box-shadow:var(--shadow);
     opacity:0;translate:-26px 0;scale:.97;transform-origin:left bottom;
@@ -189,7 +192,9 @@
   .open:hover .seal,.open:focus-visible .seal{background:var(--nav-accent);color:var(--nav-bg)}
   b{font:600 15px/1.2 var(--font-display);color:var(--nav-ink);padding-right:18px;overflow-wrap:anywhere}
   small{grid-column:1/-1;font:12px/1.4 var(--font-ui);color:var(--ink-2);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-clamp:3;overflow:hidden}
-  kbd{grid-column:1/-1;font:11px var(--font-ui);color:var(--ink-3);background:none;border:0;padding:0}
+  .how{grid-column:1/-1;align-self:end;display:flex;align-items:center;justify-content:space-between;color:var(--ink-3)}
+  .how span{display:flex}
+  kbd{font:11px var(--font-ui);color:var(--ink-3);background:none;border:0;padding:0}
   .pin{position:absolute;top:5px;right:5px;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;color:var(--ink-3);opacity:0;transition:opacity .14s}
   .card:hover .pin,.card:focus-within .pin,.pin.on{opacity:1}
   .pin.on,.pin:hover{color:var(--nav-accent)}
