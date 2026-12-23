@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {byRoad,curve,lengthOf,nameStretch,trace} from '../src/lib/maps/routes.ts';
+import {byRoad,curve,lengthOf,nameStretch,smooth,step,trace} from '../src/lib/maps/routes.ts';
 import {snapPlace} from '../src/lib/maps/whereabouts.ts';
 import {nameSpot,partyPin} from '../src/lib/maps/atlas.ts';
 
@@ -74,4 +74,20 @@ test('road names sit on the straight part and hide when nothing fits',()=>{
   // An S-bend crosses the ruler in the middle, so it must not pass for straight.
   assert.equal(nameStretch(trace([0,25,-25,25,-25,25,0].map((y,i)=>({x:i*30,y}))),130),undefined);
   assert.equal(Math.round(straight.at(-1).x),300);
+});
+
+test('a dragged way keeps its bends, drops the wobble and can be taken back',()=>{
+  const drag=points=>points.reduce((way,[x,y])=>step(way,{x,y},1,.01),[]);
+  const out=Array.from({length:20},(_,i)=>[i*.02,0]),up=Array.from({length:10},(_,i)=>[.38,(i+1)*.02]);
+  assert.equal(drag([[0,0],[.001,0],[.02,0]]).length,2);
+  const bent=drag([...out,...up]);
+  const kept=smooth(bent,1,.007);
+  assert.equal(kept.length,3);
+  assert.ok(Math.abs(kept[1].x-.38)<1e-9&&kept[1].y===0);
+  assert.equal(smooth(drag(out.map(([x],i)=>[x,i%2*.004])),1,.007).length,2);
+  // Back down the same way, then on to the right.
+  const back=drag([...out,...up,...up.toReversed(),[.4,0],[.42,0]]);
+  assert.ok(back.every(p=>p.y<.03));
+  // Shape on screen is what counts, so height is measured in the same unit as width.
+  assert.equal(smooth([{x:0,y:0},{x:.5,y:.02},{x:1,y:0}],.2,.007).length,2);
 });

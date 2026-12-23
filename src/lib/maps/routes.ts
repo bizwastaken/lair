@@ -112,6 +112,27 @@ export function byRoad(from:string,to:string,routes:MapRoute[],aspect:number):Wa
     }
   }
 }
+/** Add a step to the way a flag is dragged. Going back over it takes back the part in between. */
+export function step(way:Dot[],at:Dot,aspect:number,gap:number):Dot[]{
+  const far=(p:Dot)=>Math.hypot(p.x-at.x,(p.y-at.y)*aspect);
+  const last=way.at(-1);
+  if(last&&far(last)<gap)return way;
+  const back=way.findIndex(p=>far(p)<gap*1.5);
+  // The step just taken is always close by, so only an older one means they turned round.
+  return [...back>=0&&back<way.length-2?way.slice(0,back+1):way,{x:at.x,y:at.y}];
+}
+/** Only the bends that matter: drops every point closer than `slack` to the line without it. */
+export function smooth<T extends Dot>(way:T[],aspect:number,slack:number):T[]{
+  if(way.length<3)return way;
+  const a=way[0],b=way.at(-1)!,dx=b.x-a.x,dy=(b.y-a.y)*aspect,span=dx*dx+dy*dy;
+  let most=0,at=0;
+  for(let i=1;i<way.length-1;i++){
+    const x=way[i].x-a.x,y=(way[i].y-a.y)*aspect,t=span?Math.max(0,Math.min(1,(x*dx+y*dy)/span)):0;
+    const off=Math.hypot(x-t*dx,y-t*dy);
+    if(off>most){most=off;at=i}
+  }
+  return most>slack?[...smooth(way.slice(0,at+1),aspect,slack).slice(0,-1),...smooth(way.slice(at),aspect,slack)]:[a,b];
+}
 /** Stops saved before pins could be followed sit exactly on their pin. */
 export function linkStops(routes:MapRoute[],pins:Place[]){
   for(const p of routes.flatMap(r=>r.points))if(!p.pin){

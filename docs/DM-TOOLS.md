@@ -340,7 +340,9 @@ The party's flag marks where they are, and the plate at the bottom of the map sa
 
 When the party travels to a place with its own map, that map opens and asks where they are now. Click the spot, or choose **Skip**. The settlement stays as their location while you track them from the inn to the gate, and the plate reads, for example, Mill Village › The Millstone. On the wider map the flag stays on the settlement, and clicking the party's place on the plate opens the inner map. Party → Overview shows the linked location. Changing the location there clears the exact spot. Maps in the World, Continent, Realm, Region or Plane category count as country rather than a settlement, so each stop on them is a location of its own.
 
-With a scale set, pointing at or selecting another place shows the time and distance from the party, straight there and along your saved routes. Routes join up where they share a pin. Times are on foot at 8 hours a day, and difficult terrain counts double.
+The dotted line shows the way they go. Between two places joined by routes on the map it follows the road. Anywhere else it follows the path you drag the flag along, so take it round the mountains or up the river. Drag back over the line to take a bend out. The distance, footprints, mist and **Day by day** all use that way.
+
+With a scale set, pointing at or selecting another place shows the time and distance from the party, as the crow flies and along your saved routes. Routes join up where they share a pin. Times are on foot at 8 hours a day, and difficult terrain counts double.
 
 Type a layer name such as Trade or Ruins on a pin. Reuse that name on other pins and open **Contents** to show or hide the whole layer. Moving places reveals all layers. Finding a hidden place in Contents shows its pin while it is selected.
 
