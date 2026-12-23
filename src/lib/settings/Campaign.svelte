@@ -2,7 +2,6 @@
   import {app} from '../store.svelte';
   import {api} from '../api';
   import {chooseLibrary} from './sharedLibrary';
-  import {GENRES} from '../seed';
   import {KINDS} from '../books';
   import CoverEditor from './CoverEditor.svelte';
   import Icon from '../components/Icon.svelte';
@@ -13,12 +12,6 @@
 
       <h2>Campaign</h2>
       <label class="field"><span>Name</span><input class="input" value={app.settings.name ?? ''} onchange={(e) => app.setSetting('name', e.currentTarget.value)} /></label>
-      <div class="field">
-        <span>Setting</span>
-        <div class="chips">
-          {#each GENRES as g}<button class="chip" class:on={app.settings.genre === g} onclick={() => app.setSetting('genre', g)}>{g}</button>{/each}
-        </div>
-      </div>
       <div class="field">
         <span>Kind</span>
         <div class="chips">

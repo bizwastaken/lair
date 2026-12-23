@@ -1,6 +1,6 @@
 # Gamemaster
 
-Every campaign, mini adventure and one-shot is a book on the **Bookshelf**. Click a book to open it. **New book** asks what it is, its setting and its name, then makes a folder for it beside your other books. **Open folder** adds a folder that already contains world.lair. Right-click a book to change its cover or take it off the shelf, which never deletes its files. A book whose drive is unplugged stays on the shelf, marked Not connected. Get back to the shelf with the books button at the bottom of the sidebar, or search for Bookshelf with Ctrl + K.
+Every campaign, mini adventure and one-shot is a book on the **Bookshelf**. Click a book to open it. **New book** asks for the book’s kind and name, then makes a folder for it beside your other books. **Open folder** adds a folder that already contains world.lair. Right-click a book to change its cover or take it off the shelf, which never deletes its files. A book whose drive is unplugged stays on the shelf, marked Not connected. Get back to the shelf with the books button at the bottom of the sidebar, or search for Bookshelf with Ctrl + K.
 
 Notes, links and Idea pad drafts live in its world.lair SQLite database. Keep the whole folder together when copying or backing up a campaign, including media. Close Gamemaster before copying. Click the name at the bottom of the sidebar to check the location, or to change the book’s kind and cover.
 
@@ -56,13 +56,15 @@ From this update onwards, each campaign database keeps up to 24 snapshots per no
 
 ## Find a note
 
-World Encyclopedia holds the Atlas, Bestiary and other reference collections. Adventure Log groups Quests, Session Notes and Party. Notepad sits below Cartography. Its writing is shared with the Dashboard’s Idea pad. Open **Party** under Adventure Log to add or browse party members. Characters holds NPCs, merchants and patrons. Older Hero, Villain and Mage notes keep their original labels under NPCs. To move a character into Party, change Kind to Party member on the note.
+World Encyclopedia holds the Atlas, Bestiary and other reference collections. Adventure Log groups Quests, Session Notes and Party. Notepad sits below Cartography. Open **Party** under Adventure Log to add or browse party members. Characters holds NPCs, merchants and patrons. Older Hero, Villain and Mage notes keep their original labels under NPCs. To move a character into Party, change Kind to Party member on the note.
+
+Open **Atlas → Realm** for an illustrated index. Select a landmark to browse its folder. A number beside the name counts the notes inside. Custom folders appear below the illustration. Use **Cards** or **Table** to browse all locations. Your maps and pins stay in **Cartography**.
 
 ### Party overview
 
 Open **Adventure Log → Party → Overview**. Choose a name to open the character, or use the split icon to keep the roster in view. Choose **Objectives** or **Background** to open a character’s journal. Switch between goals and relationships without moving the roster. Press Escape to return.
 
-- **Set party location** records the group's current position separately from each character’s Where field. Moving the party's flag in Cartography sets it too.
+- **Set party location** records the group's current position separately from each character’s Where field. A linked location opens its note. Map names and the precise flag position stay in Cartography.
 - **Add objective** creates a personal goal. Choose **Track** beside a linked personal quest to add it to your list. Check off the first open goal directly on the roster, or reopen a completed goal in the journal. The original quest and character notes stay intact.
 - **Shared inventory** tracks quantities of supplies, treasure and property. Adding the same entry again increases its quantity.
 
@@ -167,21 +169,15 @@ Open **Quests** in the sidebar to work through your journal. Choose **Board** fo
 
 Choose **New Session** under **Session Notes** for a Campaign session, One-shot or short Session log. Campaign sessions use the light prep structure from your TheBadDM vault. One-shots add setting, levels, duration and a scene timing table. Customise the outline to skip optional sections. In an empty Session Planning draft, use **Use a template** to start either adventure format.
 
-Choose **Customise** on the Dashboard, then **Add widget** to add a tool. Drag a widget to move it or select it and press the arrow keys. Use **×** or Delete to take it off. **Layouts** offers **Prep**, **At the table** and **Blank**. Choose **Done** to finish or **Cancel** to undo your changes.
+The campaign Dashboard shows the party, calendar and open threads. **Plan a session** opens Session Planning. If you have a draft, choose **Continue planning** to pick it up. Planned and last played sessions appear as links when available.
 
 Hover over a banner on the Dashboard, a note, a collection, Timeline or Boards. Choose **Adjust banner** to change its height and the position of the artwork, then **Done**. Choose **Change banner** to use your own artwork. Each page remembers its framing.
 
-Most widgets have one set size. **S**, **M** and **L** appear on the ones that show more when they are bigger: Party, Threads, Initiative, Calendar, Pinned note, Picture, Soundbar and People and places. Community modules can be resized too. On a narrow page the widgets keep their size and sit fewer to a row.
+Choose **Week**, **Month** or **Year** on the calendar. The arrows browse dates without changing the campaign date. **Today** returns to the current in-world date. Select a day to see its notes.
 
-- **Timer** counts down while you use other pages, and tells you when time is up. Add as many as you like and name each one. Right-click it to choose a length or reset it.
-- **Pinned note** shows a note and lets you write in it. What you write is saved in that note.
-- **Picture** keeps a map, a portrait or a handout in view. Click it to see all of it, and right-click it to change it.
-- **Weather** and **Long rest** are one-button rolls. **Quick names** rolls three names from your name tables. Click a name to copy it.
-- **Calendar** is today's date when small, today with the next events at medium, and the whole month when large. **Soundbar** is a pause button and the current song when small, and the whole Soundbar at medium.
+The shortcuts under the banner open VTT, Timeline, Boards and Webs. Use **Modules** in the notes sidebar for Encounters, Shops, Statblocks, Templates and Roll Tables. **Tools** opens Initiative, Creatures, Rules, Compendium, Dice and Soundbar in the right sidebar.
 
-Each campaign keeps its own layout. Under the campaign name, the row of buttons opens your world screens: VTT, Timeline, Boards and Webs. From another page, use Alt + 7, 4, 2 and 5. Encounters, Shops, Statblocks, Templates and Roll Tables also open as pages and are under **Modules** at the bottom of the notes sidebar. Initiative, Creatures, Rules, Compendium, Dice and Soundbar are in **Tools** and open in the right sidebar, each with its own shortcut. Travel is under **Weather and rest** on the Dashboard and in **Tools**. The Prep layout has the party with hit points, armour class, initiative and passive Perception, taken from their notes. **Next session** shows your draft or the session marked Planned, with the last session you played underneath. **Today** has the in-world date, arrows to move it a day, and the next dated events. Add Recent and pinned, the Idea pad or People and places from the widget list. **Plan a session** opens Session Planning, and Back or **Dashboard** returns.
-
-A mini adventure has a shorter Dashboard: the party, the next session, and a list of its people, places, creatures, items and quests. A one-shot shows the adventure itself, read from its One-shot session note with unused headings left out, beside the same list. Both have a shorter sidebar, where other kinds of note appear once you write one, and both start without Timeline, Webs, Boards and Threads. A one-shot also starts without Travel and Shops. Switch any of them on in **Settings → Built-in modules**, or change the kind in **Settings → Campaign**. Only the layout changes, never your notes.
+A mini adventure shows the party, sessions and a list of its people, places, creatures, items and quests. A one-shot shows the adventure itself, read from its One-shot session note with unused headings left out, beside the same list. Both have a shorter sidebar, where other kinds of note appear once you write one, and both start without Timeline, Webs, Boards and Threads. A one-shot also starts without Travel and Shops. Switch any of them on in **Settings → Built-in modules**, or change the kind in **Settings → Campaign**. Only the layout changes, never your notes.
 
 Open **Tools** and select **Initiative**, **Soundbar** or **Travel** without leaving the current note or map. Travel includes pace, weather, long rests and the campaign calendar. Use the VTT for encounters on a grid. Search for “Free board” with Ctrl or Cmd + P to use the original canvas, then choose Dashboard to return.
 
@@ -213,7 +209,7 @@ Open **Settings → Appearance** or search for **Appearance** with Ctrl + K. Cha
 
 Open **Notepad** below Cartography. **Session notebook** starts with three quick rolls, then To-Do, Random Events, Players’ Personal Goals, Timeframes and Notes. Choose **Customise** to add, move, rename or resize sections. **Layouts** also offers **Just a page** and **Page and tools**. Removing a section keeps its contents.
 
-Press Ctrl + Enter in the writing, or click **Turn into a note** (**Save to notepad** on the Dashboard). Choose a new notepad and folder or append the text to an existing notepad. Saving clears the draft after the note is saved. Saved notes are listed under the page. Each of the three quick rolls has a table selector, and **Add to my writing** puts a result on the page.
+Press Ctrl + Enter in the writing, or click **Turn into a note**. Choose a new notepad and folder or append the text to an existing notepad. Saving clears the draft after the note is saved. Saved notes are listed under the page. Each of the three quick rolls has a table selector, and **Add to my writing** puts a result on the page.
 
 ### Session Notes
 
@@ -344,7 +340,7 @@ Double-click to mark a place, right-click for the wheel, or drag a note onto the
 
 The party's flag marks where they are, and the plate at the bottom of the map says it in words. Drag the flag to move them. Let go on a pin to put them at that place, or on open ground to leave them between places. The distance and walking time show as you drag. You can also right-click a pin or any spot and choose **Party → Put here**. **Undo** on the plate puts them back.
 
-When the party reaches a place with its own nested map, choose **Place them inside** and click where they are. The settlement stays as their location while you track them from the inn to the gate, and the plate reads, for example, Mill Village › The Millstone. On the wider map the flag stays on the settlement and **Follow them in** opens the inner map. Party → Overview shows both. Changing the location there clears the exact spot. Maps in the World, Continent, Realm, Region or Plane category count as country rather than a settlement, so each stop on them is a location of its own.
+When the party reaches a place with its own nested map, choose **Place them inside** and click where they are. The settlement stays as their location while you track them from the inn to the gate, and the plate reads, for example, Mill Village › The Millstone. On the wider map the flag stays on the settlement and **Follow them in** opens the inner map. Party → Overview shows the linked location. Changing the location there clears the exact spot. Maps in the World, Continent, Realm, Region or Plane category count as country rather than a settlement, so each stop on them is a location of its own.
 
 With a scale set, pointing at or selecting another place shows the time and distance from the party, straight there and along your saved routes. Routes join up where they share a pin. Times are on foot at 8 hours a day, and difficult terrain counts double.
 

@@ -264,10 +264,3 @@ export function cardTypeAdditions(types:PageType[]):PageType[] {
   }
   return updates;
 }
-
-export const GENRES = [
-  'Fantasy', 'Sci-Fi', 'Modern', 'Horror', 'Historical', 'Grimdark', 'Dark Fantasy', 'Mythology',
-  'Alternate History', 'Dystopian', 'Post-Apocalyptic', 'Survival', 'Western', 'Cyberpunk',
-  'Solarpunk', 'Steampunk', 'Cozy', 'Dark Academia', 'Gaslamp',
-];
-

@@ -78,7 +78,6 @@ export interface Settings {
   styleV1?: import('./styleSettings').VaultStyle;
   onboarded?: boolean;
   name?: string;
-  genre?: string;
   /** A campaign, a mini adventure or a one-shot (src/lib/books.ts). Missing in older worlds, which are campaigns. */
   kind?: string;
   /** The book's own cover picture and leather. */

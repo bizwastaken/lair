@@ -299,7 +299,7 @@ impl Db {
         let read = || -> rusqlite::Result<HashMap<String, Value>> {
             let conn = Connection::open_with_flags(&path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
             conn.busy_timeout(std::time::Duration::from_millis(500))?;
-            let mut st = conn.prepare("SELECT key, value FROM settings WHERE key IN ('name','kind','genre','cover','coverText','banner','leather')")?;
+            let mut st = conn.prepare("SELECT key, value FROM settings WHERE key IN ('name','kind','cover','coverText','banner','leather')")?;
             let rows = st.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?;
             rows.map(|row| row.map(|(k, v)| (k, serde_json::from_str(&v).unwrap_or(Value::String(v))))).collect()
         };

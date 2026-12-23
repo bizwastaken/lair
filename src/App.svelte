@@ -59,7 +59,6 @@
   import MapsScreen from './lib/maps/MapsScreen.svelte';
   import MapScreen from './lib/maps/MapScreen.svelte';
 
-  let onboardGenre = $state('Fantasy');
   $effect(() => applyPalette(app.style));
   $effect(()=>{document.documentElement.classList.toggle('still',app.prefs.reduceMotion)});
   watchModules();
@@ -71,7 +70,6 @@
 
   const needsWorld = $derived(api.backend === 'sqlite' && !app.worldPath);
   const onboarding = $derived(!needsWorld && !app.settings.onboarded);
-  const genre = $derived(onboarding ? onboardGenre : (app.settings.genre ?? 'Fantasy'));
 
   let viewport=$state(window.innerWidth);
   let focus=$state(false);
@@ -217,14 +215,14 @@
   <button class="btn" onclick={() => shortcuts.close()}>Close</button>
 </dialog>
 {#if !needsWorld && !onboarding && !app.playerView}<LinkPreview />{/if}
-<Backdrop {genre} image={app.settings.backdrop ?? ''} dim={onboarding || needsWorld ? 0.15 : 0.32} />
+<Backdrop image={app.settings.backdrop ?? ''} dim={onboarding || needsWorld ? 0.15 : 0.32} />
 
 {#if !app.ready}
   <div class="loading display">Gamemaster</div>
 {:else if needsWorld}
   <WorldPicker />
 {:else if onboarding}
-  <Onboarding bind:genre={onboardGenre} />
+  <Onboarding />
 {:else}
   <div class="shell" inert={!!app.settingsOpen&&!detached.settings} class:focus={!layout.left} style:--sidebar-width={layout.left+'px'} style:--dock-width={layout.right+'px'}>
     <div class="toolbar">

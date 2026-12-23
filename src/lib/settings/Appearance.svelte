@@ -27,7 +27,7 @@
       <div class="field">
         <span>Backdrop</span>
         <div class="backdrop-preview" style:background-image={app.settings.backdrop ? `url("${app.settings.backdrop}")` : undefined}>
-          {#if !app.settings.backdrop}<span class="muted">Default background for {app.settings.genre ?? 'Fantasy'}</span>{/if}
+          {#if !app.settings.backdrop}<span class="muted">Default background</span>{/if}
         </div>
         <div class="row">
           <button class="btn primary" onclick={setBackdrop}><Icon name="image" size={14} /> Choose image</button>

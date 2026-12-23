@@ -19,8 +19,8 @@
   import type {PageSummary} from '../types';
   import Icon from './Icon.svelte';
 
-  let {items,loaded,failed,retry,full=false,docked=false,fill=false}:{
-    items:Thread[];loaded:boolean;failed:boolean;retry:()=>void;full?:boolean;docked?:boolean;/** As tall as the place it is in. */fill?:boolean
+  let {items,loaded,failed,retry,full=false,docked=false,dashboard=false}:{
+    items:Thread[];loaded:boolean;failed:boolean;retry:()=>void;full?:boolean;docked?:boolean;dashboard?:boolean
   }=$props();
 
   const FEW=$derived(app.prefs.threadRows);
@@ -34,7 +34,7 @@
   const archived=$derived(topics.filter(isArchived));
 
   let width=$state(0);
-  const narrow=$derived(width>0&&width<620);
+  const narrow=$derived(dashboard||(width>0&&width<620));
   let archive=$state(false);
   let search=$state('');
   let folded=$state<Record<string,boolean>>({});
@@ -319,7 +319,7 @@
   const focus=(el:HTMLElement)=>el.focus();
 </script>
 
-<section class="threads" class:full class:fill class:docked class:narrow class:reading={narrow&&!!current} aria-label="Threads" bind:clientWidth={width}>
+<section class="threads" class:full class:dashboard class:docked class:narrow class:reading={narrow&&!!current} aria-label="Threads" bind:clientWidth={width}>
   <div class="index">
     <header>
       <h2>{archive?'Archived':docked?open.length+' open':'Threads'}</h2>
@@ -342,7 +342,9 @@
         <button class="text" disabled={saving} onclick={()=>undo?.run()}>Undo</button>
         <button class="glyph" title="Dismiss" onclick={()=>undo=undefined}><Icon name="x" size={13}/></button></div>
     {/if}
-    <label class="find"><Icon name="search" size={14}/><input type="search" aria-label="Search threads" placeholder="Search threads" bind:value={search}/></label>
+    {#if !dashboard||search||(archive?archived:open).length>6}
+      <label class="find"><Icon name="search" size={14}/><input type="search" aria-label="Search threads" placeholder="Search threads" bind:value={search}/></label>
+    {/if}
     <div class="list">
       {#if failed}<p>Couldn’t read all your notes. <button class="text" onclick={retry}>Try again</button></p>{/if}
       {#each sections as {id,label,list} (id)}
@@ -370,6 +372,8 @@
         {#if !loaded&&!failed}<p></p>
         {:else if query}<p>No threads match.</p>
         {:else if archive}<p>Nothing archived. Threads you archive, and finished ones you replied to, are kept here.</p>
+        {:else if dashboard}
+          {#if !starting}<p>No open threads.</p>{/if}
         {:else}
           <p>Quests, unticked tasks, promises and coming events in your notes show up here as threads.</p>
           <button class="btn" onclick={()=>starting=true}><Icon name="plus" size={14}/>Start a thread</button>
@@ -456,7 +460,14 @@
 <style>
   .threads{display:grid;grid-template-columns:minmax(210px,34%) minmax(0,1fr);height:clamp(460px,66vh,820px);min-width:0;background:var(--bg-raised);border:1px solid var(--line-strong);border-radius:var(--radius);overflow:hidden;font:14px/1.45 var(--font-ui)}
   .full{grid-template-columns:minmax(210px,min(34%,400px)) minmax(0,1fr);height:clamp(420px,calc(100vh - 290px),1400px)}
-  .fill{height:100%}
+  .dashboard{height:auto;max-height:460px;background:none;border:0}
+  .dashboard.reading{height:420px}
+  .dashboard .index{background:none}
+  .dashboard .index header{padding:0;border:0;height:auto}
+  .dashboard h2{font-size:24px;line-height:1.2}
+  .dashboard h2::after{content:"";display:block;margin-top:3px;width:min(94px,100%);height:3px;background:var(--brass)}
+  .dashboard .list{padding:6px 0}
+  .dashboard .find{margin-inline:0}
   .threads.narrow{grid-template-columns:minmax(0,1fr)}
   .narrow .talk,.reading .index{display:none}
   .reading .talk{display:flex}

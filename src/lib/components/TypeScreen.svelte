@@ -10,7 +10,7 @@
 
   import {cardTypeIds} from '../seed';
   import {foldersFor,characterGroup,isPartyMember,noteKinds} from '../noteFolders';
-  import {placeFolder} from '../kindHelp';
+  import RealmIndex from './RealmIndex.svelte';
   import {untrack} from 'svelte';
   let { id, initial, folder, find }: { id: string; initial?:string; folder?:string; find?:string } = $props();
 
@@ -21,12 +21,9 @@
   const people = $derived(cardTypeIds(app.types).get('character') === id);
   const party = $derived(people && isPartyMember(initial ?? ''));
   const collection = $derived(party ? 'party.' + id : id);
-  const viewKey = $derived('noteView.' + collection);
-  const mode = $derived((app.settings[viewKey] === 'table' && (atlas || (!folder && !find))) || (sessions && app.settings[viewKey] !== 'cards') ? 'table' :
-    party && app.settings[viewKey] !== 'cards' ? 'overview' :
-    people && !party && (folder || find || app.settings[viewKey] !== 'cards') ? 'people' : 'cards');
-  function show(view: 'cards' | 'table' | 'overview' | 'people') {
-    if (view !== 'people') keepSearch('', '');
+  const viewKey = $derived('noteView.' + collection + (atlas && folder ? '.folder' : ''));
+  function show(view: 'realm' | 'cards' | 'table' | 'overview' | 'people') {
+    if (view !== 'people' && !atlas) keepSearch('', '');
     if (mode !== view) app.setSetting(viewKey, view).catch(() => app.notify('Could not save this view.', 'error'));
   }
   // Kept on the view, so Back returns to the same search.
@@ -47,6 +44,10 @@
   const inKinds=(kinds:string[],s:string)=>kinds.some(k=>k.toLowerCase()===s.toLowerCase());
   const shelf=$derived(atlas?kindGroups.map(g=>({label:g.label,kinds:g.kinds,count:entries.filter(p=>inKinds(g.kinds,p.subtype)).length})):[]);
   const opened=$derived(atlas&&folder?shelf.find(g=>g.label===folder):undefined);
+  const mode = $derived((app.settings[viewKey] === 'table' && (atlas || (!folder && !find))) || (sessions && app.settings[viewKey] !== 'cards') ? 'table' :
+    atlas && !opened && app.settings[viewKey] !== 'cards' ? 'realm' :
+    party && app.settings[viewKey] !== 'cards' ? 'overview' :
+    people && !party && (folder || find || app.settings[viewKey] !== 'cards') ? 'people' : 'cards');
   let was=untrack(()=>folder);
   $effect(()=>{if(folder!==was){was=folder;if(atlas)sub=''}});
   const preset = $derived(sub ? app.templatesFor(id).find((t) => t.subtype?.toLowerCase() === sub.toLowerCase() && !t.custom) : undefined);
@@ -67,6 +68,7 @@
       <div class="tools">
         <div class="seg">
           {#if quests&&app.moduleOn('quests')}<button onclick={()=>app.go({name:'quests'})}>Journal</button>{/if}
+          {#if atlas&&!opened}<button aria-pressed={mode === 'realm'} class:on={mode === 'realm'} onclick={() => show('realm')}>Realm</button>{/if}
           {#if party}<button aria-pressed={mode === 'overview'} class:on={mode === 'overview'} onclick={() => show('overview')}>Overview</button>{/if}
           {#if people && !party}<button aria-pressed={mode === 'people'} class:on={mode === 'people'} onclick={() => show('people')}>List</button>{/if}
           <button aria-pressed={mode === 'cards'} class:on={mode === 'cards'} onclick={() => show('cards')}>{quests?'Board':'Cards'}</button>
@@ -83,22 +85,19 @@
       <!-- The list has its own search and filters. -->
     {:else if opened}
       <nav class="subs inside" aria-label="Folder">
-        <button class="btn" onclick={() => app.go({ name: 'type', id })}><Icon name="arrow-left" size={14} /> All folders</button>
+        <button class="btn" onclick={() => app.go({ name: 'type', id })}><Icon name="arrow-left" size={14} /> Atlas</button>
         <h2>{opened.label}</h2>
         {#if opened.kinds.length > 1}
           <button class="chip" class:on={!sub} onclick={() => (sub = '')}>All</button>
           {#each opened.kinds as s}<button class="chip" class:on={sub === s} onclick={() => (sub = s)}>{s}</button>{/each}
         {/if}
       </nav>
-    {:else if atlas}
-      <div class="shelf">
-        {#each shelf as g (g.label)}
-          {@const about = placeFolder(g.label)}
-          <button class="drawer" title={about.help} onclick={() => app.go({ name: 'type', id, folder: g.label })}>
-            <i class="seal"><Icon name={about.icon} size={20} stroke={1.5} /></i>
-            <strong>{g.label}</strong><span>{g.count}</span>
-          </button>
-        {/each}
+    {:else if atlas && mode !== 'realm'}
+      <div class="subs">
+        <select class="input" aria-label="Location folder" value="" onchange={e=>app.go({name:'type',id,folder:e.currentTarget.value})}>
+          <option value="">All folders</option>
+          {#each shelf as g (g.label)}<option value={g.label}>{g.label} ({g.count})</option>{/each}
+        </select>
       </div>
     {:else if people && !party && type}
       <div class="subs">
@@ -109,7 +108,7 @@
           {/each}
         </select>
       </div>
-    {:else if kinds.length}
+    {:else if !atlas && kinds.length}
       <div class="subs">
         <button class="chip" class:on={!sub} onclick={() => (sub = '')}>All</button>
         {#each kinds as s}
@@ -124,8 +123,8 @@
       <PartyOverview members={pages}/>
     {:else if mode === 'people'}
       <PeopleList {find} {folder} onchange={keepSearch}/>
-    {:else if !pages.length && atlas && !opened}
-      <!-- The folders above are all there is to show. -->
+    {:else if mode === 'realm'}
+      <RealmIndex folders={shelf} open={folder=>app.go({name:'type',id,folder})}/>
     {:else if !pages.length}
       <div class="empty glass">
         <p>No {party ? 'party members' : sub || opened?.label.toLowerCase() || type.plural.toLowerCase()} yet.</p>
@@ -228,23 +227,6 @@
     gap: 6px;
     margin: 18px 0 4px;
   }
-  .shelf { display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin:18px 0 4px;container-type:inline-size }
-  .drawer { flex:1 0 calc((100% - 40px)/5);min-width:0;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;padding:12px;text-align:left;border:1px solid var(--line);border-radius:var(--radius);background:var(--bg-raised);transition:border-color .15s ease }
-  @container (875px < width <= 1110px){
-    .drawer:nth-child(4n+1):nth-last-child(5),.drawer:nth-child(4n+1):nth-last-child(5)~.drawer{flex-basis:30%}
-  }
-  @container (650px < width <= 875px){
-    .drawer:nth-child(3n+1):nth-last-child(4),.drawer:nth-child(3n+1):nth-last-child(4)~.drawer{flex-basis:45%}
-  }
-  @container(max-width:1110px){.drawer{flex-basis:calc((100% - 30px)/4)}}
-  @container(max-width:875px){.drawer{flex-basis:calc((100% - 20px)/3)}}
-  @container(max-width:650px){.drawer{flex-basis:calc((100% - 10px)/2)}}
-  @container(max-width:430px){.drawer{flex-basis:100%}}
-  .drawer:hover, .drawer:focus-visible { border-color:var(--accent); }
-  .seal { display:grid; place-items:center; width:42px; height:42px; border:3px double var(--brass); border-radius:50%; background:var(--binding); color:var(--on-art); transition:background-color .15s ease, color .15s ease; }
-  .drawer:hover .seal, .drawer:focus-visible .seal { background:var(--accent); color:var(--accent-ink); }
-  .drawer strong { overflow-wrap:anywhere;font:600 17px/1.25 var(--font-display); color:var(--ink); }
-  .drawer span { font-size:13px; color:var(--ink-2); line-height:23px; }
   .inside { align-items:center; }
   .inside h2 { margin:0 10px 0 6px; font:600 22px/1.2 var(--font-display); color:var(--ink); }
   .empty {

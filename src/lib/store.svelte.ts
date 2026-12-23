@@ -419,10 +419,9 @@ class AppState {
   }
 
   /** Finish onboarding: save answers and seed starter types once. */
-  async createWorld(answers: { name: string; genre: string; kind?: Kind }) {
+  async createWorld(answers: { name: string; kind?: Kind }) {
     if (!this.types.length) for (const t of STARTER_TYPES) await api.saveType(t);
     await this.setSetting('name', answers.name);
-    await this.setSetting('genre', answers.genre);
     await this.setSetting('kind', answers.kind ?? 'campaign');
     await this.setSetting('onboarded', true);
     await this.refresh();
