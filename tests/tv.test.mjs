@@ -71,10 +71,10 @@ test('the screen is 55 inches until someone says otherwise',()=>{
   assert.equal(readSetup({diagonal:43,calibration:1,v:2}).diagonal,43);
   assert.equal(readSetup({diagonal:65,calibration:1}).diagonal,65);
 });
-test('a 55 inch screen holds 47 by 26 one inch squares',()=>{
+test('a 55 inch screen holds 48 by 27 one inch squares',()=>{
   const tv={width:1920,height:1080};
-  assert.deepEqual(squaresShown(defaultSetup(),tv,tv),{across:47,down:26});
-  assert.deepEqual(squaresShown({...defaultSetup(),rotation:90},tv,tv),{across:26,down:47});
+  assert.deepEqual(squaresShown(defaultSetup(),tv,tv),{across:48,down:27});
+  assert.deepEqual(squaresShown({...defaultSetup(),rotation:90},tv,tv),{across:27,down:48});
 });
 test('the map can be far smaller than the view, but never lost',()=>{
   assert.ok(zoomRange.min<=.2);

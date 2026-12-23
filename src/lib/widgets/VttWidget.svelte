@@ -3,23 +3,25 @@
   import Icon from '../components/Icon.svelte';
   import { app } from '../store.svelte';
   import { mapPicture } from '../../modules/vtt/picture';
+  import { defaultGround } from '../../modules/vtt/grounds';
   import type { BattleMap } from '../types';
 
   let maps = $state<BattleMap[]>([]);
   api.listBattlemaps().then((m) => (maps = m));
   const chosen = $derived(maps.find((m) => m.id === app.settings.tableMap));
+  const image = $derived(chosen ? chosen.image : defaultGround(app.settings['battle.blank'] as Parameters<typeof defaultGround>[0]));
 </script>
 
 <div class="vtt">
-  <button class="view" style:background-image={chosen?.image ? `url("${mapPicture(chosen.image)}")` : undefined} onclick={() => app.go({name:'table'})}>
-    {#if !chosen}
-      <span class="empty"><Icon name="map" size={22} stroke={1.4} /> Blank mat</span>
+  <button class="view" style:background-image={image ? `url("${mapPicture(image)}")` : undefined} onclick={() => app.go({name:'table'})}>
+    {#if !chosen && !image}
+      <span class="empty"><Icon name="map" size={22} stroke={1.4} /> Default map</span>
     {/if}
   </button>
   <div class="foot">
     {#if maps.length}
       <select value={chosen?.id??''} onchange={(e) => app.setSetting('tableMap', e.currentTarget.value)}>
-        <option value="">Blank mat</option>
+        <option value="">Default map</option>
         {#each maps as m (m.id)}<option value={m.id}>{m.name}</option>{/each}
       </select>
     {:else}

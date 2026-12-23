@@ -11,12 +11,14 @@
   import type {BattleMap} from '../../lib/types';
   import {thumb} from './picture';
   import type {Scene} from './scene';
+  import {defaultGround} from './grounds';
   import {SHELF,addFolder,arrange,change,dropFolder,forget,paths,pin,putFolder,putMap,readShelf,within,type Branch,type Folder,type Shelf} from './shelf';
   let {maps,id,busy,choose,rename,duplicate,remove,add,adding}:{
     maps:BattleMap[];id:string;busy:boolean;choose:(id:string)=>void;rename:(map:BattleMap,name:string)=>void;
     duplicate:(map:BattleMap)=>Promise<BattleMap|undefined>;/** True once it is gone. */ remove:(map:BattleMap)=>Promise<boolean>;
     /** Open the menu that adds a map. */ add:(e:MouseEvent)=>void;/** The same choices, for adding into a folder. */ adding:(folder:string)=>MenuItem[];
   }=$props();
+  const ground=$derived(defaultGround(app.settings['battle.blank'] as Partial<Scene>|undefined));
   const shelf=$derived(readShelf(app.settings[SHELF]));
   const current=$derived(maps.find(m=>m.id===id));
   let find=$state(''),list:HTMLDivElement;
@@ -173,7 +175,7 @@
     {#each shown.folders as b (b.folder.id)}{@render branch(b)}{/each}
     {#each shown.maps as m (m.id)}{@render mapRow(m)}{/each}
     {#if !find.trim()}
-      <div class="map" class:current={!current}><button class="row" aria-label="Blank mat" aria-current={!current?'true':undefined} disabled={busy} onclick={()=>choose('')}><span class="pic mat"></span><span class="about"><b>Blank mat</b></span></button></div>
+      <div class="map" class:current={!current}><button class="row" aria-label="Default map" aria-current={!current?'true':undefined} disabled={busy} onclick={()=>choose('')}><span class="pic mat">{#if ground}{#await thumb({id:'blank',image:ground})}<i></i>{:then src}<img {src} alt="" draggable="false"/>{/await}{/if}</span><span class="about"><b>Default map</b></span></button></div>
       {#if !maps.length}<p>Add your first battlemap with <strong>Add map</strong>, or drop pictures here.</p>{/if}
     {:else if !shown.folders.length&&!shown.maps.length}<p>Nothing matches that.</p>{/if}
   </div>
