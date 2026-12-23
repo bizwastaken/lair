@@ -90,6 +90,10 @@ The **Connections** tab lets you add or remove relationships for all note types.
 
 Link a character in a session note with [[Character name]] to include that session in the character’s appearances. Dated sessions appear newest first using the campaign calendar. Scenes appear separately. Hover over a linked note for its summary or an extract and up to three worldbuilding facts.
 
+### Atlas folders
+
+**Atlas** opens on the same folders as the sidebar, from Settlements to Worlds, including the empty ones. Choose one to see its places, narrow it to one kind, or add a new place there. Every place is listed under the folders.
+
 ### Large locations
 
 Small locations list connected names on the page. When a location has more than six connections on the page, more than three groups or more than three entries in a group, it switches to **Local directory**. Select a count to browse that section in Connections. **Places** includes establishments, settlements and landmarks. Ordinary mentions stay off the main page.
@@ -452,18 +456,22 @@ Worlds without a saved calendar use Faerûn’s Calendar of Harptos. If no date 
 
 Each month has three tendays. Festivals appear below the month grid. For a date field, use day 31 after Hammer, Tarsakh, Flamerule, Eleint or Uktar. Shieldmeet follows Midsummer every fourth year, for example 1492-07-32.
 
-## Player guides
+## Wiki
 
-**Guides**, at the bottom of the sidebar, turns chosen parts of your notes into a book of lore for your players. Make one for the whole table, or one for each player with only what their character would know.
+**Wiki**, at the bottom of the sidebar, turns chosen parts of your notes into a book about the world for your players: its places, peoples, factions, gods and history. Make one for the whole table, or one for each player with only what their character would know.
 
-1. Choose **New guide** and add notes by name. You can also right-click any note and choose **Add to a player guide**.
-2. Tick what players may know: the picture, the summary, single details, or a section of the text. Only the picture is ticked at first. A heading you add or rename later stays out until you tick it.
-3. Use **In your own words** when a note says too much, or **Write one** for a page that only exists in this guide. **Name players know** hides a note's real name. If the real name still turns up in the text, the guide warns you.
+1. Choose **New wiki** and add notes by name. You can also right-click a note and choose **Add to the wiki**. Rooms, dungeons, quests, session notes, the Notepad and party members aren't offered, and neither are places filed inside a building or dungeon.
+2. Tick what players may know: the picture, the summary, details, a section of the text, or a single callout. Only the picture is ticked at first. A heading or callout you add or rename later stays out until you tick it, unless it's a callout in a ticked section.
+3. Use **In your own words** when a note says too much, or **Write one** for a page that only exists in the wiki. **Add a callout** puts in a Lore, Quote, Rumour or Note box. **Name players know** hides a note's real name. If the real name still turns up in the text, the wiki warns you.
 4. Tick any maps. Players get the same picture the TV would show, without secret pins and routes, and with unexplored land covered.
 
-The preview shows exactly what players get. DM comments and Secret, Clue, Encounter, Treasure and other prep callouts never go in, even inside a ticked section. Read aloud, Handout, Lore, Quote, Rumour, Note, Info, Summary, Aside, Example, Location and Spell callouts do. A link to a note that isn't in the guide becomes ordinary words, so read those sentences for names you want to keep back.
+Details that keep track of the game, such as Status, Attitude, Owner, CR and party stats, are never offered. Neither are headings for prep, such as Rooms, Encounters, Treasure, Traps, Secrets or Hooks, or anything under them.
 
-**Save for players** makes one file with the pictures inside. It opens in any browser without an internet connection, with a contents list, links and a search box. **Print or PDF** opens the print window. Choose **Save as PDF** as the printer to get a PDF. Choose between the Sourcebook, Old chronicle and Plain looks. With one or two pages and **Cover** off, it becomes a short extract. A note marked **Edited** has changed since you last saved the guide. Players keep the file you gave them, so save it again to share the change.
+The preview shows exactly what players get. DM comments and Secret, Clue, Encounter, Treasure, Location and other prep callouts never go in, even inside a ticked section. Lore, Quote, Rumour, Read aloud, Handout, Note, Info, Summary, Aside, Example and Spell callouts do. A link to a note that isn't in the wiki becomes ordinary words, so read those sentences for names you want to keep back.
+
+Places run from large to small, and events in the order they happened. Everything else is in order of name.
+
+**Save for players** makes one file with the pictures inside. It opens in any browser without an internet connection, with a contents list, links and a search box. **Print or PDF** opens the print window. Choose **Save as PDF** as the printer to get a PDF. Choose between the Sourcebook, Old chronicle and Plain looks. With one or two pages and **Cover** off, it becomes a short extract. A note marked **Edited** has changed since you last saved the wiki. Players keep the file you gave them, so save it again to share the change.
 
 ## Timeline and rules
 

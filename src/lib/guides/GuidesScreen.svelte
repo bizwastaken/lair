@@ -1,18 +1,18 @@
 <script lang="ts">
-  // Player guides: pick notes, tick what players may know, and save the result as a file for them.
-  import {untrack} from 'svelte';
+  // The Wiki: pick notes about the world, tick what players may know, and save the result as a file for them.
+  import {tick as tickNow,untrack} from 'svelte';
   import {app} from '../store.svelte';
   import {api} from '../api';
   import {pickImage} from '../image';
   import {coverOf,leatherOf} from '../books';
   import {PLAIN_COVER} from '../coverDesign';
   import {showMenu} from '../contextmenu.svelte';
-  import {allFields} from '../props/fields';
   import type {MapSummary} from '../types';
   import BookCover from '../components/BookCover.svelte';
   import Icon from '../components/Icon.svelte';
-  import {FIRST_PARTS,LOOKS,partsOf,readGuides,type Entry,type Guide,type Part} from './guide';
-  import {buildGuide,type Built} from './build';
+  import {ofTheWorld,typeKeys} from './world';
+  import {FIRST_PARTS,LOOKS,readGuides,type Entry,type Guide,type Part} from './guide';
+  import {buildGuide,partsFor,type Built} from './build';
   import {bookBody,bookPage,bookStyle} from './layout';
 
   let {id='',add=''}:{id?:string;add?:string}=$props();
@@ -35,7 +35,7 @@
   }
   function choose(g:Guide){if(add)put(g,add);show(g.id)}
   function create(){
-    guides.push({id:newId(),title:app.settings.name?app.settings.name+': Player Guide':'Player Guide',small:'',look:'sourcebook',picture:'',cover:true,entries:[],maps:[]});
+    guides.push({id:newId(),title:app.settings.name?app.settings.name+' Wiki':'Wiki',small:'',look:'sourcebook',picture:'',cover:true,entries:[],maps:[]});
     choose(guides.at(-1)!);save();
   }
   function remove(g:Guide){guides=guides.filter(x=>x!==g);void store();if(id===g.id)app.go({name:'guides'})}
@@ -46,29 +46,39 @@
   void api.listMaps().then(m=>maps=m.filter(x=>x.image));
   const noteOf=(e:Entry)=>e.page?app.pageById.get(e.page):undefined;
   const nameOf=(e:Entry)=>e.title||noteOf(e)?.title||(e.page?'Deleted note':'Untitled page');
+  const keys=$derived(typeKeys(app.types));
   const found=$derived.by(()=>{
     const q=find.trim().toLowerCase(),inside=new Set(guide?.entries.map(e=>e.page));
-    return q?app.pages.filter(p=>!inside.has(p.id)&&p.title.toLowerCase().includes(q)).slice(0,8):[];
+    return q?app.pages.filter(p=>!inside.has(p.id)&&p.title.toLowerCase().includes(q)&&ofTheWorld(p,keys,app.pageById)).slice(0,8):[];
   });
   const opened=$derived(guide?.entries.find(e=>e.id===open));
   $effect(()=>{
     const page=opened?.page;void app.pages;
     if(!page){parts=[];return}
     let old=false;
-    void app.readNote(page).then(p=>{if(!old)parts=p?partsOf(p,allFields(p,app.typeById.get(p.type_id))):[]});
+    void app.readNote(page).then(p=>{if(!old)parts=p?partsFor(p):[]});
     return()=>{old=true};
   });
   const tick=(e:Entry,part:string)=>{e.parts=e.parts.includes(part)?e.parts.filter(x=>x!==part):[...e.parts,part];save()};
+  const BOXES=[['lore','Lore'],['quote','Quote'],['rumour','Rumour'],['note','Note']];
+  /** Puts an empty callout after the paragraph being written, ready to type in. */
+  async function addBox(from:HTMLElement,e:Entry,kind:string,name:string){
+    const area=from.closest('.inside')!.querySelector('textarea')!,words=e.words??'';
+    const stop=words.indexOf('\n\n',area.selectionStart),at=stop<0?words.length:stop;
+    const before=words.slice(0,at).trimEnd(),start=(before?before+'\n\n':'')+`> [!${kind}] ${name}\n> `;
+    e.words=start+(words.slice(at).trim()?'\n\n'+words.slice(at).trimStart():'');save();
+    await tickNow();area.focus();area.setSelectionRange(start.length,start.length);
+  }
   const groups=$derived([
-    {name:'About it',list:parts.filter(p=>p.kind!=='fact'&&p.kind!=='section')},
+    {name:'About it',list:parts.filter(p=>['picture','kind','summary'].includes(p.kind))},
     {name:'Details',list:parts.filter(p=>p.kind==='fact')},
-    {name:'Text',list:parts.filter(p=>p.kind==='section')},
+    {name:'Text and callouts',list:parts.filter(p=>p.kind==='section'||p.kind==='callout')},
   ].filter(g=>g.list.length));
-  const start=(p:Part)=>p.kind==='picture'?'':p.empty?'Nothing for players here':p.text.replace(/!\[\[[^\]]*\]\]|!\[[^\]]*\]\([^)]*\)/g,'').replace(/^>.*?\][+-]?\s*/,'').replace(/[>#*_`[\]|]/g,' ').replace(/\s+/g,' ').trim().slice(0,110);
+  const start=(p:Part)=>p.kind==='picture'?'':p.empty?'Nothing for players here':p.text.replace(/!\[\[[^\]]*\]\]|!\[[^\]]*\]\([^)]*\)/g,'').replace(p.kind==='callout'?/^.*\n?/:/\[![\w-]+\][+-]?/g,'').replace(/[>#*_`[\]|]/g,' ').replace(/\s+/g,' ').trim().slice(0,110);
 
   // ----- preview -----
   let frame=$state<HTMLIFrameElement>(),ready=$state.raw<HTMLIFrameElement>(),built=$state.raw<Built>(),busy=$state(false),round=0;
-  const blank=URL.createObjectURL(new Blob(['<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Guide</title><style></style></head><body></body></html>'],{type:'text/html'}));
+  const blank=URL.createObjectURL(new Blob(['<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Wiki</title><style></style></head><body></body></html>'],{type:'text/html'}));
   $effect(()=>()=>URL.revokeObjectURL(blank));
   const wanted=$derived(guide?JSON.stringify({...guide,saved:0}):'');
   $effect(()=>{
@@ -78,7 +88,7 @@
     const mine=++round;busy=true;
     const wait=setTimeout(async()=>{
       try{const b=await buildGuide(g as Guide);if(mine===round)built=b}
-      catch{if(mine===round)app.notify('Could not put the guide together.','error')}
+      catch{if(mine===round)app.notify('Could not put the wiki together.','error')}
       if(mine===round)busy=false;
     },350);
     return()=>clearTimeout(wait);
@@ -115,10 +125,10 @@
     const g=guide;
     try{
       const {book}=await fresh(),page=bookPage(book);
-      if(!await api.exportGuide((g.title.replace(/[\\/:*?"<>|]/g,' ').replace(/\s+/g,' ').trim()||'Player Guide')+'.html',page))return;
+      if(!await api.exportGuide((g.title.replace(/[\\/:*?"<>|]/g,' ').replace(/\s+/g,' ').trim()||'Wiki')+'.html',page))return;
       g.saved=Date.now();save();
       app.notify(`Saved for your players (${(page.length/1048576).toFixed(1)} MB). It opens in any browser.`);
-    }catch{app.notify('Could not save the guide.','error')}
+    }catch{app.notify('Could not save the wiki.','error')}
   }
   async function print(){
     try{
@@ -136,14 +146,14 @@
 {#if !guide}
   <div class="all fade-in">
     <header>
-      <div><h1 class="display">Player Guides</h1>
-        <p class="muted">{pending?`Choose a guide for ${pending.title}.`:'Lore for your players, made from your notes. They only get what you tick.'}</p></div>
-      <button class="btn primary" onclick={create}><Icon name="plus" size={14}/> New guide</button>
+      <div><h1 class="display">Wiki</h1>
+        <p class="muted">{pending?`Choose a wiki for ${pending.title}.`:'What your players know about the world, made from your notes. They only get what you tick.'}</p></div>
+      <button class="btn primary" onclick={create}><Icon name="plus" size={14}/> New wiki</button>
     </header>
     <div class="shelf">
       {#each guides as g (g.id)}
-        <button class="book" aria-label={'Open '+g.title} onclick={()=>choose(g)} oncontextmenu={e=>showMenu(e,[{label:'Open',icon:'book-open',run:()=>choose(g)},{sep:true},{label:'Delete guide',icon:'trash-2',danger:true,confirm:true,run:()=>remove(g)}])}>
-          <BookCover title={g.title||'Player Guide'} kind="adventure" leather={leatherOf(app.settings,g.id)} picture={g.picture?app.asset(g.picture):coverOf(app.settings,app.settings.name??'',p=>app.asset(p))}
+        <button class="book" aria-label={'Open '+g.title} onclick={()=>choose(g)} oncontextmenu={e=>showMenu(e,[{label:'Open',icon:'book-open',run:()=>choose(g)},{sep:true},{label:'Delete wiki',icon:'trash-2',danger:true,confirm:true,run:()=>remove(g)}])}>
+          <BookCover title={g.title||'Wiki'} kind="adventure" leather={leatherOf(app.settings,g.id)} picture={g.picture?app.asset(g.picture):coverOf(app.settings,app.settings.name??'',p=>app.asset(p))}
             design={{...PLAIN_COVER,small:g.small,showSmall:!!g.small.trim()}}/>
           <span>{g.entries.length+g.maps.length} {g.entries.length+g.maps.length===1?'page':'pages'}</span>
         </button>
@@ -154,7 +164,7 @@
   <div class="one">
     <aside>
       <div class="top">
-        <button class="btn icon ghost" title="All guides" aria-label="All guides" onclick={()=>app.go({name:'guides'})}><Icon name="arrow-left" size={16}/></button>
+        <button class="btn icon ghost" title="All wikis" aria-label="All wikis" onclick={()=>app.go({name:'guides'})}><Icon name="arrow-left" size={16}/></button>
         <input class="input title" aria-label="Title" bind:value={guide.title} oninput={save}/>
       </div>
       <input class="input" aria-label="Small line" placeholder="Small line under the title" bind:value={guide.small} oninput={save}/>
@@ -167,30 +177,31 @@
 
       <h2>Pages</h2>
       <div class="find">
-        <input class="input" type="search" placeholder="Add a note" aria-label="Add a note" bind:value={find} onkeydown={e=>{if(e.key==='Enter'&&found[0])put(guide,found[0].id)}}/>
-        <button class="btn" title="A page written only for this guide" onclick={()=>{const e:Entry={id:newId(),title:'New page',words:'',parts:[]};guide.entries.push(e);open=jump=e.id;save()}}><Icon name="feather" size={14}/> Write one</button>
+        <input class="input" type="search" placeholder="Add a place, people, god..." aria-label="Add a note" bind:value={find} onkeydown={e=>{if(e.key==='Enter'&&found[0])put(guide,found[0].id)}}/>
+        <button class="btn" title="A page written only for the wiki" onclick={()=>{const e:Entry={id:newId(),title:'New page',words:'',parts:[]};guide.entries.push(e);open=jump=e.id;save()}}><Icon name="feather" size={14}/> Write one</button>
       </div>
       {#if find.trim()}
-        <div class="found">{#each found as p (p.id)}<button onclick={()=>put(guide,p.id)}><Icon name={app.typeById.get(p.type_id)?.icon??'file-text'} size={14}/><span>{p.title}</span><small>{app.typeById.get(p.type_id)?.name}</small></button>{:else}<p class="muted">No other note by that name.</p>{/each}</div>
+        <div class="found">{#each found as p (p.id)}<button onclick={()=>put(guide,p.id)}><Icon name={app.typeById.get(p.type_id)?.icon??'file-text'} size={14}/><span>{p.title}</span><small>{app.typeById.get(p.type_id)?.name}</small></button>{:else}<p class="muted">No world note by that name. Rooms, dungeons, quests and session notes stay out.</p>{/each}</div>
       {/if}
       {#each guide.entries as e (e.id)}
         {@const note=noteOf(e)}
         <section class:open={open===e.id}>
           <button class="entry" aria-expanded={open===e.id} onclick={()=>reveal(e)}
-            oncontextmenu={ev=>showMenu(ev,[...(note?[{label:'Open the note',icon:'file-text',run:()=>app.go({name:'page',id:note.id})}]:[]),{label:'Take out of the guide',icon:'x',run:()=>{guide.entries=guide.entries.filter(x=>x.id!==e.id);save()}}])}>
+            oncontextmenu={ev=>showMenu(ev,[...(note?[{label:'Open the note',icon:'file-text',run:()=>app.go({name:'page',id:note.id})}]:[]),{label:'Take out of the wiki',icon:'x',run:()=>{guide.entries=guide.entries.filter(x=>x.id!==e.id);save()}}])}>
             <Icon name={note?app.typeById.get(note.type_id)?.icon??'file-text':'feather'} size={14}/><span>{nameOf(e)}</span>
-            {#if changed(e)}<small title="This note has been edited since you last saved the guide">Edited</small>{/if}
+            {#if changed(e)}<small title="This note has been edited since you last saved the wiki">Edited</small>{/if}
             <Icon name={open===e.id?'chevron-down':'chevron-right'} size={13}/>
           </button>
           {#if open===e.id}
             <div class="inside">
               <label>{note?'Name players know':'Title'}<input class="input" placeholder={note?.title??''} value={e.title??''} oninput={ev=>{e.title=ev.currentTarget.value;save()}}/></label>
-              <label>{note?'In your own words':'Text'}<textarea class="input" rows={note?3:9} placeholder={note?'What players know, if your note says too much':'Use [[ ]] to link a page of this guide'} value={e.words??''} oninput={ev=>{e.words=ev.currentTarget.value;save()}}></textarea></label>
+              <label>{note?'In your own words':'Text'}<textarea class="input" rows={note?3:9} placeholder={note?'What players know, if your note says too much':'Use [[ ]] to link a page of the wiki'} value={e.words??''} oninput={ev=>{e.words=ev.currentTarget.value;save()}}></textarea></label>
+              <div class="row boxes"><span>Add a callout</span>{#each BOXES as [kind,name] (kind)}<button class="btn small" onclick={ev=>addBox(ev.currentTarget,e,kind,name)}>{name}</button>{/each}</div>
               {#each groups as g (g.name)}
                 <h3>{g.name}</h3>
                 {#each g.list as p (p.id)}
-                  <label class="part" class:empty={p.empty} style:padding-left={p.kind==='section'?Math.max(0,p.level-2)*14+'px':undefined}>
-                    <input type="checkbox" checked={e.parts.includes(p.id)} onchange={()=>tick(e,p.id)}/><span><b>{p.name}</b>{#if start(p)}<small>{start(p)}</small>{/if}</span>
+                  <label class="part" class:empty={p.empty} style:padding-left={g.name==='Text and callouts'?Math.max(0,p.level-2)*14+'px':undefined}>
+                    <input type="checkbox" checked={e.parts.includes(p.id)||(!!p.inside&&e.parts.includes(p.inside))} disabled={!!p.inside&&e.parts.includes(p.inside)} onchange={()=>tick(e,p.id)}/><span><b>{p.name}</b>{#if start(p)}<small>{start(p)}</small>{/if}</span>
                   </label>
                 {/each}
               {/each}
@@ -245,6 +256,7 @@
   section{border:1px solid var(--line);border-radius:var(--radius-sm)}section.open{border-color:var(--accent)}
   .inside{padding:4px 12px 12px;display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--line)}
   .inside > label:not(.part){display:flex;flex-direction:column;gap:4px;margin-top:6px;font-size:12.5px;color:var(--ink-2)}
+  .boxes span{font-size:12.5px;color:var(--ink-2);margin-right:2px}
   textarea{resize:vertical;font:14px/1.5 var(--note-font,inherit)}
   .part{display:flex;gap:9px;align-items:flex-start;padding:3px 0;font-size:13px;color:var(--ink);cursor:pointer}
   .part input{flex:none;margin-top:3px}.part span{min-width:0}.part b{font-weight:500}

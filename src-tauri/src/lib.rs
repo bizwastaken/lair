@@ -37,7 +37,7 @@ async fn export_markdown(app: AppHandle, name: String, text: String) -> R<bool> 
     save_text(&app, "Markdown", "md", name, text)
 }
 
-/// A player guide: one web page with its pictures inside.
+/// A wiki for the players: one web page with its pictures inside.
 #[tauri::command]
 async fn export_guide(app: AppHandle, name: String, html: String) -> R<bool> {
     save_text(&app, "Web page", "html", name, html)

@@ -1,4 +1,4 @@
-// Gathers what a guide shares from the campaign and turns it into something players can read.
+// Gathers what a wiki shares from the campaign and turns it into something players can read.
 // Only the ticked parts are ever read into it, so a file can't carry more than the preview shows.
 import {app} from '../store.svelte';
 import {api} from '../api';
@@ -9,7 +9,9 @@ import {landmark} from '../maps/atlas';
 import {finishes,mapLook} from '../maps/cartography';
 import {playerMap} from '../maps/playerMap';
 import {coverOf} from '../books';
-import type {MapPin} from '../types';
+import {fmtLong,parseDate} from '../calendar';
+import type {MapPin,Page} from '../types';
+import {chapterAt,chapterKey,inOrder,typeKeys} from './world';
 import {namesGivenAway,partsOf,sharedBody,withoutEmbeds,withoutPrep,type Entry,type Guide,type Look} from './guide';
 import type {BookData,Chapter,Shown} from './layout';
 import newsreader from '@fontsource-variable/newsreader/files/newsreader-latin-wght-normal.woff2?url';
@@ -55,6 +57,12 @@ async function redraw(src:string,most:number){
   return canvas.toDataURL(clear?'image/webp':'image/jpeg',.84);
 }
 const pictureOr=(src:string,most?:number)=>src?picture(src,most).catch(()=>''):Promise.resolve('');
+
+/** Everything a note could share. In-world dates are written out in the campaign's own calendar. */
+export const partsFor=(page:Page)=>partsOf(page,allFields(page,app.typeById.get(page.type_id)),(f,v)=>{
+  const date=f.kind==='gamedate'?parseDate(v):null;
+  return date?fmtLong(app.calendar,date):undefined;
+});
 
 export interface Built {book:BookData;
   /** Real names that players could read although the guide calls the note something else. */
@@ -103,12 +111,14 @@ export async function buildGuide(guide:Guide):Promise<Built>{
     return holder.innerHTML.trim();
   }
 
-  const opening:Shown[]=[],chapters=new Map<string,Chapter>(),gone:string[]=[],names:{real:string;shown:string}[]=[];
+  const keys=typeKeys(app.types);
+  type Placed={shown:Shown;title:string;subtype:string;date?:string};
+  const opening:Shown[]=[],chapters=new Map<string,{key:string;name:string;entries:Placed[]}>(),gone:string[]=[],names:{real:string;shown:string}[]=[];
   const made=await Promise.all(guide.entries.map(async(e:Entry)=>{
     const page=e.page?await app.readNote(e.page).catch(()=>null):null;
     if(e.page&&!page){gone.push(e.id);return}
     const type=page?app.typeById.get(page.type_id):undefined;
-    const parts=page?partsOf(page,allFields(page,type)):[],on=(id:string)=>e.parts.includes(id);
+    const parts=page?partsFor(page):[],on=(id:string)=>e.parts.includes(id);
     const words=[e.words??'',sharedBody(parts,e.parts)].filter(s=>s.trim()).join('\n\n');
     if(page)names.push({real:page.title,shown:e.title||page.title});
     const shown:Shown={
@@ -118,17 +128,18 @@ export async function buildGuide(guide:Guide):Promise<Built>{
       facts:parts.filter(p=>p.kind==='fact'&&on(p.id)).map(p=>[p.name,p.text]),
       html:await prose(words,guide.look!=='plain'),
     };
-    return {shown,type};
+    return {shown,type,subtype:page?.subtype??'',date:page?app.pageById.get(page.id)?.date:undefined};
   }));
   for(const m of made){
     if(!m)continue;
     if(!m.type){opening.push(m.shown);continue}
-    let chapter=chapters.get(m.type.id);
-    if(!chapter)chapters.set(m.type.id,chapter={id:'c-'+chapters.size,name:m.type.plural,entries:[]});
-    chapter.entries.push(m.shown);
+    const own=keys.get(m.type.id)??m.type.id,key=chapterKey(own,m.subtype);
+    let chapter=chapters.get(key);
+    if(!chapter)chapters.set(key,chapter={key,name:key==='gods'&&own!=='gods'?'Gods':m.type.plural,entries:[]});
+    chapter.entries.push({shown:m.shown,title:m.shown.title,subtype:m.subtype,date:m.date});
   }
-  const order=new Map(app.types.map((t,i)=>[t.id,i])),az=new Intl.Collator(undefined,{numeric:true});
-  const sorted=[...chapters].sort(([a],[b])=>(order.get(a)??99)-(order.get(b)??99)).map(([,c])=>({...c,entries:c.entries.sort((a,b)=>az.compare(a.title,b.title))}));
+  const sorted:Chapter[]=[...chapters.values()].sort((a,b)=>chapterAt(a.key)-chapterAt(b.key))
+    .map((c,i)=>({id:'c-'+i,name:c.name,entries:c.entries.sort((a,b)=>inOrder(c.key,a,b)).map(e=>e.shown)}));
 
   const maps=(await Promise.all(guide.maps.map(async(id,i)=>{
     const map=await api.getMap(id);
@@ -146,7 +157,7 @@ export async function buildGuide(guide:Guide):Promise<Built>{
     }catch{return}
   }))).filter(m=>!!m);
 
-  const book:BookData={title:guide.title||'Player guide',small:guide.small,look:guide.look,cover:guide.cover,opening,chapters:sorted,maps,
+  const book:BookData={title:guide.title||'Wiki',small:guide.small,look:guide.look,cover:guide.cover,opening,chapters:sorted,maps,
     picture:guide.cover?await pictureOr(guide.picture?app.asset(guide.picture):coverOf(app.settings,app.settings.name??'',p=>app.asset(p)),1600):'',
     fonts:await fontsOf(guide.look)};
   const strip=(html:string)=>html.replace(/<img[^>]*>/g,' ').replace(/<[^>]+>/g,' ');

@@ -69,7 +69,7 @@ export interface LairApi {
     revision?:string; unchanged?:boolean; party?:WebMember[]; id?:string; characters?:string[]; values?:Record<string,number>; closed?:boolean
   }>;
   exportMarkdown(name: string, text: string): Promise<boolean>;
-  /** Save a finished player guide as a web page. False when cancelled. */
+  /** Save a finished wiki as a web page. False when cancelled. */
   exportGuide(name: string, html: string): Promise<boolean>;
   /** URL for an image stored as a path relative to the world folder. */
   assetUrl(worldPath: string, rel: string): string;

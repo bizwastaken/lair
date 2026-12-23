@@ -1,4 +1,4 @@
-// The finished guide as one web page: styles, pictures and lettering all inside it, so the
+// The finished wiki as one web page: styles, pictures and lettering all inside it, so the
 // file opens on its own on any phone or computer. It reads in full without its script,
 // which only adds the search box, because some mail and file previews don't run scripts.
 import type {Look} from './guide';
@@ -7,7 +7,7 @@ export interface Shown {id:string;title:string;kind:string;summary:string;pictur
 export interface Chapter {id:string;name:string;entries:Shown[]}
 export interface BookData {
   title:string;small:string;look:Look;cover:boolean;picture:string;
-  /** Pages written only for this guide come first, without a chapter of their own. */
+  /** Pages written only for the wiki come first, without a chapter of their own. */
   opening:Shown[];chapters:Chapter[];maps:{id:string;name:string;picture:string}[];
   /** @font-face rules with the lettering inside. */
   fonts:string;
@@ -55,6 +55,10 @@ ul,ol{padding-left:1.3em}.text ul,.text ol{margin:0 0 .8em}
 .callout,blockquote{margin:0 0 14px;padding:12px 16px;background:var(--box);border-inline:3px solid var(--rule);break-inside:avoid}
 .callout-title{margin:0 0 5px;font:600 1.05em/1.25 var(--title);color:var(--head)}.callout p:last-child,blockquote p:last-child{margin-bottom:0}
 .callout-handout{padding:22px 24px;border:1px solid var(--rule);outline:1px solid var(--rule);outline-offset:-6px}
+.callout-lore,.callout-abstract{padding:16px 18px;border:0;border-block:3px double var(--rule)}.callout-lore .callout-title,.callout-abstract .callout-title{font-size:1.2em}
+.callout-quote,.callout-rumour{padding:4px 0 4px 18px;background:none;border:0;border-left:3px solid var(--rule);font-size:1.08em;font-style:italic}
+.callout-quote .callout-title,.callout-rumour .callout-title{font-size:.95em;font-style:normal}
+.callout-note,.callout-info,.callout-aside,.callout-example{border:0;border-top:2px solid var(--rule);font-size:.95em}
 .text img:not(.pic){max-width:100%;height:auto}
 table{break-inside:avoid}hr{border:0;border-top:1px solid var(--rule);margin:18px 0}pre{white-space:pre-wrap;font-size:.85em}
 .map{margin:0 0 30px;break-inside:avoid}.map img{display:block;width:100%;height:auto}.map h2{margin:0 0 10px;font:600 26px/1.15 var(--title);color:var(--head)}

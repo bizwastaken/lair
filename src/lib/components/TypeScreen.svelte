@@ -20,7 +20,7 @@
   const party = $derived(people && isPartyMember(initial ?? ''));
   const collection = $derived(party ? 'party.' + id : id);
   const viewKey = $derived('noteView.' + collection);
-  const mode = $derived((app.settings[viewKey] === 'table' && !folder && !find) || (sessions && app.settings[viewKey] !== 'cards') ? 'table' :
+  const mode = $derived((app.settings[viewKey] === 'table' && (atlas || (!folder && !find))) || (sessions && app.settings[viewKey] !== 'cards') ? 'table' :
     party && app.settings[viewKey] !== 'cards' ? 'overview' :
     people && !party && (folder || find || app.settings[viewKey] !== 'cards') ? 'people' : 'cards');
   function show(view: 'cards' | 'table' | 'overview' | 'people') {
@@ -41,8 +41,14 @@
       .filter(s => s && (!people || !isPartyMember(s)));
   });
   const kindGroups=$derived(!type||party?[]:atlas?foldersFor('location',type,entries):people?foldersFor('character',{...type,subtypes:[]},entries):[]);
+  // The Atlas opens on the same folders as the sidebar, empty ones included.
+  const inKinds=(kinds:string[],s:string)=>kinds.some(k=>k.toLowerCase()===s.toLowerCase());
+  const shelf=$derived(atlas?kindGroups.map(g=>({label:g.label,kinds:g.kinds,count:entries.filter(p=>inKinds(g.kinds,p.subtype)).length})):[]);
+  const opened=$derived(atlas&&folder?shelf.find(g=>g.label===folder):undefined);
+  let was=untrack(()=>folder);
+  $effect(()=>{if(folder!==was){was=folder;if(atlas)sub=''}});
   const preset = $derived(sub ? app.templatesFor(id).find((t) => t.subtype?.toLowerCase() === sub.toLowerCase() && !t.custom) : undefined);
-  const pages = $derived(entries.filter(p => party || sessions || !sub || group(p.subtype).toLowerCase() === sub.toLowerCase()));
+  const pages = $derived(entries.filter(p => party || sessions || !sub || group(p.subtype).toLowerCase() === sub.toLowerCase()).filter(p => !opened || inKinds(opened.kinds, p.subtype)));
 
 </script>
 
@@ -64,7 +70,7 @@
           <button aria-pressed={mode === 'table'} class:on={mode === 'table'} onclick={() => show('table')}>Table</button>
         </div>
         {#if !party&&!sessions}<button class="btn" onclick={() => app.openGallery(type.id)}><Icon name="layers" size={14} /> Templates</button>{/if}
-        <button class="btn primary" onclick={() => sessions ? app.openGallery(type.id) : !sub ? app.chooseNote(type.id) : preset ? app.createFrom(preset) : app.newPage(type.id, '', { subtype: sub })}>
+        <button class="btn primary" onclick={() => sessions ? app.openGallery(type.id) : !sub ? opened?.kinds.length === 1 ? app.newPage(type.id, '', { subtype: opened.kinds[0] }) : app.chooseNote(type.id, opened ? { folder: opened.label } : undefined) : preset ? app.createFrom(preset) : app.newPage(type.id, '', { subtype: sub })}>
           <Icon name="plus" size={14} /> {party ? 'Add party member' : 'New ' + (sub || type.name)}
         </button>
       </div>
@@ -72,10 +78,28 @@
 
     {#if mode === 'people'}
       <!-- The list has its own search and filters. -->
-    {:else if (atlas || people) && !party && type}
+    {:else if opened}
+      <nav class="subs inside" aria-label="Folder">
+        <button class="btn" onclick={() => app.go({ name: 'type', id })}><Icon name="arrow-left" size={14} /> All folders</button>
+        <h2>{opened.label}</h2>
+        {#if opened.kinds.length > 1}
+          <button class="chip" class:on={!sub} onclick={() => (sub = '')}>All</button>
+          {#each opened.kinds as s}<button class="chip" class:on={sub === s} onclick={() => (sub = s)}>{s}</button>{/each}
+        {/if}
+      </nav>
+    {:else if atlas}
+      <div class="shelf">
+        {#each shelf as g (g.label)}
+          <button class="drawer" onclick={() => app.go({ name: 'type', id, folder: g.label })}>
+            <strong>{g.label}</strong><span>{g.count || ''}</span>
+            {#if g.kinds.some(k => k && k + 's' !== g.label && k !== g.label)}<small>{g.kinds.filter(Boolean).join(', ')}</small>{/if}
+          </button>
+        {/each}
+      </div>
+    {:else if people && !party && type}
       <div class="subs">
-        <select class="input" aria-label={atlas ? 'Filter locations' : 'Filter characters'} bind:value={sub}>
-          <option value="">All {atlas ? 'locations' : 'characters'}</option>
+        <select class="input" aria-label="Filter characters" bind:value={sub}>
+          <option value="">All characters</option>
           {#each kindGroups as group}
             {#if group.kinds[0]}<optgroup label={group.label}>{#each group.kinds as name}<option value={name}>{name}</option>{/each}</optgroup>{/if}
           {/each}
@@ -96,9 +120,11 @@
       <PartyOverview members={pages}/>
     {:else if mode === 'people'}
       <PeopleList {find} {folder} onchange={keepSearch}/>
+    {:else if !pages.length && atlas && !opened}
+      <!-- The folders above are all there is to show. -->
     {:else if !pages.length}
       <div class="empty glass">
-        <p>No {party ? 'party members' : sub || type.plural.toLowerCase()} yet.</p>
+        <p>No {party ? 'party members' : sub || opened?.label.toLowerCase() || type.plural.toLowerCase()} yet.</p>
       </div>
     {:else if mode === 'cards'}
       <div class="cards">
@@ -198,6 +224,14 @@
     gap: 6px;
     margin: 18px 0 4px;
   }
+  .shelf { display:grid; grid-template-columns:repeat(auto-fill,minmax(205px,1fr)); gap:12px; margin:18px 0 4px; }
+  .drawer { display:grid; grid-template-columns:minmax(0,1fr) auto; align-content:start; gap:2px 8px; padding:13px 15px; text-align:left; border:1px solid var(--line-strong); border-radius:var(--radius); background:var(--bg-raised); }
+  .drawer:hover { border-color:var(--accent); }
+  .drawer strong { font:600 18px/1.25 var(--font-display); color:var(--ink); }
+  .drawer span { font-size:13px; color:var(--ink-2); line-height:23px; }
+  .drawer small { grid-column:1/-1; font-size:12px; line-height:1.4; color:var(--ink-2); }
+  .inside { align-items:center; }
+  .inside h2 { margin:0 10px 0 6px; font:600 22px/1.2 var(--font-display); color:var(--ink); }
   .empty {
     margin-top: 24px;
     padding: 30px;
