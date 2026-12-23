@@ -6,7 +6,8 @@
   import PaneButton from '../../lib/components/PaneButton.svelte';
   import Icon from '../../lib/components/Icon.svelte';
   import type {BattleMap} from '../../lib/types';
-  import MapLibrary from './MapLibrary.svelte';
+  import MapLibrary,{library} from './MapLibrary.svelte';
+  import {SHELF,change,putMap,readShelf} from './shelf';
   import Battlefield from './Battlefield.svelte';
   import TvControls from './TvControls.svelte';
   import {tv} from './tv.svelte';
@@ -57,8 +58,13 @@
     if(!picture)app.notify('Gamemaster can’t open “'+file.name+'”. Save it as a PNG, JPG or WebP picture and try again.','error');
     return picture;
   }
+  /** File a new map under the folder it was added to, and show that folder open. */
+  async function fileUnder(map:BattleMap|undefined,folder:string){
+    if(!map||!folder)return;
+    await app.setSetting(SHELF,change(putMap(readShelf(app.settings[SHELF]),map.id,folder),folder,{closed:false})).catch(()=>app.notify('Could not save the library.','error'));
+  }
   /** One picture opens straight away. Several go into the library. */
-  async function addPictures(files:File[]){
+  async function addPictures(files:File[],folder=''){
     let added=0;
     for(const file of files){
       const picture=await read(file);
@@ -66,12 +72,14 @@
       if(!picture)continue;
       // Squares named in the file set the grid.
       const across=squaresIn(picture.name,picture.width,picture.height);
-      if(await save({id:'',name:mapName(picture.name,taken()),image:picture.url},{stay:files.length>1,scene:across?{...newScene(),...readStart(app.settings.vttStartV1),grid:across}:undefined}))added++;
+      const saved=await save({id:'',name:mapName(picture.name,taken()),image:picture.url},{stay:files.length>1,scene:across?{...newScene(),...readStart(app.settings.vttStartV1),grid:across}:undefined});
+      if(saved){added++;await fileUnder(saved,folder)}
     }
+    if(files.length>1&&added)library.open=true;
     if(files.length>1&&added)app.notify(added===1?'1 battlemap added to your library.':added+' battlemaps added to your library.');
   }
   const duplicate=(map:BattleMap)=>save({id:'',name:mapName(map.name,taken()),image:map.image},{stay:true,scene:app.settings['battle.'+map.id]?$state.snapshot(app.settings['battle.'+map.id]):undefined});
-  const addGround=(kind:Ground)=>save({id:'',name:mapName(grounds[kind][0],taken()),image:groundImage(kind)});
+  const addGround=async(kind:Ground,folder:string)=>fileUnder(await save({id:'',name:mapName(grounds[kind][0],taken()),image:groundImage(kind)}),folder);
   const kinds=Object.entries(grounds) as [Ground,(typeof grounds)[Ground]][];
   /** A menu under the button that opened it. */
   function under(e:MouseEvent,items:MenuItem[]){
@@ -79,8 +87,8 @@
     showMenu(e,items);
     if(menu.open)menu.open={...menu.open,x:at.left,y:at.bottom+4};
   }
-  const add=(e:MouseEvent)=>under(e,[{label:'Choose pictures',icon:'image-plus',run:async()=>addPictures(await pickFiles())},{sep:true},
-    ...kinds.map(([kind,[label,icon]])=>({label,icon,run:()=>void addGround(kind)}))]);
+  const add=(e:MouseEvent,folder:string)=>under(e,[{label:'Choose pictures',icon:'image-plus',run:async()=>addPictures(await pickFiles(),folder)},{sep:true},
+    ...kinds.map(([kind,[label,icon]])=>({label,icon,run:()=>addGround(kind,folder)}))]);
   // Changing the picture keeps the last one until another map is opened, in case it was a slip.
   let before=$state.raw<BattleMap>();
   async function swap(image:string){
@@ -96,7 +104,7 @@
     over=false;
     if(!files(e))return;
     e.preventDefault();e.stopPropagation();
-    if(!busy)void addPictures([...e.dataTransfer!.files]);
+    if(!busy)void addPictures([...e.dataTransfer!.files],(e.target as Element).closest?.('[data-folder]')?.getAttribute('data-folder')??'');
   }
   async function remove(map:BattleMap){
     if(busy||world!==app.worldPath)return false;
@@ -119,12 +127,12 @@
 <div class="table" ondragovercapture={e=>{if(files(e)){e.preventDefault();over=true}}} ondragleave={e=>{if(!(e.currentTarget as Element).contains(e.relatedTarget as Node))over=false}} ondropcapture={drop}>
   <header>
     <Icon name="swords" size={19}/><h1>VTT</h1>
-    <MapLibrary maps={maps??[]} {id} {busy} {choose} {duplicate} {remove} {addGround} rename={(map,name)=>save({...map,name},{stay:true})} addPictures={async()=>addPictures(await pickFiles())}/>
-    <button class="btn small ghost" title="Add a battlemap" aria-haspopup="menu" disabled={!maps||busy} onclick={add}>Add<Icon name="plus" size={14}/></button>
+    <span class="title" title={selected?.name}>{maps?selected?.name??'Blank mat':''}</span>
     <button class="btn small ghost" title="Clear what you have put on this map" aria-haspopup="menu" disabled={!field?.clearable().length} onclick={e=>under(e,field!.clearable())}>Clear</button>
     <button class="btn small ghost" class:live={tv.open&&!tv.black} aria-expanded={tv.panel} onclick={()=>panel(!tv.panel)}><Icon name="monitor" size={14}/>{!tv.open?'Player screen':tv.black?'TV is black':'TV is on'}</button>
     <button class="btn small ghost" class:live={settings} aria-expanded={settings} onclick={()=>{if(!settings)panel(false);settings=!settings}}><Icon name="settings" size={14}/>Settings</button>
     <PaneButton id="vtt" label="VTT"/>
+    <button class="btn small" class:primary={library.open} aria-expanded={library.open} onclick={()=>library.open=!library.open}><Icon name="library" size={14}/>Library</button>
   </header>
   {#snippet basics()}
     {#if selected}
@@ -138,16 +146,21 @@
       {#if before&&before.id===selected.id&&before.image!==selected.image}<Row label="Changed by mistake?"><button class="btn small" disabled={busy} onclick={()=>before&&swap(before.image)}>Restore previous map</button></Row>{/if}
     {/if}
   {/snippet}
+  <div class="body">
   <div class="stage">
-  {#if over}<div class="dropping">Drop to add to your battlemaps</div>{/if}
+  {#if over}<div class="dropping">Drop to add to your library</div>{/if}
   {#if tv.panel}<TvControls id={mapKey} name={selected?.name??'blank mat'} onclose={()=>panel(false)}/>{/if}
   {#if maps}
     {#key selected?.id}<Battlefield bind:this={field} map={selected} bind:settings basics={selected?basics:undefined}/>{/key}
   {/if}
   </div>
+  {#if library.open&&maps}<MapLibrary {maps} {id} {busy} {choose} {duplicate} {remove} {add} rename={(map,name)=>save({...map,name},{stay:true})}/>{/if}
+  </div>
 </div>
 <style>
-  .stage{container:stage/inline-size;position:relative;flex:1;min-height:0;display:flex;flex-direction:column}
+  .body{position:relative;flex:1;min-height:0;display:flex}
+  .title{margin-right:auto;min-width:0;max-width:40%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-left:12px;border-left:1px solid var(--line-strong);font:600 15px var(--font-display);color:var(--ink-2)}
+  .stage{container:stage/inline-size;position:relative;flex:1;min-width:0;min-height:0;display:flex;flex-direction:column}
   .dropping{position:absolute;z-index:20;inset:10px;display:grid;place-items:center;pointer-events:none;font:600 22px var(--font-display);color:var(--ink);background:color-mix(in srgb,var(--bg-raised) 72%,transparent);border:2px dashed var(--accent);border-radius:12px}
   .looks{display:flex;flex-wrap:wrap;gap:8px}
   .looks button{display:grid;gap:4px;font:12px var(--font-ui);color:var(--ink-2);text-align:left}
@@ -155,7 +168,7 @@
   .looks button[aria-pressed=true]{color:var(--accent);font-weight:600}
   .looks button[aria-pressed=true] img{outline:2px solid var(--accent);outline-offset:1px}
   .live{color:var(--accent)}
-  .table{height:100%;display:flex;flex-direction:column;background:var(--bg-note)}
+  .table{container:table/inline-size;height:100%;display:flex;flex-direction:column;background:var(--bg-note)}
   header{position:relative;z-index:2;display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:6px 15px;border-bottom:1px solid var(--line);color:var(--accent);font-size:13px}
-  h1{font:600 24px var(--font-display);margin:4px auto 0 0;color:var(--ink)}
+  h1{font:600 24px var(--font-display);margin:4px 4px 0 0;color:var(--ink)}
 </style>
