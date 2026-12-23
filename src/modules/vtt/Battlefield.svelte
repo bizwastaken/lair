@@ -617,23 +617,12 @@
         </g>
       {/each}
       {#if frame&&unit}
-        {@const px=1/unit}
-        {@const {x,y,width:w,height:h}=frame}
-        {@const arm=Math.min(26*px,w/4,h/4)}
-        {@const tab='Player screen '+tv.setup.diagonal+'″'}
-        {@const wide=(tab.length*7.2+20)*px}
-        <!-- What the players can't see is shaded, so the lit part is their screen. -->
-        <path pointer-events="none" fill="#140c06" fill-opacity=".32" fill-rule="evenodd" d={`M${-corner0.x*px-9} ${-corner0.y*px-9}h${room.w*px+18}v${room.h*px+18}h${-room.w*px-18}zM${x} ${y}h${w}v${h}h${-w}z`}/>
+        {@const {x,y,width,height}=frame}
+        <!-- The faint edge keeps it visible on grey stone. -->
+        <rect {x} {y} {width} {height} pointer-events="none" fill="#5c5d62" fill-opacity=".3" stroke="#e4e4e6" stroke-opacity=".6" stroke-width={1.25/unit}/>
         <g data-frame class="grab">
-          <title>What the TV shows. Drag the edge or the label to move it.</title>
-          <rect {x} {y} width={w} height={h} fill="none" stroke="#fff6e4" stroke-opacity=".75" stroke-width={1.5*px}/>
-          <path d={`M${x} ${y+arm}V${y}h${arm}M${x+w-arm} ${y}h${arm}v${arm}M${x+w} ${y+h-arm}v${arm}h${-arm}M${x+arm} ${y+h}h${-arm}v${-arm}`} fill="none" stroke="#fff6e4" stroke-width={5*px} stroke-linejoin="round" stroke-linecap="round"/>
-          <rect {x} {y} width={w} height={h} fill="none" stroke="transparent" stroke-width={22*px} pointer-events="stroke"/>
-          <!-- The label rides above the frame, or just inside the view when there is no room up there. -->
-          <g transform={`translate(${Math.max(x,(8-corner0.x)*px)} ${Math.max(y-32*px,(8-corner0.y)*px)})`}>
-            <rect width={wide} height={24*px} rx={5*px} fill="#fff6e4"/>
-            <text x={wide/2} y={16.5*px} text-anchor="middle" font-size={13*px} font-weight="600" fill="#2b1c10">{tab}</text>
-          </g>
+          <title>What the TV shows. Drag the edge to move it.</title>
+          <rect {x} {y} {width} {height} fill="none" stroke="transparent" stroke-width={22/unit} pointer-events="stroke"/>
         </g>
       {/if}
       {#if scene.party}

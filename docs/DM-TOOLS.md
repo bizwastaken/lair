@@ -338,7 +338,7 @@ Choose **Player screen** in the VTT header. Drag the new window onto the TV and 
 
 Players see the map, solid fog, the grid, your Measure line and spell areas. Kept areas stay under the fog. They never see the party marker, your notes, creature tokens, names, or walls drawn over map art. The TV keeps its map while you read notes or prepare another battlemap. Use **Put … on TV** to switch.
 
-**Full map** fits everything on the screen. **Mini scale** makes one square match a mini’s base. Choose **Screen size** at the top of the VTT and pick your TV, or type its size from corner to corner. It starts at 55 inches. The part that will fit stays lit on the map and the rest is shaded. For an exact match, open the player screen and choose **Show test bar**. If the bar doesn’t measure 152 mm, type what you measured and choose **Correct**. In Mini scale, the dashed frame on your map shows what fits on the TV. Drag its edge to move it. **Turn** rotates the picture and **Dim** cuts glare. These settings stay on this computer.
+**Full map** fits everything on the screen. **Mini scale** makes one square match a mini’s base. Choose **Screen size** at the top of the VTT and pick your TV, or type its size from corner to corner. It starts at 55 inches. A soft grey area on the map shows what will fit. For an exact match, open the player screen and choose **Show test bar**. If the bar doesn’t measure 152 mm, type what you measured and choose **Correct**. In Mini scale, the grey area on your map shows what fits on the TV. Drag its edge to move it. **Turn** rotates the picture and **Dim** cuts glare. These settings stay on this computer.
 
 ### Pictures and handouts on the TV
 
