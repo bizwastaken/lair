@@ -280,17 +280,19 @@ Choose the shared assets folder in **Settings → Campaign**. Keep one `compendi
 
 Press **Alt + 3** to open Cartography. It opens on your world map: the only map that isn't inside another, or the one you picked. Choose **All maps** at the top left for the whole atlas, and right-click a map there to choose **Open Cartography here**.
 
+**The wheel.** Right-click the map, or press Q, for the same kind of wheel as the VTT. **Place** marks the spot you clicked. **Draw** starts a route, territory or text, **Party** moves or finds the group, **Roll** gives an encounter or something to find there, and **Mist**, **TV** and **Map** hold the rest. Right-click a place for its own wheel: open its note or map, send the party there, choose what players see or remove it.
+
 The bar over a map has five things. **Add** marks a place, route or territory, or writes text. **Measure** reads a distance. **Show players** puts the map on the TV. **Contents** lists everything on the map. **⋯** holds undo, moving places, the map's style and its picture.
 
 In the atlas, search for a map, its parent region, a place or a pin layer. Select a place in the results to centre its pin. Choose **⋯ → Map style** on an open map to give it a category such as Realm or Settlement, or enter your own. A caption appears on its atlas card.
 
 In **Settings → Appearance → Cartography**, set the campaign’s colours, marker shape, lettering, sizes, route lines and territory shading. The campaign style export includes these choices. **Map style** overrides individual choices on one map. **Use campaign style** clears those overrides while keeping the artwork, caption and pins.
 
-Double-click to mark a place, right-click for a menu, or drag a note onto the map. Drop a picture from your computer on a place to make it the map inside, or on open ground for a new place with its own map. Places stay put until you choose **⋯ → Move places around**. Use the pencil on a place to give it a custom colour, shape or name visibility. Mark a capital as **Prominent** to give its name priority as you zoom out. **Avoid overlaps** hides crowded names until you zoom in or hover. Zoomed out, lesser places on a busy map shrink to dots, and places too close to tell apart share one marker with a count. Click the count to zoom in on them.
+Double-click to mark a place, right-click for the wheel, or drag a note onto the map. Drop a picture from your computer on a place to make it the map inside, or on open ground for a new place with its own map. Places stay put until you choose **⋯ → Move places around**. Use the pencil on a place to give it a custom colour, shape or name visibility. Mark a capital as **Prominent** to give its name priority as you zoom out. **Avoid overlaps** hides crowded names until you zoom in or hover. Zoomed out, lesser places on a busy map shrink to dots, and places too close to tell apart share one marker with a count. Click the count to zoom in on them.
 
 **Undo** and **Redo** under **⋯** (Ctrl + Z, Ctrl + Shift + Z, or Cmd on a Mac) step through the last 40 changes to pins, routes, territories, scale and style while the map is open. While you draw, Ctrl + Z removes the last point.
 
-The party's flag marks where they are, and the plate at the bottom of the map says it in words. Drag the flag to move them. Let go on a pin to put them at that place, or on open ground to leave them between places. The distance and walking time show as you drag. You can also right-click a pin or any spot and choose **Move the party here**. **Undo** on the plate puts them back.
+The party's flag marks where they are, and the plate at the bottom of the map says it in words. Drag the flag to move them. Let go on a pin to put them at that place, or on open ground to leave them between places. The distance and walking time show as you drag. You can also right-click a pin or any spot and choose **Party → Put here**. **Undo** on the plate puts them back.
 
 When the party reaches a place with its own nested map, choose **Place them inside** and click where they are. The settlement stays as their location while you track them from the inn to the gate, and the plate reads, for example, Mill Village › The Millstone. On the wider map the flag stays on the settlement and **Follow them in** opens the inner map. Party → Overview shows both. Changing the location there clears the exact spot. Maps in the World, Continent, Realm, Region or Plane category count as country rather than a settlement, so each stop on them is a location of its own.
 
@@ -389,25 +391,25 @@ Choose **Add → Territory**. Click at least three corners around the boundary. 
 
 ### Text and zoom
 
-**Add → Text**, or right-click and choose **Write here**, puts writing straight on the map, for a sea, a range of hills or a kingdom. It grows and shrinks with the picture. Choose a size, tilt and colour, and drag it to move it. Click it again to change it.
+**Add → Text**, or right-click and choose **Draw → Text**, puts writing straight on the map, for a sea, a range of hills or a kingdom. It grows and shrinks with the picture. Choose a size, tilt and colour, and drag it to move it. Click it again to change it.
 
 **Show it** on text, places, routes and territories sets when they appear: at every zoom, only zoomed out, zoomed in, or zoomed in close. Kingdoms can show from afar and villages up close. For a place, it is under **Marker, colour and layer**. The TV shows the whole map at once, so things set to show zoomed in stay off it.
 
 ### Travel in the atlas
 
-Double-click the map, or right-click it and choose **Add a place here**. Search for an existing note and select it, or enter a new name, choose a location kind and use **Create here**. Settlement is the default. You can also drag a sidebar note onto the map. Use the pencil to change a symbol, unlink a note or attach a map. A pin can have both a note and a map.
+Double-click the map, or right-click it and choose **Place**. Search for an existing note and select it, or enter a new name, choose a location kind and use **Create here**. Settlement is the default. You can also drag a sidebar note onto the map. Use the pencil to change a symbol, unlink a note or attach a map. A pin can have both a note and a map.
 
 Open a settlement note and use **Place on map**. Choose a map and click the spot. Click the map name in the infobox to return to the pin. Newly linked pins follow a renamed note. Search **Contents** for a kind such as village to narrow the list.
 
 Choose **Measure** and drag a line or click two points. A new map shows image pixels. With the line in place, select **Set scale** or **Adjust scale**, enter the known distance and unit, and save. Drag an endpoint to refine the line. Done clears the temporary ruler and keeps the scale.
 
-For a journey with several stops, use **Add → Route**, or right-click where it starts. If you still need to calibrate, open **Contents → Set scale** and click two places a known distance apart. Enter the distance in miles, kilometres, feet or metres. Save the scale, then start the route. Click the map or existing pins for each stop. Drag a point to refine its position, click it to remove it or use Backspace for the last point. Name the route and choose **Save route**. Escape discards the draft. Click a saved route in **Contents** to edit it, or use its menu to hide or delete it. Numbered marks along a route show where each day's travel ends. A stop placed on a pin moves with it. Drag the stop to take it off the pin. If the pin is removed, the stop stays where it was. Changing the atlas scale recalculates all journeys on that map and leaves the combat grid alone.
+For a journey with several stops, use **Add → Route**, or right-click where it starts and choose **Draw → Route**. If you still need to calibrate, open **Contents → Set scale** and click two places a known distance apart. Enter the distance in miles, kilometres, feet or metres. Save the scale, then start the route. Click the map or existing pins for each stop. Drag a point to refine its position, click it to remove it or use Backspace for the last point. Name the route and choose **Save route**. Escape discards the draft. Click a saved route in **Contents** to edit it, or use its menu to hide or delete it. Numbered marks along a route show where each day's travel ends. A stop placed on a pin moves with it. Drag the stop to take it off the pin. If the pin is removed, the stop stays where it was. Changing the atlas scale recalculates all journeys on that map and leaves the combat grid alone.
 
 Set the map scale to see a travel time. Adjust speed in miles or kilometres per hour and enter the number of hours the party travels each day. **Difficult terrain** halves speed. Set it for the whole route, or tick single stretches on a route with several stops. Rough stretches are highlighted on the map. A day in the estimate means a full day of travel at those settings. For example, 30 miles at 3 mph with eight hours of travel per day takes one day and two hours.
 
 ### Journeys
 
-Set the map scale, then right-click a route in **Contents** and choose **Travel this route**, or select a place and choose **Travel there**. The party sets out from where they stand. If they are nearer the far end, the route turns round.
+Set the map scale, then right-click a route in **Contents** and choose **Travel this route**, or right-click a place and choose **Party → Travel there**. The party sets out from where they stand. If they are nearer the far end, the route turns round.
 
 **Travel for a day** moves the party along the way, turns the calendar when they make camp, and rolls the weather plus one encounter check on the road and one at night. Pick **Slow**, **Normal** or **Fast** for each day. Each hexagon is the d20 roll: on 18 or higher something happens, rolled from your Encounter tables. Use **Roll again**, or **Roll one** when you want trouble anyway. Click the weather to roll it again. A campfire marks each camp, red when something happened. **Take back a day** undoes the day, the calendar included. **Copy log** copies the journey for a session note.
 
@@ -422,7 +424,7 @@ Type who has each job and their bonus. Point at a result to see the roll. **Take
 
 Give a territory a **Danger**, its own encounter table and its own weather when you draw or edit it. The smallest territory under the party counts, so a haunted wood can sit inside a safe kingdom. Tables you made yourself are in the list too.
 
-Right-click anywhere and choose **Roll an encounter here** or **Roll something to find here**. **Mark on the map** keeps the result as a place only you can see.
+Right-click anywhere and choose **Roll → Encounter** or **Roll → Find**. **Mark on the map** keeps the result as a place only you can see.
 
 ### Exploration
 

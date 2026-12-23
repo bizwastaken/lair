@@ -13,8 +13,8 @@
   import MapBackdrop from '../../lib/maps/MapBackdrop.svelte';
   import {tv} from './tv.svelte';
   import Mist from './Mist.svelte';
-  import Wheel from './Wheel.svelte';
-  import type {Choice} from './wheel';
+  import Wheel from '../../lib/components/Wheel.svelte';
+  import type {Choice} from '../../lib/wheel';
   import AreaMark from './AreaMark.svelte';
 
   let {map}:{map?:BattleMap}=$props();

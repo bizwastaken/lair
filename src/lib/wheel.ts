@@ -6,8 +6,8 @@ const point=(r:number,turn:number)=>{
   return {x:r*Math.cos(a),y:r*Math.sin(a)};
 };
 /** A slice between two turns, where 0 is straight up and 1 is all the way round. */
-export function slice(from:number,to:number,[near,far]:readonly [number,number]){
-  const f=(r:number,t:number)=>{const p=point(r,t);return p.x.toFixed(2)+' '+p.y.toFixed(2)};
+export function slice(from:number,to:number,[near,far]:readonly [number,number],centre=0){
+  const f=(r:number,t:number)=>{const p=point(r,t);return (p.x+centre).toFixed(2)+' '+(p.y+centre).toFixed(2)};
   const big=to-from>.5?1:0;
   return `M${f(near,from)}L${f(far,from)}A${far} ${far} 0 ${big} 1 ${f(far,to)}L${f(near,to)}A${near} ${near} 0 ${big} 0 ${f(near,from)}Z`;
 }

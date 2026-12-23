@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {fan,middle,rings,seat,slice} from '../src/modules/vtt/wheel.ts';
+import {fan,middle,rings,seat,slice} from '../src/lib/wheel.ts';
 test('the wheel stays in view, and only shrinks when there is no room',()=>{
   assert.deepEqual(seat({x:500,y:400},{w:1000,h:800}),{x:500,y:400,scale:1});
   const corner=seat({x:0,y:800},{w:1000,h:800});

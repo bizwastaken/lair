@@ -18,6 +18,8 @@
   import { api } from '../api';
   import type { MapPin, MapSummary, WorldMap } from '../types';
   import Icon from '../components/Icon.svelte';
+  import Wheel from '../components/Wheel.svelte';
+  import type {Choice} from '../wheel';
   import MapMist from './MapMist.svelte';
   import MapJourney from './MapJourney.svelte';
   import {eat,findWay,larder,outfit,watch,type Outfit} from './survival';
@@ -262,7 +264,7 @@
   let el = $state<HTMLDivElement>();
 
   async function load(mid: string) {
-    drag=undefined;begin();panel='';editing=false;index=[];failed=false;
+    drag=undefined;dial=undefined;begin();panel='';editing=false;index=[];failed=false;
     map = null;
     sel = null;
     nat = { w: 0, h: 0 };
@@ -426,21 +428,71 @@
   }
 
   function quickPin(e:MouseEvent){
-    if(drawing||brush||!nat.w||(e.target as Element).closest('button'))return;
-    e.preventDefault();
-    const p=toMap(e);
-    if(!onMap(p))return;
-    if(placing)return addPin(p,placing.title);
-    showMenu(e,[
-      {label:'Add a place here',icon:'map-pin',hint:'Double-click',run:()=>addPin(p)},
-      {label:'Write here',icon:'pencil',run:()=>write(p)},
-      {label:'Start a route here',icon:'route',run:()=>plan(undefined,p)},
-      {label:'Move the party here',icon:'flag',run:()=>moveParty(p)},
-      {sep:true},
-      {label:'Roll an encounter here',icon:'dices',run:()=>rollAt('encounter',p)},
-      {label:'Roll something to find here',icon:'compass',run:()=>rollAt('find',p)}
-    ]);
+    if(!nat.w)return;
+    e.preventDefault();e.stopPropagation();
+    if(placing){const p=toMap(e);if(onMap(p))addPin(p,placing.title);return}
+    openDial(e);
   }
+  /** Right-click opens the wheel, about the place under the pointer if there is one. A half-drawn route or border is left alone. */
+  function openDial(e?:MouseEvent){
+    if(!nat.w||placing||drag||painting||carry||drawing&&!measuring)return;
+    const r=el!.getBoundingClientRect();
+    const at={clientX:e?.clientX??r.left+size.w/2,clientY:e?.clientY??r.top+size.h/2};
+    const under=e?document.elementsFromPoint(at.clientX,at.clientY):[];
+    const top=under.find(n=>n.closest('[data-pin],[data-word],.party-mark'));
+    const id=top?.closest('[data-pin]')?.getAttribute('data-pin'),text=top?.closest('[data-word]')?.getAttribute('data-word');
+    const pin=top?.closest('.party-mark')?standing?.pin:map?.data.pins.find(p=>p.id===id);
+    hoverId='';
+    dial={x:at.clientX-r.left,y:at.clientY-r.top,spot:toMap(at),pin,
+      extra:text?{label:'Remove this text',run:()=>{map!.data.words=map!.data.words?.filter(t=>t.id!==text);if(wordId===text)wordId='';touch()}}:undefined};
+  }
+  const busyTool=$derived.by(()=>measuring||adding||writing||posting||!!brush);
+  const paintMist=(how:'reveal'|'cover')=>{ready();panel='';brush=how};
+  const dialChoices=$derived.by<Choice[]>(()=>{
+    if(!dial||!map)return [];
+    const {spot:p,pin}=dial,here=onMap(p),data=map.data;
+    if(pin){
+      const page=pageOf(pin),inside=pin.map&&all.some(m=>m.id===pin.map);
+      return [
+        ...(page?[{label:'Open',run:()=>leave(page.id)},{label:'Beside',run:()=>beside(page.id)}]:[]),
+        inside?{label:'Go in',run:()=>travel(pin.map!,[...path,id])}:{label:'Add map',run:()=>createInside(pin)},
+        ...(standing?.pin?.id!==pin.id&&nameOf(pin)?[{label:'Party',sub:[{label:'Put here',run:()=>moveParty(pin)},...(standing&&data.scale&&!trek?[{label:'Travel there',run:()=>travelTo(pin)}]:[])]}]:[]),
+        {label:'Route',run:()=>plan(undefined,pin)},
+        {label:'Edit',run:()=>{ready();sel=pin.id;editing=true}},
+        {label:'Players',sub:([['all','See it'],['rumour','See a “?”'],['none','See nothing']] as const).map(([v,label])=>({label,on:sightOf(pin)===v,run:()=>setSight(pin,v)}))},
+        {label:'Remove',sub:[{label:'Yes, remove',run:()=>removePin(pin.id)}]},
+      ];
+    }
+    return [
+      {label:'Place',on:adding,run:()=>{ready();if(here)addPin(p);else adding=true}},
+      {label:'Draw',on:writing,sub:[
+        {label:'Route',run:()=>plan(undefined,here?p:undefined)},
+        {label:'Territory',run:()=>outline()},
+        {label:'Text',on:writing,run:()=>{if(here)write(p);else{ready();writing=true}}},
+      ]},
+      {label:'Measure',on:measuring,run:()=>{if(!measuring)toggleMeasure()}},
+      {label:'Party',on:posting,sub:[
+        here?{label:'Put here',run:()=>{ready();void moveParty(p)}}:{label:'Place them',run:()=>{ready();posting=true}},
+        ...(standing?[{label:'Find them',run:findParty}]:[]),
+        ...(trek?[{label:'Journey',on:panel==='journey',run:()=>{panel='';show('journey')}}]:[]),
+      ]},
+      ...(here?[{label:'Roll',sub:[{label:'Encounter',run:()=>rollAt('encounter',p)},{label:'Find',run:()=>rollAt('find',p)}]}]:[]),
+      {label:'Mist',on:!!brush,sub:data.mist?.on?[
+        {label:'Clear',on:brush==='reveal',run:()=>paintMist('reveal')},
+        {label:'Cover',on:brush==='cover',run:()=>paintMist('cover')},
+        {label:'Clear all',run:()=>wholeMap(false)},
+        {label:'Cover all',run:()=>wholeMap(true)},
+        {label:'Turn off',run:()=>setMist(false)},
+      ]:[{label:'Turn on',run:()=>setMist(true)}]},
+      ...(app.moduleOn('vtt')?[{label:'TV',on:onTv,sub:[onTv?{label:'Take down',run:()=>tv.take()}:{label:'Show map',run:()=>void showPlayers()}]}]:[]),
+      {label:'Map',on:unlocked,sub:[
+        {label:'Contents',on:panel==='contents',run:()=>{panel='';show('contents')}},
+        {label:'Style',on:panel==='style',run:()=>{panel='';show('style')}},
+        {label:unlocked?'Lock places':'Move places',on:unlocked,run:()=>{const was=unlocked;ready();unlocked=!was}},
+        {label:'Whole map',run:()=>{fit();touch()}},
+      ]},
+    ];
+  });
   function pinMenu(e:MouseEvent,pin:MapPin){
     if(drawing||placing||brush)return;
     const page=pageOf(pin),inside=pin.map&&all.some(m=>m.id===pin.map);
@@ -585,6 +637,8 @@
 
   let posting=$state(false);
   let carry=$state<{x:number;y:number;pin?:MapPin;pointer:number;sx:number;sy:number;moved:boolean}>();
+  /** Where the right-click wheel is open, on screen and on the map, and the place it is about. */
+  let dial=$state.raw<{x:number;y:number;spot:Waypoint;pin?:MapPin;extra?:Choice}>();
   let hoverId=$state(''),barHeight=$state(46);
   const look=$derived(mapLook(app.style.cartography,map?.data.look));
   const finish=$derived(finishes[look.finish]);
@@ -985,7 +1039,9 @@
       return;
     }
     if ((e.key === 'Delete' || e.key === 'Backspace') && editing && sel) removePin(sel);
+    if(e.key.toLowerCase()==='q'&&!e.altKey&&!e.repeat){if(dial)dial=undefined;else openDial();return}
     if (e.key === 'Escape'){
+      if(dial){dial=undefined;return}
       if(carry){carry=undefined;return}
       if(posting){posting=false;return}
       if(brush){brush='';return}
@@ -1169,7 +1225,7 @@
                 style:transform={`scale(${1 / view.k})`}
                 onpointerdown={e=>{if(!drawing&&!brush)down(e,pin)}}
                 onclick={(e) => {if(more&&!title&&!pin.map)spread(pin);else pinClick(e, pin)}}
-                oncontextmenu={e=>pinMenu(e,pin)}
+                oncontextmenu={quickPin}
                 class:target={carry?.pin?.id===pin.id}
                 data-ink={inkOn(colorOf(pin))}
               >
@@ -1205,7 +1261,7 @@
                 style:transform={`scale(${1/view.k}) translate(${carry?.moved?0:flagShift}px, ${standing.pin&&!carry?.moved?-4:0}px)`}
                 onpointerdown={lift} onpointermove={haul} onpointerup={settle} onpointercancel={settle}
                 onclick={e=>{e.stopPropagation();if(carried){carried=false;return}if(standing?.pin)pinClick(e,standing.pin)}}
-                oncontextmenu={e=>{if(standing?.pin)pinMenu(e,standing.pin);else showMenu(e,[{label:'Put the party on another spot',icon:'flag',run:()=>{posting=true}}])}}>
+                oncontextmenu={quickPin}>
                 <PartyFlag size={46*Math.max(.5,pinning)}/>
                 {#if carry?.moved}<span class="haul">{carry.pin?nameOf(carry.pin):carriedFar?.far??'Here'}{#if carriedFar}<small>{carry.pin?carriedFar.far+' · ':''}{carriedFar.time}</small>{/if}</span>{/if}
               </button>
@@ -1535,6 +1591,9 @@
         <button class="zoom" title="Fit the whole map" onclick={() => (fit(), touch())}>{Math.round(view.k/whole*100)}%</button>
         <button title="Zoom in" aria-label="Zoom in" onclick={() => step(-200)}><Icon name="plus" size={14} /></button>
       </div>
+      {#if dial}<Wheel at={dial} room={size} choices={dialChoices} title={dial.pin?nameOf(dial.pin)||'Unnamed place':undefined} extra={dial.extra}
+        hub={{label:busyTool?'Done':'Close',run:()=>{if(busyTool)ready()}}} onclose={()=>dial=undefined}
+        onagain={e=>{e.preventDefault();e.stopPropagation();openDial(e)}}/>{/if}
     {/if}
   {/if}
 </div>
