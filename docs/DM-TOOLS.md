@@ -211,11 +211,18 @@ Sidekick never writes a story. Every result is drawn from roll tables you can re
 - **Explore** rolls three places at once, each with something going on. **Wild magic** has the standard d100 table and a longer list of strange effects. Pick **Standard** to roll only the usual one.
 - **DM Screen** has quick rules for checks, environment, combat, tavern games and prices, with one search across them all. **Rules** is the full glossary.
 
-Choose **Customise** at the bottom to make Sidekick yours. Type a name and one result on each line to make a roll table with its own button. Drag buttons into any order, rename them or take them off. Search to add a button for any other roll table. Extra prompts such as Fight, Puzzle and Villain are off until you add them. You can also set how many buttons sit in a row, the panel's width, what it opens on and what the DM Screen shows. These choices are saved with the campaign.
+Choose **Customise** at the bottom to make Sidekick yours. It opens as a page, laid out like Roll Tables, with a preview of your buttons beside it.
+
+- Pick a button to rename it, choose its icon, change which table it rolls on, try a roll or take it off. Drag buttons in the preview to reorder them.
+- **Not added** lists the extra prompts, such as Fight, Puzzle and Villain, and every other roll table. Any of them can be a button.
+- **+** makes a new button from a name, an icon and one result on each line. It also makes a roll table you can edit later.
+- **Panel, icon and DM Screen** sets how many buttons sit in a row, where their icons go, the panel's width, what it opens on, Sidekick's own icon and what the DM Screen shows.
+
+These choices are saved with the campaign.
 
 In **Roll Tables**, **Add to Sidekick** gives the open table a button, and **Delete** removes a table you made.
 
-To change the icon, open Style Settings and choose one under **Sidekick icon**. The crystal ball is the default. Every icon takes its colours from your palette and accent.
+To change the icon, choose one there or in Style Settings, under **Sidekick icon**. The crystal ball is the default. Every icon takes its colours from your palette and accent.
 
 For dice, open **Tools → Dice** or press Alt + D. Use **History** for recent or saved results. Open **Roll Tables** or press Alt + 6 for campaign tables, standalone prompts and the tables that power Sidekick. Choose a folder to narrow the list. Follow a linked table to adjust a name, detail or outcome. You can add your own tables, pin favourites and restore a bundled table to its default. Your edits apply to this campaign. Stock updates leave edited tables intact.
 

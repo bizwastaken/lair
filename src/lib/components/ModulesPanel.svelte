@@ -70,7 +70,7 @@
   }
   function options(ev:MouseEvent,e:Entry){
     const pinned=pins.includes(e.tool.name);
-    showMenu(ev,[...(e.tool.name==='Sidekick'?[]:[...toolMenu(e.tool,e.name),{sep:true}]),{label:pinned?'Unpin':'Pin to the top',icon:'pin',run:()=>pin(e)}]);
+    showMenu(ev,[...(e.tool.name==='Sidekick'?[{label:'Customise Sidekick',icon:'sliders-horizontal',run:()=>{close();pick('Customise Sidekick')}},{sep:true}]:[...toolMenu(e.tool,e.name),{sep:true}]),{label:pinned?'Unpin':'Pin to the top',icon:'pin',run:()=>pin(e)}]);
   }
   /** Arrow keys walk the grid as it is laid out. Enter in the search box opens the first match. */
   function keys(e:KeyboardEvent){

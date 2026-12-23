@@ -12,6 +12,7 @@
   import {sitsOut} from '../tools/turns';
   import {inDock,inspectCreature,wideTool,toolkit,dock,type Tool} from '../toolkit.svelte';
   import TemplateGallery from './TemplateGallery.svelte';
+  import SidekickButtons from '../tools/SidekickButtons.svelte';
   import TableLibrary from '../tools/TableLibrary.svelte';
   import CalendarWidget from '../widgets/CalendarWidget.svelte';
   import TravelWidget from '../widgets/TravelWidget.svelte';
@@ -67,6 +68,7 @@
     {:else if tool.name==='Soundbar'}<SoundWidget />
     {:else if tool.name==='Templates'}<TemplateGallery/>
     {:else if tool.name==='Roll Tables'}<TableLibrary/>
+    {:else if tool.name==='Customise Sidekick'}<SidekickButtons/>
     {:else if tool.name==='Travel'}
       <div class="journey">
         <TravelWidget/>

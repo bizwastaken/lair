@@ -85,6 +85,7 @@
       ['Cartography', 'map', () => app.go({ name: 'maps' }),'maps'],
       ['Relationship graph', 'network', () => app.go({ name: 'graph' }),'graph'],
       ['Sidekick', 'feather', () => showTool('Sidekick'),'Sidekick'],
+      ['Customise Sidekick', 'sliders-horizontal', () => showTool('Customise Sidekick'),'Customise Sidekick'],
       ['Roll tables', 'list-ordered', () => showTool('Roll Tables'),'Roll Tables'],
       ['Creature Pane','skull',()=>showTool('Creatures'),'Creatures'],
       ['Currency','coins',()=>showTool('Currency'),'Currency'],
