@@ -216,7 +216,7 @@
 <div class="journal fade-in" class:painted={app.paintings}>
   <header class:page-banner={app.paintings} class:lap={app.paintings}>
     {#if app.paintings}<Painting scope="collection.quest" painting="twilight"/>{/if}
-    <h1 class:painted-title={app.paintings}>Quests</h1>
+    <h1 class:painted-title={app.paintings}>{type?app.categoryName(type.id):'Quests'}</h1>
     {#if type}
       <button class="btn" onclick={()=>app.go({name:'type',id:type.id})}><Icon name="layers" size={15}/>Board</button>
       {#if rows.length}<button class="btn icon ghost" title="Journal options" aria-label="Journal options" aria-expanded={panel==='customise'} onclick={()=>panel=panel==='customise'?'':'customise'}><Icon name="sliders-horizontal" size={15}/></button>{/if}
@@ -252,7 +252,7 @@
   {/if}
 
   {#if !type}
-    <p class="blank">This campaign has no Quest note type. Add one in Settings, under Note types, to use the journal.</p>
+    <p class="blank">This campaign has no category for quests. <button class="link" onclick={()=>app.go({name:'sidebar'})}>Bring it back in Customise sidebar</button> to use the journal.</p>
   {:else if failed}
     <p class="blank">Could not read your quests. <button class="link" onclick={()=>again++}>Try again</button></p>
   {:else if loaded&&!rows.length}

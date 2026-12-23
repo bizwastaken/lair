@@ -17,6 +17,7 @@ import { api, type DeviceConfig } from './api';
 import type { Page, PageSummary, PageType, Settings } from './types';
 import { creationFolders } from './noteFolders';
 import { kindHelp } from './kindHelp';
+import { missingTypes, PARTY, sidebarGroups } from './categories';
 import { starterBody, missingAtlasKinds,missingCharacterKinds, cardTypeAdditions, cardTypeIds, PARTY_FIELDS, STARTER_TYPES } from './seed';
 import { joinSections, splitSections, sessionDefaults, templateProps, templatesFor, type Template } from './templates';
 import { resolveCalendar, fmtIso, parseDate, parseYearly, yearlyIn, type Calendar, type GDate } from './calendar';
@@ -41,6 +42,7 @@ export type View =
   | { name: 'type'; id: string; subtype?:string; folder?:string; find?:string }
   | { name: 'graph'; tab?: string; focus?: string }
   | { name: 'timeline' }
+  | { name: 'sidebar'; category?: string }
   | { name: 'boards' }
   | { name: 'board'; id: string }
   | { name:'notepad' }
@@ -195,6 +197,13 @@ class AppState {
   toast = $state<{ text: string; kind: 'info' | 'error' } | null>(null);
 
   typeById = $derived(new Map(this.types.map((t) => [t.id, t])));
+  /** The sidebar's groups and categories, hidden ones included. */
+  categories = $derived(sidebarGroups(this.types, this.settings.sidebarV1));
+  categoryById = $derived(new Map(this.categories.flatMap((g) => g.cats).map((c) => [c.id, c])));
+  /** What the DM calls a kind of note, such as Atlas or Party. */
+  categoryName(typeId: string, party = false) {
+    return this.categoryById.get(party ? PARTY : typeId)?.name ?? this.typeById.get(typeId)?.plural ?? 'Pages';
+  }
   pageById = $derived(new Map(this.pages.map((p) => [p.id, p])));
   pageByTitle = $derived(new Map(this.pages.map((p) => [p.title.toLowerCase(), p])));
   visited = $derived.by(() => {
@@ -416,6 +425,13 @@ class AppState {
       await api.saveType({ ...ev, fields });
       types = await api.listTypes();
     }
+    // A tool can still save to a built-in type this world removed. Bring the type back, so the note is listed.
+    const known = new Set(types.map((t) => t.id));
+    const lost = missingTypes(types).filter((t) => !known.has(t.id) && pages.some((p) => p.type_id === t.id));
+    if (lost.length) {
+      for (const t of lost) await api.saveType(t);
+      types = await api.listTypes();
+    }
     this.types = types;
     this.pages = pages;
   }
@@ -506,6 +522,8 @@ class AppState {
 
   async savePage(p: Partial<Page> & { type_id: string; title: string }) {
     const write=async()=>{
+      // An old version of a note can belong to a category that has since been removed.
+      if(!this.typeById.has(p.type_id)&&!STARTER_TYPES.some(t=>t.id===p.type_id))p={...p,type_id:this.noteType};
       const saved=await api.savePage(p);
       await this.refresh();
       return saved;
@@ -525,6 +543,18 @@ class AppState {
     }finally{
       if(this.writes.get(id)===pending)this.writes.delete(id);
     }
+  }
+
+  /** File notes under another type. Open ones change in their editor, so a later save can't put them back. */
+  async moveNotes(ids: string[], typeId: string) {
+    await Promise.all(ids.map((id) => this.writes.get(id)?.catch(() => undefined)));
+    if (ids.some((id) => this.drafts.has(id))) throw Error('Some of these notes have changes that are not saved yet.');
+    const open = ids.filter((id) => this.editors.has(id));
+    for (const id of open) await this.editNote(id, (p) => { p.type_id = typeId; });
+    const moved = await api.moveNotes(ids.filter((id) => !open.includes(id)), typeId);
+    // An editor reports a failed save by keeping a draft.
+    if (open.some((id) => this.drafts.has(id))) throw Error('Some of these notes could not be saved.');
+    return [...open, ...moved];
   }
 
   async deletePage(id: string) {

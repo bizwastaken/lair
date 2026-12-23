@@ -60,7 +60,7 @@
         {#if app.paintings}<Painting scope={'collection.'+collection} painting={party ? 'return' : galleries[id] || 'departure'} />{/if}
       <div class="heading">
       <span class="ticon" style:color={type.color}><Icon name={type.icon} size={22} stroke={1.5} /></span>
-      <h1 class:painted-title={app.paintings}>{party ? 'Party' : sessions ? 'Session Notes' : atlas ? 'Atlas' : quests ? 'Quests' : type.plural}</h1>
+      <h1 class:painted-title={app.paintings}>{party || sessions || atlas || quests ? app.categoryName(id, party) : type.plural}</h1>
       <span class="count">{pages.length}</span>
       </div>
       <div class="tools">
@@ -74,7 +74,7 @@
         </div>
         {#if !party&&!sessions}<button class="btn" onclick={() => app.openGallery(type.id)}><Icon name="layers" size={14} /> Templates</button>{/if}
         <button class="btn primary" onclick={() => sessions ? app.openGallery(type.id) : !sub ? opened?.kinds.length === 1 ? app.newPage(type.id, '', { subtype: opened.kinds[0] }) : app.chooseNote(type.id, opened ? { folder: opened.label } : undefined) : preset ? app.createFrom(preset) : app.newPage(type.id, '', { subtype: sub })}>
-          <Icon name="plus" size={14} /> {party ? 'Add party member' : 'New ' + (sub || type.name)}
+          <Icon name="plus" size={14} /> {party ? 'Add ' + (app.categoryById.get('_party')?.one ?? 'Party member').toLowerCase() : 'New ' + (sub || type.name)}
         </button>
       </div>
     {#if mode === 'people'}

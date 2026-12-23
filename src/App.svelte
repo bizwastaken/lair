@@ -21,6 +21,7 @@
   import {moduleForView} from './lib/modules/core';
   import NoteTabs from './lib/components/NoteTabs.svelte';
   import PageScreen from './lib/components/PageScreen.svelte';
+  import SidebarScreen from './lib/components/SidebarScreen.svelte';
   import QuestJournal from './lib/components/QuestJournal.svelte';
   import TypeScreen from './lib/components/TypeScreen.svelte';
   import WebsScreen from './lib/webs/WebsScreen.svelte';
@@ -312,6 +313,8 @@
         {#key app.view.id}
           <MapScreen via={app.view.via} id={app.view.id} focus={app.view.pin} place={app.view.place} />
         {/key}
+      {:else if app.view.name === 'sidebar'}
+        <SidebarScreen category={app.view.category} />
       {:else if app.view.name === 'timeline'}
         <TimelineScreen />
       {:else if app.view.name === 'table' && detached.vtt}

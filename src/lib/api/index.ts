@@ -80,6 +80,8 @@ export interface LairApi {
   listTypes(): Promise<PageType[]>;
   saveType(t: PageType): Promise<PageType>;
   deleteType(id: string): Promise<void>;
+  /** File notes under another type and change nothing else. Returns the ones that moved. */
+  moveNotes(ids: string[], typeId: string): Promise<string[]>;
   listPages(): Promise<PageSummary[]>;
   threadSources(): Promise<[id:string,status:string,body:string][]>;
   /** Role, place, faction and the like for every note, one row per property (lower-case key). */

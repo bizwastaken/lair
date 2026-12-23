@@ -3,6 +3,7 @@
   import {api} from '../api';
   import type {Field,FieldKind,PageType} from '../types';
   import Icon,{TYPE_ICONS} from '../components/Icon.svelte';
+  import {layoutOf,withLook} from '../categories';
   import {KIND_INFO} from '../props/fields';
 
   // ----- types editor -----
@@ -20,7 +21,10 @@
     const t = $state.snapshot(editingType) as PageType;
     t.plural ||= t.name + 's';
     t.fields = t.fields.filter((f) => f.label.trim()).map((f) => ({ ...f, key: f.key || slug(f.label) }));
+    const renamed = t.id && app.typeById.get(t.id)?.plural !== t.plural, icon = t.id && app.typeById.get(t.id)?.icon !== t.icon;
     await api.saveType(t);
+    // The sidebar follows a name or icon changed here.
+    if (renamed || icon) await app.setSetting('sidebarV1', withLook(layoutOf(app.categories, app.settings.sidebarV1), t.id, { ...(renamed ? { name: t.plural } : {}), ...(icon ? { icon: t.icon } : {}) }));
     await app.refresh();
     editingType = null;
     app.notify('Type saved');
@@ -87,11 +91,11 @@
         <div class="row">
           <button class="btn primary" onclick={saveType}>Save type</button>
           <button class="btn" onclick={() => (editingType = null)}>Cancel</button>
-          {#if editingType.id}<button class="btn danger right" onclick={() => deleteType(editingType!.id)}><Icon name="trash-2" size={14} /> Delete type</button>{/if}
+          {#if editingType.id && editingType.id !== 'notepad' && !app.categoryById.get(editingType.id)?.builtIn}<button class="btn danger right" onclick={() => deleteType(editingType!.id)}><Icon name="trash-2" size={14} /> Delete type</button>{/if}
         </div>
       {:else}
         <h2>Note types</h2>
-        <p class="muted">Each type has its own properties and a template for new pages.</p>
+        <p class="muted">Each type has its own properties and a template for new pages. To hide, reorder or group them, <button class="to-sidebar" onclick={() => { app.settingsOpen = null; app.go({ name: 'sidebar' }); }}>customise the sidebar</button>.</p>
         <div class="type-list">
           {#each app.types as t (t.id)}
             <button class="type-row" onclick={() => editType(t)}>
@@ -106,6 +110,7 @@
       {/if}
 
 <style>
+  .to-sidebar { color: var(--link); text-decoration: underline; text-underline-offset: 3px; }
   .grid2 {
     display: grid;
     grid-template-columns: 1fr 1fr;
