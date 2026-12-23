@@ -1,6 +1,6 @@
 <script lang="ts">
   // Every VTT setting in one place. The map stays in sight, so each change shows as it is made.
-  import type {Snippet} from 'svelte';
+  import {untrack,type Snippet} from 'svelte';
   import Icon from '../../lib/components/Icon.svelte';
   import Row from '../../lib/settings/Row.svelte';
   import Switch from '../../lib/settings/Switch.svelte';
@@ -10,13 +10,13 @@
   import {tableDefaults,tableLimits,type TablePrefs} from './tablePrefs';
   import TvSize from './TvSize.svelte';
   import {tv} from './tv.svelte';
-  let {scene=$bindable(),own,pickScenery,table,change,save,align,cover,start,basics,onclose}:{
-    scene:Scene;/** This map's own scenery. */ own?:string;pickScenery:()=>void;table:TablePrefs;change:(next:Partial<TablePrefs>)=>void;save:()=>void;align:()=>void;cover:(on:boolean)=>void;
+  let {scene=$bindable(),at='',own,pickScenery,table,change,save,align,cover,start,basics,onclose}:{
+    scene:Scene;/** The page to open on. */ at?:string;/** This map's own scenery. */ own?:string;pickScenery:()=>void;table:TablePrefs;change:(next:Partial<TablePrefs>)=>void;save:()=>void;align:()=>void;cover:(on:boolean)=>void;
     /** Use this map's settings for new ones. */ start:()=>void;
     /** The map's own name and picture. */ basics?:Snippet;onclose:()=>void;
   }=$props();
   const tabs=$derived([...(basics?[['map','This map','map']]:[]),['grid','Grid','grid-3x3'],['fog','Fog and sight','cloud-fog'],['mood','Scenery and light','sun'],['marks','Notes and tokens','sticky-note'],['tv','Player screen','monitor'],['tools','Tools','sliders-horizontal']] as [string,string,string][]);
-  let tab=$state('grid');
+  let tab=$state(untrack(()=>at)||'grid');
   const set=(next:Partial<Scene>)=>{Object.assign(scene,next);save()};
   const inks:[string,string][]=[['Auto',''],['White','#ffffff'],['Black','#15110d'],['Red','#a3342a'],['Blue','#2f5f94'],['Gold','#d9a441']];
 </script>
@@ -70,9 +70,10 @@
       {/if}
       <Row label="Light" hint="Tints your map and the TV."><select class="input" aria-label="Light" value={scene.light} onchange={e=>set({light:e.currentTarget.value as Light})}>{#each Object.entries(lights) as [id,[name]]}<option value={id}>{name}</option>{/each}</select></Row>
       {#if scene.light!=='day'}<Row label="How strong">{@render slide('Light strength',scene.lightStrength,[10,100,5],'%',n=>scene.lightStrength=n,save)}</Row>{/if}
-      <Row label="Weather" hint="Moves on the TV, under the fog."><select class="input" aria-label="Weather" value={scene.weather} onchange={e=>set({weather:e.currentTarget.value as Weather})}>{#each Object.entries(weathers) as [id,name]}<option value={id}>{name}</option>{/each}</select></Row>
-      {#if scene.weather!=='none'}<Row label="How heavy">{@render slide('Weather strength',scene.weatherStrength,[10,100,5],'%',n=>scene.weatherStrength=n,save)}</Row>{/if}
-      <Row label="Weather on your map too" hint="Every battlemap."><Switch label="Weather on your map too" on={table.weatherHere} change={weatherHere=>change({weatherHere})}/></Row>
+      <Row label="Weather" hint="Moves on the TV, under the fog."><select class="input" aria-label="Weather" {@attach el=>{if(untrack(()=>at)==='mood')el.scrollIntoView({block:'center'})}} value={scene.weather} onchange={e=>set({weather:e.currentTarget.value as Weather})}>{#each Object.entries(weathers) as [id,name]}<option value={id}>{name}</option>{/each}</select></Row>
+      {#if scene.weather!=='none'}<Row label="How heavy">{@render slide('Weather strength',scene.weatherStrength,[10,100,5],'%',n=>scene.weatherStrength=n,save)}</Row>
+        <Row label="Wind" hint="Left or right of the middle. Far out is harsh.">{@render slide('Wind',scene.wind,[-100,100,5],'%',n=>scene.wind=n,save)}</Row>{/if}
+      <Row label="Weather on your map too" hint="Every battlemap. The TV always has it."><Switch label="Weather on your map too" on={table.skyHere} change={skyHere=>change({skyHere})}/></Row>
     {:else if tab==='marks'}
       <Row label="Names under creature tokens"><Switch label="Names under creature tokens" on={scene.labels} change={labels=>set({labels})}/></Row>
       <Row label="Health bars on creature tokens" hint="Only you see tokens."><Switch label="Health bars on creature tokens" on={scene.bars} change={bars=>set({bars})}/></Row>

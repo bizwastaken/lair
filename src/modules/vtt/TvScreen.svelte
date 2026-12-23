@@ -44,7 +44,7 @@
       </g>
     </svg>
     <!-- Weather lies between the map and the fog, so it never moves over what is hidden. -->
-    {#if weather}<Weather kind={weather} strength={scene.weatherStrength}/>{/if}
+    {#if weather}<Weather kind={weather} strength={scene.weatherStrength} wind={scene.wind??20}/>{/if}
     <svg viewBox={view}>
       <defs>
         <Mist id="tv-mist" {scene} height={tv.height} live={tv.live}/>

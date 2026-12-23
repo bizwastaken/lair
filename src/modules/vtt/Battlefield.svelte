@@ -27,7 +27,7 @@
   import {covered,kindOf,markerSize,noteKinds,noteName,noteSpot,setKind,type NoteKind} from './notes';
   import VttSettings from './VttSettings.svelte';
   import Weather from './Weather.svelte';
-  import {lights} from './light';
+  import {lights,weatherIcons,weathers,type Weather as WeatherKind} from './light';
   import {readStart,readTable,startFrom,type TablePrefs} from './tablePrefs';
 
   let {map,settings=$bindable(false),basics}:{map?:BattleMap;settings?:boolean;basics?:Snippet}=$props();
@@ -56,6 +56,8 @@
   let board:SVGSVGElement;
   let panel=$state<HTMLElement>();
   // One card at a time: picking something on the map puts the TV settings away.
+  let settingsAt=$state('');
+  const openSettings=(tab:string)=>{toTop();settingsAt=tab;settings=true};
   const toTop=()=>{settings=tv.panel=tv.sizing=tv.ruler=false;if(panel)panel.scrollTop=0};
   // The map has the screen to itself. The list is opened when wanted, and this computer remembers it.
   let listing=$state(localStorage.getItem('gamemaster-vtt-list')==='1');
@@ -659,6 +661,10 @@
         ...(Object.keys(noteKinds) as NoteKind[]).map(k=>({pick:true,icon:noteKinds[k].icon,label:noteKinds[k].label,on:tool==='Note'&&noteKind===k,run:()=>{noteKind=k;mode('Note')}})),
         {icon:'list',label:'Notes and tokens',under:'On this map',on:listing,run:()=>list(!listing)},
       ]},
+      {id:'weather',icon:scene.weather==='none'?'cloud-sun':weatherIcons[scene.weather],label:'Weather',on:false,items:[
+        ...(Object.keys(weathers) as WeatherKind[]).map(w=>({icon:weatherIcons[w],label:weathers[w],on:scene.weather===w,run:()=>{scene.weather=w;save()}})),
+        {icon:'sliders-horizontal',label:'Wind and light',under:'More',run:()=>openSettings('mood')},
+      ]},
       {id:'remove',icon:'eraser',label:'Remove',key:'X',on:tool==='Remove',run:()=>mode('Remove')},
     ];
   });
@@ -706,7 +712,7 @@
       <label>Left, right <input type="range" min="-50" max="50" step="any" bind:value={scene.dx} onchange={save}/></label>
       <label>Up, down <input type="range" min="-50" max="50" step="any" bind:value={scene.dy} onchange={save}/></label>
       <button class="btn small primary" title="Drag along a few squares printed on the map" onclick={()=>{if(!(span>=1&&span<=200))span=5;aligning=true}}>Match the map</button>
-      <button class="btn small" onclick={()=>{toTop();settings=true}}>More</button>
+      <button class="btn small" onclick={()=>openSettings('grid')}>More</button>
     {/if}
   {:else if tool==='Measure'}
     <label>1 square is <input type="number" min="0.1" step="any" value={scene.feet} onchange={e=>{
@@ -868,7 +874,7 @@
         </g>
       {/if}
     </svg>
-    {#if table.weatherHere&&scene.weather!=='none'}<div class="sky" style:left={corner0.x+'px'} style:top={corner0.y+'px'} style:width={1200*unit+'px'} style:height={height*unit+'px'}><Weather kind={scene.weather} strength={scene.weatherStrength}/></div>{/if}
+    {#if table.skyHere&&scene.weather!=='none'}<div class="sky" style:clip-path={`inset(${Math.max(0,corner0.y)}px ${Math.max(0,room.w-corner0.x-1200*unit)}px ${Math.max(0,room.h-corner0.y-height*unit)}px ${Math.max(0,corner0.x)}px)`}><Weather kind={scene.weather} strength={scene.weatherStrength} wind={scene.wind}/></div>{/if}
     {#if table.rail}<ToolRail groups={rail} bind:open={shelf} names={table.names}/>{/if}
     {#if (tool!=='Move'||gridOpen)&&!wheel}
       <ToolBar icon={inHand.icon} name={inHand.name} hint={inHand.hint} picks={inHand.picks} beside={!!shelf} card={listing||!!note} done={()=>mode('Move')} children={hasOptions?options:undefined}/>
@@ -902,7 +908,7 @@
     </div>
   </div>
   {#if settings}
-    <VttSettings bind:scene own={app.settings[ownScenery] as string|undefined} {pickScenery} {table} {change} {save} cover={fog} {basics} onclose={()=>settings=false}
+    <VttSettings bind:scene at={settingsAt} own={app.settings[ownScenery] as string|undefined} {pickScenery} {table} {change} {save} cover={fog} {basics} onclose={()=>{settings=false;settingsAt=''}}
       align={()=>{mode('Move');settings=false;gridOpen=aligning=true}}
       start={()=>app.setSetting('vttStartV1',startFrom($state.snapshot(scene))).then(()=>app.notify('New battlemaps will start like this one.')).catch(()=>app.notify('Could not save that.','error'))}/>
   {/if}
@@ -1015,7 +1021,7 @@
 .corner.right{left:auto;right:12px}
 .corner.turn{top:12px;bottom:auto;padding-left:12px;gap:8px}
 .corner.beside{left:66px}.corner.named{left:84px}.corner.further{left:220px}
-.sky{position:absolute;overflow:hidden;pointer-events:none}
+.sky{position:absolute;inset:0;overflow:hidden;pointer-events:none}
 .tint{mix-blend-mode:multiply}
 .corner button{padding:5px 10px;border-radius:16px;color:var(--ink-2)}
 .corner b{padding:0 10px}

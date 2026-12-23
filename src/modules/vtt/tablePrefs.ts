@@ -10,12 +10,12 @@ export interface TablePrefs {
   noteSize:number;
   /** Numbers on the note markers. */ noteNumbers:boolean;
   ruler:'both'|'distance';
-  /** Weather over the DM's map too. */ weatherHere:boolean;
+  /** Weather over the DM's map too. */ skyHere:boolean;
   turnBar:boolean;
   /** How far out of focus the scenery is, against the size of the window, so a big screen looks the same. */ haze:number;
   dots:boolean;
 }
-export const tableDefaults:TablePrefs={rail:true,names:false,zoomSpeed:100,shade:66,stripes:true,noteSize:100,noteNumbers:false,ruler:'both',weatherHere:false,turnBar:true,haze:48,dots:true};
+export const tableDefaults:TablePrefs={rail:true,names:false,zoomSpeed:100,shade:66,stripes:true,noteSize:100,noteNumbers:false,ruler:'both',skyHere:true,turnBar:true,haze:48,dots:true};
 export const tableLimits={zoomSpeed:[25,300,25],shade:[20,95,5],noteSize:[60,180,10],haze:[4,100,4]} as const;
 
 /** Read what was saved, ignoring anything unknown or out of range. */
@@ -31,7 +31,7 @@ export function readTable(saved:unknown):TablePrefs{
 }
 
 // What a new battlemap can take over from another one. Its grid's size and position belong to the picture.
-const shared=['diagonal','show','snap','feet','unit','opacity','gridInk','gridWidth','labels','bars','sight','clears','blocks','light','lightStrength','weather','weatherStrength','scenery'] as const;
+const shared=['diagonal','show','snap','feet','unit','opacity','gridInk','gridWidth','labels','bars','sight','clears','blocks','light','lightStrength','weather','weatherStrength','wind','scenery'] as const;
 export type SceneStart=Partial<Pick<Scene,typeof shared[number]>>;
 export function startFrom(scene:Scene):SceneStart{
   // Its own picture stays with it.

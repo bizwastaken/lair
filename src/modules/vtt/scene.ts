@@ -20,12 +20,12 @@ export interface Scene {
   /** Grid line colour, or '' to suit the map. */ gridInk:string;/** Percent. */ gridWidth:number;
   /** Health bars on tokens. */ bars:boolean;
   /** The party clears fog as it moves. */ clears:boolean;/** Walls hold the party marker back. */ blocks:boolean;
-  light:Light;lightStrength:number;weather:Weather;weatherStrength:number;
+  light:Light;lightStrength:number;weather:Weather;weatherStrength:number;/** -100 blows left, 100 blows right. */ wind:number;
   /** What lies behind the map, on the DM's screen. */ scenery:Scenery;
 }
 export function newScene():Scene {
   return {diagonal:'single',grid:24,dx:0,dy:0,show:true,snap:true,feet:5,opacity:44,labels:false,areas:[],notes:[],walls:[],tokens:[],fog:false,strokes:[],sight:0,
-    unit:'ft',gridInk:'',gridWidth:100,bars:true,clears:true,blocks:true,light:'day',lightStrength:70,weather:'none',weatherStrength:70,scenery:'valley'};
+    unit:'ft',gridInk:'',gridWidth:100,bars:true,clears:true,blocks:true,light:'day',lightStrength:70,weather:'none',weatherStrength:70,wind:20,scenery:'valley'};
 }
 
 // A horizontal or vertical run on a printed grid. Ignore wobble on the other axis.

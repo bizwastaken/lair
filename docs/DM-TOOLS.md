@@ -331,7 +331,7 @@ When opening an older campaign, unlinked maps with the original Battle map numbe
 - **This map:** name, image and delete.
 - **Grid:** line it up, columns, position, line colour, strength and thickness, snapping, feet or metres, and how diagonals count.
 - **Fog and sight:** cover or reveal everything, whether the party clears fog as it moves, how far they see, whether walls stop them, and how dark the fog looks to you.
-- **Scenery and light:** the blurred scenery behind the map, which only you see. Pick one of eight paintings, your own picture or the old parchment, and set how blurred it is. Then golden hour, dusk, night, underground or a blood moon, plus rain, snow, drifting mist or embers. Light and weather show on the TV, and weather stays under the fog.
+- **Scenery and light:** the blurred scenery behind the map, which only you see. Pick one of eight paintings, your own picture or the old parchment, and set how blurred it is. Then golden hour, dusk, night, underground or a blood moon, and the weather: how heavy it is, and which way and how hard the wind blows. Light and weather show on the TV, and weather stays under the fog.
 - **Notes and tokens:** token names and health bars, the size of note markers and whether they are numbered, and the turn bar.
 - **Player screen:** TV size, turn and dimming, and whether players see the grid, spell areas, your measuring, and light and weather.
 - **Tools:** hide the tool bar, always show its names, zoom speed, what measuring shows, and **Start like this one** to give new battlemaps this map's style.
@@ -356,6 +356,8 @@ Scroll or pinch to zoom. You can zoom out well past the edges of the map. Drag t
 - **Room** takes one click and does everything in view from that spot, up to the walls and shut doors.
 
 **Party** clears fog as the group moves, and **Reveal → All of it** lifts everything. Players see a change when you let go. Undo takes back the last one.
+
+**Weather.** The weather button on the tool bar starts rain, snow, autumn leaves, harsh wind, drifting mist or embers, and **Clear** stops them. It moves on your map and on the TV. **Wind and light** opens the settings: snow with a strong wind makes a blizzard, and rain with a strong wind a storm. **Weather on your map too** turns it off for you while players keep it.
 
 **Areas.** Choose Circle, Cone, Line or Square, pick a colour and drag. The squares it covers light up here and on the TV: a square counts when its centre is inside. **Keep** (or Enter) leaves it there for a lasting spell or hazard. In Move, drag a kept area to shift it by whole squares, and right-click it to remove it. A cone is as wide at its far end as it is long.
 

@@ -1,24 +1,38 @@
 <script lang="ts">
-  // Two sheets of weather sliding at different speeds, so it has some depth. Moved by the graphics card, so a TV keeps up.
-  import {weatherTile,type Weather} from './light';
-  let {kind,strength}:{kind:Exclude<Weather,'none'>;strength:number}=$props();
-  const tile=$derived(weatherTile(kind));
+  // Draws the weather over whatever it is put in. The TV has its own window, so the clock and sizes come from there.
+  import {blow,paint,scatter,type Sky,type Travel} from './weather';
+  let {kind,strength,wind}:{kind:Sky;strength:number;/** -100 blows left, 100 blows right. */ wind:number}=$props();
+  let canvas=$state<HTMLCanvasElement>();
+  $effect(()=>{
+    const el=canvas,win=el?.ownerDocument.defaultView,ctx=el?.getContext('2d');
+    if(!el||!win||!ctx)return;
+    const sky=kind,flakes=scatter(sky);
+    let w=0,h=0,frame=0,last=0,t=40,to:Travel={x:0,y:0},puff:HTMLCanvasElement|undefined;
+    if(sky==='mist'||sky==='wind'){
+      const ink=sky==='mist'?'228,232,230':'214,192,150';
+      puff=el.ownerDocument.createElement('canvas');puff.width=puff.height=256;
+      const c=puff.getContext('2d')!,g=c.createRadialGradient(128,128,0,128,128,128);
+      g.addColorStop(0,`rgba(${ink},.8)`);g.addColorStop(.5,`rgba(${ink},.36)`);g.addColorStop(1,`rgba(${ink},0)`);
+      c.fillStyle=g;c.fillRect(0,0,256,256);
+    }
+    const draw=()=>{if(w&&h)paint(ctx,sky,flakes,w,h,t,to,wind,strength/100,puff)};
+    const measure=()=>{
+      w=el.clientWidth;h=el.clientHeight;
+      // Sharp enough for falling things, without asking too much of a 4K screen.
+      const fine=Math.min(win.devicePixelRatio||1,Math.sqrt(2.8e6/Math.max(1,w*h)));
+      el.width=Math.round(w*fine);el.height=Math.round(h*fine);
+      ctx.setTransform(fine,0,0,fine,0,0);draw();
+    };
+    const step=(now:number)=>{
+      const dt=last?Math.min(.05,(now-last)/1000):0;
+      last=now;t+=dt;to=blow(sky,wind,t,dt,to);draw();
+      frame=win.requestAnimationFrame(step);
+    };
+    const sizes=new (win as unknown as typeof globalThis).ResizeObserver(measure);
+    sizes.observe(el);measure();
+    if(!win.matchMedia('(prefers-reduced-motion:reduce)').matches)frame=win.requestAnimationFrame(step);
+    return ()=>{win.cancelAnimationFrame(frame);sizes.disconnect()};
+  });
 </script>
-<div class="weather {kind}" aria-hidden="true" style:opacity={strength/100} style:--side={tile.side+'px'}>
-  {#each [1,1.6] as depth}
-    <div class="sheet" style:--depth={depth} style:background-image={'url("'+tile.url+'")'} style:background-size={tile.side*depth+'px'}></div>
-  {/each}
-</div>
-<style>
-.weather{position:absolute;inset:0;overflow:hidden;pointer-events:none}
-.rain{rotate:9deg;inset:-20%}
-.sheet{--step:calc(var(--side)*var(--depth));position:absolute;inset:calc(var(--step)*-1);will-change:transform;animation:fall calc(var(--time)/var(--depth)) linear infinite}
-.rain{--time:.55s}
-.snow{--time:11s}
-.embers .sheet{--time:13s;animation-name:rise}
-.mist .sheet{--time:70s;animation-name:drift}
-@keyframes fall{to{transform:translateY(var(--step))}}
-@keyframes rise{to{transform:translateY(calc(var(--step)*-1))}}
-@keyframes drift{to{transform:translateX(var(--step))}}
-@media (prefers-reduced-motion:reduce){.sheet{animation:none}}
-</style>
+<canvas class="weather" data-kind={kind} bind:this={canvas} aria-hidden="true"></canvas>
+<style>.weather{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}</style>
