@@ -322,7 +322,7 @@ Choose the shared assets folder in **Settings → Campaign**. Keep one `compendi
 
 Press **Alt + 3** to open Cartography. It opens on your world map: the only map that isn't inside another, or the one you picked. Choose **All maps** at the top left for the whole atlas, and right-click a map there to choose **Open Cartography here**.
 
-**The wheel.** Right-click the map, or press Q, to see the tools. Hover over an icon for its name. Click a dotted segment for a list of actions. **Place** marks the spot you clicked. **Draw** starts a route, territory or text, **Party** moves or finds the group, **Roll** gives an encounter or something to find there, and **Mist**, **TV** and **Map** hold the rest. Right-click a place for its own wheel: open its note or map, send the party there, choose what players see or remove it.
+**The wheel.** Right-click the map, or press Q, to see the tools. Hover over an icon for its name. Click a dotted segment for a list of actions. **Place** marks the spot you clicked. **Draw** starts a route, territory or text, **Party** finds the group and holds their trail, **Roll** gives an encounter or something to find there, and **Mist**, **TV** and **Map** hold the rest. Right-click a place for its own wheel: open its note or map, start a route, choose what players see or remove it.
 
 **Link note** on the map toolbar connects the whole map to an existing note. Search by title and select the note. Click the title on the map to open it, or click the map name in the note’s infobox to return. Use the link icon to change or remove this connection. It is independent of pins.
 
@@ -336,9 +336,9 @@ Double-click to mark a place, right-click for the wheel, or drag a note onto the
 
 **Undo** and **Redo** under **⋯** (Ctrl + Z, Ctrl + Shift + Z, or Cmd on a Mac) step through the last 40 changes to pins, routes, territories, scale and style while the map is open. While you draw, Ctrl + Z removes the last point.
 
-The party's flag marks where they are, and the plate at the bottom of the map says it in words. Drag the flag to move them. Let go on a pin to put them at that place, or on open ground to leave them between places. The distance and walking time show as you drag. You can also right-click a pin or any spot and choose **Party → Put here**. **Undo** on the plate puts them back.
+The party's flag marks where they are, and the plate at the bottom of the map says it in words. Drag the flag to move them. Let go near a place and Gamemaster asks if the party travelled there, with the distance and walking time if the map has a scale. **Yes** moves them, **No** puts the flag back, and **Day by day** starts a journey with weather and encounters. Let go on open ground to leave them there. Hold Alt while dragging to ignore nearby places. If the party isn't on this map yet, drag the flag up from the plate. **Undo** on the plate puts them back.
 
-When the party reaches a place with its own nested map, choose **Place them inside** and click where they are. The settlement stays as their location while you track them from the inn to the gate, and the plate reads, for example, Mill Village › The Millstone. On the wider map the flag stays on the settlement and **Follow them in** opens the inner map. Party → Overview shows the linked location. Changing the location there clears the exact spot. Maps in the World, Continent, Realm, Region or Plane category count as country rather than a settlement, so each stop on them is a location of its own.
+When the party travels to a place with its own map, that map opens and asks where they are now. Click the spot, or choose **Skip**. The settlement stays as their location while you track them from the inn to the gate, and the plate reads, for example, Mill Village › The Millstone. On the wider map the flag stays on the settlement, and clicking the party's place on the plate opens the inner map. Party → Overview shows the linked location. Changing the location there clears the exact spot. Maps in the World, Continent, Realm, Region or Plane category count as country rather than a settlement, so each stop on them is a location of its own.
 
 With a scale set, pointing at or selecting another place shows the time and distance from the party, straight there and along your saved routes. Routes join up where they share a pin. Times are on foot at 8 hours a day, and difficult terrain counts double.
 
@@ -484,7 +484,7 @@ Set the map scale to see a travel time. Adjust speed in miles or kilometres per 
 
 ### Journeys
 
-Set the map scale, then right-click a route in **Contents** and choose **Travel this route**, or right-click a place and choose **Party → Travel there**. The party sets out from where they stand. If they are nearer the far end, the route turns round.
+Set the map scale, then right-click a route in **Contents** and choose **Travel this route**, or drag the party's flag to a place and choose **Day by day**. The party sets out from where they stand. If they are nearer the far end, the route turns round.
 
 **Travel for a day** moves the party along the way, turns the calendar when they make camp, and rolls the weather plus one encounter check on the road and one at night. Pick **Slow**, **Normal** or **Fast** for each day. Each hexagon is the d20 roll: on 18 or higher something happens, rolled from your Encounter tables. Use **Roll again**, or **Roll one** when you want trouble anyway. Click the weather to roll it again. A campfire marks each camp, red when something happened. **Take back a day** undoes the day, the calendar included. **Copy log** copies the journey for a session note.
 
@@ -505,7 +505,7 @@ Right-click anywhere and choose **Roll → Encounter** or **Roll → Find**. **M
 
 **Contents → Mist over unexplored land** covers the map. The party clears it as they move. You see through it, but on the TV it is solid and hides the places under it. **Paint** clears or covers it by hand.
 
-A place can show players a question mark instead of its name, for rumours. Set **Players see** on the place. Right-click the flag and choose **Move party**, then click a place. You can also drag the flag near a marker to snap to it. Manual moves leave no footprints unless you enable **Track moves**. Use **Trail** at the bottom of the map to hide or clear existing footprints. **Light** turns the map to dusk or night, with a lantern around the party. The TV shows both.
+A place can show players a question mark instead of its name, for rumours. Set **Players see** on the place. Moves made by dragging the flag leave no footprints unless you enable **Track moves**. Use **Trail** at the bottom of the map to hide or clear existing footprints. **Light** turns the map to dusk or night, with a lantern around the party. The TV shows both.
 
 ## Calendar
 

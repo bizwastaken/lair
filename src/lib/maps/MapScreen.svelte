@@ -146,7 +146,7 @@
   let adjusting=$state(false);
 
   /** Put everything else down before drawing. */
-  function ready(){if(wordId)closeWord();begin();sel=null;editing=false;adding=false;posting=false;brush='';found=undefined;writing=false}
+  function ready(){if(wordId)closeWord();begin();sel=null;editing=false;adding=false;posting=arriving=false;asking=undefined;brush='';found=undefined;writing=false}
   function toggleMeasure(){
     const active=measuring;
     ready();
@@ -269,7 +269,7 @@
   let el = $state<HTMLDivElement>();
 
   async function load(mid: string) {
-    linking=false;noteQuery='';posting=false;drag=undefined;dial=undefined;begin();panel='';editing=false;index=[];failed=false;
+    linking=false;noteQuery='';posting=arriving=false;asking=ghost=undefined;drag=undefined;dial=undefined;begin();panel='';editing=false;index=[];failed=false;
     map = null;
     sel = null;
     nat = { w: 0, h: 0 };
@@ -335,7 +335,7 @@
     const target=map?.data.pins.find(p=>p.id===focus);
     if(target)locate(target);
     else if(focus==='party')findParty();
-    else if(focus==='place-party')posting=true;
+    else if(focus==='place-party')posting=arriving=true;
   }
 
   function wheel(e: WheelEvent, speed = readTable(app.settings.vttV1).zoomSpeed / 100) {
@@ -379,6 +379,7 @@
   }
   function move(e:PointerEvent){
     if(brush){brushAt=toMap(e);if(painting)paint(e)}
+    if(posting&&nat.w){const p=toMap(e);ghost=onMap(p)?snap(p)??p:undefined}
     if(!drag||drag.pointer!==e.pointerId)return;
     const dx=e.clientX-drag.sx,dy=e.clientY-drag.sy;
     if(!drag.moved&&Math.abs(dx)+Math.abs(dy)<=3)return;
@@ -418,7 +419,7 @@
       else if(drawing&&nat.w)plot(toMap(e));
       else if(posting&&nat.w){
         const at=toMap(e);
-        if(onMap(at)){posting=false;void moveParty(snap(at)??at)}
+        if(onMap(at))bring(snap(at)??at)
       }
       else if(writing&&nat.w)write(toMap(e));
       else if(wordId)closeWord();
@@ -461,7 +462,6 @@
       return [
         ...(page?[{label:'Open',run:()=>leave(page.id)},{label:'Beside',run:()=>beside(page.id)}]:[]),
         inside?{label:'Go in',run:()=>travel(pin.map!,[...path,id])}:{label:'Add map',run:()=>createInside(pin)},
-        ...(standing?.pin?.id!==pin.id&&nameOf(pin)?[{label:'Party',sub:[{label:'Put here',run:()=>moveParty(pin)},...(standing&&data.scale&&!trek?[{label:'Travel there',run:()=>travelTo(pin)}]:[])]}]:[]),
         {label:'Route',run:()=>plan(undefined,pin)},
         {label:'Edit',run:()=>{ready();sel=pin.id;editing=true}},
         {label:'Players',sub:([['all','See it'],['rumour','See a “?”'],['none','See nothing']] as const).map(([v,label])=>({label,on:sightOf(pin)===v,run:()=>setSight(pin,v)}))},
@@ -476,9 +476,8 @@
         {label:'Text',on:writing,run:()=>{if(here)write(p);else{ready();writing=true}}},
       ]},
       {label:'Measure',on:measuring,run:()=>{if(!measuring)toggleMeasure()}},
-      {label:'Party',on:posting,sub:[
-        here?{label:'Put here',run:()=>{ready();void moveParty(snap(p)??p)}}:{label:'Place them',run:()=>{ready();posting=true}},
-        ...(standing?[{label:'Find party',run:findParty},{label:'Choose a place',run:pickPartyPlace}]:[]),
+      {label:'Party',sub:[
+        ...(standing?[{label:'Find party',run:findParty}]:[]),
         ...trailChoices(),
         ...(trek?[{label:'Journey',on:panel==='journey',run:()=>{panel='';show('journey')}}]:[]),
       ]},
@@ -506,7 +505,6 @@
       {head:nameOf(pin)||'Unnamed place',icon:'map-pin'},
       ...(page?[{label:'Open page',icon:'file-text',run:()=>leave(page.id)},{label:'Open beside map',icon:'columns-2',run:()=>beside(page.id)}]:[]),
       ...(inside?[{label:'Open its map',icon:'map',run:()=>travel(pin.map!,[...path,id])}]:[{label:'Add a map inside',icon:'image-plus',run:()=>createInside(pin)}]),
-      ...(standing?.pin!==pin&&nameOf(pin)?[{label:'Move the party here',icon:'flag',run:()=>moveParty(pin)}]:[]),
       {label:'Start a route here',icon:'route',run:()=>plan(undefined,pin)},
       {sep:true},
       {label:'Edit place',icon:'pencil',run:()=>{sel=pin.id;editing=true}},
@@ -554,10 +552,11 @@
   function pinClick(e: MouseEvent, pin: MapPin) {
     e.stopPropagation();
     if(brush)return;
+    asking=undefined;
     if(wordId)closeWord();
     if(movedPin&&e.detail){movedPin=false;return}
     if(drawing)return plot(pin,pin.id);
-    if(posting){posting=false;return void moveParty(pin)}
+    if(posting)return bring(pin)
     if(placing)return;
     adding=false;
     if (!unlocked && pin.map && !pin.title&&!pin.pageId&&all.some(m=>m.id===pin.map))return travel(pin.map,[...path,id]);
@@ -643,7 +642,14 @@
   const SWATCHES = ['', ...inks.map(([,color])=>color), 'var(--ink)'];
 
   let posting=$state(false);
-  let carry=$state<{x:number;y:number;pin?:MapPin;pointer:number;sx:number;sy:number;moved:boolean}>();
+  /** The party has just reached the place this map shows, and the DM is asked where in it they are. */
+  let arriving=$state(false);
+  /** The flag follows the pointer until it is put down. */
+  let ghost=$state<{x:number;y:number}>();
+  /** `loose` is the flag taken from the plate at the bottom, which goes wherever the pointer is. */
+  let carry=$state<{x:number;y:number;pin?:MapPin;pointer:number;sx:number;sy:number;moved:boolean;loose?:boolean}>();
+  /** The place the flag was let go on, waiting for a yes. */
+  let asking=$state.raw<MapPin>();
   /** Where the right-click wheel is open, on screen and on the map, and the place it is about. */
   let dial=$state.raw<{x:number;y:number;spot:Waypoint;pin?:MapPin;extra?:Choice}>();
   let hoverId=$state(''),barHeight=$state(46);
@@ -792,7 +798,25 @@
     return snapPlace(present.filter(p=>nameOf(p)),at,nat.w*view.k,nat.h*view.k,
       p=>minor(p)||(p.shape||look.marker)==='dot'?0:markerSize(p)*.55);
   }
-  function pickPartyPlace(){ready();panel='';posting=true}
+  /** Put the flag down: on open ground at once, on a place after asking. */
+  function bring(at:MapPin|Waypoint){
+    const answered=arriving,pin='id' in at?at as MapPin:undefined;
+    posting=arriving=false;ghost=undefined;
+    if(pin&&!answered){sel=null;asking=pin}
+    else void moveParty(at);
+  }
+  /** Yes, they went there. A place with its own map opens, to say where in it they are. */
+  async function arrive(){
+    const pin=asking;asking=undefined;
+    if(!pin||!await moveParty(pin))return;
+    if(pin.map&&all.some(m=>m.id===pin.map))await travel(pin.map,[...path,id],'place-party');
+  }
+  const askTrip=$derived(asking&&tripsTo(asking)[0]);
+  const askAt=$derived.by(()=>{
+    if(!asking)return;
+    const x=view.x+asking.x*nat.w*view.k,y=view.y+asking.y*nat.h*view.k,under=y<barHeight+230;
+    return {x:Math.max(160,Math.min(size.w-160,x)),y:Math.max(barHeight+10,Math.min(size.h-70,y+(under?26:-62))),under};
+  });
   function clearTrail(){
     if(!map)return;
     map.data.trail=undefined;
@@ -815,7 +839,7 @@
     const pin=standing?.pin;
     showMenu(e,[
       ...(pin?[{label:'View place',icon:'map-pin',run:()=>{ready();sel=pin.id}}]:[]),
-      {label:'Move party',icon:'flag',run:pickPartyPlace},
+      ...(pin?.map&&all.some(m=>m.id===pin.map)?[{label:'Open its map',icon:'map',run:()=>travel(pin.map!,[...path,id],spot?.map===pin.map?'party':undefined)}]:[]),
       ...trailChoices().map(c=>({label:c.label,icon:'footprints',run:c.run!}))
     ]);
   }
@@ -827,21 +851,22 @@
     view={...view,x:size.w*.5-standing.x*nat.w*view.k,y:size.h*.5-standing.y*nat.h*view.k};
     touch();
   }
-  // Drag the standard to move the party. Letting go on a pin puts them at that place.
+  // Drag the standard to move the party. Letting go on a pin asks if they travelled there.
   let carried=false;
-  function lift(e:PointerEvent){
-    if(e.button!==0||drawing||placing||posting||brush||!standing)return;
+  function lift(e:PointerEvent,loose=false){
+    if(e.button!==0||drawing||placing||posting||brush||!nat.w||!standing&&!loose)return;
     e.stopPropagation();
-    carried=false;
+    carried=false;asking=undefined;
     (e.currentTarget as Element).setPointerCapture(e.pointerId);
-    carry={x:standing.x,y:standing.y,pointer:e.pointerId,sx:e.clientX,sy:e.clientY,moved:false};
+    carry={x:standing?.x??0,y:standing?.y??0,loose,pointer:e.pointerId,sx:e.clientX,sy:e.clientY,moved:false};
   }
   function haul(e:PointerEvent){
-    if(!carry||carry.pointer!==e.pointerId||!standing)return;
+    if(!carry||carry.pointer!==e.pointerId)return;
     e.stopPropagation();
     const dx=e.clientX-carry.sx,dy=e.clientY-carry.sy;
     if(!carry.moved&&Math.hypot(dx,dy)<=4)return;
-    const x=Math.max(0,Math.min(1,standing.x+(dx+flagShift)/view.k/nat.w)),y=Math.max(0,Math.min(1,standing.y+dy/view.k/nat.h));
+    const p=toMap(e),to=carry.loose||!standing?p:{x:standing.x+(dx+flagShift)/view.k/nat.w,y:standing.y+dy/view.k/nat.h};
+    const x=Math.max(0,Math.min(1,to.x)),y=Math.max(0,Math.min(1,to.y));
     const pin=e.altKey?undefined:snap(toMap(e))??snap({x,y});
     carry={...carry,moved:true,x:pin?.x??x,y:pin?.y??y,pin};
   }
@@ -849,11 +874,13 @@
     if(!carry||carry.pointer!==e.pointerId)return;
     e.stopPropagation();
     if(e.type==='pointerup')haul(e);
-    const {moved:went,x,y,pin}=carry;
+    const {moved:went,x,y,pin,loose}=carry;
     carry=undefined;
     if(!went||e.type!=='pointerup')return;
     carried=true;
-    if(pin?.id!==standing?.pin?.id||!pin)void moveParty(pin??{x,y});
+    // Let go back on the plate, or off the map: nothing happened.
+    if(loose&&(!onMap(toMap(e))||document.elementFromPoint(e.clientX,e.clientY)?.closest('.strip')))return;
+    if(!pin||pin.id!==standing?.pin?.id)bring(pin??{x,y});
   }
   const carriedFar=$derived(carry?.moved&&standing&&map?.data.scale?tripAlong([standing,carry]):undefined);
   function tripAlong(points:{x:number;y:number}[]){
@@ -1082,7 +1109,8 @@
     if (e.key === 'Escape'){
       if(dial){dial=undefined;return}
       if(carry){carry=undefined;return}
-      if(posting){posting=false;return}
+      if(asking){asking=undefined;return}
+      if(posting){posting=arriving=false;ghost=undefined;return}
       if(brush){brush='';return}
       if(writing){writing=false;return}
       if(wordId){closeWord();return}
@@ -1106,9 +1134,10 @@
 }} />
 
 {#snippet partyPlace()}
-  {#if standing}<button class="where" title="Find the party on this map" onclick={()=>{findParty();if(standing?.pin)sel=standing.pin.id}}>{nameNow(desk.location)}{#if spot?.name}<i>›</i>{nameNow(spot)}{/if}</button>
-  {:else if spot}<button class="where" title="Open the map they are on" onclick={()=>travel(spot!.map,[],'party')}>{nameNow(desk.location)}{#if spot.name}<i>›</i>{nameNow(spot)}{/if}</button>
-  {:else}<span class="where">{desk.location?nameNow(desk.location):'The party isn’t on a map yet'}</span>{/if}
+  {@const away=spot&&spot.map!==id?spot:undefined}
+  {#if away}<button class="where" title="Open the map they are on" onclick={()=>travel(away.map,standing?.pin?.map===away.map?[...path,id]:[],'party')}>{nameNow(desk.location)}{#if away.name}<i>›</i>{nameNow(away)}{/if}</button>
+  {:else if standing}<button class="where" title="Find the party on this map" onclick={()=>{findParty();if(standing?.pin)sel=standing.pin.id}}>{nameNow(desk.location)}{#if spot?.name}<i>›</i>{nameNow(spot)}{/if}</button>
+  {:else}<span class="where">{homeHere?'In '+nameNow(desk.location)+'. ':''}Drag the flag to where the party is.</span>{/if}
 {/snippet}
 
 <div class="map-screen chart-marks" style:--chart-paper={finish.paper} style:--chart-ink={finish.ink}
@@ -1306,19 +1335,21 @@
                 {/if}
               </button>
             {/each}
-            {#if standing&&!drawing}
-              {@const at=carry?.moved?carry:standing}
-              {#if carry?.moved}
-                <svg class="regions" width={nat.w} height={nat.h} aria-hidden="true"><path class="trek" d={'M'+standing.x*nat.w+' '+standing.y*nat.h+'L'+carry.x*nat.w+' '+carry.y*nat.h} stroke-width={5/view.k} stroke-dasharray={'0 '+10/view.k}/></svg>
+            {#if posting&&ghost}<span class="party-mark ghost" style:left={ghost.x*nat.w+'px'} style:top={ghost.y*nat.h+'px'} style:--flag={Math.max(.5,pinning)} style:transform={`scale(${1/view.k})`}><PartyFlag size={46*Math.max(.5,pinning)}/></span>{/if}
+            {#if (standing||carry?.moved||asking)&&!drawing}
+              {@const lifted=carry?.moved?carry:asking}
+              {@const at=lifted??standing!}
+              {#if lifted&&standing}
+                <svg class="regions" width={nat.w} height={nat.h} aria-hidden="true"><path class="trek" d={'M'+standing.x*nat.w+' '+standing.y*nat.h+'L'+lifted.x*nat.w+' '+lifted.y*nat.h} stroke-width={5/view.k} stroke-dasharray={'0 '+10/view.k}/></svg>
               {/if}
-              <button class="party-mark" class:lifted={carry?.moved} aria-label={'The party'+(standing.pin?' at '+nameOf(standing.pin):'')} title={carry?undefined:'Drag to a place or click for movement and trails. Hold Alt to move freely.'}
+              <button class="party-mark" class:lifted={carry?.moved} aria-label={'The party'+(standing?.pin?' at '+nameOf(standing.pin):'')} title={carry||asking?undefined:'Drag to move the party. Hold Alt to ignore nearby places.'}
                 style:left={at.x*nat.w+'px'} style:top={at.y*nat.h+'px'} style:--flag={Math.max(.5,pinning)}
-                style:transform={`scale(${1/view.k}) translate(${carry?.moved?0:flagShift}px, ${standing.pin&&!carry?.moved?-4:0}px)`}
-                onpointerdown={lift} onpointermove={haul} onpointerup={settle} onpointercancel={settle} onlostpointercapture={settle}
+                style:transform={`scale(${1/view.k}) translate(${lifted?0:flagShift}px, ${standing?.pin&&!lifted?-4:0}px)`}
+                onpointerdown={e=>lift(e)} onpointermove={haul} onpointerup={settle} onpointercancel={settle} onlostpointercapture={settle}
                 onclick={e=>{e.stopPropagation();if(carried){carried=false;return}partyMenu(e)}}
                 oncontextmenu={partyMenu}>
                 <PartyFlag size={46*Math.max(.5,pinning)}/>
-                {#if carry?.moved}<span class="haul">{carry.pin?'Link to '+nameOf(carry.pin):carriedFar?.far??'Here'}{#if carriedFar}<small>{carry.pin?carriedFar.far+' · ':''}{carriedFar.time}</small>{/if}</span>{/if}
+                {#if carry?.moved}<span class="haul">{carry.pin?nameOf(carry.pin):carriedFar?.far??'Here'}{#if carriedFar}<small>{carry.pin?carriedFar.far+' · ':''}{carriedFar.time}</small>{/if}</span>{/if}
               </button>
             {/if}
             {#if drawing==='territory'&&draft.length>2}
@@ -1550,7 +1581,6 @@
               <div class="trips">
                 {#each trips as t}<div><span>{t.label}</span><strong>{t.time}</strong><small>{t.far}</small></div>{/each}
                 <small>From the party, walking 8 hours a day</small>
-                <button class="btn small" onclick={()=>travelTo(selected!)}>Travel there</button>
               </div>
             {/if}
             {#if child}
@@ -1568,8 +1598,6 @@
               {#if pg}<button class="btn small primary" title="Shift or Ctrl click opens it beside the map" onclick={e=>e.shiftKey||e.ctrlKey||e.metaKey?beside(pg.id):leave(pg.id)}>Open page</button>
                 <button class="btn small" onclick={()=>beside(pg.id)}>Open beside</button>
               {:else}<button class="btn small primary" onclick={()=>editing=true}>Link a note</button>{/if}
-              {#if standing?.pin?.id!==selected.id&&nameOf(selected)}<button class="btn small" title="Also sets the location on the Party page" onclick={()=>moveParty(selected!)}>Party here</button>
-              {:else if child&&standing?.pin?.id===selected.id}<button class="btn small" onclick={()=>travel(child!.id,[...path,id],spot?.map===child!.id?'party':'place-party')}>{spot?.map===child.id?'Find them inside':'Place them inside'}</button>{/if}
             </div>
           {/if}
         </div>
@@ -1621,26 +1649,37 @@
               <button class="btn small" title="Players won't see it until you let them" onclick={keepFind}>Mark on the map</button>
               <button class="btn small ghost" onclick={()=>found=undefined}>Close</button></div>
           </div>
-        {:else if placing||drawing||adding||writing||posting||unlocked}
+        {:else if placing||drawing||adding||writing||posting&&!arriving||unlocked}
           <div class="float strip">
-            <span>{placing?'Click a spot to mark this place.':posting?'Click a place or any spot to put the party there.':drawing?'Click the map or a place. Backspace takes back a point.':writing?'Click the map where the text goes.':adding?'Click the map to mark a place. Hold Shift to keep adding.':'Drag places to move them.'}</span>
+            <span>{placing?'Click a spot to mark this place.':posting?'Click where the party is.':drawing?'Click the map or a place. Backspace takes back a point.':writing?'Click the map where the text goes.':adding?'Click the map to mark a place. Hold Shift to keep adding.':'Drag places to move them.'}</span>
             {#if unlocked&&!drawing}<button class="btn small" onclick={()=>unlocked=false}>Lock places</button>
-            {:else if !drawing&&!placing}<button class="btn small ghost" onclick={()=>{adding=false;writing=false;posting=false}}>Cancel</button>{/if}
+            {:else if !drawing&&!placing}<button class="btn small ghost" onclick={()=>{adding=false;writing=false;posting=false;ghost=undefined}}>Cancel</button>{/if}
           </div>
-        {:else}
+        {:else if !arriving}
           <div class="float strip party" aria-label="Party location">
-            <PartyFlag size={26}/>
+            <button class="flag" aria-label={standing?'Find the party':'Place the party'} title="Drag onto the map to move the party" onpointerdown={e=>lift(e,true)} onpointermove={haul} onpointerup={settle} onpointercancel={settle} onlostpointercapture={settle}
+              onclick={()=>{if(carried){carried=false;return}if(standing)findParty();else{ready();posting=true}}}><PartyFlag size={30}/></button>
             {@render partyPlace()}
-            {#if standing}<button class="btn small ghost" onclick={pickPartyPlace}>Move party</button>{/if}
             {#if map.data.trail?.length}<button class="btn small ghost" onclick={partyMenu}><Icon name="footprints" size={14}/>Trail</button>{/if}
             {#if trek&&panel!=='journey'}<button class="btn small" title={trek.name} onclick={()=>show('journey')}>{trek.days.length?'Day '+trek.days.length:'Set out'}</button>{/if}
             {#if moved}<button class="btn small ghost" title="Put the party back where they were" onclick={undoMove}>Undo</button>{/if}
-            {#if !standing}<button class="btn small" class:primary={homeHere||!desk.location} onclick={()=>{ready();posting=true}}>{homeHere?'Place them here':'Place party'}</button>
-            {:else if !standing.exact&&standing.pin?.map&&all.some(m=>m.id===standing!.pin!.map)}<button class="btn small" onclick={()=>travel(standing!.pin!.map!,[...path,id],spot&&spot.map!==id?'party':'place-party')}>{spot&&spot.map!==id?'Follow them in':'Place them inside'}</button>
-            {:else if standing.exact&&standing.pin?.map&&all.some(m=>m.id===standing!.pin!.map)}<button class="btn small" onclick={()=>travel(standing!.pin!.map!,[...path,id],'place-party')}>Place them inside</button>{/if}
           </div>
         {/if}
       </div>
+      {#if arriving}
+        <div class="float ask under" role="status" style:left="50%" style:top={barHeight+24+'px'}>
+          <strong>Where in {nameNow(home)||map.name} is the party now?</strong>
+          <div class="row"><small>Click a place or any spot on the map.</small><button class="btn small ghost" onclick={()=>{posting=arriving=false;ghost=undefined}}>Skip</button></div>
+        </div>
+      {/if}
+      {#if asking&&askAt}
+        <div class="float ask" class:under={askAt.under} role="dialog" aria-label="Party travel" style:left={askAt.x+'px'} style:top={askAt.y+'px'}>
+          <strong>Did the party {home?'go':'travel'} to {nameOf(asking)}?</strong>
+          {#if askTrip}<small>{askTrip.time} · {askTrip.far}</small>{/if}
+          <div class="row"><button class="btn small primary" {@attach (el:HTMLElement)=>el.focus({preventScroll:true})} onclick={arrive}>Yes</button><button class="btn small" onclick={()=>asking=undefined}>No</button>
+            {#if standing&&map.data.scale&&!trek&&!home}<button class="btn small ghost" title="Travel there one day at a time, with weather and encounters" onclick={()=>{const pin=asking!;asking=undefined;travelTo(pin)}}>Day by day</button>{/if}</div>
+        </div>
+      {/if}
       <div class="dock float" class:aired={tv.open&&!!tv.card}>
         {#if look.compass}<Rose size={40}/>{/if}
         {#if scaleBar}<div class="scale" style:width={scaleBar.pixels+'px'}>{scaleBar.text}<span></span></div>{/if}
@@ -1758,6 +1797,15 @@
   .party-mark:focus-visible{outline:none}
   .party-mark:is(:hover,:focus-visible) :global(.party-standard path:nth-of-type(1)){stroke:var(--brass)}
   .party-mark.lifted{cursor:grabbing;z-index:4}.party-mark.lifted .haul{pointer-events:none}
+  .party-mark.ghost{pointer-events:none;opacity:.75;z-index:4}
+  .flag{display:flex;margin:-4px 0 -4px -5px;padding:2px;cursor:grab;touch-action:none;border-radius:var(--radius-sm)}
+  .flag:hover{background:color-mix(in srgb,var(--accent) 16%,transparent)}
+  .flag:active{cursor:grabbing}
+  .ask{position:absolute;z-index:8;width:max-content;max-width:min(360px,calc(100% - 28px));translate:-50% -100%;display:grid;gap:7px;padding:12px 14px;font:13px var(--font-ui)}
+  .ask.under{translate:-50% 0}
+  .ask strong{font:600 17px/1.25 var(--font-display);overflow-wrap:anywhere}
+  .ask .row{align-items:center}
+  .ask small{color:var(--ink-2);font-size:13px}
   .haul{position:absolute;left:14px;top:8px;white-space:nowrap;border-radius:8px;background:var(--chart-paper);color:var(--chart-ink);padding:5px 11px;font:600 14.5px/1.3 var(--font-ui);text-align:left}
   .haul small{display:block;font:13px var(--font-ui)}
   .trek{fill:none;stroke:var(--route-ink);stroke-linecap:round}
