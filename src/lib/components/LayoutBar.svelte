@@ -2,7 +2,7 @@
   import Icon from './Icon.svelte';
   import type {Snippet} from 'svelte';
   let {label,items,layouts,finish,cancel}:{
-    label:string;items:Snippet;layouts:Snippet;finish:()=>void;cancel:()=>void
+    label:string;items:Snippet;layouts?:Snippet;finish:()=>void;cancel:()=>void
   }=$props();
   let open=$state(''),bar:HTMLElement;
   function toggle(key:string){open=open===key?'':key}
@@ -13,13 +13,13 @@
 <svelte:window onclick={e=>{if(e.target instanceof Element&&bar.contains(e.target)&&e.target.closest('.list button'))open=''}} onpointerdown={e=>{if(!bar.contains(e.target as Node))open=''}} onkeydowncapture={key}/>
 <div class="tray" bind:this={bar} role="region" aria-label="Arrange layout">
   <button class="btn small" aria-expanded={open==='add'} onclick={()=>toggle('add')}><Icon name="plus" size={14}/>Add {label}</button>
-  <button class="btn small ghost" aria-expanded={open==='layout'} onclick={()=>toggle('layout')}>Layouts<Icon name="chevron-down" size={14}/></button>
+  {#if layouts}<button class="btn small ghost" aria-expanded={open==='layout'} onclick={()=>toggle('layout')}>Layouts<Icon name="chevron-down" size={14}/></button>{/if}
   <span></span>
   <button class="btn small ghost" onclick={cancel}>Cancel</button>
   <button class="btn small primary" onclick={finish}>Done</button>
   {#if open}
     <div class="list">
-      {#if open==='add'}{@render items()}{:else}{@render layouts()}{/if}
+      {#if open==='add'}{@render items()}{:else}{@render layouts?.()}{/if}
     </div>
   {/if}
 </div>

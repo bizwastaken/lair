@@ -1496,28 +1496,28 @@
             <button title="Close place" onclick={()=>{sel=null;editing=false}}><Icon name="x" size={15}/></button>
           </div>
           {#if editing}
-            <h3 class="display">{pg?'Edit place':nameOf(selected)||'New place'}</h3>
+            <h3 class="display">{pg?'Edit place':'Place'}</h3>
             {#key selected.id}
               {@const target=selected}
-              {#if !pg}
-                <input class="input" aria-label="Name" bind:value={target.label} oninput={touch} placeholder="Name this place" />
-              {/if}
-              <PinLink pin={target} page={pg} attach={p=>attach(target,p)}/>
+              <PinLink pin={target} page={pg} finish={()=>editing=false} rename={value=>{target.label=value;touch()}} attach={p=>attach(target,p)}/>
             {/key}
-            <label class="line">Map inside
+            <details class="nested" open={!!child}>
+              <summary><Icon name="map" size={14}/>{child?.name||'Map inside'}<Icon name="chevron-down" size={14}/></summary>
+              <label class="line">Map inside
               <select class="input" aria-label="Map inside" bind:value={selected.map} onchange={touch}>
                 <option value={undefined}>None</option>
                 {#each all.filter(m=>!blocked.has(m.id)||m.id===selected?.map) as m (m.id)}<option value={m.id}>{m.name}</option>{/each}
               </select>
             </label>
             {#if !child}<button class="btn small" disabled={creating} onclick={()=>createInside(selected!)}>Add a new map inside</button>{/if}
+            </details>
             <label class="line">Players see
               <select class="input" aria-label="Players see" value={sightOf(selected)} onchange={e=>setSight(selected!,e.currentTarget.value as 'all')}>
                 <option value="all">The place</option><option value="rumour">A question mark</option><option value="none">Nothing</option>
               </select>
             </label>
-            <label class="check"><input type="checkbox" bind:checked={selected.major} onchange={touch}/>Prominent</label>
-            <details class="extra"><summary>Marker, colour and layer</summary>
+            <details class="extra marker"><summary><Icon name="map-pin" size={14}/>Marker settings<Icon name="chevron-down" size={14}/></summary>
+              <label class="check"><input type="checkbox" bind:checked={selected.major} onchange={touch}/>Prominent</label>
               <div class="marks">
                 <button class:on={!selected.symbol} onclick={()=>{selected!.symbol=undefined;touch()}}>Auto</button>
                 {#each marks as symbol}
@@ -1540,7 +1540,7 @@
                 <option value={undefined}>Map default</option><option value="always">Always</option><option value="hover">On hover</option>
               </select></label>
             </details>
-            <div class="row">
+            <div class="row actions">
               <button class="btn small primary" onclick={() => editing=false}>Done</button>
               <button class="btn small ghost danger" onclick={() => removePin(selected.id)}>Remove from map</button>
             </div>
@@ -1673,7 +1673,7 @@
   .crumb{flex:none;max-width:150px;overflow:hidden;text-overflow:ellipsis;font-size:14px;color:var(--ink-2);padding:4px 6px;border-radius:6px}
   .crumb:hover{color:var(--ink);background:color-mix(in srgb,var(--ink) 7%,transparent)}
   .sep{color:var(--ink-3)}
-  .name{background:none;border:none;color:var(--ink);font-size:19px;min-width:110px;flex:1;width:12%;padding:2px 6px;border-radius:6px;text-overflow:ellipsis}
+  .name{background:none;border:none;color:var(--ink);font-size:19px;min-width:110px;flex:1;width:12%;height:32px;line-height:24px;padding:6px 6px 2px;border-radius:6px;text-overflow:ellipsis}
   .note-picker{position:absolute;top:calc(100% + 6px);right:0;display:grid;gap:4px;padding:10px;width:min(320px,100%);max-height:55cqh;overflow:auto;background:var(--bg-raised);color:var(--ink)}
   .note-picker div,.note-picker .tool{display:flex;align-items:center;justify-content:space-between;gap:6px}
   .note-picker .tool{text-align:left;white-space:normal;overflow-wrap:anywhere}
@@ -1792,7 +1792,14 @@
   .check input{accent-color:var(--accent)}
   .extra{border-block:1px solid var(--line);padding:8px 0;display:block}
   .extra summary{cursor:pointer;font:14px var(--font-ui);color:var(--ink-2)}
-  .extra>*+*{margin-top:9px}
+  .extra>*+*,.nested>*+*{margin-top:9px}
+  .place .nested{padding-block:9px;border-block:1px solid var(--line)}
+  .nested .btn{width:100%}
+  .place .nested summary,.place .marker summary{display:flex;align-items:center;gap:7px;cursor:pointer;font:500 13px var(--font-ui);color:var(--ink);overflow-wrap:anywhere}
+  .place summary :global(svg:last-child){margin-left:auto;flex:none}
+  .place [open] summary :global(svg:last-child){transform:rotate(180deg)}
+  .actions{justify-content:space-between}
+  .actions .primary{min-width:74px}
   .marks{display:flex;flex-wrap:wrap;gap:2px}
   .marks button{padding:5px;color:var(--ink);border-radius:5px;font-size:13px}
   .marks button.on,.marks button:hover{color:var(--accent);background:var(--bg-input)}

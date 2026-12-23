@@ -7,6 +7,7 @@
   import {isPartyMember} from '../noteFolders';
   import {fmtIso,fmtLong} from '../calendar';
   import {pageMenu,showMenu} from '../contextmenu.svelte';
+  import DeskTools from './DeskTools.svelte';
   import CalendarWidget from '../widgets/CalendarWidget.svelte';
   import {hinted} from '../shortcuts.svelte';
   import {moduleForView} from '../modules/core';
@@ -43,6 +44,7 @@
   const drafting=$derived(!!draft.body.trim());
   const played=$derived(sessionDesk(sessions,feed.sources));
 
+  const recent=$derived([...app.pinned,...app.recent.filter(p=>!p.pinned)].slice(0,6));
   let scroller=$state<HTMLElement>();
   $effect(()=>{void desk;if(scroller)scroller.scrollTop=0});
 
@@ -159,10 +161,9 @@
             </section>
           {:else}
             <CalendarWidget dashboard/>
+            {#if app.moduleOn('travel')}<DeskTools/>{/if}
             <div class="agenda">
-              {#if threadsOn}
-                <ThreadsPanel dashboard items={feed.threads} loaded={feed.loaded} failed={feed.failed} retry={feed.retry}/>
-              {/if}
+              <h2>Campaign notes</h2>
               {#if played.next||played.last}
                 <section aria-label="Sessions">
                   {#each [played.next,played.last] as item,i}
@@ -175,7 +176,26 @@
                   {/each}
                 </section>
               {/if}
+              <section aria-label="Pinned and recent notes">
+                {#each recent.filter(p=>p.id!==played.next?.page.id&&p.id!==played.last?.page.id) as p (p.id)}
+                  {@const type=app.typeById.get(p.type_id)}
+                  <button class="entry" data-preview={p.id} onclick={e=>app.openPage(p.id,e)} oncontextmenu={e=>showMenu(e,pageMenu(p.id))}>
+                    <Icon name={p.pinned?'pin':type?.icon||'file-text'} size={15}/><b>{p.title}</b><small>{p.subtype||type?.name}</small>
+                  </button>
+                {:else}
+                  {#if !played.last&&!played.next}
+                    <div class="row">
+                      <button class="btn" onclick={()=>app.openGallery(sessionId)}><Icon name="plus" size={14}/>Session note</button>
+                      <button class="btn" onclick={()=>app.chooseNote(ids.get('location')??'location')}><Icon name="plus" size={14}/>Location</button>
+                      <button class="btn" onclick={()=>app.chooseNote(ids.get('quest')??'quest')}><Icon name="plus" size={14}/>Quest</button>
+                    </div>
+                  {/if}
+                {/each}
+              </section>
             </div>
+            {#if threadsOn}
+              <ThreadsPanel dashboard items={feed.threads} loaded={feed.loaded} failed={feed.failed} retry={feed.retry}/>
+            {/if}
           {/if}
         </div>
       {/if}
@@ -229,9 +249,12 @@
   .story .prose{max-width:78ch;font-size:15px;line-height:1.6}
   .cast h3{display:flex;align-items:center;justify-content:space-between;margin:12px 0 2px;font:600 16px/1.2 var(--font-display);color:var(--h1)}
   .cast h3:first-child{margin-top:0}
-  .overview{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;gap:clamp(22px,4cqw,64px);margin:24px auto 0}
-  .agenda{display:grid;gap:20px;grid-template-columns:minmax(0,1fr)}
-  .agenda small{min-width:84px}
+  .overview{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;gap:28px clamp(20px,3cqw,44px);margin:24px auto 0}
+  .agenda{display:grid;gap:0;grid-template-columns:minmax(0,1fr)}
+  .agenda h2{display:block;font-size:24px;margin:0 0 12px}
+  .agenda h2::after{content:"";display:block;width:120px;height:3px;margin-top:3px;background:var(--brass)}
+  .agenda small{max-width:42%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+  .agenda .entry :global(svg){color:var(--accent)}
   @container(max-width:800px){.overview{grid-template-columns:minmax(0,1fr)}}
   h2{display:flex;align-items:center;gap:9px;margin:0 0 9px;font:600 20px/1.2 var(--font-display);color:var(--h1)}
   .link{font:500 12.5px var(--font-ui);color:var(--link);text-align:left}

@@ -10,7 +10,7 @@
 
   import {cardTypeIds} from '../seed';
   import {foldersFor,characterGroup,isPartyMember,noteKinds} from '../noteFolders';
-  import RealmIndex from './RealmIndex.svelte';
+  import AtlasFolders from './AtlasFolders.svelte';
   import {untrack} from 'svelte';
   let { id, initial, folder, find }: { id: string; initial?:string; folder?:string; find?:string } = $props();
 
@@ -22,7 +22,7 @@
   const party = $derived(people && isPartyMember(initial ?? ''));
   const collection = $derived(party ? 'party.' + id : id);
   const viewKey = $derived('noteView.' + collection + (atlas && folder ? '.folder' : ''));
-  function show(view: 'realm' | 'cards' | 'table' | 'overview' | 'people') {
+  function show(view: 'folders' | 'cards' | 'table' | 'overview' | 'people') {
     if (view !== 'people' && !atlas) keepSearch('', '');
     if (mode !== view) app.setSetting(viewKey, view).catch(() => app.notify('Could not save this view.', 'error'));
   }
@@ -45,7 +45,7 @@
   const shelf=$derived(atlas?kindGroups.map(g=>({label:g.label,kinds:g.kinds,count:entries.filter(p=>inKinds(g.kinds,p.subtype)).length})):[]);
   const opened=$derived(atlas&&folder?shelf.find(g=>g.label===folder):undefined);
   const mode = $derived((app.settings[viewKey] === 'table' && (atlas || (!folder && !find))) || (sessions && app.settings[viewKey] !== 'cards') ? 'table' :
-    atlas && !opened && app.settings[viewKey] !== 'cards' ? 'realm' :
+    atlas && !opened && app.settings[viewKey] !== 'cards' ? 'folders' :
     party && app.settings[viewKey] !== 'cards' ? 'overview' :
     people && !party && (folder || find || app.settings[viewKey] !== 'cards') ? 'people' : 'cards');
   let was=untrack(()=>folder);
@@ -68,7 +68,7 @@
       <div class="tools">
         <div class="seg">
           {#if quests&&app.moduleOn('quests')}<button onclick={()=>app.go({name:'quests'})}>Journal</button>{/if}
-          {#if atlas&&!opened}<button aria-pressed={mode === 'realm'} class:on={mode === 'realm'} onclick={() => show('realm')}>Realm</button>{/if}
+          {#if atlas&&!opened}<button aria-pressed={mode === 'folders'} class:on={mode === 'folders'} onclick={() => show('folders')}>Folders</button>{/if}
           {#if party}<button aria-pressed={mode === 'overview'} class:on={mode === 'overview'} onclick={() => show('overview')}>Overview</button>{/if}
           {#if people && !party}<button aria-pressed={mode === 'people'} class:on={mode === 'people'} onclick={() => show('people')}>List</button>{/if}
           <button aria-pressed={mode === 'cards'} class:on={mode === 'cards'} onclick={() => show('cards')}>{quests?'Board':'Cards'}</button>
@@ -92,7 +92,7 @@
           {#each opened.kinds as s}<button class="chip" class:on={sub === s} onclick={() => (sub = s)}>{s}</button>{/each}
         {/if}
       </nav>
-    {:else if atlas && mode !== 'realm'}
+    {:else if atlas && mode !== 'folders'}
       <div class="subs">
         <select class="input" aria-label="Location folder" value="" onchange={e=>app.go({name:'type',id,folder:e.currentTarget.value})}>
           <option value="">All folders</option>
@@ -123,8 +123,8 @@
       <PartyOverview members={pages}/>
     {:else if mode === 'people'}
       <PeopleList {find} {folder} onchange={keepSearch}/>
-    {:else if mode === 'realm'}
-      <RealmIndex folders={shelf} open={folder=>app.go({name:'type',id,folder})}/>
+    {:else if mode === 'folders'}
+      <AtlasFolders folders={shelf} open={folder=>app.go({name:'type',id,folder})}/>
     {:else if !pages.length}
       <div class="empty glass">
         <p>No {party ? 'party members' : sub || opened?.label.toLowerCase() || type.plural.toLowerCase()} yet.</p>

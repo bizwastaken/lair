@@ -3,11 +3,12 @@
   import groups from './dmScreen.json';
 
   /** Rules to glance at during play: a button for each, search across all of them. */
-  let { off, columns }: { off: string[]; columns: number } = $props();
+  let { off, columns, preview=false }: { off: string[]; columns: number; preview?: boolean } = $props();
   interface Part { head?: string[]; rows?: string[][]; notes?: string[] }
   interface Item { title: string; short: string; sub?: string; blurb?: string; stat?: string; parts: Part[] }
   const all = groups as { name: string; items: Item[] }[];
-  const tool = $derived(app.sidekick);
+  const sample = $state({topic:''});
+  const tool = $derived(preview ? sample : app.sidekick);
   let query = $state('');
   const text = (group: string, it: Item) => [group, it.title, it.short, it.blurb, ...it.parts.flatMap(p => [...p.head ?? [], ...(p.rows ?? []).flat(), ...p.notes ?? []])].join(' ').toLowerCase();
   const index = all.map(g => ({ ...g, items: g.items.map(it => ({ it, text: text(g.name, it) })) }));
@@ -15,7 +16,7 @@
     const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
     return index.map(g => ({ name: g.name, items: g.items.filter(x => !off.includes(x.it.title) && words.every(w => x.text.includes(w))).map(x => x.it) })).filter(g => g.items.length);
   });
-  const topic = $derived(all.flatMap(g => g.items).find(it => it.title === tool.topic));
+  const topic = $derived(all.flatMap(g => g.items).find(it => it.title === tool.topic && !off.includes(it.title)));
   function open(it: Item) { tool.topic = it.title; }
 </script>
 
@@ -47,7 +48,7 @@
 <style>
   .input { width:100%; height:38px; }
   h4 { margin:14px 0 6px; font:500 13px/1.4 var(--font-ui); color:var(--ink-2); }
-  .grid { display:grid; grid-template-columns:repeat(var(--columns),minmax(0,1fr)); gap:6px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,max(86px,calc((100% + 6px) / var(--columns) - 6px))),1fr)); gap:6px; }
   .grid button { min-height:36px; padding:6px 1px; font-size:12.5px; line-height:1.2; overflow-wrap:anywhere; color:var(--ink); background:var(--bg-input); border:1px solid var(--line); border-radius:var(--radius-sm); }
   .grid button:hover { border-color:var(--accent); color:var(--accent); }
   .head { display:flex; align-items:center; gap:10px; margin-bottom:8px; }
