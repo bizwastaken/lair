@@ -34,17 +34,20 @@ export async function readPicture(file:File,max=1800):Promise<Picture>{
 /** Read an image file, scale it down to `max` px on its longest side, and return a JPEG/WebP data URL. */
 export const fileToDataUrl=(file:File,max=1800):Promise<string>=>readPicture(file,max).then(p=>p.url);
 
-/** Ask for a file. Null when none was chosen. */
-export function pickFile():Promise<File|null>{
+/** Ask for pictures. Empty when none were chosen. */
+export function pickFiles(multiple=true):Promise<File[]>{
   return new Promise(resolve=>{
     const input=document.createElement('input');
     input.type='file';
     input.accept='image/*';
-    input.oncancel=()=>resolve(null);
-    input.onchange=()=>resolve(input.files?.[0]??null);
+    input.multiple=multiple;
+    input.oncancel=()=>resolve([]);
+    input.onchange=()=>resolve([...input.files??[]]);
     input.click();
   });
 }
+/** Ask for one picture. Null when none was chosen. */
+export const pickFile=():Promise<File|null>=>pickFiles(false).then(files=>files[0]??null);
 export async function pickImage(max?:number):Promise<string|null>{
   const file=await pickFile();
   return file?fileToDataUrl(file,max).catch(()=>null):null;
