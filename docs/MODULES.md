@@ -67,7 +67,7 @@ gamemaster.panel((values) => [
 
 | Call | What it does |
 | --- | --- |
-| `panel(draw)` | Adds the module to the Modules panel, at the bottom of the notes sidebar. A tool is in the Tools menu too. `draw(values)` returns blocks, and may be async. It runs again after every input, button or `refresh()`. The DM can also put the panel on the Dashboard as a widget; both show the same values, so keep it readable at 260 pixels wide. |
+| `panel(draw)` | Adds the module to the Modules panel, at the bottom of the notes sidebar. A tool is in the Tools menu too. `draw(values)` returns blocks, and may be async. It runs again after every input, button or `refresh()`. The DM can also put the panel on the Dashboard as a widget; both show the same values, so keep it readable at 260 pixels wide. The DM can choose between three sizes there, and it scrolls when it is taller. |
 | `refresh()` | Draw the panel again. |
 | `command({id, name, icon}, run)` | Adds a command to search (Ctrl/Cmd + K) and to Settings › Hotkeys. |
 | `on(event, fn)` | Listen for an event. Returns a function that stops listening. |
