@@ -71,3 +71,12 @@ test('A ready-made look keeps the words, and how the picture sits',()=>{
   }
   assert.equal(wear(LOOKS[0].design,mine).size,100);
 });
+
+test('A cover is recognised by its style, and one made by hand is left alone',async()=>{
+  const {sameLook}=await import('../src/lib/coverDesign.ts');
+  for(const l of LOOKS)for(const o of LOOKS)assert.equal(sameLook(wear(l.design,PLAIN_COVER),wear(o.design,PLAIN_COVER)),l===o,l.id+' '+o.id);
+  assert.ok(sameLook({...wear(LOOKS[1].design,PLAIN_COVER),x:3,y:4,size:200,text:'Mine'},wear(LOOKS[1].design,PLAIN_COVER)));
+  const own=coverDesign({font:'script',align:'right',size:77,line:99});
+  assert.ok(!LOOKS.some(l=>sameLook(wear(l.design,own),own)));
+  assert.deepEqual(coverDesign(own),own);assert.deepEqual(wear(own,own),own);
+});

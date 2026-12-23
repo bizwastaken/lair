@@ -78,12 +78,14 @@ export const LOOKS:{id:string;name:string;design:Partial<CoverDesign>}[]=[
   {id:'gilded',name:'Gilded',design:{font:'carved',bold:false,spacing:3,color:'#e8b46e',border:'double',dim:12,y:50}},
   {id:'gothic',name:'Gothic',design:{font:'horror',size:135,line:88,y:90}},
   {id:'folk',name:'Folk tale',design:{font:'storybook',size:115,behind:'band',y:86}},
-  {id:'letter',name:'Letter',design:{font:'script',bold:false,size:135,y:45}},
-  {id:'modern',name:'Modern',design:{font:'plain',caps:true,spacing:14,size:66,smallSize:80,align:'left',x:0,y:4}},
 ];
 /** This look, keeping the DM's words, and how the picture sits. */
 export const wear=(look:Partial<CoverDesign>,d:CoverDesign):CoverDesign=>({...LOOK,...look,
   text:d.text,showText:d.showText,small:d.small,showSmall:d.showSmall,ownFont:d.ownFont,zoom:d.zoom,px:d.px,py:d.py});
+
+/** Whether two covers are the same style, wherever the words sit and however large they are. */
+const MOVED=new Set<string>(['text','showText','small','showSmall','ownFont','size','x','y','zoom','px','py']);
+export const sameLook=(a:CoverDesign,b:CoverDesign)=>(Object.keys(PLAIN_COVER) as (keyof CoverDesign)[]).every(k=>MOVED.has(k)||a[k]===b[k]);
 
 /** Capitals and the broad fonts take more room for the same words. */
 const broad=(d:CoverDesign)=>(d.caps?1.2:1)*({carved:1.2,uncial:1.15,western:1.15,future:1.25,typewriter:1.1}[d.font]??1);
