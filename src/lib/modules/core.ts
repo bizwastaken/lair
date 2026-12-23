@@ -19,7 +19,7 @@ export const CORE_MODULES:CoreModule[]=[
   {id:'encounters',name:'Encounter Builder',icon:'layers',group:'Preparation',tools:['Encounter Builder'],text:'Balance fights against your party.'},
   {id:'statblocks',name:'Statblock Builder',icon:'scroll-text',group:'Preparation',tools:['Statblock Builder'],text:'Make and edit your own creatures.'},
   {id:'shops',name:'Shops',icon:'store',group:'Preparation',tools:['Shops'],text:'Stock shops and record sales.'},
-  {id:'templates',name:'Templates',icon:'scroll-text',group:'Preparation',tools:['Templates'],text:'Start notes from a layout.'},
+  {id:'templates',name:'Templates',icon:'file-text',group:'Preparation',tools:['Templates'],text:'Start notes from a layout.'},
   {id:'notepad',name:'Notepad',icon:'feather',group:'Preparation',views:['notepad'],text:'Write down quick ideas before they have a home.'},
   {id:'cartography',name:'Cartography',icon:'map',group:'World',views:['maps','map'],text:'World maps with pins, routes and territories.'},
   {id:'timeline',name:'Timeline',icon:'chart-gantt',group:'World',views:['timeline'],text:'See dated notes in order on your calendar.'},

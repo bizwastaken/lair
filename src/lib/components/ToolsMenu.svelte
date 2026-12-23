@@ -9,10 +9,9 @@
   import {detached} from '../panes.svelte';
   import Icon from './Icon.svelte';
 
-  // Grouped by where a tool opens, so the menu says what a click will do.
+  // Only tools that open beside the page. Those that open as a page are at the foot of the notes sidebar.
   const sections=$derived([
-    {title:'Beside your page',list:availableTools().filter(t=>!wideTool(t))},
-    {title:'As a page',list:availableTools().filter(wideTool)}
+    {title:'Beside your page',list:availableTools().filter(t=>!wideTool(t))}
   ].filter(s=>s.list.length));
   let root:HTMLElement, trigger:HTMLButtonElement;
   let open=$state(false);

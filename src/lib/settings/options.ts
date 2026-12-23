@@ -24,7 +24,7 @@ export const OPTIONS:Option[]=[
   {tab:'interface',section:'Toolbar',key:'sidekickButton',label:'Sidekick button',hint:'Sidekick stays in the Tools menu when this is off.'},
   {tab:'interface',section:'Toolbar',key:'shortcutHints',label:'Show shortcuts in menus'},
   {tab:'interface',section:'Notes sidebar',key:'showPinned',label:'Pinned notes'},
-  {tab:'interface',section:'Notes sidebar',key:'showAssets',label:'Assets',hint:'Encounters, shops, roll tables and templates.'},
+  {tab:'interface',section:'Notes sidebar',key:'showAssets',label:'Assets',hint:'Your saved encounters and shops.'},
   {tab:'interface',section:'Notes sidebar',key:'showLibrary',label:'Library',hint:'Compendium and rules glossary.'},
   {tab:'interface',section:'Notes sidebar',key:'showCounts',label:'Number of notes in each group'},
   {tab:'interface',section:'Motion',key:'reduceMotion',label:'Reduce motion',hint:'Turn off fades and slides.'},
