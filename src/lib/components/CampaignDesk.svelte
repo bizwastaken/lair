@@ -83,21 +83,18 @@
   <Home/>
   <button class="btn board-exit" onclick={()=>app.go({name:'home'})}><Icon name="book-open" size={15}/> Dashboard</button>
 {:else}
-  <article class:parchment={app.paintings} bind:this={scroller}>
-    <div class="paper">
-      <header>
-        {#if app.paintings}<Painting scope="dashboard" painting="departure" custom={app.settings.banner?app.asset(String(app.settings.banner)):''}/>
-        {:else if app.settings.banner}<div class="photo" style:background-image={'url("'+app.asset(String(app.settings.banner))+'")'}></div>
-        {:else}<Frontispiece/>{/if}
-        <h1 class:painted-title={app.paintings}>{app.settings.name||'Gamemaster'}</h1>
-        <div class="facts">
-          {#if short}<span><Icon name="book-open" size={14}/>{kindName(app.kind)}</span>{/if}
-          {#if app.moduleOn('timeline')}<button onclick={()=>app.go({name:'timeline'})}><Icon name="calendar-days" size={14}/>{fmtLong(app.calendar,app.today)}</button>{/if}
-          {#if place}<button data-preview={place.id} onclick={e=>app.openPage(place.id,e)}><Icon name="map-pin" size={14}/>{place.title}</button>
-          {:else if partyDesk?.location&&!liveSpot(partyDesk)}<span><Icon name="map-pin" size={14}/>{partyDesk.location.name}</span>{/if}
-        </div>
-      </header>
-
+  <article class:parchment={app.paintings} class:lap={app.paintings&&!desk&&!!party.length} bind:this={scroller}>
+    <header>
+      {#if app.paintings}<Painting scope="dashboard" painting="departure" custom={app.settings.banner?app.asset(String(app.settings.banner)):''}/>
+      {:else if app.settings.banner}<div class="photo" style:background-image={'url("'+app.asset(String(app.settings.banner))+'")'}></div>
+      {:else}<Frontispiece/>{/if}
+      <h1 class:painted-title={app.paintings}>{app.settings.name||'Gamemaster'}</h1>
+      <div class="facts">
+        {#if short}<span><Icon name="book-open" size={14}/>{kindName(app.kind)}</span>{/if}
+        {#if app.moduleOn('timeline')}<button onclick={()=>app.go({name:'timeline'})}><Icon name="calendar-days" size={14}/>{fmtLong(app.calendar,app.today)}</button>{/if}
+        {#if place}<button data-preview={place.id} onclick={e=>app.openPage(place.id,e)}><Icon name="map-pin" size={14}/>{place.title}</button>
+        {:else if partyDesk?.location&&!liveSpot(partyDesk)}<span><Icon name="map-pin" size={14}/>{partyDesk.location.name}</span>{/if}
+      </div>
       <div class="bar">
       <nav aria-label="World views">
         {#each screens as [view,label,icon] (view)}
@@ -111,6 +108,8 @@
         <button class="wayfarer" class:live aria-haspopup="dialog" aria-label={'Wayfarer '+link.toLowerCase()} title={linkHint} onclick={()=>sync=true}><i></i>{link}</button>
       {/if}
       </div>
+    </header>
+    <div class="paper">
       {#if sync}<WayfarerDialog combat={initiative.combat} close={()=>sync=false}/>{/if}
 
       {#if desk}
@@ -186,19 +185,25 @@
 
 <style>
   article{height:100%;overflow-y:auto;background:var(--bg-note);container-type:inline-size;font:14px/1.45 var(--font-ui)}
-  .paper{max-width:calc(1240px + clamp(28px,4.8cqw,80px));margin:auto;padding:18px clamp(14px,2.4cqw,40px) var(--pet-clearance,50px)}
+  /* The banner runs edge to edge. What is in it lines up with the page below. */
+  article{--side:max(clamp(14px,2.4cqw,40px),calc(50cqw - 620px))}
+  .paper{padding:18px var(--side) var(--pet-clearance,50px)}
+  /* The party's cards sit half on the banner, as they do on Wayfarer. */
+  .lap header{padding-bottom:96px}
+  .lap .paper{position:relative;z-index:1;margin-top:-84px;padding-top:0}
   .board-exit{position:absolute;top:12px;right:18px;background:var(--bg-raised);z-index:6}
 
-  header{position:relative;isolation:isolate;min-height:104px;padding:18px clamp(20px,2.4cqw,36px);display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden;border-bottom:1px solid var(--line-strong)}
+  header{position:relative;isolation:isolate;min-height:104px;padding:18px var(--side) 12px;display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden;border-bottom:1px solid var(--line-strong)}
   .photo{position:absolute;inset:0 0 0 58%;background:center/cover}
   h1{position:relative;margin:0 0 7px;font:600 clamp(28px,2.7cqw,40px)/1.05 var(--font-display);letter-spacing:-.02em;overflow-wrap:anywhere}
   .facts{position:relative;display:flex;flex-wrap:wrap;gap:4px 20px;font-size:13px;color:var(--ink-2)}
   .facts>*{display:flex;align-items:center;gap:7px}
   .facts button:hover{text-decoration:underline;text-underline-offset:3px}
-  .parchment header{min-height:var(--banner-height,clamp(132px,17cqw,262px))}
+  .parchment header{min-height:var(--banner-height,clamp(150px,15cqw,240px))}
+  .parchment.lap header{min-height:var(--banner-height,clamp(270px,23cqw,400px))}
   .parchment .facts{color:var(--on-art);text-shadow:0 1px 4px #201107}
 
-  .bar{display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding:10px 0 14px}
+  .bar{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding-top:12px}
   nav{display:flex;flex-wrap:wrap;gap:4px}
   nav button,.wayfarer,.planner{display:flex;align-items:center;gap:7px;height:34px;padding:0 12px;font-size:13px;font-weight:500;color:var(--ink-2);border-radius:var(--radius-sm)}
   nav button :global(svg),.planner :global(svg){color:var(--accent)}
@@ -207,6 +212,13 @@
   .wayfarer i{width:9px;height:9px;border-radius:50%;background:var(--danger)}
   .wayfarer.live i{background:var(--good)}
   nav button:hover,.wayfarer:hover,.planner:hover{color:var(--ink);background:var(--accent-soft)}
+  nav{margin-left:-12px}
+  .parchment :is(nav button,.wayfarer){color:var(--on-art);text-shadow:0 1px 4px #201107}
+  .parchment nav button :global(svg){color:var(--art-accent)}
+  .parchment :is(nav button,.wayfarer):hover{background:color-mix(in srgb,var(--on-art) 16%,transparent)}
+  .parchment .planner{color:var(--accent-ink);background:var(--accent)}
+  .parchment .planner :global(svg){color:inherit}
+  .parchment .planner:hover{color:var(--accent-ink);background:var(--accent-lite)}
 
   .back{display:flex;align-items:center;gap:7px;margin:0 0 14px;font-size:13px;color:var(--accent)}
   .back:hover{text-decoration:underline}

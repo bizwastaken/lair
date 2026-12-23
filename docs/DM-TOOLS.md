@@ -169,13 +169,13 @@ Open **Quests** in the sidebar to work through your journal. Choose **Board** fo
 
 Choose **New Session** under **Session Notes** for a Campaign session, One-shot or short Session log. Campaign sessions use the light prep structure from your TheBadDM vault. One-shots add setting, levels, duration and a scene timing table. Customise the outline to skip optional sections. In an empty Session Planning draft, use **Use a template** to start either adventure format.
 
-The campaign Dashboard shows the party, calendar and open threads. **Plan a session** opens Session Planning. If you have a draft, choose **Continue planning** to pick it up. Planned and last played sessions appear as links when available.
+The campaign Dashboard has the banner across the top, with your party as portrait cards on its lower edge, then the calendar and open threads. A card shows the picture from the party member's note, their hit points, armour class, initiative and passive Perception. Click it to open the note. **Plan a session** opens Session Planning. If you have a draft, choose **Continue planning** to pick it up. Planned and last played sessions appear as links when available.
 
 Hover over a banner on the Dashboard, a note, a collection, Timeline or Boards. Choose **Adjust banner** to change its height and the position of the artwork, then **Done**. Choose **Change banner** to use your own artwork. Each page remembers its framing.
 
 Choose **Week**, **Month** or **Year** on the calendar. The arrows browse dates without changing the campaign date. **Today** returns to the current in-world date. Select a day to see its notes.
 
-The shortcuts under the banner open VTT, Timeline, Boards and Webs. Use **Modules** in the notes sidebar for Encounters, Shops, Statblocks, Templates and Roll Tables. **Tools** opens Initiative, Creatures, Rules, Compendium, Dice and Soundbar in the right sidebar.
+The shortcuts on the banner open VTT, Timeline, Boards and Webs. Use **Modules** in the notes sidebar for Encounters, Shops, Statblocks, Templates and Roll Tables. **Tools** opens Initiative, Creatures, Rules, Compendium, Dice and Soundbar in the right sidebar.
 
 A mini adventure shows the party, sessions and a list of its people, places, creatures, items and quests. A one-shot shows the adventure itself, read from its One-shot session note with unused headings left out, beside the same list. Both have a shorter sidebar, where other kinds of note appear once you write one, and both start without Timeline, Webs, Boards and Threads. A one-shot also starts without Travel and Shops. Switch any of them on in **Settings → Built-in modules**, or change the kind in **Settings → Campaign**. Only the layout changes, never your notes.
 

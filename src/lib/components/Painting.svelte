@@ -57,7 +57,7 @@
 {#if scope&&!locked}
   <div class="adjust" class:open={draft}>
     {#if draft}
-      <label>Height<input type="range" min="100" max="320" step="5" value={draft.height??host?.parentElement?.offsetHeight} oninput={e=>draft={...draft,height:e.currentTarget.valueAsNumber}}/></label>
+      <label>Height<input type="range" min="100" max="460" step="5" value={draft.height??host?.parentElement?.offsetHeight} oninput={e=>draft={...draft,height:e.currentTarget.valueAsNumber}}/></label>
       <label>Position<input type="range" min="0" max="100" value={draft.position??(image?50:parseInt(work[3]))} oninput={e=>draft={...draft,position:e.currentTarget.valueAsNumber}}/></label>
       <button title="Reset framing" onclick={()=>draft={image:saved.image}}><Icon name="rotate-ccw" size={14}/></button>
       <button title="Cancel" onclick={()=>draft=undefined}><Icon name="x" size={14}/></button>
