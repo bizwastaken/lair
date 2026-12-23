@@ -1,211 +1,131 @@
 <script lang="ts">
-  // One month of the world calendar as a weekday grid, with dots (or chips)
-  // for dated pages. Shared by the Home calendar widget and the Timeline.
+  // Days of the world calendar as rows of weeks: a whole month, or the one week
+  // passed in `rows`. Dots mark dated pages, or named chips where there is room.
+  // Shared by the calendar widget and the Timeline.
   import { app } from '../store.svelte';
-  import { festival, monthDays, absDay, fromAbs, moonMark, sameDay, weekday, type GDate } from '../calendar';
+  import { absDay, festival, fmtDay, monthWeeks, moonPhase, sameDay, type GDate, type Week } from '../calendar';
+  import { dayMarks, isEra, type Dated } from './timeline';
+  import { dayMenu, pageMenu, showMenu } from '../contextmenu.svelte';
+  import Moon from './Moon.svelte';
 
   let {
     year,
     month,
+    rows,
     selected = $bindable(null),
     chips = false,
+    weeks = false,
+    moons = false,
+    wanted,
     onpick,
-  }: { year: number; month: number; selected?: GDate | null; chips?: boolean; onpick?: (d: GDate) => void } = $props();
+  }: {
+    year: number; month: number; rows?: Week[]; selected?: GDate | null; chips?: boolean;
+    /** Number the weeks of the year down the side. */
+    weeks?: boolean;
+    /** Draw the first moon on every day. */
+    moons?: boolean;
+    wanted?: (p: Dated['page']) => boolean;
+    onpick?: (d: GDate) => void;
+  } = $props();
 
   const cal = $derived(app.calendar);
-  const len = $derived(monthDays(cal,year,month));
-  const lead = $derived(weekday(cal, { year, month, day: 1 }));
-  const cols = $derived(cal.weekdays.length || 7);
-
-  /** Pages on each day of this month (periods count on every day they span). */
-  const byDay = $derived.by(() => {
-    const first = absDay(cal, { year, month, day: 1 });
-    const last = first + len - 1;
-    type Cell = { events: typeof app.dated; periods: { d: (typeof app.dated)[number]; label: boolean }[] };
-    const map = new Map<number, Cell>();
-    const cell = (day: number) => map.get(day) ?? (map.set(day, { events: [], periods: [] }), map.get(day)!);
-    for (const d of app.datedIn(year)) {
-      const s = absDay(cal, d.start);
-      const e = d.end ? Math.max(s, absDay(cal, d.end)) : s;
-      if (e < first || s > last) continue;
-      if (e === s) {
-        cell(fromAbs(cal, s).day).events.push(d);
-        continue;
-      }
-      // A period: a band on every day it covers, labelled where it starts or a week begins.
-      for (let n = Math.max(s, first); n <= Math.min(e, last); n++) {
-        const day = fromAbs(cal, n).day;
-        const label = n === s || day === 1 || weekday(cal, { year, month, day }) === 0;
-        cell(day).periods.push({ d, label });
-      }
-    }
-    return map;
+  const list = $derived(rows ?? monthWeeks(cal, year, month));
+  const marks = $derived.by(() => {
+    const days = list.flatMap((r) => r.days).filter((d) => !!d);
+    const from = days[0], to = days[days.length - 1];
+    // Yearly dates are placed one year at a time, so a week over New Year needs both.
+    const dated = from.year === to.year ? app.datedIn(from.year) : [...app.datedIn(from.year), ...app.datedIn(to.year).slice(app.dated.length)];
+    return dayMarks(cal, wanted ? dated.filter((d) => wanted(d.page)) : dated, absDay(cal, from), absDay(cal, to), absDay(cal, app.today)).days;
   });
-
+  const color = (typeId: string) => app.typeById.get(typeId)?.color;
   const short = (w: string) => (w.length > 4 ? w.slice(0, 3) : w);
-  const pick = (day: number) => {
-    selected = { year, month, day };
-    onpick?.(selected);
-  };
+  function pick(d: GDate) {
+    selected = d;
+    onpick?.(d);
+  }
 </script>
 
-<div class="grid" class:chips style:--cols={cols}>
-  {#each cal.weekdays as w}<div class="wd" title={w}>{short(w)}</div>{/each}
-  {#each { length: lead } as _}<div class="blank"></div>{/each}
-  {#each { length: len } as _, i}
-    {@const day = i + 1}
-    {@const d = { year, month, day }}
-    {@const feast=festival(cal,d)}
-    {@const c = byDay.get(day)}
-    {@const evs = c?.events ?? []}
-    {@const pers = c?.periods ?? []}
-    {@const moon = moonMark(cal, d)}
-    <button
-      class="day" class:feast={!!feast}
-      class:today={sameDay(d, app.today)}
-      class:sel={sameDay(d, selected)}
-      class:has={evs.length > 0}
-      onclick={() => pick(day)}
-      title={[...pers.map((p) => p.d.page.title), ...evs.map((e) => e.page.title)].join(', ')}
-    >
-      <span class="num">{feast??day}</span>
-      {#if moon}<span class="moon" title={moon.title}>{moon.icon}</span>{/if}
-      {#if chips}
-        {#each pers as p (p.d.page.id)}
-          <span class="band" style:--c={app.typeById.get(p.d.page.type_id)?.color}>{p.label ? p.d.page.title : ''}</span>
-        {/each}
-        <span class="evs">
-          {#each evs.slice(0, 3) as e (e.page.id)}
-            <span class="chip-ev" style:--c={app.typeById.get(e.page.type_id)?.color}>{e.page.title}</span>
-          {/each}
-          {#if evs.length > 3}<span class="more">+{evs.length - 3}</span>{/if}
-        </span>
+<div class="grid" class:chips class:weeks style:--cols={cal.weekdays.length || 7}>
+  {#if !cal.harptos}
+    {#if weeks}<div></div>{/if}
+    {#each cal.weekdays as w}<div class="wd" title={w}>{short(w)}</div>{/each}
+  {/if}
+  {#each list as row}
+    {#if weeks}<div class="wn" title={row.feast ? undefined : 'Week ' + row.n}>{row.n || ''}</div>{/if}
+    {#each row.days as d, col}
+      {#if !d}<div></div>
       {:else}
-        {#if evs.length}
-          <span class="dots">
-            {#each evs.slice(0, 4) as e (e.page.id)}<i style:--c={app.typeById.get(e.page.type_id)?.color}></i>{/each}
-          </span>
-        {/if}
-        {#if pers.length}<span class="pline" style:--c={app.typeById.get(pers[0].d.page.type_id)?.color}></span>{/if}
+        {@const n = absDay(cal, d)}
+        {@const on = marks.get(n) ?? []}
+        {@const moon = moons || chips ? moonPhase(cal, d) : null}
+        <!-- svelte-ignore a11y_no_static_element_interactions -->
+        <div
+          class="day"
+          class:feast={row.feast}
+          class:out={!rows && d.month !== month}
+          class:today={sameDay(d, app.today)}
+          class:sel={sameDay(d, selected)}
+          oncontextmenu={(e) => showMenu(e, dayMenu(d, () => pick(d)))}
+        >
+          <button class="hit" aria-label={fmtDay(cal, d) + (on.length ? `, ${on.length} on this day` : '')} title={chips ? undefined : on.map((e) => e.page.title).join('\n')} onclick={() => pick(d)}></button>
+          <span class="num">{festival(cal, d) ?? d.day}</span>
+          {#if moon && (moons || moon.index % 4 === 0)}
+            <span class="moon"><Moon at={moon.at} size={chips ? 15 : 10} title={`${moon.name}: ${moon.phase}`} /></span>
+          {/if}
+          {#if chips}
+            {#each on.slice(0, on.length > 4 ? 3 : 4) as e (e.page.id + e.s)}
+              <button
+                class="chip" class:band={e.e > e.s} class:from={n === e.s} class:to={n === e.e}
+                style:--c={color(e.page.type_id)} data-preview={e.page.id}
+                aria-label={e.page.title}
+                onclick={(ev) => (ev.ctrlKey ? app.openSplit(e.page.id) : app.go({ name: 'page', id: e.page.id }))}
+                oncontextmenu={(ev) => showMenu(ev, pageMenu(e.page.id))}
+              >{e.e === e.s || isEra(e.page) || n === e.s || col === 0 || d.day === 1 ? e.page.title : ''}</button>
+            {/each}
+            {#if on.length > 4}<span class="more">and {on.length - 3} more</span>{/if}
+          {:else}
+            <span class="dots">
+              {#each on.slice(0, on.length > 3 ? 2 : 3) as e (e.page.id + e.s)}<i style:--c={color(e.page.type_id)}></i>{/each}
+              {#if on.length > 3}<b>+</b>{/if}
+            </span>
+          {/if}
+        </div>
       {/if}
-    </button>
+    {/each}
   {/each}
 </div>
 
 <style>
-  .grid .day.feast{grid-column:1/-1;background:color-mix(in srgb,var(--brass) 15%,var(--bg-note));color:var(--accent);font:600 16px var(--font-display)}
-  .grid {
-    display: grid;
-    grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
-    gap: 3px;
-  }
-  .wd {
-    font-size: 10.5px;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    color: var(--ink-3);
-    text-align: center;
-    padding: 2px 0 4px;
-    overflow: hidden;
-  }
-  .day {
-    position: relative;
-    aspect-ratio: 1;
-    min-height: 28px;
-    border-radius: 8px;
-    border: 1px solid transparent;
-    background: color-mix(in srgb, var(--ink) 2.5%, transparent);
-    color: var(--ink-2);
-    font-size: 12.5px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 2px;
-    cursor: pointer;
-    padding: 0;
-  }
-  .chips .day {
-    aspect-ratio: auto;
-    min-height: 92px;
-    align-items: stretch;
-    justify-content: flex-start;
-    padding: 6px;
-    text-align: left;
-  }
-  .day:hover {
-    background: color-mix(in srgb, var(--ink) 7%, transparent);
-    color: var(--ink);
-  }
-  .day.has {
-    color: var(--ink);
-  }
-  .day.today {
-    border-color: var(--accent);
-    color: var(--accent);
-    font-weight: 600;
-  }
-  .day.sel {
-    background: color-mix(in srgb, var(--accent) 22%, transparent);
-    color: var(--ink);
-  }
-  .moon {
-    position: absolute;
-    top: 2px;
-    right: 4px;
-    font-size: 9px;
-    opacity: 0.6;
-  }
-  .dots {
-    display: flex;
-    gap: 2px;
-  }
-  .dots i {
-    width: 5px;
-    height: 5px;
-    border-radius: 50%;
-    background: var(--c, var(--accent));
-  }
-  .band {
-    display: block;
-    height: 15px;
-    margin: 0 -7px 2px;
-    padding: 0 7px;
-    font-size: 10.5px;
-    line-height: 15px;
-    background: color-mix(in srgb, var(--c, var(--accent)) 22%, transparent);
-    color: var(--ink-2);
-    white-space: nowrap;
-    overflow: visible;
-  }
-  .pline {
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 2px;
-    height: 2px;
-    background: color-mix(in srgb, var(--c, var(--accent)) 55%, transparent);
-  }
-  .evs {
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-    margin-top: 4px;
-    min-width: 0;
-  }
-  .chip-ev {
-    font-size: 11px;
-    padding: 1px 6px;
-    border-radius: 5px;
-    background: color-mix(in srgb, var(--c, var(--accent)) 28%, transparent);
-    border-left: 2px solid var(--c, var(--accent));
-    color: var(--ink);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .more {
-    font-size: 10.5px;
-    color: var(--ink-3);
-  }
+  .grid{display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));font-family:var(--font-ui)}
+  .grid.weeks{grid-template-columns:22px repeat(var(--cols),minmax(0,1fr))}
+  .wd{padding:2px 0 6px;overflow:hidden;font-size:10.5px;letter-spacing:.06em;text-align:center;text-transform:uppercase;color:var(--ink-2)}
+  .wn{display:grid;place-items:center;border-right:1px solid var(--line);font-size:10px;color:var(--ink-2)}
+  .day{position:relative;display:flex;flex-direction:column;align-items:center;min-width:0;height:42px;padding-top:7px;border-radius:var(--radius-sm);font-size:13.5px;line-height:18px;color:var(--ink)}
+  .day>*{position:relative;pointer-events:none}
+  .day>.hit{position:absolute;inset:1px;pointer-events:auto;border-radius:inherit;cursor:pointer}
+  .hit:hover{background:color-mix(in srgb,var(--ink) 8%,transparent)}
+  .hit:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+  .out{opacity:.45}
+  .today .num{font-weight:700;color:var(--accent)}
+  .sel .hit{background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent)}
+  .day.feast{grid-column:1/-1;height:34px;padding-top:4px;background:color-mix(in srgb,var(--brass) 15%,transparent);font:600 15px/18px var(--font-display);color:var(--accent)}
+  .weeks .day.feast{grid-column:2/-1}
+  .dots{display:flex;align-items:center;gap:3px;height:8px;margin-top:2px}
+  .dots i{width:5px;height:5px;border-radius:50%;background:var(--c,var(--accent))}
+  .dots b{font:600 10px/8px var(--font-ui);color:var(--ink-2)}
+  .moon{position:absolute!important;top:2px;right:2px}
+
+  .chips{border-top:1px solid var(--line-strong);border-left:1px solid var(--line-strong)}
+  .chips .wd,.chips .wn{border-right:1px solid var(--line)}
+  .chips .wd{padding-top:7px;border-bottom:1px solid var(--line-strong)}
+  .chips .day{height:auto;min-height:92px;align-items:stretch;gap:2px;padding:6px 0;border-right:1px solid var(--line);border-bottom:1px solid var(--line);border-radius:0}
+  .chips .day.feast{min-height:40px}
+  .chips .num{padding:0 7px;margin-bottom:2px}
+  .chips .moon{top:6px;right:6px}
+  .chip{display:block;pointer-events:auto!important;height:19px;margin:0 5px;padding:0 6px;overflow:hidden;border-left:3px solid var(--c,var(--accent));background:color-mix(in srgb,var(--c,var(--accent)) 20%,transparent);font:12px/19px var(--font-ui);text-align:left;text-overflow:ellipsis;white-space:nowrap;color:var(--ink);cursor:pointer}
+  .chip:hover{background:color-mix(in srgb,var(--c,var(--accent)) 34%,transparent)}
+  .chip.band{margin:0;border-left:0}
+  .chip.band.from{margin-left:5px;border-left:3px solid var(--c,var(--accent))}
+  .chip.band.to{margin-right:5px}
+  .more{padding:0 7px;font-size:11.5px;color:var(--ink-2)}
 </style>

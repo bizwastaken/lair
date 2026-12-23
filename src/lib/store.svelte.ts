@@ -289,6 +289,11 @@ class AppState {
     await this.setSetting('templates', ((this.settings.templates as Template[]) ?? []).filter((t) => t.id !== id));
   }
 
+  /** A new event dated to one day. */
+  newEvent(on: GDate) {
+    return this.newPage(this.typeById.has('event') ? 'event' : (this.types[0]?.id ?? 'lore'), '', { props: { 'fc-date': fmtIso(on) } });
+  }
+
   setToday(d: GDate) {
     return this.setSetting('today', fmtIso(d));
   }

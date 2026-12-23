@@ -95,3 +95,19 @@ export function comingUp(cal:Calendar,list:{page:PageSummary;on:Yearly}[],today:
 }
 
 export const fmtDayMonth=(c:Calendar,d:GDate)=>festival(c,d)??`${d.day} ${c.months[d.month]?.name??'Month '+(d.month+1)}`;
+
+/** What to mark on each day between two day numbers. Ages, and periods longer than a month that cover it all, go in `through` instead of on every day. */
+export function dayMarks(cal:Calendar,list:Dated[],first:number,last:number,today:number){
+  const days=new Map<number,Entry[]>(),through:Entry[]=[];
+  const mark=(n:number,it:Entry)=>{const on=days.get(n);if(on)on.push(it);else days.set(n,[it])};
+  const {eras,rest}=splitEras(entries(cal,list),today),month=Math.max(...cal.months.map(m=>m.length));
+  for(const it of eras)if(it.s<=last&&it.e>=first){
+    through.push(it);
+    if(it.s>=first)mark(it.s,it);
+  }
+  for(const it of rest)if(it.s<=last&&it.e>=first){
+    if(it.s<=first&&it.e>=last&&it.e-it.s>=month)through.push(it);
+    else for(let n=Math.max(it.s,first);n<=Math.min(it.e,last);n++)mark(n,it);
+  }
+  return {days,through};
+}

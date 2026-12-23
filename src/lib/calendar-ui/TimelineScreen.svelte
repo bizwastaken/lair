@@ -3,8 +3,9 @@
   // periods for pages that also have an end date (fc-end). Chronicle, a
   // zoomable line, and Years / Months / Days calendar views.
   import { app } from '../store.svelte';
-  import { absDay, addDays, monthDays, fmtIso, fmtLong, fromAbs, sameDay, yearLabel, type GDate } from '../calendar';
+  import { absDay, addDays, monthDays, fmtIso, fmtLong, fromAbs, yearLabel, type GDate } from '../calendar';
   import MonthGrid from './MonthGrid.svelte';
+  import DayView from './DayView.svelte';
   import Icon from '../components/Icon.svelte';
   import ChronicleView from './ChronicleView.svelte';
   import LineView from './LineView.svelte';
@@ -73,13 +74,10 @@
 
   // ----- create -----
   const eventType = $derived(app.typeById.has('event') ? 'event' : (app.types[0]?.id ?? 'lore'));
-  function newEvent(on: GDate = selected ?? app.today) {
-    app.newPage(eventType, '', { props: { 'fc-date': fmtIso(on) } });
-  }
+  const newEvent = (on: GDate = selected ?? app.today) => void app.newEvent(on);
   function newPeriod(from: GDate = selected ?? app.today) {
     app.newPage(eventType, 'New period', { subtype: 'Era', props: { 'fc-date': fmtIso(from), 'fc-end': fmtIso(addDays(cal, from, yearStart(from.year+1)-yearStart(from.year))) } });
   }
-  const dayItems = $derived(selected ? inRange(absDay(cal, selected), absDay(cal, selected), inYear(selected.year)) : []);
 </script>
 
 <div class="timeline fade-in">
@@ -166,19 +164,10 @@
     </div>
   {:else}
     <div class="days">
-      <div class="glass month-wrap"><MonthGrid year={cursor.year} month={cursor.month} chips bind:selected /></div>
+      <div class="glass month-wrap"><MonthGrid year={cursor.year} month={cursor.month} chips {wanted} bind:selected /></div>
       <aside class="glass day-side">
         {#if selected}
-          <h3 class="display">{fmtLong(cal, selected)}</h3>
-          {#each dayItems as e (e.page.id)}
-            <button class="ev" style:--c={color(e.page.type_id)} onclick={() => app.go({ name: 'page', id: e.page.id })}>{e.page.title}</button>
-          {:else}
-            <p class="muted">Nothing on this day.</p>
-          {/each}
-          <div class="side-actions">
-            <button class="btn small" onclick={() => newEvent(selected!)}><Icon name="plus" size={13} /> Event</button>
-            {#if !sameDay(selected, app.today)}<button class="btn small ghost" onclick={() => app.setToday(selected!)}>Make today</button>{/if}
-          </div>
+          <DayView day={selected} onmove={(d) => { selected = d; cursor = { year: d.year, month: d.month }; }} />
         {:else}
           <p class="muted">Pick a day to see what happened, add an event, or move today.</p>
         {/if}
@@ -362,29 +351,6 @@
     border-radius: var(--radius);
     padding: 12px;
   }
-  .day-side h3 {
-    margin: 0 0 10px;
-    font-size: 20px;
-  }
-  .ev {
-    display: block;
-    width: 100%;
-    text-align: left;
-    border-left: 2px solid var(--c, var(--accent));
-    padding: 4px 8px;
-    margin-bottom: 4px;
-    color: var(--ink);
-  }
-  .ev:hover {
-    background: color-mix(in srgb, var(--ink) 5%, transparent);
-  }
-  .side-actions {
-    display: flex;
-    gap: 6px;
-    margin-top: 10px;
-    flex-wrap: wrap;
-  }
-
   .find{max-width:210px;flex:1;min-width:150px}
   .seg button.on{background:var(--accent);color:var(--accent-ink,var(--on-art))}
   .span{font:600 15px var(--font-display);color:var(--ink-2)}

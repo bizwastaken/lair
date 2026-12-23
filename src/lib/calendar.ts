@@ -149,6 +149,40 @@ export function fmtDay(c:Calendar,d:GDate){
   return (label?label+', ':'')+fmtLong(c,d);
 }
 
+export interface Week { n: number; feast?: boolean; days: (GDate | null)[] }
+/** A month as rows of days. When weeks run on, neighbouring months fill the ends; otherwise those places are null. Festivals between weeks get a row of their own. */
+export function monthWeeks(c: Calendar, year: number, month: number): Week[] {
+  const w = c.weekdays.length || 7, rows: Week[] = [], len = monthDays(c, year, month);
+  const lead = weekday(c, { year, month, day: 1 });
+  const newYear = weekday(c, { year, month: 0, day: 1 });
+  const start = absDay(c, { year, month: 0, day: 1 }), first = absDay(c, { year, month, day: 1 });
+  let before = 0;
+  if (!c.overflow) for (let m = 0; m < month; m++) before += Math.ceil((lead + c.months[m].length) / w);
+  let row: Week | null = null;
+  for (let day = 1; day <= len; day++) {
+    const d = { year, month, day };
+    if (festival(c, d)) {
+      rows.push({ n: 0, feast: true, days: [d] });
+      row = null;
+      continue;
+    }
+    const at = weekday(c, d);
+    if (!row || at === 0) {
+      row = { n: c.overflow ? Math.floor((first + day - 1 - start + newYear) / w) + 1 : before + rows.length + 1, days: Array(w).fill(null) };
+      rows.push(row);
+    }
+    row.days[at] = d;
+  }
+  if (c.overflow) {
+    for (let i = 0; i < lead; i++) rows[0].days[i] = fromAbs(c, first - lead + i);
+    const end = rows[rows.length - 1].days;
+    for (let i = end.lastIndexOf(null), n = first + len + (i - end.indexOf(null)); i >= 0 && !end[i]; i--, n--) end[i] = fromAbs(c, n);
+  }
+  return rows;
+}
+/** The row of the calendar one day is in. */
+export const weekOf = (c: Calendar, d: GDate) => monthWeeks(c, d.year, d.month).find((r) => r.days.some((x) => sameDay(x, d)))!;
+
 const PHASES = ['New moon', 'Waxing crescent', 'First quarter', 'Waxing gibbous', 'Full moon', 'Waning gibbous', 'Last quarter', 'Waning crescent'];
 const PHASE_ICONS = ['●', '◔', '◑', '◕', '○', '◕', '◐', '◔'];
 
@@ -156,7 +190,7 @@ export function moonPhase(c: Calendar, d: GDate, moon = c.moons[0]) {
   if (!moon) return null;
   const f = mod(absDay(c, d) + moon.offset, moon.cycle) / moon.cycle;
   const i = Math.round(f * 8) % 8;
-  return { name: moon.name, phase: PHASES[i], icon: PHASE_ICONS[i], index: i };
+  return { name: moon.name, phase: PHASES[i], icon: PHASE_ICONS[i], index: i, at: f };
 }
 
 export function sameDay(a: GDate | null, b: GDate | null) {

@@ -2,6 +2,7 @@
 // handler; <ContextMenu /> in App.svelte draws it.
 import { app } from './store.svelte';
 import { api } from './api';
+import { sameDay, type GDate } from './calendar';
 import { tv } from '../modules/vtt/tv.svelte';
 
 export interface MenuItem {
@@ -70,6 +71,15 @@ export function pageMenu(id: string): MenuItem[] {
     { label: 'Copy link', icon: 'link', hint: `[[${p.title}]]`, run: () => copy(`[[${p.title}]]`) },
     { sep: true },
     { label: 'Delete page', icon: 'trash-2', danger: true, confirm: app.prefs.confirmDelete, run: () => app.deletePage(id) },
+  ];
+}
+
+/** The menu for a day on any calendar. */
+export function dayMenu(d: GDate, open?: () => void): MenuItem[] {
+  return [
+    ...(open ? [{ label: 'Open day', icon: 'calendar-days', run: open }] : []),
+    { label: 'New event', icon: 'plus', run: () => void app.newEvent(d) },
+    { label: 'Make this today', icon: 'check', disabled: sameDay(d, app.today), run: () => void app.setToday(d) },
   ];
 }
 

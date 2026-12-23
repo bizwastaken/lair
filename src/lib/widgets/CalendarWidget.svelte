@@ -1,165 +1,149 @@
 <script lang="ts">
-  // Home dashboard calendar: the world calendar's current month, today, the
-  // moon, and the dated pages (sessions, events, quests) on each day.
+  // The world calendar, laid out like Calendarium: its name, Week / Month / Year,
+  // Today between the arrows, and a day view that opens when you click a day.
+  // Takes no props and fits any width: chips and a side panel once there is room.
   import { app } from '../store.svelte';
-  import { absDay, addDays, fmtIso, fmtDay, moonPhase, sameDay, yearLabel, type GDate } from '../calendar';
+  import { absDay, addDays, monthDays, weekOf, yearLabel, type GDate } from '../calendar';
+  import { dayMarks } from '../calendar-ui/timeline';
+  import { showMenu } from '../contextmenu.svelte';
   import MonthGrid from '../calendar-ui/MonthGrid.svelte';
+  import DayView from '../calendar-ui/DayView.svelte';
   import Icon from '../components/Icon.svelte';
 
+  type Mode = 'week' | 'month' | 'year';
   const cal = $derived(app.calendar);
-  let view = $state<{ year: number; month: number } | null>(null);
-  const shown = $derived(view ?? { year: app.today.year, month: app.today.month });
+  const look = $derived({ mode: 'month' as Mode, weeks: false, moons: false, ...(app.settings.calendarView as object | undefined) });
+  const set = (change: Partial<{ mode: Mode; weeks: boolean; moons: boolean }>) => app.setSetting('calendarView', { ...look, ...change });
+
+  let at = $state<GDate | null>(null);
   let selected = $state<GDate | null>(null);
-  const focus = $derived(selected ?? app.today);
-  const moon = $derived(moonPhase(cal, focus));
-  const onDay = $derived(
-    app.datedIn(focus.year).filter((d) => {
-      const n = absDay(cal, focus);
-      const s = absDay(cal, d.start);
-      return d.end ? n >= s && n <= absDay(cal, d.end) : n === s;
-    }),
-  );
+  let width = $state(0);
+  let going = $state(false);
+  let year = $state<HTMLElement>();
+  const wide = $derived(width >= 680);
+  const cursor = $derived(at ?? app.today);
+  const week = $derived(look.mode === 'week' ? weekOf(cal, cursor) : null);
+  /** Ages and long periods that cover all of what is showing. */
+  const through = $derived.by(() => {
+    const y = look.mode === 'year', first = absDay(cal, { year: cursor.year, month: y ? 0 : cursor.month, day: 1 });
+    const last = y ? absDay(cal, { year: cursor.year + 1, month: 0, day: 1 }) - 1 : first + monthDays(cal, cursor.year, cursor.month) - 1;
+    return dayMarks(cal, app.datedIn(cursor.year), first, last, absDay(cal, app.today)).through.filter((e) => e.s <= first && e.e >= last);
+  });
 
   function step(n: number) {
-    let { year, month } = shown;
-    month += n;
-    while (month < 0) (month += cal.months.length), year--;
-    while (month >= cal.months.length) (month -= cal.months.length), year++;
-    view = { year, month };
+    if (week) {
+      const days = week.days.filter((d) => !!d);
+      at = n < 0 ? addDays(cal, days[0], -1) : addDays(cal, days[days.length - 1], 1);
+    } else if (look.mode === 'year') at = { ...cursor, year: cursor.year + n, day: 1 };
+    else {
+      const m = cursor.month + n, months = cal.months.length;
+      at = { year: cursor.year + Math.floor(m / months), month: (m + months) % months, day: 1 };
+    }
   }
+  function toToday() {
+    at = null;
+    if (selected) selected = app.today;
+    if (look.mode === 'year') showMonth(app.today.month);
+  }
+  function move(d: GDate) {
+    selected = at = d;
+  }
+  const showMonth = (m: number) => setTimeout(() => {
+    const el = year?.children[m] as HTMLElement | undefined;
+    if (year && el) year.scrollTop = el.offsetTop - year.offsetTop;
+  });
+  $effect(() => {
+    if (look.mode === 'year' && year) showMonth(cursor.month);
+  });
 
-  function goToday() {
-    view = null;
-    selected = null;
+  let to = $state({ day: 1, month: 0, year: 1 });
+  function go(e: SubmitEvent) {
+    e.preventDefault();
+    const { month } = to, y = Math.round(to.year || 0);
+    move({ year: y, month, day: Math.min(Math.max(1, Math.round(to.day || 1)), monthDays(cal, y, month)) });
+    going = false;
   }
-
-  async function advance(n: number) {
-    await app.setToday(addDays(cal, app.today, n));
-    view = null;
-    selected = null;
-  }
-
-  function newEvent() {
-    const typeId = app.typeById.has('event') ? 'event' : (app.types[0]?.id ?? 'lore');
-    app.newPage(typeId, '', { props: { 'fc-date': fmtIso(focus) } });
-  }
+  const options = (e: MouseEvent) => showMenu(e, [
+    { label: 'Go to a day', icon: 'search', run: () => { to = { ...cursor }; going = true; } },
+    { sep: true },
+    { label: look.weeks ? 'Hide week numbers' : 'Show week numbers', icon: 'calendar-days', run: () => set({ weeks: !look.weeks }) },
+    ...(cal.moons.length ? [{ label: look.moons ? 'Hide moons' : 'Show moons', icon: 'moon', run: () => set({ moons: !look.moons }) }] : []),
+    { sep: true },
+    { label: 'Open the Timeline', icon: 'chart-gantt', run: () => app.go({ name: 'timeline' }) },
+    { label: 'Calendar settings', icon: 'settings', run: () => app.go({ name: 'settings', tab: 'calendar' }) },
+  ]);
 </script>
 
-<div class="cal">
-  <div class="bar">
-    <button class="btn icon ghost" title="Previous month" onclick={() => step(-1)}><Icon name="chevron-left" size={15} /></button>
-    <div class="title">
-      <span class="month">{cal.months[shown.month]?.name}</span>
-      <span class="year">{yearLabel(cal, shown.year)}</span>
-    </div>
-    <button class="btn icon ghost" title="Next month" onclick={() => step(1)}><Icon name="chevron-right" size={15} /></button>
-  </div>
-
-  <MonthGrid year={shown.year} month={shown.month} bind:selected />
-
-  <div class="detail">
-    <div class="when">
-      <strong>{fmtDay(cal,focus)}</strong>
-      {#if sameDay(focus, app.today)}<span class="tag">Today</span>{/if}
-    </div>
-    {#if moon}<div class="muted small"><Icon name="moon" size={12} /> {moon.name}: {moon.phase}</div>{/if}
-    {#each onDay as d (d.page.id)}
-      {@const t = app.typeById.get(d.page.type_id)}
-      <button class="ev" style:--c={t?.color} onclick={() => app.go({ name: 'page', id: d.page.id })}>
-        <Icon name={t?.icon ?? 'file-text'} size={13} /> {d.page.title}
-      </button>
+<div class="cal" class:wide bind:clientWidth={width}>
+  <h3>{cal.name && cal.name !== 'Standard' ? cal.name : 'Calendar'}</h3>
+  <div class="modes" role="group" aria-label="Show">
+    {#each [['week', 'Week'], ['month', 'Month'], ['year', 'Year']] as [m, label]}
+      <button aria-pressed={look.mode === m} onclick={() => set({ mode: m as Mode })}>{label}</button>
     {/each}
-    <div class="actions">
-      {#if !sameDay(focus, app.today)}
-        <button class="btn small" onclick={() => app.setToday(focus).then(goToday)}>Make today</button>
-        <button class="btn small ghost" onclick={goToday}>Back to today</button>
-      {:else}
-        <button class="btn small" title="Move today forward one day" onclick={() => advance(1)}>Next day</button>
-      {/if}
-      <button class="btn small ghost" onclick={newEvent}><Icon name="plus" size={13} /> Event</button>
-      <button class="btn small ghost" onclick={() => app.go({ name: 'timeline' })}><Icon name="chart-gantt" size={13} /> Timeline</button>
+  </div>
+  <div class="bar">
+    <strong>{#if look.mode !== 'year'}{cal.months[cursor.month]?.name} {/if}<span>{yearLabel(cal, cursor.year)}</span></strong>
+    <div class="nav">
+      <button class="btn icon small ghost" title={'Previous ' + look.mode} onclick={() => step(-1)}><Icon name="chevron-left" size={16} /></button>
+      <button class="btn small ghost" onclick={toToday}>Today</button>
+      <button class="btn icon small ghost" title={'Next ' + look.mode} onclick={() => step(1)}><Icon name="chevron-right" size={16} /></button>
+      <button class="btn icon small ghost" title="Calendar options" onclick={options}><Icon name="settings" size={15} /></button>
     </div>
+  </div>
+  {#if through.length}
+    <p class="ages">{#each through as e, i (e.page.id)}{i ? ', ' : ''}<button data-preview={e.page.id} onclick={() => app.go({ name: 'page', id: e.page.id })}>{e.page.title}</button>{/each}</p>
+  {/if}
+  {#if going}
+    <form onsubmit={go}>
+      <input class="input" type="number" min="1" aria-label="Day" bind:value={to.day} />
+      <select class="input" aria-label="Month" bind:value={to.month}>{#each cal.months as m, i}<option value={i}>{m.name}</option>{/each}</select>
+      <input class="input" type="number" aria-label="Year" bind:value={to.year} />
+      <button class="btn small primary">Go</button>
+    </form>
+  {/if}
+
+  <div class="body" class:open={!!selected}>
+    {#if look.mode === 'year'}
+      <div class="year" bind:this={year}>
+        {#each cal.months as m, i}
+          <section>
+            <button class="month" onclick={() => { at = { year: cursor.year, month: i, day: 1 }; set({ mode: 'month' }); }}>{m.name}</button>
+            <MonthGrid year={cursor.year} month={i} weeks={look.weeks} moons={look.moons} bind:selected />
+          </section>
+        {/each}
+      </div>
+    {:else}
+      <MonthGrid year={cursor.year} month={cursor.month} rows={week ? [week] : undefined} chips={wide} weeks={look.weeks} moons={look.moons} bind:selected />
+    {/if}
+    {#if selected}
+      <div class="open-day"><DayView day={selected} onmove={move} onclose={() => (selected = null)} /></div>
+    {/if}
   </div>
 </div>
 
 <style>
-  /* Lighter grid on Home: plain numbers, like the vault calendar. */
-  .cal :global(.day:not(:hover):not(.sel)) {
-    background: none;
-  }
-  .cal :global(.day) {
-    aspect-ratio: auto;
-    height: 40px;
-  }
-  .cal {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-  }
-  .bar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-  }
-  .title {
-    text-align: center;
-    font-family: var(--font-display);
-    line-height: 1.1;
-  }
-  .month {
-    font-size: 20px;
-    font-weight: 600;
-    margin-right: 6px;
-  }
-  .year {
-    color: var(--ink-3);
-    font-size: 15px;
-  }
-  .detail {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    border-top: 1px solid var(--line);
-    padding-top: 10px;
-  }
-  .when {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-  .tag {
-    font-size: 10.5px;
-    padding: 1px 7px;
-    border-radius: 99px;
-    background: var(--accent-soft);
-    color: var(--accent);
-  }
-  .small {
-    font-size: 12px;
-    display: flex;
-    align-items: center;
-    gap: 5px;
-  }
-  .ev {
-    display: flex;
-    align-items: center;
-    gap: 7px;
-    text-align: left;
-    background: none;
-    border: none;
-    border-left: 2px solid var(--c, var(--accent));
-    padding: 3px 8px;
-    color: var(--ink);
-    cursor: pointer;
-    border-radius: 0 6px 6px 0;
-  }
-  .ev:hover {
-    background: color-mix(in srgb, var(--ink) 5%, transparent);
-  }
-  .actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    margin-top: 2px;
-  }
+  .cal{min-width:0;font-family:var(--font-ui);color:var(--ink)}
+  h3{margin:0 0 8px;font:600 20px/1.2 var(--font-display);color:var(--ink)}
+  .modes{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-bottom:10px}
+  .modes button{padding:3px;border-radius:var(--radius-sm);font-size:13px;text-align:center;color:var(--ink-2)}
+  .modes button:hover{background:color-mix(in srgb,var(--ink) 7%,transparent)}
+  .modes button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink,var(--on-art))}
+  .bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:2px 8px;margin-bottom:6px}
+  .bar strong{font:600 21px/1.2 var(--font-display)}
+  .bar strong span{color:var(--accent)}
+  .nav{display:flex;align-items:center;margin-left:auto}
+  .ages{margin:-3px 0 8px;font-size:12.5px;color:var(--ink-2)}
+  .ages button{color:inherit}
+  .ages button:hover{text-decoration:underline}
+  form{display:grid;grid-template-columns:54px minmax(0,1fr) 74px auto;gap:5px;margin-bottom:10px}
+  form .input{min-width:0;padding-inline:7px}
+  .open-day{margin-top:10px;padding-top:10px;border-top:1px solid var(--line-strong)}
+  .year{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(230px,100%),1fr));gap:16px 26px;max-height:min(460px,60vh);overflow:auto;padding-right:4px}
+  .month{margin-bottom:4px;font:600 16px/1.2 var(--font-display);color:var(--ink)}
+  .month:hover{color:var(--accent)}
+  .year :global(.day){height:34px;padding-top:3px;font-size:12.5px}
+  .wide .modes{width:260px}
+  .wide .year{max-height:min(760px,72vh)}
+  .wide .body.open{display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:18px;align-items:start}
+  .wide .open-day{margin:0;padding:0 0 0 16px;border-top:0;border-left:1px solid var(--line-strong)}
 </style>
