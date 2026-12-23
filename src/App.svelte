@@ -45,6 +45,8 @@
   import { applyPalette } from './lib/palettes';
   import FolderPicker from './lib/components/FolderPicker.svelte';
   import QuickCreate from './lib/components/QuickCreate.svelte';
+  import InitiativeSetup from './lib/tools/InitiativeSetup.svelte';
+  import { initiative } from './lib/tools/initiative.svelte';
   import Icon from './lib/components/Icon.svelte';
   import TableScreen from './modules/vtt/TableScreen.svelte';
   import TimelineScreen from './lib/calendar-ui/TimelineScreen.svelte';
@@ -335,6 +337,7 @@
 
   {#each app.popped as note (app.worldPath+'-'+note.id)}<NoteWindow id={note.id} at={note.at}/>{/each}
   <TabGhost/>
+  {#if initiative.setup==='app'}<InitiativeSetup/>{/if}
   {#if app.settingsOpen}<SettingsWindow/>{/if}
   {#if app.paletteOpen}
     <CommandPalette />

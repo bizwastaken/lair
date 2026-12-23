@@ -16,9 +16,10 @@
   import {showTool} from '../toolkit.svelte';
   import Budget from '../tools/Budget.svelte';
   import WayfarerDialog from '../tools/WayfarerDialog.svelte';
+  import InitiativeSetup from '../tools/InitiativeSetup.svelte';
   import {describeChange} from '../tools/combatLog';
   import {type Encounter} from '../tools/tableMath';
-  import {tick} from 'svelte';
+  import {onDestroy,tick} from 'svelte';
   import {award} from '../tools/tableMath';
   let {inspect,paired=false}:{inspect?:(slug:string)=>void; paired?:boolean}=$props();
   let list:HTMLOListElement;
@@ -54,18 +55,14 @@
   async function start(){
     if(starting)return;
     starting=true;
-    const world=app.worldPath;
-    try{
-      if(!c.list.some(x=>x.side==='party'))await initiative.addParty(false);
-      if(world!==app.worldPath)return;
-      if(initiative.holding||!await askPlayers())initiative.start();
-      else if(!c.started)initiative.holding=true;
-    }finally{starting=false}
+    try{await initiative.begin(uid)}finally{starting=false}
   }
-  /** False when nobody can be asked, so the fight needn't wait. */
+  // The pop-up belongs to the window its Start button is in.
+  const uid=$props.id();
+  onDestroy(()=>{if(initiative.setup===uid)initiative.setup=''});
   async function askPlayers(){
-    try{return await initiative.ask()}
-    catch(e){app.notify('Could not ask players to roll. '+String(e),'error');return true}
+    try{await initiative.ask()}
+    catch(e){app.notify('Could not ask players to roll. '+String(e),'error')}
   }
   const unrolled=$derived(c.list.filter(x=>x.side==='party'&&x.init==null));
   function note(x:Combatant){
@@ -224,6 +221,10 @@
       { label:'Condition timer',icon:'hourglass',run:()=>editCondition(x) },
       { label: 'Full health', icon: 'heart', run: () => initiative.update(x.id, { hp: x.max, temp: 0 }) },
       { label: x.hidden ? 'Show to players' : 'Hide from players', icon: x.hidden ? 'eye' : 'eye-off', run: () => initiative.update(x.id, { hidden: !x.hidden }) },
+      ...(wayfarer.linked&&x.side!=='party'&&!x.summon?[
+        {label:x.reveal?'Keep name secret':'Show name to players',icon:x.reveal?'eye-off':'eye',run:()=>initiative.show([x.id],x.reveal?undefined:'name')},
+        {label:x.reveal==='stats'?'Keep HP and AC secret':'Show name, HP and AC',icon:x.reveal==='stats'?'eye-off':'eye',run:()=>initiative.show([x.id],x.reveal==='stats'?'name':'stats')},
+      ]:[]),
       { sep: true },
       ...CONDITIONS.map((k) => ({ label: `${x.conditions.includes(k) ? '✓ ' : ''}${k}`, run: () => initiative.toggleCondition(x.id, k) })),
       { sep: true },
@@ -253,9 +254,6 @@
       <button class="btn sm ghost" title="Save and pause" onclick={()=>initiative.pause()}>Pause</button>
       <button class="btn sm" title="Previous turn" onclick={() => initiative.next(-1)}><Icon name="skip-back" size={13} /></button>
       <button class="btn primary sm launch" onclick={() => initiative.next(1)}>Next turn <Icon name="skip-forward" size={13} /></button>
-    {:else if initiative.holding}
-      <button class="btn primary launch" onclick={()=>initiative.start()}>Start now</button>
-      <button class="btn sm" onclick={()=>initiative.stopAsking()}>Cancel</button>
     {:else}
       <button class="btn primary launch" onclick={start} disabled={starting||(!c.list.length&&!party.length)}>Start Combat</button>
     {/if}
@@ -264,13 +262,13 @@
     <button class="btn icon ghost" title="Encounter options" onclick={options}><Icon name="ellipsis" size={16}/></button>
   </div>
   {#if c.paused}<div class="paused" role="status">Paused · Round {c.round} · {initiative.current?.name}’s turn</div>{/if}
-  {#if initiative.holding}<div class="paused" role="status">{unrolled.length?'Waiting for '+unrolled.map(x=>x.name).join(', '):'Everyone has rolled'}</div>{/if}
   <Budget levels={c.list.filter(x=>x.side==='party').map(x=>x.level||1)} xp={c.list.reduce((n,x)=>n+(x.side==='foe'?xp(x):0),0)}/>
 
   <!-- The Dashboard shows the connection. Only trouble interrupts the tracker. -->
   {#if wayfarer.broken}
     <button class="trouble" aria-haspopup="dialog" onclick={()=>sync=true}>Wayfarer sync problem</button>
   {/if}
+  {#if initiative.setup===uid}<InitiativeSetup/>{/if}
   {#if sync}
     <WayfarerDialog combat={c} close={()=>sync=false}/>
   {/if}
