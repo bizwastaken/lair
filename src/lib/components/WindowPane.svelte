@@ -8,7 +8,7 @@
   import {fit,fitScreen} from '../screenFit.svelte';
   import PaneContent from './PaneContent.svelte';
 
-  let {id,title=id,children,wide=false,width,onreturn,onpop,target}:{target?:HTMLElement;id:string;title?:string;children:Snippet;wide?:boolean;width?:number;onpop?:()=>void;onreturn?:()=>void}=$props();
+  let {id,title=id,children,wide=false,width,height=820,onreturn,onpop,target}:{target?:HTMLElement;id:string;title?:string;children:Snippet;wide?:boolean;width?:number;height?:number;onpop?:()=>void;onreturn?:()=>void}=$props();
   let anchor:HTMLDivElement;
   let container=$state<HTMLDivElement>();
   // Reparent the live tool when it moves between a workspace tab and the sidebar.
@@ -42,7 +42,7 @@
     }
     // Sizes are for the app at 100%, and never more than the screen can show.
     const wide_=()=>Math.round(Math.min((width??(wide?1180:id==='notes'?380:490))*fit.size/100,screen.availWidth-20));
-    const tall=()=>Math.round(Math.min(820*fit.size/100,screen.availHeight-50));
+    const tall=()=>Math.round(Math.min(height*fit.size/100,screen.availHeight-50));
     /** Dropped low on the screen, the window moves up so all of it shows. Other displays are left alone. */
     function top({x,y}:{x:number;y:number}){
       const {availLeft:l=0,availTop:t=0,availWidth:w,availHeight:h}=screen as Screen&{availLeft?:number;availTop?:number};

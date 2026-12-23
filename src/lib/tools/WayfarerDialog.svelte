@@ -1,5 +1,6 @@
 <script lang="ts">
   // Wayfarer sync as a pop-up over the tracker. The panel inside holds everything else.
+  import {movable} from '../floating.svelte';
   import {onMount} from 'svelte';
   import WayfarerPanel from './WayfarerPanel.svelte';
   import type {Combat} from './initiative.svelte';
@@ -7,7 +8,7 @@
   let dialog:HTMLDialogElement;
   onMount(()=>dialog.showModal());
 </script>
-<dialog bind:this={dialog} aria-label="Wayfarer sync" onclose={close} onclick={e=>{if(e.target===dialog)dialog.close()}}>
+<dialog use:movable bind:this={dialog} aria-label="Wayfarer sync" onclose={close} onclick={e=>{if(e.target===dialog)dialog.close()}}>
   <WayfarerPanel {combat} close={()=>dialog.close()}/>
 </dialog>
 <style>

@@ -412,7 +412,7 @@
   function onKey(e: KeyboardEvent) {
     if(root?.closest('[hidden]'))return;
     if ((e.ctrlKey||e.metaKey)&&['e','f'].includes(e.key.toLowerCase())&&!e.shiftKey&&!e.altKey
-      &&!e.defaultPrevented&&!e.isComposing&&!app.playerView&&!app.paletteOpen&&!app.noteHistory&&!app.gallery
+      &&!e.defaultPrevented&&!e.isComposing&&!app.playerView&&!app.paletteOpen&&!app.gallery
       &&(root?.contains(e.target as Node)||(!secondary && e.target===document.body))){
       e.preventDefault();
       if(!e.repeat){

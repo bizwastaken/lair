@@ -25,6 +25,7 @@
   import QuestJournal from './lib/components/QuestJournal.svelte';
   import TypeScreen from './lib/components/TypeScreen.svelte';
   import WebsScreen from './lib/webs/WebsScreen.svelte';
+  import {floating,floats} from './lib/floating.svelte';
   import SettingsWindow from './lib/settings/SettingsWindow.svelte';
   import {hotkeys,hinted,shortcut,isMac} from './lib/shortcuts.svelte';
   import {comboLabel,comboOf} from './lib/hotkeys';
@@ -131,8 +132,9 @@
     if (shortcuts.open) return;
     const key = e.key.toLowerCase();
     const mod = e.ctrlKey || e.metaKey;
-    if(app.settingsOpen&&!detached.settings){
-      if(key==='escape'&&!menu.open){e.preventDefault();app.settingsOpen=null}
+    // After a click in a floating window, Escape closes it even if nothing in it has the focus.
+    if(floating.front&&e.target===document.body){
+      if(key==='escape'&&!menu.open){e.preventDefault();floats.get(floating.front)?.()}
       return;
     }
     const search = mod && !e.shiftKey && !e.altKey && key==='p' || comboOf(e)===hotkeys().find(k=>k.id==='app:search')?.combo;
@@ -195,7 +197,7 @@
   onkeydown={onKey}
   oncontextmenu={(e) => {
     // Places with a menu of their own have dealt with the click by now.
-    pointMenu(e, () => needsWorld || onboarding || app.playerView || app.settingsOpen || !app.ready ? [] : anywhere());
+    pointMenu(e, () => needsWorld || onboarding || app.playerView || (e.target as Element)?.closest?.('.float') || !app.ready ? [] : anywhere());
   }}
 />
 
@@ -225,7 +227,7 @@
 {:else if onboarding}
   <Onboarding />
 {:else}
-  <div class="shell" inert={!!app.settingsOpen&&!detached.settings} class:focus={!layout.left} style:--sidebar-width={layout.left+'px'} style:--dock-width={layout.right+'px'}>
+  <div class="shell" class:focus={!layout.left} style:--sidebar-width={layout.left+'px'} style:--dock-width={layout.right+'px'}>
     <div class="toolbar">
       <button class="glyph" title={hinted(!layout.left ? 'Show notes' : 'Hide notes','sidebar:left')} aria-expanded={!!layout.left} onclick={toggleIndex}>
         <Icon name="panel-left" size={17}/>
@@ -260,7 +262,6 @@
         <SidekickWidget close={()=>closeTool(sidekick)}/>
       </aside>
     {/if}
-    {#if app.noteHistory}<NoteHistory pageId={app.noteHistory.page}/>{/if}
     <div class="side-wrap">
       <WindowPane id="notes" title="Notes"><Sidebar help={() => shortcuts.showModal()} /></WindowPane>
       <ResizeHandle edge="right" label="Resize notes sidebar" value={layout.left} min={minIndex} max={layout.maxLeft} change={sizeIndex} reset={()=>sizeIndex(0)}/>
@@ -345,6 +346,7 @@
   <TabGhost/>
   {#if initiative.setup==='app'}<InitiativeSetup/>{/if}
   {#if app.settingsOpen}<SettingsWindow/>{/if}
+  {#if app.noteHistory}{#key app.noteHistory}<NoteHistory pageId={app.noteHistory.page}/>{/key}{/if}
   {#if app.paletteOpen}
     <CommandPalette />
   {/if}

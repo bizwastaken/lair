@@ -705,7 +705,7 @@ Gamemaster draws everything a little smaller on a laptop, so about as much fits 
 
 ### Settings
 
-Open Settings with the gear or **Ctrl/Cmd + ,**. It floats over your campaign; the pop-out button moves it to a window of its own, and **Interface → Open settings in its own window** makes that the default. The box at the top searches every page.
+Open Settings with the gear or **Ctrl/Cmd + ,**. It is a window you can work beside: drag its bar to move it, drag an edge or corner to resize it, and carry on using Gamemaster behind it. Double-click the bar to put it back in the middle. Drag it off the edge of Gamemaster, or press the pop-out button, to give it a window of its own that you can put on another screen. **Interface → Open settings in its own window** makes that the default. Note history works the same way. Create, the character journal, Roll for initiative and Wayfarer sync can be dragged by their headers, but stay inside Gamemaster. The box at the top searches every page.
 
 **Built-in modules** are the tools that come with Gamemaster. Switch one off to clear it from the sidebar, Modules panel, Tools menu, search and shortcuts for this campaign. Its data stays, and comes back when you switch it on. Templates, Roll Tables and the Statblock Builder are core: other tools rely on them, so they are always on. You can also do this from **Modules → Switch on or off**, which lists everything and can show only what is on or off.
 

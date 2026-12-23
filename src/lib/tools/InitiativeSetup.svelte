@@ -1,5 +1,6 @@
 <script lang="ts">
   // Set everyone's initiative before a fight: typed totals, dice, or players' own rolls from Wayfarer.
+  import {movable} from '../floating.svelte';
   import {onMount} from 'svelte';
   import {api} from '../api';
   import {app} from '../store.svelte';
@@ -112,7 +113,7 @@
   </li>
 {/snippet}
 
-<dialog bind:this={dialog} aria-labelledby="setup-title" onclose={cancel}>
+<dialog use:movable bind:this={dialog} aria-labelledby="setup-title" onclose={cancel}>
   <form onsubmit={start}>
     <header>
       <div>

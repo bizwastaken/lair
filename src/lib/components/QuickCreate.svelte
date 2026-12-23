@@ -1,4 +1,5 @@
 <script lang="ts">
+  import {movable} from '../floating.svelte';
   import {onMount} from 'svelte';
   import {app} from '../store.svelte';
   import {QUICK_TYPES,cardTypeIds} from '../seed';
@@ -76,7 +77,7 @@
   }
 </script>
 
-<dialog bind:this={dialog} aria-label="Create" oncancel={e=>{e.preventDefault();close()}}
+<dialog use:movable bind:this={dialog} aria-label="Create" oncancel={e=>{e.preventDefault();close()}}
   onclick={e=>{if(e.target===dialog)close()}}>
   <div class="paper">
     <header>

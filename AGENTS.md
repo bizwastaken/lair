@@ -53,6 +53,7 @@ src/lib/maps/              Maps with pins (table `maps`); a pin links a page by 
 src/lib/webs/              Family trees, diplomacy web, hierarchy (derived from relations and parent_id)
 src/lib/settings/          Settings window: pages, and options.ts, the list of simple options
 public/starter/            Free rules (SRD 5.2.1, CC-BY-4.0) used when no compendium is found. Built by scripts/build-starter.mjs; keep CREDITS.md
+src/lib/components/FloatWindow.svelte  A window to work beside: moves, resizes, pops out. Use it for a pop-up people keep open; give a short dialog use:movable
 src/lib/prefs.ts           Behaviour options (setting `prefsV1`), read as app.prefs
 src/lib/hotkeys.ts, shortcuts.svelte.ts   Changeable shortcuts and their labels
 src/lib/modules/           core.ts = built-in tools that can be switched off (setting `modulesOff`);

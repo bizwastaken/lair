@@ -1,4 +1,5 @@
 <script lang="ts">
+  import {movable} from '../floating.svelte';
   import {app} from '../store.svelte';
   import {api} from '../api';
   import {linkTitle,extractLinks} from '../links';
@@ -171,7 +172,7 @@
   </div>
 </article>
 
-<dialog bind:this={journal} aria-label={member.title+' journal'} onclose={()=>{if(!journal.open){tab=null;editing=null;issue=''}}}
+<dialog use:movable bind:this={journal} aria-label={member.title+' journal'} onclose={()=>{if(!journal.open){tab=null;editing=null;issue=''}}}
   onkeydown={e=>e.stopPropagation()} onclick={e=>{if(e.target===journal&&editing===null)journal.close()}}>
   {#if tab}
     <div class="paper">

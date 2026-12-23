@@ -2,7 +2,6 @@
   import {app} from '../store.svelte';
   import {CORE_MODULES} from '../modules/core';
   import {community} from '../modules/community.svelte';
-  import {detached} from '../panes.svelte';
   import Icon from '../components/Icon.svelte';
   import CalendarEditor from '../calendar-ui/CalendarEditor.svelte';
   import Appearance from './Appearance.svelte';
@@ -18,8 +17,6 @@
   import {OPTIONS,optionsOn} from './options';
   import ToolPage from './ToolPage.svelte';
   import {SETTINGS_TABS} from './tabs';
-  let {close,pop}:{close:()=>void;pop:()=>void}=$props();
-
   let search=$state('');
   let pane:HTMLElement;
   const coreTabs=$derived(CORE_MODULES.filter(m=>m.options&&app.moduleOn(m.id)));
@@ -69,10 +66,6 @@
     {/if}
   </nav>
   <div class="side">
-    <div class="actions">
-      <button class="btn icon ghost" title={detached.settings?'Dock settings':'Open in its own window'} aria-label={detached.settings?'Dock settings':'Open in its own window'} onclick={pop}><Icon name={detached.settings?'panel-right':'popout'} size={16}/></button>
-      <button class="btn icon ghost" title="Close settings (Esc)" aria-label="Close settings" onclick={close}><Icon name="x" size={18}/></button>
-    </div>
     <section bind:this={pane}>
       {#if query}
         <h2>Search</h2>
@@ -120,9 +113,8 @@
   .tab:hover{background:color-mix(in srgb,var(--ink) 6%,transparent);color:var(--ink)}
   .tab.on{background:var(--accent);color:var(--accent-ink);font-weight:550}
   .side{position:relative;display:flex;flex-direction:column;min-width:0;min-height:0}
-  .actions{position:absolute;z-index:2;top:10px;right:16px;display:flex;gap:2px;border-radius:var(--radius-sm);background:var(--bg-note)}
   section{flex:1;min-height:0;overflow-y:auto;padding:26px 34px 40px;container-type:inline-size;background:var(--bg-note)}
-  section :global(h2){margin:0 80px 12px 0;font-size:27px;color:var(--h1)}
+  section :global(h2){margin:0 0 12px;font-size:27px;color:var(--h1)}
   section :global(h3){margin:26px 0 8px;font:600 18px var(--font-display);color:var(--h2)}
   section :global(.lead){max-width:68ch;margin:0 0 16px;font-size:13.5px;line-height:1.55;color:var(--ink-2)}
   section :global(input[type=search].input){margin-bottom:6px}
@@ -134,5 +126,5 @@
   .page{display:flex;align-items:center;gap:11px;width:100%;padding:11px 0;border-top:1px solid var(--line);font-size:14px;text-align:left}
   .page :global(svg:last-child){margin-left:auto}
   .page:hover{color:var(--accent)}
-  @media(max-width:760px){.settings{grid-template-columns:176px minmax(0,1fr)}section{padding:22px 18px}}
+  @container float (max-width:760px){.settings{grid-template-columns:176px minmax(0,1fr)}section{padding:22px 18px}}
 </style>

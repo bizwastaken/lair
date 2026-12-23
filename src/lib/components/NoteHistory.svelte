@@ -1,12 +1,13 @@
 <script lang="ts">
-  import {onMount,untrack} from 'svelte';
+  import {untrack} from 'svelte';
   import {app} from '../store.svelte';
   import {api,type NoteVersion} from '../api';
   import type {Page} from '../types';
+  import {detached} from '../panes.svelte';
+  import FloatWindow from './FloatWindow.svelte';
   import Icon from './Icon.svelte';
 
   let {pageId}:{pageId?:string}=$props();
-  let dialog:HTMLDialogElement;
   let tab=$state<string>(untrack(()=>pageId?'Recovery':app.prefs.historyTab));
   let scope=$state(untrack(()=>pageId));
   let versions=$state.raw<NoteVersion[]>([]);
@@ -20,7 +21,6 @@
   let limit=$state(40);
   const date=(stamp:number)=>new Date(stamp).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'medium'});
   const close=()=>{if(!saving)app.noteHistory=null};
-  onMount(()=>dialog.showModal());
   $effect(()=>{
     if(tab!=='Recovery')return;
     let current=true;
@@ -57,13 +57,8 @@
   }
 </script>
 
-<dialog bind:this={dialog} aria-label="Note history" oncancel={e=>{e.preventDefault();close()}}
-  onclick={e=>{if(e.target===dialog)close()}} onkeydown={e=>e.stopPropagation()}>
+<FloatWindow id="history" title="Note history" width={680} height={620} {close}>
   <div class="paper">
-    <header>
-      <h2>Note history</h2>
-      <button title="Close history" disabled={saving} onclick={close}><Icon name="x"/></button>
-    </header>
     {#if selected}
       <div class="bar">
         <button disabled={saving} onclick={()=>{selected=undefined;error=''}}><Icon name="arrow-left" size={15}/>All versions</button>
@@ -109,7 +104,7 @@
         {:else}
           {#each notes as p (p.id)}
             {@const type=app.typeById.get(p.type_id)}
-            <button class="row" onclick={e=>{close();app.openPage(p.id,e)}}>
+            <button class="row" onclick={e=>{if(!detached.history)close();app.openPage(p.id,e)}}>
               <Icon name={type?.icon??'file-text'} size={16}/>
               <span>{p.title}</span><small>{p.subtype||type?.name}{tab==='Recently edited'?' · '+date(p.updated):''}</small>
             </button>
@@ -120,21 +115,18 @@
     {/if}
     {#if error}<p role="alert">{error}</p>{/if}
   </div>
-</dialog>
+</FloatWindow>
 
 <style>
-  dialog{background:var(--bg-raised);color:var(--ink);border:1px solid var(--line-strong);margin:10dvh auto auto;padding:0;max-height:none;width:min(680px,94vw);box-shadow:var(--shadow);border-radius:var(--radius);font:14px/1.5 var(--font-ui)}
-  dialog::backdrop{background:color-mix(in srgb,var(--binding) 54%,transparent)}
-  .paper{display:flex;flex-direction:column;max-height:80dvh;overflow-wrap:anywhere}
-  header,.bar,footer,nav,button{display:flex;align-items:center;gap:10px;color:var(--accent)}
-  header,.bar,footer,nav{padding:14px 22px;justify-content:space-between;flex-wrap:wrap}
-  header{padding-bottom:4px}
+  .paper{flex:1;min-height:0;display:flex;flex-direction:column;overflow-wrap:anywhere;color:var(--ink);background:var(--bg-raised);font:14px/1.5 var(--font-ui)}
+  .bar,footer,nav,button{display:flex;align-items:center;gap:10px;color:var(--accent)}
+  .bar,footer,nav{padding:14px 22px;justify-content:space-between;flex-wrap:wrap}
   nav{justify-content:start;gap:22px;padding-block:0;border-bottom:1px solid var(--line-strong)}
   nav button{padding:9px 0;color:var(--ink-2);border-bottom:2px solid transparent}
   nav [aria-pressed=true]{color:var(--accent);border-color:currentColor;font-weight:600}
-  h2,h3{margin:0;font:600 27px var(--font-display);color:var(--ink)}
+  h3{margin:0;font:600 27px var(--font-display);color:var(--ink)}
   .input{width:auto;margin:15px 22px 7px}
-  .list,article{padding:4px 22px 16px;overflow:auto;overscroll-behavior:contain}
+  .list,article{flex:1;min-height:0;padding:4px 22px 16px;overflow:auto;overscroll-behavior:contain}
   .row{width:100%;text-align:left;padding:11px 5px;border-bottom:1px solid var(--line)}
   .row span{flex:1;font-weight:550;color:var(--ink)}
   small{font-size:12px;color:var(--ink-2)}
