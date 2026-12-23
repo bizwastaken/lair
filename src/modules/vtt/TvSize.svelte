@@ -28,7 +28,7 @@
       <form onsubmit={e=>{e.preventDefault();correct()}}><label>The bar measures <input type="number" min="1" step="any" bind:value={measured}/> mm</label><button class="btn small primary" disabled={!measured||measured<1}>Correct</button></form>
     {/if}
   {/if}
-  <span class="fits">Mini scale shows {fits.across} × {fits.down} squares: the dashed frame on the map.{#if tv.open&&tv.setup.mode==='full'}{' '}The TV is on Full map, which ignores the size.{/if}</span>
+  <span class="fits">Mini scale shows {fits.across} × {fits.down} squares, the lit part of the map.{#if tv.open&&tv.setup.mode==='full'}{' '}The TV is on Full map, which ignores the size.{/if}</span>
 </div>
 <style>
 .tvsize,form{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
