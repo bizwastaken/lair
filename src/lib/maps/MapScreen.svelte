@@ -43,7 +43,7 @@
   import {isPartyMember} from '../noteFolders';
   import {emptyParty,type Entry,type PartyDesk} from '../party';
   import { linkTitle } from '../links';
-  import {describe,scaleFor,lengthOf,linkStops,followPins,allRough,curve,trace,nameStretch,byRoad,camps,dayReach,type Waypoint,type MapScale,type MapRoute} from './routes';
+  import {describe,scaleFor,lengthOf,linkStops,followPins,allRough,curve,trace,nameStretch,byRoad,smooth,step as stepOn,camps,dayReach,type Waypoint,type MapScale,type MapRoute} from './routes';
   import { fileToDataUrl,pickImage } from '../image';
 
   let { id,focus,place,via }: { id: string;via?:string[];focus?:string;place?:string } = $props();
@@ -648,9 +648,11 @@
   /** The flag follows the pointer until it is put down. */
   let ghost=$state<{x:number;y:number}>();
   /** `loose` is the flag taken from the plate at the bottom, which goes wherever the pointer is. */
-  let carry=$state<{x:number;y:number;pin?:MapPin;pointer:number;sx:number;sy:number;dx:number;dy:number;moved:boolean;loose?:boolean}>();
+  let carry=$state<{x:number;y:number;pin?:MapPin;pointer:number;sx:number;sy:number;dx:number;dy:number;way:{x:number;y:number}[];moved:boolean;loose?:boolean}>();
   /** The place the flag was let go on, waiting for a yes. */
   let asking=$state.raw<MapPin>();
+  /** The path the flag was dragged along to get there. */
+  let dragged=$state.raw<{x:number;y:number}[]>([]);
   /** Where the right-click wheel is open, on screen and on the map, and the place it is about. */
   let dial=$state.raw<{x:number;y:number;spot:Waypoint;pin?:MapPin;extra?:Choice}>();
   let hoverId=$state(''),barHeight=$state(46);
@@ -770,7 +772,7 @@
     try{await app.setSetting('partyDeskV1',next);return before}
     catch{if(world===app.worldPath){app.settings.partyDeskV1=before;app.notify('Could not save the party location.','error')}}
   }
-  async function moveParty(at:MapPin|Waypoint,onFoot=true){
+  async function moveParty(at:MapPin|Waypoint,onFoot=true,way?:Waypoint[]){
     if(!map)return;
     const {trail,mist,journey}=$state.snapshot(map.data) as WorldMap['data'],from=standing&&{x:standing.x,y:standing.y};
     const pin='id' in at?at:undefined;
@@ -782,8 +784,8 @@
     if(onFoot){
       // Moved by hand, they have left the planned way, so its line would only mislead.
       endJourney();
-      if(map.data.recordMoves&&from&&(from.x!==at.x||from.y!==at.y))tread([from,at]);
-      clear([at]);
+      if(map.data.recordMoves&&from&&(from.x!==at.x||from.y!==at.y))tread(way?along(way):[from,at]);
+      clear(way?along(way):[at]);
       touch();
     }
     return true;
@@ -804,16 +806,16 @@
       p=>reach||minor(p)||(p.shape||look.marker)==='dot'?0:markerSize(p)*.55,reach);
   }
   /** Put the flag down: on open ground at once, on a place after asking. */
-  function bring(at:MapPin|Waypoint){
+  function bring(at:MapPin|Waypoint,path:{x:number;y:number}[]=[]){
     const answered=arriving,pin='id' in at?at as MapPin:undefined;
     posting=arriving=false;ghost=undefined;
-    if(pin&&!answered){sel=null;asking=pin}
-    else void moveParty(at);
+    if(pin&&!answered){sel=null;dragged=path;asking=pin}
+    else void moveParty(at,true,path.length?wayTo(at,undefined,path).points:undefined);
   }
   /** Yes, they went there. A place with its own map opens, to say where in it they are. */
   async function arrive(){
-    const pin=asking;asking=undefined;
-    if(!pin||!await moveParty(pin))return;
+    const pin=asking,way=askWay?.points;asking=undefined;
+    if(!pin||!await moveParty(pin,true,way))return;
     const inside=insideOf(pin);
     if(!inside)return;
     if(pin.map!==inside){
@@ -829,7 +831,18 @@
     const note=pageOf(pin)?.id;
     return note?index.find(m=>m.noteId===note&&!blocked.has(m.id)&&all.some(v=>v.id===m.id))?.id:undefined;
   }
-  const askTrip=$derived(asking&&tripsTo(asking)[0]);
+  /** How they get there: along the roads on this map, or else the way the flag was dragged. */
+  function wayTo(to:Waypoint,pin?:MapPin,path:{x:number;y:number}[]=[]):{points:Waypoint[];road:boolean}{
+    if(!standing)return {points:[],road:false};
+    const road=pin&&standing.pin&&byRoad(standing.pin.id,pin.id,visible,aspect);
+    if(road)return {points:road,road:true};
+    const start={x:standing.x,y:standing.y,...(standing.pin&&{pin:standing.pin.id})},end={x:to.x,y:to.y,...(pin&&{pin:pin.id})};
+    return {points:smooth<Waypoint>([start,...path,end],aspect,7/(nat.w*view.k)),road:false};
+  }
+  /** Points on the drawn line, close enough together for footprints and mist. */
+  const along=(points:Waypoint[])=>points.length<2?points:trace(points.map(p=>({x:p.x*nat.w,y:p.y*nat.h})),8).map(p=>({x:p.x/nat.w,y:p.y/nat.h}));
+  const askWay=$derived(asking&&standing?wayTo(asking,asking,dragged):undefined);
+  const askTrip=$derived(askWay&&map?.data.scale?tripAlong(askWay.points):undefined);
   const askAt=$derived.by(()=>{
     if(!asking)return;
     const x=view.x+asking.x*nat.w*view.k,y=view.y+asking.y*nat.h*view.k,under=y<barHeight+230;
@@ -877,7 +890,7 @@
     carried=false;asking=undefined;
     (e.currentTarget as Element).setPointerCapture(e.pointerId);
     const at=toMap(e);
-    carry={dx:standing?(at.x-standing.x)*nat.w*view.k-flagShift:0,dy:standing?(at.y-standing.y)*nat.h*view.k:0,x:standing?.x??0,y:standing?.y??0,loose,pointer:e.pointerId,sx:e.clientX,sy:e.clientY,moved:false};
+    carry={way:[],dx:standing?(at.x-standing.x)*nat.w*view.k-flagShift:0,dy:standing?(at.y-standing.y)*nat.h*view.k:0,x:standing?.x??0,y:standing?.y??0,loose,pointer:e.pointerId,sx:e.clientX,sy:e.clientY,moved:false};
   }
   function haul(e:PointerEvent){
     if(!carry||carry.pointer!==e.pointerId)return;
@@ -888,21 +901,24 @@
     const p=toMap(e),to=carry.loose||!standing?p:{x:p.x-carry.dx/view.k/nat.w,y:p.y-carry.dy/view.k/nat.h};
     const x=Math.max(0,Math.min(1,to.x)),y=Math.max(0,Math.min(1,to.y));
     const pin=e.altKey?undefined:snap(p)??snap({x,y})??(home?undefined:snap({x,y},84));
-    carry={...carry,moved:true,x:pin?.x??x,y:pin?.y??y,pin};
+    // From the plate at the bottom the flag comes from off the map, so its path there means nothing.
+    const way=carry.loose?[]:stepOn(carry.way,{x,y},aspect,8/(nat.w*view.k));
+    carry={...carry,moved:true,x:pin?.x??x,y:pin?.y??y,pin,way};
   }
   function settle(e:PointerEvent){
     if(!carry||carry.pointer!==e.pointerId)return;
     e.stopPropagation();
     if(e.type==='pointerup')haul(e);
-    const {moved:went,x,y,pin,loose}=carry;
+    const {moved:went,x,y,pin,loose,way}=carry;
     carry=undefined;
     if(!went||e.type!=='pointerup')return;
     carried=true;
     // Let go back on the plate, or off the map: nothing happened.
     if(loose&&(!onMap(toMap(e))||document.elementFromPoint(e.clientX,e.clientY)?.closest('.strip')))return;
-    if(!pin||pin.id!==standing?.pin?.id)bring(pin??{x,y});
+    if(!pin||pin.id!==standing?.pin?.id)bring(pin??{x,y},way);
   }
-  const carriedFar=$derived(carry?.moved&&standing&&map?.data.scale?tripAlong([standing,carry]):undefined);
+  const carriedWay=$derived(carry?.moved&&standing?wayTo({x:carry.x,y:carry.y},carry.pin,carry.way):undefined);
+  const carriedFar=$derived(carriedWay&&map?.data.scale?tripAlong(carriedWay.points):undefined);
   function tripAlong(points:{x:number;y:number}[]){
     const scale=map!.data.scale,at=points.map(p=>({...p,x:p.x,y:p.y})) as Waypoint[];
     return {far:describe(at,aspect,scale),time:brief(journey(at,aspect,scale))};
@@ -910,7 +926,7 @@
   function tripsTo(pin:MapPin|null){
     if(!map?.data.scale||!standing||!pin||standing.pin?.id===pin.id)return [];
     const road=standing.pin&&byRoad(standing.pin.id,pin.id,visible,aspect);
-    return [...(road?[{label:'By road',...tripAlong(road)}]:[]),{label:'Straight there',...tripAlong([standing,pin])}];
+    return [...(road?[{label:'By road',...tripAlong(road)}]:[]),{label:'As the crow flies',...tripAlong([standing,pin])}];
   }
   const trips=$derived(tripsTo(selected));
 
@@ -1076,11 +1092,9 @@
       touch();
     }catch(e){said(e,'Could not roll on the tables.')}
   }
-  function travelTo(pin:MapPin){
+  function travelTo(pin:MapPin,way=wayTo(pin,pin)){
     if(!standing)return;
-    const road=standing.pin&&byRoad(standing.pin.id,pin.id,visible,aspect);
-    const start={x:standing.x,y:standing.y,...(standing.pin&&{pin:standing.pin.id})};
-    void startJourney('Journey to '+(nameOf(pin)||'an unnamed place'),road||[start,{x:pin.x,y:pin.y,pin:pin.id}],undefined,!road);
+    void startJourney('Journey to '+(nameOf(pin)||'an unnamed place'),way.points,undefined,!way.road);
   }
   const rings=$derived(map?.data.reach&&standing?dayReach(map.data.scale)*nat.w*view.k:0);
   const nights=$derived(map?.data.scale&&!drawing?drawn.flatMap(r=>camps(r.points,aspect,map!.data.scale,r.pace).map(c=>({...c,key:r.id+c.day}))):[]);
@@ -1378,8 +1392,9 @@
             {#if (standing||carry?.moved||asking)&&!drawing}
               {@const lifted=carry?.moved?carry:asking}
               {@const at=lifted??standing!}
-              {#if lifted&&standing}
-                <svg class="regions" width={nat.w} height={nat.h} aria-hidden="true"><path class="trek" d={'M'+standing.x*nat.w+' '+standing.y*nat.h+'L'+lifted.x*nat.w+' '+lifted.y*nat.h} stroke-width={5/view.k} stroke-dasharray={'0 '+10/view.k}/></svg>
+              {@const way=(carriedWay??askWay)?.points}
+              {#if lifted&&way}
+                <svg class="regions" width={nat.w} height={nat.h} aria-hidden="true"><path class="trek" d={curve(way.map(p=>({x:p.x*nat.w,y:p.y*nat.h})))} stroke-width={5/view.k} stroke-dasharray={'0 '+10/view.k}/></svg>
               {/if}
               <button class="party-mark" class:lifted={carry?.moved} aria-label={'The party'+(standing?.pin?' at '+nameOf(standing.pin):'')} title={carry||asking?undefined:'Drag to move the party. Hold Alt to ignore nearby places.'}
                 style:left={at.x*nat.w+'px'} style:top={at.y*nat.h+'px'} style:--flag={Math.max(.5,pinning)}
@@ -1715,9 +1730,9 @@
       {#if asking&&askAt}
         <div class="float ask" class:under={askAt.under} role="dialog" aria-label="Party travel" style:left={askAt.x+'px'} style:top={askAt.y+'px'}>
           <strong>Did the party {home?'go':'travel'} to {nameOf(asking)}?</strong>
-          {#if askTrip}<small>{askTrip.time} · {askTrip.far}</small>{/if}
+          {#if askTrip}<small>{askTrip.time} · {askTrip.far}{askWay?.road?' by road':''}</small>{/if}
           <div class="row"><button class="btn small primary" {@attach (el:HTMLElement)=>el.focus({preventScroll:true})} onclick={arrive}>Yes</button><button class="btn small" onclick={()=>asking=undefined}>No</button>
-            {#if standing&&map.data.scale&&!trek&&!home}<button class="btn small ghost" title="Travel there one day at a time, with weather and encounters" onclick={()=>{const pin=asking!;asking=undefined;travelTo(pin)}}>Day by day</button>{/if}</div>
+            {#if standing&&map.data.scale&&!trek&&!home}<button class="btn small ghost" title="Travel there one day at a time, with weather and encounters" onclick={()=>{const pin=asking!,way=askWay;asking=undefined;travelTo(pin,way)}}>Day by day</button>{/if}</div>
         </div>
       {/if}
       <div class="dock float" class:aired={tv.open&&!!tv.card}>
