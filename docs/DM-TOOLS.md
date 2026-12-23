@@ -152,13 +152,14 @@ Hover over a sidebar page or wiki link to preview it. Pin a page from its header
 
 ### Soundbar
 
-- **Volume.** Background and Ambience each have a slider. **Level** plays every song in that channel at the same loudness, whatever its source. It starts on for background music and off for ambience.
-- **Measuring.** A song is measured the first time it plays, so it may settle in the first second or two. **Settings → Soundbar → Measure all** does the whole library ahead of time. Measurements are saved in the campaign and travel with it.
-- **Even out loud and quiet parts** (same settings page, off at first) also narrows the swing inside each song.
-- **Moods.** Each music folder is a mood, under **Calm**, **Combat** or **Ambience**. Click one to see its songs, then pick what to play. The Soundbar never chooses a song itself; a playlist plays in its own order. Folders ending in “- Background” or “- Combat” are sorted by that ending.
-- **To battle!** opens the combat songs of the mood that's playing (Pirate to Pirate), or every combat mood if it has none. The music carries on until you pick one. **Stand down** then picks the earlier song up where it stopped, and **Silence** stops everything.
-- **The stage.** Everything playing has a string that sways slowly with the sound. Slide the peg on the song's string to move through it, and on an ambience string to change its volume. **More** has loop and volume for the song. Volumes are remembered per track. Reduce motion keeps the strings still.
-- **Set lists** remember the current background queue, ambience and both volumes, using paths inside the shared library.
+- **Setting it up.** Open the Soundbar and press **Choose a music folder**. Any folder with songs in it works: each folder inside becomes a mood, and nothing is moved, renamed or copied. **Pick a few songs instead**, or drop songs on the panel, copies just those into the campaign's own `music` folder so they travel with it. MP3, OGG, WAV, FLAC and M4A play.
+- **Sorting.** Moods are sorted into **Calm**, **Combat** and **Ambience** by their folder names, and the ones worth checking are listed first. **Add music** opens the list again to add songs or folders, change a mood's side, rename it or hide it. Folders with the same name become one mood, with calm and combat sides. This is saved in the campaign, not in your files. A shared assets folder with `Music Player/Background` and `Music Player/Ambience` in it still works as it did.
+- **The two dropdowns** choose the background mood and the ambience, or **All** of either. Star a mood to keep it at the top. Crossed swords mark a mood with battle songs too: choose **Calm** or **Combat** above its songs.
+- **The stage** has one track for Background and one for Ambience, each with play, back, next and stop. The background string is your place in the song. The ambience string is its volume, and each sound gets its own once there are two or more. Reduce motion keeps the strings still. Alt + M stops everything.
+- **Songs.** One background song plays at a time, and ambience layers. Each row has its own loop and volume, remembered per song. Back and Next go through the mood, and only when you press them: a song loops or stops, and only a folder played in order moves on by itself. Search looks through every song, hidden moods too.
+- **Volume.** Background and Ambience each have a slider. **Level** plays every song in that list at the same loudness, whatever its source. It starts on for background music and off for ambience.
+- **Measuring.** A song is measured the first time it plays, so it may settle in the first second or two. **Settings → Soundbar → Measure all** does the whole library ahead of time. Measurements are saved in the campaign and travel with it. **Reduce volume changes within tracks** (off at first) also narrows the swing inside each song.
+- **Set lists** remember the current background song or queue, the ambience and both volumes.
 
 ## Quest Journal
 

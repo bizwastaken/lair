@@ -1,7 +1,7 @@
 // Browser fallback that mirrors src-tauri/src/db.rs, stored in localStorage.
 // Used for UI development and previews only; the desktop app uses SQLite.
 
-import type { LairApi, NoteVersion } from './index';
+import type { LairApi, LibraryFile, NoteVersion } from './index';
 import type { BattleMap, Board, Page, PageSummary, PageType, Relation, Settings, WorldMap } from '../types';
 import { extractLinks } from '../links.ts';
 
@@ -65,6 +65,8 @@ function remember(p:Page,deleted=false){
   })];
 }
 
+let added: LibraryFile[] = [];
+
 export const localApi: LairApi = {
   backend: 'browser',
   async githubReleases() {
@@ -75,7 +77,7 @@ export const localApi: LairApi = {
   async openReleases() { window.open('https://github.com/bizwastaken/lair/releases','_blank','noopener'); },
   async openWayfarer(code) { window.open('https://wayfarerclient.party/'+(code?'play.html?device='+encodeURIComponent(code):''),'_blank','noopener'); },
   async deviceConfig() {
-    return { last: 'browser', recent: ['browser'], library: null };
+    return { last: 'browser', recent: ['browser'], library: null, music: [] };
   },
   async openWorld() {
     if(!db.settings.battleLibraryV1){
@@ -106,13 +108,23 @@ export const localApi: LairApi = {
     return [{ folder: 'browser', found: true, settings: structuredClone(db.settings) }];
   },
   async forgetWorld() {
-    return { last: null, recent: [], library: null };
+    return { last: null, recent: [], library: null, music: [] };
   },
   async pickFolder() {
     return null;
   },
   async setLibrary() {
-    return { last: 'browser', recent: ['browser'], library: null };
+    return { last: 'browser', recent: ['browser'], library: null, music: [] };
+  },
+  async setMusicFolders(paths) {
+    return { last: 'browser', recent: ['browser'], library: null, music: paths };
+  },
+  // Added songs last until the preview is reloaded.
+  async addSong(folder, file) {
+    added.push({ path: file.name, rel: `Added music/${folder}/${file.name}`, kind: 'audio', from: 'added', url: URL.createObjectURL(file) });
+  },
+  async removeSong(rel) {
+    added = added.filter((f) => f.rel !== rel);
   },
   async importObsidian() {
     throw 'Importing needs the desktop app.';
@@ -131,9 +143,9 @@ export const localApi: LairApi = {
     // Browser previews can drop a library-dev.json listing into public/.
     try {
       const r = await fetch('library-dev.json');
-      return r.ok ? await r.json() : [];
+      return [...(r.ok ? await r.json() : []), ...added];
     } catch {
-      return [];
+      return [...added];
     }
   },
   async listModules(){
