@@ -15,7 +15,7 @@ export const kindName=(kind:Kind)=>KINDS.find(k=>k.id===kind)!.name;
 const NOT_NEEDED:Record<Kind,string[]>={
   campaign:[],
   adventure:['timeline','webs','boards','threads'],
-  oneshot:['timeline','webs','boards','threads','travel','shops'],
+  oneshot:['timeline','webs','boards','threads','quests','travel','shops'],
 };
 export const modulesWithout=(kind:Kind)=>NOT_NEEDED[kind];
 
