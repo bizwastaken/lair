@@ -80,7 +80,7 @@ class AppState {
   }
   setPref<K extends keyof Prefs>(key:K,value:Prefs[K]){return this.setSetting('prefsV1',{...this.prefs,[key]:value})}
   moduleOn(id:string){return !this.modulesOff.includes(id)}
-  moduleIsOff(name:string){this.notify(`${name} is switched off in Settings › Core modules.`)}
+  moduleIsOff(name:string){this.notify(`${name} is switched off in Modules › Switch on or off.`)}
   async setModule(id:string,on:boolean){
     await this.setSetting('modulesOff',on?this.modulesOff.filter(m=>m!==id):[...this.modulesOff,id]);
   }
@@ -252,10 +252,6 @@ class AppState {
   openGallery(typeId: string | null = null) {
     this.paletteOpen = false;
     this.gallery=null;
-    if(!this.moduleOn('templates')){
-      if(typeId)void this.newPage(typeId);else this.moduleIsOff('Templates');
-      return;
-    }
     toolkit.templateFilter={typeId};
     showTool('Templates');
   }
