@@ -287,20 +287,19 @@
   .glow {
     position: absolute;
     border-radius: 7px;
-    background: color-mix(in srgb, var(--accent) 80%, transparent);
+    background: color-mix(in srgb, var(--accent) 17%, transparent);
     transition: top 0.13s var(--frost-ease), left 0.13s var(--frost-ease), width 0.13s var(--frost-ease), height 0.13s var(--frost-ease);
     pointer-events: none;
     animation: glow 0.1s ease-out;
   }
-  .glow.danger { background: var(--danger); }
+  .glow.danger { background: color-mix(in srgb, var(--danger) 17%, transparent); }
   @keyframes glow {
     from { opacity: 0; }
   }
   .row, .quick button { transition: color 0.1s; }
-  .row.lit, .quick .lit { color: var(--accent-ink); }
-  .row.lit :is(.ic, .hint, .more) { color: inherit; }
+  /* The words keep their colour on the soft highlight; the picture takes the accent. */
+  .lit :is(.ic, .more), .quick .lit :global(svg) { color: var(--accent); }
   .row.danger { color: var(--danger); }
-  .row.danger.lit { color: var(--bg-raised); }
   .row:disabled, .quick button:disabled { opacity: 0.42; cursor: default; }
   .asking::before {
     content: '';
@@ -321,7 +320,7 @@
     color: var(--ink-2);
   }
   .ic.tick { color: var(--accent); }
-  .danger .ic { color: inherit; }
+  .row.danger .ic { color: inherit; }
   .lb {
     flex: 1;
     min-width: 0;
@@ -340,14 +339,15 @@
   }
   .more { flex: none; display: grid; margin-right: -3px; color: var(--ink-2); }
   .quick { display: flex; gap: 2px; }
+  /* As wide as its words, so the highlight never touches them. */
   .quick button {
-    flex: 1;
-    min-width: 50px;
+    flex: 1 0 auto;
+    min-width: 56px;
     display: flex;
     flex-direction: column;
     align-items: center;
     gap: 3px;
-    padding: 7px 4px 5px;
+    padding: 7px 10px 6px;
     border-radius: 7px;
     font-size: 11.5px;
     white-space: nowrap;
