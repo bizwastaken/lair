@@ -282,7 +282,7 @@
     followPins(m.data.routes??[],m.data.pins);
     labels=!m.data.hideNames;
     map = m;
-    past=[];future=[];settled=contents();
+    past=[];future=[];settled=contents();ended=undefined;
     const list=await api.listMaps();
     if(mid!==id)return;
     all=list;
@@ -424,6 +424,7 @@
       else if(writing&&nat.w)write(toMap(e));
       else if(wordId)closeWord();
       else if(adding&&nat.w){addPin(toMap(e));if(!e.shiftKey)adding=false}
+      else if(trek&&panel!=='journey'&&document.elementsFromPoint(e.clientX,e.clientY).some(n=>n.matches('.trek-hit')))show('journey');
       else{sel=null;editing=false}
     }
   }
@@ -450,7 +451,7 @@
     const pin=top?.closest('.party-mark')?standing?.pin:map?.data.pins.find(p=>p.id===id);
     hoverId='';
     dial={x:at.clientX-r.left,y:at.clientY-r.top,spot:toMap(at),pin,
-      extra:text?{label:'Remove this text',run:()=>{map!.data.words=map!.data.words?.filter(t=>t.id!==text);if(wordId===text)wordId='';touch()}}:undefined};
+      extra:!text&&trek&&!pin&&under.some(n=>n.matches('.trek-hit'))?{label:'Remove this journey',run:endJourney}:text?{label:'Remove this text',run:()=>{map!.data.words=map!.data.words?.filter(t=>t.id!==text);if(wordId===text)wordId='';touch()}}:undefined};
   }
   const busyTool=$derived.by(()=>measuring||adding||writing||posting||!!brush);
   const paintMist=(how:'reveal'|'cover')=>{ready();panel='';brush=how};
@@ -479,7 +480,7 @@
       {label:'Party',sub:[
         ...(standing?[{label:'Find party',run:findParty}]:[]),
         ...trailChoices(),
-        ...(trek?[{label:'Journey',on:panel==='journey',run:()=>{panel='';show('journey')}}]:[]),
+        ...(trek?[{label:'Journey',on:panel==='journey',run:()=>{panel='';show('journey')}},{label:'Remove journey',run:endJourney}]:[]),
       ]},
       ...(here?[{label:'Roll',sub:[{label:'Encounter',run:()=>rollAt('encounter',p)},{label:'Find',run:()=>rollAt('find',p)}]}]:[]),
       {label:'Mist',on:!!brush,sub:data.mist?.on?[
@@ -967,6 +968,20 @@
 
   // A journey goes one day at a time: the party walks, the calendar turns and the dice say what they meet.
   const trek=$derived(map?.data.journey);
+  /** The journey just taken off the map, so it can be put back. */
+  let ended=$state.raw<WorldMap['data']['journey']>();
+  function endJourney(){
+    if(!map||!trek||travelling)return;
+    ended=$state.snapshot(trek) as typeof ended;
+    map.data.journey=undefined;
+    if(panel==='journey')panel='';
+    touch();
+  }
+  function restoreJourney(){
+    if(!map||!ended||trek)return;
+    map.data.journey=ended;ended=undefined;
+    touch();
+  }
   let speed=$state<Speed>('normal'),travelling=$state(false);
   const crew=$derived(app.pages.filter(p=>p.type_id===cardTypeIds(app.types).get('character')&&isPartyMember(p.subtype)));
   const kit=$derived(outfit(app.settings.travelKitV1 as Partial<Outfit>|undefined,crew.length));
@@ -980,6 +995,7 @@
     ready();panel='journey';
     if(!standing&&!await moveParty(map.data.pins.find(p=>p.id===way[0].pin)??way[0]))return;
     map.data.journey={name,points:way,...(along&&{pace:$state.snapshot(along) as Pace}),gone:0,days:[],...(wild&&{wild})};
+    ended=undefined;
     touch();
   }
   async function check(at:{x:number;y:number},usual:string,gear?:Outfit):Promise<Check>{
@@ -1212,6 +1228,10 @@
               {#if territory&&draft.length>1}
                 <polygon points={draft.map(p=>p.x*nat.w+','+p.y*nat.h).join(' ')} fill={territory.color} fill-opacity={look.tint/100} stroke={territory.color}
                   stroke-width={3/view.k} stroke-dasharray={territory.dashed?8/view.k+' '+4/view.k:undefined} stroke-linejoin="round"/>
+              {/if}
+              {#if trek&&!drawing}
+                <!-- Only for the pointer: the line itself is drawn above, with the routes. -->
+                <path class="trek-hit" d={curve(trek.points.map(p=>({x:p.x*nat.w,y:p.y*nat.h})))} stroke-width={Math.max(9*fine,14/view.k)}/>
               {/if}
               {#if rings>14&&standing&&!drawing}
                 {#each [1,2,3] as n}
@@ -1499,7 +1519,7 @@
         </section>
       {:else if panel==='contents'&&!word}
         <div class="card float side">
-          <MapContents {clearTrail} bind:data={map.data} bind:names={labels} {aspect} selected={sel} {nameOf} colourOf={colorOf} {pinMenu} {locate} {touch}
+          <MapContents {clearTrail} {endJourney} bind:data={map.data} bind:names={labels} {aspect} selected={sel} {nameOf} colourOf={colorOf} {pinMenu} {locate} {touch}
             kindOf={pin=>pageOf(pin)?.subtype||(pin.map?'Map':'')} ownerOf={t=>app.pageById.get(t.owner??'')?.title??''}
             word={locateWord} travel={r=>startJourney(r.name,r.points,r.pace)} mist={setMist} paint={()=>{ready();panel='';brush='reveal'}}
             route={plan} territory={outline} scale={()=>{ready();begin('scale')}} close={()=>panel=''}/>
@@ -1507,7 +1527,7 @@
       {:else if panel==='journey'&&trek&&!word}
         <div class="card float side">
           <MapJourney journey={trek} {aspect} scale={map.data.scale} bind:speed {kit} {setKit} crew={crew.map(p=>p.title)} busy={travelling} name={pin=>{const p=map!.data.pins.find(v=>v.id===pin);return p?nameOf(p):''}}
-            travel={travelDay} back={backDay} again={rollDay} end={()=>{map!.data.journey=undefined;panel='';touch()}} close={()=>panel=''}/>
+            travel={travelDay} back={backDay} again={rollDay} end={endJourney} close={()=>panel=''}/>
         </div>
       {/if}
 
@@ -1661,7 +1681,8 @@
               onclick={()=>{if(carried){carried=false;return}if(standing)findParty();else{ready();posting=true}}}><PartyFlag size={30}/></button>
             {@render partyPlace()}
             {#if map.data.trail?.length}<button class="btn small ghost" onclick={partyMenu}><Icon name="footprints" size={14}/>Trail</button>{/if}
-            {#if trek&&panel!=='journey'}<button class="btn small" title={trek.name} onclick={()=>show('journey')}>{trek.days.length?'Day '+trek.days.length:'Set out'}</button>{/if}
+            {#if trek&&panel!=='journey'}<button class="btn small" title={trek.name} onclick={()=>show('journey')}>{trek.days.length?'Day '+trek.days.length:'Journey'}</button>{/if}
+            {#if ended&&!trek}<button class="btn small ghost" onclick={restoreJourney}>Put journey back</button>{/if}
             {#if moved}<button class="btn small ghost" title="Put the party back where they were" onclick={undoMove}>Undo</button>{/if}
           </div>
         {/if}
@@ -1808,6 +1829,7 @@
   .ask small{color:var(--ink-2);font-size:13px}
   .haul{position:absolute;left:14px;top:8px;white-space:nowrap;border-radius:8px;background:var(--chart-paper);color:var(--chart-ink);padding:5px 11px;font:600 14.5px/1.3 var(--font-ui);text-align:left}
   .haul small{display:block;font:13px var(--font-ui)}
+  .trek-hit{fill:none;stroke:transparent;stroke-linecap:round;pointer-events:stroke;cursor:pointer}
   .trek{fill:none;stroke:var(--route-ink);stroke-linecap:round}
 
   .card{--heading-margin:-14px -16px 5px;position:absolute;z-index:6;width:min(320px,calc(100% - 28px));max-height:calc(100% - var(--bar-height) - 68px);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:14px 16px;display:flex;flex-direction:column;gap:8px}
