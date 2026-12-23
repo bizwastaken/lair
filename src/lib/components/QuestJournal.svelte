@@ -214,26 +214,27 @@
 
 <div class="journal fade-in">
   <header>
-    <h1>Quest Journal</h1>
+    <h1>Quests</h1>
     {#if type}
-      <button class="btn" onclick={()=>app.go({name:'type',id:type.id})}><Icon name="scroll-text" size={15}/>Quest Board</button>
-      <button class="btn" aria-expanded={panel==='customise'} onclick={()=>panel=panel==='customise'?'':'customise'}><Icon name="sliders-horizontal" size={15}/>Customise</button>
+      <button class="btn" onclick={()=>app.go({name:'type',id:type.id})}><Icon name="layers" size={15}/>Board</button>
+      {#if rows.length}<button class="btn icon ghost" title="Journal options" aria-label="Journal options" aria-expanded={panel==='customise'} onclick={()=>panel=panel==='customise'?'':'customise'}><Icon name="sliders-horizontal" size={15}/></button>{/if}
       <button class="btn primary" aria-expanded={panel==='new'} onclick={()=>panel=panel==='new'?'':'new'}><Icon name="plus" size={15}/>New quest</button>
     {/if}
   </header>
 
   {#if panel==='customise'}
     <section class="panel options" aria-label="Customise the Quest Journal">
-      <fieldset><legend>Group quests by</legend>
-        {#each GROUPINGS as [by,label] (by)}<label><input type="radio" name="quest-grouping" checked={settings.by===by} onchange={()=>save({by})}/>{label}</label>{/each}
-      </fieldset>
-      <fieldset><legend>Show on the page</legend>
+      <label>Group by
+        <select class="input" value={settings.by} onchange={e=>save({by:e.currentTarget.value as typeof settings.by})}>
+          {#each GROUPINGS as [by,label]}<option value={by}>{label}</option>{/each}
+        </select>
+      </label>
+      <fieldset><legend>Show</legend>
         {#each PARTS as [part,label] (part)}<label><input type="checkbox" checked={shows(part)} onchange={()=>save({hide:shows(part)?[...settings.hide,part]:settings.hide.filter(p=>p!==part)})}/>{label}</label>{/each}
       </fieldset>
-      <div class="simple"><h2>Keep it simple</h2>
-        <p>Turn everything off and a quest is only a name and its objectives. What you hide stays in the note.</p>
-        <button class="btn" onclick={()=>save({hide:PARTS.map(([part])=>part)})}>Just the objectives</button>
-        <button class="btn" onclick={()=>save(readJournal(undefined))}>Original layout</button>
+      <div class="simple">
+        <button class="btn" onclick={()=>save({hide:PARTS.map(([part])=>part)})}>Objectives only</button>
+        <button class="btn" onclick={()=>save(readJournal(undefined))}>Reset</button>
         <button class="btn primary" onclick={()=>panel=''}>Done</button>
       </div>
     </section>
@@ -252,7 +253,7 @@
   {:else if failed}
     <p class="blank">Could not read your quests. <button class="link" onclick={()=>again++}>Try again</button></p>
   {:else if loaded&&!rows.length}
-    <div class="blank"><p>No quests yet. A name is enough to begin with.</p>{#if panel!=='new'}<button class="btn primary" onclick={()=>panel='new'}><Icon name="plus" size={15}/>New quest</button>{/if}</div>
+    {#if panel!=='new'}<p class="blank">No quests yet.</p>{/if}
   {:else if loaded}
   <div class="columns">
     <nav aria-label="Quests">
@@ -398,22 +399,19 @@
   .quiet{font-size:13px;color:var(--ink-2)}
   .link{color:var(--accent);text-align:left;font-size:14px}
   .link:hover{text-decoration:underline}
-  input[type=checkbox],input[type=radio]{width:16px;height:16px;margin:0;accent-color:var(--accent)}
+  input[type=checkbox]{width:16px;height:16px;margin:0;accent-color:var(--accent)}
   .panel,article{background:var(--bg-raised);border:1px solid var(--line-strong);border-radius:var(--radius)}
   .panel{padding:18px 20px;margin-bottom:22px}
-  .options{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:22px}
-  fieldset{border:0;margin:0;padding:0;min-width:0}
-  legend,.simple h2{font-size:18px;padding:0;margin-bottom:6px}
+  .options{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px}
+  fieldset{display:flex;flex-wrap:wrap;align-items:center;gap:2px 12px;border:0;margin:0;padding:0;min-width:0}
+  legend{float:left;font-size:16px;padding:5px 0;margin-right:10px}
   .options label,.finished{display:flex;align-items:center;gap:9px;min-height:32px;font-size:14px;cursor:pointer}
   .simple{display:flex;flex-wrap:wrap;gap:8px;align-content:flex-start}
-  .simple h2,.simple p{width:100%}
-  .simple p{font-size:13px;color:var(--ink-2)}
   .make{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}
   .make label{flex:2 1 210px;font-size:13px;color:var(--ink-2)}
   .make .kind{flex:1 1 120px}
   .make .btn{height:34px}
   .blank{padding:50px 20px;text-align:center;color:var(--ink-2)}
-  .blank .btn{margin-top:14px}
   .columns{display:grid;grid-template-columns:minmax(230px,320px) minmax(0,1fr);gap:28px;align-items:start}
   nav{display:grid;gap:8px;min-width:0}
   .group{display:flex;align-items:center;gap:6px;width:100%;min-height:34px;text-align:left;color:var(--accent)}

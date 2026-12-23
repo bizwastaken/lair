@@ -99,7 +99,7 @@ export interface LairApi {
   getBoard(id: string): Promise<Board | null>;
   saveBoard(b: Partial<Board> & { name: string }): Promise<Board>;
   deleteBoard(id: string): Promise<void>;
-  mapPins(): Promise<{id:string;name:string;pins:import('../types').MapPin[]}[]>;
+  mapPins(): Promise<{id:string;name:string;noteId?:string|null;pins:import('../types').MapPin[]}[]>;
   /** Toggle full screen for the player window on the second display. False when the web page should do it. */
   tvFullscreen(title: string): Promise<boolean>;
   /** Remove the desktop window of a pop-out that was closed from the app. */

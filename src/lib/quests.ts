@@ -142,7 +142,7 @@ export function playerPage(q:Quest,over=false):string{
 
 export const GROUPINGS=[['kind','Kind of quest'],['place','Where it happens'],['giver','Who gave it'],['status','Status']] as const;
 export type Grouping=typeof GROUPINGS[number][0];
-export const PARTS=[['next','What to do next, in the list'],['story','The story so far'],['secrets','Private notes'],['reward','Reward'],['links','Linked notes']] as const;
+export const PARTS=[['next','Next objective'],['story','Story so far'],['secrets','Private notes'],['reward','Reward'],['links','Linked notes']] as const;
 export type Part=typeof PARTS[number][0];
 export interface JournalSettings {by:Grouping;hide:Part[];hideDone:boolean}
 export const JOURNAL_KEY='questJournalV1';

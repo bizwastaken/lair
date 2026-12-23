@@ -6,21 +6,9 @@ export function activeTab(tabs:DockTab[],slot:Slot,detached:Record<string,boolea
   return tabs.filter(t=>t.slot===slot&&!detached[t.name]).at(-1);
 }
 
-// Use an empty pane first. Protect pinned tabs and keep the two combat tools apart.
-export function destination(tabs:DockTab[],name:string,detached:Record<string,boolean>):Slot{
-  const existing=tabs.find(t=>t.name===name);
-  if(existing)return existing.slot;
-  const top=activeTab(tabs,'top',detached);
-  const bottom=activeTab(tabs,'bottom',detached);
-  const partner=name==='Initiative'?'Creatures':name==='Creatures'?'Initiative':undefined;
-  if(partner){
-    if(top?.name===partner)return 'bottom';
-    if(bottom?.name===partner)return 'top';
-  }
-  if(!top&&!bottom)return name==='Creatures'?'bottom':'top';
-  if(!top)return 'top';
-  if(!bottom)return 'bottom';
-  return bottom.pinned&&!top.pinned?'top':'bottom';
+// New tools join the upper tab group. A deliberate move or a pin takes precedence.
+export function destination(tabs:DockTab[],name:string):Slot{
+  return tabs.find(t=>t.name===name)?.slot??'top';
 }
 
 export function restoreTabs(raw:string|null,allowed:string[]):DockTab[]{

@@ -53,3 +53,13 @@ export function nearest(at:{x:number;y:number},pins:MapPin[],aspect:number,withi
   }
   return best;
 }
+/** Match the cursor to the nearest visible marker in screen pixels, regardless of zoom. */
+export function snapPlace(pins:MapPin[],cursor:{x:number;y:number},width:number,height:number,radius:(p:MapPin)=>number){
+  let best:MapPin|undefined,score=Infinity;
+  for(const pin of pins){
+    const r=radius(pin);
+    const dist=Math.hypot((pin.x-cursor.x)*width,(pin.y-cursor.y)*height-r);
+    if(dist<=Math.max(22,r+12)&&dist<score){best=pin;score=dist}
+  }
+  return best;
+}

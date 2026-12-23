@@ -1,4 +1,5 @@
 <script lang="ts">
+  import LayoutBar from "./LayoutBar.svelte";
   // Lays out the Notepad's sections, and lets the DM rearrange them while `editing`.
   // Works like DeskGrid on the Dashboard, on one page instead of four places.
   import {untrack,type Snippet} from 'svelte';
@@ -30,7 +31,7 @@
     });
     return {on:true,before:next?.dataset.part??null};
   }
-  function grab(e:PointerEvent,s:Section,click?:()=>void){
+  function grab(e:PointerEvent,s:Section){
     if(e.button!==0||(e.target as HTMLElement).closest('.tools'))return;
     const el=e.currentTarget as HTMLElement,sx=e.clientX,sy=e.clientY,scroller=root.closest('article,main');
     const move=(ev:PointerEvent)=>{
@@ -43,8 +44,7 @@
     const stop=()=>{removeEventListener('pointermove',move);removeEventListener('pointerup',up);removeEventListener('pointercancel',stop);removeEventListener('keydown',key,true);held=undefined};
     const up=()=>{
       const h=held;stop();
-      if(!h)click?.();
-      else if(h.on)void save(putSection(layout,s.id,h.before));
+      if(h?.on)void save(putSection(layout,s.id,h.before));
     };
     const key=(ev:KeyboardEvent)=>{if(ev.key==='Escape'&&held){ev.preventDefault();ev.stopPropagation();stop()}};
     addEventListener('pointermove',move);addEventListener('pointerup',up);addEventListener('pointercancel',stop);addEventListener('keydown',key,true);
@@ -62,6 +62,19 @@
 </script>
 <svelte:window onkeydown={e=>{if(editing&&e.key==='Escape'&&!e.defaultPrevented)editing=false}}/>
 
+{#if editing}
+  <LayoutBar label="section" cancel={()=>{void save(before);editing=false}} finish={()=>editing=false}>
+    {#snippet items()}
+      {#each spare as s (s.id)}
+        <button title={s.text} onclick={()=>save(putSection(layout,s.id))}><Icon name={s.icon} size={16}/>{s.name}</button>
+      {/each}
+      <button onclick={()=>save(putSection(layout,more().id))}><Icon name="feather" size={16}/>Extra writing</button>
+    {/snippet}
+    {#snippet layouts()}
+      {#each PRESETS as p}<button onclick={()=>save({...layout,items:p.items})}>{p.name}</button>{/each}
+    {/snippet}
+  </LayoutBar>
+{/if}
 <div class="grid" class:editing bind:this={root}>
   {#each layout.items as p (p.id)}
     {@const s=section(p.id)}
@@ -83,29 +96,7 @@
   {#if !editing&&!layout.items.length}<p class="none">Your Notepad is empty. <button onclick={()=>editing=true}>Add sections</button></p>{/if}
 </div>
 
-{#if editing}
-  <div class="tray" role="dialog" aria-label="Customise the Notepad">
-    <header>
-      <div><h2>Customise the Notepad</h2><small>Drag sections where you want them. Click one below to add it.</small></div>
-      <button class="btn small ghost" onclick={()=>{void save(before);editing=false}}>Cancel</button>
-      <button class="btn small primary" onclick={()=>editing=false}><Icon name="check" size={14}/>Done</button>
-    </header>
-    <div class="spare">
-      {#each spare as s (s.id)}{@render chip(s)}{/each}
-      {@render chip(null)}
-    </div>
-    <div class="starts"><small>Or start from</small>
-      {#each PRESETS as p}<button class="btn small ghost" onclick={()=>save({...layout,items:p.items})}>{p.name}</button>{/each}
-    </div>
-  </div>
-{/if}
-{#snippet chip(s:Section|null)}
-  {@const at=s??section(EXTRA)}
-  <button class="add" title={at.text} onpointerdown={e=>{const it=s??more();grab(e,it,()=>void save(putSection(layout,it.id)))}}
-    onkeydown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();void save(putSection(layout,(s??more()).id))}}}>
-    <span class="seal"><Icon name={s?at.icon:'plus'} size={16}/></span><b>{at.name}</b>
-  </button>
-{/snippet}
+
 {#if held}<div class="carried" style:left={held.x+'px'} style:top={held.y+'px'}><Icon name={held.section.icon} size={15}/>{layout.names[held.section.id]??held.section.name}</div>{/if}
 
 <style>
@@ -116,7 +107,7 @@
   .none button{color:var(--link);text-decoration:underline}
 
   .editing{padding-bottom:30px}
-  .editing,.tray{user-select:none}
+  .editing{user-select:none}
   .editing .section{padding:42px 10px 8px;border:1px solid var(--line-strong);border-radius:calc(var(--radius) + 2px);background:var(--bg-note)}
   .editing .content{max-height:190px;overflow:hidden;opacity:.62}
   .cover{position:absolute;inset:0;cursor:grab;touch-action:none;border-radius:calc(var(--radius) + 2px);transition:box-shadow .15s}
@@ -137,19 +128,5 @@
   .end.next{box-shadow:0 3px var(--accent) inset}
   .carried{position:fixed;z-index:60;padding:8px 14px;translate:-50% -130%;pointer-events:none;box-shadow:var(--shadow);border-color:var(--accent)}
 
-  .tray{position:sticky;bottom:12px;z-index:20;padding:12px 14px;border:1px solid color-mix(in srgb,var(--ink) 16%,transparent);border-radius:calc(var(--radius) + 6px);background:color-mix(in srgb,var(--bg-raised) 88%,transparent);backdrop-filter:blur(9px) saturate(1.3);box-shadow:var(--shadow);animation:up .24s cubic-bezier(.2,.8,.3,1)}
-  @keyframes up{from{opacity:0;translate:0 26px}}
-  .tray header{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:10px}
-  .tray header div{flex:1;min-width:200px}
-  .tray h2{margin:0;padding:0;border:0;font:600 19px/1.2 var(--font-display);color:var(--h1)}
-  small{font-size:12.5px;color:var(--ink-2)}
-  .spare,.starts{display:flex;flex-wrap:wrap;align-items:center;gap:7px}
-  .spare{max-height:128px;overflow-y:auto}
-  .starts{margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
-  .add{display:flex;align-items:center;gap:9px;padding:5px 13px 5px 6px;border:1px solid var(--line-strong);border-radius:24px;background:color-mix(in srgb,var(--bg-note) 60%,transparent);touch-action:none;transition:background .14s,border-color .14s}
-  .add:hover,.add:focus-visible{border-color:var(--accent);background:var(--accent-soft)}
-  .seal{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;color:var(--accent);background:var(--accent-soft)}
-  .add b{font:600 14px var(--font-display);color:var(--ink)}
-  @media(prefers-reduced-motion:reduce){.tray{animation:none}}
   @container(max-width:670px){.half{grid-column:1/-1}}
 </style>

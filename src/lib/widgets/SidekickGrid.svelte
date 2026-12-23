@@ -20,8 +20,8 @@
 </script>
 
 <div class={['grid',layout.icons]} class:sorting={!!reorder} style:--columns={layout.columns} role="group" aria-label={label}>
-  {#each buttons as b (b.id)}
-    <button aria-pressed={b.id===chosen} class:lifted={dragging===b.id} class:over={dragging && dragging!==b.id} draggable={!!reorder}
+  {#each buttons as b,i (b.id)}
+    <button class:solo={i===buttons.length-1&&i%layout.columns===0} aria-pressed={b.id===chosen} class:lifted={dragging===b.id} class:over={dragging && dragging!==b.id} draggable={!!reorder}
       ondragstart={e=>{ dragging=b.id; e.dataTransfer?.setData('text/plain',b.label); }} ondragend={()=>dragging=''}
       ondragover={e=>{ if (dragging) e.preventDefault(); }} ondrop={e=>{ e.preventDefault(); if (dragging && dragging!==b.id) reorder?.(dragging,b.id); dragging=''; }}
       onkeydown={move} onclick={()=>pick(b)} oncontextmenu={menu && (e=>menu(e,b))}>
@@ -31,9 +31,10 @@
 </div>
 
 <style>
-  .grid { display:grid; grid-template-columns:repeat(var(--columns),minmax(0,1fr)); gap:6px; }
-  button { display:flex; align-items:center; justify-content:center; gap:6px; min-width:0; min-height:36px; padding:6px 4px; font-size:13px; line-height:1.2; color:var(--ink); background:var(--bg-input); border:1px solid var(--line); border-radius:var(--radius-sm); }
+  .grid { display:flex; flex-wrap:wrap; gap:6px; }
+  button { flex:1 0 calc((100% + 6px) / var(--columns) - 6px); display:flex; align-items:center; justify-content:center; gap:6px; min-width:0; min-height:36px; padding:6px 4px; font-size:13px; line-height:1.2; color:var(--ink); background:var(--bg-input); border:1px solid var(--line); border-radius:var(--radius-sm); }
   .above button { flex-direction:column; gap:5px; min-height:58px; }
+  .above button:only-child,.above button.solo{flex-direction:row;min-height:38px}
   .beside button { justify-content:flex-start; padding-inline:8px; text-align:left; }
   button :global(svg) { flex:none; color:var(--accent); }
   span { min-width:0; max-width:100%; overflow-wrap:anywhere; }

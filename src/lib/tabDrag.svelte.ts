@@ -9,7 +9,7 @@ import type {Pane} from './noteTabs';
 import type {Slot} from './dockLayout';
 
 export type Dragged={title:string;icon:string}&({note:string}|{tool:Tool});
-export type Target={to:Pane|Slot|'window';before:string|null;bar:boolean};
+export type Target={to:Pane|Slot|'window'|'cancel';before:string|null;bar:boolean};
 export const tabDrag=$state<{item:Dragged|null;x:number;y:number;target:Target}>({item:null,x:0,y:0,target:{to:'window',before:null,bar:false}});
 
 /** What letting go here will do. */
@@ -17,6 +17,7 @@ export function outcome(){
   const {item,target}=tabDrag;
   if(!item)return '';
   if(target.to==='window')return 'Open in its own window';
+  if(target.to==='cancel')return 'Release to cancel';
   if(target.to==='side')return 'Open beside';
   if(target.to==='main')return 'Move here';
   return target.to==='top'?'Right sidebar, top':'Right sidebar, bottom';
@@ -41,20 +42,23 @@ function targetAt(x:number,y:number,item:Dragged):Target{
   if('tool' in item){
     const side=el?.closest('.combat-sidebar');
     if(side){
-      const halves=side.querySelectorAll('section'),box=side.getBoundingClientRect();
+      const halves=side.querySelectorAll('aside > section[aria-label$=" tools"]'),box=side.getBoundingClientRect();
       const middle=halves.length===2?halves[1].getBoundingClientRect().top:box.top+box.height/2;
       return {to:y<middle?'top':'bottom',before:null,bar:false};
     }
-    if(!dockVisible()&&x>innerWidth-90)return {to:'top',before:null,bar:false};
+    if(!dockVisible()&&x>innerWidth-90)return {to:y<innerHeight/2?'top':'bottom',before:null,bar:false};
+    if(wideTool(item.tool)&&el?.closest('main,.pane-stack'))return {to:'main',before:null,bar:false};
   }else{
     const stack=el?.closest('.pane-stack');
     if(stack?.matches('.right-stack'))return {to:'side',before:null,bar:false};
+    if(stack&&document.querySelector('.right-stack'))return {to:'main',before:null,bar:false};
     const box=stack?.getBoundingClientRect();
     if(box&&!document.querySelector('.right-stack')&&box.width>=SPLIT&&x>box.right-box.width*.25)return {to:'side',before:null,bar:false};
   }
-  return away;
+  return {to:'cancel',before:null,bar:false};
 }
 function land(item:Dragged,target:Target,at:{x:number;y:number}){
+  if(target.to==='cancel')return;
   if('note' in item){
     if(target.to==='window')app.popNote(item.note,at);
     else if(target.to==='main'||target.to==='side')app.moveTab(item.note,target.to,target.before);
@@ -74,6 +78,7 @@ export function grab(e:PointerEvent,item:Dragged){
   if(e.button!==0||e.pointerType==='touch')return;
   const tab=e.currentTarget as HTMLElement,startX=e.clientX,startY=e.clientY;
   const move=(ev:PointerEvent)=>{
+    if(ev.pointerId!==e.pointerId)return;
     if(!tabDrag.item){
       if(Math.hypot(ev.clientX-startX,ev.clientY-startY)<6)return;
       // Keeps the drag alive when the pointer leaves the window.
@@ -82,7 +87,9 @@ export function grab(e:PointerEvent,item:Dragged){
       document.documentElement.classList.add('dragging-tab');
     }
     tabDrag.x=ev.clientX;tabDrag.y=ev.clientY;
-    tabDrag.target=targetAt(ev.clientX,ev.clientY,item);
+    const next=targetAt(ev.clientX,ev.clientY,item);
+    const prev=tabDrag.target;
+    if(next.to!==prev.to||next.before!==prev.before||next.bar!==prev.bar)tabDrag.target=next;
   };
   const stop=()=>{
     removeEventListener('pointermove',move);
@@ -93,6 +100,7 @@ export function grab(e:PointerEvent,item:Dragged){
     document.documentElement.classList.remove('dragging-tab');
   };
   const up=(ev:PointerEvent)=>{
+    if(ev.pointerId!==e.pointerId)return;
     const dragged=!!tabDrag.item;
     const target=dragged?targetAt(ev.clientX,ev.clientY,item):null;
     stop();

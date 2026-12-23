@@ -301,8 +301,8 @@ export const localApi: LairApi = {
     save();
   },
   async mapPins(){
-    return (db.maps??[]).filter(m=>m.data?.pins?.length)
-      .map(m=>({id:m.id,name:m.name,pins:structuredClone(m.data.pins)})).sort((a,b)=>a.name.localeCompare(b.name));
+    return (db.maps??[]).filter(m=>m.data?.pins?.length||m.data?.noteId)
+      .map(m=>({id:m.id,name:m.name,noteId:m.data.noteId,pins:structuredClone(m.data.pins??[])})).sort((a,b)=>a.name.localeCompare(b.name));
   },
   tvFullscreen: async () => false,
   closePane: async () => {},

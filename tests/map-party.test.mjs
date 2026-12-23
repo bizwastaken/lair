@@ -1,7 +1,18 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {byRoad,curve,lengthOf,nameStretch,trace} from '../src/lib/maps/routes.ts';
+import {snapPlace} from '../src/lib/maps/whereabouts.ts';
 import {nameSpot,partyPin} from '../src/lib/maps/atlas.ts';
+
+test('flag drops snap to the closest marker face or tip at any zoom',()=>{
+  const a={x:.5,y:.5},b={x:.53,y:.5};
+  const find=(x,y,w=1000)=>snapPlace([a,b],{x,y},w,500,()=>15);
+  assert.equal(find(.5,.47),a);
+  assert.equal(find(.53,.5),b);
+  assert.equal(find(.52,.47),b);
+  assert.equal(find(.45,.47),undefined);
+  assert.equal(find(.45,.47,400),a);
+});
 
 const stop=(x,y,pin,rough)=>({x,y,...(pin&&{pin}),...(rough&&{rough})});
 const route=(id,points)=>({id,name:id,points});

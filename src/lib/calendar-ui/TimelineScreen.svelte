@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Painting from "../components/Painting.svelte";
   // The world's timeline: every page with an in-world date (fc-date), with
   // periods for pages that also have an end date (fc-end). Chronicle, a
   // zoomable line, and Years / Months / Days calendar views.
@@ -93,7 +94,8 @@
 </script>
 
 <div class="timeline fade-in">
-  <header class="top">
+  <header class="top" class:illustrated={app.paintings}>
+    {#if app.paintings}<Painting scope="timeline" painting="twilight"/>{/if}
     <div class="heading">
       <h1 class="display">Timeline</h1>
       <span class="muted">{cal.name} · today is {fmtLong(cal, app.today)}</span>
@@ -370,4 +372,8 @@
   @media(max-height:820px){.timeline{padding:14px 20px 18px;gap:10px}.top{padding-bottom:8px;align-items:center}h1{font-size:26px}.heading{display:flex;align-items:baseline;gap:14px}}
   @media(max-width:1400px){.controls{gap:9px}.find{max-width:150px;min-width:110px}.nav-label{min-width:120px}}
   @media(max-width:1100px){.timeline{padding:16px}.top{align-items:center}.actions{flex-wrap:wrap}}
+  .timeline header.illustrated{position:relative;isolation:isolate;align-items:flex-end;min-height:var(--banner-height,clamp(110px,16vh,192px));padding:16px 20px;flex-wrap:wrap;flex-shrink:0}
+  header.illustrated .actions .btn{color:var(--on-art);background:color-mix(in srgb,var(--binding) 82%,transparent);border-color:color-mix(in srgb,var(--on-art) 52%,transparent)}
+  header.illustrated .actions .btn:hover{background:var(--binding)}
+  header.illustrated h1,header.illustrated .muted{color:var(--on-art);text-shadow:0 1px 5px var(--binding)}
 </style>

@@ -111,10 +111,16 @@
   section :global([role=separator]),header{pointer-events:auto}
   .paired section:not(.bottom),.paired .content:not(.bottom){bottom:calc(100% - var(--split))}
   .paired .bottom{top:var(--split)}
-  .landing,.half{box-shadow:inset 0 0 0 2px var(--accent);z-index:4}
+  .landing,.half{z-index:4}
+  .landing::after,.half::after{content:'';position:absolute;inset:5px;border:2px solid var(--accent);border-radius:var(--radius);background:color-mix(in srgb,var(--accent) 13%,transparent);pointer-events:none}
+  @media(prefers-reduced-motion:no-preference){
+    .landing::after,.half::after{animation:arrive .13s ease-out}
+    .half{transition:inset .13s ease-out}
+    @keyframes arrive{from{opacity:0;transform:scale(.97)}}
+  }
   .half{position:absolute;inset:0 0 50%;pointer-events:none}
   .half.lower{inset:50% 0 0}
-  header button.target{box-shadow:inset 2px 0 var(--accent)}
+  header button.tab.target{box-shadow:inset 3px 0 var(--accent);background:var(--accent-soft)}
   nav.at-end{box-shadow:inset -2px 0 var(--accent)}
   .content{margin-top:var(--bar)}
   header,nav,header button{display:flex;align-items:center}

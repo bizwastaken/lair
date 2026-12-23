@@ -100,7 +100,7 @@ export function placeTool(tool:Tool,slot?:Slot){
     if(!preparation.some(t=>t.name===tool.name))preparation.push(tool);
     if(toolkit.current?.name===tool.name)leavePreparation();
   }
-  const target=slot??destination(dock.tabs,tool.name,detached);
+  const target=slot??destination(dock.tabs,tool.name);
   const old=dock.tabs.find(t=>t.name===tool.name);
   dock.tabs=[...dock.tabs.filter(t=>t!==old),{name:tool.name,slot:target,pinned:old?.pinned??false}];
   dock.hidden=false;

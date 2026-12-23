@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Painting from "../components/Painting.svelte";
   // All boards in the world.
   import { app } from '../store.svelte';
   import { api } from '../api';
@@ -42,18 +43,19 @@
 </script>
 
 <div class="boards fade-in">
-  <header>
+  <header class:illustrated={app.paintings}>
+    {#if app.paintings}<Painting scope="boards" painting="architects-dream"/>{/if}
     <div>
       <h1 class="display">Boards</h1>
       <p class="muted">Infinite canvases for plots, mysteries, factions and session flow.</p>
     </div>
-    <button class="btn primary" onclick={create}><Icon name="plus" size={14} /> New board</button>
+    {#if boards.length}<button class="btn primary" onclick={create}><Icon name="plus" size={14} /> New board</button>{/if}
   </header>
   <div class="grid">
-    <button class="tile new" onclick={create}>
+    {#if !boards.length}<button class="tile new" onclick={create}>
       <Icon name="plus" size={22} stroke={1.4} />
       <span>New board</span>
-    </button>
+    </button>{/if}
     {#each boards as b (b.id)}
       <div class="tile" role="group" aria-label={b.name} oncontextmenu={(e) => options(e, b)}>
         <button class="open" onclick={() => app.go({ name: 'board', id: b.id })}>
@@ -159,4 +161,6 @@
     display: flex;
     gap: 4px;
   }
+  .boards header.illustrated{position:relative;isolation:isolate;align-items:flex-end;min-height:var(--banner-height,clamp(110px,16vh,192px));padding:16px 20px;flex-wrap:wrap;flex-shrink:0}
+  header.illustrated h1,header.illustrated .muted{color:var(--on-art);text-shadow:0 1px 5px var(--binding)}
 </style>

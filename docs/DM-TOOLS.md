@@ -8,7 +8,7 @@ The cover picture fills the whole front of the book. Without its own picture, th
 
 Use **+** beside Atlas, Factions or another collection to choose the kind of note. Each choice shows its destination folder. Search for a kind or filter by folder. For example, City goes into Settlements and Guild goes into Guilds. The **+** beside a specific folder offers only its own kinds and creates the note immediately if there is just one. Press Escape to cancel before choosing.
 
-The sidebar holds the Dashboard, Cartography and note index. Use the upper toolbar for search and tools while reading or writing. VTT, Timeline, Webs and Boards sit below the notes.
+The sidebar holds the Dashboard, Cartography and note index. Use the upper toolbar for search and tools while reading or writing. VTT, Timeline, Boards and Webs sit on the Dashboard.
 
 ## Make a tool work your way
 
@@ -56,7 +56,7 @@ From this update onwards, each campaign database keeps up to 24 snapshots per no
 
 ## Find a note
 
-World Encyclopedia holds the Atlas, Bestiary and other reference collections. Adventure Log groups the Quest Board, Session Notes and Party. Notepad sits below Cartography. Its writing is shared with the Dashboard’s Idea pad. Open **Party** under Adventure Log to add or browse party members. Characters holds NPCs, merchants and patrons. Older Hero, Villain and Mage notes keep their original labels under NPCs. To move a character into Party, change Kind to Party member on the note.
+World Encyclopedia holds the Atlas, Bestiary and other reference collections. Adventure Log groups Quests, Session Notes and Party. Notepad sits below Cartography. Its writing is shared with the Dashboard’s Idea pad. Open **Party** under Adventure Log to add or browse party members. Characters holds NPCs, merchants and patrons. Older Hero, Villain and Mage notes keep their original labels under NPCs. To move a character into Party, change Kind to Party member on the note.
 
 ### Party overview
 
@@ -154,20 +154,22 @@ Hover over a sidebar page or wiki link to preview it. Pin a page from its header
 
 ## Quest Journal
 
-**Quest Journal** in the sidebar (Alt + 8) reads the same quest notes as the Quest Board, one objective at a time. The Quest Board hasn't changed. If you don't want the journal, switch it off under **Modules**; your quests stay as they are.
+Open **Quests** in the sidebar to work through your journal. Choose **Board** for the cards or switch to **Table** to scan the same quests in rows. Use **Journal** to return to the objectives. If you disable the journal module, Quests opens the board.
 
 - **Objectives** are the checklist lines under an **Objectives** heading in the quest's note. The first one not ticked is the current one. The rest are listed under **Still to come**, which only you see. A quest without that heading uses any checklist in its note. One with no checklist shows its Goal and Leads, and can copy the leads into objectives.
 - **Done** ticks the line, links your last played session and asks what happened. The answer is optional and is kept as a bullet under the line. **Not done yet** puts it back.
 - **Only you** shows the `[!secret]` blocks in the note.
 - **Show players** previews the current objective and the story so far, then puts them on the TV. While the quest is up, the TV follows what you tick and write.
-- **Customise** groups quests by kind, place, giver or status, and hides the parts you don't use. It is saved with the campaign.
+- **Journal options** groups quests by kind, place, giver or status, and hides the parts you don't use. It is saved with the campaign.
 - To put a quest inside another, right-click it and choose **New quest inside**, or set the parent in its note.
 
 ## Dashboard
 
 Choose **New Session** under **Session Notes** for a Campaign session, One-shot or short Session log. Campaign sessions use the light prep structure from your TheBadDM vault. One-shots add setting, levels, duration and a scene timing table. Customise the outline to skip optional sections. In an empty Session Planning draft, use **Use a template** to start either adventure format.
 
-The Dashboard is one page of widgets on a grid. **Customise** on its row opens the list of widgets above them. Click one to add it, or drag it where you want it. The other widgets close up around it. Drag a widget to move it, use its arrows, or select it and press the arrow keys. **×** or Delete takes it off. **Start from** has three layouts: **Prep** (the one described here), **At the table** and **Blank**. **Cancel** undoes what you changed since opening Customise.
+Choose **Customise** on the Dashboard, then **Add widget** to add a tool. Drag a widget to move it or select it and press the arrow keys. Use **×** or Delete to take it off. **Layouts** offers **Prep**, **At the table** and **Blank**. Choose **Done** to finish or **Cancel** to undo your changes.
+
+Hover over a banner on the Dashboard, a note, a collection, Timeline or Boards. Choose **Adjust banner** to change its height and the position of the artwork, then **Done**. Choose **Change banner** to use your own artwork. Each page remembers its framing.
 
 Most widgets have one set size. **S**, **M** and **L** appear on the ones that show more when they are bigger: Party, Threads, Initiative, Calendar, Pinned note, Picture, Soundbar and People and places. Community modules can be resized too. On a narrow page the widgets keep their size and sit fewer to a row.
 
@@ -177,7 +179,7 @@ Most widgets have one set size. **S**, **M** and **L** appear on the ones that s
 - **Weather** and **Long rest** are one-button rolls. **Quick names** rolls three names from your name tables. Click a name to copy it.
 - **Calendar** is today's date when small, today with the next events at medium, and the whole month when large. **Soundbar** is a pause button and the current song when small, and the whole Soundbar at medium.
 
-Each campaign keeps its own layout. Under the campaign name, the row of buttons opens your world screens: VTT, Timeline, Webs and Boards. From another page, use Alt + 7, 4, 5 and 2. Encounters, Shops, Statblocks, Templates and Roll Tables also open as pages and are under **Modules** at the bottom of the notes sidebar. Initiative, Creatures, Rules, Compendium, Dice and Soundbar are in **Tools** and open in the right sidebar, each with its own shortcut. Travel is under **Weather and rest** on the Dashboard and in **Tools**. The Prep layout has the party with hit points, armour class, initiative and passive Perception, taken from their notes. **Next session** shows your draft or the session marked Planned, with the last session you played underneath. **Today** has the in-world date, arrows to move it a day, and the next dated events. Recent or pinned pages, the Idea pad and People and places are below. **Plan a session** opens Session Planning, and Back or **Dashboard** returns.
+Each campaign keeps its own layout. Under the campaign name, the row of buttons opens your world screens: VTT, Timeline, Boards and Webs. From another page, use Alt + 7, 4, 2 and 5. Encounters, Shops, Statblocks, Templates and Roll Tables also open as pages and are under **Modules** at the bottom of the notes sidebar. Initiative, Creatures, Rules, Compendium, Dice and Soundbar are in **Tools** and open in the right sidebar, each with its own shortcut. Travel is under **Weather and rest** on the Dashboard and in **Tools**. The Prep layout has the party with hit points, armour class, initiative and passive Perception, taken from their notes. **Next session** shows your draft or the session marked Planned, with the last session you played underneath. **Today** has the in-world date, arrows to move it a day, and the next dated events. Add Recent and pinned, the Idea pad or People and places from the widget list. **Plan a session** opens Session Planning, and Back or **Dashboard** returns.
 
 A mini adventure has a shorter Dashboard: the party, the next session, and a list of its people, places, creatures, items and quests. A one-shot shows the adventure itself, read from its One-shot session note with unused headings left out, beside the same list. Both have a shorter sidebar, where other kinds of note appear once you write one, and both start without Timeline, Webs, Boards and Threads. A one-shot also starts without Travel and Shops. Switch any of them on in **Settings → Built-in modules**, or change the kind in **Settings → Campaign**. Only the layout changes, never your notes.
 
@@ -209,7 +211,7 @@ Open **Settings → Appearance** or search for **Appearance** with Ctrl + K. Cha
 
 **Artwork** controls built-in paintings, the campaign banner and the backdrop. Each note keeps its own banner and infobox picture. Use More to change or hide a note banner, or restore the painting. Dropping a picture on a note changes the infobox picture. Reset keeps your custom images.
 
-Open **Notepad** below Cartography. It starts as a page you write on like any note, with the same formatting, `/` blocks and `[[` links. Choose **Customise** to add Quick rolls, To-Do, Timeframes, Players’ Personal Goals, Random Events or extra writing. Drag sections to move them, rename them, or make them half width. **Just a page**, **Page and tools** and **Original layout** set the whole page at once. Taking a section off keeps what is in it.
+Open **Notepad** below Cartography. **Session notebook** starts with three quick rolls, then To-Do, Random Events, Players’ Personal Goals, Timeframes and Notes. Choose **Customise** to add, move, rename or resize sections. **Layouts** also offers **Just a page** and **Page and tools**. Removing a section keeps its contents.
 
 Press Ctrl + Enter in the writing, or click **Turn into a note** (**Save to notepad** on the Dashboard). Choose a new notepad and folder or append the text to an existing notepad. Saving clears the draft after the note is saved. Saved notes are listed under the page. Each of the three quick rolls has a table selector, and **Add to my writing** puts a result on the page.
 
@@ -261,15 +263,15 @@ Use a bulleted list for equal chances, or a Markdown table with a die and inclus
 
 ## Table tools
 
-Open **Tools** at the top right. Everything in it opens beside your page, including the tools you add yourself. Every tool is a module, so **Modules** at the bottom of the notes sidebar has all of them: the ones in **Tools**, the builders, Shops, Templates, Roll Tables and any you add. A small sidebar mark on a card means it opens beside your page. Its panel slides out with a search box; pin the ones you use most to keep them at the top. **Switch on or off** turns the panel over to a list of every module, and **Add a module** opens Settings. Use the arrow keys to browse, Enter to open and Escape to dismiss. Keyboard shortcuts also work outside text fields. Compact tools use the right sidebar. Shops, Templates, Roll Tables and both builders open in workspace tabs. Click a note or sidebar destination to switch away, then click the tool tab to resume. Save drafts before closing tabs or exiting. Open Templates with Alt + Y, select a layout to preview its infobox and sections, then choose Customise or Create page. Right-click a collection card or table row for page actions. Click Delete page twice to confirm.
+Open **Tools** at the top right. Everything in it opens beside your page, including the tools you add yourself. Every tool is a module, so **Modules** at the bottom of the notes sidebar has all of them: the ones in **Tools**, the builders, Shops, Templates, Roll Tables and any you add. A small sidebar mark on a card means it opens beside your page. Its panel slides out with a search box; pin the ones you use most to keep them at the top. **Switch on or off** turns the panel over to a list of every module, and **Add a module** opens Settings. Use the arrow keys to browse, Enter to open and Escape to dismiss. Keyboard shortcuts also work outside text fields. New compact tools start in the upper group of the right sidebar. Shops, Templates, Roll Tables and both builders open in workspace tabs. Click a note or sidebar destination to switch away, then click the tool tab to resume. Save drafts before closing tabs or exiting. Open Templates with Alt + Y, select a layout to preview its infobox and sections, then choose Customise or Create page. Right-click a collection card or table row for page actions. Click Delete page twice to confirm.
 
 In the sidebar, **Assets** lists your saved encounters and shops, and appears once you have one. **Library** opens the Compendium and Rules Glossary. To attach a reference to a Bestiary or item note, choose **Link compendium entry** on the Page tab. The card follows the referenced entry. Unlinking keeps the entry intact.
 
 ### Right sidebar
 
-Tool tabs can be picked up the same way as note tabs. Drop one in the top or bottom half of the right sidebar, move it along its bar to reorder it, or let go anywhere else to open it in its own window. Builders can also go up to the note tabs. You can still right-click a tool's tab and choose **Open in its own window**, or use the arrow in the corner of a builder, the VTT or the notes sidebar. Drag its title bar to another display. Use **Dock** or close the window to bring it back. The X inside a tool dismisses it. Choosing a detached tool from **Tools** brings its window forward. Keep Gamemaster open while using these windows.
+Tool tabs can be picked up the same way as note tabs. Drop one in the top or bottom half of the right sidebar, move it along its bar to reorder it, or release it outside the window to detach it. Releasing it over an unsupported area cancels the move. Builders can also go up to the note tabs. You can still right-click a tool's tab and choose **Open in its own window**, or use the arrow in the corner of a builder, the VTT or the notes sidebar. Drag its title bar to another display. Use **Dock** or close the window to bring it back. The X inside a tool dismisses it. Choosing a detached tool from **Tools** brings its window forward. Keep Gamemaster open while using these windows.
 
-**Initiative** and **Creature Pane** open independently. Press Alt + I for the tracker and Alt + B for a creature card. Open both to see them together. Either tool can move to its own window.
+**Initiative** and **Creature Pane** open independently. Press Alt + I for the tracker and Alt + B for a creature card. Drag the creature tab to the lower half of the sidebar to keep both visible. Either tool can move to its own window.
 
 Use the sidebar icon beside **Tools** or **Alt + J** to show or hide the right sidebar. Right-click a tab to move it to the other half, open it in its own window, add another tool or close it. Choose **Pin** at the end of the bar to reopen a tool in that position next time. Closing a tab removes its pin. You can also put a builder in the sidebar and use **Open as a page** in the same menu to continue in a wider tab. Sidekick stays with its icon.
 
@@ -326,9 +328,11 @@ Choose the shared assets folder in **Settings → Campaign**. Keep one `compendi
 
 Press **Alt + 3** to open Cartography. It opens on your world map: the only map that isn't inside another, or the one you picked. Choose **All maps** at the top left for the whole atlas, and right-click a map there to choose **Open Cartography here**.
 
-**The wheel.** Right-click the map, or press Q, for the same kind of wheel as the VTT. **Place** marks the spot you clicked. **Draw** starts a route, territory or text, **Party** moves or finds the group, **Roll** gives an encounter or something to find there, and **Mist**, **TV** and **Map** hold the rest. Right-click a place for its own wheel: open its note or map, send the party there, choose what players see or remove it.
+**The wheel.** Right-click the map, or press Q, to see the tools. Hover over an icon for its name. Click a dotted segment for a list of actions. **Place** marks the spot you clicked. **Draw** starts a route, territory or text, **Party** moves or finds the group, **Roll** gives an encounter or something to find there, and **Mist**, **TV** and **Map** hold the rest. Right-click a place for its own wheel: open its note or map, send the party there, choose what players see or remove it.
 
-The bar over a map has five things. **Add** marks a place, route or territory, or writes text. **Measure** reads a distance. **Show players** puts the map on the TV. **Contents** lists everything on the map. **⋯** holds undo, moving places, the map's style and its picture.
+**Link note** on the map toolbar connects the whole map to an existing note. Search by title and select the note. Click the title on the map to open it, or click the map name in the note’s infobox to return. Use the link icon to change or remove this connection. It is independent of pins.
+
+**Add** marks a place, route or territory, or writes text. **Measure** reads a distance. **Show players** puts the map on the TV. **Contents** lists everything on the map. **⋯** holds undo, moving places, the map's style and its picture.
 
 In the atlas, search for a map, its parent region, a place or a pin layer. Select a place in the results to centre its pin. Choose **⋯ → Map style** on an open map to give it a category such as Realm or Settlement, or enter your own. A caption appears on its atlas card.
 
@@ -358,7 +362,7 @@ Open the VTT from the sidebar or press Alt + 7. Start with the blank mat or use 
 
 **The tool bar.** The icons down the left side hold every tool. Point at one for its name and key. A small notch in the corner means it opens more choices beside it, which stay open while you work. Click the icon again to fold them away. **Notes → Notes and tokens** opens the list for this map.
 
-**The wheel.** Right-click anywhere on the map, or press Q, for the same tools where your pointer is. Point at Reveal, Hide, Area, Build or TV to fan out more choices. Note lands where you clicked, and pointing at it offers its kinds. The bar at the bottom names the tool in use, says how to use it and holds its choices; **Done** or Escape puts it away.
+**The wheel.** Right-click anywhere on the map, or press Q, for the same tools where your pointer is. Hover to see each name. Click Reveal, Hide, Area, Build, Note or TV for a list of choices. Choose a note kind to place it where you clicked. The bar at the bottom names the tool in use, says how to use it and holds its choices; **Done** or Escape puts it away.
 
 **Removing things.** Right-click a note, token, door, area or the party marker for a short menu with **Remove** in it. To clear several, take the **Remove** tool (X) and click them, walls and windows included. Undo or Ctrl + Z brings anything back.
 
@@ -505,7 +509,7 @@ Right-click anywhere and choose **Roll → Encounter** or **Roll → Find**. **M
 
 **Contents → Mist over unexplored land** covers the map. The party clears it as they move. You see through it, but on the TV it is solid and hides the places under it. **Paint** clears or covers it by hand.
 
-A place can show players a question mark instead of its name, for rumours. Set **Players see** on the place. **Where the party has been** draws their footprints. **Light** turns the map to dusk or night, with a lantern around the party. The TV shows both.
+A place can show players a question mark instead of its name, for rumours. Set **Players see** on the place. Right-click the flag and choose **Move party**, then click a place. You can also drag the flag near a marker to snap to it. Manual moves leave no footprints unless you enable **Track moves**. Use **Trail** at the bottom of the map to hide or clear existing footprints. **Light** turns the map to dusk or night, with a lantern around the party. The TV shows both.
 
 ## Calendar
 

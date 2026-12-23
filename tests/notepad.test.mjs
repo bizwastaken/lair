@@ -3,12 +3,10 @@ import assert from 'node:assert/strict';
 import {PRESETS,addLine,defaultLayout,putSection,readLayout,removeSection,renameSection,resizeSection,section,spareSections} from '../src/lib/notepad.ts';
 const ids=l=>l.items.map(p=>p.id);
 
-test('A new Notepad is just a page',()=>{
-  assert.deepEqual(readLayout(undefined),{items:[{id:'main'}],names:{}});
-  assert.deepEqual(ids(readLayout(null,{tasks:[],time:' ',results:['Arlo']})),['main']);
-});
-test('Tasks and timeframes saved before the change are still on the page',()=>{
-  assert.deepEqual(ids(defaultLayout({tasks:[{id:'1',text:'x',done:false}],time:'Day 3'})),['main','todo','time']);
+test('A fresh pad follows the session notebook, saved writing layouts still win',()=>{
+  assert.deepEqual(ids(readLayout(undefined)),['rolls','todo','events','goals','time','main']);
+  assert.deepEqual(ids(readLayout({items:[{id:'main'}]})),['main']);
+  assert.ok(ids(defaultLayout({tasks:[{text:'x'}]})).includes('todo'));
 });
 test('A saved layout drops unknown and repeated sections',()=>{
   const l=readLayout({items:[{id:'rolls',w:2},{id:'todo',w:2},{id:'todo'},{id:'gone'},null,{id:'text:'},{id:'text:a',w:9}],names:{todo:'Jobs',gone:'x',time:' '}});

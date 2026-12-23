@@ -58,10 +58,11 @@
     const ids=cardTypeIds(app.types);
     const result=app.types.map(type=>{
       const key=[...ids].find(([,id])=>id===type.id)?.[0]??type.id;
-      const label=({notepad:'Saved notepads',location:'Atlas',session:'Session Notes',quest:'Quest Board',creature:'Bestiary'} as Record<string,string>)[key]??type.plural;
+      const label=({notepad:'Saved notepads',location:'Atlas',session:'Session Notes',quest:'Quests',creature:'Bestiary'} as Record<string,string>)[key]??type.plural;
       const log=['session','quest','notepad','note','party'].includes(key);
       return {type,label,log,id:type.id,party:false,key};
     });
+    result.sort((a,b)=>Number(b.key==='location')-Number(a.key==='location'));
     const people=result.find(g=>g.key==='character');
     if(people&&!result.some(g=>g.key==='party')){
       result.push({...people,id:'_party',label:'Party',party:true,log:true});
@@ -86,6 +87,7 @@
     for(const g of section)collapsed[g.id]=shut;
   }
   function openGroup(g:typeof groups[number]){
+    if(g.key==='quest'&&viewOn('quests'))return app.go({name:'quests'});
     if(g.key==='notepad')return app.go({name:'notepad'});
     app.go({name:'type',id:g.type.id,subtype:g.party?'Party member':undefined});
   }
@@ -148,7 +150,6 @@
     <button class:chosen={!toolkit.current&&app.view.name==='home'} onclick={() => app.go({name:'home'})}><Icon name="layout-dashboard" size={16}/>Dashboard</button>
     {#if viewOn('maps')}<button class:chosen={!toolkit.current&&(app.view.name==='maps'||app.view.name==='map')} title={hinted('Cartography','view:maps')} onclick={()=>app.go({name:'maps'})}><Icon name="map" size={16}/>Cartography</button>{/if}
     {#if viewOn('notepad')}<button class:chosen={!toolkit.current&&app.view.name==='notepad'} onclick={()=>app.go({name:'notepad'})}><Icon name="feather" size={16}/>Notepad</button>{/if}
-    {#if viewOn('quests')}<button class:chosen={!toolkit.current&&app.view.name==='quests'} title={hinted('Quest Journal','view:quests')} onclick={()=>app.go({name:'quests'})}><Icon name="notebook-text" size={16}/>Quest Journal</button>{/if}
   </nav>
   <div class="find">
     <div class="filter">
@@ -187,7 +188,7 @@
         <!-- svelte-ignore a11y_no_static_element_interactions -->
         <div
           class="group-head"
-          class:active={g.key==='notepad'?app.view.name==='notepad':activeType===g.type.id&&app.view.name==='type'&&g.party===(app.view.subtype==='Party member')}
+          class:active={g.key==='quest'&&app.view.name==='quests'?true:g.key==='notepad'?app.view.name==='notepad':activeType===g.type.id&&app.view.name==='type'&&g.party===(app.view.subtype==='Party member')}
           oncontextmenu={(e) =>
             showMenu(e, [
               { head: g.label, icon: g.party ? 'users' : g.key === 'location' ? 'globe' : g.type.icon, hint: g.pages.length ? String(g.pages.length) : undefined },

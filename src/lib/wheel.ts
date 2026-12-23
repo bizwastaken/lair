@@ -1,6 +1,11 @@
-/** One word on the wheel. With `sub`, pointing at it fans out more; choosing it runs `run`, if it has one. */
 export type Choice={label:string;on?:boolean;run?:()=>void;sub?:Choice[]};
-export const rings={hub:44,inner:[50,124],outer:[130,192],size:196} as const;
+/** Normalise mouse notches and trackpad gestures, capping large device spikes. */
+export function zoomFactor(e:Pick<WheelEvent,'deltaMode'|'deltaY'|'ctrlKey'>,speed:number){
+  const pixels=e.deltaY*(e.deltaMode===1?32:e.deltaMode===2?100:1);
+  const change=pixels*(e.ctrlKey?.01:.0015)*speed;
+  return Math.exp(-Math.max(-.45,Math.min(.45,change)));
+}
+export const rings={inner:[46,108],size:110} as const;
 const point=(r:number,turn:number)=>{
   const a=(turn-.25)*2*Math.PI;
   return {x:r*Math.cos(a),y:r*Math.sin(a)};
@@ -12,15 +17,10 @@ export function slice(from:number,to:number,[near,far]:readonly [number,number],
   return `M${f(near,from)}L${f(far,from)}A${far} ${far} 0 ${big} 1 ${f(far,to)}L${f(near,to)}A${near} ${near} 0 ${big} 0 ${f(near,from)}Z`;
 }
 export const middle=(from:number,to:number,[near,far]:readonly [number,number])=>point((near+far)/2,(from+to)/2);
-/** The outer ring opens round the word it belongs to. */
-export function fan(index:number,count:number,children:number){
-  const each=.075,start=index/count-children*each/2;
-  return Array.from({length:children},(_,i)=>[start+i*each,start+(i+1)*each] as [number,number]);
-}
 /** Keep the whole wheel in view, shrinking it only when the space is smaller than the wheel. */
 export function seat(at:{x:number;y:number},room:{w:number;h:number}){
-  const scale=Math.min(1,room.w/(2*rings.size+16),room.h/(2*rings.size+16));
+  const scale=Math.min(1,room.w/(2*rings.size+16),room.h/(2*rings.size+80));
   const r=(rings.size+8)*scale;
   const hold=(v:number,max:number)=>Math.max(r,Math.min(max-r,v));
-  return {x:hold(at.x,room.w),y:hold(at.y,room.h),scale};
+  return {x:hold(at.x,room.w),y:Math.max(r+32*scale,Math.min(room.h-r-32*scale,at.y)),scale};
 }

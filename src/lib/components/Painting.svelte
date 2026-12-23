@@ -17,15 +17,67 @@
 </script>
 
 <script lang="ts">
-  let { painting, custom = '' }:{ painting:PaintingKey; custom?:string } = $props();
+  import {app} from '../store.svelte';
+  import {pickImage} from '../image';
+  import Icon from './Icon.svelte';
+  let {painting,custom='',scope='',change,locked=false}:{
+    painting:PaintingKey;custom?:string;scope?:string;change?:(url:string|null)=>void;locked?:boolean
+  }=$props();
+  type Crop={height?:number;position?:number;image?:string};
+  const key=$derived('bannerCrop.'+scope);
+  const saved=$derived((app.settings[key]??{}) as Crop);
+  let draft=$state<Crop>(),host=$state<HTMLDivElement>();
+  const crop=$derived(draft??saved);
+  const image=$derived(crop.image||custom);
+  $effect(()=>{
+    if(!scope||!host)return;
+    const parent=host.parentElement!;
+    const height=crop.height;
+    if(height)parent.style.setProperty('--banner-height',height+'px');
+    return ()=>parent.style.removeProperty('--banner-height');
+  });
+  function store(next:Crop){
+    draft=undefined;
+    void app.setSetting(key,next).catch(()=>app.notify('Could not save banner settings.','error'));
+  }
+  async function replace(){
+    const target=key,url=await pickImage(2400);
+    if(!url||target!==key||!host?.isConnected)return;
+    if(change)change(url);
+    else if(scope==='dashboard')await app.setSetting('banner',url);
+    else store({...saved,image:url});
+  }
   const work = $derived(paintings[painting]);
 </script>
 
-<div class="painting" title={custom ? 'Campaign artwork' : work[0]+' · '+work[1]+', '+work[2]}>
-  <div class="landscape" style:background-image={'url("'+(custom || '/art/'+painting+'.jpg')+'")'} style:background-position={'center '+(custom?'center':work[3])}></div>
+<div bind:this={host} class="painting" class:banner={!!scope} title={image ? 'Campaign artwork' : work[0]+' · '+work[1]+', '+work[2]}>
+  <div class="landscape" style:background-image={'url("'+(image || '/art/'+painting+'.jpg')+'")'} style:background-position={'center '+(crop.position!=null?crop.position+'%':image?'center':work[3])}></div>
 </div>
 
+{#if scope&&!locked}
+  <div class="adjust" class:open={draft}>
+    {#if draft}
+      <label>Height<input type="range" min="100" max="320" step="5" value={draft.height??host?.parentElement?.offsetHeight} oninput={e=>draft={...draft,height:e.currentTarget.valueAsNumber}}/></label>
+      <label>Position<input type="range" min="0" max="100" value={draft.position??(image?50:parseInt(work[3]))} oninput={e=>draft={...draft,position:e.currentTarget.valueAsNumber}}/></label>
+      <button title="Reset framing" onclick={()=>draft={image:saved.image}}><Icon name="rotate-ccw" size={14}/></button>
+      <button title="Cancel" onclick={()=>draft=undefined}><Icon name="x" size={14}/></button>
+      <button onclick={()=>store({...draft})}>Done</button>
+    {:else}
+      <button title="Adjust banner" onclick={()=>draft={...saved}}><Icon name="sliders-horizontal" size={15}/></button>
+      <button title="Change banner" onclick={replace}><Icon name="image" size={15}/></button>
+      {#if image}<button title="Restore painting" onclick={()=>{if(change)change(null);else if(scope==='dashboard')void app.setSetting('banner','');else store({})}}><Icon name="rotate-ccw" size={14}/></button>{/if}
+    {/if}
+  </div>
+{/if}
+
 <style>
+  .adjust{position:absolute;top:9px;right:10px;z-index:3;display:flex;max-width:calc(100% - 20px);flex-wrap:wrap;align-items:center;gap:3px;padding:3px;color:var(--ink);background:var(--bg-raised);border-radius:var(--radius);opacity:0;transition:opacity .14s;font:500 12px var(--font-ui)}
+  :global(*:hover)>.adjust,.adjust.open,.adjust:focus-within{opacity:1}
+  .adjust button,.adjust label{display:flex;align-items:center;justify-content:center;gap:6px;min-height:27px;padding:0 7px;color:var(--ink)}
+  .adjust button:hover{color:var(--accent);background:var(--accent-soft)}
+  .adjust input{width:clamp(56px,10vw,110px);accent-color:var(--accent)}
+  .painting.banner::after{background:linear-gradient(0deg,color-mix(in srgb,var(--binding) 92%,transparent),color-mix(in srgb,var(--binding) 27%,transparent) 50%,transparent);outline:none;border-bottom:4px double var(--art-accent)}
+
   .painting { position:absolute; inset:0; overflow:hidden; background:var(--binding); z-index:-1; }
   .landscape { position:absolute; inset:0; background-size:cover; }
   .painting::after { content:""; position:absolute; inset:0; background:linear-gradient(90deg,#20120ad9,#25130b52 60%,#21100512),linear-gradient(0deg,#170b065e,transparent 65%); outline:1px solid #f8d2977a; outline-offset:-6px; }

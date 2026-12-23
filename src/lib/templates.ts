@@ -241,27 +241,21 @@ const cardTemplates:Template[]=[
 export const sessionLayouts: Template[] = [
   {
     id: 'campaign-session', name: 'Campaign session', typeId: 'session', icon: 'book-open',
-    description: 'Plan your next session: last time’s loose ends, a strong start, scenes and clues.',
+    description: 'Prepare the opening, follow the party’s choices and pick up next time.',
     body: g([
-      ['Quest Board', 'Which open quest needs attention tonight? Link it and name the next decision.'],
-      ['Party Review', 'Give each character one opportunity or complication tied to a personal goal.'],
+      ['Party Review', 'Which goal or loose end could draw a character in tonight?'],
       ['Strong Start', 'What interrupts the party before anyone can settle in?'],
     ]) + '> [!read-aloud] Opening\n> \n\n' + g([
-      ['Major Scenes', 'One or two likely scenes. Where are they, who wants what, and what might go wrong?'],
-      ['Minor Scenes', 'Keep a short encounter or discovery ready for an unexpected detour.'],
-      ['Secrets and Clues', 'List a few discoveries the party can make anywhere. Check them off as they surface.'],
-      ['NPCs', 'Who might appear? Give each a motive and a memorable detail.'],
-      ['Locations', 'Link each place and jot down three things the party will notice.'],
-      ['Downtime', 'What changed between sessions? Who finished a project or called in a favour?'],
-      ['Monsters', 'Link likely foes and note what might end a fight early.'],
-      ['Rewards', 'What treasure, information or favour could change hands?'],
-      ['Log', 'Record decisions, new names and what the party took away.'],
-      ['Next Time', 'Where did you stop? What did the players decide to do next?'],
+      ['Scenes', 'Where could the party go, and what might get in the way?'],
+      ['Secrets and Clues', 'What can they discover wherever they go?'],
+      ['People and Places', 'Link the key locations, allies and foes. What makes each memorable?'],
+      ['Log', 'Record decisions, discoveries and rewards as you play.'],
+      ['Next Time', 'Where did you stop? What did the party decide to do next?'],
     ]),
   },
   {
     id: 'one-shot', name: 'One-shot', typeId: 'session', subtype: 'One-shot', icon: 'hourglass',
-    description: 'Plan an adventure that starts and ends in one evening, with a time for each scene.',
+    description: 'Pace a single adventure from hook to finale.',
     fields: [{key:'setting',label:'Setting',kind:'link',ref:'location'},text('levels','Levels'),text('length','Duration')],
     body: g([
       ['Premise', 'What is the job, why does the party care, and how long do they have?'],
@@ -406,7 +400,7 @@ export const BUILTIN_TEMPLATES: Template[] = [
   ...sessionLayouts,
   {
     id: 'scene', name: 'Playable scene', typeId: 'session', subtype: 'Scene', icon: 'swords',
-    description: 'One scene to run at the table: how it opens, who’s there and how it might end.',
+    description: 'Prepare one encounter with several ways through.',
     fields: [links('locations', 'Locations', 'location'), links('cast', 'Cast', 'character'), links('creatures', 'Creatures', 'creature'), links('next', 'Possible exits')],
     body: '> [!read-aloud] Opening\n> \n\n' + g([
       ['At stake', 'What is changing right now? What happens if nobody intervenes?'],
@@ -493,7 +487,7 @@ export const BUILTIN_TEMPLATES: Template[] = [
   },
   {
     id: 'session', name: 'Session log', typeId: 'session',
-    description: 'A record of a session you’ve played: what happened, rewards and where to begin next.',
+    description: 'Record what happened, what changed and where to resume.',
     body: SESSION_BODY,
   },
   {

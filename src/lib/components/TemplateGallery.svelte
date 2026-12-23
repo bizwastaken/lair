@@ -47,13 +47,16 @@
       body: starterBody(type,cardTypeIds(app.types).get('session')===type.id)
     };
     if (type.id===cardTypeIds(app.types).get('session')) {
-      if (blank.body.trim()===SESSION_BODY.trim()) return list;
+      const first=app.kind==='oneshot'?'one-shot':'campaign-session';
+      const ordered=[...list].sort((a,b)=>Number(b.id===first)-Number(a.id===first)||Number(a.id==='scene')-Number(b.id==='scene'));
+      if (blank.body.trim()===SESSION_BODY.trim()) return ordered;
       blank.name='Default session';
       blank.description='Use the session layout set in this campaign.';
-      return matchesTemplate(blank,query) ? [...list,blank] : list;
+      return matchesTemplate(blank,query) ? [...ordered,blank] : ordered;
     }
     return matchesTemplate(blank,query) ? [blank,...list] : list;
   });
+  const sessionId=$derived(cardTypeIds(app.types).get('session'));
   const selected = $derived(options.find(t=>t.id===selectedId) ?? options[0]);
   function configure(t: Template) {
     chosen = t;
@@ -159,7 +162,7 @@
             </div>
             <div class="actions">
               <button class="btn small" disabled={creating} onclick={()=>configure(selected)}>Customise</button>
-              <button class="btn small primary" disabled={creating} onclick={()=>create(selected)}><Icon name="plus" size={14}/>Create page</button>
+              <button class="btn small primary" disabled={creating} onclick={()=>create(selected)}><Icon name="plus" size={14}/>Create {selected.typeId===sessionId?'session':'page'}</button>
             </div>
           </header>
           {#if selected.custom}
@@ -167,10 +170,12 @@
             <label class="own">What it’s for
               <input class="input" value={own.description} placeholder="One line to remind you when to use it" onchange={e=>app.explainTemplate(own.id,e.currentTarget.value)}/>
             </label>
-          {:else}<p class="about">{selected.description}</p>{/if}
+          {:else if selected.typeId!==sessionId}<p class="about">{selected.description}</p>{/if}
           {#if props.length}
-            <h3>Infobox</h3>
-            <div class="props">{#each props as name}<span>{name}</span>{/each}</div>
+            <details open={selected.typeId!==sessionId}>
+              <summary>Infobox · {props.length} fields</summary>
+              <div class="props">{#each props as name}<span>{name}</span>{/each}</div>
+            </details>
           {/if}
           <h3>Sections</h3>
           <ol>
@@ -211,6 +216,7 @@
   .choice[aria-pressed=true]{box-shadow:inset 3px 0 var(--h1);border-color:var(--h1);background:var(--bg-input)}
   strong{font:600 19px/1.15 var(--font-display)}
   .desc,li p{display:block;font:400 13px/1.5 var(--font-ui);margin:4px 0 0;color:var(--ink-2)}
+  .preview summary{cursor:pointer;margin:14px 0 8px;font:500 13px var(--font-ui);color:var(--ink-2)}
   .preview{min-width:0;overflow:auto;background:var(--bg-raised);border:1px solid var(--line-strong);border-top:3px solid var(--h1);border-radius:4px;padding:0 clamp(16px,2cqi,30px) 16px;align-self:start;width:100%;max-height:100%;overflow-wrap:anywhere}
   .preview header{position:sticky;top:0;padding:20px 0 14px;border-bottom:1px solid var(--line-strong);background:var(--bg-raised)}
   h2{font:600 30px/1.1 var(--font-display);color:var(--ink);margin:8px 0 0}

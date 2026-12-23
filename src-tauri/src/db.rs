@@ -768,13 +768,13 @@ impl Db {
     // Notes need reverse links without loading every atlas image or route.
     pub fn map_pins(&self) -> Result<Vec<Value>> {
         let mut st = self.conn.prepare(
-            "SELECT id, name, json_extract(data, '$.pins') FROM maps
-             WHERE json_array_length(data, '$.pins') > 0 ORDER BY name COLLATE NOCASE"
+            "SELECT id, name, coalesce(json_extract(data, '$.pins'),'[]'), json_extract(data, '$.noteId') FROM maps
+             WHERE json_array_length(data, '$.pins') > 0 OR json_type(data, '$.noteId')='text' ORDER BY name COLLATE NOCASE"
         ).map_err(e)?;
         let rows = st.query_map([], |r| {
             let raw: String = r.get(2)?;
             let pins: Value = serde_json::from_str(&raw).unwrap_or_default();
-            Ok(serde_json::json!({"id":r.get::<_,String>(0)?, "name":r.get::<_,String>(1)?, "pins":pins}))
+            Ok(serde_json::json!({"id":r.get::<_,String>(0)?, "name":r.get::<_,String>(1)?, "pins":pins,"noteId":r.get::<_,Option<String>>(3)?}))
         }).map_err(e)?;
         rows.collect::<std::result::Result<_, _>>().map_err(e)
     }
@@ -1085,6 +1085,9 @@ mod tests {
         assert_eq!(m.data["pins"], serde_json::json!([]));
         assert!(db.list_maps().unwrap()[0].category.is_empty());
         let mut m2 = m.clone();
+        m2.data = serde_json::json!({"pins":[],"noteId":"world-note"});
+        db.save_map(m2.clone()).unwrap();
+        assert_eq!(db.map_pins().unwrap()[0]["noteId"], "world-note");
         m2.data = serde_json::json!({ "category":"Settlement", "caption":"Trading port", "look":{"finish":"woodland"}, "pins": [{ "id": "p", "x": 0.5, "y": 0.25, "title": "Yatamon" }] });
         db.save_map(m2).unwrap();
         let directory = db.map_pins().unwrap();

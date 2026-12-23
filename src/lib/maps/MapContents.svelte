@@ -8,8 +8,8 @@
   import {dangers} from './journey';
   import type {MapText} from './cartography';
 
-  let {data=$bindable(),names=$bindable(),aspect,selected,nameOf,kindOf,colourOf,ownerOf,locate,pinMenu,route,territory,word,travel,mist,paint,scale,touch,close}:{
-    data:WorldMap['data'];names:boolean;aspect:number;selected?:string|null;
+  let {data=$bindable(),names=$bindable(),clearTrail,aspect,selected,nameOf,kindOf,colourOf,ownerOf,locate,pinMenu,route,territory,word,travel,mist,paint,scale,touch,close}:{
+    data:WorldMap['data'];names:boolean;clearTrail:()=>void;aspect:number;selected?:string|null;
     nameOf:(pin:MapPin)=>string;kindOf:(pin:MapPin)=>string;colourOf:(pin:MapPin)=>string;ownerOf:(t:Territory)=>string;
     locate:(pin:MapPin)=>void;pinMenu:(e:MouseEvent,pin:MapPin)=>void;
     word:(t:MapText)=>void;travel:(r:MapRoute)=>void;mist:(on:boolean)=>void;paint:()=>void;route:(r?:MapRoute)=>void;territory:(t?:Territory)=>void;scale:()=>void;touch:()=>void;close:()=>void;
@@ -111,9 +111,10 @@
   <div class="head"><span class="label">Over the map</span></div>
   <label class="tick"><input type="checkbox" bind:checked={names} onchange={touch}/>Names</label>
   <label class="tick" title={data.scale?undefined:'Set a scale first'}><input type="checkbox" disabled={!data.scale} checked={!!data.reach} onchange={e=>{data.reach=e.currentTarget.checked;touch()}}/>Rings for 1, 2 and 3 days' walk from the party</label>
+  <label class="tick"><input type="checkbox" bind:checked={data.recordMoves} onchange={touch}/>Track manual party moves</label>
   {#if data.trail?.length}
-    <div class="setting"><label class="tick"><input type="checkbox" checked={!data.hideTrail} onchange={e=>{data.hideTrail=!e.currentTarget.checked;touch()}}/>Where the party has been</label>
-      <button class="link" onclick={()=>{data.trail=undefined;touch()}}>Clear</button></div>
+    <div class="setting"><label class="tick"><input type="checkbox" checked={!data.hideTrail} onchange={e=>{data.hideTrail=!e.currentTarget.checked;touch()}}/>Show party trail</label>
+      <button class="link" onclick={clearTrail}>Clear trail</button></div>
   {/if}
   <div class="setting"><label class="tick"><input type="checkbox" checked={!!data.mist?.on} onchange={e=>mist(e.currentTarget.checked)}/>Mist over unexplored land</label>
     {#if data.mist?.on}<button class="link" onclick={paint}>Paint</button>{/if}</div>

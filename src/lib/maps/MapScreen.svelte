@@ -20,7 +20,7 @@
   import type { MapPin, MapSummary, WorldMap } from '../types';
   import Icon from '../components/Icon.svelte';
   import Wheel from '../components/Wheel.svelte';
-  import type {Choice} from '../wheel';
+  import {zoomFactor,type Choice} from '../wheel';
   import MapMist from './MapMist.svelte';
   import MapJourney from './MapJourney.svelte';
   import {eat,findWay,larder,outfit,watch,type Outfit} from './survival';
@@ -34,7 +34,7 @@
   import MapPreview from './MapPreview.svelte';
   import PartyFlag from './PartyFlag.svelte';
   import PlaceHead from './PlaceHead.svelte';
-  import {homePin,liveSpot,moveTo,nearest,partyOn,type Stop} from './whereabouts';
+  import {homePin,liveSpot,moveTo,nearest,snapPlace,partyOn,type Stop} from './whereabouts';
   import {showMenu,type MenuItem} from '../contextmenu.svelte';
   import PinLink from './PinLink.svelte';
   import {allFields,hasValue} from '../props/fields';
@@ -50,6 +50,17 @@
 
   const placing=$derived(place?app.pageById.get(place):undefined);
   let map = $state<WorldMap | null>(null);
+  let linking=$state(false),noteQuery=$state('');
+  const linkedNote=$derived(app.pageById.get(map?.data.noteId??''));
+  const noteResults=$derived.by(()=>{
+    const q=noteQuery.trim().toLowerCase();
+    return app.pages.filter(p=>p.title.toLowerCase().includes(q)).sort((a,b)=>
+      Number(b.title===map?.name)-Number(a.title===map?.name)||Number(b.type_id==='location')-Number(a.type_id==='location')||a.title.localeCompare(b.title)).slice(0,32);
+  });
+  function linkNote(id?:string){
+    if(!map)return;
+    map.data.noteId=id;linking=false;noteQuery='';touch();
+  }
   let all = $state<MapSummary[]>([]);
   let index=$state.raw<MapIndex>([]);
   const parents=$derived(ancestors(id,index,via).flatMap(key=>all.find(m=>m.id===key)??[]));
@@ -265,7 +276,7 @@
   let el = $state<HTMLDivElement>();
 
   async function load(mid: string) {
-    drag=undefined;dial=undefined;begin();panel='';editing=false;index=[];failed=false;
+    linking=false;noteQuery='';posting=false;drag=undefined;dial=undefined;begin();panel='';editing=false;index=[];failed=false;
     map = null;
     sel = null;
     nat = { w: 0, h: 0 };
@@ -340,7 +351,7 @@
     const r = el!.getBoundingClientRect();
     const px = e.clientX - r.left;
     const py = e.clientY - r.top;
-    const k = Math.min(8, Math.max(0.05, view.k * Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0022) * speed)));
+    const k = Math.min(8, Math.max(0.05, view.k * zoomFactor(e,speed)));
     view = { k, x: px - ((px - view.x) / view.k) * k, y: py - ((py - view.y) / view.k) * k };
     touch();
   }
@@ -414,7 +425,7 @@
       else if(drawing&&nat.w)plot(toMap(e));
       else if(posting&&nat.w){
         const at=toMap(e);
-        if(onMap(at)){posting=false;void moveParty(at)}
+        if(onMap(at)){posting=false;void moveParty(snap(at)??at)}
       }
       else if(writing&&nat.w)write(toMap(e));
       else if(wordId)closeWord();
@@ -473,8 +484,9 @@
       ]},
       {label:'Measure',on:measuring,run:()=>{if(!measuring)toggleMeasure()}},
       {label:'Party',on:posting,sub:[
-        here?{label:'Put here',run:()=>{ready();void moveParty(p)}}:{label:'Place them',run:()=>{ready();posting=true}},
-        ...(standing?[{label:'Find them',run:findParty}]:[]),
+        here?{label:'Put here',run:()=>{ready();void moveParty(snap(p)??p)}}:{label:'Place them',run:()=>{ready();posting=true}},
+        ...(standing?[{label:'Find party',run:findParty},{label:'Choose a place',run:pickPartyPlace}]:[]),
+        ...trailChoices(),
         ...(trek?[{label:'Journey',on:panel==='journey',run:()=>{panel='';show('journey')}}]:[]),
       ]},
       ...(here?[{label:'Roll',sub:[{label:'Encounter',run:()=>rollAt('encounter',p)},{label:'Find',run:()=>rollAt('find',p)}]}]:[]),
@@ -530,7 +542,7 @@
   ]);
   async function leave(pageId:string){
     try{await save();app.openPage(pageId)}
-    catch{app.notify('Save the pin before leaving the map.','error')}
+    catch{app.notify('Could not save the map. Try again before leaving.','error')}
   }
   const onMap=(p:Waypoint)=>p.x>=0&&p.x<=1&&p.y>=0&&p.y<=1;
   function addPin(at: Waypoint,title?:string) {
@@ -768,7 +780,7 @@
     if(!before)return;
     moved={desk:before,trail,mist};
     if(onFoot){
-      if(from&&(from.x!==at.x||from.y!==at.y))tread([from,at]);
+      if(map.data.recordMoves&&from&&(from.x!==at.x||from.y!==at.y))tread([from,at]);
       clear([at]);
       touch();
     }
@@ -782,6 +794,37 @@
     if(!await setParty({...now,location:back.desk.location,spot:back.desk.spot}))return;
     map.data.trail=back.trail;map.data.mist=back.mist;moved=undefined;
     touch();
+  }
+  function snap(at:Waypoint){
+    return snapPlace(present.filter(p=>nameOf(p)),at,nat.w*view.k,nat.h*view.k,
+      p=>minor(p)||(p.shape||look.marker)==='dot'?0:markerSize(p)*.55);
+  }
+  function pickPartyPlace(){ready();panel='';posting=true}
+  function clearTrail(){
+    if(!map)return;
+    map.data.trail=undefined;
+    if(moved)moved={...moved,trail:undefined};
+    for(const day of map.data.journey?.days??[])day.trail=0;
+    touch();
+  }
+  function trailChoices():Choice[]{
+    const data=map!.data;
+    return [
+      {label:data.recordMoves?'Stop tracking':'Track moves',run:()=>{data.recordMoves=!data.recordMoves;if(data.recordMoves)data.hideTrail=false;touch()}},
+      ...(data.trail?.length?[
+        {label:data.hideTrail?'Show trail':'Hide trail',run:()=>{data.hideTrail=!data.hideTrail;touch()}},
+        {label:'Clear trail',run:clearTrail}
+      ]:[])
+    ];
+  }
+  function partyMenu(e:MouseEvent){
+    e.preventDefault();e.stopPropagation();
+    const pin=standing?.pin;
+    showMenu(e,[
+      ...(pin?[{label:'View place',icon:'map-pin',run:()=>{ready();sel=pin.id}}]:[]),
+      {label:'Move party',icon:'flag',run:pickPartyPlace},
+      ...trailChoices().map(c=>({label:c.label,icon:'footprints',run:c.run!}))
+    ]);
   }
   function findParty(){
     if(!standing)return;
@@ -806,13 +849,13 @@
     const dx=e.clientX-carry.sx,dy=e.clientY-carry.sy;
     if(!carry.moved&&Math.hypot(dx,dy)<=4)return;
     const x=Math.max(0,Math.min(1,standing.x+(dx+flagShift)/view.k/nat.w)),y=Math.max(0,Math.min(1,standing.y+dy/view.k/nat.h));
-    const px=nat.w*view.k,py=nat.h*view.k;
-    const pin=markers.find(p=>nameOf(p)&&Math.abs(p.x-x)*px<markerSize(p)*.8&&(p.y-y)*py<markerSize(p)*1.4&&(y-p.y)*py<markerSize(p)*.6);
-    carry={...carry,moved:true,x,y,pin};
+    const pin=e.altKey?undefined:snap(toMap(e))??snap({x,y});
+    carry={...carry,moved:true,x:pin?.x??x,y:pin?.y??y,pin};
   }
   function settle(e:PointerEvent){
     if(!carry||carry.pointer!==e.pointerId)return;
     e.stopPropagation();
+    if(e.type==='pointerup')haul(e);
     const {moved:went,x,y,pin}=carry;
     carry=undefined;
     if(!went||e.type!=='pointerup')return;
@@ -1033,6 +1076,7 @@
     return ()=>clearTimeout(wait);
   });
   function keys(e: KeyboardEvent) {
+    if(linking){if(e.key==='Escape')linking=false;return}
     if ((e.target as HTMLElement).closest('.split-pane,input, textarea, select, [contenteditable]')||app.paletteOpen||app.gallery||document.querySelector('dialog[open]')) return;
     if((e.ctrlKey||e.metaKey)&&!e.altKey&&/^[zy]$/i.test(e.key)){
       e.preventDefault();
@@ -1064,7 +1108,9 @@
   }
 </script>
 
-<svelte:window onkeydown={keys} />
+<svelte:window onkeydown={keys} onpointerdown={e=>{
+  if(linking&&e.target instanceof Element&&!e.target.closest('.note-picker,.link-note'))linking=false;
+}} />
 
 {#snippet partyPlace()}
   {#if standing}<button class="where" title="Find the party on this map" onclick={()=>{findParty();if(standing?.pin)sel=standing.pin.id}}>{nameNow(desk.location)}{#if spot?.name}<i>›</i>{nameNow(spot)}{/if}</button>
@@ -1092,6 +1138,21 @@
           <strong class="placement">Click to place {placing.title}</strong>
           <button class="btn small" onclick={()=>app.view={name:'map',id}}>Cancel</button>
         {:else}
+          {#if linkedNote}
+            <button class="tool related" title={'Open '+linkedNote.title} onclick={()=>leave(linkedNote!.id)}><Icon name="book-open" size={14}/><span>{linkedNote.title}</span></button>
+          {/if}
+          <button class="tool link-note" aria-label={linkedNote?'Change linked note':'Link note'} title={linkedNote?'Change linked note':'Link map to a note'} aria-expanded={linking} onclick={()=>{linking=!linking;noteQuery=''}}><Icon name="link" size={14}/>{#if !linkedNote}Link note{/if}</button>
+          {#if linking}
+            <div class="note-picker float" role="dialog" aria-label="Link map to note" tabindex="-1" onkeydown={e=>{if(e.key==='Escape'){linking=false;e.stopPropagation()}}}>
+              <div><strong>Map note</strong><button class="tool" aria-label="Close" onclick={()=>linking=false}><Icon name="x"/></button></div>
+              <!-- svelte-ignore a11y_autofocus -->
+              <input class="input" autofocus placeholder="Find a note…" bind:value={noteQuery}/>
+              {#if map.data.noteId}<button class="tool" onclick={()=>linkNote()}>Unlink note</button>{/if}
+              {#each noteResults as p}
+                <button class="tool" onclick={()=>linkNote(p.id)}>{p.title}<small>{p.subtype||app.typeById.get(p.type_id)?.name}</small></button>
+              {:else}<small>No matching notes</small>{/each}
+            </div>
+          {/if}
           <button class="tool" class:on={adding||writing||drawing==='route'||drawing==='territory'} disabled={!nat.w||!!drawing} onclick={addMenu}>Add<Icon name="chevron-down" size={13}/></button>
           <button class="tool" class:on={measuring} aria-pressed={measuring} disabled={!nat.w||!!drawing&&!measuring} onclick={toggleMeasure}>Measure</button>
           {#if app.moduleOn('vtt')}<button class="tool" class:on={onTv} disabled={!nat.w} title={onTv?'Players can see this map. Click to take it down.':'Show this map on the TV, without anything marked DM only'} onclick={()=>onTv?tv.take():showPlayers()}>{onTv?'On the TV':'Show players'}</button>{/if}
@@ -1219,7 +1280,7 @@
                 style:--size={(shape==='dot'&&!small?markerSize(pin)*.55:markerSize(pin))+'px'} aria-label={(title||'Unnamed place')+(more?', and '+more+' more close by':'')}
                 onpointerenter={()=>hoverId=pin.id} onpointerleave={()=>hoverId=''}
                 onfocus={()=>hoverId=pin.id} onblur={()=>hoverId=''}
-                class:sel={sel === pin.id}
+                class:targeted={carry?.pin?.id===pin.id} class:sel={sel === pin.id}
                 class:nested={!!pin.map&&!small}
                 style:left={`${pin.x * nat.w}px`}
                 style:top={`${pin.y * nat.h}px`}
@@ -1228,7 +1289,6 @@
                 onpointerdown={e=>{if(!drawing&&!brush)down(e,pin)}}
                 onclick={(e) => {if(more&&!title&&!pin.map)spread(pin);else pinClick(e, pin)}}
                 oncontextmenu={quickPin}
-                class:target={carry?.pin?.id===pin.id}
                 data-ink={inkOn(colorOf(pin))}
               >
                 <span class="seal">{#if shape!=='dot'}<Icon name={symbolOf(pin)} size={Math.round(markerSize(pin)*.5)}/>{/if}</span>
@@ -1258,14 +1318,14 @@
               {#if carry?.moved}
                 <svg class="regions" width={nat.w} height={nat.h} aria-hidden="true"><path class="trek" d={'M'+standing.x*nat.w+' '+standing.y*nat.h+'L'+carry.x*nat.w+' '+carry.y*nat.h} stroke-width={5/view.k} stroke-dasharray={'0 '+10/view.k}/></svg>
               {/if}
-              <button class="party-mark" class:lifted={carry?.moved} aria-label={'The party'+(standing.pin?' at '+nameOf(standing.pin):'')} title={carry?undefined:'The party. Drag to move them.'}
+              <button class="party-mark" class:lifted={carry?.moved} aria-label={'The party'+(standing.pin?' at '+nameOf(standing.pin):'')} title={carry?undefined:'Drag to a place or click for movement and trails. Hold Alt to move freely.'}
                 style:left={at.x*nat.w+'px'} style:top={at.y*nat.h+'px'} style:--flag={Math.max(.5,pinning)}
                 style:transform={`scale(${1/view.k}) translate(${carry?.moved?0:flagShift}px, ${standing.pin&&!carry?.moved?-4:0}px)`}
-                onpointerdown={lift} onpointermove={haul} onpointerup={settle} onpointercancel={settle}
-                onclick={e=>{e.stopPropagation();if(carried){carried=false;return}if(standing?.pin)pinClick(e,standing.pin)}}
-                oncontextmenu={quickPin}>
+                onpointerdown={lift} onpointermove={haul} onpointerup={settle} onpointercancel={settle} onlostpointercapture={settle}
+                onclick={e=>{e.stopPropagation();if(carried){carried=false;return}partyMenu(e)}}
+                oncontextmenu={partyMenu}>
                 <PartyFlag size={46*Math.max(.5,pinning)}/>
-                {#if carry?.moved}<span class="haul">{carry.pin?nameOf(carry.pin):carriedFar?.far??'Here'}{#if carriedFar}<small>{carry.pin?carriedFar.far+' · ':''}{carriedFar.time}</small>{/if}</span>{/if}
+                {#if carry?.moved}<span class="haul">{carry.pin?'Link to '+nameOf(carry.pin):carriedFar?.far??'Here'}{#if carriedFar}<small>{carry.pin?carriedFar.far+' · ':''}{carriedFar.time}</small>{/if}</span>{/if}
               </button>
             {/if}
             {#if drawing==='territory'&&draft.length>2}
@@ -1415,7 +1475,7 @@
         </section>
       {:else if panel==='contents'&&!word}
         <div class="card float side">
-          <MapContents bind:data={map.data} bind:names={labels} {aspect} selected={sel} {nameOf} colourOf={colorOf} {pinMenu} {locate} {touch}
+          <MapContents {clearTrail} bind:data={map.data} bind:names={labels} {aspect} selected={sel} {nameOf} colourOf={colorOf} {pinMenu} {locate} {touch}
             kindOf={pin=>pageOf(pin)?.subtype||(pin.map?'Map':'')} ownerOf={t=>app.pageById.get(t.owner??'')?.title??''}
             word={locateWord} travel={r=>startJourney(r.name,r.points,r.pace)} mist={setMist} paint={()=>{ready();panel='';brush='reveal'}}
             route={plan} territory={outline} scale={()=>{ready();begin('scale')}} close={()=>panel=''}/>
@@ -1578,6 +1638,8 @@
           <div class="float strip party" aria-label="Party location">
             <PartyFlag size={26}/>
             {@render partyPlace()}
+            {#if standing}<button class="btn small ghost" onclick={pickPartyPlace}>Move party</button>{/if}
+            {#if map.data.trail?.length}<button class="btn small ghost" onclick={partyMenu}><Icon name="footprints" size={14}/>Trail</button>{/if}
             {#if trek&&panel!=='journey'}<button class="btn small" title={trek.name} onclick={()=>show('journey')}>{trek.days.length?'Day '+trek.days.length:'Set out'}</button>{/if}
             {#if moved}<button class="btn small ghost" title="Put the party back where they were" onclick={undoMove}>Undo</button>{/if}
             {#if !standing}<button class="btn small" class:primary={homeHere||!desk.location} onclick={()=>{ready();posting=true}}>{homeHere?'Place them here':'Place party'}</button>
@@ -1612,6 +1674,11 @@
   .crumb:hover{color:var(--ink);background:color-mix(in srgb,var(--ink) 7%,transparent)}
   .sep{color:var(--ink-3)}
   .name{background:none;border:none;color:var(--ink);font-size:19px;min-width:110px;flex:1;width:12%;padding:2px 6px;border-radius:6px;text-overflow:ellipsis}
+  .note-picker{position:absolute;top:calc(100% + 6px);right:0;display:grid;gap:4px;padding:10px;width:min(320px,100%);max-height:55cqh;overflow:auto;background:var(--bg-raised);color:var(--ink)}
+  .note-picker div,.note-picker .tool{display:flex;align-items:center;justify-content:space-between;gap:6px}
+  .note-picker .tool{text-align:left;white-space:normal;overflow-wrap:anywhere}
+  .note-picker small{color:var(--ink-2)}
+  .related span{max-width:140px;overflow:hidden;text-overflow:ellipsis}
   .name:focus{outline:1px solid var(--line-strong)}
   .tool{display:flex;align-items:center;gap:5px;font:500 14px var(--font-ui);color:var(--ink);padding:6px 11px;border-radius:6px}
   .tool:hover:not(:disabled){background:color-mix(in srgb,var(--ink) 9%,transparent)}
@@ -1638,7 +1705,7 @@
   .unlocked .pin{cursor:move}
   .unlocked .pin .seal{outline:2px dashed var(--on-art);outline-offset:2px}
   .pin.major .seal{box-shadow:0 0 0 2px var(--chart-ink),0 3px 8px #0008}
-  .pin:is(:hover,:focus-visible,.sel,.target) .seal{outline:3px solid var(--accent);outline-offset:1px}
+  .pin:is(:hover,:focus-visible,.sel) .seal{outline:3px solid var(--accent);outline-offset:1px}
   /* A place you can go into has a second ring. */
   .pin.nested .seal{box-shadow:0 0 0 2px var(--pc),0 0 0 4px var(--on-art),0 3px 8px #0009}
   .pin.secret .seal{border-style:dashed;opacity:.86}
@@ -1692,11 +1759,13 @@
   .handle:hover{background:var(--accent)}
   .midpoint{position:absolute;z-index:2;width:16px;height:16px;background:var(--chart-paper);color:var(--chart-ink);border-radius:50%;font:600 14px/14px var(--font-ui)}
   .midpoint:hover{background:var(--accent);color:var(--accent-ink)}
+  .pin.targeted{z-index:3}
+  .pin.targeted .seal{outline:3px solid var(--accent);outline-offset:3px}
   .party-mark{position:absolute;z-index:2;width:0;height:0;transform-origin:0 0;cursor:grab;touch-action:none}
   .party-mark :global(.party-standard){position:absolute;left:calc(-6px*var(--flag));bottom:calc(-3px*var(--flag));filter:drop-shadow(0 2px 3px #0007)}
   .party-mark:focus-visible{outline:none}
   .party-mark:is(:hover,:focus-visible) :global(.party-standard path:nth-of-type(1)){stroke:var(--brass)}
-  .party-mark.lifted{cursor:grabbing;z-index:4}
+  .party-mark.lifted{cursor:grabbing;z-index:4}.party-mark.lifted .haul{pointer-events:none}
   .haul{position:absolute;left:14px;top:8px;white-space:nowrap;border-radius:8px;background:var(--chart-paper);color:var(--chart-ink);padding:5px 11px;font:600 14.5px/1.3 var(--font-ui);text-align:left}
   .haul small{display:block;font:13px var(--font-ui)}
   .trek{fill:none;stroke:var(--route-ink);stroke-linecap:round}
@@ -1786,7 +1855,8 @@
   .empty p{margin:0 0 8px;color:var(--ink-2)}
 
   @container (max-width:760px){
-    .tool{padding-inline:8px;font-size:13px}
+    .tools{flex-wrap:wrap;justify-content:flex-end}
+      .tool{padding-inline:8px;font-size:13px}
     .foot{bottom:62px;max-width:calc(100% - 28px)}
     .card{max-height:calc(100% - var(--bar-height) - 120px)}
     .card.docked{bottom:114px}

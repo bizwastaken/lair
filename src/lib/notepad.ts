@@ -33,15 +33,12 @@ const items=(...ids:string[]):Placed[]=>ids.map(id=>id.endsWith('/2')?{id:id.sli
 export const PRESETS:{name:string;items:Placed[]}[]=[
   {name:'Just a page',items:items('main')},
   {name:'Page and tools',items:items('main','rolls','todo/2','time/2','goals/2','events/2')},
-  {name:'Original layout',items:items('rolls','todo','events','goals','time','main')},
+  {name:'Session notebook',items:items('rolls','todo','events','goals','time','main')},
 ];
 
-/** A Notepad nobody arranged is just a page, plus the sections that already hold something. */
-export function defaultLayout(pad?:Partial<Pad>|null):Layout{
-  const list=items('main');
-  if(pad?.tasks?.length)list.push({id:'todo',w:2});
-  if(pad?.time?.trim())list.push({id:'time',w:2});
-  return {items:list,names:{}};
+/** Existing layouts are preserved. Keep a fresh notebook in the order used at the table. */
+export function defaultLayout(_pad?:Partial<Pad>|null):Layout{
+  return {items:items('rolls','todo','events','goals','time','main'),names:{}};
 }
 export function readLayout(saved:unknown,pad?:Partial<Pad>|null):Layout{
   const raw=saved as Partial<Layout>|null|undefined;

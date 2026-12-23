@@ -21,7 +21,7 @@ function holes(desk,width,members=4){
 test('A new book opens with the first starting layout',()=>{
   assert.deepEqual(readDesk(undefined,'campaign'),defaultDesk('campaign'));
   assert.deepEqual(readDesk('x','oneshot'),defaultDesk('oneshot'));
-  assert.deepEqual(ids(defaultDesk('campaign')).slice(0,3),['party','threads','session']);
+  assert.deepEqual(ids(defaultDesk('campaign')),['party','session','threads','calendar']);
   for(const w of DESK_WIDGETS){
     assert.ok(w.sizes[w.size],w.id);
     if(w.module)assert.ok(CORE_MODULES.some(m=>m.id===w.module),w.id);
@@ -52,10 +52,10 @@ test('A Dashboard arranged in the old four places keeps all its widgets',()=>{
   assert.deepEqual(readDesk(undefined,'campaign',{}),[]);
 });
 test('Widgets move, change and come off without losing any other',()=>{
-  let d=defaultDesk('campaign');
+  let d=putWidget(defaultDesk('campaign'),newPlaced('ideas',[]));
   const n=d.length;
-  d=putWidget(d,d.find(p=>p.id==='ideas'),'threads');
-  assert.deepEqual(ids(d).slice(0,3),['party','ideas','threads']);
+  d=putWidget(d,d.find(p=>p.id==='ideas'),'session');
+  assert.deepEqual(ids(d).slice(0,3),['party','ideas','session']);
   d=putWidget(d,newPlaced('timer',d));d=putWidget(d,newPlaced('timer',d),'party');
   assert.equal(d[0].id,'timer:2');assert.equal(d.at(-1).id,'timer:1');assert.equal(kindOf(d[0].id),'timer');
   d=changeWidget(d,'timer:2',{name:'Break',id:'x'});assert.equal(d[0].name,'Break');assert.equal(d[0].id,'timer:2');

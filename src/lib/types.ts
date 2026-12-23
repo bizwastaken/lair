@@ -179,6 +179,7 @@ export interface WorldMap {
     category?:string;
     caption?:string;
     look?:Partial<import('./maps/cartography').MapLook>;
+    noteId?:string;
     hiddenLayers?:string[];
     pins: MapPin[]; routes?: import('./maps/routes').MapRoute[]; scale?: import('./maps/routes').MapScale; view?: import('./maps/atlas').Camera; territories?:import('./maps/atlas').Territory[]; hideBorders?:boolean; hideNames?:boolean;
     grid?:import('./maps/cartography').MapGridStyle;
@@ -189,7 +190,7 @@ export interface WorldMap {
     /** The journey the party is on, a day at a time. */
     journey?:import('./maps/journey').Journey;
     /** Where the party has been on this map, oldest first. A break starts a new line. */
-    trail?:{x:number;y:number;break?:true}[]; hideTrail?:boolean;
+    trail?:{x:number;y:number;break?:true}[]; hideTrail?:boolean; recordMoves?:boolean;
     light?:'dusk'|'night';
     /** Text written straight on the map. */
     words?:import('./maps/cartography').MapText[] };

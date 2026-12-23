@@ -281,7 +281,7 @@
 <style>
   header { display:flex; align-items:center; gap:4px; padding:0 12px; min-height:44px; border-bottom:1px solid var(--line); }
   nav { display:flex; flex:1; min-width:0; gap:6px; align-self:stretch; }
-  nav button { display:flex; align-items:center; gap:6px; padding:0 8px; font-size:14px; white-space:nowrap; color:var(--ink-2); border-bottom:2px solid transparent; margin-bottom:-1px; }
+  nav button { flex:1; justify-content:center; display:flex; align-items:center; gap:5px; padding:0 2px; font-size:13px; white-space:nowrap; color:var(--ink-2); border-bottom:2px solid transparent; margin-bottom:-1px; }
   nav button:hover,nav [aria-pressed=true],.close:hover { color:var(--accent); }
   nav [aria-pressed=true] { border-color:var(--accent); font-weight:600; }
   .close { display:grid; place-items:center; width:32px; height:32px; color:var(--ink-2); }

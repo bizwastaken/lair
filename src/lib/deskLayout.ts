@@ -36,7 +36,7 @@ const one=(cols:number,rows:number)=>({sizes:{M:[cols,rows] as Span},size:'M' as
 export const DESK_WIDGETS:DeskWidget[]=[
   {id:'party',name:'Party',icon:'users',sizes:{S:[2,2],M:[4,2],L:[6,1]},size:'L',text:'Hit points, armour class and passive Perception.'},
   {id:'story',name:'The adventure',icon:'scroll-text',sizes:{M:[4,6],L:[6,9]},size:'M',only:'oneshot',text:'The one-shot note, ready to run from.'},
-  {id:'threads',name:'Threads',icon:'message-square',sizes:{S:[2,4],M:[4,6],L:[6,6]},size:'M',module:'threads',text:'Open quests, tasks and promises.'},
+  {id:'threads',name:'Threads',icon:'message-square',sizes:{S:[2,3],M:[4,6],L:[6,6]},size:'M',module:'threads',text:'Open quests, tasks and promises.'},
   {id:'session',name:'Next session',icon:'feather',...one(2,3),text:'What you have planned, and what happened last time.'},
   {id:'calendar',name:'Calendar',icon:'calendar-days',sizes:{S:[1,2],M:[2,3],L:[2,6]},size:'M',text:'Today, today with the next events, or the whole month.'},
   {id:'initiative',name:'Initiative',icon:'swords',sizes:{S:[2,4],M:[2,6]},size:'M',module:'initiative',tool:true,text:'Track the fight without leaving the Dashboard.'},
@@ -88,7 +88,7 @@ function list(...items:(string|Placed)[]):Desk{
 export function defaultDesk(kind:Kind):Desk{
   if(kind==='oneshot')return list('party','story','cast M','ideas','dice','rules');
   if(kind==='adventure')return list('party','session','sessions','cast M','ideas','recent');
-  return list('party','threads','session','calendar','recent','ideas','cast');
+  return list('party','session','threads S','calendar');
 }
 /** Layouts to start from. The first is what a new book opens with. */
 export const STARTS:{name:string;text:string;desk:(kind:Kind)=>Desk}[]=[

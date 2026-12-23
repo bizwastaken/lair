@@ -16,6 +16,7 @@
 
   const type = $derived(app.typeById.get(id));
   const atlas=$derived(cardTypeIds(app.types).get('location')===id);
+  const quests=$derived(cardTypeIds(app.types).get('quest')===id);
   const sessions = $derived(cardTypeIds(app.types).get('session') === id);
   const people = $derived(cardTypeIds(app.types).get('character') === id);
   const party = $derived(people && isPartyMember(initial ?? ''));
@@ -58,16 +59,17 @@
     <div class="gallery-head">
     <header>
       <div class="heading">
-        {#if app.paintings}<Painting painting={party ? 'return' : galleries[id] || 'departure'} />{/if}
+        {#if app.paintings}<Painting scope={'collection.'+collection} painting={party ? 'return' : galleries[id] || 'departure'} />{/if}
       <span class="ticon" style:color={type.color}><Icon name={type.icon} size={22} stroke={1.5} /></span>
-      <h1 class:painted-title={app.paintings}>{party ? 'Party' : sessions ? 'Session Notes' : type.plural}</h1>
+      <h1 class:painted-title={app.paintings}>{party ? 'Party' : sessions ? 'Session Notes' : atlas ? 'Atlas' : quests ? 'Quests' : type.plural}</h1>
       <span class="count">{pages.length}</span>
       </div>
       <div class="tools">
         <div class="seg">
+          {#if quests&&app.moduleOn('quests')}<button onclick={()=>app.go({name:'quests'})}>Journal</button>{/if}
           {#if party}<button aria-pressed={mode === 'overview'} class:on={mode === 'overview'} onclick={() => show('overview')}>Overview</button>{/if}
           {#if people && !party}<button aria-pressed={mode === 'people'} class:on={mode === 'people'} onclick={() => show('people')}>List</button>{/if}
-          <button aria-pressed={mode === 'cards'} class:on={mode === 'cards'} onclick={() => show('cards')}>Cards</button>
+          <button aria-pressed={mode === 'cards'} class:on={mode === 'cards'} onclick={() => show('cards')}>{quests?'Board':'Cards'}</button>
           <button aria-pressed={mode === 'table'} class:on={mode === 'table'} onclick={() => show('table')}>Table</button>
         </div>
         {#if !party&&!sessions}<button class="btn" onclick={() => app.openGallery(type.id)}><Icon name="layers" size={14} /> Templates</button>{/if}
@@ -92,10 +94,9 @@
       <div class="shelf">
         {#each shelf as g (g.label)}
           {@const about = placeFolder(g.label)}
-          <button class="drawer" title={g.kinds.filter(Boolean).join(', ') || undefined} onclick={() => app.go({ name: 'type', id, folder: g.label })}>
+          <button class="drawer" title={about.help} onclick={() => app.go({ name: 'type', id, folder: g.label })}>
             <i class="seal"><Icon name={about.icon} size={20} stroke={1.5} /></i>
-            <strong>{g.label}</strong><span>{g.count || ''}</span>
-            <small>{about.help}</small>
+            <strong>{g.label}</strong><span>{g.count}</span>
           </button>
         {/each}
       </div>
@@ -170,7 +171,7 @@
   .parchment h1 { position:relative; overflow-wrap:anywhere; }
   .parchment .ticon, .parchment .count { display:none; }
   .parchment .tools { width:100%; margin:0; flex-wrap:wrap; }
-  .parchment .tools .primary { order:-1; height:42px; padding:0 20px; }
+  .parchment .tools .primary { order:-1; height:34px; padding:0 14px; }
   .parchment .tools .seg { margin-left:auto; background:var(--bg-input); }
   .parchment .seg button.on { color:var(--accent-ink); background:var(--accent); }
   .parchment .cards { grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:22px; margin-top:0; }
@@ -227,14 +228,23 @@
     gap: 6px;
     margin: 18px 0 4px;
   }
-  .shelf { display:grid; grid-template-columns:repeat(auto-fill,minmax(205px,1fr)); gap:12px; margin:18px 0 4px; }
-  .drawer { display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; align-content:start; gap:10px 11px; padding:14px 15px 15px; text-align:left; border:1px solid var(--line-strong); border-radius:var(--radius); background:var(--bg-raised); transition:border-color .15s ease; }
+  .shelf { display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin:18px 0 4px;container-type:inline-size }
+  .drawer { flex:1 0 calc((100% - 40px)/5);min-width:0;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;padding:12px;text-align:left;border:1px solid var(--line);border-radius:var(--radius);background:var(--bg-raised);transition:border-color .15s ease }
+  @container (875px < width <= 1110px){
+    .drawer:nth-child(4n+1):nth-last-child(5),.drawer:nth-child(4n+1):nth-last-child(5)~.drawer{flex-basis:30%}
+  }
+  @container (650px < width <= 875px){
+    .drawer:nth-child(3n+1):nth-last-child(4),.drawer:nth-child(3n+1):nth-last-child(4)~.drawer{flex-basis:45%}
+  }
+  @container(max-width:1110px){.drawer{flex-basis:calc((100% - 30px)/4)}}
+  @container(max-width:875px){.drawer{flex-basis:calc((100% - 20px)/3)}}
+  @container(max-width:650px){.drawer{flex-basis:calc((100% - 10px)/2)}}
+  @container(max-width:430px){.drawer{flex-basis:100%}}
   .drawer:hover, .drawer:focus-visible { border-color:var(--accent); }
   .seal { display:grid; place-items:center; width:42px; height:42px; border:3px double var(--brass); border-radius:50%; background:var(--binding); color:var(--on-art); transition:background-color .15s ease, color .15s ease; }
   .drawer:hover .seal, .drawer:focus-visible .seal { background:var(--accent); color:var(--accent-ink); }
-  .drawer strong { font:600 18px/1.25 var(--font-display); color:var(--ink); }
+  .drawer strong { overflow-wrap:anywhere;font:600 17px/1.25 var(--font-display); color:var(--ink); }
   .drawer span { font-size:13px; color:var(--ink-2); line-height:23px; }
-  .drawer small { grid-column:1/-1; font-size:12px; line-height:1.45; color:var(--ink-2); }
   .inside { align-items:center; }
   .inside h2 { margin:0 10px 0 6px; font:600 22px/1.2 var(--font-display); color:var(--ink); }
   .empty {
@@ -301,4 +311,5 @@
     .parchment .heading{padding:18px;min-height:104px}
     .heading h1{font-size:32px}
   }
+  .gallery-head header .heading:has(.painted-title){min-height:var(--banner-height,clamp(130px,15vw,220px));align-items:flex-end;padding:18px 24px}
 </style>

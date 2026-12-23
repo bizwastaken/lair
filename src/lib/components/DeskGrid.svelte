@@ -1,4 +1,5 @@
 <script lang="ts">
+  import LayoutBar from "./LayoutBar.svelte";
   // Lays out the Dashboard's widgets, and lets the DM rearrange and resize them while `editing`.
   import {tick,untrack,type Snippet} from 'svelte';
   import {app} from '../store.svelte';
@@ -61,7 +62,7 @@
     const r=el.getBoundingClientRect(),after=x>r.left+r.width/2;
     return {before:after?rest[at+1]?.id??null:rest[at].id,mark:rest[at].id,after};
   }
-  function grab(e:PointerEvent,item:Placed,click?:()=>void){
+  function grab(e:PointerEvent,item:Placed){
     if(e.button!==0||(e.target as HTMLElement).closest('.tools'))return;
     const el=e.currentTarget as HTMLElement,sx=e.clientX,sy=e.clientY;
     const scroller=root.closest('article');
@@ -75,8 +76,7 @@
     const stop=()=>{removeEventListener('pointermove',move);removeEventListener('pointerup',up);removeEventListener('pointercancel',cancel);removeEventListener('keydown',key,true);held=undefined};
     const up=()=>{
       const h=held;stop();
-      if(!h)click?.();
-      else if(h.to)void save(putWidget(desk,item,h.to.before));
+      if(h?.to)void save(putWidget(desk,item,h.to.before));
     };
     const cancel=()=>stop();
     const key=(ev:KeyboardEvent)=>{if(ev.key==='Escape'&&held){ev.preventDefault();ev.stopPropagation();stop()}};
@@ -96,21 +96,16 @@
 <svelte:window onkeydown={e=>{if(editing&&e.key==='Escape'&&!e.defaultPrevented)finish()}}/>
 
 {#if editing}
-  <div class="tray" role="region" aria-label="Customise the Dashboard">
-    <header>
-      <div><h2>Customise the Dashboard</h2><small>Drag widgets where you want them. Click one below to add it.</small></div>
-      <button class="btn small ghost" onclick={()=>{void save(before);editing=false}}>Cancel</button>
-      <button class="btn small primary" onclick={finish}><Icon name="check" size={14}/>Done</button>
-    </header>
-    <div class="starts"><b>Start from</b>{#each STARTS as s (s.name)}<button class="btn small" title={s.text} onclick={()=>save(s.desk(app.kind))}>{s.name}</button>{/each}</div>
-    <div class="spare">
+  <LayoutBar label="widget" cancel={()=>{void save(before);editing=false}} finish={finish}>
+    {#snippet items()}
       {#each spare as w (w.id)}
-        <button class="add" title={w.text} onpointerdown={e=>grab(e,newPlaced(w.id,desk),()=>void add(w))} onkeydown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();void add(w)}}}>
-          <Icon name={w.icon} size={16}/><b>{w.name}</b><small>{sizesOf(w).length>1?sizesOf(w).join(' '):'One size'}</small>
-        </button>
-      {:else}<p>Every widget is on your Dashboard.</p>{/each}
-    </div>
-  </div>
+        <button title={w.text} onclick={()=>add(w)}><Icon name={w.icon} size={16}/>{w.name}</button>
+      {/each}
+    {/snippet}
+    {#snippet layouts()}
+      {#each STARTS as s}<button title={s.text} onclick={()=>save(s.desk(app.kind))}>{s.name}</button>{/each}
+    {/snippet}
+  </LayoutBar>
 {/if}
 <div class="board" class:editing bind:this={root} bind:clientWidth={width} style:grid-template-columns={`repeat(${columns},minmax(0,1fr))`} style:grid-auto-rows={ROW+'px'} style:gap={GAP+'px'}>
   {#each shown as p (p.id)}
@@ -136,7 +131,7 @@
     </div>
   {/each}
 </div>
-{#if !shown.length}<p class="none">{#if editing}Click a widget above to add it.{:else}Your Dashboard is empty. <button onclick={()=>editing=true}>Add widgets</button>{/if}</p>{/if}
+{#if !shown.length}<p class="none">{#if editing}Choose Add widget to get started.{:else}Your Dashboard is empty. <button onclick={()=>editing=true}>Add widgets</button>{/if}</p>{/if}
 {#if held}<div class="carried" style:left={held.x+'px'} style:top={held.y+'px'}><Icon name={byId.get(kindOf(held.item.id))?.icon??'box'} size={15}/>{label(held.item)}</div>{/if}
 
 <style>
@@ -148,13 +143,13 @@
 
   /* Somewhere to drop past the last widget. */
   .editing:not(:empty){padding-bottom:70px}
-  .editing,.tray{user-select:none}
+  .editing{user-select:none}
   .editing .content{overflow:hidden;opacity:.4}
   .cover{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between;cursor:grab;touch-action:none;border:1px solid var(--line-strong);border-radius:var(--radius);overflow:hidden}
   .cover:hover,.cover:focus-visible{border-color:var(--accent);outline:0;box-shadow:0 0 0 1px var(--accent)}
   .tag{display:flex;align-items:center;gap:7px;width:100%;height:32px;padding:0 4px 0 11px;font:600 13px var(--font-ui);color:var(--ink);background:var(--bg-embed);border-bottom:1px solid var(--line-strong)}
   .tag b{flex:1;min-width:0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .tag>:global(svg),.carried :global(svg),.add :global(svg){flex:none;color:var(--accent)}
+  .tag>:global(svg),.carried :global(svg){flex:none;color:var(--accent)}
   .tools{display:flex;gap:3px;cursor:default}
   .tools button{display:grid;place-items:center;width:26px;height:24px;font:600 12px var(--font-ui);color:var(--ink);border-radius:var(--radius-sm)}
   .tools button:hover{color:var(--accent);background:var(--accent-soft)}
@@ -166,16 +161,4 @@
   .after::before{inset:0 -9px 0 auto}
   .carried{position:fixed;z-index:60;display:flex;align-items:center;gap:7px;padding:8px 13px;translate:-50% -130%;pointer-events:none;font:600 13px var(--font-ui);color:var(--ink);background:var(--bg-raised);border:1px solid var(--accent);border-radius:var(--radius);box-shadow:var(--shadow)}
 
-  .tray{position:sticky;top:0;z-index:20;display:grid;gap:11px;margin-bottom:14px;padding:13px 15px;border:1px solid var(--line-strong);border-radius:var(--radius);background:var(--bg-raised);box-shadow:var(--shadow)}
-  .tray header{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
-  .tray header div{flex:1;min-width:200px}
-  h2{margin:0;font:600 19px/1.2 var(--font-display);color:var(--h1)}
-  small{font-size:12px;color:var(--ink-2)}
-  .starts{display:flex;flex-wrap:wrap;align-items:center;gap:7px;font-size:13px}
-  .starts b{margin-right:4px;font-weight:600}
-  .spare{display:flex;flex-wrap:wrap;gap:6px;max-height:min(118px,22vh);overflow-y:auto}
-  .spare p{margin:4px 0;font-size:13px;color:var(--ink-2)}
-  .add{display:flex;align-items:center;gap:8px;height:34px;padding:0 11px;border:1px solid var(--line-strong);border-radius:var(--radius-sm);background:var(--bg-note);touch-action:none}
-  .add:hover,.add:focus-visible{border-color:var(--accent);background:var(--accent-soft)}
-  .add b{font:500 13px var(--font-ui);color:var(--ink)}
 </style>

@@ -1,94 +1,99 @@
 <script lang="ts">
-  // The right-click wheel: every map tool one flick away, so the map itself stays clear.
-  import {fan,middle,rings,seat,slice,type Choice} from '../wheel';
+  import {tick} from 'svelte';
+  import Icon from './Icon.svelte';
+  import {middle,rings,seat,slice,type Choice} from '../wheel';
   let {at,room,choices,hub,extra,title,onclose,onagain}:{
     at:{x:number;y:number};room:{w:number;h:number};choices:Choice[];hub:Choice;
-    /** Something under the pointer that can be taken off the map. */ extra?:Choice;
-    /** What the wheel is about, when that isn't the whole map. */ title?:string;
-    onclose:()=>void;onagain:(e:MouseEvent)=>void;
+    extra?:Choice;title?:string;onclose:()=>void;onagain:(e:MouseEvent)=>void;
   }=$props();
-  let open=$state(-1);
+  const icons:Record<string,string>={
+    Place:'map-pin',Draw:'pencil',Measure:'ruler',Party:'flag',Roll:'dices',Mist:'cloud-fog',TV:'monitor',Map:'map',
+    Open:'file-text',Beside:'columns-2','Go in':'door-open','Add map':'image-plus',Route:'route',Edit:'pencil',Players:'eye',Remove:'trash-2',
+    Reveal:'eye',Hide:'eye-off',Area:'flame',Build:'brick-wall',Note:'notebook-text'
+  };
+  let menu:HTMLDivElement,open=$state(-1),hover=$state(-1);
   const spot=$derived(seat(at,room));
   const n=$derived(choices.length);
+  const group=$derived(choices[open]);
   const moved=$derived(Math.hypot(spot.x-at.x,spot.y-at.y)>6);
-  function choose(c:Choice,index=-1){
-    if(c.sub&&(open!==index||!c.run)){open=index;return}
+  function choose(c:Choice){
     onclose();c.run?.();
   }
-  const press=(e:KeyboardEvent,c:Choice,index=-1)=>{
-    if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();choose(c,index)}
-  };
-  const focus=(el:SVGGElement)=>el.focus({preventScroll:true});
+  async function enter(i:number){
+    const c=choices[i];
+    if(!c.sub)return choose(c);
+    open=i;hover=-1;await tick();menu?.querySelector<HTMLButtonElement>('.list button')?.focus({preventScroll:true});
+  }
+  async function back(){
+    const i=open;open=-1;await tick();
+    menu?.querySelectorAll<SVGGElement>('g[role]')[i]?.focus({preventScroll:true});
+  }
+  function keys(e:KeyboardEvent){
+    if(e.key==='Escape'){e.stopPropagation();e.preventDefault();if(group)void back();else onclose();return}
+    const dir=({ArrowDown:1,ArrowRight:1,ArrowLeft:-1,ArrowUp:-1,Tab:e.shiftKey?-1:1} as Record<string,number>)[e.key];
+    if(!dir)return;
+    e.preventDefault();e.stopPropagation();
+    const items=Array.from(menu.querySelectorAll<HTMLElement>('g[role],button'));
+    items[(items.indexOf(e.target as HTMLElement)+dir+items.length)%items.length]?.focus({preventScroll:true});
+  }
+  function focus(el:HTMLButtonElement){if(open<0&&hover===-1)el.focus({preventScroll:true})}
 </script>
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div class="scrim" onpointerdown={onclose} oncontextmenu={onagain}></div>
 {#if moved}<i style:left={at.x+'px'} style:top={at.y+'px'}></i>{/if}
-<!-- The glass lies under the words, one piece for each ring. -->
-{#snippet glass(shape:string)}
-  <div class="frost" style:left={spot.x-rings.size+'px'} style:top={spot.y-rings.size+'px'} style:width={2*rings.size+'px'} style:height={2*rings.size+'px'} style:scale={spot.scale} style:clip-path={shape}></div>
-{/snippet}
-<div class="under" style:left={spot.x+'px'} style:top={spot.y+'px'} style:width={2*rings.inner[1]*spot.scale+'px'}></div>
-{@render glass('circle('+rings.inner[1]+'px)')}
-{#if open>=0&&choices[open]?.sub}
-  {@const turns=fan(open,n,choices[open].sub!.length)}
-  {#key open}{@render glass("path('"+slice(turns[0][0],turns.at(-1)![1],[rings.inner[1]+3,rings.outer[1]],rings.size)+"')")}{/key}
-{/if}
-<svg role="menu" aria-label="Map tools" tabindex="-1" viewBox="-196 -196 392 392" style:left={spot.x+'px'} style:top={spot.y+'px'} style:width={2*rings.size*spot.scale+'px'}
-  oncontextmenu={e=>{e.preventDefault();e.stopPropagation();onclose()}}>
-  {#each choices as c,i (c.label)}
-    {@const from=(i-.5)/n}
-    {@const p=middle(from,from+1/n,rings.inner)}
-    <g role="menuitem" tabindex="0" aria-haspopup={c.sub?'menu':undefined} aria-expanded={c.sub?open===i:undefined} class:on={c.on} class:open={open===i}
-      onpointerenter={e=>{if(e.pointerType==='mouse')open=c.sub?i:-1}} onclick={()=>choose(c,i)} onkeydown={e=>press(e,c,i)}>
-      <path d={slice(from+.003,from+1/n-.003,rings.inner)}/>
-      <text x={p.x} y={p.y+5} text-anchor="middle">{c.label}</text>
-    </g>
-  {/each}
-  {#if open>=0&&choices[open]?.sub}
-    {@const sub=choices[open].sub!}
-    {@const turns=fan(open,n,sub.length)}
-    {#key open}
-      <g class="fan">
-        {#each sub as c,i (c.label)}
-          {@const p=middle(turns[i][0],turns[i][1],rings.outer)}
-          <g role="menuitem" tabindex="0" class="small" class:on={c.on} onclick={()=>choose(c)} onkeydown={e=>press(e,c)}>
-            <path d={slice(turns[i][0]+.002,turns[i][1]-.002,rings.outer)}/>
-            <text x={p.x} y={p.y+4} text-anchor="middle">{c.label}</text>
-          </g>
-        {/each}
-      </g>
-    {/key}
+<div class="wheel" bind:this={menu} role="menu" tabindex="-1" aria-label="Map tools" style:left={spot.x+'px'} style:top={spot.y+'px'}
+  style:scale={spot.scale} style:width={2*rings.size+'px'} onkeydown={keys}
+  oncontextmenu={e=>{e.preventDefault();e.stopPropagation();if(group)void back();else onclose()}}>
+  {#if group}
+    <div class="list" style:max-height={Math.max(120,(room.h-24)/spot.scale)+'px'}>
+      <button class="back" onclick={back}><Icon name="chevron-left" size={15}/>{group.label}</button>
+      {#each group.sub??[] as c}
+        <button class:on={c.on} onclick={()=>choose(c)}>{c.label}{#if c.on}<Icon name="check" size={15}/>{/if}</button>
+      {/each}
+    </div>
+  {:else}
+    <svg class="ring" viewBox="-110 -110 220 220" aria-label="Actions">
+      {#each choices as c,i (c.label)}
+        {@const from=(i-.5)/n}
+        {@const p=middle(from,from+1/n,rings.inner)}
+        <g role="menuitem" tabindex="0" aria-label={c.label} aria-haspopup={c.sub?'menu':undefined} class:on={c.on}
+          onpointerenter={()=>hover=i} onpointerleave={()=>hover=-1} onfocus={()=>hover=i} onblur={()=>hover=-1}
+          onclick={()=>enter(i)} onkeydown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();void enter(i)}}}>
+          <path d={slice(from+.002,from+1/n-.002,rings.inner)}/>
+          <g transform={'translate('+(p.x-10)+' '+(p.y-10)+')'} aria-hidden="true"><Icon name={icons[c.label]} size={20}/></g>
+          {#if c.sub}<circle cx={p.x*1.29} cy={p.y*1.29} r="1.7"/>{/if}
+        </g>
+      {/each}
+    </svg>
+    <button class="hub" use:focus aria-label={hub.label} onclick={()=>choose(hub)}>
+      {#if hover<0}<Icon name={hub.label==='Close'?'x':'check'} size={17}/>{/if}
+      {choices[hover]?.label??hub.label}
+    </button>
+    {#if extra}<button class="extra" onclick={()=>choose(extra)}>{extra.label}</button>
+    {:else if title}<span class="extra">{title}</span>{/if}
   {/if}
-  <g role="menuitem" tabindex="0" class="hub" class:on={hub.on} use:focus onpointerenter={()=>open=-1} onclick={()=>choose(hub)} onkeydown={e=>press(e,hub)}>
-    <circle r={rings.hub}/><text y="5" text-anchor="middle">{hub.label}</text>
-  </g>
-</svg>
-{#if title&&!extra}<span class="extra title" style:left={spot.x+'px'} style:top={Math.min(room.h-20,spot.y+(rings.size+2)*spot.scale)+'px'}>{title}</span>{/if}
-{#if extra}
-  <button class="extra" style:left={spot.x+'px'} style:top={Math.min(room.h-20,spot.y+(rings.size+2)*spot.scale)+'px'} onclick={()=>choose(extra)}>{extra.label}</button>
-{/if}
+</div>
 <style>
-.scrim{position:absolute;inset:0;z-index:7}
-svg{position:absolute;z-index:8;translate:-50% -50%;overflow:visible;pointer-events:none;outline:0;animation:turn .16s cubic-bezier(.2,.8,.3,1)}
-@keyframes turn{from{opacity:0;scale:.82;rotate:-14deg}}
-.fan{animation:fan .12s ease-out}
-@keyframes fan{from{opacity:0;scale:.93}}
-.frost{position:absolute;z-index:7;pointer-events:none;backdrop-filter:blur(9px) saturate(1.3);animation:clear .14s ease-out}
-.under{position:absolute;z-index:7;aspect-ratio:1;translate:-50% -50%;border-radius:50%;pointer-events:none;box-shadow:0 10px 34px #0006,0 0 0 1px color-mix(in srgb,var(--ink) 14%,transparent);animation:clear .14s ease-out}
-@keyframes clear{from{opacity:0}}
-@media (prefers-reduced-motion:reduce){svg,.fan,.frost,.under{animation:none}}
-g[role]{pointer-events:auto;cursor:pointer;outline:0}
-path,circle{fill:color-mix(in srgb,var(--bg-raised) 50%,transparent);stroke:color-mix(in srgb,var(--ink) 16%,transparent);stroke-width:1;transition:fill .1s}
-text{font:600 15px var(--font-display);fill:var(--ink);pointer-events:none;user-select:none}
-.small text{font:500 12.5px var(--font-ui)}
-.on>path,.on>circle{fill:color-mix(in srgb,color-mix(in srgb,var(--accent) 34%,var(--bg-raised)) 58%,transparent)}
-.on>text{fill:var(--accent)}
-/* A soft highlight, like the right-click menu's. The words keep their colour. */
-.open>path,g[role]:hover>path,g[role]:hover>circle,g[role]:focus-visible>path{fill:color-mix(in srgb,color-mix(in srgb,var(--accent) 22%,var(--bg-raised)) 80%,transparent);stroke:color-mix(in srgb,var(--accent) 45%,transparent)}
-.on:is(.open,:hover,:focus-visible)>:is(path,circle){fill:color-mix(in srgb,color-mix(in srgb,var(--accent) 34%,var(--bg-raised)) 80%,transparent)}
-.hub:focus-visible:not(:hover)>circle{stroke:var(--accent);stroke-width:2}
-.extra{position:absolute;z-index:8;translate:-50% -50%;padding:6px 14px;font:600 13px var(--font-ui);color:var(--ink);background:color-mix(in srgb,var(--bg-raised) 72%,transparent);backdrop-filter:blur(9px) saturate(1.3);border:1px solid color-mix(in srgb,var(--ink) 16%,transparent);border-radius:20px;box-shadow:0 6px 16px #0005}
-.title{pointer-events:none;max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.extra:not(.title):hover{color:var(--danger)}
-i{position:absolute;z-index:7;width:10px;height:10px;translate:-50% -50%;border-radius:50%;background:var(--accent);box-shadow:0 0 0 3px #fff8}
+  .scrim{position:absolute;inset:0;z-index:7}
+  .wheel,i{position:absolute;z-index:8;translate:-50% -50%}
+  i{pointer-events:none;width:9px;height:9px;border-radius:50%;background:var(--accent);outline:2px solid var(--bg-raised)}
+  .wheel{display:grid;place-items:center;color:var(--ink);font:600 13px/1.3 var(--font-ui)}
+  .ring,.list,.extra{background:color-mix(in srgb,var(--bg-raised) 93%,transparent);backdrop-filter:blur(10px);box-shadow:var(--shadow);border:1px solid var(--line-strong)}
+  .ring{display:block;width:100%;border-radius:50%}
+  g[role]{cursor:pointer;outline:0;color:var(--ink)}
+  g[role]>path{fill:var(--bg-raised);stroke:var(--line);stroke-width:.8;transition:fill .12s}
+  g[role] g,circle{pointer-events:none}
+  circle{fill:currentColor;opacity:.65}
+  g.on{color:var(--accent)}
+  .on>path{fill:var(--accent-soft)}
+  g[role]:is(:hover,:focus-visible){color:var(--accent-ink)}
+  g[role]:is(:hover,:focus-visible)>path{fill:var(--accent)}
+  .hub{position:absolute;width:86px;height:86px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;background:var(--bg-note);color:var(--ink)}
+  .list{width:90%;overflow:auto;overscroll-behavior:contain;border-radius:var(--radius);padding:5px}
+  .list button{display:flex;align-items:center;gap:8px;justify-content:space-between;padding:8px 11px;width:100%;text-align:left;border-radius:var(--radius-sm)}
+  .list .back{justify-content:flex-start;border-bottom:1px solid var(--line);font:600 17px var(--font-display)}
+  .list button:hover,.list .on,.hub:hover{color:var(--accent);background:var(--accent-soft)}
+  .extra{position:absolute;top:calc(100% + 5px);max-width:100%;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;padding:5px 12px;border-radius:var(--radius)}
+  button.extra{color:var(--danger)}
+  @media(prefers-reduced-motion:no-preference){.ring,.list{animation:show .12s ease-out}@keyframes show{from{opacity:0;transform:scale(.95)}}}
 </style>

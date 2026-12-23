@@ -104,6 +104,7 @@
 {/snippet}
 {#snippet part(id:string,name:string)}
   {#if id==='main'}
+    {#if shown.length>1}<h2>Notes</h2>{/if}
     <Scratchpad standalone tall={shown.length===1} bind:this={writing}/>
   {:else if id==='rolls'}
     <div class="prompts">
@@ -118,7 +119,7 @@
             </select>
             {@render dice(i)}
           </header>
-          <div aria-live="polite" class:empty={!pad.results[i]}>{pad.results[i]||'Not rolled yet.'}</div>
+          <div aria-live="polite" class:empty={!pad.results[i]}>{pad.results[i]||'—'}</div>
           {@render add(i)}
         </article>
       {/each}
@@ -141,7 +142,7 @@
       {#each [3,4,5] as i}
         <div class="event">
           <strong>{labels[i]}</strong>{@render dice(i)}
-          <span aria-live="polite" class:empty={!pad.results[i]}>{pad.results[i]||'Not rolled yet.'}</span>{@render add(i)}
+          <span aria-live="polite" class:empty={!pad.results[i]}>{pad.results[i]||'—'}</span>{@render add(i)}
         </div>
       {/each}
     {:else if id==='goals'}
@@ -173,7 +174,7 @@
 <section class="notepad">
   <div class="top">
     <h1>Notepad</h1>
-    <button class="custom" aria-pressed={editing} title="Choose and arrange the sections on this page" onclick={()=>editing=!editing}><Icon name="sliders-horizontal" size={15}/>Customise</button>
+    {#if !editing}<button class="custom" aria-pressed={editing} title="Choose and arrange the sections on this page" onclick={()=>editing=!editing}><Icon name="sliders-horizontal" size={15}/>Customise</button>{/if}
   </div>
   <NotepadGrid {part} {pad} bind:editing/>
   {#if pads.length&&!editing}
@@ -205,7 +206,7 @@
   .list span{flex:1;overflow-wrap:anywhere;color:var(--ink);font:600 18px var(--font-display)}
   .list small{color:var(--ink-2);font-size:12px}
   .prompts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
-  article{padding:8px 12px 14px;min-height:110px;background:var(--bg-raised);border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:var(--radius-sm);font-size:14px;overflow-wrap:anywhere;white-space:pre-line}
+  article{padding:8px 12px 14px;min-height:84px;background:var(--bg-raised);border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:var(--radius-sm);font-size:14px;overflow-wrap:anywhere;white-space:pre-line}
   header,form,.task,.member,.event{display:flex;align-items:center;gap:8px}
   header{margin-bottom:5px}
   select{min-width:0;flex:1;background:var(--bg-raised);color:var(--accent);border:0;font:650 11px var(--font-ui);text-transform:uppercase;letter-spacing:.065em;cursor:pointer;text-overflow:ellipsis}

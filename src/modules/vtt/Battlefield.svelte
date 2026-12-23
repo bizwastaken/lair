@@ -18,7 +18,7 @@
   import {tv} from './tv.svelte';
   import Mist from './Mist.svelte';
   import Wheel from '../../lib/components/Wheel.svelte';
-  import type {Choice} from '../../lib/wheel';
+  import {zoomFactor,type Choice} from '../../lib/wheel';
   import AreaMark from './AreaMark.svelte';
   import ToolRail,{type RailGroup} from './ToolRail.svelte';
   import ToolBar from './ToolBar.svelte';
@@ -603,9 +603,9 @@
     if(a)return {items:[],remove:gone(areaSize(a,scene),()=>erase(a.id))};
   }
   const onMap=(p:Point)=>p.x>=0&&p.x<=1200&&p.y>=0&&p.y<=height;
-  const fogWith=(t:'Reveal'|'Hide'):Choice=>({label:t,on:tool===t,run:()=>mode(t),sub:[
+  const fogWith=(t:'Reveal'|'Hide'):Choice=>({label:t,on:tool===t,sub:[
     ...reaches.map(([value,label])=>({label,on:tool===t&&reach===value,run:()=>{reach=value;mode(t)}})),
-    {label:'All of it',run:()=>fog(t==='Hide')},
+    {label:t==='Reveal'?'Reveal all':'Hide all',run:()=>fog(t==='Hide')},
   ]});
   const live=$derived(onTv&&!tv.black);
   function noteHere(kind:NoteKind){noteKind=kind;const at=wheelSpot;if(at&&onMap(at))addNote(at,undefined,kind);else mode('Note')}
@@ -622,13 +622,13 @@
     fogWith('Reveal'),
     {label:'Party',on:tool==='Party',run:()=>mode('Party')},
     {label:'Measure',on:tool==='Measure',run:()=>mode('Measure')},
-    {label:'Area',on:tool==='Area',run:()=>mode('Area'),sub:kinds.map(([value,label])=>({label,on:tool==='Area'&&kind===value,run:()=>{kind=value;mode('Area')}}))},
+    {label:'Area',on:tool==='Area',sub:kinds.map(([value,label])=>({label,on:tool==='Area'&&kind===value,run:()=>{kind=value;mode('Area')}}))},
     fogWith('Hide'),
     {label:'Build',on:building||gridOpen,sub:[
       ...builds.map(b=>({label:b.label,on:b.on(),run:b.run})),
       {label:'Grid',on:gridOpen,run:()=>{mode('Move');gridOpen=true}},
     ]},
-    {label:'Note',on:tool==='Note',run:()=>noteHere('journal'),sub:(Object.keys(noteKinds) as NoteKind[]).map(k=>({label:noteKinds[k].label,run:()=>noteHere(k)}))},
+    {label:'Note',on:tool==='Note',sub:(Object.keys(noteKinds) as NoteKind[]).map(k=>({label:noteKinds[k].label,run:()=>noteHere(k)}))},
     {label:'TV',on:live,sub:[
       ...(!tv.open?[{label:'Open',run:()=>{tv.show();if(tv.open)tv.key=key;tv.panel=true}}]:
         !onTv?[{label:'This map',run:()=>{tv.clear();tv.key=key;tv.panel=true}}]:
@@ -769,7 +769,7 @@
     <svg class="mat" class:aim={(tool!=='Move'||aligning)&&!spacebar} class:panning={spacebar||drag?.pan} class:removing={tool==='Remove'} class:building bind:this={board} viewBox={[pan.x,pan.y,1200/zoom,height/zoom].join(' ')}
       onpointerleave={()=>hover=undefined} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={cancel} onlostpointercapture={e=>{if(drag?.pointer===e.pointerId)cancel()}}
       oncontextmenu={rightClick} ondragover={e=>e.preventDefault()} ondrop={drop}
-      onwheel={e=>{e.preventDefault();if(!drag)scale(Math.exp(-e.deltaY*(e.ctrlKey?.01:.0015)*table.zoomSpeed/100),point(e))}}>
+      onwheel={e=>{e.preventDefault();if(!drag)scale(zoomFactor(e,table.zoomSpeed/100),point(e))}}>
       <defs>
         <pattern id="squares" patternUnits="userSpaceOnUse" width={size} height={size} x={scene.dx*size/100} y={scene.dy*size/100}>
           <path d={'M0 '+size+' V0 H'+size} fill="none" stroke={scene.gridInk||(map?.image?'var(--on-art)':'var(--ink)')} stroke-width={size*.046*scene.gridWidth/100} opacity={scene.opacity/100}/>

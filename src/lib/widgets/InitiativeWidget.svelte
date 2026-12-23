@@ -363,7 +363,7 @@
           </button>
         {/if}
         <button class="ac" title="Edit armour class and health" onclick={()=>editing=x.id}>{x.ac}</button>
-        <button title="Combatant options" aria-label={'Options for '+x.name} onclick={e=>rowMenu(e,x)}><Icon name="ellipsis" size={16}/></button>
+        <button class="row-menu" title="Combatant options" aria-label={'Options for '+x.name} onclick={e=>rowMenu(e,x)}><Icon name="ellipsis" size={16}/></button>
         {#if status===x.id}
           <form class="stats status" onsubmit={e=>{
             e.preventDefault();
@@ -470,6 +470,7 @@
   .row .ini{width:100%;border-color:transparent;padding-inline:0}
   .row .ini:hover,.row .ini:focus{border-color:var(--line-strong)}
   .row .name{white-space:normal;overflow-wrap:anywhere}
+  .row-menu{display:grid;place-items:center;align-self:stretch;padding:0}
   .row button{color:var(--ink)}
   .changes{flex-shrink:0;font-size:12px;border-top:1px solid var(--line);padding-top:6px}
   .changes summary{cursor:pointer;color:var(--accent);font-weight:600}

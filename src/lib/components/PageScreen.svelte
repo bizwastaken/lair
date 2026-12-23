@@ -42,6 +42,7 @@
 
   let page = $state<Page | null>(null);
   let findingPins=$state(true);
+  let linkedMaps=$state<{id:string;name:string}[]>([]);
   let atlas=$state<{id:string;name:string;pin:string}[]>([]);
   let revision=0;
   let backlinks = $state<PageSummary[]>([]);
@@ -69,9 +70,10 @@
     if(pid!==id)return;
     page = p;
     saved=!app.hasDraft(pid);revision++;
-    atlas=[];findingPins=true;
+    atlas=[];linkedMaps=[];findingPins=true;
     if(p)api.mapPins().then(maps=>{
       if(pid!==id)return;
+      linkedMaps=maps.filter(m=>m.noteId===pid);
       atlas=maps.flatMap(m=>m.pins.filter(pin=>pin.pageId?pin.pageId===pid:
         !!pin.title&&linkTitle(pin.title).toLowerCase()===p.title.toLowerCase()).map(pin=>({id:m.id,name:m.name,pin:pin.id})));
     }).catch(()=>app.notify('Could not find this note on the atlas.','error')).finally(()=>{if(pid===id)findingPins=false});
@@ -529,7 +531,7 @@
     <div class="wiki">
       <header class="art-head">
         <div class:illustrated={showCover}>
-        {#if showCover}<Painting painting={galleries[page.type_id] || "empire-arcadia"} custom={cover || ""} />{/if}
+        {#if showCover}<Painting scope={'note.'+page.id} change={setCover} {locked} painting={galleries[page.type_id] || "empire-arcadia"} custom={cover || ""} />{/if}
         <div class="chapter"><Icon name={type?.icon ?? 'file-text'} size={14}/>{type?.name ?? 'Page'}{#if visibleSubtype}<span>◇</span>{visibleSubtype}{/if}</div>
         <input class="title" readonly={locked} bind:value={page.title} oninput={touch} placeholder="Untitled" aria-label="Title" />
         </div>
@@ -631,6 +633,11 @@
               {#each currencies as c}
                 <button class="on-map" title="Open currency converter" onclick={()=>{toolkit.currencyTarget=c.id;showTool('Currency')}}><Icon name="coins" size={15}/><span>{c.name}</span><Icon name="chevron-right" size={14}/></button>
               {/each}
+            {#if app.moduleOn('cartography')}
+              {#each linkedMaps as m}
+                <button class="on-map" title="Open linked map" onclick={()=>app.go({name:'map',id:m.id})}><Icon name="map" size={15}/><span>{m.name}</span><Icon name="chevron-right" size={14}/></button>
+              {/each}
+            {/if}
             {#each atlas as m,i}
               <button class="on-map" onclick={()=>app.go({name:'map',id:m.id,pin:m.pin})}><Icon name="map-pin" size={15}/><span>{m.name}{#if atlas.some((v,j)=>j!==i&&v.id===m.id)} · {atlas.slice(0,i+1).filter(v=>v.id===m.id).length}{/if}</span><Icon name="chevron-right" size={14}/></button>
             {/each}
@@ -849,7 +856,7 @@
     margin: 0 auto;
     padding: 14px 40px 72px;
   }
-  .illustrated { position:relative; isolation:isolate; padding:28px 30px; min-height:clamp(120px,14cqw,184px); display:flex; flex-direction:column; justify-content:center; margin-bottom:14px; }
+  .illustrated { position:relative; isolation:isolate; padding:28px 30px; min-height:clamp(120px,14cqw,184px); display:flex; flex-direction:column; justify-content:flex-end; margin-bottom:14px; }
   /* A short window has better uses for the height than a tall banner. */
   @media(max-height:880px){.illustrated{min-height:116px;padding:18px 28px}}
   .illustrated .chapter { color:var(--art-accent)!important; }
@@ -1181,4 +1188,6 @@
     .crumbs{gap:2px;padding-inline:8px}
     .switch-view{padding:6px}
   }
+  .art-head .illustrated{min-height:var(--banner-height,clamp(136px,18cqw,232px));padding-bottom:17px}
+  .art-head .illustrated .title{font-size:clamp(26px,3.4cqw,38px)}
 </style>

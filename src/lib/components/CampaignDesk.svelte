@@ -246,7 +246,7 @@
   <article class:parchment={app.paintings} bind:this={scroller}>
     <div class="paper">
       <header>
-        {#if app.paintings}<Painting painting="departure" custom={app.settings.banner?app.asset(String(app.settings.banner)):''}/>
+        {#if app.paintings}<Painting scope="dashboard" painting="departure" custom={app.settings.banner?app.asset(String(app.settings.banner)):''}/>
         {:else if app.settings.banner}<div class="photo" style:background-image={'url("'+app.asset(String(app.settings.banner))+'")'}></div>
         {:else}<Frontispiece/>{/if}
         <h1 class:painted-title={app.paintings}>{app.settings.name||'Gamemaster'}</h1>
@@ -264,7 +264,7 @@
           <button title={hinted(label,'view:'+view)} onclick={()=>app.go({name:view})}><Icon name={icon} size={16}/>{label}</button>
         {/each}
       </nav>
-      {#if !desk}<button class="custom" aria-pressed={editing} title="Choose and arrange the widgets on this page" onclick={()=>editing=!editing}><Icon name="sliders-horizontal" size={15}/>Customise</button>{/if}
+      {#if !desk&&!editing}<button class="custom" aria-pressed={editing} title="Choose and arrange the widgets on this page" onclick={()=>editing=!editing}><Icon name="sliders-horizontal" size={15}/>Customise</button>{/if}
       {#if online}
         <button class="wayfarer" class:live aria-haspopup="dialog" aria-label={'Wayfarer '+link.toLowerCase()} title={linkHint} onclick={()=>sync=true}><i></i>{link}</button>
       {/if}
@@ -296,6 +296,7 @@
   .facts{position:relative;display:flex;flex-wrap:wrap;gap:4px 20px;font-size:13px;color:var(--ink-2)}
   .facts>*{display:flex;align-items:center;gap:7px}
   .facts button:hover{text-decoration:underline;text-underline-offset:3px}
+  .parchment header{min-height:var(--banner-height,clamp(132px,17cqw,262px))}
   .parchment .facts{color:var(--on-art);text-shadow:0 1px 4px #201107}
 
   .bar{display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding:10px 0 14px}
