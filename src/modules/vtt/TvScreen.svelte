@@ -34,7 +34,10 @@
             {/each}
           {/if}
           {#each scene.areas as area (area.id)}<AreaMark {area} {scene} height={tv.height}/>{/each}
-          <rect x="-2" y="-2" width="1204" height={tv.height+4} mask="url(#tv-mist)" fill="#000"/>
+        </g>
+        <!-- The fog is not clipped: it has to lie over the map's edge, or a thin line shows where the map ends. -->
+        <rect x="-4" y="-4" width="1208" height={tv.height+8} mask="url(#tv-mist)" fill="#000"/>
+        <g clip-path="url(#tv-edge)">
           {#if tv.shape}
             {@const {a,b,area,label}=tv.shape}
             {#if area}<AreaMark {area} {scene} height={tv.height}/>
