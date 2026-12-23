@@ -8,10 +8,10 @@ test('Folder names say which mood and side they are',()=>{
   assert.deepEqual(all.map(moodName),['Pirate','Pirate','Tavern & Festival','Boss','Skirmish','Obojima','Loose songs','Combat Camp']);
   assert.deepEqual(all.map(sideOf),['calm','combat','calm','combat','combat','calm','calm','ambience']);
 });
-test('Battle music keeps the mood when it can, and calm finds its way back',()=>{
+test('A mood finds its own other side, and never settles for a different one',()=>{
   assert.equal(battleFor(all[0],all).name,'Pirate - Combat');
-  assert.equal(battleFor(all[2],all).name,'Skirmish - Combat');
-  assert.equal(battleFor(undefined,[all[3]]).name,'Boss - Combat');
+  assert.equal(battleFor(all[2],all),undefined);
+  assert.equal(battleFor(undefined,all),undefined);
   assert.equal(battleFor(all[0],[all[0]]),undefined);
   assert.equal(calmFor(all[1],all).name,'Pirate - Background');
   assert.equal(calmFor(all[3],all),undefined);

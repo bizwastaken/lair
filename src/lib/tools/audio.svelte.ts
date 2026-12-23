@@ -21,7 +21,7 @@ export interface Playing {
   /** Levelling applied, or undefined when this channel isn't levelled. */
   level?: { db: number; measuring: boolean };
 }
-export interface TrackPref { volume?: number; loop?: boolean; shuffle?: boolean }
+export interface TrackPref { volume?: number; loop?: boolean }
 
 interface Live {
   key: string;
@@ -31,7 +31,6 @@ interface Live {
   audio: HTMLAudioElement;
   state: 'playing' | 'paused' | 'stopping';
   loop: boolean;
-  shuffle: boolean;
   volume: number;
   fade: number;
   tracks?: Track[];
@@ -47,17 +46,9 @@ interface Live {
   fader?: ReturnType<typeof setInterval>;
   probe?: ReturnType<typeof setInterval>;
 }
-type Start = Pick<Live, 'key' | 'title' | 'channel' | 'loop' | 'shuffle' | 'volume' | 'index'> & { track: Track; tracks?: Track[] };
+type Start = Pick<Live, 'key' | 'title' | 'channel' | 'loop' | 'volume' | 'index'> & { track: Track; tracks?: Track[] };
 
 const clamp = (v: number) => Math.max(0, Math.min(1, Number.isFinite(v) ? v : 0));
-export const shuffled = <T,>(list: T[]) => {
-  const a = [...list];
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [a[i], a[j]] = [a[j], a[i]];
-  }
-  return a;
-};
 const saved = (() => {
   try { return JSON.parse(localStorage.getItem('lair-sound') ?? '{}'); }
   catch { return {}; }
@@ -93,10 +84,10 @@ class Sound {
   setLevelled(channel: Channel, on: boolean) { return app.setPref(channel === 'background' ? 'levelMusic' : 'levelAmbience', on); }
   isOn(key: string) { return this.playing.find((p) => p.key === key); }
 
-  /** Volume, loop and shuffle remembered for a song or playlist (setting `soundPrefsV1`). */
+  /** Volume and loop remembered for a song or playlist (setting `soundPrefsV1`). */
   pref(key: string): Required<TrackPref> {
     const p = (app.settings.soundPrefsV1 as Record<string, TrackPref> | undefined)?.[key];
-    return { volume: p?.volume ?? 1, loop: p?.loop ?? true, shuffle: p?.shuffle ?? false };
+    return { volume: p?.volume ?? 1, loop: p?.loop ?? true };
   }
   private setPref(key: string, change: TrackPref) {
     const all = (app.settings.soundPrefsV1 as Record<string, TrackPref> | undefined) ?? {};
@@ -304,27 +295,26 @@ class Sound {
     if (this.isOn(key)) return this.stop(key);
     this.clearChannel(channel, key);
     const { volume, loop } = this.pref(key);
-    void this.start({ key, title: track.name, track, channel, loop, shuffle: false, volume, index: 0 });
+    void this.start({ key, title: track.name, track, channel, loop, volume, index: 0 });
   }
-  /** Play a playlist, or stop it if it is already on. */
-  toggleList(key: string, title: string, tracks: Track[], channel: Channel, shuffle = this.pref(key).shuffle) {
+  /** Play a playlist in its own order, or stop it if it is already on. */
+  toggleList(key: string, title: string, tracks: Track[], channel: Channel) {
     if (this.isOn(key)) return this.stop(key);
     if (!tracks.length) return;
     this.clearChannel(channel, key);
-    const list = shuffle ? shuffled(tracks) : [...tracks];
     const { volume, loop } = this.pref(key);
-    void this.start({ key, title, track: list[0], tracks: list, channel, loop, shuffle, volume, index: 0 });
+    void this.start({ key, title, track: tracks[0], tracks: [...tracks], channel, loop, volume, index: 0 });
   }
 
   private advance(i: Live, dir: 1 | -1, natural = false) {
-    let tracks = i.tracks!, index = i.index + dir;
+    const tracks = i.tracks!;
+    let index = i.index + dir;
     if (index >= tracks.length) {
       if (natural && !i.loop) { this.kill(i); this.emit(); return; }
       index = 0;
-      if (i.shuffle) tracks = shuffled(tracks);
     }
     if (index < 0) index = tracks.length - 1;
-    void this.start({ key: i.key, title: i.title, channel: i.channel, loop: i.loop, shuffle: i.shuffle, volume: i.volume, tracks, index, track: tracks[index] }, natural ? 0 : Math.min(this.fadeMs, 400));
+    void this.start({ key: i.key, title: i.title, channel: i.channel, loop: i.loop, volume: i.volume, tracks, index, track: tracks[index] }, natural ? 0 : Math.min(this.fadeMs, 400));
   }
   skip(key: string, dir: 1 | -1) {
     const i = this.live.get(key);
@@ -393,8 +383,8 @@ class Sound {
     this.before = null;
     if (!b) return false;
     this.clearChannel('background', b.key);
-    const { volume, loop, shuffle } = this.pref(b.key);
-    void this.start({ key: b.key, title: b.title, track: b.tracks[b.index], tracks: b.single ? undefined : b.tracks, index: b.index, channel: 'background', loop, shuffle, volume }, this.fadeMs, b.at);
+    const { volume, loop } = this.pref(b.key);
+    void this.start({ key: b.key, title: b.title, track: b.tracks[b.index], tracks: b.single ? undefined : b.tracks, index: b.index, channel: 'background', loop, volume }, this.fadeMs, b.at);
     return true;
   }
   /** How hard a track is playing right now, 0 to 1, for the strings in the panel. */
