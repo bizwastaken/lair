@@ -59,7 +59,6 @@
   import MapsScreen from './lib/maps/MapsScreen.svelte';
   import MapScreen from './lib/maps/MapScreen.svelte';
 
-  let onboardGenre = $state('Fantasy');
   $effect(() => applyPalette(app.style));
   $effect(()=>{document.documentElement.classList.toggle('still',app.prefs.reduceMotion)});
   watchModules();
@@ -71,7 +70,6 @@
 
   const needsWorld = $derived(api.backend === 'sqlite' && !app.worldPath);
   const onboarding = $derived(!needsWorld && !app.settings.onboarded);
-  const genre = $derived(onboarding ? onboardGenre : (app.settings.genre ?? 'Fantasy'));
 
   let viewport=$state(window.innerWidth);
   let focus=$state(false);
@@ -217,14 +215,14 @@
   <button class="btn" onclick={() => shortcuts.close()}>Close</button>
 </dialog>
 {#if !needsWorld && !onboarding && !app.playerView}<LinkPreview />{/if}
-<Backdrop {genre} image={app.settings.backdrop ?? ''} dim={onboarding || needsWorld ? 0.15 : 0.32} />
+<Backdrop image={app.settings.backdrop ?? ''} dim={onboarding || needsWorld ? 0.15 : 0.32} />
 
 {#if !app.ready}
   <div class="loading display">Gamemaster</div>
 {:else if needsWorld}
   <WorldPicker />
 {:else if onboarding}
-  <Onboarding bind:genre={onboardGenre} />
+  <Onboarding />
 {:else}
   <div class="shell" inert={!!app.settingsOpen&&!detached.settings} class:focus={!layout.left} style:--sidebar-width={layout.left+'px'} style:--dock-width={layout.right+'px'}>
     <div class="toolbar">
@@ -423,8 +421,8 @@
   }
   #sidekick-widget.wide{width:min(560px,calc(100vw - 24px))}
   @media(prefers-reduced-motion:no-preference){
-    #sidekick-widget{animation:unfold .15s ease-out;transform-origin:top right}
-    @keyframes unfold{from{opacity:0;transform:translateY(-5px) scale(.98)}}
+    #sidekick-widget{animation:unfold .1s ease-out;transform-origin:top right}
+    @keyframes unfold{from{opacity:.5;transform:translateY(-4px) scale(.98)}}
   }
   @container(max-width:610px){
     .toolbar .search-notes{width:32px;min-width:32px;margin:0}
@@ -444,7 +442,6 @@
   .divider {
     cursor: col-resize; padding:0; min-width:0; touch-action:none;
     background: var(--line);
-    transition: background 0.15s;
   }
   .divider:hover {
     background: var(--brass);
@@ -473,7 +470,7 @@
     padding: 10px 16px;
     background: var(--glass-strong);
     box-shadow: var(--shadow);
-    animation: fade-in 0.25s ease;
+    animation: fade-in 0.14s ease-out;
   }
   .toast.error {
     border-color: color-mix(in srgb, var(--danger) 50%, transparent);

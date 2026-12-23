@@ -29,21 +29,18 @@ export const EXTRA='text:';
 const known=(id:unknown):id is string=>typeof id==='string'&&(SECTIONS.some(s=>s.id===id)||id.startsWith(EXTRA)&&id.length>EXTRA.length);
 export const section=(id:string):Section=>SECTIONS.find(s=>s.id===id)??{id,name:'Extra writing',icon:'feather',text:'Another place to write, with its own heading.'};
 
-const items=(...ids:string[]):Placed[]=>ids.map(id=>id.endsWith('/2')?{id:id.slice(0,-2),w:2}:{id});
-export const PRESETS:{name:string;items:Placed[]}[]=[
-  {name:'Just a page',items:items('main')},
-  {name:'Page and tools',items:items('main','rolls','todo/2','time/2','goals/2','events/2')},
-  {name:'Session notebook',items:items('rolls','todo','events','goals','time','main')},
-];
-
-/** Existing layouts are preserved. Keep a fresh notebook in the order used at the table. */
-export function defaultLayout(_pad?:Partial<Pad>|null):Layout{
-  return {items:items('rolls','todo','events','goals','time','main'),names:{}};
+/** Quick rolls above a page to write on. A pad that already holds tasks or more writing shows those too. */
+export function defaultLayout(pad?:Partial<Pad>|null):Layout{
+  const ids=['rolls','main'];
+  if(pad?.tasks?.length)ids.push('todo');
+  if(pad?.time?.trim())ids.push('time');
+  for(const [id,text] of Object.entries(pad?.texts??{}))if(known(id)&&!ids.includes(id)&&text?.trim())ids.push(id);
+  return {items:ids.map(id=>({id})),names:{}};
 }
 export function readLayout(saved:unknown,pad?:Partial<Pad>|null):Layout{
   const raw=saved as Partial<Layout>|null|undefined;
   if(!raw||typeof raw!=='object'||!Array.isArray(raw.items))return defaultLayout(pad);
-  const seen=new Set<string>(),out:Layout={items:[],names:{}};
+  const seen=new Set<string>(['rolls']),out:Layout={items:[{id:'rolls'}],names:{}};
   for(const item of raw.items){
     const id=item?.id;
     if(!known(id)||seen.has(id))continue;
@@ -55,12 +52,12 @@ export function readLayout(saved:unknown,pad?:Partial<Pad>|null):Layout{
 }
 /** Move a section, or add it, in front of `before` or at the end. */
 export function putSection(l:Layout,id:string,before:string|null=null):Layout{
-  if(before===id)return l;
+  if(id==='rolls'||before===id)return l;
   const list=l.items.filter(p=>p.id!==id),at=before?list.findIndex(p=>p.id===before):-1;
-  list.splice(at<0?list.length:at,0,l.items.find(p=>p.id===id)??{id});
+  list.splice(at<0?list.length:Math.max(1,at),0,l.items.find(p=>p.id===id)??{id});
   return {...l,items:list};
 }
-export const removeSection=(l:Layout,id:string):Layout=>({...l,items:l.items.filter(p=>p.id!==id)});
+export const removeSection=(l:Layout,id:string):Layout=>id==='rolls'?l:({...l,items:l.items.filter(p=>p.id!==id)});
 export const resizeSection=(l:Layout,id:string):Layout=>section(id).fixed?l:({...l,items:l.items.map(p=>p.id!==id?p:p.w?{id}:{id,w:2})});
 export function renameSection(l:Layout,id:string,name:string):Layout{
   const names={...l.names};

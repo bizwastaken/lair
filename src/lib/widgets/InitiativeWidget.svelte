@@ -16,6 +16,7 @@
   import {showTool} from '../toolkit.svelte';
   import Budget from '../tools/Budget.svelte';
   import WayfarerDialog from '../tools/WayfarerDialog.svelte';
+  import BasicCreatures from '../tools/BasicCreatures.svelte';
   import InitiativeSetup from '../tools/InitiativeSetup.svelte';
   import {describeChange} from '../tools/combatLog';
   import {type Encounter} from '../tools/tableMath';
@@ -129,40 +130,6 @@
   const hits = $derived(q.trim().length >= 2 ? compendium.search(q, ['monster'], 12) : []);
   let hpEdit = $state<Record<string, string>>({});
   const HP_HINT='Type damage such as 12 or 8+5, +5 to heal, or t5 for temporary HP.';
-
-  // Hit several: tick everyone caught in it, once for the full amount and again for half.
-  let several=$state(false);
-  let groupText=$state('');
-  let marks=$state<Record<string,'full'|'half'>>({});
-  let groupInput=$state<HTMLInputElement>();
-  const groupAmount=$derived(readAmount(groupText));
-  const marked=$derived(c.list.filter(x=>marks[x.id]).map(x=>x.id));
-  async function hitSeveral(){
-    several=!several;
-    groupText='';marks={};
-    change=editing=status='';
-    await tick();
-    if(several)groupInput?.focus();
-  }
-  function mark(id:string){
-    if(!marks[id])marks[id]='full';
-    else if(marks[id]==='full')marks[id]='half';
-    else delete marks[id];
-  }
-  function share(id:string){
-    const how=marks[id];
-    if(!how)return '–';
-    if(!groupAmount)return how==='full'?'Full':'Half';
-    const n=how==='half'?Math.floor(groupAmount.value/2):groupAmount.value;
-    return (groupAmount.kind==='damage'?'−':groupAmount.kind==='heal'?'+':'t')+n;
-  }
-  function applyGroup(e:SubmitEvent){
-    e.preventDefault();
-    if(!groupAmount)return app.notify(HP_HINT);
-    if(!marked.length)return app.notify('Click everyone who is affected first.');
-    initiative.affect(marked,groupAmount,marked.filter(id=>marks[id]==='half'));
-    several=false;
-  }
 
   function focusSearch() {
     searching = true;
@@ -302,15 +269,6 @@
   </div>
 
   {/if}
-  {#if several}
-    <form class="group" onsubmit={applyGroup}>
-      <input class="input" bind:this={groupInput} bind:value={groupText} aria-label="Amount for everyone picked" placeholder="Damage, or +5 to heal"
-        onkeydown={e=>{if(e.key==='Escape'){e.stopPropagation();several=false}}}/>
-      <button class="btn sm primary" type="submit" disabled={!groupAmount||!marked.length}>Apply{marked.length?' to '+marked.length:''}</button>
-      <button class="btn sm ghost" type="button" onclick={()=>several=false}>Cancel</button>
-      <small>Click everyone affected. Click again for half.</small>
-    </form>
-  {/if}
   <div class="row labels" style:zoom={size}>
     <span title="Initiative"><Icon name="dices" size={13}/></span><span>Name</span>
     <span title="Temporary HP"><Icon name="heart-plus" size={13}/></span>
@@ -339,7 +297,7 @@
           onchange={(e) => initiative.update(x.id, { init: e.currentTarget.value === '' ? null : Number(e.currentTarget.value) })}
         />
         <div class="who">
-          <button class="name" draggable="true" title="Drag to reorder" ondragstart={e=>{dragged=x.id;e.dataTransfer?.setData('text/plain',x.name)}} ondragend={()=>dragged=''} onclick={(e) => several?mark(x.id):open(x, e)}>{x.name}{#if x.hidden}<Icon name="eye-off" size={11} />{/if}</button>
+          <button class="name" draggable="true" title="Drag to reorder" ondragstart={e=>{dragged=x.id;e.dataTransfer?.setData('text/plain',x.name)}} ondragend={()=>dragged=''} onclick={(e) => open(x, e)}>{x.name}{#if x.hidden}<Icon name="eye-off" size={11} />{/if}</button>
           {#if note(x)}<small class="note">{note(x)}</small>{/if}
           {#if x.conditions.length}
             <div class="conds">{#each x.conditions as k}
@@ -352,9 +310,7 @@
           {/if}
         </div>
         <button class="temp" title="Temporary HP" onclick={()=>editing=x.id}>{x.temp?'+'+x.temp:'—'}</button>
-        {#if several}
-          <button class="hp mark" class:on={marks[x.id]} aria-label={x.name+': '+(marks[x.id]??'not affected')} onclick={()=>mark(x.id)}>{share(x.id)}</button>
-        {:else if change===x.id}
+        {#if change===x.id}
           <input class="dmg" placeholder="± HP" aria-label={'Adjust HP for '+x.name} bind:value={hpEdit[x.id]} onblur={()=>change=''}
             onkeydown={e=>{if(e.key==='Enter')applyHp(x);else if(e.key==='Escape'){e.stopPropagation();change=''}}}/>
         {:else}
@@ -422,8 +378,9 @@
     <button class="btn sm ghost" aria-label="Add creature" title="Add creature" aria-expanded={adding} onclick={toggleSearch}><Icon name="plus" size={15}/>{#if !c.list.length}Creature{/if}</button>
     <button class="btn sm ghost" aria-label="Players in this fight" title="Players in this fight" onclick={players}><Icon name="users" size={15}/>{#if !c.list.length}Party{/if}</button>
     <button class="btn sm" onclick={savedEncounters}>Saved Encounters</button>
-    {#if c.list.length>1}<button class="btn sm" aria-pressed={several} title="Damage or heal several at once" onclick={hitSeveral}>Hit several</button>{/if}
-    {#if !c.started}<button class="btn sm ghost end" title="Roll creatures" aria-label="Roll creatures" disabled={!c.list.length} onclick={()=>initiative.rollMissing()}><Icon name="dices" size={15}/></button>{/if}
+    <span class="end"></span>
+    {#if !c.started}<button class="btn sm ghost" title="Roll creatures" aria-label="Roll creatures" disabled={!c.list.length} onclick={()=>initiative.rollMissing()}><Icon name="dices" size={15}/></button>{/if}
+    <BasicCreatures/>
   </div>
 </div>
 
@@ -451,14 +408,8 @@
   .stats.status{display:grid;grid-template-columns:minmax(0,2fr) 56px minmax(0,1.2fr)}
   .status select{width:100%;font-size:12px;padding:4px}
   .help{grid-column:1/-1;margin:0;font-size:12px;line-height:1.4;color:var(--ink-2)}
-  .group{display:flex;flex-wrap:wrap;align-items:center;gap:5px;flex-shrink:0}
-  .group .input{flex:1;min-width:110px;padding:5px 8px;font-size:13px}
-  .group small{flex-basis:100%;color:var(--ink-2);font-size:12px}
-  .row .hp.mark{border:1px solid var(--line-strong);border-radius:var(--radius-sm)}
-  .row .hp.mark.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent);font-weight:650}
   .row .hp.bloodied{color:var(--danger)}
   .cond.owed{color:var(--danger);font-weight:600}
-  .bottom [aria-pressed=true]{color:var(--accent);border-color:var(--accent)}
   .status-actions{grid-column:1/-1;display:flex;align-items:center;gap:3px}
   .status-actions small{font-size:11px;flex:1;color:var(--ink-2)}
   .stats label{min-width:0;flex:1}

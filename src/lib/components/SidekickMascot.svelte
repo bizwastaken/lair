@@ -24,6 +24,69 @@
     {@render star(36,54,0.9,'vellum')}
     {@render star(66,54,1,'vellum')}
     <path fill="var(--trim)" d="M20 72Q48 84 76 72L74 79Q48 89 22 79Z" stroke-width="2.4"/>
+  {:else if shown==='dragon'}
+    {#each [1,-1] as dir}
+      <g transform={'translate(48 0) scale('+dir+' 1)'}>
+        <path fill="var(--trim)" d="M11 27Q26 18 29 5Q36 26 25 35Z"/>
+        <path fill="var(--main)" d="M21 39L44 28 38 49 45 50 27 65Z"/>
+        <path fill="none" d="M27 48L36 41"/>
+      </g>
+    {/each}
+    <path fill="var(--main)" d="M18 59Q12 18 40 21L48 9 56 21Q84 18 78 59L69 78H27Z"/>
+    <path fill="var(--trim)" stroke="none" d="M48 24l5 7-5 7-5-7Z"/>
+    {#each [32,64] as x}
+      <ellipse cx={x} cy="47" rx="9" ry="11" fill="var(--vellum)"/>
+      <ellipse cx={x} cy="49" rx="3" ry="6" fill="var(--outline)"/>
+    {/each}
+    <path fill="var(--lite)" d="M19 69Q12 54 35 56Q48 59 61 56Q84 54 77 69Q76 87 48 88Q20 87 19 69Z"/>
+    <path fill="var(--vellum)" d="M27 74L33 84 38 76M58 76L63 84 69 74"/>
+    <path fill="none" d="M23 72Q48 81 73 72M36 64l2 3M60 64l-2 3"/>
+  {:else if shown==='frog'}
+    <path fill="var(--trim)" d="M31 13L42 21 48 5 54 21 65 13 61 34H35Z"/>
+    <path fill="var(--main)" d="M12 48C3 20 34 15 41 33H55C62 15 93 20 84 48Q101 73 69 81Q48 89 27 81Q-5 73 12 48Z"/>
+    <ellipse cx="48" cy="70" rx="27" ry="13" stroke="none" fill="var(--vellum)"/>
+    {#each [26,70] as x}
+      <circle cx={x} cy="41" r="11.5" fill="var(--vellum)"/>
+      <circle cx={x} cy="43" r="6.5" fill="var(--outline)"/>
+      <circle cx={x-2} cy="40" r="2.5" fill="var(--vellum)" stroke="none"/>
+      <ellipse cx={x} cy="58" rx="6" ry="3" fill="var(--peach)" stroke="none"/>
+    {/each}
+    <path d="M30 63Q48 75 66 63M44 50v1M52 50v1" fill="none" stroke-width="3.5"/>
+  {:else if shown==='bat'}
+    {#each [1,-1] as dir}
+      <g transform={'translate(48 0) scale('+dir+' 1)'}>
+        <path fill="var(--main)" d="M12 50Q32 28 46 35Q35 50 45 66Q32 62 30 76Q19 68 12 79Z"/>
+        <path fill="none" d="M15 56Q27 44 34 42L30 68"/>
+        <path fill="var(--dark)" d="M8 38Q14 18 31 12Q36 37 20 48Z"/>
+        <path fill="var(--peach)" stroke="none" d="M14 37L27 21 22 39Z"/>
+      </g>
+    {/each}
+    <path fill="var(--dark)" d="M31 52H65Q66 79 48 88Q30 79 31 52Z"/>
+    <ellipse cx="48" cy="48" rx="26" ry="21" fill="var(--main)"/>
+    {#each [37,59] as x}
+      <circle cx={x} cy="46" r="5" fill="var(--vellum)"/>
+    {/each}
+    <path fill="var(--vellum)" d="M37 55L41 64 45 57H51L55 64 59 55Q48 59 37 55Z" stroke-width="1.8"/>
+  {:else if shown==='knight'}
+    <path fill="var(--main)" d="M49 32C30 22 40 5 62 6Q84 6 88 36L75 27 76 35Q60 17 49 32Z"/>
+    <path fill="var(--trim)" d="M41 29V19H56V29"/>
+    <path fill="var(--shade)" d="M16 60Q12 25 48 25Q84 25 80 60L74 80 48 92 22 80Z"/>
+    <path fill="var(--vellum)" d="M16 46L48 37 80 46 74 79 48 92 22 79Z"/>
+    <path fill="var(--lite)" stroke="none" d="M49 39L78 47 72 78 49 90Z"/>
+    <path fill="var(--outline)" d="M22 50L48 54 74 50 71 58 48 63 25 58Z"/>
+    <path fill="none" stroke-width="4" d="M34 67v8M43 69v11M53 69v11M62 67v8"/>
+    <circle cx="17" cy="51" r="5" fill="var(--trim)"/><circle cx="79" cy="51" r="5" fill="var(--trim)"/>
+    {@render star(17,24,1.4,'lite')}
+  {:else if shown==='mushroom'}
+    <path fill="var(--vellum)" d="M30 45H66Q65 55 72 69Q80 89 48 89Q16 89 24 69Q31 55 30 45Z"/>
+    <path fill="var(--shade)" stroke="none" d="M31 46H65L67 58Q48 53 29 58Z"/>
+    <path fill="var(--main)" d="M7 43C10 25 26 7 48 7S86 25 89 43Q93 57 67 52Q48 48 29 52Q3 57 7 43Z"/>
+    <g stroke="none" fill="var(--vellum)">
+      <circle cx="29" cy="30" r="8"/><circle cx="51" cy="19" r="6"/><circle cx="67" cy="35" r="9"/>
+    </g>
+    <path fill="none" stroke-width="5" d="M36 65v4M60 65v4"/>
+    <path fill="none" d="M43 73Q48 79 53 73"/>
+    {@render star(13,70,1.2,'lite')}{@render star(80,13,1,'lite')}
   {:else if shown==='owl'}
     <path fill="var(--main)" d="M20 22Q18 10 14 6Q28 8 36 14Q48 10 60 14Q68 8 82 6Q78 10 76 22Q84 40 80 62Q74 88 48 90Q22 88 16 62Q12 40 20 22Z"/>
     <path fill="var(--dark)" stroke="none" d="M17 50Q17 80 40 87Q26 72 26 50Z M79 50Q79 80 56 87Q70 72 70 50Z"/>

@@ -4,6 +4,7 @@
   import Icon from '../components/Icon.svelte';
   import SidekickIconPicker from '../components/SidekickIconPicker.svelte';
   import SidekickGrid from '../widgets/SidekickGrid.svelte';
+  import DmScreen from './DmScreen.svelte';
   import screens from './dmScreen.json';
   import { catalogFor, tableKey, type Edits } from './tableLibrary';
   import { nameProblem, saveTable } from './saveTable';
@@ -17,9 +18,22 @@
   const catalog = $derived(catalogFor(app.pages,app.settings[tableKey] as Edits));
   const layout = $derived(readLayout(app.settings[layoutKey]));
   const placed = $derived(buttons(layout,catalog));
-  let query = $state(''), filter = $state<typeof filters[number]>('On Sidekick'), view = $state<'button'|'new'|'panel'>('button'), picked = $state('');
+  let query = $state(''), filter = $state<typeof filters[number]>('On Sidekick'), view = $state<'button'|'new'|'panel'|'screen'>('button'), picked = $state('');
   let name = $state(''), body = $state(''), icon = $state('dices'), error = $state(''), busy = $state(false), reset = $state(false);
   let sample = $state.raw<{ id:string; name:string; lines:string[] }>();
+
+  const configuring = $derived(view==='panel'||view==='screen');
+  let searchTopics=$state(''),previous=$state<string[]>();
+  const topics=$derived(screens.map(g=>({
+    ...g,items:g.items.filter(it=>[g.name,it.title,it.short].join(' ').toLowerCase().includes(searchTopics.trim().toLowerCase()))
+  })).filter(g=>g.items.length));
+  const shown=(title:string)=>!layout.screenOff.includes(title);
+  function showTopics(names:string[],enabled:boolean){
+    previous=layout.screenOff;
+    const off=new Set(previous);
+    for(const name of names)if(enabled)off.delete(name);else off.add(name);
+    void set({screenOff:[...off]});
+  }
 
   const mine = (s:Source) => !!s.pageId || s.folder==='Custom';
   const folder = (s:Source) => mine(s) ? 'Your tables' : s.folder.replaceAll('/',' › ');
@@ -105,7 +119,14 @@
   </div>
 {/snippet}
 
-<div class="page">
+<div class="editor">
+<div class="modes" role="group" aria-label="Customise Sidekick">
+  <button aria-pressed={!configuring} onclick={()=>view='button'}>Roll buttons</button>
+  <button aria-pressed={view==='panel'} onclick={()=>view='panel'}>Appearance</button>
+  <button aria-pressed={view==='screen'} onclick={()=>view='screen'}>DM Screen</button>
+</div>
+<div class="page" class:configuring>
+  {#if !configuring}
   <aside>
     <div class="search">
       <input class="input" type="search" placeholder="Find a button or table" aria-label="Find a button or table" bind:value={query}/>
@@ -120,11 +141,11 @@
         </button>
       {:else}
         <p>{query.trim() ? 'Nothing here by that name.' : filter==='On Sidekick' ? 'Sidekick has no buttons yet.' : 'Everything is on Sidekick.'}
-          {#if filter!=='All'}<button class="link" onclick={()=>filter='All'}>Look in everything</button>{/if}</p>
+          {#if filter!=='All'}<button class="link" onclick={()=>filter='All'}>Search all tables</button>{/if}</p>
       {/each}
     </div>
-    <button class="source foot" aria-pressed={view==='panel'} onclick={()=>view='panel'}><Icon name="settings" size={16}/><span>Panel, icon and DM Screen</span></button>
   </aside>
+  {/if}
 
   <section class="edit">
     {#if view==='new'}
@@ -138,74 +159,109 @@
         <small>This also makes a roll table, so you can edit the results later in Roll Tables.</small>
       </form>
     {:else if view==='panel'}
-      <h3>Panel, icon and DM Screen</h3>
+      <h3>Appearance</h3>
       <div class="settings">
-        <label>Buttons in a row
+        <label>Buttons per row
           <select class="input" value={layout.columns} onchange={e=>set({ columns:Number(e.currentTarget.value) as Layout['columns'] })}><option value={3}>3</option><option value={4}>4</option><option value={5}>5</option></select></label>
-        <label>Button icons
-          <select class="input" value={layout.icons} onchange={e=>set({ icons:e.currentTarget.value as Layout['icons'] })}><option value="above">Above the name</option><option value="beside">Beside the name</option><option value="off">Off</option></select></label>
-        <label>Opens on
-          <select class="input" value={layout.open} onchange={e=>set({ open:e.currentTarget.value as Layout['open'] })}><option value="last">Where I left it</option><option value="roll">Roll</option><option value="screen">DM Screen</option></select></label>
-        <label>Width
-          <select class="input" value={layout.wide ? 'wide' : 'normal'} onchange={e=>set({ wide:e.currentTarget.value==='wide' })}><option value="normal">Normal</option><option value="wide">Wide</option></select></label>
+        <label>Icon position
+          <select class="input" value={layout.icons} onchange={e=>set({ icons:e.currentTarget.value as Layout['icons'] })}><option value="above">Above the name</option><option value="beside">Beside the name</option><option value="off">Hidden</option></select></label>
+        <label>Default tab
+          <select class="input" value={layout.open} onchange={e=>set({ open:e.currentTarget.value as Layout['open'] })}><option value="last">Last used tab</option><option value="roll">Roll</option><option value="screen">DM Screen</option></select></label>
+        <label>Panel width
+          <select class="input" value={layout.wide ? 'wide' : 'normal'} onchange={e=>set({ wide:e.currentTarget.value==='wide' })}><option value="normal">Standard</option><option value="wide">Wide</option></select></label>
       </div>
-      <h4>Sidekick's icon</h4>
+      <h4>Sidekick icon</h4>
       <SidekickIconPicker/>
-      <h4>On the DM Screen</h4>
-      {#each screens as g}
-        <small>{g.name}</small>
-        <div class="checks">{#each g.items as it}
-          <label><input type="checkbox" checked={!layout.screenOff.includes(it.title)}
-            onchange={e=>set({ screenOff:e.currentTarget.checked ? layout.screenOff.filter(t=>t!==it.title) : [...layout.screenOff,it.title] })}/>{it.short}</label>
-        {/each}</div>
-      {/each}
-      <h4>Start again</h4>
+
       {#if reset}
-        <div class="line"><span>Put every button and setting back? Your tables are kept.</span><button class="btn" onclick={()=>reset=false}>Cancel</button>
-          <button class="btn primary" onclick={()=>{ reset=false; picked=''; void set(defaultLayout()); }}>Reset</button></div>
-      {:else}<button class="btn" onclick={()=>reset=true}><Icon name="rotate-ccw" size={14}/>Reset Sidekick</button>{/if}
+        <div class="line"><span>Restore the default buttons and panel settings? Your roll tables and mascot will stay the same.</span><button class="btn" onclick={()=>reset=false}>Cancel</button>
+          <button class="btn primary" onclick={()=>{ reset=false; previous=undefined; picked=''; void set(defaultLayout()); }}>Reset</button></div>
+      {:else}<button class="btn small reset" onclick={()=>reset=true}><Icon name="rotate-ccw" size={14}/>Reset Sidekick</button>{/if}
+    {:else if view==='screen'}
+      <div class="line title">
+        <h3>DM Screen</h3>
+        {#if previous}<button class="link" onclick={()=>{void set({screenOff:previous});previous=undefined}}>Undo</button>{/if}
+      </div>
+      <input class="input" type="search" placeholder="Find a topic" aria-label="Find a topic" bind:value={searchTopics}/>
+      {#each topics as g (g.name)}
+        {@const count=g.items.filter(it=>shown(it.title)).length}
+        {@const all=count===g.items.length}
+        <div class="topics">
+          <div class="line">
+            <h4>{g.name}</h4><small>{count} / {g.items.length}</small>
+            <button class="link" onclick={()=>showTopics(g.items.map(it=>it.title),!all)}>{all?'Hide':'Show'} {searchTopics.trim()?'matches':'all'}</button>
+          </div>
+          <div class="checks">
+            {#each g.items as it (it.title)}
+              <label title={it.short}><input type="checkbox" checked={shown(it.title)} onchange={e=>showTopics([it.title],e.currentTarget.checked)}/>{it.title}</label>
+            {/each}
+          </div>
+        </div>
+      {:else}
+        <p>No matching topics. <button class="link" onclick={()=>searchTopics=''}>Clear search</button></p>
+      {/each}
     {:else if current}
       <div class="line title">
         <Icon name={current.icon} size={26}/><h3>{current.label}</h3>
-        {#if saved}<button class="btn" onclick={()=>remove(current!.id)}><Icon name="eye-off" size={14}/>Take off</button>
+        {#if saved}<button class="btn" onclick={()=>remove(current!.id)}><Icon name="eye-off" size={14}/>Remove</button>
         {:else}<button class="btn primary" onclick={()=>add(current!.id)}><Icon name="plus" size={14}/>Add to Sidekick</button>{/if}
       </div>
       {#if saved}
         {#key current.id}
           <label>Name<input class="input" maxlength="40" value={current.label} placeholder={own} onchange={e=>change(current!.id,{ label:e.currentTarget.value.trim() })}/></label>
         {/key}
-        <label>Rolls on
+        <label>Roll table
           <select class="input" value={saved.table && current.key===saved.table ? saved.table : ''} onchange={e=>swapTable(current!.id,e.currentTarget.value)}>
             <option value="">Its own table ({own})</option>
             {#each folders as [group,list]}<optgroup label={group}>{#each list as s (s.key)}<option value={s.key}>{s.name}</option>{/each}</optgroup>{/each}
           </select></label>
       {:else}<p>Add it first to rename it or change its icon.</p>{/if}
       <div class="line">
-        <button class="btn" disabled={busy} onclick={()=>test(current!)}><Icon name="dices" size={14}/>Try a roll</button>
-        <button class="btn" onclick={()=>editTable(current!)}><Icon name="pencil" size={14}/>Edit its table</button>
+        <button class="btn" disabled={busy} onclick={()=>test(current!)}><Icon name="dices" size={14}/>Test roll</button>
+        <button class="btn" onclick={()=>editTable(current!)}><Icon name="pencil" size={14}/>Edit table</button>
         {#if saved}<span class="order"><button class="btn icon" title="Move earlier" aria-label="Move earlier" disabled={place<1} onclick={()=>step(-1)}><Icon name="arrow-up" size={15}/></button>
           <button class="btn icon" title="Move later" aria-label="Move later" disabled={place===placed.length-1} onclick={()=>step(1)}><Icon name="arrow-down" size={15}/></button></span>{/if}
       </div>
       {#if error}<p role="alert">{error}</p>{/if}
       {#if sample?.id===current.id}<div class="sample" aria-live="polite">{#if sample.name}<b>{sample.name}</b>{/if}{#each sample.lines as l}<div>{l}</div>{/each}</div>{/if}
       {#if saved}
-        <div class="field"><div class="line"><span>Icon</span>{#if saved.icon}<button class="link" onclick={()=>change(current!.id,{ icon:'' })}>Use the usual icon</button>{/if}</div>
+        <div class="field"><div class="line"><span>Icon</span>{#if saved.icon}<button class="link" onclick={()=>change(current!.id,{ icon:'' })}>Restore default icon</button>{/if}</div>
           {@render iconGrid(current.icon,id=>change(current!.id,{ icon:id }))}</div>
       {/if}
     {/if}
   </section>
 
   <section class="preview">
+    {#if view==='screen'}
+      <h4>DM Screen preview</h4>
+      <div class="panel">
+        {#if screens.some(g=>g.items.some(it=>shown(it.title)))}
+          <DmScreen preview off={layout.screenOff} columns={layout.columns}/>
+        {:else}<p>Choose a topic to show it here.</p>{/if}
+      </div>
+    {:else}
     <h4>Your Sidekick</h4>
     <small>Drag to reorder. Click a button to change it.</small>
     <div class="panel" class:wide={layout.wide}>
       <SidekickGrid buttons={placed} {layout} chosen={view==='button' ? current?.id ?? '' : ''} label="Your buttons" pick={b=>choose(b.id)}
         reorder={(id,onto)=>void set({ tiles:moveTile(layout.tiles,id,onto) })}/>
     </div>
+    {/if}
   </section>
+</div>
 </div>
 
 <style>
+  .editor{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr)}
+  .modes{display:flex;gap:16px;flex-wrap:wrap;border-bottom:1px solid var(--line);margin-bottom:16px}
+  .modes button{font:500 14px var(--font-ui);padding:6px 2px 10px;color:var(--ink-2);border-bottom:2px solid transparent}
+  .modes button:is(:hover,[aria-pressed=true]){border-color:var(--accent);color:var(--accent)}
+  .page.configuring{grid-template-columns:minmax(0,1fr) minmax(300px,384px);grid-template-rows:minmax(0,1fr)}
+  .configuring .edit{padding-left:0;grid-column:1;grid-row:1;overflow:auto}
+  .configuring .preview{grid-column:2;grid-row:1;overflow:auto}
+  .reset{align-self:flex-start;margin-top:10px}
+  .topics .line{padding-bottom:6px;border-bottom:1px solid var(--line);margin-bottom:6px}
+  .topics h4{margin:0;flex:1}
   .page { display:grid; grid-template-columns:clamp(230px,24%,320px) minmax(0,1fr) minmax(300px,384px); height:100%; min-height:0; font:14px/1.5 var(--font-ui); color:var(--ink); }
   aside { display:flex; flex-direction:column; min-height:0; gap:10px; padding:3px 16px 0 0; border-right:1px solid var(--line-strong); }
   section { min-height:0; overflow:auto; overscroll-behavior:contain; }
@@ -226,7 +282,6 @@
   .source span { flex:1; min-width:0; overflow-wrap:anywhere; }
   .source :global(svg) { flex:none; color:var(--accent); }
   nav [aria-pressed=true],.source[aria-pressed=true],.source:hover { background:var(--bg-embed); color:var(--accent); border-color:var(--accent); }
-  .foot { border-top:1px solid var(--line); padding-block:10px; }
   h3 { margin:0; font:600 26px/1.25 var(--font-display); color:var(--h1); overflow-wrap:anywhere; }
   h4 { margin:8px 0 0; font:600 17px/1.3 var(--font-display); color:var(--h2); }
   label,.field { display:grid; gap:5px; font-weight:550; font-size:13px; }
@@ -237,8 +292,10 @@
   .icons button:hover { color:var(--accent); background:var(--accent-soft); }
   .icons [aria-pressed=true] { color:var(--accent); background:var(--accent-soft); border-color:var(--accent); }
   .settings { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; }
-  .checks { display:grid; grid-template-columns:repeat(auto-fill,minmax(130px,1fr)); }
-  .checks label { display:flex; align-items:center; gap:7px; min-height:28px; font-weight:400; }
+  .checks { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(200px,100%),1fr));gap:3px 8px; }
+  .checks label { display:flex; align-items:center; gap:7px; min-height:34px; font-weight:400; padding:4px 7px;cursor:pointer }
+  .checks label:hover{background:var(--accent-soft)}
+  .checks input{margin:0;accent-color:var(--accent)}
   .sample { padding:12px 14px; border-left:3px solid var(--accent); background:var(--bg-raised); user-select:text; }
   .sample b { display:block; font:600 20px/1.3 var(--font-display); color:var(--h1); }
   .preview { padding:3px 2px 16px 20px; border-left:1px solid var(--line-strong); }
@@ -256,6 +313,17 @@
     .panel { max-width:384px; }
     .panel.wide { max-width:532px; }
     .edit { grid-column:2; padding-left:20px; overflow:visible; }
+  }
+  @container(max-width:1020px){
+    .editor{height:auto;display:block}
+    .configuring .preview{position:sticky;top:0;max-height:calc(100dvh - 170px)}
+    .page.configuring{height:auto}
+    .page:not(.configuring) .preview{order:initial}
+  }
+  @container(max-width:750px){
+    .page.configuring{display:flex;flex-direction:column}
+    .configuring .preview{order:initial;position:static;padding:10px 0}
+    .configuring .edit{padding-right:0}
   }
   @container(max-width:600px) {
     .page { grid-template-columns:minmax(0,1fr); grid-template-rows:none; }

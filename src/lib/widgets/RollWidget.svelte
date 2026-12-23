@@ -29,7 +29,7 @@
 
 <div class="roll">
   <div class="top">
-    {#if compact}<strong class="hint">{kind==='rest'?'Long rest':'Weather'}</strong>{:else}<span class="hint muted">{kind === 'rest' ? 'Roll a d100. ' + (from > 100 ? 'Nothing ever happens.' : from + ' or higher, something happens.') : 'Roll for today’s weather.'}</span>{/if}
+    {#if compact}<strong class="hint"><Icon name={kind==='rest'?'moon':'cloud-sun'} size={15}/>{kind==='rest'?'Long rest':'Weather'}</strong>{:else}<span class="hint muted">{kind === 'rest' ? 'Roll a d100. ' + (from > 100 ? 'Nothing ever happens.' : from + ' or higher, something happens.') : 'Roll for today’s weather.'}</span>{/if}
     <button title={kind==='rest'?'Roll for a long rest interruption ('+(from>100?'never':from+'+ on d100')+')':'Roll for weather'} class="btn primary sm" onclick={roll}><Icon name="dices" size={14} /> Roll</button>
   </div>
   {#if result}
@@ -38,7 +38,7 @@
       {result}
     </div>
   {:else}
-    <div class="result empty muted">Not rolled yet.</div>
+    <div class="result empty muted">{kind==='rest'?(from>100?'No interruptions':from<=1?'Always interrupted':'Interrupted on '+from+'+ (d100)'):'Roll for local conditions.'}</div>
   {/if}
 </div>
 

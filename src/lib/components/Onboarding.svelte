@@ -1,17 +1,16 @@
 <script lang="ts">
-  // Starting a book: what it is, its setting and its name. From the shelf (`cancel` is
+  // Starting a book: its kind and name. From the shelf (`cancel` is
   // set) this also makes its folder; otherwise it finishes the world that is already open.
   import { app } from '../store.svelte';
   import { api } from '../api';
-  import { GENRES } from '../seed';
   import { besideOthers, joinPath, KINDS, safeFolder, type Kind, type Leather } from '../books';
   import BookCover from './BookCover.svelte';
   import Icon from './Icon.svelte';
 
-  let { genre = $bindable('Fantasy'), cancel }: { genre?: string; cancel?: () => void } = $props();
+  let { cancel }: { cancel?: () => void } = $props();
 
   const COVERS: Record<Kind, [Leather, string]> = { campaign: ['umber', 'sierra'], adventure: ['forest', 'pine-forest'], oneshot: ['oxblood', 'departure'] };
-  let step = $state(0);
+  let naming = $state(false);
   let kind = $state<Kind>('campaign');
   let name = $state('');
   let busy = $state(false);
@@ -21,7 +20,7 @@
   const folder = $derived(parent && name.trim() ? joinPath(parent, safeFolder(name)) : '');
 
   $effect(() => {
-    if (step === 2) nameInput?.focus();
+    if (naming) nameInput?.focus();
   });
 
   async function choose() {
@@ -37,7 +36,7 @@
         if (!folder) return;
         await app.openWorld(folder, true);
       }
-      await app.createWorld({ name: name.trim(), genre, kind });
+      await app.createWorld({ name: name.trim(), kind });
       app.go({ name: 'home' });
     } catch (e) {
       error = /already holds/.test(String(e)) ? 'There is already a book in that folder. Choose another name.' : `Couldn't start this book. (${e})`;
@@ -47,14 +46,14 @@
   }
   function back() {
     error = '';
-    if (step) step--;
+    if (naming) naming = false;
     else cancel?.();
   }
   function onKey(e: KeyboardEvent) {
     if (e.key === 'Escape') return back();
     // Enter on a button presses that button.
     if (e.key !== 'Enter' || (e.target as HTMLElement).closest?.('button')) return;
-    if (step < 2) step++;
+    if (!naming) naming = true;
     else void finish();
   }
 </script>
@@ -64,24 +63,17 @@
 <div class="onboard">
   <div class="brand"><img src="/wayfarer-logo.png" alt="" width="36" height="36" /> Gamemaster</div>
   <section>
-    {#if step === 0}
+    {#if !naming}
       <h1>What are you starting?</h1>
       <div class="kinds">
         {#each KINDS as k}
-          <button aria-pressed={kind === k.id} onclick={() => (kind = k.id)} ondblclick={() => step++}>
+          <button aria-pressed={kind === k.id} onclick={() => (kind = k.id)} ondblclick={() => (naming = true)}>
             <span class="stand"><BookCover title="" kind={k.id} leather={COVERS[k.id][0]} picture={'/art/' + COVERS[k.id][1] + '.jpg'} note=" " /></span>
             <b>{k.name}</b><small>{k.text}</small>
           </button>
         {/each}
       </div>
       <p>You can change this later in Settings.</p>
-    {:else if step === 1}
-      <h1>What is the setting?</h1>
-      <div class="chips">
-        {#each GENRES as g}
-          <button class="chip" class:on={genre === g} aria-pressed={genre === g} onclick={() => (genre = g)}>{g}</button>
-        {/each}
-      </div>
     {:else}
       <h1>What is it called?</h1>
       <input bind:this={nameInput} class="input" aria-label="Name" bind:value={name} maxlength="60" spellcheck="false" />
@@ -91,8 +83,8 @@
       {#if error}<p class="error" role="alert">{error}</p>{/if}
     {/if}
     <div class="nav">
-      {#if step > 0 || cancel}<button class="btn" onclick={back}>{step ? 'Back' : 'Cancel'}</button>{/if}
-      {#if step < 2}<button class="btn primary" onclick={() => step++}>Continue</button>
+      {#if naming || cancel}<button class="btn" onclick={back}>{naming ? 'Back' : 'Cancel'}</button>{/if}
+      {#if !naming}<button class="btn primary" onclick={() => (naming = true)}>Continue</button>
       {:else}<button class="btn primary" disabled={!name.trim() || busy} onclick={finish}><Icon name="book-open" size={15} /> Start</button>{/if}
     </div>
   </section>
@@ -111,7 +103,6 @@
   .stand{display:flex;align-items:flex-end;height:252px;margin-bottom:14px}
   b{font:600 19px/1.2 var(--font-display);color:var(--ink)}
   small{margin-top:4px;font-size:12.5px;line-height:1.45;color:var(--ink-2)}
-  .chips{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;max-width:620px}
   .input{height:auto;width:min(520px,80vw);padding:10px 14px;text-align:center;font:600 30px/1.2 var(--font-display)}
   .where{overflow-wrap:anywhere;max-width:620px}
   .where button{color:var(--link);text-decoration:underline;text-underline-offset:3px}

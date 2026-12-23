@@ -34,7 +34,7 @@
   const query=$derived(search.trim().toLowerCase());
   const sizeFound=$derived(query.length>2&&'size on this computer zoom scale laptop screen bigger smaller larger interface'.includes(query));
   const found=$derived(query?OPTIONS.filter(o=>[o.tab,...o.also??[]].some(t=>!t.startsWith('core:')||app.moduleOn(t.slice(5)))&&[o.label,o.hint,o.section,label(o.tab)].join(' ').toLowerCase().includes(query)):[]);
-  const PAGES:Record<string,string>={general:'version update startup github',campaign:'world name genre secrets folder switch assets library',
+  const PAGES:Record<string,string>={general:'version update startup github',campaign:'world name kind secrets folder switch assets library',
     look:'appearance style theme palette colour accent font heading banner backdrop artwork corners scrollbar cartography',hotkeys:'keyboard shortcuts keys',
     types:'properties fields template icons colours',calendar:'months weekdays moons eras today date',core:'plugins tools switch off '+CORE_MODULES.map(m=>m.name).join(' '),
     community:'plugins beta install permissions'};

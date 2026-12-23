@@ -1,7 +1,7 @@
 <script lang="ts">
   // The world calendar, laid out like Calendarium: its name, Week / Month / Year,
   // Today between the arrows, and a day view that opens when you click a day.
-  // Takes no props and fits any width: chips and a side panel once there is room.
+  // The Dashboard keeps the compact dot view even on a large monitor.
   import { app } from '../store.svelte';
   import { absDay, addDays, monthDays, weekOf, yearLabel, type GDate } from '../calendar';
   import { dayMarks } from '../calendar-ui/timeline';
@@ -10,6 +10,7 @@
   import DayView from '../calendar-ui/DayView.svelte';
   import Icon from '../components/Icon.svelte';
 
+  let { dashboard = false }: { dashboard?: boolean } = $props();
   type Mode = 'week' | 'month' | 'year';
   const cal = $derived(app.calendar);
   const look = $derived({ mode: 'month' as Mode, weeks: false, moons: false, ...(app.settings.calendarView as object | undefined) });
@@ -20,7 +21,7 @@
   let width = $state(0);
   let going = $state(false);
   let year = $state<HTMLElement>();
-  const wide = $derived(width >= 680);
+  const wide = $derived(!dashboard && width >= 680);
   const cursor = $derived(at ?? app.today);
   const week = $derived(look.mode === 'week' ? weekOf(cal, cursor) : null);
   /** Ages and long periods that cover all of what is showing. */
@@ -31,6 +32,7 @@
   });
 
   function step(n: number) {
+    selected = null;
     if (week) {
       const days = week.days.filter((d) => !!d);
       at = n < 0 ? addDays(cal, days[0], -1) : addDays(cal, days[days.length - 1], 1);
@@ -69,12 +71,12 @@
     { label: 'Week numbers', on: () => look.weeks, keep: true, run: () => set({ weeks: !look.weeks }) },
     ...(cal.moons.length ? [{ label: 'Moons', on: () => look.moons, keep: true, run: () => set({ moons: !look.moons }) }] : []),
     { sep: true },
-    { label: 'Open the Timeline', icon: 'chart-gantt', run: () => app.go({ name: 'timeline' }) },
+    ...(app.moduleOn('timeline') ? [{ label: 'Open the Timeline', icon: 'chart-gantt', run: () => app.go({ name: 'timeline' }) }] : []),
     { label: 'Calendar settings', icon: 'settings', run: () => app.go({ name: 'settings', tab: 'calendar' }) },
   ]);
 </script>
 
-<div class="cal" class:wide bind:clientWidth={width}>
+<div class="cal" class:dashboard class:wide bind:clientWidth={width}>
   <h3>{cal.name && cal.name !== 'Standard' ? cal.name : 'Calendar'}</h3>
   <div class="modes" role="group" aria-label="Show">
     {#each [['week', 'Week'], ['month', 'Month'], ['year', 'Year']] as [m, label]}
@@ -107,7 +109,7 @@
       <div class="year" bind:this={year}>
         {#each cal.months as m, i}
           <section>
-            <button class="month" onclick={() => { at = { year: cursor.year, month: i, day: 1 }; set({ mode: 'month' }); }}>{m.name}</button>
+            <button class="month" onclick={() => { selected = null; at = { year: cursor.year, month: i, day: 1 }; set({ mode: 'month' }); }}>{m.name}</button>
             <MonthGrid year={cursor.year} month={i} weeks={look.weeks} moons={look.moons} bind:selected />
           </section>
         {/each}
@@ -142,6 +144,10 @@
   .month{margin-bottom:4px;font:600 16px/1.2 var(--font-display);color:var(--ink)}
   .month:hover{color:var(--accent)}
   .year :global(.day){height:34px;padding-top:3px;font-size:12.5px}
+  .dashboard h3,.dashboard .bar strong{width:fit-content;max-width:100%;overflow-wrap:anywhere;font-size:24px;color:var(--h1)}
+  .dashboard h3::after,.dashboard .bar strong::after{content:"";display:block;margin-top:3px;width:min(132px,100%);height:3px;background:var(--brass)}
+  .dashboard .nav button:not(.icon){font-size:11px;letter-spacing:.065em;text-transform:uppercase}
+  .dashboard .bar{margin-bottom:12px}
   .wide .modes{width:260px}
   .wide .year{max-height:min(760px,72vh)}
   .wide .body.open{display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:18px;align-items:start}

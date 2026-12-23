@@ -95,7 +95,7 @@
     border: 1px solid var(--accent);
     background: var(--bg-raised);
     box-shadow: inset 0 0 0 4px var(--bg-raised), inset 0 0 0 5px color-mix(in srgb, var(--accent) 55%, transparent);
-    transition: transform 0.2s ease;
+    transition: transform 0.14s ease-out;
     overflow: hidden;
   }
   .card:hover {

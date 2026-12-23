@@ -2,6 +2,7 @@
   import { api } from '../api';
   import Icon from '../components/Icon.svelte';
   import { app } from '../store.svelte';
+  import { mapPicture } from '../../modules/vtt/picture';
   import type { BattleMap } from '../types';
 
   let maps = $state<BattleMap[]>([]);
@@ -10,15 +11,15 @@
 </script>
 
 <div class="vtt">
-  <button class="view" style:background-image={chosen?.image ? `url("${app.asset(chosen.image)}")` : undefined} onclick={() => app.go({name:'table'})}>
+  <button class="view" style:background-image={chosen?.image ? `url("${mapPicture(chosen.image)}")` : undefined} onclick={() => app.go({name:'table'})}>
     {#if !chosen}
-      <span class="empty"><Icon name="map" size={22} stroke={1.4} /> Blank battle mat</span>
+      <span class="empty"><Icon name="map" size={22} stroke={1.4} /> Blank mat</span>
     {/if}
   </button>
   <div class="foot">
     {#if maps.length}
       <select value={chosen?.id??''} onchange={(e) => app.setSetting('tableMap', e.currentTarget.value)}>
-        <option value="">Blank battle mat</option>
+        <option value="">Blank mat</option>
         {#each maps as m (m.id)}<option value={m.id}>{m.name}</option>{/each}
       </select>
     {:else}

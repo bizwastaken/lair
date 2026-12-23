@@ -11,7 +11,8 @@
     Open:'file-text',Beside:'columns-2','Go in':'door-open','Add map':'image-plus',Route:'route',Edit:'pencil',Players:'eye',Remove:'trash-2',
     Reveal:'eye',Hide:'eye-off',Area:'flame',Build:'brick-wall',Note:'notebook-text'
   };
-  let menu:HTMLDivElement,open=$state(-1),hover=$state(-1);
+  const captions:Record<string,string>={Place:'Add pin',TV:'Display',Mist:'Fog',Map:'Map',Beside:'Split', 'Go in':'Enter'};
+  let menu:HTMLDivElement,open=$state(-1);
   const spot=$derived(seat(at,room));
   const n=$derived(choices.length);
   const group=$derived(choices[open]);
@@ -22,7 +23,7 @@
   async function enter(i:number){
     const c=choices[i];
     if(!c.sub)return choose(c);
-    open=i;hover=-1;await tick();menu?.querySelector<HTMLButtonElement>('.list button')?.focus({preventScroll:true});
+    open=i;await tick();menu?.querySelector<HTMLButtonElement>('.list button')?.focus({preventScroll:true});
   }
   async function back(){
     const i=open;open=-1;await tick();
@@ -36,7 +37,7 @@
     const items=Array.from(menu.querySelectorAll<HTMLElement>('g[role],button'));
     items[(items.indexOf(e.target as HTMLElement)+dir+items.length)%items.length]?.focus({preventScroll:true});
   }
-  function focus(el:HTMLButtonElement){if(open<0&&hover===-1)el.focus({preventScroll:true})}
+  function focus(el:HTMLButtonElement){if(open<0)el.focus({preventScroll:true})}
 </script>
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div class="scrim" onpointerdown={onclose} oncontextmenu={onagain}></div>
@@ -46,28 +47,28 @@
   oncontextmenu={e=>{e.preventDefault();e.stopPropagation();if(group)void back();else onclose()}}>
   {#if group}
     <div class="list" style:max-height={Math.max(120,(room.h-24)/spot.scale)+'px'}>
-      <button class="back" onclick={back}><Icon name="chevron-left" size={15}/>{group.label}</button>
+      <button class="back" onclick={back}><Icon name="chevron-left" size={15}/>{captions[group.label]??group.label}</button>
       {#each group.sub??[] as c}
         <button class:on={c.on} onclick={()=>choose(c)}>{c.label}{#if c.on}<Icon name="check" size={15}/>{/if}</button>
       {/each}
     </div>
   {:else}
-    <svg class="ring" viewBox="-110 -110 220 220" aria-label="Actions">
+    <svg class="ring" viewBox={[-rings.size,-rings.size,2*rings.size,2*rings.size].join(" ")} aria-label="Actions">
       {#each choices as c,i (c.label)}
         {@const from=(i-.5)/n}
         {@const p=middle(from,from+1/n,rings.inner)}
-        <g role="menuitem" tabindex="0" aria-label={c.label} aria-haspopup={c.sub?'menu':undefined} class:on={c.on}
-          onpointerenter={()=>hover=i} onpointerleave={()=>hover=-1} onfocus={()=>hover=i} onblur={()=>hover=-1}
+        <g role="menuitem" tabindex="0" aria-label={captions[c.label]??c.label} aria-haspopup={c.sub?'menu':undefined} class:on={c.on}
           onclick={()=>enter(i)} onkeydown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();void enter(i)}}}>
           <path d={slice(from+.002,from+1/n-.002,rings.inner)}/>
-          <g transform={'translate('+(p.x-10)+' '+(p.y-10)+')'} aria-hidden="true"><Icon name={icons[c.label]} size={20}/></g>
-          {#if c.sub}<circle cx={p.x*1.29} cy={p.y*1.29} r="1.7"/>{/if}
+          <g transform={'translate('+(p.x-10)+' '+(p.y-18)+')'} aria-hidden="true"><Icon name={icons[c.label]} size={20}/></g>
+          <text x={p.x} y={p.y+16} text-anchor="middle" aria-hidden="true">{captions[c.label]??c.label}</text>
+          {#if c.sub}<polyline points="-4,-126 0,-130 4,-126" transform={'rotate('+360*i/n+')'}/>{/if}
         </g>
       {/each}
     </svg>
     <button class="hub" use:focus aria-label={hub.label} onclick={()=>choose(hub)}>
-      {#if hover<0}<Icon name={hub.label==='Close'?'x':'check'} size={17}/>{/if}
-      {choices[hover]?.label??hub.label}
+      <Icon name={hub.label==='Close'?'x':'check'} size={17}/>
+      {hub.label}
     </button>
     {#if extra}<button class="extra" onclick={()=>choose(extra)}>{extra.label}</button>
     {:else if title}<span class="extra">{title}</span>{/if}
@@ -81,9 +82,10 @@
   .ring,.list,.extra{background:color-mix(in srgb,var(--bg-raised) 93%,transparent);backdrop-filter:blur(10px);box-shadow:var(--shadow);border:1px solid var(--line-strong)}
   .ring{display:block;width:100%;border-radius:50%}
   g[role]{cursor:pointer;outline:0;color:var(--ink)}
-  g[role]>path{fill:var(--bg-raised);stroke:var(--line);stroke-width:.8;transition:fill .12s}
-  g[role] g,circle{pointer-events:none}
-  circle{fill:currentColor;opacity:.65}
+  g[role]>path{fill:var(--bg-raised);stroke:var(--line);stroke-width:.8}
+  g[role] g,text,polyline{pointer-events:none}
+  text{font:550 12px var(--font-ui);fill:currentColor}
+  polyline{fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
   g.on{color:var(--accent)}
   .on>path{fill:var(--accent-soft)}
   g[role]:is(:hover,:focus-visible){color:var(--accent-ink)}
@@ -95,5 +97,5 @@
   .list button:hover,.list .on,.hub:hover{color:var(--accent);background:var(--accent-soft)}
   .extra{position:absolute;top:calc(100% + 5px);max-width:100%;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;padding:5px 12px;border-radius:var(--radius)}
   button.extra{color:var(--danger)}
-  @media(prefers-reduced-motion:no-preference){.ring,.list{animation:show .12s ease-out}@keyframes show{from{opacity:0;transform:scale(.95)}}}
+  @media(prefers-reduced-motion:no-preference){.ring,.list{animation:show .1s ease-out}@keyframes show{from{opacity:.5;transform:scale(.95)}}}
 </style>

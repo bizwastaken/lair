@@ -72,19 +72,12 @@
     const page=pageOf(pin);
     return page?[[page.id,pin] as const]:[];
   })));
-  // Going into a place moves towards it, and the next map settles as it opens.
-  let diving=$state<{x:number;y:number}>();
+  // The next map opens at once and settles as it does.
   async function travel(target:string,via:string[],pin?:string){
     try{
       await save();
-      const door=map?.data.pins.find(p=>p.map===target);
-      if(door&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
-        diving={x:view.x+door.x*nat.w*view.k,y:view.y+door.y*nat.h*view.k};
-        await new Promise(done=>setTimeout(done,240));
-      }
       if(app.view.name==='map'&&app.view.id===id)app.go({name:'map',id:target,via,pin});
     }catch{app.notify('Save this map before travelling.','error')}
-    finally{diving=undefined}
   }
   async function createInside(pin:MapPin,file?:File){
     if(creating||!map)return;
@@ -289,7 +282,7 @@
     followPins(m.data.routes??[],m.data.pins);
     labels=!m.data.hideNames;
     map = m;
-    past=[];future=[];settled=contents();
+    past=[];future=[];settled=contents();ended=undefined;
     const list=await api.listMaps();
     if(mid!==id)return;
     all=list;
@@ -430,6 +423,7 @@
       else if(writing&&nat.w)write(toMap(e));
       else if(wordId)closeWord();
       else if(adding&&nat.w){addPin(toMap(e));if(!e.shiftKey)adding=false}
+      else if(trek&&panel!=='journey'&&document.elementsFromPoint(e.clientX,e.clientY).some(n=>n.matches('.trek-hit')))show('journey');
       else{sel=null;editing=false}
     }
   }
@@ -456,7 +450,7 @@
     const pin=top?.closest('.party-mark')?standing?.pin:map?.data.pins.find(p=>p.id===id);
     hoverId='';
     dial={x:at.clientX-r.left,y:at.clientY-r.top,spot:toMap(at),pin,
-      extra:text?{label:'Remove this text',run:()=>{map!.data.words=map!.data.words?.filter(t=>t.id!==text);if(wordId===text)wordId='';touch()}}:undefined};
+      extra:!text&&trek&&!pin&&under.some(n=>n.matches('.trek-hit'))?{label:'Remove this journey',run:endJourney}:text?{label:'Remove this text',run:()=>{map!.data.words=map!.data.words?.filter(t=>t.id!==text);if(wordId===text)wordId='';touch()}}:undefined};
   }
   const busyTool=$derived.by(()=>measuring||adding||writing||posting||!!brush);
   const paintMist=(how:'reveal'|'cover')=>{ready();panel='';brush=how};
@@ -487,7 +481,7 @@
         here?{label:'Put here',run:()=>{ready();void moveParty(snap(p)??p)}}:{label:'Place them',run:()=>{ready();posting=true}},
         ...(standing?[{label:'Find party',run:findParty},{label:'Choose a place',run:pickPartyPlace}]:[]),
         ...trailChoices(),
-        ...(trek?[{label:'Journey',on:panel==='journey',run:()=>{panel='';show('journey')}}]:[]),
+        ...(trek?[{label:'Journey',on:panel==='journey',run:()=>{panel='';show('journey')}},{label:'Remove journey',run:endJourney}]:[]),
       ]},
       ...(here?[{label:'Roll',sub:[{label:'Encounter',run:()=>rollAt('encounter',p)},{label:'Find',run:()=>rollAt('find',p)}]}]:[]),
       {label:'Mist',on:!!brush,sub:data.mist?.on?[
@@ -947,6 +941,20 @@
 
   // A journey goes one day at a time: the party walks, the calendar turns and the dice say what they meet.
   const trek=$derived(map?.data.journey);
+  /** The journey just taken off the map, so it can be put back. */
+  let ended=$state.raw<WorldMap['data']['journey']>();
+  function endJourney(){
+    if(!map||!trek||travelling)return;
+    ended=$state.snapshot(trek) as typeof ended;
+    map.data.journey=undefined;
+    if(panel==='journey')panel='';
+    touch();
+  }
+  function restoreJourney(){
+    if(!map||!ended||trek)return;
+    map.data.journey=ended;ended=undefined;
+    touch();
+  }
   let speed=$state<Speed>('normal'),travelling=$state(false);
   const crew=$derived(app.pages.filter(p=>p.type_id===cardTypeIds(app.types).get('character')&&isPartyMember(p.subtype)));
   const kit=$derived(outfit(app.settings.travelKitV1 as Partial<Outfit>|undefined,crew.length));
@@ -960,6 +968,7 @@
     ready();panel='journey';
     if(!standing&&!await moveParty(map.data.pins.find(p=>p.id===way[0].pin)??way[0]))return;
     map.data.journey={name,points:way,...(along&&{pace:$state.snapshot(along) as Pace}),gone:0,days:[],...(wild&&{wild})};
+    ended=undefined;
     touch();
   }
   async function check(at:{x:number;y:number},usual:string,gear?:Outfit):Promise<Check>{
@@ -1032,7 +1041,7 @@
   const cell=$derived(map?.data.grid&&nat.w?map.data.grid.size/(map.data.scale?.perWidth??100)*nat.w*view.k:0);
   // Zooming right in on a place with its own map offers the way in, and zooming right out the way back.
   const door=$derived.by(()=>{
-    if(!nat.w||drawing||placing||posting||adding||brush||writing||wordId||sel||diving)return;
+    if(!nat.w||drawing||placing||posting||adding||brush||writing||wordId||sel)return;
     if(view.k<whole*.75&&parents.length){const up=parents.at(-1)!;return {label:'Back up to '+up.name,go:()=>travel(up.id,path.slice(0,-1))}}
     if(view.k<whole*2.5)return;
     const pin=markers.filter(p=>p.map&&all.some(m=>m.id===p.map)).map(p=>({p,far:Math.hypot(view.x+p.x*nat.w*view.k-size.w/2,view.y+p.y*nat.h*view.k-size.h/2)}))
@@ -1170,7 +1179,7 @@
       </div>
     {:else}
       <!-- svelte-ignore a11y_no_static_element_interactions -->
-      <div class="stage" class:diving={!!diving} class:arriving={!!via?.length} style:transform-origin={diving?diving.x+'px '+diving.y+'px':undefined}
+      <div class="stage" class:arriving={!!via?.length}
         oncontextmenu={quickPin} ondragover={e=>e.preventDefault()} ondrop={drop} class:editing={adding||!!drawing||!!placing||posting||!!brush||writing} onpointerleave={()=>brushAt=undefined} class:unlocked bind:this={el} bind:clientWidth={size.w} bind:clientHeight={size.h} onwheel={e=>wheel(e)} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} onlostpointercapture={up} ondblclick={dbl}>
         <div class="layer" data-wash={look.wash} style:--unit={1/view.k+'px'} style:transform={`translate(${view.x}px, ${view.y}px) scale(${view.k})`}>
           <img src={app.asset(map.image)} alt={map.name} onload={onImg} draggable="false" />
@@ -1190,6 +1199,10 @@
               {#if territory&&draft.length>1}
                 <polygon points={draft.map(p=>p.x*nat.w+','+p.y*nat.h).join(' ')} fill={territory.color} fill-opacity={look.tint/100} stroke={territory.color}
                   stroke-width={3/view.k} stroke-dasharray={territory.dashed?8/view.k+' '+4/view.k:undefined} stroke-linejoin="round"/>
+              {/if}
+              {#if trek&&!drawing}
+                <!-- Only for the pointer: the line itself is drawn above, with the routes. -->
+                <path class="trek-hit" d={curve(trek.points.map(p=>({x:p.x*nat.w,y:p.y*nat.h})))} stroke-width={Math.max(9*fine,14/view.k)}/>
               {/if}
               {#if rings>14&&standing&&!drawing}
                 {#each [1,2,3] as n}
@@ -1475,7 +1488,7 @@
         </section>
       {:else if panel==='contents'&&!word}
         <div class="card float side">
-          <MapContents {clearTrail} bind:data={map.data} bind:names={labels} {aspect} selected={sel} {nameOf} colourOf={colorOf} {pinMenu} {locate} {touch}
+          <MapContents {clearTrail} {endJourney} bind:data={map.data} bind:names={labels} {aspect} selected={sel} {nameOf} colourOf={colorOf} {pinMenu} {locate} {touch}
             kindOf={pin=>pageOf(pin)?.subtype||(pin.map?'Map':'')} ownerOf={t=>app.pageById.get(t.owner??'')?.title??''}
             word={locateWord} travel={r=>startJourney(r.name,r.points,r.pace)} mist={setMist} paint={()=>{ready();panel='';brush='reveal'}}
             route={plan} territory={outline} scale={()=>{ready();begin('scale')}} close={()=>panel=''}/>
@@ -1483,7 +1496,7 @@
       {:else if panel==='journey'&&trek&&!word}
         <div class="card float side">
           <MapJourney journey={trek} {aspect} scale={map.data.scale} bind:speed {kit} {setKit} crew={crew.map(p=>p.title)} busy={travelling} name={pin=>{const p=map!.data.pins.find(v=>v.id===pin);return p?nameOf(p):''}}
-            travel={travelDay} back={backDay} again={rollDay} end={()=>{map!.data.journey=undefined;panel='';touch()}} close={()=>panel=''}/>
+            travel={travelDay} back={backDay} again={rollDay} end={endJourney} close={()=>panel=''}/>
         </div>
       {/if}
 
@@ -1496,28 +1509,28 @@
             <button title="Close place" onclick={()=>{sel=null;editing=false}}><Icon name="x" size={15}/></button>
           </div>
           {#if editing}
-            <h3 class="display">{pg?'Edit place':nameOf(selected)||'New place'}</h3>
+            <h3 class="display">{pg?'Edit place':'Place'}</h3>
             {#key selected.id}
               {@const target=selected}
-              {#if !pg}
-                <input class="input" aria-label="Name" bind:value={target.label} oninput={touch} placeholder="Name this place" />
-              {/if}
-              <PinLink pin={target} page={pg} attach={p=>attach(target,p)}/>
+              <PinLink pin={target} page={pg} finish={()=>editing=false} rename={value=>{target.label=value;touch()}} attach={p=>attach(target,p)}/>
             {/key}
-            <label class="line">Map inside
+            <details class="nested" open={!!child}>
+              <summary><Icon name="map" size={14}/>{child?.name||'Map inside'}<Icon name="chevron-down" size={14}/></summary>
+              <label class="line">Map inside
               <select class="input" aria-label="Map inside" bind:value={selected.map} onchange={touch}>
                 <option value={undefined}>None</option>
                 {#each all.filter(m=>!blocked.has(m.id)||m.id===selected?.map) as m (m.id)}<option value={m.id}>{m.name}</option>{/each}
               </select>
             </label>
             {#if !child}<button class="btn small" disabled={creating} onclick={()=>createInside(selected!)}>Add a new map inside</button>{/if}
+            </details>
             <label class="line">Players see
               <select class="input" aria-label="Players see" value={sightOf(selected)} onchange={e=>setSight(selected!,e.currentTarget.value as 'all')}>
                 <option value="all">The place</option><option value="rumour">A question mark</option><option value="none">Nothing</option>
               </select>
             </label>
-            <label class="check"><input type="checkbox" bind:checked={selected.major} onchange={touch}/>Prominent</label>
-            <details class="extra"><summary>Marker, colour and layer</summary>
+            <details class="extra marker"><summary><Icon name="map-pin" size={14}/>Marker settings<Icon name="chevron-down" size={14}/></summary>
+              <label class="check"><input type="checkbox" bind:checked={selected.major} onchange={touch}/>Prominent</label>
               <div class="marks">
                 <button class:on={!selected.symbol} onclick={()=>{selected!.symbol=undefined;touch()}}>Auto</button>
                 {#each marks as symbol}
@@ -1540,7 +1553,7 @@
                 <option value={undefined}>Map default</option><option value="always">Always</option><option value="hover">On hover</option>
               </select></label>
             </details>
-            <div class="row">
+            <div class="row actions">
               <button class="btn small primary" onclick={() => editing=false}>Done</button>
               <button class="btn small ghost danger" onclick={() => removePin(selected.id)}>Remove from map</button>
             </div>
@@ -1640,7 +1653,8 @@
             {@render partyPlace()}
             {#if standing}<button class="btn small ghost" onclick={pickPartyPlace}>Move party</button>{/if}
             {#if map.data.trail?.length}<button class="btn small ghost" onclick={partyMenu}><Icon name="footprints" size={14}/>Trail</button>{/if}
-            {#if trek&&panel!=='journey'}<button class="btn small" title={trek.name} onclick={()=>show('journey')}>{trek.days.length?'Day '+trek.days.length:'Set out'}</button>{/if}
+            {#if trek&&panel!=='journey'}<button class="btn small" title={trek.name} onclick={()=>show('journey')}>{trek.days.length?'Day '+trek.days.length:'Journey'}</button>{/if}
+            {#if ended&&!trek}<button class="btn small ghost" onclick={restoreJourney}>Put journey back</button>{/if}
             {#if moved}<button class="btn small ghost" title="Put the party back where they were" onclick={undoMove}>Undo</button>{/if}
             {#if !standing}<button class="btn small" class:primary={homeHere||!desk.location} onclick={()=>{ready();posting=true}}>{homeHere?'Place them here':'Place party'}</button>
             {:else if !standing.exact&&standing.pin?.map&&all.some(m=>m.id===standing!.pin!.map)}<button class="btn small" onclick={()=>travel(standing!.pin!.map!,[...path,id],spot&&spot.map!==id?'party':'place-party')}>{spot&&spot.map!==id?'Follow them in':'Place them inside'}</button>
@@ -1673,7 +1687,7 @@
   .crumb{flex:none;max-width:150px;overflow:hidden;text-overflow:ellipsis;font-size:14px;color:var(--ink-2);padding:4px 6px;border-radius:6px}
   .crumb:hover{color:var(--ink);background:color-mix(in srgb,var(--ink) 7%,transparent)}
   .sep{color:var(--ink-3)}
-  .name{background:none;border:none;color:var(--ink);font-size:19px;min-width:110px;flex:1;width:12%;padding:2px 6px;border-radius:6px;text-overflow:ellipsis}
+  .name{background:none;border:none;color:var(--ink);font-size:19px;min-width:110px;flex:1;width:12%;height:32px;line-height:24px;padding:6px 6px 2px;border-radius:6px;text-overflow:ellipsis}
   .note-picker{position:absolute;top:calc(100% + 6px);right:0;display:grid;gap:4px;padding:10px;width:min(320px,100%);max-height:55cqh;overflow:auto;background:var(--bg-raised);color:var(--ink)}
   .note-picker div,.note-picker .tool{display:flex;align-items:center;justify-content:space-between;gap:6px}
   .note-picker .tool{text-align:left;white-space:normal;overflow-wrap:anywhere}
@@ -1690,9 +1704,8 @@
 
   .stage{position:absolute;inset:0;cursor:grab;touch-action:none;overflow:hidden}
   .stage.editing{cursor:crosshair}
-  .stage.diving{transform:scale(2.3);opacity:0;filter:blur(3px);transition:transform .25s cubic-bezier(.5,0,.8,.4),opacity .25s ease-in,filter .25s}
-  @media (prefers-reduced-motion:no-preference){.stage.arriving:not(.diving){animation:arrive .32s cubic-bezier(.2,.7,.2,1)}}
-  @keyframes arrive{from{transform:scale(1.07);opacity:0}}
+  @media (prefers-reduced-motion:no-preference){.stage.arriving{animation:arrive .18s cubic-bezier(.2,.7,.2,1)}}
+  @keyframes arrive{from{transform:scale(1.04);opacity:.5}}
   .layer{position:absolute;left:0;top:0;transform-origin:0 0}
   .layer img{display:block;max-width:none;user-select:none;box-shadow:0 calc(var(--unit)*6) calc(var(--unit)*34) #0007}
   .overlay{position:absolute;left:0;top:0;transform-origin:0 0;pointer-events:none}
@@ -1768,6 +1781,7 @@
   .party-mark.lifted{cursor:grabbing;z-index:4}.party-mark.lifted .haul{pointer-events:none}
   .haul{position:absolute;left:14px;top:8px;white-space:nowrap;border-radius:8px;background:var(--chart-paper);color:var(--chart-ink);padding:5px 11px;font:600 14.5px/1.3 var(--font-ui);text-align:left}
   .haul small{display:block;font:13px var(--font-ui)}
+  .trek-hit{fill:none;stroke:transparent;stroke-linecap:round;pointer-events:stroke;cursor:pointer}
   .trek{fill:none;stroke:var(--route-ink);stroke-linecap:round}
 
   .card{--heading-margin:-14px -16px 5px;position:absolute;z-index:6;width:min(320px,calc(100% - 28px));max-height:calc(100% - var(--bar-height) - 68px);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:14px 16px;display:flex;flex-direction:column;gap:8px}
@@ -1792,7 +1806,14 @@
   .check input{accent-color:var(--accent)}
   .extra{border-block:1px solid var(--line);padding:8px 0;display:block}
   .extra summary{cursor:pointer;font:14px var(--font-ui);color:var(--ink-2)}
-  .extra>*+*{margin-top:9px}
+  .extra>*+*,.nested>*+*{margin-top:9px}
+  .place .nested{padding-block:9px;border-block:1px solid var(--line)}
+  .nested .btn{width:100%}
+  .place .nested summary,.place .marker summary{display:flex;align-items:center;gap:7px;cursor:pointer;font:500 13px var(--font-ui);color:var(--ink);overflow-wrap:anywhere}
+  .place summary :global(svg:last-child){margin-left:auto;flex:none}
+  .place [open] summary :global(svg:last-child){transform:rotate(180deg)}
+  .actions{justify-content:space-between}
+  .actions .primary{min-width:74px}
   .marks{display:flex;flex-wrap:wrap;gap:2px}
   .marks button{padding:5px;color:var(--ink);border-radius:5px;font-size:13px}
   .marks button.on,.marks button:hover{color:var(--accent);background:var(--bg-input)}

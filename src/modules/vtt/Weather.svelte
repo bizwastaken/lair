@@ -8,8 +8,8 @@
     if(!el||!win||!ctx)return;
     const sky=kind,flakes=scatter(sky);
     let w=0,h=0,frame=0,last=0,t=40,to:Travel={x:0,y:0},puff:HTMLCanvasElement|undefined;
-    if(sky==='mist'||sky==='wind'){
-      const ink=sky==='mist'?'228,232,230':'214,192,150';
+    if(sky==='mist'||sky==='wind'||sky==='blizzard'){
+      const ink=sky==='wind'?'214,192,150':sky==='blizzard'?'240,245,250':'228,232,230';
       puff=el.ownerDocument.createElement('canvas');puff.width=puff.height=256;
       const c=puff.getContext('2d')!,g=c.createRadialGradient(128,128,0,128,128,128);
       g.addColorStop(0,`rgba(${ink},.8)`);g.addColorStop(.5,`rgba(${ink},.36)`);g.addColorStop(1,`rgba(${ink},0)`);

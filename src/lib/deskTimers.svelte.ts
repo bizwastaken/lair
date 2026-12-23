@@ -7,11 +7,11 @@ class DeskTimers{
   private names:Record<string,string>={};
   private tick:ReturnType<typeof setInterval>|undefined;
   private world=$state('');
-  private get(id:string){return this.world===app.worldPath?this.all[id]:undefined}
+  private get(id:string){return this.world===(app.worldPath??'')?this.all[id]:undefined}
   left(id:string,total:number){return this.get(id)?.left??total}
   running(id:string){return !!this.get(id)?.end}
   start(id:string,total:number,name:string){
-    if(this.world!==app.worldPath){this.all={};this.world=app.worldPath??''}
+    if(this.world!==(app.worldPath??'')){this.all={};this.world=app.worldPath??''}
     const left=this.left(id,total)||total;
     this.names[id]=name;
     this.all[id]={left,end:Date.now()+left*1000};
@@ -33,7 +33,7 @@ class DeskTimers{
       const left=Math.max(0,Math.ceil((t.end-Date.now())/1000));
       if(left!==t.left)t.left=left;
       if(left)going=true;
-      else{t.end=undefined;if(this.world===app.worldPath)app.notify((this.names[id]||'The timer')+': time is up.')}
+      else{t.end=undefined;if(this.world===(app.worldPath??''))app.notify((this.names[id]||'The timer')+': time is up.')}
     }
     if(!going){clearInterval(this.tick);this.tick=undefined}
   }

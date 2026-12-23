@@ -21,17 +21,17 @@
         <span>Campaign banner</span>
         <div class="row">
           <button class="btn primary" onclick={setCampaignBanner}><Icon name="image" size={14} /> {app.settings.banner ? "Change banner" : "Choose banner"}</button>
-          {#if app.settings.banner}<button class="btn" onclick={() => app.setSetting("banner", "")}>Restore paintings</button>{/if}
+          {#if app.settings.banner}<button class="btn" onclick={() => app.setSetting("banner", "")}>Restore default banner</button>{/if}
         </div>
       </div>
       <div class="field">
         <span>Backdrop</span>
         <div class="backdrop-preview" style:background-image={app.settings.backdrop ? `url("${app.settings.backdrop}")` : undefined}>
-          {#if !app.settings.backdrop}<span class="muted">Default background for {app.settings.genre ?? 'Fantasy'}</span>{/if}
+          {#if !app.settings.backdrop}<span class="muted">Default background</span>{/if}
         </div>
         <div class="row">
           <button class="btn primary" onclick={setBackdrop}><Icon name="image" size={14} /> Choose image</button>
-          {#if app.settings.backdrop}<button class="btn" onclick={() => app.setSetting('backdrop', '')}>Use built-in</button>{/if}
+          {#if app.settings.backdrop}<button class="btn" onclick={() => app.setSetting('backdrop', '')}>Restore default background</button>{/if}
         </div>
       </div>
       </StyleSettings>

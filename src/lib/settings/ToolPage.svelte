@@ -46,7 +46,7 @@
   <Row label="Your library" hint={compendium.starter?'You are using the free D&D rules. Choose the folder with your own compendium.json.gz or Rules folder to use those instead.':app.device.library??'Choose the folder with your compendium.json.gz.'}><button class="btn small" disabled={!canChoose()} onclick={chooseLibrary}>Choose folder</button></Row>
 {/if}
 {#if id==='currency'}<Row label="Your currencies" hint="Coins for each nation, and the one this campaign uses."><button class="btn small" onclick={()=>open(()=>toolkit.currencies=true)}>Edit currencies</button></Row>{/if}
-{#if id==='vtt'}<Row label="One battlemap at a time" hint="Its grid, fog, light, weather and scenery are in the VTT’s own settings, along with the TV."><button class="btn small" onclick={()=>{app.settingsOpen=null;app.go({name:'table'})}}>Open the VTT</button></Row>{/if}
+{#if id==='vtt'}<Row label="Settings for one battlemap" hint="The grid, fog, light, weather and player screen are under Settings in the VTT."><button class="btn small" onclick={()=>{app.settingsOpen=null;app.go({name:'table'})}}>Open the VTT</button></Row>{/if}
 {#if id==='travel'||id==='timeline'}<Row label="Calendar" hint="Months, weekdays, moons and ages."><button class="btn small" onclick={()=>go('calendar')}>Calendar settings</button></Row>{/if}
 {#if id==='templates'}<Row label="Note types" hint="The properties and icon each kind of note starts with."><button class="btn small" onclick={()=>go('types')}>Edit note types</button></Row>{/if}
 {#if tool}<Row label="Keyboard shortcut" hint={keys?'Opens '+module!.name+' with '+keys+'.':'None set.'}><button class="btn small" onclick={()=>go('hotkeys')}>Change</button></Row>{/if}

@@ -1,10 +1,9 @@
 <script lang="ts">
   import LayoutBar from "./LayoutBar.svelte";
   // Lays out the Notepad's sections, and lets the DM rearrange them while `editing`.
-  // Works like DeskGrid on the Dashboard, on one page instead of four places.
   import {untrack,type Snippet} from 'svelte';
   import {app} from '../store.svelte';
-  import {EXTRA,LAYOUT_KEY,PRESETS,putSection,readLayout,removeSection,renameSection,resizeSection,section,spareSections,type Layout,type Pad,type Section} from '../notepad';
+  import {EXTRA,LAYOUT_KEY,putSection,readLayout,removeSection,renameSection,resizeSection,section,spareSections,type Layout,type Pad,type Section} from '../notepad';
   import Icon from './Icon.svelte';
   let {part,pad,editing=$bindable()}:{part:Snippet<[string,string]>;pad:Pad;editing:boolean}=$props();
   const layout=$derived(readLayout(app.settings[LAYOUT_KEY],pad));
@@ -25,7 +24,7 @@
   function over(x:number,y:number,id:string){
     const box=root.getBoundingClientRect();
     if(x<box.left||x>box.right||y<box.top-40||document.elementFromPoint(x,y)?.closest('.tray'))return {on:false,before:null};
-    const next=[...root.querySelectorAll<HTMLElement>('[data-part]')].filter(e=>e.dataset.part!==id).find(e=>{
+    const next=[...root.querySelectorAll<HTMLElement>('[data-part]')].filter(e=>e.dataset.part!==id&&e.dataset.part!=='rolls').find(e=>{
       const r=e.getBoundingClientRect(),own=r.width>root.clientWidth*.7;
       return own?y<r.top+r.height/2:y<r.top||y<r.bottom&&x<r.left+r.width/2;
     });
@@ -50,7 +49,7 @@
     addEventListener('pointermove',move);addEventListener('pointerup',up);addEventListener('pointercancel',stop);addEventListener('keydown',key,true);
   }
   function nudge(e:KeyboardEvent,id:string){
-    const list=layout.items,i=list.findIndex(p=>p.id===id);
+    const list=layout.items.slice(1),i=list.findIndex(p=>p.id===id);
     let next:Layout|undefined;
     if((e.key==='ArrowUp'||e.key==='ArrowLeft')&&i>0)next=putSection(layout,id,list[i-1].id);
     else if((e.key==='ArrowDown'||e.key==='ArrowRight')&&i<list.length-1)next=putSection(layout,id,list[i+2]?.id??null);
@@ -70,17 +69,14 @@
       {/each}
       <button onclick={()=>save(putSection(layout,more().id))}><Icon name="feather" size={16}/>Extra writing</button>
     {/snippet}
-    {#snippet layouts()}
-      {#each PRESETS as p}<button onclick={()=>save({...layout,items:p.items})}>{p.name}</button>{/each}
-    {/snippet}
   </LayoutBar>
 {/if}
 <div class="grid" class:editing bind:this={root}>
   {#each layout.items as p (p.id)}
     {@const s=section(p.id)}
     <div class="section" class:half={p.w===2} class:lifted={held?.section.id===p.id} class:next={held?.on&&held.before===p.id} data-part={p.id}>
-      <div class="content" inert={editing}>{@render part(p.id,nameOf(p.id))}</div>
-      {#if editing}
+      <div class="content" inert={editing&&p.id!=='rolls'}>{@render part(p.id,nameOf(p.id))}</div>
+      {#if editing&&p.id!=='rolls'}
         <div class="cover" role="button" tabindex="0" aria-label={nameOf(p.id)+'. Arrow keys move it, Delete takes it off.'} onpointerdown={e=>grab(e,s)} onkeydown={e=>{if(e.target===e.currentTarget)nudge(e,p.id)}}>
           <span class="tag"><Icon name={s.icon} size={14}/>{#if s.plain}{s.name}{/if}</span>
           <span class="tools">
@@ -93,7 +89,6 @@
     </div>
   {/each}
   {#if editing}<div class="end" class:next={held?.on&&!held.before}></div>{/if}
-  {#if !editing&&!layout.items.length}<p class="none">Your Notepad is empty. <button onclick={()=>editing=true}>Add sections</button></p>{/if}
 </div>
 
 
@@ -103,13 +98,11 @@
   .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px 32px;align-items:start}
   .section{position:relative;min-width:0;grid-column:1/-1}
   .half{grid-column:auto}
-  .none{grid-column:1/-1;color:var(--ink-2)}
-  .none button{color:var(--link);text-decoration:underline}
 
   .editing{padding-bottom:30px}
   .editing{user-select:none}
-  .editing .section{padding:42px 10px 8px;border:1px solid var(--line-strong);border-radius:calc(var(--radius) + 2px);background:var(--bg-note)}
-  .editing .content{max-height:190px;overflow:hidden;opacity:.62}
+  .editing .section:not([data-part='rolls']){padding:42px 10px 8px;border:1px solid var(--line-strong);border-radius:calc(var(--radius) + 2px);background:var(--bg-note)}
+  .editing .section:not([data-part='rolls']) .content{max-height:190px;overflow:hidden;opacity:.62}
   .cover{position:absolute;inset:0;cursor:grab;touch-action:none;border-radius:calc(var(--radius) + 2px);transition:box-shadow .15s}
   .cover:hover,.cover:focus-visible{box-shadow:0 0 0 1px var(--accent);outline:0}
   .tag{position:absolute;left:11px;top:11px;display:flex;align-items:center;gap:7px;font:600 12.5px var(--font-ui);color:var(--ink)}

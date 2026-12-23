@@ -1,11 +1,11 @@
 <script lang="ts">
   // The right-click menu: the wheel's frosted glass in the shape of an ordinary menu.
   // It is a popover so that it shows above other popovers, such as the Modules panel.
-  // It opens out of the pointer, and a soft highlight follows the mouse or arrow keys.
+  // It opens out of the pointer. Movement is decoration only: a row lights up, and a side menu opens, at once.
   import { tick } from 'svelte';
   import { fade } from 'svelte/transition';
   import { menu, closeMenu, type MenuItem } from '../contextmenu.svelte';
-  import { beside, byLetter, flyout, step } from '../menu';
+  import { beside, byLetter, flyout, step, towards } from '../menu';
   import { app } from '../store.svelte';
   import Icon from './Icon.svelte';
 
@@ -34,14 +34,11 @@
     return () => clearTimeout(timer);
   });
 
-  /** Rows can only be measured once the menu shows, and the highlight inside it gets here first. */
-  const show = (el: HTMLElement) => { if (!el.matches(':popover-open')) el.showPopover(); };
-
   /** Put a menu where it fits, measured before it is seen. */
   function place(depth: number, x: number, y: number) {
     return (el: HTMLElement) => {
       panels[depth] = el;
-      show(el);
+      el.showPopover();
       const win = el.ownerDocument.defaultView!, room = { w: win.innerWidth, h: win.innerHeight };
       const size = { w: el.offsetWidth, h: el.offsetHeight }, row = branch?.row;
       const at = depth && row ? flyout({ x: row.left, y: row.top, w: row.width, h: row.height }, size, room) : beside({ x, y }, size, room);
@@ -69,9 +66,12 @@
     void tick().then(() => panels[depth]?.querySelector('.lit')?.scrollIntoView({ block: 'nearest' }));
   }
   function unfold(it: MenuItem, byKey = false) {
-    const row = panels[0]?.querySelector(`[data-row="${rows[0].indexOf(it)}"]`)?.getBoundingClientRect();
-    if (!row) return;
-    if (branch?.item !== it) branch = { item: it, row };
+    const panel = panels[0], el = panel?.querySelector<HTMLElement>(`[data-row="${rows[0].indexOf(it)}"]`);
+    if (!panel || !el) return;
+    // Added up from the layout, because the menu may still be growing.
+    let x = panel.offsetLeft, y = panel.offsetTop - panel.scrollTop;
+    for (let at: HTMLElement | null = el; at && at !== panel; at = at.offsetParent as HTMLElement | null) { x += at.offsetLeft; y += at.offsetTop; }
+    if (branch?.item !== it) branch = { item: it, row: new DOMRect(x, y, el.offsetWidth, el.offsetHeight) };
     if (byKey) light(1, step(flat(it.sub!).map((s) => !s.disabled), -1, 1));
   }
 
@@ -103,20 +103,23 @@
     e.stopPropagation();
   }
 
-  /** Lit by the mouse. A short wait before swapping menus, so the pointer can cross other rows on its way over. */
-  function point(depth: number, i: number, it: MenuItem) {
+  /** Where the pointer was a few pixels ago. */
+  let was = { x: 0, y: 0 };
+  function moved(e: PointerEvent) {
+    if (Math.hypot(e.clientX - was.x, e.clientY - was.y) > 3) was = { x: e.clientX, y: e.clientY };
+  }
+  /** Lit by the mouse, at once. An open side menu waits only while the pointer is crossing other rows to reach it. */
+  function point(e: PointerEvent, depth: number, i: number, it: MenuItem) {
     clearTimeout(timer);
-    if (depth) { lit = [lit[0], i]; return; }
+    if (depth) { lit = [branch ? rows[0].indexOf(branch.item) : lit[0], i]; return; }
+    lit = [i, -1];
     const swap = () => {
-      lit = [i, -1];
-      if (it.sub && !it.disabled) unfold(it);
+      if (it.sub) unfold(it);
       else branch = null;
     };
-    if (branch && branch.item !== it) timer = setTimeout(swap, 160);
-    else {
-      lit = [i, -1];
-      if (it.sub && !it.disabled) timer = setTimeout(swap, 90);
-    }
+    const side = panels[1];
+    if (branch && branch.item !== it && side && towards(was, { x: e.clientX, y: e.clientY }, { x: side.offsetLeft, y: side.offsetTop, w: side.offsetWidth, h: side.offsetHeight })) timer = setTimeout(swap, 120);
+    else swap();
   }
 
   async function choose(it: MenuItem, byKey = false) {
@@ -128,17 +131,6 @@
     await it.run?.();
   }
 
-  /** The highlight, laid under the lit row so it can glide from one to the next. */
-  function glide(depth: number, i: number) {
-    return (el: HTMLElement) => {
-      if (el.parentElement) show(el.parentElement);
-      const row = el.parentElement?.querySelector<HTMLElement>(`[data-row="${i}"]`);
-      if (!row) return;
-      let x = 0, y = 0;
-      for (let at: HTMLElement | null = row; at && at !== el.parentElement; at = at.offsetParent as HTMLElement | null) { x += at.offsetLeft; y += at.offsetTop; }
-      el.style.cssText = `left:${x}px;top:${y}px;width:${row.offsetWidth}px;height:${row.offsetHeight}px`;
-    };
-  }
 </script>
 
 <svelte:window onblur={closeMenu} onresize={closeMenu} />
@@ -147,24 +139,23 @@
   {@const list = rows[depth]}
   {@const on = lit[depth]}
   {@const pictures = items.some((it) => it.label && (it.icon || it.on !== undefined))}
-  {#if on >= 0 && list[on]}<i class="glow" class:danger={list[on].danger} {@attach glide(depth, on)}></i>{/if}
-  {#each items as it, n}
+  {#each items as it}
     {#if it.sep}
       <div class="sep" role="separator"></div>
     {:else if it.head}
-      <header style:--n={n}>{#if it.icon}<Icon name={it.icon} size={15} />{/if}<strong>{it.head}</strong>{#if it.hint}<small>{it.hint}</small>{/if}</header>
+      <header>{#if it.icon}<Icon name={it.icon} size={15} />{/if}<strong>{it.head}</strong>{#if it.hint}<small>{it.hint}</small>{/if}</header>
     {:else if it.quick}
-      <div class="quick" role="group" style:--n={n}>
+      <div class="quick" role="group">
         {#each it.quick as q}
           {@const i = list.indexOf(q)}
           <button role="menuitem" tabindex="-1" data-row={i} class:lit={on === i} disabled={q.disabled}
-            onpointerenter={() => !q.disabled && point(depth, i, q)} onclick={() => choose(q)}>
+            onpointerenter={(e) => !q.disabled && point(e, depth, i, q)} onclick={() => choose(q)}>
             <Icon name={q.icon ?? 'file-text'} size={16} /><span>{q.label}</span>
           </button>
         {/each}
       </div>
     {:else if it.colours}
-      <div class="colours" role="group" aria-label="Colour" style:--n={n}>
+      <div class="colours" role="group" aria-label="Colour">
         {#each it.colours as c}
           <button role="menuitemradio" tabindex="-1" aria-checked={c.on} aria-label={c.label} title={c.label} class:none={!c.value} class:on={c.on} style:--s={c.colour}
             onclick={() => { closeMenu(); it.pick?.(c.value); }}></button>
@@ -173,10 +164,10 @@
     {:else}
       {@const i = list.indexOf(it)}
       {@const tick = ticked(it)}
-      <button class="row" role={it.on === undefined ? 'menuitem' : 'menuitemcheckbox'} tabindex="-1" data-row={i} style:--n={n}
+      <button class="row" role={it.on === undefined ? 'menuitem' : 'menuitemcheckbox'} tabindex="-1" data-row={i}
         aria-checked={it.on === undefined ? undefined : !!tick} aria-haspopup={it.sub ? 'menu' : undefined} aria-expanded={it.sub ? branch?.item === it : undefined}
         class:lit={on === i} class:danger={it.danger} class:asking={asking === it} disabled={it.disabled}
-        onpointerenter={() => !it.disabled && point(depth, i, it)} onclick={() => choose(it)}>
+        onpointerenter={(e) => !it.disabled && point(e, depth, i, it)} onclick={() => choose(it)}>
         {#if pictures}<span class="ic" class:tick>{#if tick}<Icon name="check" size={15} stroke={2.4} />{:else if it.icon}<Icon name={it.icon} size={15} />{/if}</span>{/if}
         <span class="lb">{asking === it ? 'Click again to confirm' : it.label}</span>
         {#if it.hint && asking !== it}<span class="hint">{it.hint}</span>{/if}
@@ -194,7 +185,7 @@
 {#key open}
   {#if open}
     <div class="ctx" popover="manual" role="menu" tabindex="-1" onmousedown={(e) => e.preventDefault()} oncontextmenu={(e) => (e.preventDefault(), e.stopPropagation())}
-      onpointerleave={() => { if (!branch) lit = [-1, -1]; clearTimeout(timer); }} out:fade={{ duration: quiet() ? 0 : 90 }}
+      onpointermove={moved} onpointerleave={() => { if (!branch) lit = [-1, -1]; clearTimeout(timer); }} out:fade={{ duration: quiet() ? 0 : 70 }}
       {@attach place(0, open.x, open.y)} {@attach keys}>
       {@render body(open.items, 0)}
     </div>
@@ -242,20 +233,13 @@
     color: var(--ink);
     outline: 0;
     user-select: none;
-    animation: unfold 0.17s var(--frost-ease);
+    animation: unfold 0.12s var(--frost-ease);
   }
+  /* Readable from the first frame. */
   @keyframes unfold {
-    from { opacity: 0; scale: 0.9; }
+    from { opacity: 0.55; scale: 0.96; }
   }
-  /* Rows settle just behind the menu, top to bottom. */
-  header, .quick, .colours, .row {
-    position: relative;
-    animation: settle 0.2s var(--frost-ease) backwards;
-    animation-delay: calc(min(var(--n), 9) * 11ms);
-  }
-  @keyframes settle {
-    from { opacity: 0; translate: 0 -5px; }
-  }
+  .row { position: relative; }
   header {
     display: flex;
     align-items: center;
@@ -284,19 +268,10 @@
     border-radius: 7px;
     text-align: left;
   }
-  .glow {
-    position: absolute;
-    border-radius: 7px;
-    background: color-mix(in srgb, var(--accent) 17%, transparent);
-    transition: top 0.13s var(--frost-ease), left 0.13s var(--frost-ease), width 0.13s var(--frost-ease), height 0.13s var(--frost-ease);
-    pointer-events: none;
-    animation: glow 0.1s ease-out;
-  }
-  .glow.danger { background: color-mix(in srgb, var(--danger) 17%, transparent); }
-  @keyframes glow {
-    from { opacity: 0; }
-  }
-  .row, .quick button { transition: color 0.1s; }
+  .lit { background: color-mix(in srgb, var(--accent) 17%, transparent); }
+  .lit.danger { background: color-mix(in srgb, var(--danger) 17%, transparent); }
+  /* The row whose side menu is showing, while the pointer is elsewhere. */
+  .row[aria-expanded='true']:not(.lit) { background: color-mix(in srgb, var(--accent) 9%, transparent); }
   /* The words keep their colour on the soft highlight; the picture takes the accent. */
   .lit :is(.ic, .more), .quick .lit :global(svg) { color: var(--accent); }
   .row.danger { color: var(--danger); }
@@ -370,6 +345,6 @@
     background: var(--frost-line);
   }
   @media (prefers-reduced-motion: reduce) {
-    .ctx, header, .quick, .colours, .row, .glow, .asking::before { animation: none; transition: none; }
+    .ctx, .asking::before { animation: none; transition: none; }
   }
 </style>

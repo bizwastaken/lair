@@ -2,7 +2,6 @@
   import {app} from '../store.svelte';
   import {api} from '../api';
   import {chooseLibrary} from './sharedLibrary';
-  import {GENRES} from '../seed';
   import {KINDS} from '../books';
   import CoverEditor from './CoverEditor.svelte';
   import Icon from '../components/Icon.svelte';
@@ -14,23 +13,17 @@
       <h2>Campaign</h2>
       <label class="field"><span>Name</span><input class="input" value={app.settings.name ?? ''} onchange={(e) => app.setSetting('name', e.currentTarget.value)} /></label>
       <div class="field">
-        <span>Setting</span>
-        <div class="chips">
-          {#each GENRES as g}<button class="chip" class:on={app.settings.genre === g} onclick={() => app.setSetting('genre', g)}>{g}</button>{/each}
-        </div>
-      </div>
-      <div class="field">
-        <span>Kind</span>
+        <span>Campaign type</span>
         <div class="chips">
           {#each KINDS as k}<button class="chip" class:on={app.kind===k.id} aria-pressed={app.kind===k.id} onclick={()=>app.setSetting('kind',k.id)}>{k.name}</button>{/each}
         </div>
-        <p class="muted small">{KINDS.find(k=>k.id===app.kind)?.text} Changing it only changes the layout. Your notes stay as they are.</p>
+        <p class="muted small">{KINDS.find(k=>k.id===app.kind)?.text} This changes the layout without altering your notes.</p>
       </div>
       <div class="field">
         <span>Book cover</span>
         <CoverEditor/>
       </div>
-      <Row label="Show DM secrets on pages" hint="Turn off when players can see your screen. Clicking into a hidden secret to edit it still shows its text, so lock the note too.">
+      <Row label="Show DM secrets on pages" hint="Before sharing your screen, turn this off and lock the note. Editing a hidden secret reveals its text.">
         <Switch on={app.settings.showSecrets !== false} label="Show DM secrets on pages" change={on=>app.setSetting('showSecrets',on)}/>
       </Row>
       <div class="field">

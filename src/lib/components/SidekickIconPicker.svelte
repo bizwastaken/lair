@@ -16,8 +16,8 @@
 </div>
 
 <style>
-  .icons { display:grid; grid-template-columns:repeat(auto-fill,minmax(92px,1fr)); gap:6px; }
-  button { display:flex; flex-direction:column; align-items:center; gap:6px; padding:10px 4px 8px; font-size:12px; color:var(--ink); background:var(--bg-raised); border:1px solid var(--line); border-radius:var(--radius-sm); }
+  .icons { display:flex; flex-wrap:wrap; justify-content:center; gap:6px; max-width:750px; }
+  button { flex:1 0 max(86px,calc((100% - 36px)/7)); max-width:126px; display:flex; flex-direction:column; align-items:center; gap:6px; padding:10px 4px 8px; font-size:12px; color:var(--ink); background:var(--bg-raised); border:1px solid var(--line); border-radius:var(--radius-sm); }
   button:hover { border-color:var(--accent); }
   button[aria-pressed=true] { border-color:var(--accent); box-shadow:inset 0 0 0 1px var(--accent); }
   span { width:52px; height:52px; }

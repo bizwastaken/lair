@@ -15,6 +15,7 @@
   import {GROUPINGS,JOURNAL_KEY,PARTS,addObjectives,addSecret,finish,groupQuests,kindLabel,plain,playerPage,readJournal,readQuest,reopen,tell,which,
     type JournalSettings,type Objective,type Part,type QuestRow} from '../quests';
   import Icon from './Icon.svelte';
+  import Painting from './Painting.svelte';
 
   const ids=$derived(cardTypeIds(app.types));
   const type=$derived(app.typeById.get(ids.get('quest')??'quest'));
@@ -212,9 +213,10 @@
   <svg class="mark" width={size} height={size} viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1l11 11-11 11L1 12z" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M12 6l6 6-6 6-6-6z" fill="currentColor"/></svg>
 {/snippet}
 
-<div class="journal fade-in">
-  <header>
-    <h1>Quests</h1>
+<div class="journal fade-in" class:painted={app.paintings}>
+  <header class:page-banner={app.paintings} class:lap={app.paintings}>
+    {#if app.paintings}<Painting scope="collection.quest" painting="twilight"/>{/if}
+    <h1 class:painted-title={app.paintings}>Quests</h1>
     {#if type}
       <button class="btn" onclick={()=>app.go({name:'type',id:type.id})}><Icon name="layers" size={15}/>Board</button>
       {#if rows.length}<button class="btn icon ghost" title="Journal options" aria-label="Journal options" aria-expanded={panel==='customise'} onclick={()=>panel=panel==='customise'?'':'customise'}><Icon name="sliders-horizontal" size={15}/></button>{/if}
@@ -222,6 +224,7 @@
     {/if}
   </header>
 
+  <div class="under">
   {#if panel==='customise'}
     <section class="panel options" aria-label="Customise the Quest Journal">
       <label>Group by
@@ -386,6 +389,7 @@
     {/if}
   </div>
   {/if}
+  </div>
 </div>
 
 <style>
@@ -466,6 +470,13 @@
   .sheet .prose{font-size:16px}
   .prose :global(p:first-child),.prose :global(ul:first-child){margin-top:0}
   .prose :global(p:last-child),.prose :global(ul:last-child){margin-bottom:0}
+  /* On a painting, the list and the quest are both cards that reach up into it. */
+  .painted{--side:max(clamp(14px,2.4cqw,40px),calc(50cqw - 620px));max-width:none;padding:0 0 60px}
+  .painted header{align-items:flex-end}
+  .painted .under{padding:0 var(--side)}
+  .painted :is(nav,.blank){background:var(--bg-raised);border:1px solid var(--line-strong);border-radius:var(--radius);box-shadow:var(--paper-shadow)}
+  .painted nav{padding:14px}
+  .painted .columns{gap:16px}
   @container(max-width:900px){.body{grid-template-columns:minmax(0,1fr)}}
   @container(max-width:680px){.columns{grid-template-columns:minmax(0,1fr)}article{padding:18px}.top h2{font-size:27px}}
 </style>

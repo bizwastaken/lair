@@ -50,6 +50,7 @@
   import VtMinimize from '@lucide/svelte/icons/minimize';
   import VtSpline from '@lucide/svelte/icons/spline';
   import VtCloudRain from '@lucide/svelte/icons/cloud-rain';
+  import VtCloudSnow from '@lucide/svelte/icons/cloud-snow';
   import VtList from '@lucide/svelte/icons/list';
   import DoorOpen from '@lucide/svelte/icons/door-open';
   import Archive from '@lucide/svelte/icons/archive';
@@ -129,6 +130,10 @@
   import Feather from '@lucide/svelte/icons/feather';
   import FileText from '@lucide/svelte/icons/file-text';
   import Folder from '@lucide/svelte/icons/folder';
+  import FolderOpen from '@lucide/svelte/icons/folder-open';
+  import FolderPlus from '@lucide/svelte/icons/folder-plus';
+  import ChevronsDownUp from '@lucide/svelte/icons/chevrons-down-up';
+  import ChevronsUpDown from '@lucide/svelte/icons/chevrons-up-down';
   import Gem from '@lucide/svelte/icons/gem';
   import Flame from '@lucide/svelte/icons/flame';
   import Hourglass from '@lucide/svelte/icons/hourglass';
@@ -163,6 +168,7 @@
   import Sparkles from '@lucide/svelte/icons/sparkles';
   import Swords from '@lucide/svelte/icons/swords';
   import Trash2 from '@lucide/svelte/icons/trash-2';
+  import UserPlus from '@lucide/svelte/icons/user-plus';
   import UserRound from '@lucide/svelte/icons/user-round';
   import X from '@lucide/svelte/icons/x';
 
@@ -206,11 +212,11 @@
     'panel-left':PanelLeft, 'popout':Popout, 'panel-right':PanelRight, leaf: Leaf, 'arrow-left': ArrowLeft, 'book-open': BookOpen, 'calendar-days': CalendarDays, castle: Castle, check: Check,
     'shapes': Shapes, 'sticky-note': StickyNote, 'image-plus': ImagePlus, 'maximize': Maximize, 'undo-2': Undo2, 'redo-2': Redo2, 'globe': Globe, 'square-dashed': SquareDashed, 'palette': Palette, 'move-right': MoveRight, 'arrow-right-left': ArrowRightLeft, 'minus': Minus,
     'chevron-down': ChevronDown, 'chevron-left': ChevronLeft, 'chart-gantt': ChartGantt, moon: Moon, 'columns-2': Columns2, 'chevron-right': ChevronRight, dices: Dices, eye: Eye, 'eye-off': EyeOff,
-    feather: Feather, 'file-text': FileText, folder: Folder, gem: Gem, hourglass: Hourglass, flame: Flame, house: House, image: ImageIcon,
+    feather: Feather, 'file-text': FileText, folder: Folder, 'folder-open': FolderOpen, 'folder-plus': FolderPlus, 'chevrons-down-up': ChevronsDownUp, 'chevrons-up-down': ChevronsUpDown, gem: Gem, hourglass: Hourglass, flame: Flame, house: House, image: ImageIcon,
     layers: Layers, move: IcMove, 'scissors': IcScissors, 'copy': IcCopy, 'clipboard-paste': IcClipboardPaste, 'bold': IcBold, 'italic': IcItalic, 'heading-2': IcHeading2, 'eye-closed': IcEyeClosed, 'rotate-ccw': IcRotateCcw, repeat: IcRepeat, ellipsis: Ellipsis, 'corner-left-up': CornerLeftUp, 'layout-dashboard': LayoutDashboard, link: Link, map: MapIcon, 'map-pin': MapPin, network: Network, 'paw-print': PawPrint,
     pencil: Pencil, pin: Pin, plus: Plus, 'scroll-text': ScrollText, search: Search, settings: Settings,
     'flame-kindling': MkFlameKindling, 'landmark': MkLandmark, 'pyramid': MkPyramid, 'ghost': MkGhost, 'key-round': MkKeyRound, 'wand-sparkles': MkWandSparkles, 'moon-star': MkMoonStar, 'snowflake': MkSnowflake, 'tree-palm': MkTreePalm, 'anvil': MkAnvil,
-    shield: Shield, sparkles: Sparkles, swords: Swords, users: Users, 'git-fork': GitFork, 'trash-2': Trash2, 'user-round': UserRound, x: X,
+    shield: Shield, sparkles: Sparkles, swords: Swords, users: Users, 'git-fork': GitFork, 'trash-2': Trash2, 'user-plus': UserPlus, 'user-round': UserRound, x: X,
     'music': IcMusic,
     'play': IcPlay,
     'pause': IcPause,
@@ -221,7 +227,7 @@
     'heart': IcHeart, 'heart-plus':HeartPlus, 'rows-2':Rows2, 'arrow-down':ArrowDown, 'arrow-up':ArrowUp,
     'book-marked': IcBookMarked, library: Library,
     'monitor': IcMonitor,
-    'cloud-fog': VtCloudFog, 'brush': VtBrush, 'door-closed': VtDoorClosed, 'lasso': VtLasso, 'scan': VtScan, 'notebook-text': VtNotebookText, 'triangle-alert': VtTriangleAlert, 'lock-keyhole': VtLockKeyhole, 'eraser': VtEraser, 'minimize': VtMinimize, 'spline': VtSpline, 'cloud-rain': VtCloudRain, 'list': VtList, 'sun': VtSun,
+    'cloud-fog': VtCloudFog, 'cloud-snow': VtCloudSnow, 'brush': VtBrush, 'door-closed': VtDoorClosed, 'lasso': VtLasso, 'scan': VtScan, 'notebook-text': VtNotebookText, 'triangle-alert': VtTriangleAlert, 'lock-keyhole': VtLockKeyhole, 'eraser': VtEraser, 'minimize': VtMinimize, 'spline': VtSpline, 'cloud-rain': VtCloudRain, 'list': VtList, 'sun': VtSun,
     'wind': IcWind,
     'list-checks':ListChecks, 'list-ordered': IcListOrdered,
     'skull': IcSkull,

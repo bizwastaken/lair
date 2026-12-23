@@ -3,6 +3,7 @@
   import {toolkit,showTool} from '../toolkit.svelte';
   import {app} from '../store.svelte';
   import {showMenu,type MenuItem} from '../contextmenu.svelte';
+  import Icon from '../components/Icon.svelte';
   import StarterNote from './StarterNote.svelte';
   import {compendium,crOf,type Entry} from './compendium.svelte';
   import {RATINGS,facets,find,type Picks} from './compendiumFilter';
@@ -21,7 +22,8 @@
   const pool=$derived(compendium.entries.filter(e=>kinds[kind].includes(e.kind)));
   const lists=$derived(facets(kind,pool));
   const hits=$derived(find(kind,pool,q,picks,kind==='Creatures'?sort:'name'));
-  const filtering=$derived(Object.values(picks).some(Boolean));
+  let showFilters=$state(false);
+  const filterCount=$derived(Object.values(picks).filter(Boolean).length);
   const selected=$derived(creatures&&!q.trim()&&compendium.bySlug(toolkit.creature??turn??''));
   let results:HTMLDivElement;
   $effect(()=>{
@@ -55,33 +57,42 @@
   {#if !creatures}
     <nav>{#each Object.keys(kinds) as name}<button class:active={kind===name} onclick={()=>{kind=name;q='';picks={};reset();drawer.close()}}>{name}</button>{/each}</nav>
   {/if}
-  <input class="input" type="search" onkeydown={e=>{if(e.key==='Escape'&&q){e.preventDefault();e.stopPropagation();q=''}}}
-    placeholder={kind==='Creatures'?'Name, or something like cr 3 undead':kind==='Spells'?'Name, or something like level 3 fire':'Search '+kind.toLowerCase()} bind:value={q} oninput={reset}/>
-  {#if !selected&&pool.length}
-    <div class="filters">
-      {#if kind==='Creatures'}
-        <select class="input" aria-label="Lowest challenge" bind:value={()=>picks.low??'',v=>picks.low=v} onchange={reset}><option value="">CR from</option>{#each RATINGS as r}<option value={r}>CR {r} and up</option>{/each}</select>
-        <select class="input" aria-label="Highest challenge" bind:value={()=>picks.high??'',v=>picks.high=v} onchange={reset}><option value="">CR to</option>{#each RATINGS as r}<option value={r}>up to CR {r}</option>{/each}</select>
+  {#if !selected}
+    <div class="search">
+      <input class="input" type="search" aria-label={'Search '+kind.toLowerCase()} onkeydown={e=>{if(e.key==='Escape'&&q){e.preventDefault();e.stopPropagation();q=''}}}
+        placeholder={'Search '+kind.toLowerCase()} bind:value={q} oninput={reset}/>
+      {#if pool.length && (kind==='Creatures'||lists.length)}
+        <button class="btn small" aria-expanded={showFilters} onclick={()=>showFilters=!showFilters}>
+          <Icon name="sliders-horizontal" size={14}/>Filters{filterCount?' ('+filterCount+')':''}
+        </button>
       {/if}
-      {#each lists as f (f.key)}
-        <select class="input" aria-label={f.label} bind:value={()=>picks[f.key]??'',v=>picks[f.key]=v} onchange={reset}>
-          <option value="">{f.label}</option>
-          {#each f.options as [value,label]}<option {value}>{label}</option>{/each}
-        </select>
-      {/each}
     </div>
   {/if}
   <div class="results" bind:this={results}>
   {#if selected}
     <ReferenceCard entry={selected}/>
   {:else}
+    {#if showFilters && pool.length && (kind==='Creatures'||lists.length)}
+    <div class="filters">
+      {#if kind==='Creatures'}
+        <select class="input" aria-label="Minimum challenge rating" bind:value={()=>picks.low??'',v=>picks.low=v} onchange={reset}><option value="">Minimum CR</option>{#each RATINGS as r}<option value={r}>CR {r} and up</option>{/each}</select>
+        <select class="input" aria-label="Maximum challenge rating" bind:value={()=>picks.high??'',v=>picks.high=v} onchange={reset}><option value="">Maximum CR</option>{#each RATINGS as r}<option value={r}>up to CR {r}</option>{/each}</select>
+      {/if}
+      {#each lists as f (f.key)}
+        <select class="input" aria-label={f.key==='book'?'Source book':f.label} bind:value={()=>picks[f.key]??'',v=>picks[f.key]=v} onchange={reset}>
+          <option value="">{f.label}</option>
+          {#each f.options as [value,label]}<option {value}>{label}</option>{/each}
+        </select>
+      {/each}
+      {#if filterCount}<button class="link" onclick={()=>{picks={};reset()}}>Clear filters</button>{/if}
+    </div>
+    {/if}
     <StarterNote/>
     <div class="heading">
       <small>{hits.length.toLocaleString()} {kind.toLowerCase()}</small>
-      {#if filtering}<button class="link" onclick={()=>{picks={};reset()}}>Clear filters</button>{/if}
       <span class="gap"></span>
-      {#if kind==='Creatures'}<button class="link" onclick={()=>{sort=sort==='cr'?'name':'cr';reset()}}>{sort==='cr'?'Sort by name':'Sort by CR'}</button>{/if}
-      {#if kind!=='Conditions'}<button class="btn small" title="Open one of these at random" disabled={!hits.length} onclick={pickOne}>Pick one</button>{/if}
+      {#if kind==='Creatures'}<button class="link" title={sort==='cr'?'Sort by name':'Sort by challenge rating'} onclick={()=>{sort=sort==='cr'?'name':'cr';reset()}}>{sort==='cr'?'Sort by name':'Sort by CR'}</button>{/if}
+      {#if kind!=='Conditions'}<button class="btn small" title="Open one of these at random" disabled={!hits.length} onclick={pickOne}>Random</button>{/if}
       {#if kind==='Creatures'}<button class="btn small" onclick={()=>{toolkit.editSlug=undefined;showTool('Statblock Builder')}}>+ New creature</button>{/if}
     </div>
     {#if compendium.status==='loading'}<p>Opening the compendium…</p>{/if}
@@ -97,10 +108,14 @@
 <style>
   .creatures{display:flex;flex-direction:column;min-height:0;flex:1}
   .creatures .results{min-height:0;overflow:auto;overscroll-behavior:contain}
-  .creatures input{flex:none;font-size:12px;padding:6px 9px;margin-bottom:7px}
+  .search{display:flex;gap:6px;margin-bottom:8px;flex:none}
+  .search .input{flex:1;min-width:0;margin:0}
+  .creatures input{font-size:12px;padding:6px 9px}
+  .search button[aria-expanded=true]{background:var(--accent-soft);border-color:var(--accent)}
   .browser{font-size:13px}
   .input{width:100%;margin-bottom:9px}
-  .filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:5px;margin-bottom:9px;flex:none}
+  .filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin-bottom:9px;flex:none}
+  .filters .input:last-of-type:nth-of-type(odd),.filters .link{grid-column:1/-1}
   .filters .input{margin:0;padding:5px 6px;font-size:12px;min-width:0}
   nav,.heading{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px}
   .heading{gap:8px;flex-wrap:wrap}

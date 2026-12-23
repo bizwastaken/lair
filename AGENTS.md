@@ -73,11 +73,13 @@ src-tauri/src/import.rs, updates.rs, wayfarer.rs                                
 
 ## Rules
 
+- Write settings in plain, professional language for first-time users. Name the action or outcome, explain unfamiliar terms and use a short hint when the effect is unclear.
+
 - **Add data features in three places:** the Rust function in `db.rs` (with a test), the command in `lib.rs`, and the matching method in `LairApi` plus both implementations (`tauri.ts`, `local.ts`). Keep `local.ts` behaviour in step with Rust.
 - **Don't break saved worlds.** Schema changes must be additive (`CREATE TABLE IF NOT EXISTS`, `ALTER TABLE ... ADD COLUMN` guarded by a check). Never drop or rename columns that real worlds use.
 - **Page links are by title.** `[[Title]]` links resolve case-insensitively against page titles. Both `extract_links` (Rust) and `extractLinks` (TS) must agree.
 - **Secrets:** `> [!secret]` callouts are DM-only. Anything shown to players (the VTT player view, handouts) must render with `showSecrets: false`.
-- **Styling:** use the CSS variables and primitives in `src/app.css` (`.chip`, `.btn`, `.input`, `.label`, `--bg-*`, `--ink-*`, `--accent`, `--radius`, `--font-display`). Never hard-code colours: palettes swap the variables. Headings use the serif. Keep motion subtle.
+- **Styling:** use the CSS variables and primitives in `src/app.css` (`.chip`, `.btn`, `.input`, `.label`, `--bg-*`, `--ink-*`, `--accent`, `--radius`, `--font-display`). Never hard-code colours: palettes swap the variables. Headings use the serif. Keep motion subtle, and never make anyone wait for it: hover and selected colours change at once, and what opens is readable and clickable from the first frame.
 - **Trim colours:** use `--brass`, `--binding` and `--art-accent` for trim, leather and lettering on pictures. They follow the chosen look (`trim` in palettes.ts), so never hard-code gold or blue.
 - **New tools and screens** need an entry in `src/lib/modules/core.ts`, so they can be switched off. Give it `core` only if other tools stop working without it. A new option needs a field in `prefs.ts` and a row in `settings/options.ts`, and must do something. Give its page as `tab` (`core:<module id>`), and `store` when it already lives in another setting. The row then shows in Settings and behind the options button on the tool. A tool has to be useful the first time it is opened, or say what to do next with a button that does it.
 - **Right-click:** use `showMenu` with a `head`, words and icons, and put long lists in a `sub`. Never draw another menu. Glass that opens over the page uses the `--frost` variables. The VTT and Cartography keep their wheel.

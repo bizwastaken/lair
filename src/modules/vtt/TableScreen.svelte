@@ -1,22 +1,29 @@
 <script lang="ts">
   import {app} from '../../lib/store.svelte';
   import {api} from '../../lib/api';
+  import Row from '../../lib/settings/Row.svelte';
+  import {mapPicture} from './picture';
   import PaneButton from '../../lib/components/PaneButton.svelte';
   import Icon from '../../lib/components/Icon.svelte';
   import type {BattleMap} from '../../lib/types';
+  import MapLibrary,{library} from './MapLibrary.svelte';
+  import {SHELF,change,putMap,readShelf} from './shelf';
   import Battlefield from './Battlefield.svelte';
   import TvControls from './TvControls.svelte';
   import {tv} from './tv.svelte';
   import {ownKey} from './scenery';
-  import {pickImage} from '../../lib/image';
+  import {pickFile,pickFiles,readPicture} from '../../lib/image';
+  import {menu,showMenu,type MenuItem} from '../../lib/contextmenu.svelte';
+  import {groundImage,groundOf,grounds,mapName,squaresIn,type Ground} from './grounds';
+  import {newScene} from './scene';
+  import {readStart} from './tablePrefs';
 
   let maps=$state<BattleMap[]>();
   let id=$state(String(app.settings.tableMap??''));
   const selected=$derived(maps?.find(m=>m.id===id));
   const mapKey=$derived('battle.'+(selected?.id??'blank'));
-  let removing=$state(false),busy=$state(false);
-  let name=$state(''),image=$state('');
-  $effect(()=>{name=selected?.name??'';image=selected?.image??'';removing=false});
+  let busy=$state(false);
+  let field=$state<ReturnType<typeof Battlefield>>();
   const world=app.worldPath;
   let settings=$state(false);
   function panel(open:boolean){tv.panel=open;if(open)settings=false;if(!open){tv.sizing=false;tv.ruler=false}}
@@ -27,84 +34,142 @@
 
   function choose(next:string){
     id=next;
-    removing=false;
     app.setSetting('tableMap',next).catch(()=>app.notify('Could not remember this battlemap.','error'));
   }
-  async function save(map:BattleMap){
+  /** Save a battlemap and open it, unless told to stay. `scene` is what a new one starts with. */
+  async function save(map:BattleMap,{scene,stay}:{scene?:unknown;stay?:boolean}={}){
     if(world!==app.worldPath||busy||!map.name.trim())return;
     busy=true;
     try{
       const saved=await api.saveBattlemap({...map,name:map.name.trim()});
       if(world!==app.worldPath)return;
+      if(scene)await app.setSetting('battle.'+saved.id,scene).catch(()=>{});
       maps=[...(maps??[]).filter(m=>m.id!==saved.id),saved].sort((a,b)=>a.name.localeCompare(b.name));
-      choose(saved.id);
+      if(!stay)choose(saved.id);
+      return saved;
     }catch{app.notify('Could not save this battlemap. Check available storage.','error')}
     finally{busy=false}
   }
-  async function add(){
-    const src=await pickImage(4096);
-    if(!src||world!==app.worldPath)return;
-    let n=1;
-    while(maps?.some(m=>m.name==='Battlemap '+n))n++;
-    await save({id:'',name:'Battlemap '+n,image:src});
+  const taken=()=>(maps??[]).map(m=>m.name);
+  /** Read a picture, or say plainly why not. */
+  async function read(file:File|null){
+    if(!file)return;
+    const picture=await readPicture(file,4096).catch(()=>undefined);
+    if(!picture)app.notify('Gamemaster can’t open “'+file.name+'”. Save it as a PNG, JPG or WebP picture and try again.','error');
+    return picture;
   }
-  async function remove(){
-    if(!selected||busy||world!==app.worldPath)return;
+  /** File a new map under the folder it was added to, and show that folder open. */
+  async function fileUnder(map:BattleMap|undefined,folder:string){
+    if(!map||!folder)return;
+    await app.setSetting(SHELF,change(putMap(readShelf(app.settings[SHELF]),map.id,folder),folder,{closed:false})).catch(()=>app.notify('Could not save the library.','error'));
+  }
+  /** One picture opens straight away. Several go into the library. */
+  async function addPictures(files:File[],folder=''){
+    let added=0;
+    for(const file of files){
+      const picture=await read(file);
+      if(world!==app.worldPath)return;
+      if(!picture)continue;
+      // Squares named in the file set the grid.
+      const across=squaresIn(picture.name,picture.width,picture.height);
+      const saved=await save({id:'',name:mapName(picture.name,taken()),image:picture.url},{stay:files.length>1,scene:across?{...newScene(),...readStart(app.settings.vttStartV1),grid:across}:undefined});
+      if(saved){added++;await fileUnder(saved,folder)}
+    }
+    if(files.length>1&&added)library.open=true;
+    if(files.length>1&&added)app.notify(added===1?'1 battlemap added to your library.':added+' battlemaps added to your library.');
+  }
+  const duplicate=(map:BattleMap)=>save({id:'',name:mapName(map.name,taken()),image:map.image},{stay:true,scene:app.settings['battle.'+map.id]?$state.snapshot(app.settings['battle.'+map.id]):undefined});
+  const addGround=async(kind:Ground,folder:string)=>fileUnder(await save({id:'',name:mapName(grounds[kind][0],taken()),image:groundImage(kind)}),folder);
+  const kinds=Object.entries(grounds) as [Ground,(typeof grounds)[Ground]][];
+  /** A menu under the button that opened it. */
+  function under(e:MouseEvent,items:MenuItem[]){
+    const at=(e.currentTarget as Element).getBoundingClientRect();
+    showMenu(e,items);
+    if(menu.open)menu.open={...menu.open,x:at.left,y:at.bottom+4};
+  }
+  const adding=(folder='')=>[
+    {label:'Choose pictures',icon:'image-plus',run:async()=>addPictures(await pickFiles(),folder)},{sep:true},
+    ...kinds.map(([kind,[label,icon]])=>({label,icon,run:()=>addGround(kind,folder)}))] satisfies MenuItem[];
+  // Changing the picture keeps the last one until another map is opened, in case it was a slip.
+  let before=$state.raw<BattleMap>();
+  async function swap(image:string){
+    if(!selected||image===selected.image)return;
+    const old=$state.snapshot(selected);
+    await save({...old,image});
+    if(selected?.image===image)before=old;
+  }
+  // Pictures dropped anywhere on the VTT become battlemaps.
+  let over=$state(false);
+  const files=(e:DragEvent)=>!!e.dataTransfer?.types.includes('Files');
+  function drop(e:DragEvent){
+    over=false;
+    if(!files(e))return;
+    e.preventDefault();e.stopPropagation();
+    if(!busy)void addPictures([...e.dataTransfer!.files],(e.target as Element).closest?.('[data-folder]')?.getAttribute('data-folder')??'');
+  }
+  async function remove(map:BattleMap){
+    if(busy||world!==app.worldPath)return false;
     busy=true;
     try{
-      const old=selected.id;
+      const old=map.id;
       await api.deleteBattlemap(old);
-      if(world!==app.worldPath)return;
+      if(world!==app.worldPath)return false;
       maps=maps?.filter(m=>m.id!==old);
       delete app.settings['battle.'+old];delete app.settings[ownKey(old)];
       if(tv.key==='battle.'+old)tv.clear();
-      choose('');
-    }catch{app.notify('Could not remove this battlemap.','error')}
+      if(before?.id===old)before=undefined;
+      if(id===old)choose('');
+      return true;
+    }catch{app.notify('Could not delete this battlemap.','error');return false}
     finally{busy=false}
   }
 </script>
-<div class="table">
+<!-- svelte-ignore a11y_no_static_element_interactions -->
+<div class="table" ondragovercapture={e=>{if(files(e)){e.preventDefault();over=true}}} ondragleave={e=>{if(!(e.currentTarget as Element).contains(e.relatedTarget as Node))over=false}} ondropcapture={drop}>
   <header>
     <Icon name="swords" size={19}/><h1>VTT</h1>
-    <select class="input" aria-label="Battle map" disabled={busy} value={id} onchange={e=>choose(e.currentTarget.value)}>
-      <option value="">Blank battle mat</option>
-      {#each maps??[] as m}<option value={m.id}>{m.name}</option>{/each}
-    </select>
-    <button class="btn small ghost" disabled={!maps||busy} onclick={add}>New battlemap</button>
+    <span class="title" title={selected?.name}>{maps?selected?.name??'Blank mat':''}</span>
+    <button class="btn small ghost" title="Clear what you have put on this map" aria-haspopup="menu" disabled={!field?.clearable().length} onclick={e=>under(e,field!.clearable())}>Clear</button>
     <button class="btn small ghost" class:live={tv.open&&!tv.black} aria-expanded={tv.panel} onclick={()=>panel(!tv.panel)}><Icon name="monitor" size={14}/>{!tv.open?'Player screen':tv.black?'TV is black':'TV is on'}</button>
     <button class="btn small ghost" class:live={settings} aria-expanded={settings} onclick={()=>{if(!settings)panel(false);settings=!settings}}><Icon name="settings" size={14}/>Settings</button>
     <PaneButton id="vtt" label="VTT"/>
+    <button class="btn small" class:primary={library.open} aria-expanded={library.open} onclick={()=>library.open=!library.open}><Icon name="library" size={14}/>Library</button>
   </header>
   {#snippet basics()}
     {#if selected}
-    <form onsubmit={e=>{e.preventDefault();if(!removing)save({id,name,image})}}>
-      {#if removing}
-        <span>Delete {selected.name} and its tokens, grid, walls and fog?</span>
-        <button class="btn small" type="button" onclick={()=>removing=false}>Keep</button>
-        <button class="btn small danger" type="button" disabled={busy} onclick={remove}>Delete battlemap</button>
-      {:else}
-        <input class="input" bind:value={name} aria-label="Battlemap name" required/>
-        <button class="btn small" type="button" onclick={async()=>{const src=await pickImage(4096);if(src)image=src}}>{image===selected.image?'Replace image':'Image selected'}</button>
-        <button class="btn small primary" disabled={!name.trim()||busy||name===selected.name&&image===selected.image}>Save</button>
-        <button class="btn small ghost danger" type="button" onclick={()=>removing=true}>Delete battlemap</button>
-      {/if}
-    </form>
+      <Row label="Name"><input class="input" aria-label="Battlemap name" value={selected.name} onchange={e=>{const name=e.currentTarget.value.trim();if(name&&selected)void save({...selected,name});else e.currentTarget.value=selected?.name??''}}/></Row>
+      <Row label="Map">
+        <div class="looks">
+          <button type="button" aria-pressed={!groundOf(selected.image)&&!!selected.image} disabled={busy} onclick={async()=>{const p=await read(await pickFile());if(p)await swap(p.url)}}>{#if selected.image&&!groundOf(selected.image)}<img src={mapPicture(selected.image)} alt=""/>{:else}<span><Icon name="image-plus" size={18}/></span>{/if}{groundOf(selected.image)||!selected.image?'Picture':'Replace'}</button>
+          {#each kinds as [kind,[label]]}<button type="button" aria-pressed={groundOf(selected.image)===kind} disabled={busy} onclick={()=>swap(groundImage(kind))}><img src={mapPicture(groundImage(kind))} alt=""/>{label}</button>{/each}
+        </div>
+      </Row>
+      {#if before&&before.id===selected.id&&before.image!==selected.image}<Row label="Changed by mistake?"><button class="btn small" disabled={busy} onclick={()=>before&&swap(before.image)}>Restore previous map</button></Row>{/if}
     {/if}
   {/snippet}
+  <div class="body">
   <div class="stage">
-  {#if tv.panel}<TvControls id={mapKey} name={selected?.name??'the blank mat'} onclose={()=>panel(false)}/>{/if}
+  {#if over}<div class="dropping">Drop to add to your library</div>{/if}
+  {#if tv.panel}<TvControls id={mapKey} name={selected?.name??'blank mat'} onclose={()=>panel(false)}/>{/if}
   {#if maps}
-    {#key selected?.id}<Battlefield map={selected} bind:settings basics={selected?basics:undefined}/>{/key}
+    {#key selected?.id}<Battlefield bind:this={field} map={selected} bind:settings basics={selected?basics:undefined}/>{/key}
   {/if}
+  </div>
+  {#if library.open&&maps}<MapLibrary {maps} {id} {busy} {choose} {duplicate} {remove} {adding} add={e=>under(e,adding())} rename={(map,name)=>save({...map,name},{stay:true})}/>{/if}
   </div>
 </div>
 <style>
-  .stage{container:stage/inline-size;position:relative;flex:1;min-height:0;display:flex;flex-direction:column}
+  .body{position:relative;flex:1;min-height:0;display:flex}
+  .title{margin-right:auto;min-width:0;max-width:40%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-left:12px;border-left:1px solid var(--line-strong);font:600 15px var(--font-display);color:var(--ink-2)}
+  .stage{container:stage/inline-size;position:relative;flex:1;min-width:0;min-height:0;display:flex;flex-direction:column}
+  .dropping{position:absolute;z-index:20;inset:10px;display:grid;place-items:center;pointer-events:none;font:600 22px var(--font-display);color:var(--ink);background:color-mix(in srgb,var(--bg-raised) 72%,transparent);border:2px dashed var(--accent);border-radius:12px}
+  .looks{display:flex;flex-wrap:wrap;gap:8px}
+  .looks button{display:grid;gap:4px;font:12px var(--font-ui);color:var(--ink-2);text-align:left}
+  .looks img,.looks span{width:76px;height:52px;object-fit:cover;border:1px solid var(--line-strong);border-radius:var(--radius-sm);background:var(--bg-raised);display:grid;place-items:center}
+  .looks button[aria-pressed=true]{color:var(--accent);font-weight:600}
+  .looks button[aria-pressed=true] img{outline:2px solid var(--accent);outline-offset:1px}
   .live{color:var(--accent)}
-  .table{height:100%;display:flex;flex-direction:column;background:var(--bg-note)}
-  header{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:6px 15px;border-bottom:1px solid var(--line);color:var(--accent);font-size:13px}
-  form{display:flex;gap:10px;flex-wrap:wrap;align-items:center;font-size:13px}
-  h1{font:600 24px var(--font-display);margin:4px auto 0 0;color:var(--ink)}
-  select.input{width:clamp(140px,28%,320px);font-size:13px}
-  form input{flex:1 0 100%}
+  .table{container:table/inline-size;height:100%;display:flex;flex-direction:column;background:var(--bg-note)}
+  header{position:relative;z-index:2;display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:6px 15px;border-bottom:1px solid var(--line);color:var(--accent);font-size:13px}
+  h1{font:600 24px var(--font-display);margin:4px 4px 0 0;color:var(--ink)}
 </style>

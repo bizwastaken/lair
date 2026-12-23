@@ -30,6 +30,8 @@
   const wide=$derived(wideTool(tool)&&(!inDock(tool)||detached[tool.name]));
   const parts=$derived(app.prefs.travelParts);
   const popped=$derived(detached[tool.name]);
+  let browsing=$state(false);
+  $effect(()=>{if(toolkit.creature)browsing=false});
   const following=$derived.by(()=>{
     if(tool.name!=='Creatures'||!app.prefs.creatureFollow)return;
     const c=initiative.combat;
@@ -56,17 +58,22 @@
     {:else if tool.name==='Initiative'}
       <InitiativeWidget inspect={inspectCreature} paired/>
     {:else if tool.name==='Creatures'}
-      {#if !dock.query&&(toolkit.creature||following)}
+      {#if toolkit.creature||following}
         <div class="follow">
-          {#if toolkit.creature}
-            <button class="btn small ghost" onclick={()=>toolkit.creature=undefined}><Icon name="x" size={13}/>{following?'Follow turns':'Browse creatures'}</button>
-          {:else if following}
-            <span>{following.id===initiative.current?.id?'Current turn':'Next creature'}</span>
-            <button class="btn small ghost" onclick={()=>inspectCreature(following!.slug!)}><Icon name="pin" size={13}/>Hold creature</button>
+          {#if toolkit.creature||!browsing}
+            <button class="btn small ghost" onclick={()=>{browsing=true;toolkit.creature=undefined}}><Icon name="arrow-left" size={13}/>Browse creatures</button>
+          {/if}
+          {#if following}
+            {#if toolkit.creature||browsing}
+              <button class="btn small ghost" onclick={()=>{browsing=false;toolkit.creature=undefined;dock.query=''}}>Follow turns</button>
+            {:else}
+              <span>{following.id===initiative.current?.id?'Current turn':'Next creature'}</span>
+              <button class="btn small ghost" onclick={()=>inspectCreature(following!.slug!)}><Icon name="pin" size={13}/>Hold creature</button>
+            {/if}
           {/if}
         </div>
       {/if}
-      <ReferenceBrowser creatures bind:q={dock.query} turn={following?.slug}/>
+      <ReferenceBrowser creatures bind:q={dock.query} turn={browsing?undefined:following?.slug}/>
     {:else if tool.name==='Threads'}<ThreadsTool/>
     {:else if tool.name==='Dice'}<DiceWidget />
     {:else if tool.name==='Soundbar'}<SoundWidget />

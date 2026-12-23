@@ -280,10 +280,11 @@
 
 <style>
   header { display:flex; align-items:center; gap:4px; padding:0 12px; min-height:44px; border-bottom:1px solid var(--line); }
-  nav { display:flex; flex:1; min-width:0; gap:6px; align-self:stretch; }
-  nav button { flex:1; justify-content:center; display:flex; align-items:center; gap:5px; padding:0 2px; font-size:13px; white-space:nowrap; color:var(--ink-2); border-bottom:2px solid transparent; margin-bottom:-1px; }
+  nav { display:flex; flex:1; min-width:0; gap:clamp(10px,6%,28px); align-self:stretch; padding-left:4px; }
+  nav button { flex:0 0 auto; justify-content:center; display:flex; align-items:center; gap:5px; padding:0 2px; font-size:13px; white-space:nowrap; color:var(--ink-2); border-bottom:2px solid transparent; margin-bottom:-1px; }
   nav button:hover,nav [aria-pressed=true],.close:hover { color:var(--accent); }
   nav [aria-pressed=true] { border-color:var(--accent); font-weight:600; }
+  @media(max-width:370px){nav{gap:8px}nav button{font-size:12px}nav button :global(svg){display:none}}
   .close { display:grid; place-items:center; width:32px; height:32px; color:var(--ink-2); }
   .body { overflow:auto; overscroll-behavior:contain; padding:14px 16px; font-size:14px; border-radius:inherit; }
   .show { min-height:92px; margin:16px 0 12px; }
