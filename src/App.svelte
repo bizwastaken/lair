@@ -17,6 +17,8 @@
   import NoteWindow from './lib/components/NoteWindow.svelte';
   import {fit,resize,setSize} from './lib/screenFit.svelte';
   import TabGhost from './lib/components/TabGhost.svelte';
+  import ToolOptions from './lib/settings/ToolOptions.svelte';
+  import {moduleForView} from './lib/modules/core';
   import NoteTabs from './lib/components/NoteTabs.svelte';
   import PageScreen from './lib/components/PageScreen.svelte';
   import TypeScreen from './lib/components/TypeScreen.svelte';
@@ -240,6 +242,7 @@
         <Icon name="search" size={15}/><span>Search notes</span>{#if app.prefs.shortcutHints}<kbd>{shortcut('app:search').replace(' + ',' ')}</kbd>{/if}
       </button>
       {#if updates.available}<button class="glyph" title={updates.available+' available'} onclick={()=>app.go({name:'settings'})}><Icon name="flag" size={15}/></button>{/if}
+      {#if !panel}<ToolOptions module={moduleForView(app.view.name)} glyph/>{/if}
       <ToolsMenu/>
       <button class="glyph dock-toggle" aria-expanded={combatOpen} onclick={toggleDock}
         title={hinted((combatOpen?'Hide':'Show')+' right sidebar','sidebar:right')}><Icon name="panel-right" size={17}/></button>

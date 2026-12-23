@@ -83,7 +83,7 @@
       ['Templates', 'layers', () => app.openGallery(),'Templates'],
       ['Timeline', 'chart-gantt', () => app.go({ name: 'timeline' }),'timeline'],
       ['Cartography', 'map', () => app.go({ name: 'maps' }),'maps'],
-      ['Relationship graph', 'network', () => app.go({ name: 'graph' }),'graph'],
+      ['Relationship graph', 'network', () => app.go({ name: 'graph', tab: 'all' }),'graph'],
       ['Sidekick', 'feather', () => showTool('Sidekick'),'Sidekick'],
       ['Roll tables', 'list-ordered', () => showTool('Roll Tables'),'Roll Tables'],
       ['Creature Pane','skull',()=>showTool('Creatures'),'Creatures'],

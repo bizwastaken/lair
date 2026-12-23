@@ -1,6 +1,8 @@
 <script lang="ts">
+  import {untrack} from 'svelte';
   import {app} from '../store.svelte';
   import {showMenu} from '../contextmenu.svelte';
+  import StarterNote from './StarterNote.svelte';
   import {compendium,type Entry} from './compendium.svelte';
   import {drawer} from './reference.svelte';
   import {sellOne,reverseSale,pricePercent,shopCatalogue,copper,priceText,stockPrice,basePrice,type Shop,type StockLine} from './tableMath';
@@ -18,7 +20,7 @@
   compendium.load();
   const kinds=['General goods','Armoury','Herbalist','Supplies','Outfitter','Curios'];
   const saved=$derived((app.settings.shopsV1 as Shop[]|undefined)??[]);
-  const blank=():Shop=>({id:'',name:'',kind:'General goods',percent:100,till:0,stock:[]});
+  const blank=():Shop=>({id:'',name:'',kind:app.prefs.shopTrade,percent:app.prefs.shopPercent,till:0,stock:[]});
   const initial=()=>{
     const found=saved.find(s=>s.id===toolkit.shop)??saved[0];
     toolkit.shop=undefined;
@@ -30,7 +32,7 @@
   const price=(cp:number)=>localPrice(cp,money.current);
   $effect(()=>{if(toolkit.shop)choose(initial())});
   const catalog=$derived(catalogFor(app.pages,app.settings[tableKey] as Edits));
-  let trade=$state('General goods'),count=$state(8);
+  let trade=$state(untrack(()=>app.prefs.shopTrade)),count=$state(untrack(()=>app.prefs.shopLines));
   let generator=$state(!initialShop.id);
   const stockFor=(key:string)=>catalog.find(s=>s.folder==='Shops'&&s.name===key);
   function stockOptions(key:string){
@@ -50,7 +52,7 @@
     return {line,item,cost,name:line.name??item?.name,base:basePrice(line,cost),price:stockPrice(line,cost,shop)};
   }));
   const value=$derived(inventory.reduce((sum,row)=>sum+row.price*row.line.qty,0));
-  const variation=()=>Math.floor(Math.random()*21)-10;
+  const variation=()=>Math.floor(Math.random()*(app.prefs.shopVariation*2+1))-app.prefs.shopVariation;
   function editPrice(line:StockLine,input:HTMLInputElement,base:number){
     const next=copper(input.value);
     if(next){line.baseCp=next;persist()}
@@ -240,7 +242,7 @@
     </div>
   {/if}
   <input class="input" type="search" placeholder="Find goods or type a custom item"  disabled={!shop.name.trim()} bind:value={q}/>
-  {#if compendium.status==='missing'}<p>Choose a shared compendium in Settings to search additional goods.</p>{/if}
+  {#if compendium.status==='missing'}<StarterNote/>{/if}
   {#if q.trim()}
     <div class="line">
       <input class="input" aria-label="Custom item price" placeholder="Base price, e.g. 2 gp 5 sp" bind:value={customPrice}/>

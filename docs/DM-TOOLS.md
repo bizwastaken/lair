@@ -10,6 +10,14 @@ Use **+** beside Atlas, Factions or another collection to choose the kind of not
 
 The sidebar holds the Dashboard, Cartography and note index. Use the upper toolbar for search and tools while reading or writing. VTT, Timeline, Webs and Boards sit below the notes.
 
+## Make a tool work your way
+
+Every tool and screen has an options button (the sliders) in its top bar, or right-click the tool and choose **Options**. The options open beside the tool, so you can see each change as you make it. **Reset** puts that tool back to how it came. The same options are in **Settings**, under Built-in module options, and the settings search finds them by name. Sidekick has its own page instead.
+
+## The free rules
+
+Creatures, Compendium, Encounter Builder, Shops and Rules work straight away, using the free D&D rules (System Reference Document 5.2.1): 330 creatures, their spells and items, and the conditions. If you have a compendium of your own, press **Choose folder** in any of those tools, or in **Settings → Campaign → Shared assets folder**, and pick the folder that holds compendium.json.gz. Yours then replaces the free rules, and encounters you already saved find the same creature in it by name. **Keep these** hides the note.
+
 ## Create
 
 Click + Create beside Notes or press Alt + N. Canvas starts a new board. Card opens the template gallery, including your saved templates. Timeline opens the chronicle. Relation tree is also available in Webs. Choose a starting page and up to three levels of connections. You can exclude wiki links to focus on relationships and parent pages.
