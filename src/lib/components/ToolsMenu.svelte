@@ -9,9 +9,9 @@
   import {detached} from '../panes.svelte';
   import Icon from './Icon.svelte';
 
-  // Only tools that open beside the page. Those that open as a page are at the foot of the notes sidebar.
+  // Only tools that open beside the page. Builders and added modules are under Modules, at the foot of the notes sidebar.
   const sections=$derived([
-    {title:'Beside your page',list:availableTools().filter(t=>!wideTool(t))}
+    {title:'Beside your page',list:availableTools().filter(t=>!wideTool(t)&&!('module' in t))}
   ].filter(s=>s.list.length));
   let root:HTMLElement, trigger:HTMLButtonElement;
   let open=$state(false);

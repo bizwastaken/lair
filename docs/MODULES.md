@@ -63,7 +63,7 @@ gamemaster.panel((values) => [
 
 | Call | What it does |
 | --- | --- |
-| `panel(draw)` | Adds a tool to the Tools menu. `draw(values)` returns blocks, and may be async. It runs again after every input, button or `refresh()`. |
+| `panel(draw)` | Adds a tool to the Modules panel, at the bottom of the notes sidebar. `draw(values)` returns blocks, and may be async. It runs again after every input, button or `refresh()`. |
 | `refresh()` | Draw the panel again. |
 | `command({id, name, icon}, run)` | Adds a command to search (Ctrl/Cmd + K) and to Settings › Hotkeys. |
 | `on(event, fn)` | Listen for an event. Returns a function that stops listening. |

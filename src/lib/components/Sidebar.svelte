@@ -3,7 +3,8 @@
   import { app } from '../store.svelte';
   import { api } from '../api';
   import PaneButton from './PaneButton.svelte';
-  import {toolkit,showTool,isOpen,toggleTool,tools,toolOn,wideTool,type Tool} from '../toolkit.svelte';
+  import ModulesPanel from './ModulesPanel.svelte';
+  import {toolkit,showTool,isOpen,toggleTool,tools,toolOn,type Tool} from '../toolkit.svelte';
   import {drawer} from '../tools/reference.svelte';
   import Icon from './Icon.svelte';
   import type { PageSummary } from '../types';
@@ -19,9 +20,6 @@
   let { help }:{help:()=>void} = $props();
   const canSwitch=api.backend==='sqlite';
   const viewOn=(view:string)=>app.moduleOn(moduleForView(view)?.id??'');
-  // Tools that open as a page. The rest open in the right sidebar, from the Tools menu.
-  const names:Partial<Record<Tool['name'],string>>={'Encounter Builder':'Encounters','Statblock Builder':'Statblocks'};
-  const pageTools=$derived(tools.filter(t=>wideTool(t)&&toolOn(t.name)));
   let filter = $state('');
   let collapsed = $state<Record<string, boolean>>({});
 
@@ -36,7 +34,7 @@
     ]]
   ] as const;
   const recordsOf=(key:string)=>key?(app.settings[key] as {id:string;name:string}[]|undefined)??[]:[];
-  // Assets lists what the DM has saved. An empty one would only repeat the buttons below.
+  // Assets lists what the DM has saved. An empty one would only repeat the Modules panel.
   const listed=(item:readonly [string,string,Tool['name'],string])=>toolOn(item[2])&&(!item[3]||recordsOf(item[3]).length>0);
   function openResource(tool:Tool['name'],id?:string){
     drawer.close();
@@ -279,13 +277,7 @@
     {/if}
     {#if !groups.length}<div class="no-results">No matching notes</div>{/if}
   </nav>
-  {#if pageTools.length}
-  <nav class="atlas" aria-label="Page tools">
-    {#each pageTools as tool (tool.name)}
-      <button class:chosen={isOpen(tool.name)} title={hinted(tool.name,'tool:'+tool.name)} onclick={()=>openResource(tool.name)}><Icon name={tool.icon} size={16}/>{names[tool.name]??tool.name}</button>
-    {/each}
-  </nav>
-  {/if}
+  <ModulesPanel pick={name=>{drawer.close();showTool(name)}}/>
   <footer>
     <button class="folder" title={app.worldPath ?? 'Campaign settings'} onclick={() => app.go({name:'settings',tab:'campaign'})}
       oncontextmenu={e=>showMenu(e,[{label:'Bookshelf',icon:'book-open',disabled:!canSwitch,run:()=>app.closeWorld()},{label:'Settings',icon:'settings',run:()=>app.go({name:'settings',tab:'campaign'})}])}>
@@ -311,8 +303,8 @@
   .brand { display:flex; align-items:center; gap:8px; padding:13px 4px 11px; font:650 clamp(20px,1.75vw,25px)/1 var(--font-display); letter-spacing:-.025em; }
   .shortcuts { padding-bottom:9px; }
   .shortcuts button { display:flex; align-items:center; gap:9px; width:100%; padding:8px 9px; font-size:13.5px; font-weight:500; color:var(--ink-2); border-radius:var(--radius-sm); }
-  .shortcuts button :global(svg), .atlas button :global(svg), footer button :global(svg) { color:var(--nav-accent); }
-  .sidebar .chosen, .shortcuts button:hover, .atlas button:hover { background:color-mix(in srgb,var(--nav-ink) 10%, transparent); color:var(--nav-ink); }
+  .shortcuts button :global(svg), footer button :global(svg) { color:var(--nav-accent); }
+  .sidebar .chosen, .shortcuts button:hover { background:color-mix(in srgb,var(--nav-ink) 10%, transparent); color:var(--nav-ink); }
   .sidebar .chosen { box-shadow:inset 2px 0 var(--nav-accent); }
   .find { display:flex; align-items:center; gap:10px; padding:0 3px 6px; }
   .find > button { display:flex; align-items:center; gap:3px; font:550 12px var(--font-ui); color:var(--nav-accent); padding:6px 0 }
@@ -451,9 +443,7 @@
   }
   footer button { display:flex; align-items:center; justify-content:center; }
   .no-results { color:var(--ink-3); font-size:13px; padding:10px; }
-  .atlas,footer { display:flex; border-top:1px solid var(--line); }
-  .atlas { display:grid; grid-template-columns:repeat(auto-fit,minmax(68px,1fr)); padding:5px 0; }
-  .atlas button { display:grid; white-space:nowrap; gap:6px; justify-items:center; font-size:11px; padding:7px 0; color:var(--ink-2); }
+  footer { display:flex; border-top:1px solid var(--line); }
   footer { align-items:center; padding:8px 3px; gap:5px; }
   footer button { color:var(--ink-2); width:25px; height:32px; }
   footer button:hover { color:var(--nav-accent); }
