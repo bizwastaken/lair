@@ -1,6 +1,8 @@
 // Behaviour options (setting `prefsV1`). Looks live in styleSettings.ts.
 // Defaults match how Gamemaster behaved before the option existed, unless noted.
 import type {Settings} from './types';
+import {readButtons,usualButtons,type TimerButton} from './timer.ts';
+import type {TimerSound} from './timerSound';
 
 export interface Prefs {
   startView:'last'|'home';
@@ -49,6 +51,16 @@ export interface Prefs {
   travelUnit:'mi'|'km';
   travelParts:string[];
   restChance:number;
+  timerButtons:TimerButton[];
+  /** Seconds the − and + buttons change it by. */
+  timerStep:string;
+  timerBar:boolean;
+  /** Seconds left when the time changes colour. 0 is never. */
+  timerWarn:number;
+  timerEnd:'stop'|'over'|'repeat';
+  timerSound:TimerSound;
+  timerVolume:number;
+  timerMessage:boolean;
   purseSplit:boolean;
   purseAsk:boolean;
   threadKinds:string[];
@@ -93,6 +105,7 @@ export const prefDefaults:Prefs={
   fightRows:'normal',fightBudget:true,bloodied:true,creatureFollow:true,creatureSort:'name',statText:100,statTabs:true,
   diceSet:['4','6','8','10','12','20','100'],diceEdge:true,diceWorking:true,diceNaturals:false,
   travelHours:8,travelUnit:'mi',travelParts:['weather','rest','map','calendar'],restChance:50,
+  timerButtons:usualButtons,timerStep:'60',timerBar:false,timerWarn:0,timerEnd:'stop',timerSound:'off',timerVolume:70,timerMessage:true,
   purseSplit:true,purseAsk:false,
   threadKinds:['Thread','Quest','Promise','Loose end','Task','Objective','Event'],threadRows:6,
   encounterRows:40,encounterSort:'name',encounterParty:true,
@@ -106,12 +119,13 @@ export const prefDefaults:Prefs={
 
 export const prefLimits={
   toastSeconds:[2,10,1],previewDelay:[100,1500,100],diceLog:[10,100,10],fadeSeconds:[0,5,0.2],soundTarget:[-26,-12,1],
-  statText:[80,150,5],travelHours:[4,16,1],restChance:[0,100,5],threadRows:[3,30,1],encounterRows:[10,100,10],
+  statText:[80,150,5],travelHours:[4,16,1],restChance:[0,100,5],timerWarn:[0,60,5],timerVolume:[10,100,10],threadRows:[3,30,1],encounterRows:[10,100,10],
   shopLines:[1,30,1],shopPercent:[50,200,5],shopVariation:[0,50,5],webNames:[9,20,1],boardGrid:[5,50,5],listRows:[20,200,20],previewFacts:[0,8,1]
 } as const;
 export const prefChoices={
   startView:['last','home'],linkTarget:['here','beside'],travelPace:['Slow','Normal','Fast'],
   fightRows:['small','normal','large'],creatureSort:['name','cr'],travelUnit:['mi','km'],encounterSort:['name','cr'],
+  timerStep:['10','30','60','300'],timerEnd:['stop','over','repeat'],timerSound:['off','chime','bell','drum','horn'],
   shopTrade:['General goods','Armoury','Herbalist','Supplies','Outfitter','Curios'],
   timelineView:['chronicle','line','years','months','days'],websTab:['all','relations','family','factions','hierarchy'],
   compendiumOpen:['Creatures','Items','Spells','Conditions'],rulesOpen:['All','Rules','Conditions','Spells'],
@@ -140,6 +154,7 @@ export function readPrefs(settings:Settings):Prefs{
     const list=saved[key];
     if(Array.isArray(list))out[key]=prefDefaults[key].filter(v=>list.includes(v));
   }
+  out.timerButtons=readButtons(saved.timerButtons)??usualButtons.map(b=>({...b}));
   if(typeof saved.newNoteType==='string')out.newNoteType=saved.newNoteType;
   if(saved.hotkeys&&typeof saved.hotkeys==='object')
     for(const [id,combo] of Object.entries(saved.hotkeys))if(typeof combo==='string')out.hotkeys[id]=combo;
