@@ -1601,7 +1601,7 @@
 <style>
   .map-screen{position:relative;height:100%;overflow:hidden;background:var(--bg-app);container-type:inline-size;--bar-height:76px}
   /* Every panel over the map is the same sheet of frosted glass, so the map stays the loudest thing here. */
-  .float{background:color-mix(in srgb,var(--bg-raised) 88%,transparent);backdrop-filter:blur(16px) saturate(1.3);-webkit-backdrop-filter:blur(16px) saturate(1.3);
+  .float{background:color-mix(in srgb,var(--bg-raised) 88%,transparent);backdrop-filter:blur(16px) saturate(1.3);
     border:1px solid color-mix(in srgb,var(--ink) 16%,transparent);border-radius:max(8px,var(--radius));box-shadow:0 4px 18px #0003;color:var(--ink)}
   .bar{position:absolute;z-index:5;top:14px;left:14px;right:14px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;padding:5px 6px 5px 10px}
   .trail,.tools{display:flex;align-items:center;gap:2px;min-width:0;white-space:nowrap}

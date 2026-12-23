@@ -73,7 +73,7 @@ svg{position:absolute;z-index:8;translate:-50% -50%;overflow:visible;pointer-eve
 @keyframes turn{from{opacity:0;scale:.82;rotate:-14deg}}
 .fan{animation:fan .12s ease-out}
 @keyframes fan{from{opacity:0;scale:.93}}
-.frost{position:absolute;z-index:7;pointer-events:none;backdrop-filter:blur(9px) saturate(1.3);-webkit-backdrop-filter:blur(9px) saturate(1.3);animation:clear .14s ease-out}
+.frost{position:absolute;z-index:7;pointer-events:none;backdrop-filter:blur(9px) saturate(1.3);animation:clear .14s ease-out}
 .under{position:absolute;z-index:7;aspect-ratio:1;translate:-50% -50%;border-radius:50%;pointer-events:none;box-shadow:0 10px 34px #0006,0 0 0 1px color-mix(in srgb,var(--ink) 14%,transparent);animation:clear .14s ease-out}
 @keyframes clear{from{opacity:0}}
 @media (prefers-reduced-motion:reduce){svg,.fan,.frost,.under{animation:none}}
@@ -86,7 +86,7 @@ text{font:600 15px var(--font-display);fill:var(--ink);pointer-events:none;user-
 .open>path,g[role]:hover>path,g[role]:hover>circle,g[role]:focus-visible>path{fill:color-mix(in srgb,var(--accent) 80%,transparent)}
 .hub:focus-visible:not(:hover)>circle{stroke:var(--accent);stroke-width:2}
 .open>text,g[role]:hover>text,g[role]:not(.hub):focus-visible>text{fill:var(--accent-ink)}
-.extra{position:absolute;z-index:8;translate:-50% -50%;padding:6px 14px;font:600 13px var(--font-ui);color:var(--ink);background:color-mix(in srgb,var(--bg-raised) 72%,transparent);backdrop-filter:blur(9px) saturate(1.3);-webkit-backdrop-filter:blur(9px) saturate(1.3);border:1px solid color-mix(in srgb,var(--ink) 16%,transparent);border-radius:20px;box-shadow:0 6px 16px #0005}
+.extra{position:absolute;z-index:8;translate:-50% -50%;padding:6px 14px;font:600 13px var(--font-ui);color:var(--ink);background:color-mix(in srgb,var(--bg-raised) 72%,transparent);backdrop-filter:blur(9px) saturate(1.3);border:1px solid color-mix(in srgb,var(--ink) 16%,transparent);border-radius:20px;box-shadow:0 6px 16px #0005}
 .title{pointer-events:none;max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .extra:not(.title):hover{color:var(--danger)}
 i{position:absolute;z-index:7;width:10px;height:10px;translate:-50% -50%;border-radius:50%;background:var(--accent);box-shadow:0 0 0 3px #fff8}
