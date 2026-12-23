@@ -70,6 +70,41 @@ export function parseDate(s: unknown): GDate | null {
   return { year: +m[1], month: +m[2] - 1, day: +m[3] };
 }
 
+/** A date that comes round every year, written as Calendarium does: *-10-16, *-03-[21-23], or [1990-*]-10-08 from a set year. */
+export interface Yearly { from: number | null; to: number | null; month: number; day: number; last: number }
+export function parseYearly(s: unknown): Yearly | null {
+  if (typeof s !== 'string') return null;
+  const m = /^\s*(?:\*|\[(-?\d{1,6})-(\*|-?\d{1,6})\])-(\d{1,2})-(?:(\d{1,2})|\[(\d{1,2})-(\d{1,2})\])\s*$/.exec(s);
+  if (!m) return null;
+  const day = +(m[4] ?? m[5]);
+  return { from: m[1] ? +m[1] : null, to: m[2] && m[2] !== '*' ? +m[2] : null, month: +m[3] - 1, day, last: Math.max(day, +(m[6] ?? day)) };
+}
+/** When a yearly date falls in one year, or null when it doesn't. */
+export function yearlyIn(c: Calendar, y: Yearly, year: number): { start: GDate; end: GDate | null } | null {
+  if (y.from !== null && year < y.from || y.to !== null && year > y.to) return null;
+  const start = { year, month: y.month, day: y.day };
+  if (!validDate(c, start)) return null;
+  const last = Math.min(y.last, monthDays(c, year, y.month));
+  return { start, end: last > y.day ? { ...start, day: last } : null };
+}
+export function fmtYearly(c: Calendar, y: Yearly) {
+  const days = y.last > y.day ? `${y.day} to ${y.last}` : String(y.day);
+  const range = y.from === null ? '' : y.to === null ? `, from ${yearLabel(c, y.from)}` : `, ${yearLabel(c, y.from)} to ${yearLabel(c, y.to)}`;
+  return `${days} ${c.months[y.month]?.name ?? `Month ${y.month + 1}`}, every year${range}`;
+}
+/** A stored date as people read it, or '' when it isn't one. */
+export function fmtStored(c: Calendar, value: unknown) {
+  const d = parseDate(value), y = parseYearly(value);
+  return validDate(c, d) ? fmtLong(c, d) : y && c.months[y.month] ? fmtYearly(c, y) : '';
+}
+/** How long two dates cover, both days included, in the largest unit that reads well. */
+export function fmtSpan(c: Calendar, start: GDate, end: GDate) {
+  const some = (n: number, unit: string) => `${n.toLocaleString('en')} ${unit}${n === 1 ? '' : 's'}`;
+  const after = addDays(c, end, 1), months = (after.year - start.year) * c.months.length + after.month - start.month - Number(after.day < start.day);
+  const years = Math.floor(months / Math.max(1, c.months.length));
+  return years >= 2 ? some(years, 'year') : months >= 2 ? some(months, 'month') : some(absDay(c, after) - absDay(c, start), 'day');
+}
+
 export const fmtIso = (d: GDate) => `${d.year}-${String(d.month + 1).padStart(2, '0')}-${String(d.day).padStart(2, '0')}`;
 
 /** Days since the start of year 1 (negative before it). */

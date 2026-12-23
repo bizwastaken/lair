@@ -5,7 +5,7 @@
   import { allFields } from '../props/fields';
   import { compareValues, defaultColumns } from '../props/reference';
   import { cardTypeIds } from '../seed';
-  import { fmtLong, parseDate, validDate } from '../calendar';
+  import { fmtStored } from '../calendar';
   import { linkTitle } from '../links';
   import Icon from './Icon.svelte';
 
@@ -71,8 +71,7 @@
   }
   function display(raw: string, field: Field) {
     if (field.kind !== 'gamedate') return raw;
-    const d = parseDate(raw);
-    return validDate(app.calendar,d) ? fmtLong(app.calendar,d) : raw;
+    return fmtStored(app.calendar,raw) || raw;
   }
 
   const used = $derived(new Set([...fields.keys()].filter(k => full.some(p => value(p,k)))));

@@ -5,7 +5,7 @@
   import { referenceRows } from '../props/reference';
   import { linkTitle, WIKILINK } from '../links';
   import { cardTypeIds } from '../seed';
-  import { fmtLong, parseDate, validDate } from '../calendar';
+  import { fmtStored } from '../calendar';
   import type { PageSummary } from '../types';
 
   type Preview = {
@@ -45,14 +45,13 @@
       const facts=referenceRows(fields,key).slice(0,3).map(f=>({
         label:f.label,value:linkTitle(String(note?.props[f.key]))
       }));
-      const date=parseDate(p.date);
       const excerpt=(note?.body??'').replace(/%%[\s\S]*?(?:%%|$)/g,'')
         .replace(/^\s*([~]{3,}|[\x60]{3,})[^\n]*\n[\s\S]*?^\s*\1\s*$/gm,'')
         .split(/\r?\n/).map(s=>s.trim()).find(s=>s && !/^(?:#|>|!\[|---|[-*]\s*\[|[-*]$)/.test(s));
       const text=(p.summary||excerpt||'').replace(WIKILINK,(_,title,alias)=>alias||title)
         .replace(/\[([^\]]+)\]\([^)]+\)/g,'$1').replace(/\*\*|__|\x60/g,'').slice(0,300);
       preview={page:p,kind:p.subtype||type?.name||'Note',facts,text,
-        date:validDate(app.calendar,date)?fmtLong(app.calendar,date):'',
+        date:fmtStored(app.calendar,p.date),
         x:Math.max(8,Math.min(e.clientX,innerWidth-360)),y:e.clientY};
     }, app.prefs.previewDelay);
   }

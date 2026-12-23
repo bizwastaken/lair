@@ -45,6 +45,9 @@ export function showMenu(e: MouseEvent, items: MenuItem[]) {
   e.preventDefault();
   e.stopPropagation();
   if (!items.length) return;
+  // Some places add their own items above a page's menu. Its heading still comes first.
+  const head = items.findIndex((it) => it.head);
+  if (head > 0) items = [items[head], ...items.filter((_, i) => i !== head)];
   menu.open = { pane:(e.target as Node)?.ownerDocument?.body.dataset.pane, x: e.clientX, y: e.clientY, items };
 }
 
@@ -85,6 +88,7 @@ export function pageMenu(id: string, locked = false): MenuItem[] {
     { label: 'Open', icon: 'file-text', run: () => app.go({ name: 'page', id }) },
     { label: 'Open beside', icon: 'columns-2', hint: 'Ctrl click', run: () => app.openSplit(id) },
     { label: 'Open in its own window', icon: 'popout', run: () => app.popNote(id) },
+    ...(app.moduleOn('webs') ? [{ label: 'Show connections', icon: 'network', run: () => app.go({ name: 'graph', tab: 'all', focus: id }) }] : []),
     { sep: true },
     { label: 'Show to players', icon: 'eye', run: () => void (app.playerView = id) },
     ...tvPicture(app.asset(p.banner), p.title),

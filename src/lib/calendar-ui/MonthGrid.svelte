@@ -25,7 +25,7 @@
     type Cell = { events: typeof app.dated; periods: { d: (typeof app.dated)[number]; label: boolean }[] };
     const map = new Map<number, Cell>();
     const cell = (day: number) => map.get(day) ?? (map.set(day, { events: [], periods: [] }), map.get(day)!);
-    for (const d of app.dated) {
+    for (const d of app.datedIn(year)) {
       const s = absDay(cal, d.start);
       const e = d.end ? Math.max(s, absDay(cal, d.end)) : s;
       if (e < first || s > last) continue;

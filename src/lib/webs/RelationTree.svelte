@@ -5,11 +5,12 @@
   import NodeCard from './NodeCard.svelte';
   import PanZoom from './PanZoom.svelte';
   import Scenery from '../components/Scenery.svelte';
+  import NoteFind from './NoteFind.svelte';
   import {connections,relationTree} from './relations';
 
   let data=$state.raw<{relations:Relation[];links:[string,string][]}>();
   let failed=$state(false);
-  let focus=$state('');
+  const focus=$derived(app.view.name==='graph'?app.view.focus??'':'');
   let depth=$state(1);
   let includeLinks=$state(true);
   Promise.all([api.listRelations(),api.graph()]).then(([relations,graph])=>{
@@ -22,11 +23,7 @@
 </script>
 
 <div class="controls glass">
-  <label>Start from
-    <select class="input" value={root} onchange={e=>focus=e.currentTarget.value} disabled={!roots.length}>
-      {#each roots as p}<option value={p.id}>{p.title}</option>{/each}
-    </select>
-  </label>
+  <NoteFind pages={roots} placeholder="Start from a note" onpick={id=>app.go({name:'graph',tab:'relations',focus:id})}/>
   <label>Depth
     <select class="input" bind:value={depth}>
       {#each [1,2,3] as n}<option value={n}>{n}</option>{/each}
@@ -42,7 +39,7 @@
       </svg>
       {#each tree.nodes as n (n.id)}
         {@const page=app.pageById.get(n.id)}
-        {#if page}<NodeCard {page} x={n.x} y={n.y} w={202} h={60} focus={n.id===root} centre={()=>focus=n.id} sub={n.sub}/>{/if}
+        {#if page}<NodeCard {page} x={n.x} y={n.y} w={202} h={60} focus={n.id===root} centre={()=>app.go({name:'graph',tab:'relations',focus:n.id})} sub={n.sub}/>{/if}
       {/each}
     </PanZoom>
   {/key}
