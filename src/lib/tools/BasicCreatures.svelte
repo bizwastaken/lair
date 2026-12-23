@@ -16,6 +16,14 @@
     box.style.left=Math.max(8,Math.min(at.right,innerWidth-8)-size.width)+'px';
     box.style.top=Math.max(8,at.top-size.height-6)+'px';
   }
+  // Escape closes only this list, not the panel it sits in.
+  function escape(e:KeyboardEvent){
+    if(e.key!=='Escape'||!open)return;
+    e.preventDefault();
+    e.stopPropagation();
+    box.hidePopover();
+    button.focus();
+  }
   function add(entry:Entry,name:string){
     // Commoners are bystanders. Everyone else is there to fight.
     initiative.addCreature(entry,count??1,name==='Commoner'?'ally':'foe');
@@ -24,8 +32,8 @@
   }
 </script>
 
-<button class="btn sm ghost" bind:this={button} popovertarget={id} title="Add basic creature" aria-label="Add basic creature" aria-expanded={open}><Icon name="user-plus" size={15}/></button>
-<div class="basics" {id} popover="auto" bind:this={box} ontoggle={place} role="dialog" aria-label="Add basic creature">
+<button class="btn sm ghost" bind:this={button} popovertarget={id} title="Add basic creature" aria-label="Add basic creature" aria-expanded={open} onkeydown={escape}><Icon name="user-plus" size={15}/></button>
+<div class="basics" {id} popover="auto" bind:this={box} ontoggle={place} onkeydown={escape} tabindex="-1" role="dialog" aria-label="Add basic creature">
   <label>Quantity<input class="input" type="number" min="1" max="20" bind:value={count}/></label>
   {#each rows as r (r.name)}
     <button onclick={()=>add(r.entry,r.name)}><span>{r.name}</span><small>AC {r.ac}</small><small>{r.hp} HP</small></button>
