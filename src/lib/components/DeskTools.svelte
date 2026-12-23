@@ -4,24 +4,25 @@
   import TravelWidget from '../widgets/TravelWidget.svelte';
   import RollWidget from '../widgets/RollWidget.svelte';
   import DeskTimer from '../widgets/DeskTimer.svelte';
-  import type {Placed} from '../deskLayout';
+  import ToolOptions from '../settings/ToolOptions.svelte';
+  import {CORE_MODULES} from '../modules/core';
 
-  const checks=$derived((['weather','rest'] as const).filter(k=>app.prefs.travelParts.includes(k)));
-  const timer=$derived<Placed>({id:'campaign-clock',size:'S',secs:Number(app.settings.deskTimerSeconds)||60});
+  const travel=$derived(app.moduleOn('travel')),timer=$derived(app.moduleOn('timer'));
+  const checks=$derived((['weather','rest'] as const).filter(k=>travel&&app.prefs.travelParts.includes(k)));
 </script>
 
 <section aria-label="Session tools">
   {#each checks as kind}
     <div class="check" class:single={checks.length===1}><RollWidget {kind} compact/></div>
   {/each}
-  <div class="pace">
+  {#if travel}<div class="pace" class:single={!timer}>
     <h3><Icon name="compass" size={16}/>Travel</h3>
     <TravelWidget/>
-  </div>
-  <div class="clock">
-    <h3><Icon name="hourglass" size={16}/>Timer</h3>
-    <DeskTimer item={timer} change={c=>app.setSetting('deskTimerSeconds',c.secs)} named={false}/>
-  </div>
+  </div>{/if}
+  {#if timer}<div class="clock" class:single={!travel}>
+    <div class="head"><h3><Icon name="hourglass" size={16}/>Timer</h3><ToolOptions module={CORE_MODULES.find(m=>m.id==='timer')} small/></div>
+    <DeskTimer/>
+  </div>{/if}
 </section>
 
 <style>
@@ -35,8 +36,8 @@
   .pace :global(.seg){flex:1;padding-inline:4px;color:var(--ink-2)}
   .pace :global(.seg.on){background:var(--accent);color:var(--accent-ink)}
   .clock{display:flex;flex-direction:column}
-  .clock :global(.timer){height:auto;min-height:106px;flex:1;border:0;padding:0;gap:15px;justify-content:center}
-  .clock :global(.timer strong){font:600 40px/1 var(--font-display)}
+  .head{display:flex;align-items:flex-start;justify-content:space-between;margin:-3px -6px 0 0}
+  .head h3{margin-top:3px}
   .check :global(.result){background:none;padding:0;min-height:32px;justify-content:center;font-size:15px}
   .check :global(.result.empty){font-size:13px;color:var(--ink-2)}
   .single{grid-column:1/-1}

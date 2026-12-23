@@ -1,10 +1,10 @@
 // The Dashboard's timers. They live here so they keep counting while you are on another page.
 import {app} from './store.svelte';
+import {playTimerSound,readySound} from './timerSound';
 
-interface Running {left:number;/** When it reaches zero, or undefined while paused. */ end?:number}
+interface Running {/** Below zero while counting past the end. */ left:number;total:number;name:string;/** When it reaches zero, or undefined while paused. */ end?:number;/** It has already said that time is up. */ rang?:boolean}
 class DeskTimers{
   private all=$state<Record<string,Running>>({});
-  private names:Record<string,string>={};
   private tick:ReturnType<typeof setInterval>|undefined;
   private world=$state('');
   private get(id:string){return this.world===(app.worldPath??'')?this.all[id]:undefined}
@@ -13,30 +13,44 @@ class DeskTimers{
   start(id:string,total:number,name:string){
     if(this.world!==(app.worldPath??'')){this.all={};this.world=app.worldPath??''}
     const left=this.left(id,total)||total;
-    this.names[id]=name;
-    this.all[id]={left,end:Date.now()+left*1000};
+    if(app.prefs.timerSound!=='off')readySound();
+    this.all[id]={left,total,name,end:Date.now()+left*1000};
     this.tick??=setInterval(()=>this.count(),250);
   }
   pause(id:string){const t=this.get(id);if(t)t.end=undefined}
   reset(id:string){delete this.all[id]}
   /** Add or take time without stopping it. */
-  nudge(id:string,secs:number){
+  nudge(id:string,secs:number){const t=this.get(id);if(t)this.set(id,Math.max(Math.min(0,t.left),t.left+secs))}
+  /** Change how much is left without stopping it. */
+  set(id:string,left:number){
     const t=this.get(id);
     if(!t)return;
-    t.left=Math.max(0,t.left+secs);
-    if(t.end)t.end=Date.now()+t.left*1000;
+    t.left=left;
+    if(left>0)t.rang=false;
+    if(t.end)t.end=Date.now()+left*1000;
   }
   private count(){
     let going=false;
-    for(const [id,t] of Object.entries(this.all)){
+    const here=this.world===(app.worldPath??''),after=app.prefs.timerEnd;
+    for(const t of Object.values(this.all)){
       if(!t.end)continue;
-      const left=Math.max(0,Math.ceil((t.end-Date.now())/1000));
+      const left=Math.ceil((t.end-Date.now())/1000)||0;
+      if(left<=0){
+        if(here&&!t.rang)this.ring(t.name);
+        // A campaign that was closed has nobody watching, so its timers end.
+        if(here&&after==='repeat'){t.left=t.total;t.end=Date.now()+t.total*1000;going=true;continue}
+        if(!here||after==='stop'){t.left=0;t.end=undefined;t.rang=false;continue}
+        t.rang=true;
+      }
       if(left!==t.left)t.left=left;
-      if(left)going=true;
-      else{t.end=undefined;if(this.world===(app.worldPath??''))app.notify((this.names[id]||'The timer')+': time is up.')}
+      going=true;
     }
     if(!going){clearInterval(this.tick);this.tick=undefined}
   }
+  private ring(name:string){
+    const {timerMessage,timerSound,timerVolume}=app.prefs;
+    playTimerSound(timerSound,timerVolume);
+    if(timerMessage)app.notify((name||'The timer')+': time is up.');
+  }
 }
 export const deskTimers=new DeskTimers();
-export const clock=(s:number)=>`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;

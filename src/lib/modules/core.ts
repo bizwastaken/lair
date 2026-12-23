@@ -16,6 +16,7 @@ export const CORE_MODULES:CoreModule[]=[
   {id:'dice',name:'Dice',icon:'dices',group:'Table',tools:['Dice'],options:true,text:'Roll any dice and keep a log.'},
   {id:'soundbar',name:'Soundbar',icon:'music',group:'Table',tools:['Soundbar'],options:true,text:'Play music and ambience from any folder.'},
   {id:'travel',name:'Travel',icon:'compass',group:'Table',tools:['Travel'],options:true,text:'Work out pace and travel time, and roll weather.'},
+  {id:'timer',name:'Timer',icon:'hourglass',group:'Table',options:true,text:'Count down turns, breaks and rituals on the Dashboard.'},
   {id:'currency',name:'Currency',icon:'coins',group:'Table',tools:['Currency'],options:true,text:'Convert between the coins of each nation.'},
   {id:'sidekick',name:'Sidekick',icon:'feather',group:'Table',tools:['Sidekick','Customise Sidekick'],text:'Roll names, people and places from your tables, with a DM Screen.'},
   {id:'threads',name:'Threads',icon:'message-square',group:'Table',tools:['Threads'],options:true,text:'Follow open quests, tasks and promises, and reply to them.'},

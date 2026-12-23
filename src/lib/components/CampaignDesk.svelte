@@ -156,7 +156,7 @@
             </section>
           {:else}
             <CalendarWidget dashboard/>
-            {#if app.moduleOn('travel')}<DeskTools/>{/if}
+            {#if app.moduleOn('travel')||app.moduleOn('timer')}<DeskTools/>{/if}
             <div class="agenda">
               <h2>Campaign notes</h2>
               {#if played.next||played.last}
