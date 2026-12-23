@@ -44,7 +44,7 @@
     const kept=app.settings[key] as Scene|undefined;
     if(map)return !kept&&isWide(map.image)?{grid:tvSquares.across}:{};
     const ground=defaultGround(kept);
-    return ground!==undefined&&kept?.ground===undefined?{ground,grid:tvSquares.across}:{};
+    return ground!==undefined&&kept?.ground===undefined?{ground,grid:tvSquares.across,dx:0,dy:0}:{};
   }
   let scene=$state<Scene>({...newScene(),...untrack(()=>app.settings[key]?{}:readStart(app.settings.vttStartV1)),...structuredClone($state.snapshot(app.settings[key] as Scene|undefined)),...untrack(startSize)});
   const image=$derived(map?map.image:scene.ground);

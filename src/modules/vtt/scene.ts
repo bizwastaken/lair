@@ -33,7 +33,9 @@ export function newScene():Scene {
 }
 
 /** Nothing has been put on it, so its squares can still change size. */
-export const untouched=(s:Partial<Scene>)=>!s.party&&!s.fog&&![s.tokens,s.notes,s.walls,s.areas,s.strokes].some(list=>list?.length);
+export const untouched=(s:Partial<Scene>)=>empty(s)&&!s.strokes?.length;
+/** Nothing shows on it. With the fog off, marks left by its brush can't be seen. */
+export const empty=(s:Partial<Scene>)=>!s.party&&!s.fog&&![s.tokens,s.notes,s.walls,s.areas].some(list=>list?.length);
 
 // A horizontal or vertical run on a printed grid. Ignore wobble on the other axis.
 export function calibrate(a:Point,b:Point,cells:number){

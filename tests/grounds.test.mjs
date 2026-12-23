@@ -32,10 +32,13 @@ test('a new ground fills a 55-inch TV with one-inch squares',()=>{
     assert.ok(Math.abs(box.width-1200)/1200*48<.1&&Math.abs(box.height-height)/height*27<.1);
   }
 });
-test('with no battlemap open there is grass, unless the mat was used or changed',()=>{
+test('with no battlemap open there is grass, unless something is on the mat',()=>{
   assert.equal(defaultGround(),'ground:grass-tv');assert.equal(defaultGround(newScene()),'ground:grass-tv');
   assert.equal(defaultGround({...newScene(),walls:[{a:{x:0,y:0},b:{x:9,y:0}}]}),undefined);
-  assert.equal(defaultGround({...newScene(),grid:30}),undefined);
+  // An empty mat gets grass even if its squares were changed or the fog brush was once tried on it.
+  const marks=[{path:'M0 0',radius:6,reveal:true}];
+  assert.equal(defaultGround({...newScene(),grid:32,dx:-.7,strokes:marks}),'ground:grass-tv');
+  assert.equal(defaultGround({...newScene(),fog:true,strokes:marks}),undefined);
   assert.equal(defaultGround({...newScene(),ground:''}),'');
   assert.equal(defaultGround({...newScene(),ground:'ground:snow-tv',grid:48}),'ground:snow-tv');
 });
