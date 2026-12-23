@@ -24,6 +24,7 @@
   import ToolBar from './ToolBar.svelte';
   import NoteCard from './NoteCard.svelte';
   import WallCard from './WallCard.svelte';
+  import {mapPicture} from './picture';
   import {barrierName,matchAll,shutters,wallStyles,type WallStyle} from './barriers';
   import {along} from './walls';
   import {showMenu,type MenuItem} from '../../lib/contextmenu.svelte';
@@ -31,9 +32,10 @@
   import VttSettings from './VttSettings.svelte';
   import Weather from './Weather.svelte';
   import {lights,weatherIcons,weathers,type Weather as WeatherKind} from './light';
-  import {readStart,readTable,startFrom,type TablePrefs} from './tablePrefs';
+  import {readStart,readTable,startFrom} from './tablePrefs';
 
   let {map,settings=$bindable(false),basics}:{map?:BattleMap;settings?:boolean;basics?:Snippet}=$props();
+  const picturePath=$derived(mapPicture(map?.image));
   const key=untrack(()=>'battle.'+(map?.id??'blank'));
   let scene=$state<Scene>({...newScene(),...untrack(()=>app.settings[key]?{}:readStart(app.settings.vttStartV1)),...structuredClone($state.snapshot(app.settings[key] as Scene|undefined))});
   initiative.sync();
@@ -45,14 +47,7 @@
     if(!src)return;
     try{await app.setSetting(ownScenery,src);scene.scenery='own';save()}catch{app.notify('Could not save that picture.','error')}
   }
-  // Kept here too, so a slider moves at once and is saved when it rests.
-  let table=$state(untrack(()=>readTable(app.settings.vttV1)));
-  let resting:ReturnType<typeof setTimeout>|undefined;
-  // The same options are in Settings, which can be open beside the map.
-  $effect(()=>{const saved=app.settings.vttV1;untrack(()=>{if(!resting)table=readTable(saved)})});
-  const keepTable=()=>{clearTimeout(resting);resting=undefined;app.setSetting('vttV1',$state.snapshot(table)).catch(()=>app.notify('Could not save the VTT settings.','error'))};
-  function change(next:Partial<TablePrefs>){Object.assign(table,next);clearTimeout(resting);resting=setTimeout(keepTable,300)}
-  $effect(()=>()=>{if(resting)keepTable()});
+  const table=$derived(readTable(app.settings.vttV1));
   let height=$state(800), zoom=$state(1), pan=$state({x:0,y:0});
   let picture=$state.raw<HTMLImageElement>(),room=$state({w:0,h:0});
   /** Screen pixels to one map unit, and where the map's corner is. */
@@ -126,7 +121,7 @@
   const onTv=$derived(tv.open&&tv.key===key);
   $effect(()=>{
     if(!onTv||!ready)return;
-    tv.scene=scene;tv.height=height;tv.image=map?.image?app.asset(map.image):'';
+    tv.scene=scene;tv.height=height;tv.image=picturePath;
     tv.live=drag?.party?brush:undefined;
     tv.shape=line&&(tool==='Measure'||tool==='Area')?{...line,area:drawn,label:readout(line.a,line.b)}:undefined;
   });
@@ -221,7 +216,7 @@
     mode('Move');current='';opened=undefined;noteId=n.id;toTop();
     if(zoom>1)pan={x:n.x-600/zoom,y:n.y-height/2/zoom};
   }
-  const markerScale=$derived(Math.min(1,1.6/zoom)*table.noteSize/100);
+  const markerScale=$derived(Math.min(1,1.6/zoom));
   const noteTitle=(n:MapNote)=>(n.page&&app.pageById.get(n.page)?.title)||noteName(n);
   $effect(()=>{
     void detached.vtt;
@@ -338,7 +333,7 @@
       b=place(b,grid,height,selected.cells);
     }
     if(tool==='Area')return areaSize({kind,a,b,ink},scene);
-    return (table.ruler==='both'?squares(a,b,scene)+' sq · ':'')+distance(a,b,scene)+' '+scene.unit;
+    return squares(a,b,scene)+' sq · '+distance(a,b,scene)+' '+scene.unit;
   }
   function down(e:PointerEvent){
     if(drag || (e.button!==0&&e.button!==1))return;
@@ -569,6 +564,24 @@
     // Undo brings the old fog back, so there is nothing to confirm.
     scene.fog=on;scene.strokes=[];look();save();
   }
+  /** What can be cleared off this map, for the Clear button. Undo brings it back. */
+  export function clearable():MenuItem[]{
+    const doors=scene.walls.length,parts:[number,string,string,string,()=>void][]=[
+      [scene.tokens.length,'Tokens','users','Tokens',()=>{scene.tokens=[]}],
+      [scene.notes.length,'Notes','notebook-text','Notes',()=>{scene.notes=[]}],
+      [doors,'Walls, doors and windows','brick-wall','Walls',()=>{scene.walls=[]}],
+      [scene.areas.length,'Spell areas','flame','Spell areas',()=>{scene.areas=[]}],
+    ];
+    const some=parts.filter(p=>p[0]);
+    if(!some.length&&!scene.fog&&!scene.strokes.length&&!scene.party&&scene.weather==='none')return [];
+    const wipe=(what:string,run:()=>void)=>()=>{noteId='';current='';opened=undefined;cancel();run();save();app.notify(what+' cleared. Press Ctrl+Z to undo.')};
+    return [{label:'Everything on this map',icon:'eraser',run:wipe('Map',()=>{
+      // Without fog the whole picture would show, so the TV goes black first.
+      if(onTv&&scene.fog)tv.blackout();
+      for(const part of some)part[4]();
+      scene.fog=false;scene.strokes=[];scene.party=undefined;scene.weather='none';
+    })},...(some.length?[{sep:true} as MenuItem]:[]),...some.map(([count,label,icon,what,run])=>({label,icon,hint:String(count),run:wipe(what,run)}))];
+  }
   function openWheel(e?:MouseEvent){
     const g=board.getBoundingClientRect();
     const [x,y]=e?[e.clientX-g.left,e.clientY-g.top]:[g.width/2,g.height/2];
@@ -633,8 +646,8 @@
       ...(!tv.open?[{label:'Open',run:()=>{tv.show();if(tv.open)tv.key=key;tv.panel=true}}]:
         !onTv?[{label:'This map',run:()=>{tv.clear();tv.key=key;tv.panel=true}}]:
         [tv.black?{label:'Show map',run:()=>tv.showMap()}:{label:'Blackout',run:()=>tv.blackout()}]),
-      {label:'Full map',on:tv.setup.mode==='full',run:()=>tv.remember({mode:'full'})},
-      {label:'Mini scale',on:tv.setup.mode==='real',run:()=>tv.remember({mode:'real'})},
+      {label:'Whole map',on:tv.setup.mode==='full',run:()=>tv.remember({mode:'full'})},
+      {label:'Miniature scale',on:tv.setup.mode==='real',run:()=>tv.remember({mode:'real'})},
       ...(onTv&&tv.setup.mode==='real'?[{label:'Look here',run:()=>{if(wheelSpot)tv.center[key]=within(wheelSpot)}}]:[]),
       {label:'Settings',run:()=>tv.panel=true},
     ]},
@@ -758,11 +771,11 @@
 <div class="field">
   <div class="surface">
     {#if map?.image}
-      <img hidden alt="" src={app.asset(map.image)} onerror={()=>unreadable=true} onload={e=>{unreadable=false;ready=true;picture=e.currentTarget as HTMLImageElement;height=1200*(e.currentTarget as HTMLImageElement).naturalHeight/(e.currentTarget as HTMLImageElement).naturalWidth;fit()}}/>
+      <img hidden alt="" src={picturePath} onerror={()=>unreadable=true} onload={e=>{unreadable=false;ready=true;picture=e.currentTarget as HTMLImageElement;height=1200*(e.currentTarget as HTMLImageElement).naturalHeight/(e.currentTarget as HTMLImageElement).naturalWidth;fit()}}/>
     {/if}
-    {#if unreadable}<span>Map image unavailable. Replace the image in battlemap settings.</span>{/if}
+    {#if unreadable}<span>This map’s picture can’t be shown. Choose it again under Settings, This map.</span>{/if}
     <div class="ground" bind:clientWidth={room.w} bind:clientHeight={room.h}>
-    {#if behind}<SceneryBackdrop picture={behind} blur={table.haze} dots={table.dots} tint={lights[scene.light][1]} strength={scene.lightStrength} x={corner0.x} y={corner0.y}/>
+    {#if behind}<SceneryBackdrop picture={behind} tint={lights[scene.light][1]} strength={scene.lightStrength} x={corner0.x} y={corner0.y}/>
     {:else}<MapBackdrop {picture} x={corner0.x} y={corner0.y}/>{/if}
     <div class="lift" style:left={corner0.x+'px'} style:top={corner0.y+'px'} style:width={1200*unit+'px'} style:height={height*unit+'px'}></div>
     <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -776,12 +789,12 @@
         </pattern>
         <pattern id="veil" patternUnits="userSpaceOnUse" width={size*.4} height={size*.4} patternTransform="rotate(45)">
           <rect width={size*.4} height={size*.4} fill="var(--mat-dark)" fill-opacity={table.shade/100}/>
-          {#if table.stripes}<line x1="0" y1="0" x2="0" y2={size*.4} stroke="var(--brass)" stroke-opacity=".3" stroke-width={size*.07}/>{/if}
+          <line x1="0" y1="0" x2="0" y2={size*.4} stroke="var(--brass)" stroke-opacity=".3" stroke-width={size*.07}/>
         </pattern>
         <Mist id="mist" {scene} {height} live={brush}/>
       </defs>
       <rect width="1200" {height} fill="var(--bg-note)"/>
-      {#if map?.image}<image href={app.asset(map.image)} width="1200" {height}/>{/if}
+      {#if map?.image}<image href={picturePath} width="1200" {height}/>{/if}
       {#if scene.light!=='day'}<rect class="tint" width="1200" {height} pointer-events="none" fill={lights[scene.light][1]} fill-opacity={scene.lightStrength/100}/>{/if}
       {#if scene.show&&!aligning}<rect width="1200" {height} fill="url(#squares)"/>{/if}
       {#each scene.walls as wall,i}
@@ -903,7 +916,7 @@
       {/if}
     </svg>
     {#if table.skyHere&&scene.weather!=='none'}<div class="sky" style:clip-path={`inset(${Math.max(0,corner0.y)}px ${Math.max(0,room.w-corner0.x-1200*unit)}px ${Math.max(0,room.h-corner0.y-height*unit)}px ${Math.max(0,corner0.x)}px)`}><Weather kind={scene.weather} strength={scene.weatherStrength} wind={scene.wind}/></div>{/if}
-    {#if table.rail}<ToolRail groups={rail} bind:open={shelf} names={table.names}/>{/if}
+    {#if table.rail}<ToolRail groups={rail} bind:open={shelf}/>{/if}
     {#if (tool!=='Move'||gridOpen)&&!wheel}
       <ToolBar icon={inHand.icon} name={inHand.name} hint={inHand.hint} picks={inHand.picks} beside={!!shelf} card={listing||!!note||!!chosen} done={()=>mode('Move')} children={hasOptions?options:undefined}/>
     {/if}
@@ -925,7 +938,7 @@
     {/if}
     {#if initiative.current&&!listing&&table.turnBar}
       {@const active=scene.tokens.find(t=>t.combat===initiative.current?.id)}
-      <div class="corner turn" class:beside={table.rail} class:named={table.rail&&table.names} class:further={!!shelf}>
+      <div class="corner turn" class:beside={table.rail} class:further={!!shelf}>
         <span>Round {initiative.combat.round}</span>
         {#if active}<button title="Find on the map" onclick={()=>focusToken(active)}>{initiative.current.name}</button>{:else}<b>{initiative.current.name}</b>{/if}
         <button class="next" onclick={()=>initiative.next()}>{initiative.combat.paused?'Resume':'Next turn'}</button>
@@ -936,9 +949,9 @@
     </div>
   </div>
   {#if settings}
-    <VttSettings bind:scene at={settingsAt} own={app.settings[ownScenery] as string|undefined} {pickScenery} {table} {change} {save} cover={fog} {basics} onclose={()=>{settings=false;settingsAt=''}}
+    <VttSettings bind:scene at={settingsAt} own={app.settings[ownScenery] as string|undefined} {pickScenery} {save} cover={fog} {basics} onclose={()=>{settings=false;settingsAt=''}}
       align={()=>{mode('Move');settings=false;gridOpen=aligning=true}}
-      start={()=>app.setSetting('vttStartV1',startFrom($state.snapshot(scene))).then(()=>app.notify('New battlemaps will start like this one.')).catch(()=>app.notify('Could not save that.','error'))}/>
+      start={()=>app.setSetting('vttStartV1',startFrom($state.snapshot(scene))).then(()=>app.notify('New battlemaps will use these settings.')).catch(()=>app.notify('Could not save that.','error'))}/>
   {/if}
   {#if (listing||selected||note||chosen)&&!tv.panel&&!settings}
   <aside bind:this={panel} class:peek={!listing} class:peek2={!!chosen&&!note} class:writes={!!note} class:wide={!!note&&wide}>
@@ -1052,7 +1065,7 @@
 .corner{left:12px;bottom:12px}
 .corner.right{left:auto;right:12px}
 .corner.turn{top:12px;bottom:auto;padding-left:12px;gap:8px}
-.corner.beside{left:66px}.corner.named{left:84px}.corner.further{left:220px}
+.corner.beside{left:66px}.corner.further{left:220px}
 /* Fainter than on the TV: the DM has to read the map through it. */
 .sky{opacity:.8;position:absolute;inset:0;overflow:hidden;pointer-events:none}
 .tint{mix-blend-mode:multiply}

@@ -1,21 +1,21 @@
 <script lang="ts">
   // Every VTT setting in one place. The map stays in sight, so each change shows as it is made.
   import {untrack,type Snippet} from 'svelte';
+  import {app} from '../../lib/store.svelte';
   import Icon from '../../lib/components/Icon.svelte';
   import Row from '../../lib/settings/Row.svelte';
   import Switch from '../../lib/settings/Switch.svelte';
   import {lights,weathers,type Light,type Weather} from './light';
   import type {Scene} from './scene';
   import {sceneries,sceneryPicture,type Scenery} from './scenery';
-  import {tableDefaults,tableLimits,type TablePrefs} from './tablePrefs';
   import TvSize from './TvSize.svelte';
   import {tv} from './tv.svelte';
-  let {scene=$bindable(),at='',own,pickScenery,table,change,save,align,cover,start,basics,onclose}:{
-    scene:Scene;/** The page to open on. */ at?:string;/** This map's own scenery. */ own?:string;pickScenery:()=>void;table:TablePrefs;change:(next:Partial<TablePrefs>)=>void;save:()=>void;align:()=>void;cover:(on:boolean)=>void;
+  let {scene=$bindable(),at='',own,pickScenery,save,align,cover,start,basics,onclose}:{
+    scene:Scene;/** The page to open on. */ at?:string;/** This map's own scenery. */ own?:string;pickScenery:()=>void;save:()=>void;align:()=>void;cover:(on:boolean)=>void;
     /** Use this map's settings for new ones. */ start:()=>void;
     /** The map's own name and picture. */ basics?:Snippet;onclose:()=>void;
   }=$props();
-  const tabs=$derived([...(basics?[['map','This map','map']]:[]),['grid','Grid','grid-3x3'],['fog','Fog and sight','cloud-fog'],['mood','Scenery and light','sun'],['marks','Notes and tokens','sticky-note'],['tv','Player screen','monitor'],['tools','Tools','sliders-horizontal']] as [string,string,string][]);
+  const tabs=$derived([...(basics?[['map','This map','map']]:[]),['grid','Grid','grid-3x3'],['fog','Fog and sight','cloud-fog'],['mood','Weather and light','cloud-sun'],['marks','Tokens','users'],['tv','Player screen','monitor']] as [string,string,string][]);
   let tab=$state(untrack(()=>at)||'grid');
   const set=(next:Partial<Scene>)=>{Object.assign(scene,next);save()};
   const inks:[string,string][]=[['Auto',''],['White','#ffffff'],['Black','#15110d'],['Red','#a3342a'],['Blue','#2f5f94'],['Gold','#d9a441']];
@@ -30,72 +30,54 @@
   <nav aria-label="Settings groups">
     <strong>VTT settings</strong>
     {#each tabs as [id,label,icon]}<button aria-current={tab===id?'page':undefined} onclick={()=>tab=id}><Icon name={icon} size={15}/>{label}</button>{/each}
+    <button class="all" onclick={()=>{onclose();app.settingsOpen={tab:'core:vtt'}}}><Icon name="settings" size={15}/>All battlemaps</button>
   </nav>
   <button class="shut" title="Close" aria-label="Close settings" onclick={onclose}><Icon name="x" size={16}/></button>
   <div class="page">
     <h2>{tabs.find(t=>t[0]===tab)?.[1]}</h2>
-    <p>{tab==='tools'?'For every battlemap in this campaign.':tab==='tv'?'Kept on this computer, for every battlemap.':'For this battlemap only.'}</p>
+    <p>{tab==='tv'?'Applies to every battlemap on this computer.':'Applies to this battlemap only.'}</p>
     {#if tab==='map'}
       {@render basics?.()}
+      <Row label="New battlemaps" hint="Use this map’s grid style, units, light and weather for new battlemaps."><button class="btn small" onclick={start}>Use as default</button></Row>
     {:else if tab==='grid'}
-      <Row label="Line the grid up" hint="Trace a few squares printed on the map."><button class="btn small" onclick={align}>Align grid</button></Row>
-      <Row label="Columns">{@render slide('Columns',scene.grid,[2,200,1],'',n=>scene.grid=n,save)}</Row>
-      <Row label="Shift sideways">{@render slide('Shift sideways',scene.dx,[-50,50,1],'%',n=>scene.dx=n,save)}</Row>
-      <Row label="Shift up or down">{@render slide('Shift up or down',scene.dy,[-50,50,1],'%',n=>scene.dy=n,save)}</Row>
+      <Row label="Match the map’s squares" hint="Drag along a few squares already drawn on the map."><button class="btn small" onclick={align}>Match grid</button></Row>
+      <Row label="Squares across">{@render slide('Squares across',scene.grid,[2,200,1],'',n=>scene.grid=n,save)}</Row>
       <Row label="Show the grid"><Switch label="Show the grid" on={scene.show} change={show=>set({show})}/></Row>
       <Row label="Line colour"><span class="inks">{#each inks as [name,ink]}<button type="button" title={name} aria-label={name} aria-pressed={scene.gridInk===ink} class:auto={!ink} style:background={ink||undefined} onclick={()=>set({gridInk:ink})}></button>{/each}</span></Row>
-      <Row label="Line strength">{@render slide('Line strength',scene.opacity,[5,100,5],'%',n=>scene.opacity=n,save)}</Row>
-      <Row label="Line thickness">{@render slide('Line thickness',scene.gridWidth,[50,300,25],'%',n=>scene.gridWidth=n,save)}</Row>
-      <Row label="Snap to the grid" hint="Hold Alt while drawing walls or placing notes to ignore it once."><Switch label="Snap to the grid" on={scene.snap} change={snap=>set({snap})}/></Row>
-      <Row label="One square is"><input type="number" aria-label="Distance per square" min=".1" step="any" value={scene.feet} onchange={e=>{const n=e.currentTarget.valueAsNumber;if(n>=.1)set({feet:n});else e.currentTarget.value=String(scene.feet)}}/>
+      <Row label="Line opacity">{@render slide('Line opacity',scene.opacity,[5,100,5],'%',n=>scene.opacity=n,save)}</Row>
+      <Row label="Snap to the grid" hint="Hold Alt to ignore the grid once."><Switch label="Snap to the grid" on={scene.snap} change={snap=>set({snap})}/></Row>
+      <Row label="Size of one square"><input type="number" aria-label="Size of one square" min=".1" step="any" value={scene.feet} onchange={e=>{const n=e.currentTarget.valueAsNumber;if(n>=.1)set({feet:n});else e.currentTarget.value=String(scene.feet)}}/>
         {@render pick('Units',scene.unit,[['ft','Feet'],['m','Metres']],v=>set({unit:v as Scene['unit']}))}</Row>
-      <Row label="Diagonal steps">{@render pick('Diagonal steps',scene.diagonal,[['single','1 square'],['alternating','1, then 2']],v=>set({diagonal:v as Scene['diagonal']}))}</Row>
+      <Row label="Diagonal movement" hint="How many squares a diagonal step counts as.">{@render pick('Diagonal movement',scene.diagonal,[['single','1 square'],['alternating','1, then 2']],v=>set({diagonal:v as Scene['diagonal']}))}</Row>
     {:else if tab==='fog'}
-      <Row label="All of the map" hint="Undo brings the old fog back."><button class="btn small" onclick={()=>cover(true)}>Hide it</button><button class="btn small" onclick={()=>cover(false)}>Reveal it</button></Row>
-      <Row label="The party clears fog as they move"><Switch label="The party clears fog as they move" on={scene.clears} change={clears=>set({clears})}/></Row>
-      <Row label="How far the party sees" hint="0 has no limit."><input type="number" aria-label="How far the party sees" min="0" step="5" value={scene.sight} onchange={e=>set({sight:Math.max(0,e.currentTarget.valueAsNumber||0)})}/>{scene.unit}</Row>
-      <Row label="Walls stop the party marker" hint="Off lets you drag it straight through."><Switch label="Walls stop the party marker" on={scene.blocks} change={blocks=>set({blocks})}/></Row>
-      <Row label="Fog on your map" hint="Every battlemap. The TV always shows solid black.">{@render slide('Fog on your map',table.shade,tableLimits.shade,'%',shade=>change({shade}))}</Row>
-      <Row label="Stripes in the fog" hint="Every battlemap. They set fog apart from dark artwork."><Switch label="Stripes in the fog" on={table.stripes} change={stripes=>change({stripes})}/></Row>
+      <Row label="Whole map" hint="Fog hides the map from players."><button class="btn small" onclick={()=>cover(true)}>Hide</button><button class="btn small" onclick={()=>cover(false)}>Reveal</button></Row>
+      <Row label="Reveal the map as the party moves"><Switch label="Reveal the map as the party moves" on={scene.clears} change={clears=>set({clears})}/></Row>
+      <Row label="Sight distance" hint="How far the party can see. Enter 0 for no limit."><input type="number" aria-label="Sight distance" min="0" step="5" value={scene.sight} onchange={e=>set({sight:Math.max(0,e.currentTarget.valueAsNumber||0)})}/>{scene.unit}</Row>
+      <Row label="Walls block the party marker"><Switch label="Walls block the party marker" on={scene.blocks} change={blocks=>set({blocks})}/></Row>
     {:else if tab==='mood'}
-      <div class="views" role="group" aria-label="Scenery behind the map">
+      <div class="views" role="group" aria-label="Background">
         {#each [...Object.entries(sceneries).map(([id,[name]])=>[id,name]),...(own?[['own','Your picture']]:[]),['map','Parchment']] as [id,name] (id)}
           <button type="button" aria-pressed={scene.scenery===id} onclick={()=>set({scenery:id as Scenery})}><span style:background-image={id==='map'?undefined:'url("'+sceneryPicture(id,own)+'")'}></span>{name}</button>
         {/each}
       </div>
-      <Row label="Your own picture" hint="Behind this battlemap. Only you see scenery."><button class="btn small" onclick={pickScenery}>{own?'Replace picture':'Choose picture'}</button></Row>
-      {#if scene.scenery!=='map'}
-        <Row label="Blur" hint="Every battlemap.">{@render slide('Blur',table.haze,tableLimits.haze,'',haze=>change({haze}))}</Row>
-        <Row label="Dots over the scenery" hint="Every battlemap."><Switch label="Dots over the scenery" on={table.dots} change={dots=>change({dots})}/></Row>
-      {/if}
-      <Row label="Light" hint="Tints your map and the TV."><select class="input" aria-label="Light" value={scene.light} onchange={e=>set({light:e.currentTarget.value as Light})}>{#each Object.entries(lights) as [id,[name]]}<option value={id}>{name}</option>{/each}</select></Row>
-      {#if scene.light!=='day'}<Row label="How strong">{@render slide('Light strength',scene.lightStrength,[10,100,5],'%',n=>scene.lightStrength=n,save)}</Row>{/if}
-      <Row label="Weather" hint="Moves on the TV, under the fog."><select class="input" aria-label="Weather" {@attach el=>{if(untrack(()=>at)==='mood')el.scrollIntoView({block:'center'})}} value={scene.weather} onchange={e=>set({weather:e.currentTarget.value as Weather})}>{#each Object.entries(weathers) as [id,name]}<option value={id}>{name}</option>{/each}</select></Row>
-      {#if scene.weather!=='none'}<Row label="How heavy">{@render slide('Weather strength',scene.weatherStrength,[10,100,5],'%',n=>scene.weatherStrength=n,save)}</Row>
-        <Row label="Wind" hint="Left or right of the middle. Far out is harsh.">{@render slide('Wind',scene.wind,[-100,100,5],'%',n=>scene.wind=n,save)}</Row>{/if}
-      <Row label="Weather on your map too" hint="Every battlemap. The TV always has it."><Switch label="Weather on your map too" on={table.skyHere} change={skyHere=>change({skyHere})}/></Row>
+      <Row label="Background" hint="Shown around the map on your screen only."><button class="btn small" onclick={pickScenery}>{own?'Replace picture':'Choose picture'}</button></Row>
+      <Row label="Light" hint="Changes the colour of the map for you and the players."><select class="input" aria-label="Light" value={scene.light} onchange={e=>set({light:e.currentTarget.value as Light})}>{#each Object.entries(lights) as [id,[name]]}<option value={id}>{name}</option>{/each}</select></Row>
+      {#if scene.light!=='day'}<Row label="Light strength">{@render slide('Light strength',scene.lightStrength,[10,100,5],'%',n=>scene.lightStrength=n,save)}</Row>{/if}
+      <Row label="Weather"><select class="input" aria-label="Weather" {@attach el=>{if(untrack(()=>at)==='mood')el.scrollIntoView({block:'center'})}} value={scene.weather} onchange={e=>set({weather:e.currentTarget.value as Weather})}>{#each Object.entries(weathers) as [id,name]}<option value={id}>{name}</option>{/each}</select></Row>
+      {#if scene.weather!=='none'}<Row label="Weather strength">{@render slide('Weather strength',scene.weatherStrength,[10,100,5],'%',n=>scene.weatherStrength=n,save)}</Row>
+        <Row label="Wind" hint="Left or right sets the direction. Further from the middle is stronger.">{@render slide('Wind',scene.wind,[-100,100,5],'%',n=>scene.wind=n,save)}</Row>{/if}
     {:else if tab==='marks'}
-      <Row label="Names under creature tokens"><Switch label="Names under creature tokens" on={scene.labels} change={labels=>set({labels})}/></Row>
-      <Row label="Health bars on creature tokens" hint="Only you see tokens."><Switch label="Health bars on creature tokens" on={scene.bars} change={bars=>set({bars})}/></Row>
-      <Row label="Size of note markers" hint="Every battlemap.">{@render slide('Size of note markers',table.noteSize,tableLimits.noteSize,'%',noteSize=>change({noteSize}))}</Row>
-      <Row label="Numbers on note markers" hint="Every battlemap. Handy for numbered rooms."><Switch label="Numbers on note markers" on={table.noteNumbers} change={noteNumbers=>change({noteNumbers})}/></Row>
-      <Row label="Turn bar during a fight" hint="Every battlemap. Shows whose turn it is."><Switch label="Turn bar during a fight" on={table.turnBar} change={turnBar=>change({turnBar})}/></Row>
+      <Row label="Show creature names"><Switch label="Show creature names" on={scene.labels} change={labels=>set({labels})}/></Row>
+      <Row label="Show health bars" hint="Players never see tokens or health."><Switch label="Show health bars" on={scene.bars} change={bars=>set({bars})}/></Row>
     {:else if tab==='tv'}
-      <Row label="Map size on the TV">{@render pick('Map size on the TV',tv.setup.mode,[['full','Full map'],['real','Mini scale']],v=>tv.remember({mode:v as 'full'}))}</Row>
-      <Row label="Turn the picture"><button class="btn small" onclick={()=>tv.remember({rotation:(tv.setup.rotation+90)%360})}>Turn</button><output>{tv.setup.rotation}°</output></Row>
-      <Row label="Dim" hint="Cuts glare.">{@render slide('Dim',Math.round(tv.setup.dim*100),[0,80,5],'%',n=>tv.remember({dim:n/100}))}</Row>
+      <Row label="Scale" hint="Miniature scale makes one square match a miniature’s base.">{@render pick('Scale',tv.setup.mode,[['full','Whole map'],['real','Miniature scale']],v=>tv.remember({mode:v as 'full'}))}</Row>
+      <Row label="Rotate"><button class="btn small" onclick={()=>tv.remember({rotation:(tv.setup.rotation+90)%360})}>Rotate</button><output>{tv.setup.rotation}°</output></Row>
+      <Row label="Dim the screen">{@render slide('Dim the screen',Math.round(tv.setup.dim*100),[0,80,5],'%',n=>tv.remember({dim:n/100}))}</Row>
       <Row label="Show the grid"><Switch label="Show the grid on the TV" on={tv.setup.grid} change={grid=>tv.remember({grid})}/></Row>
       <Row label="Show spell areas"><Switch label="Show spell areas on the TV" on={tv.setup.areas} change={areas=>tv.remember({areas})}/></Row>
-      <Row label="Show what you measure"><Switch label="Show what you measure on the TV" on={tv.setup.measure} change={measure=>tv.remember({measure})}/></Row>
+      <Row label="Show measurements"><Switch label="Show measurements on the TV" on={tv.setup.measure} change={measure=>tv.remember({measure})}/></Row>
       <Row label="Show light and weather"><Switch label="Show light and weather on the TV" on={tv.setup.mood} change={mood=>tv.remember({mood})}/></Row>
       <h3>Screen size</h3><TvSize/>
-    {:else}
-      <Row label="Tool bar on the left" hint="Right-click or Q opens the wheel either way."><Switch label="Tool bar on the left" on={table.rail} change={rail=>change({rail})}/></Row>
-      <Row label="Always show tool names"><Switch label="Always show tool names" on={table.names} change={names=>change({names})}/></Row>
-      <Row label="Zoom speed">{@render slide('Zoom speed',table.zoomSpeed,tableLimits.zoomSpeed,'%',zoomSpeed=>change({zoomSpeed}))}</Row>
-      <Row label="Measuring shows">{@render pick('Measuring shows',table.ruler,[['both','Squares and distance'],['distance','Distance']],v=>change({ruler:v as TablePrefs['ruler']}))}</Row>
-      <Row label="New battlemaps" hint="They start with this map’s grid style, units, sight, light and weather."><button class="btn small" onclick={start}>Start like this one</button></Row>
-      <Row label="These tools and every “every battlemap” setting"><button class="btn small" onclick={()=>change(tableDefaults)}>Reset</button></Row>
     {/if}
   </div>
 </div>
@@ -104,6 +86,7 @@
 nav{display:flex;flex-direction:column;gap:2px;padding:14px 8px;background:var(--bg-raised);border-right:1px solid var(--line);overflow:auto}
 nav strong{font:600 17px var(--font-display);padding:0 8px 8px}
 nav button{display:flex;align-items:center;gap:9px;padding:8px;text-align:left;border-radius:var(--radius-sm);color:var(--ink-2)}
+nav .all{margin-top:auto}
 nav button:hover{color:var(--ink);background:color-mix(in srgb,var(--ink) 6%,transparent)}
 nav button[aria-current]{color:var(--accent);font-weight:600;background:color-mix(in srgb,var(--accent) 13%,transparent)}
 .page{padding:14px 20px 20px;overflow:auto}

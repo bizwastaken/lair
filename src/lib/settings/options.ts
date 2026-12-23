@@ -45,17 +45,11 @@ export const OPTIONS:Option[]=[
   {tab:'core:creatures',also:['core:statblocks','core:compendium'],section:'Stat blocks',key:'statTabs',label:'Separate actions and traits into tabs',hint:'Turn this off to see the full stat block at once.'},
 
   {tab:'core:vtt',section:'Map',store:'table',key:'rail',label:'Show the left toolbar',hint:'You can always right-click the map or press Q to open the tool wheel.'},
-  {tab:'core:vtt',section:'Map',store:'table',key:'names',label:'Always show tool names'},
   {tab:'core:vtt',also:['core:cartography','core:timeline','core:webs','core:boards'],section:'Zoom',store:'table',key:'zoomSpeed',label:'Mouse wheel zoom speed',hint:'Applies to battle maps, world maps, boards, webs and the timeline.',unit:'%'},
-  {tab:'core:vtt',section:'Map',store:'table',key:'ruler',label:'Measurement display',choices:[['both','Squares and distance'],['distance','Distance']]},
   {tab:'core:vtt',section:'Map',store:'table',key:'turnBar',label:'Show turn order during combat'},
   {tab:'core:vtt',section:'Fog',store:'table',key:'shade',label:'Fog opacity on your map',hint:'Higher values make hidden areas darker. Players always see solid black.',unit:'%'},
-  {tab:'core:vtt',section:'Fog',store:'table',key:'stripes',label:'Show stripes in hidden areas'},
-  {tab:'core:vtt',section:'Notes',store:'table',key:'noteSize',label:'Size of note markers',unit:'%'},
-  {tab:'core:vtt',section:'Notes',store:'table',key:'noteNumbers',label:'Numbers on note markers'},
+  {tab:'core:vtt',section:'Notes',store:'table',key:'noteNumbers',label:'Number the note markers',hint:'Useful for matching notes to numbered rooms.'},
   {tab:'core:vtt',section:'Scenery',store:'table',key:'skyHere',label:'Show weather on your map',hint:'Weather effects remain visible on the player display.'},
-  {tab:'core:vtt',section:'Scenery',store:'table',key:'haze',label:'Blur behind the map'},
-  {tab:'core:vtt',section:'Scenery',store:'table',key:'dots',label:'Dots over the scenery'},
 
   {tab:'core:dice',key:'diceSet',label:'Dice to show',many:true,choices:[['4','d4'],['6','d6'],['8','d8'],['10','d10'],['12','d12'],['20','d20'],['100','d100']]},
   {tab:'core:dice',key:'diceEdge',label:'Advantage and disadvantage buttons'},
