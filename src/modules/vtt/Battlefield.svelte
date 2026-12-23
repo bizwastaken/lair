@@ -13,6 +13,8 @@
   import MapBackdrop from '../../lib/maps/MapBackdrop.svelte';
   import {tv} from './tv.svelte';
   import Mist from './Mist.svelte';
+  import Wheel from './Wheel.svelte';
+  import type {Choice} from './wheel';
   import AreaMark from './AreaMark.svelte';
 
   let {map}:{map?:BattleMap}=$props();
@@ -25,25 +27,34 @@
   const unit=$derived(Math.min(room.w/1200,room.h/height)*zoom);
   const corner0=$derived({x:room.w/2-(pan.x+600/zoom)*unit,y:room.h/2-(pan.y+height/2/zoom)*unit});
   let board:SVGSVGElement;
-  let panel:HTMLElement;
+  let panel=$state<HTMLElement>();
+  // One card at a time: picking something on the map puts the TV settings away.
+  const toTop=()=>{tv.panel=tv.sizing=tv.ruler=false;if(panel)panel.scrollTop=0};
+  // The map has the screen to itself. The list is opened when wanted, and this computer remembers it.
+  let listing=$state(localStorage.getItem('gamemaster-vtt-list')==='1');
+  function list(open:boolean){
+    listing=open;if(open)toTop();
+    try{localStorage.setItem('gamemaster-vtt-list',open?'1':'')}catch{/* Only this time then. */}
+  }
+  /** Where the right-click wheel is open, on screen and on the map. */
+  let wheel=$state.raw<{x:number;y:number;extra?:Choice}>();
+  let wheelSpot:Point|undefined;
   let current=$state(''), name=$state(''), foe=$state(true), query=$state('');
   const selected=$derived(scene.tokens.find(t=>t.id===current));
   const combat=$derived(initiative.combat.list.find(c=>c.id===selected?.combat));
   const size=$derived(1200/scene.grid);
   const roster=$derived(app.pages.filter(p=>['character','creature'].includes(p.type_id) && p.title.toLowerCase().includes(query.trim().toLowerCase())).slice(0,12));
-  const tools=['Move','Party','Measure','Area','Wall','Door','Reveal','Hide','Note'] as const;
-  const icons={Move:'move',Party:'users',Door:'door-open',Measure:'ruler',Area:'flame',Wall:'brick-wall',Reveal:'eye',Hide:'eye-off',Note:'sticky-note'};
+  type Tool='Move'|'Party'|'Measure'|'Area'|'Wall'|'Door'|'Reveal'|'Hide'|'Note';
   const hotkeys={v:'Move',p:'Party',m:'Measure',a:'Area',w:'Wall',d:'Door',r:'Reveal',h:'Hide',n:'Note'} as const;
-  const keyFor=(t:string)=>Object.entries(hotkeys).find(([,v])=>v===t)?.[0].toUpperCase();
   const kinds:[AreaKind,string,string][]=[['circle','Circle','circle'],['cone','Cone','triangle'],['line','Line','minus'],['square','Square','square']];
   let kind=$state<AreaKind>('circle'),ink=$state<string>(areaInks[0][1]);
   let noteId=$state('');
   const note=$derived(scene.notes.find(n=>n.id===noteId));
   // Walls are traced corner by corner; the chain holds the first and latest corner.
   let chain=$state.raw<{from:Point;last:Point}>(),rooms=$state(false),spacebar=$state(false);
-  let clearing=$state(false);
+  let clearing=$state(false),gridOpen=$state(false);
   let hover=$state<Point>();
-  let tool=$state<typeof tools[number]>('Move');
+  let tool=$state<Tool>('Move');
   let line=$state<{a:Point;b:Point}>(), brush=$state<Stroke>();
   let box=$state<{a:Point;b:Point}>(), reach=$state<Reach>('brush');
   // An outline is drawn in one go, or clicked corner by corner. Holding Alt swaps Reveal and Hide.
@@ -137,7 +148,7 @@
   }
   function mode(t:typeof tool){
     cancel();
-    tool=t;aligning=false;gridOpen=false;line=undefined;chain=undefined;loop=[];clearing=false;
+    wheel=undefined;tool=t;aligning=false;gridOpen=false;line=undefined;chain=undefined;loop=[];clearing=false;
   }
   function keep(){
     if(!drawn||areaSize(drawn,scene).startsWith('0 '))return;
@@ -148,11 +159,11 @@
   function addNote(p:Point,page?:string){
     const id=crypto.randomUUID();
     scene.notes.push({id,x:Math.max(0,Math.min(1200,p.x)),y:Math.max(0,Math.min(height,p.y)),text:'',page});
-    mode('Move');current='';noteId=id;panel.scrollTop=0;save();
+    mode('Move');current='';noteId=id;toTop();save();
   }
   function removeNote(n:MapNote){scene.notes=scene.notes.filter(v=>v.id!==n.id);noteId='';save()}
   function findNote(n:MapNote){
-    mode('Move');current='';noteId=n.id;panel.scrollTop=0;
+    mode('Move');current='';noteId=n.id;toTop();
     if(zoom>1)pan={x:n.x-600/zoom,y:n.y-height/2/zoom};
   }
   const noteTitle=(n:MapNote)=>(n.page&&app.pageById.get(n.page)?.title)||n.text.trim().split('\n')[0]||'Empty note';
@@ -168,7 +179,7 @@
     if(e.defaultPrevented||(!detached.vtt&&(document.querySelector('aside.wide:not([hidden])')||(e.target as Element)?.closest('.combat-sidebar')))||app.paletteOpen||app.gallery||document.querySelector('dialog[open]')||
       (e.target as Element)?.closest('input,textarea,select,[contenteditable]'))return;
     const key=e.key.toLowerCase();
-    if(key==='escape'){if(loop.length)loop=[];else if(chain){chain=undefined;cancel()}else mode('Move');return}
+    if(key==='escape'){if(wheel)wheel=undefined;else if(loop.length)loop=[];else if(chain){chain=undefined;cancel()}else mode('Move');return}
     if(drag)return;
     if(e.ctrlKey||e.metaKey){
       if(key==='z'||key==='y'){e.preventDefault();restore(key==='y'||e.shiftKey)}
@@ -184,6 +195,7 @@
     if(key==='delete'&&note&&!selected&&tool==='Move'){removeNote(note);return}
     if(key==='delete'&&selected&&tool==='Move'&&!aligning)remove(selected);
     if(key==='f')fit();
+    if(key==='q'){if(wheel)wheel=undefined;else openWheel()}
     const arrow={arrowleft:[-1,0],arrowright:[1,0],arrowup:[0,-1],arrowdown:[0,1]}[key];
     if(arrow&&tool==='Party'&&scene.party){e.preventDefault();step(arrow[0],arrow[1])}
   }
@@ -208,7 +220,7 @@
       p=place({x:center.x+Math.round(ring*Math.cos(angle))*size,y:center.y+Math.round(ring*Math.sin(angle))*size},scene,height,cells);
     }
     scene.tokens.push({...p,id,cells,name:label.trim(),foe:enemy,page,combat:c?.id});
-    current=id;noteId='';name='';mode('Move');panel.scrollTop=0;save();
+    current=id;noteId='';name='';mode('Move');toTop();save();
   }
   function drop(e:DragEvent){
     e.preventDefault();
@@ -236,7 +248,7 @@
     saved=$state.snapshot(scene);persist();
   }
   function focusToken(t:Token){
-    mode('Move');current=t.id;panel.scrollTop=0;
+    mode('Move');current=t.id;toTop();
     if(zoom>1)pan={x:t.x-600/zoom,y:t.y-height/2/zoom};
   }
   async function link(t:Token){
@@ -308,11 +320,11 @@
       return;
     }
     if(!spacebar&&(mark||area)){
-      if(mark){noteId=mark.id;current='';panel.scrollTop=0}
+      if(mark){noteId=mark.id;current='';toTop()}
       drag={...at,note:mark&&{x:mark.x,y:mark.y},area:area&&$state.snapshot(area),pan:false};
       return;
     }
-    if(tool==='Move'&&!aligning&&e.button===0&&!spacebar){current=id;noteId='';if(id)panel.scrollTop=0}
+    if(tool==='Move'&&!aligning&&e.button===0&&!spacebar){current=id;noteId='';if(id)toTop()}
     const origin=!panning&&!aligning&&tool==='Move'&&selected?{x:selected.x,y:selected.y}:undefined;
     drag={...at,origin,pan:panning};
     if(panning)return;
@@ -470,18 +482,58 @@
     // Undo brings the old fog back, so there is nothing to confirm.
     scene.fog=on;scene.strokes=[];look();save();
   }
-  function eraseWall(e:MouseEvent){
-    if(chain){e.preventDefault();e.stopPropagation();chain=undefined;cancel();return}
-    if(loop.length){e.preventDefault();e.stopPropagation();closeLoop();return}
-    const area=(e.target as Element).closest('[data-area]')?.getAttribute('data-area');
-    if(area&&tool==='Move'){e.preventDefault();e.stopPropagation();cancel();erase(area);return}
-    const wall=(e.target as Element).closest('[data-wall]')?.getAttribute('data-wall');
-    if(!wall||tool!=='Wall'&&tool!=='Door')return;
+  function openWheel(e?:MouseEvent){
+    const g=board.getBoundingClientRect();
+    const [x,y]=e?[e.clientX-g.left,e.clientY-g.top]:[g.width/2,g.height/2];
+    const spot=e?point(e):{x:pan.x+600/zoom,y:pan.y+height/2/zoom};
+    const under=(name:string)=>e?(e.target as Element).closest?.('[data-'+name+']')?.getAttribute('data-'+name):undefined;
+    const n=scene.notes.find(v=>v.id===under('note')),t=scene.tokens.find(v=>v.id===under('token')),a=scene.areas.find(v=>v.id===under('area')),door=under('door');
+    const extra:Choice|undefined=n?{label:'Remove this note',run:()=>removeNote(n)}:t?{label:'Remove '+t.name,run:()=>remove(t)}:
+      door?{label:'Remove this door',run:()=>{scene.walls.splice(+door,1);save()}}:a?{label:'Remove this area',run:()=>erase(a.id)}:undefined;
+    cancel();
+    wheelSpot=spot;
+    wheel={x,y,extra};
+  }
+  const onMap=(p:Point)=>p.x>=0&&p.x<=1200&&p.y>=0&&p.y<=height;
+  const fogWith=(t:'Reveal'|'Hide'):Choice=>({label:t,on:tool===t,run:()=>mode(t),sub:[
+    ...reaches.map(([value,label])=>({label,on:tool===t&&reach===value,run:()=>{reach=value;mode(t)}})),
+    {label:'All of it',run:()=>fog(t==='Hide')},
+  ]});
+  const live=$derived(onTv&&!tv.black);
+  const choices=$derived<Choice[]>(!wheel?[]:[
+    fogWith('Reveal'),
+    {label:'Party',on:tool==='Party',run:()=>mode('Party')},
+    {label:'Measure',on:tool==='Measure',run:()=>mode('Measure')},
+    {label:'Area',on:tool==='Area',run:()=>mode('Area'),sub:kinds.map(([value,label])=>({label,on:tool==='Area'&&kind===value,run:()=>{kind=value;mode('Area')}}))},
+    fogWith('Hide'),
+    {label:'Build',on:tool==='Wall'||tool==='Door'||gridOpen,sub:[
+      {label:'Wall',on:tool==='Wall'&&!rooms,run:()=>{rooms=false;mode('Wall')}},
+      {label:'Room',on:tool==='Wall'&&rooms,run:()=>{rooms=true;mode('Wall')}},
+      {label:'Door',on:tool==='Door',run:()=>mode('Door')},
+      {label:'Grid',on:gridOpen,run:()=>{mode('Move');gridOpen=true}},
+    ]},
+    {label:'Note',on:tool==='Note',run:()=>{const at=wheelSpot;if(at&&onMap(at))addNote(at);else mode('Note')}},
+    {label:'TV',on:live,sub:[
+      ...(!tv.open?[{label:'Open',run:()=>{tv.show();if(tv.open)tv.key=key;tv.panel=true}}]:
+        !onTv?[{label:'This map',run:()=>{tv.clear();tv.key=key;tv.panel=true}}]:
+        [tv.black?{label:'Show map',run:()=>tv.showMap()}:{label:'Blackout',run:()=>tv.blackout()}]),
+      {label:'Full map',on:tv.setup.mode==='full',run:()=>tv.remember({mode:'full'})},
+      {label:'Mini scale',on:tv.setup.mode==='real',run:()=>tv.remember({mode:'real'})},
+      ...(onTv&&tv.setup.mode==='real'?[{label:'Look here',run:()=>{if(wheelSpot)tv.center[key]=within(wheelSpot)}}]:[]),
+      {label:'Settings',run:()=>tv.panel=true},
+    ]},
+  ]);
+  // Right-click finishes what is being drawn, or takes a wall away while building. Otherwise it opens the wheel.
+  function rightClick(e:MouseEvent){
     e.preventDefault();e.stopPropagation();
+    if(chain){chain=undefined;cancel();return}
+    if(loop.length){closeLoop();return}
+    if(drag)return;
+    const wall=(e.target as Element).closest('[data-wall]')?.getAttribute('data-wall');
+    if(!wall||tool!=='Wall'&&tool!=='Door'){openWheel(e);return}
     cancel();
     scene.walls.splice(+wall,1);save();
   }
-  let gridOpen=$state(false);
   let tokensOpen=$state(untrack(()=>!!scene.tokens.length));
   let unreadable=$state(false);
   untrack(fit);
@@ -490,86 +542,6 @@
 
 <div class="field">
   <div class="surface">
-    <nav aria-label="Battle tools">
-      {#each tools as t}
-        <button class:chosen={tool===t&&!aligning} aria-pressed={tool===t&&!aligning} title={t+' ('+keyFor(t)+')'} onclick={()=>mode(t)}><Icon name={icons[t]} size={14}/>{t}</button>
-      {/each}
-      <button class:chosen={gridOpen} aria-expanded={gridOpen} title="Grid (G)" onclick={()=>{const open=!gridOpen;mode('Move');gridOpen=open}}><Icon name="grid-2x2" size={14}/>Grid</button>
-      <button class="undo" title="Undo map edit (Ctrl+Z)" disabled={!past.length} onclick={()=>restore()}><Icon name="undo-2" size={15}/></button>
-      <button title="Redo map edit (Ctrl+Shift+Z)" disabled={!future.length} onclick={()=>restore(true)}><Icon name="redo-2" size={15}/></button>
-    </nav>
-    {#if gridOpen}
-      <div class="config">
-        <label>Columns <input type="range" min="2" max="200" step="any" value={scene.grid} oninput={e=>scene.grid=Math.round(+e.currentTarget.value)} onchange={save}/>{+scene.grid.toFixed(2)}</label>
-        <label>X <input type="range" min="-50" max="50" step="any" bind:value={scene.dx} onchange={save}/></label>
-        <label>Y <input type="range" min="-50" max="50" step="any" bind:value={scene.dy} onchange={save}/></label>
-        <label>Ink <input type="range" min="5" max="100" bind:value={scene.opacity} onchange={save}/></label>
-        <label><input type="checkbox" bind:checked={scene.show} onchange={save}/> Visible</label>
-        <label><input type="checkbox" bind:checked={scene.snap} onchange={save}/> Snap</label>
-      </div>
-    {/if}
-    {#if gridOpen||tool==='Measure'}
-      <div class="config">
-        <label>Feet per square <input type="number" min="0.1" step="any" value={scene.feet} onchange={e=>{
-          if(+e.currentTarget.value>=.1){scene.feet=+e.currentTarget.value;save()}
-          else e.currentTarget.value=String(scene.feet)
-        }}/></label>
-        <label>Diagonal
-          <select class="input" value={scene.diagonal} onchange={e=>{
-            scene.diagonal=e.currentTarget.value==='alternating'?'alternating':'single';save();
-          }}>
-            <option value="single">1 square</option>
-            <option value="alternating">1 then 2 squares</option>
-          </select>
-        </label>
-        {#if gridOpen}
-        <label>Squares to trace <input type="number" min="1" max="200" bind:value={span}/></label>
-        <button class="btn small" class:primary={aligning} disabled={!Number.isInteger(span)||span<1||span>200} onclick={()=>aligning=!aligning}>{aligning?'Cancel':'Align grid'}</button>
-        {/if}
-      </div>
-    {:else if tool==='Reveal'||tool==='Hide'}
-      <div class="config">
-        <span class="seg" role="group" aria-label={tool+' with'}>
-          {#each reaches as [value,label]}<button aria-pressed={reach===value} onclick={()=>{reach=value;hover=undefined;loop=[]}}>{label}</button>{/each}
-        </span>
-        {#if reach==='brush'}<label>Radius <input type="range" min=".2" max="5" step=".1" bind:value={brushSize}/> {+(brushSize*scene.feet).toFixed(2)} ft</label>
-        {:else}<span>{loop.length?'Click the next corner. Enter finishes, Esc starts over.':reaches.find(r=>r[0]===reach)?.[2]}</span>{/if}
-        <span class="aside">Hold Alt to {tool==='Reveal'?'hide':'reveal'} instead.</span>
-        {#if !scene.fog&&tool==='Reveal'}<span class="aside">Nothing is covered yet. Use Cover first.</span>{/if}
-      </div>
-    {:else if tool==='Area'}
-      <div class="config">
-        <span class="seg" role="group" aria-label="Area shape">
-          {#each kinds as [value,label,icon]}<button aria-pressed={kind===value} onclick={()=>{kind=value;line=undefined}}><Icon name={icon} size={13}/>{label}</button>{/each}
-        </span>
-        <span class="inks" role="group" aria-label="Area colour">
-          {#each areaInks as [label,value]}<button title={label} aria-label={label} aria-pressed={ink===value} style:background={value} onclick={()=>ink=value}></button>{/each}
-        </span>
-        <button class="btn small primary" disabled={!drawn||!!drag} title="Enter" onclick={keep}>Keep on map</button>
-        <span>{drawn&&!drag?'Kept areas stay on the TV until you remove them.':'Drag from where it starts.'}</span>
-      </div>
-    {:else if tool==='Note'}
-      <div class="config"><span>Click where the note belongs, or drag any note from the sidebar onto the map. Players never see these.</span></div>
-    {:else if tool==='Wall'||tool==='Door'}
-      <div class="config">
-        {#if tool==='Wall'}
-          <span class="seg" role="group" aria-label="Wall drawing">
-            <button aria-pressed={!rooms} onclick={()=>{rooms=false;chain=undefined;line=undefined}}>Trace</button><button aria-pressed={rooms} onclick={()=>{rooms=true;chain=undefined;line=undefined}}>Room</button>
-          </span>
-        {/if}
-        <span>{tool==='Door'?'Drag a door along a wall. In Move, click it to open or close it.':rooms?'Drag corner to corner to wall a whole room.':chain?'Click the next corner. Right-click or Esc to stop.':'Click corner to corner, or drag a single wall.'} {chain?'':'Hold Alt to ignore the grid. Right-click a wall to remove it.'}</span>
-        {#if scene.walls.length&&!chain}
-          {#if clearing}<button class="btn small danger" onclick={()=>{scene.walls=[];clearing=false;save()}}>Remove all {scene.walls.length}</button><button class="btn small" onclick={()=>clearing=false}>Keep</button>
-          {:else}<button class="btn small" onclick={()=>clearing=true}>Clear walls</button>{/if}
-        {/if}
-      </div>
-    {:else if tool==='Party'}
-      <div class="config">
-        <span>{scene.party?'Drag the marker or use the arrow keys. Click elsewhere to place it there.':'Click where the party stands. The map is covered except for what they see.'}</span>
-        <label>Sees <input type="number" min="0" step="5" value={scene.sight} onchange={e=>{scene.sight=Math.max(0,+e.currentTarget.value||0);look();save()}}/> ft (0 = no limit)</label>
-        {#if scene.party}<button class="btn small" onclick={()=>{scene.party=undefined;save()}}>Remove marker</button>{/if}
-      </div>
-    {/if}
     {#if map?.image}
       <img hidden alt="" src={app.asset(map.image)} onerror={()=>unreadable=true} onload={e=>{unreadable=false;ready=true;picture=e.currentTarget as HTMLImageElement;height=1200*(e.currentTarget as HTMLImageElement).naturalHeight/(e.currentTarget as HTMLImageElement).naturalWidth;fit()}}/>
     {/if}
@@ -580,7 +552,7 @@
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <svg class="mat" class:aim={(tool!=='Move'||aligning)&&!spacebar} class:panning={spacebar||drag?.pan} class:building={tool==='Wall'||tool==='Door'} bind:this={board} viewBox={[pan.x,pan.y,1200/zoom,height/zoom].join(' ')}
       onpointerleave={()=>hover=undefined} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={cancel} onlostpointercapture={e=>{if(drag?.pointer===e.pointerId)cancel()}}
-      oncontextmenu={eraseWall} ondragover={e=>e.preventDefault()} ondrop={drop}
+      oncontextmenu={rightClick} ondragover={e=>e.preventDefault()} ondrop={drop}
       onwheel={e=>{e.preventDefault();if(!drag)scale(Math.exp(-e.deltaY*(e.ctrlKey?.01:.0015)),point(e))}}>
       <defs>
         <pattern id="squares" patternUnits="userSpaceOnUse" width={size} height={size} x={scene.dx*size/100} y={scene.dy*size/100}>
@@ -610,7 +582,7 @@
       {/each}
       <rect width="1200" {height} mask="url(#mist)" pointer-events="none" fill="url(#veil)"/>
       {#each scene.areas as area (area.id)}
-        <g data-area={area.id} class="grab" pointer-events={tool==='Move'?undefined:'none'}><title>{areaSize(area,scene)}. Drag to move, right-click to remove.</title><AreaMark {area} {scene} {height}/></g>
+        <g data-area={area.id} class="grab" pointer-events={tool==='Move'?undefined:'none'}><title>{areaSize(area,scene)}. Drag to move, right-click for more.</title><AreaMark {area} {scene} {height}/></g>
       {/each}
       {#if box}<rect x={Math.min(box.a.x,box.b.x)} y={Math.min(box.a.y,box.b.y)} width={Math.abs(box.a.x-box.b.x)} height={Math.abs(box.a.y-box.b.y)} fill="var(--brass)" fill-opacity=".25" stroke="var(--brass)" stroke-width={3/zoom}/>{/if}
       {#if fogging&&brush&&(reach==='circle'||reach==='outline')}<path d={brush.path} pointer-events="none" fill="var(--brass)" fill-opacity=".2" stroke="var(--brass)" stroke-width={3/zoom}/>{/if}
@@ -701,20 +673,103 @@
         </g>
       {/if}
     </svg>
-    </div>
-    <footer>
+    {#if (tool!=='Move'||gridOpen)&&!wheel}
+      <div class="pill" role="group" aria-label="Tool options">
+        <strong>{gridOpen?'Grid':fogging?tool+' · '+reaches.find(r=>r[0]===reach)![1]:tool==='Area'?kinds.find(k=>k[0]===kind)![1]:tool==='Wall'&&rooms?'Room':tool}</strong>
+    {#if gridOpen}
+      <div class="config">
+        <label>Columns <input type="range" min="2" max="200" step="any" value={scene.grid} oninput={e=>scene.grid=Math.round(+e.currentTarget.value)} onchange={save}/>{+scene.grid.toFixed(2)}</label>
+        <label>X <input type="range" min="-50" max="50" step="any" bind:value={scene.dx} onchange={save}/></label>
+        <label>Y <input type="range" min="-50" max="50" step="any" bind:value={scene.dy} onchange={save}/></label>
+        <label>Ink <input type="range" min="5" max="100" bind:value={scene.opacity} onchange={save}/></label>
+        <label><input type="checkbox" bind:checked={scene.show} onchange={save}/> Visible</label>
+        <label><input type="checkbox" bind:checked={scene.snap} onchange={save}/> Snap</label>
+      </div>
+    {/if}
+    {#if gridOpen||tool==='Measure'}
+      <div class="config">
+        <label>Feet per square <input type="number" min="0.1" step="any" value={scene.feet} onchange={e=>{
+          if(+e.currentTarget.value>=.1){scene.feet=+e.currentTarget.value;save()}
+          else e.currentTarget.value=String(scene.feet)
+        }}/></label>
+        <label>Diagonal
+          <select class="input" value={scene.diagonal} onchange={e=>{
+            scene.diagonal=e.currentTarget.value==='alternating'?'alternating':'single';save();
+          }}>
+            <option value="single">1 square</option>
+            <option value="alternating">1 then 2 squares</option>
+          </select>
+        </label>
+        {#if gridOpen}
+        <label>Squares to trace <input type="number" min="1" max="200" bind:value={span}/></label>
+        <button class="btn small" class:primary={aligning} disabled={!Number.isInteger(span)||span<1||span>200} onclick={()=>aligning=!aligning}>{aligning?'Cancel':'Align grid'}</button>
+        {/if}
+      </div>
+    {:else if tool==='Reveal'||tool==='Hide'}
+      <div class="config">
+        {#if reach==='brush'}<label>Radius <input type="range" min=".2" max="5" step=".1" bind:value={brushSize}/> {+(brushSize*scene.feet).toFixed(2)} ft</label>
+        {:else}<span>{loop.length?'Click the next corner. Enter finishes, Esc starts over.':reaches.find(r=>r[0]===reach)?.[2]}</span>{/if}
+        {#if !scene.fog&&tool==='Reveal'}<span class="aside">Nothing is covered yet. Hide all of it first.</span>{/if}
+      </div>
+    {:else if tool==='Area'}
+      <div class="config">
+        <span class="inks" role="group" aria-label="Area colour">
+          {#each areaInks as [label,value]}<button title={label} aria-label={label} aria-pressed={ink===value} style:background={value} onclick={()=>ink=value}></button>{/each}
+        </span>
+        <button class="btn small primary" disabled={!drawn||!!drag} title="Enter" onclick={keep}>Keep on map</button>
+        <span>{drawn&&!drag?'':'Drag from where it starts.'}</span>
+      </div>
+    {:else if tool==='Note'}
+      <div class="config"><span>Click where the note belongs. Players never see it.</span></div>
+    {:else if tool==='Wall'||tool==='Door'}
+      <div class="config">
+        <span>{tool==='Door'?'Drag a door along a wall.':rooms?'Drag corner to corner to wall a whole room.':chain?'Click the next corner. Right-click stops.':'Click corner to corner, or drag a single wall.'} {chain?'':'Right-click a wall to remove it.'}</span>
+        {#if scene.walls.length&&!chain}
+          {#if clearing}<button class="btn small danger" onclick={()=>{scene.walls=[];clearing=false;save()}}>Remove all {scene.walls.length}</button><button class="btn small" onclick={()=>clearing=false}>Keep</button>
+          {:else}<button class="btn small" onclick={()=>clearing=true}>Clear walls</button>{/if}
+        {/if}
+      </div>
+    {:else if tool==='Party'}
+      <div class="config">
+        <span>{scene.party?'Drag the marker or use the arrow keys.':'Click where the party stands. The rest gets covered.'}</span>
+        <label>Sees <input type="number" min="0" step="5" value={scene.sight} onchange={e=>{scene.sight=Math.max(0,+e.currentTarget.value||0);look();save()}}/> ft (0 = no limit)</label>
+        {#if scene.party}<button class="btn small" onclick={()=>{scene.party=undefined;save()}}>Remove marker</button>{/if}
+      </div>
+    {/if}
+        <button class="btn small" title="Esc" onclick={()=>mode('Move')}>Done</button>
+      </div>
+    {/if}
+    <footer class="corner">
       <button title="Zoom out" onclick={()=>scale(.8)}>−</button>
       <button onclick={fit}>Fit</button>
       <button title="Zoom in" onclick={()=>scale(1.25)}>+</button>
+      <button title="Undo (Ctrl+Z)" aria-label="Undo" disabled={!past.length} onclick={()=>restore()}><Icon name="undo-2" size={14}/></button>
+      <button title="Redo (Ctrl+Shift+Z)" aria-label="Redo" disabled={!future.length} onclick={()=>restore(true)}><Icon name="redo-2" size={14}/></button>
+    </footer>
+    <footer class="corner right">
       {#if aligning}<b>Drag from a grid corner across {span} squares in one row or column.</b>
       {:else if drag?.origin&&selected}<b>{readout(drag.origin,selected)} moved</b>
       {:else if line&&tool!=='Wall'&&tool!=='Door'}<b>{readout(line.a,line.b)} </b>
-      {:else}<span>{scene.feet} ft per square · {tool==='Move'?'Drag to pan, scroll to zoom':'Hold Space to pan · Esc to stop'}</span>{/if}
+      {:else if !listing}<button title="Or press Q" onclick={()=>openWheel()}>Right-click for tools</button>{/if}
       {#if failed}<button onclick={persist}>Save failed · Retry</button>{/if}
+      {#if !listing}<button onclick={()=>list(true)}>Notes and tokens</button>{/if}
     </footer>
+    {#if initiative.current&&!listing}
+      {@const active=scene.tokens.find(t=>t.combat===initiative.current?.id)}
+      <div class="corner turn">
+        <span>Round {initiative.combat.round}</span>
+        {#if active}<button title="Find on the map" onclick={()=>focusToken(active)}>{initiative.current.name}</button>{:else}<b>{initiative.current.name}</b>{/if}
+        <button class="next" onclick={()=>initiative.next()}>{initiative.combat.paused?'Resume':'Next turn'}</button>
+      </div>
+    {/if}
+    {#if wheel}<Wheel at={wheel} {room} {choices} hub={{label:tool==='Move'&&!gridOpen?'Close':'Done',run:()=>{if(tool!=='Move'||gridOpen)mode('Move')}}} extra={wheel.extra} onclose={()=>wheel=undefined}
+      onagain={e=>{e.preventDefault();e.stopPropagation();openWheel(e)}}/>{/if}
+    </div>
   </div>
-  <aside bind:this={panel}>
-    {#if initiative.combat.list.length}
+  {#if (listing||selected||note)&&!tv.panel}
+  <aside bind:this={panel} class:peek={!listing}>
+    <button class="shut" title="Close" aria-label="Close" onclick={()=>{if(listing)list(false);current='';noteId=''}}><Icon name="x" size={15}/></button>
+    {#if listing&&initiative.combat.list.length}
       <section>
         <h3><Icon name="swords" size={15}/> {initiative.current?'Round '+initiative.combat.round:'Initiative'}</h3>
         {#if initiative.current}
@@ -772,16 +827,12 @@
         <button class="entry" onclick={()=>removeNote(n)}><Icon name="trash-2" size={14}/>Remove from map</button>
       </section>
     {/if}
-    <section>
-      <h3><Icon name="eye-closed" size={16}/> Fog of war</h3>
-      <div><button class="btn" onclick={()=>fog(true)}>Cover</button> <button class="btn" onclick={()=>fog(false)}>Clear</button></div>
-      <button class="entry" disabled={!scene.strokes.length} onclick={()=>{scene.strokes.pop();save()}}>Undo last stroke</button>
-    </section>
+    {#if listing}
     <section>
       <h3><Icon name="sticky-note" size={15}/> Notes on this map</h3>
       {#each scene.notes as n,i (n.id)}
         <button class="entry" class:chosen={noteId===n.id} onclick={()=>findNote(n)}><span class="number">{i+1}</span><span class="cut">{noteTitle(n)}</span></button>
-      {:else}<span class="aside">Number the rooms and keep what’s in them here. Drag a note onto the map, or press N.</span>{/each}
+      {:else}<span class="aside">Number the rooms and keep what’s in them here. Drag a note onto the map, or right-click the spot.</span>{/each}
     </section>
     {#if scene.areas.length}
       <section>
@@ -818,42 +869,46 @@
       {/if}
       </section>
     </details>
+    {/if}
   </aside>
+  {/if}
 </div>
 <style>
-.field{--foe:#892e24;--ally:#264866;--mat-dark:#211912;min-height:0;flex:1;display:grid;grid-template-columns:minmax(0,1fr) clamp(218px,23%,292px)}
+.field{--foe:#892e24;--ally:#264866;--mat-dark:#211912;position:relative;min-height:0;flex:1;display:grid}
 .surface{min-height:0;display:flex;flex-direction:column;background:var(--bg-app)}
-.ground{position:relative;flex:1;min-height:0;overflow:hidden;border-block:1px solid var(--line-strong)}
+.ground{position:relative;flex:1;min-height:0;overflow:hidden}
+.corner,.pill{position:absolute;z-index:2;display:flex;align-items:center;gap:2px;padding:3px;background:color-mix(in srgb,var(--bg-raised) 90%,transparent);border:1px solid var(--line);border-radius:20px;box-shadow:0 3px 12px #0003}
+.corner{left:12px;bottom:12px}
+.corner.right{left:auto;right:12px}
+.corner.turn{top:12px;bottom:auto;padding-left:12px;gap:8px}
+.corner button{padding:5px 10px;border-radius:16px;color:var(--ink-2)}
+.corner b{padding:0 10px}
+.corner .next{color:var(--accent);font-weight:600}
+.pill{left:50%;bottom:58px;translate:-50%;width:max-content;max-width:calc(100% - 24px);flex-wrap:wrap;justify-content:center;gap:6px 12px;padding:7px 8px 7px 16px;border-radius:22px;font-size:12.5px}
+/* Leaves the map in sight while the grid is being lined up. */
+.pill{max-width:min(700px,calc(100% - 24px))}
+.pill strong{font:600 16px var(--font-display);color:var(--accent)}
+.pill .btn{border-radius:16px}
 .lift{position:absolute;pointer-events:none;box-shadow:0 10px 40px #0006,0 2px 8px #0005}
 .mat{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;user-select:none}
 .mat.aim{cursor:crosshair}
-nav,footer,.config{display:flex;align-items:center;gap:4px;flex-wrap:wrap;padding:7px 10px;background:var(--bg-raised)}
+.config{display:contents}
 button{font:inherit;color:inherit}
-nav button,footer button,.entry{padding:6px 8px;border-radius:var(--radius-sm)}
-nav button:hover,footer button:hover,.entry:hover,.chosen{background:color-mix(in srgb,var(--accent) 12%,transparent);color:var(--accent)}
-nav{container-type:inline-size}
-nav button{display:inline-flex;gap:5px;align-items:center}
-nav button :global(svg){color:var(--accent)}
-@container (max-width:695px){nav button[aria-pressed] :global(svg),nav button[aria-expanded] :global(svg){display:none}}
-@container (max-width:530px){nav button{padding-inline:4px}}
+.entry{padding:6px 8px;border-radius:var(--radius-sm)}
+.corner button:hover,.entry:hover,.chosen{background:color-mix(in srgb,var(--accent) 12%,transparent);color:var(--accent)}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
 .stats label{min-width:0;align-items:start;flex-direction:column}
 .stats input[type=number]{width:100%}
 .reserves{max-height:110px;overflow:auto}
 .reserves:empty{display:none}
-nav .undo{margin-left:auto}
 .actions{display:flex;align-items:center;gap:5px}
 .actions input,.actions select{flex:1;min-width:0}
 .actions button{white-space:nowrap}
-.config{gap:10px;font-size:12px;border-top:1px solid var(--line)}
 .config select.input{width:auto;font-size:12px;padding:4px}
 .config input[type=number]{width:55px}
 .mat.panning{cursor:grabbing}
 .mat:not(.building) .wall{opacity:.6}
 .grab{cursor:grab}
-.seg{display:inline-flex;border:1px solid var(--line-strong);border-radius:var(--radius-sm);overflow:hidden}
-.seg button{display:inline-flex;align-items:center;gap:5px;padding:5px 9px}
-.seg button[aria-pressed=true]{background:color-mix(in srgb,var(--accent) 15%,transparent);color:var(--accent);font-weight:600}
 .inks{display:inline-flex;gap:6px}
 .inks button{width:20px;height:20px;border-radius:50%;border:1px solid var(--line-strong)}
 .inks button[aria-pressed=true]{outline:2px solid var(--ink);outline-offset:2px}
@@ -867,9 +922,11 @@ textarea.input{width:100%;font-size:13px;line-height:1.45;resize:vertical;height
 details{border-bottom:1px solid var(--line-strong)}
 details section{border:0;padding-top:0}
 summary{padding:13px 15px;cursor:pointer;color:var(--ink-2)}
-nav .chosen {box-shadow:inset 0 -2px var(--accent)}
-footer span,footer b{margin-left:auto}
-aside{padding-bottom:var(--pet-clearance,0px);overflow:auto;border-left:1px solid var(--line-strong);background:var(--bg-note)}
+aside{position:absolute;z-index:3;top:12px;right:12px;bottom:12px;width:min(288px,calc(100% - 24px));padding-bottom:var(--pet-clearance,0px);overflow:auto;border:1px solid var(--line-strong);background:var(--bg-note);box-shadow:0 10px 30px #0005}
+aside.peek{bottom:auto;max-height:calc(100% - 70px);padding-bottom:0}
+.shut{position:absolute;top:10px;right:8px;z-index:1;padding:6px;color:var(--ink-2)}
+.shut:hover{color:var(--accent)}
+aside h3{padding-right:22px}
 section{display:grid;gap:8px;padding:15px;border-bottom:1px solid var(--line-strong);grid-template-columns:minmax(0,1fr);overflow-wrap:anywhere}
 h3{display:flex;gap:8px;align-items:center;font:600 20px var(--font-display);margin:0 0 5px;color:var(--accent)}
 .field{font:13px var(--font-ui);color:var(--ink)}

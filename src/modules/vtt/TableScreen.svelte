@@ -5,7 +5,6 @@
   import Icon from '../../lib/components/Icon.svelte';
   import type {BattleMap} from '../../lib/types';
   import Battlefield from './Battlefield.svelte';
-  import TvSize from './TvSize.svelte';
   import TvControls from './TvControls.svelte';
   import {tv} from './tv.svelte';
   import {pickImage} from '../../lib/image';
@@ -17,6 +16,7 @@
   let editing=$state(false),removing=$state(false),busy=$state(false);
   let name=$state(''),image=$state('');
   const world=app.worldPath;
+  function panel(open:boolean){tv.panel=open;if(!open){tv.sizing=false;tv.ruler=false}}
   api.listBattlemaps().then(list=>{
     maps=list;
     if(!list.some(m=>m.id===id))id='';
@@ -70,9 +70,8 @@
     {#if selected}
       <button class="btn icon ghost" title="Battlemap settings" aria-expanded={editing} onclick={()=>{name=selected!.name;image=selected!.image;editing=!editing;removing=false}}><Icon name="pencil" size={15}/></button>
     {/if}
-    <button class="btn small primary" disabled={!maps||busy} onclick={add}><Icon name="plus" size={14}/>New battlemap</button>
-    {#if !tv.open}<button class="btn small" title="Open the players' screen for your TV" onclick={()=>{tv.show();if(tv.open)tv.key=mapKey}}><Icon name="monitor" size={14}/>Player screen</button>{/if}
-    <button class="btn small" title="How big the players' screen is" aria-expanded={tv.sizing} onclick={()=>{tv.sizing=!tv.sizing;tv.ruler=false}}>Screen size {tv.setup.diagonal}″</button>
+    <button class="btn small ghost" disabled={!maps||busy} onclick={add}>New battlemap</button>
+    <button class="btn small ghost" class:live={tv.open&&!tv.black} aria-expanded={tv.panel} onclick={()=>panel(!tv.panel)}><Icon name="monitor" size={14}/>{!tv.open?'Player screen':tv.black?'TV is black':'TV is on'}</button>
     <PaneButton id="vtt" label="VTT"/>
   </header>
   {#if editing&&selected}
@@ -90,15 +89,18 @@
       {/if}
     </form>
   {/if}
-  {#if tv.sizing}<TvSize/>{/if}
-  {#if tv.open}<TvControls id={mapKey} name={selected?.name??'the blank mat'}/>{/if}
+  <div class="stage">
+  {#if tv.panel}<TvControls id={mapKey} name={selected?.name??'the blank mat'} onclose={()=>panel(false)}/>{/if}
   {#if maps}
     {#key selected?.id}<Battlefield map={selected}/>{/key}
   {/if}
+  </div>
 </div>
 <style>
+  .stage{position:relative;flex:1;min-height:0;display:flex;flex-direction:column}
+  .live{color:var(--accent)}
   .table{height:100%;display:flex;flex-direction:column;background:var(--bg-note)}
-  header,form{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:10px 15px;border-bottom:1px solid var(--line-strong);color:var(--accent);font-size:13px}
+  header,form{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:6px 15px;border-bottom:1px solid var(--line);color:var(--accent);font-size:13px}
   form{background:var(--bg-raised)}
   h1{font:600 24px var(--font-display);margin:4px auto 0 0;color:var(--ink)}
   select.input{width:clamp(140px,28%,320px);font-size:13px}

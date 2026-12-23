@@ -37,6 +37,8 @@ class Tv {
   screen=$state({width:1920,height:1080});
   /** The size settings are open, so the map shows what would fit. */
   sizing=$state(false);
+  /** The player screen's settings are open. */
+  panel=$state(false);
   /** The player window, or the whole screen while there is no window yet. */
   get fullSize(){return this.open?this.window:this.screen}
   #win:Window|null=null;
