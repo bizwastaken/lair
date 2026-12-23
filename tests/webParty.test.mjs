@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { followOwners, linkParty, matchNotes, mergeSummons, noteFields } from '../src/lib/tools/webParty.ts';
+import { currentIds, followOwners, playerId, playerList, sheetRow, linkParty, matchNotes, mergeSummons, noteFields } from '../src/lib/tools/webParty.ts';
 import { turnOrder } from '../src/lib/tools/turnOrder.ts';
 
 const row = (name, over = {}) => ({ id: name, name, side: 'party', init: null, bonus: 0, hp: 10, max: 10, temp: 0, ac: 10, conditions: [], ...over });
@@ -88,4 +88,22 @@ test('a new note starts with what the sheet knows and nothing else', () => {
   assert.deepEqual(noteFields({ characterId: 't', name: 'Toro', player: 'Dana', sheet: { level: 5, ac: 20, hp: 0, hpMax: 41, initiative: -1, species: 'Human', classes: [{ name: 'Fighter', level: 3 }, { name: 'Wizard', level: 2 }], passives: { perception: 12 } } }),
     { player: 'Dana', ancestry: 'Human', class: 'Fighter 3 / Wizard 2', level: 5, ac: 20, hp: 0, hp_max: 41, init: -1, pp: 12 });
   assert.deepEqual(noteFields({ characterId: 'x', name: 'X' }), {});
+});
+
+test('no note is an answer, and that name never takes a note again', () => {
+  const notes = [{ id: 'n1', title: 'Toro' }], members = [{ characterId: 't', name: 'Toro' }];
+  assert.deepEqual(matchNotes(members, notes, {}, ['t']), { t: { note: '', linked: true } });
+  const rows = [row('Toro', { page: 'n1' })];
+  assert.equal(linkParty(rows, members, {}, ['t']), false);
+});
+
+test('the player list is every note, then characters without one', () => {
+  const notes = [{ id: 'n1', title: 'Toro' }, { id: 'n2', title: 'Offline' }];
+  const members = [{ characterId: 't', name: 'Toro' }, { characterId: 'l', name: 'Lucan', sheet: { level: 3, ac: 15, hp: 4, hpMax: 20, initiative: 2 } }];
+  const list = playerList(members, notes, {}, []);
+  assert.deepEqual(list.map((p) => [p.id, p.title, p.character]), [['n1', 'Toro', 't'], ['n2', 'Offline', undefined], ['wayfarer:l', 'Lucan', 'l']]);
+  const guest = sheetRow(members[1]);
+  assert.deepEqual([guest.name, guest.hp, guest.max, guest.ac, guest.bonus, guest.level], ['Lucan', 4, 20, 15, 2, 3]);
+  assert.equal(playerId(guest), 'wayfarer:l');
+  assert.deepEqual(currentIds(['n2', 'wayfarer:l', 'wayfarer:x'], { n9: 'l' }), ['n2', 'n9', 'wayfarer:x']);
 });

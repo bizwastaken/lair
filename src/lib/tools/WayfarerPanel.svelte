@@ -23,17 +23,16 @@
   <header>
     <img src="/wayfarer-logo.png" alt="" width="34" height="34"/>
     <div><h3>Wayfarer</h3>
-      <small class:live={step==='linked'&&!failed} class:failed>{step==='linked'?(failed?'Sync problem':'Connected'):'Player rolls and turn order'}</small></div>
+      <small class:live={step==='linked'&&!failed} class:failed>{step==='linked'?(failed?'Sync problem':'Connected'):'Your players’ characters'}</small></div>
     <button class="btn small ghost" onclick={()=>visit()}>Website <Icon name="popout" size={13}/></button>
     <button class="btn icon ghost" title="Hide Wayfarer" aria-label="Hide Wayfarer" onclick={close}><Icon name="x" size={14}/></button>
   </header>
   {#if step==='linked'}
-    <p class="campaign"><strong>{campaign?.name}</strong><span role="status">{wayfarer.status}</span></p>
+    <p class="campaign"><strong>{campaign?.name}</strong>{#if failed}<span role="status">{wayfarer.status}</span>{/if}</p>
     {#if wayfarer.trouble}<p role="status" class="failed">{wayfarer.trouble}</p>{/if}
     <PlayerNotes/>
-    <p>Start Combat asks players without a number to roll. Their summons join by themselves.</p>
   {:else if step==='choose'}
-    <p>Choose the campaign that receives the turn order.</p>
+    <p>Choose your campaign.</p>
     <div class="choices">
       {#each wayfarer.campaigns as c (c.id)}
         <button onclick={()=>wayfarer.link(c.id,combat)}>{c.name}<Icon name="chevron-right" size={14}/></button>
@@ -44,7 +43,7 @@
     <output class="code" aria-label="Pairing code">{wayfarer.code}</output>
     <p role="status">{wayfarer.status}</p>
   {:else}
-    <p>Asks players to roll, brings in their totals and summons, and shares the turn order. Creatures stay anonymous and hidden rows are left out.</p>
+    <p>Brings in your players’ characters. You choose which note belongs to each one, or make a new one from their sheet.</p>
     {#if wayfarer.status}<p role="status" class="failed">{wayfarer.status}</p>{/if}
   {/if}
   <footer>

@@ -17,7 +17,7 @@ How they work:
 - The campaign lives on a **USB stick** that moves between the two machines. Its drive letter changes (E: or F: on Windows).
 - They review builds by running the portable app from the USB, then send short feedback ("player cards are too big", "you can't right-click anything").
 - Obojima-specific work is deprioritised for now. Sidekick, quick rolls, shortcuts and real session use come first.
-- Wayfarer (their online player site) handles initiative only: player rolls, summons and the published turn order (asked for on 22 December 2026). Ask before adding other player integrations.
+- Wayfarer (their online player site) handles player rolls, summons and the published turn order (asked for on 22 December 2026), and brings its players into Initiative and the Encounter Builder, asking which note is whose (23 December 2026). The connect pop-up doesn't talk about initiative. Ask before adding other player integrations.
 
 Lasting preferences. These are as important as the code rules.
 - **Low upkeep.** Never add features that make them track something new every session (faction clocks, spotlight trackers, session logs). Derive from what they already write.
@@ -50,7 +50,7 @@ Tauri 2 (Rust, SQLite) with a Svelte 5 + TypeScript interface. AGENTS.md has the
 | Obsidian import | Not offered in the app: Brodie had it taken out of Settings on 22 Dec 2026. The import code (`import.rs`, `api.importObsidian`) is kept. Notes, frontmatter, images, canvases and the Calendarium calendar. Re-running updates instead of duplicating. Tested 21 Dec on a copy of the real world with ~100 vault notes: Lantern Calendar and today (1989-10-11) came through. |
 | Updates | Settings › General checks GitHub releases once a day. Install is manual. |
 | Settings and modules | A pop-out Settings window with search, behaviour options and changeable hotkeys. Built-in tools can be switched off per campaign. Community modules (beta) run in a sandbox: see [MODULES.md](MODULES.md). |
-| Wayfarer | Optional: asks players to roll, brings in their totals and summons, and publishes the turn order to the owner's Wayfarer campaign. |
+| Wayfarer | Optional: links players to notes, brings them into Initiative and the Encounter Builder, asks players to roll, brings in their totals and summons, and publishes the turn order to the owner's Wayfarer campaign. |
 
 ### Where things live on the owner's machines
 

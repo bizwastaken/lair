@@ -2,22 +2,21 @@
   // An encounter saved with levels alone does not say who is fighting.
   import {onMount} from 'svelte';
   import {app} from '../store.svelte';
-  import {api} from '../api';
   import {initiative} from './initiative.svelte';
   import {sameLevels} from './tableMath';
   let {levels,start,cancel}:{levels:number[];start:(members:string[])=>void;cancel:()=>void}=$props();
   let people=$state.raw<{id:string;title:string;level:number}[]>();
   let chosen=$state<string[]>([]);
-  const waiting=(id:string)=>initiative.combat.list.some(c=>c.page===id);
+  const waiting=(id:string)=>{const p=initiative.players.find(p=>p.id===id),row=p&&initiative.rowOf(p);return !!row&&!row.arrived};
   const joining=$derived(people?.filter(p=>chosen.includes(p.id)||waiting(p.id))??[]);
   const matched=$derived(sameLevels(levels,joining.map(p=>p.level)));
   const list=(values:number[])=>values.length?values.length+(values.length===1?' character':' characters')+' · level '+values.join(', '):'no characters';
   onMount(()=>{
     let active=true;
-    const members=app.pages.filter(p=>p.subtype==='Party member');
-    Promise.all(members.map(p=>api.getPage(p.id))).then(pages=>{
+    const members=initiative.ready;
+    initiative.levels(members).then(levelsNow=>{
       if(!active)return;
-      const found=members.map((p,i)=>({id:p.id,title:p.title,level:Math.min(20,Math.max(1,Math.trunc(Number(pages[i]?.props.level))||1))}));
+      const found=members.map((p,i)=>({id:p.id,title:p.title,level:levelsNow[i]}));
       if(sameLevels(levels,found.map(p=>p.level)))return start(found.map(p=>p.id));
       chosen=found.map(p=>p.id);
       people=found;

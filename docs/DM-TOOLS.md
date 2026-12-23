@@ -685,7 +685,15 @@ Settings → General checks the public bizwastaken/lair GitHub releases. On desk
 
 The light at the far right of the Dashboard’s row is green while Wayfarer is connected, and red when it isn’t or when syncing fails. Click it, or choose **Wayfarer sync** from Initiative’s options menu, to open the Wayfarer pop-up, and select **Connect Wayfarer**. Initiative only mentions Wayfarer when there is a problem. **Open approval page** takes you to the website in your browser. Approve the code there, then choose **Check approval**. **Website** opens Wayfarer at any time. Choose a campaign where you are an owner or DM. Selecting a campaign while combat is active publishes that order immediately.
 
-Once a campaign is connected, **Player notes** lists its players. For each one, choose **Create new note** or one of your party notes, then **Save**. A note with a matching name is already chosen. New notes start with the player's name, class, level, AC, HP and other numbers from their sheet. Notes you already have aren't changed. Gamemaster remembers your choices. To change one, open the Wayfarer pop-up again.
+Once a campaign is connected, **Player notes** lists its players. For each one, choose **Create new note** or one of your party notes, then **Save**. A note with a matching name is already chosen. **No note** is remembered too. If someone new comes across later, Gamemaster asks about them by itself, or after the fight if one is running. **Not now** asks again the next time you connect. New notes start with the player's name, class, level, AC, HP and other numbers from their sheet. Notes you already have aren't changed. Gamemaster remembers your choices. To change one, open the Wayfarer pop-up again.
+
+Connected players appear in Initiative and the Encounter Builder by themselves. Someone without a note uses the numbers from their sheet. A fight already under way is left alone, and anyone new joins when it ends.
+
+To leave players out:
+
+- **This fight:** use the cross beside a player in **Roll for initiative**, right-click them in the tracker and choose **Leave out of this fight**, or untick them in the players menu at the bottom of the tracker. That menu can also remove everyone. **Roll for initiative** lists who is not in the fight, so you can bring them back.
+- **This encounter:** untick them in the Encounter Builder, or use **Untick all**.
+- **Every fight:** choose **Sit out until I bring them back** from either tracker menu, or the moon beside them in the Encounter Builder. The world remembers it. This works for any party member, with or without Wayfarer.
 
 **Start Combat** opens **Roll for initiative** and asks everyone in the party who has no number to roll on Wayfarer. Their totals fill in as they arrive. Press **Start Combat** there when you're ready. Late totals still slot in, and you can always type a number yourself. If a website name doesn't match a party page, choose **Match them** and pick their note.
 
