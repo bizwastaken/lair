@@ -71,7 +71,7 @@
 {/if}
 
 <style>
-  .adjust{position:absolute;top:9px;right:10px;z-index:3;display:flex;max-width:calc(100% - 20px);flex-wrap:wrap;align-items:center;gap:3px;padding:3px;color:var(--ink);background:var(--bg-raised);border-radius:var(--radius);opacity:0;transition:opacity .14s;font:500 12px var(--font-ui)}
+  .adjust{position:absolute;top:9px;right:10px;z-index:3;display:flex;max-width:calc(100% - 20px);flex-wrap:wrap;align-items:center;gap:3px;padding:3px;color:var(--ink);background:var(--bg-raised);border-radius:var(--radius);opacity:0;font:500 12px var(--font-ui)}
   :global(*:hover)>.adjust,.adjust.open,.adjust:focus-within{opacity:1}
   .adjust button,.adjust label{display:flex;align-items:center;justify-content:center;gap:6px;min-height:27px;padding:0 7px;color:var(--ink)}
   .adjust button:hover{color:var(--accent);background:var(--accent-soft)}

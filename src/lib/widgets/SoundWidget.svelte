@@ -257,7 +257,7 @@
   .tabs input { flex: 1 1 84px; min-width: 0; height: 26px; margin-left: 4px; padding: 0 6px; border: 0; background: none; color: var(--ink); font: inherit; outline-offset: -2px; }
   .book { flex: 1; min-height: 120px; overflow: auto; }
   .moods { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(118px, 34%), 1fr)); gap: 5px; }
-  .mood { display: flex; min-width: 0; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--glass-soft); transition: border-color 0.15s ease; }
+  .mood { display: flex; min-width: 0; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--glass-soft); }
   form + .mood, .mood + .mood { margin-top: 5px; }
   .moods .mood { margin: 0; }
   .mood:hover { border-color: var(--accent); }

@@ -1,6 +1,4 @@
 <script lang="ts">
-  import {slide} from 'svelte/transition';
-  import {cubicOut} from 'svelte/easing';
   import {tick} from 'svelte';
   import {isOpen,availableTools,showTool,wideTool,type Tool} from '../toolkit.svelte';
   import {shortcut} from '../shortcuts.svelte';
@@ -42,7 +40,7 @@
     <Icon name="layers" size={16}/>Tools <span class:up={open}><Icon name="chevron-down" size={13}/></span>
   </button>
   {#if open}
-    <div class="menu" inert={!open} transition:slide={{duration:window.matchMedia('(prefers-reduced-motion: reduce)').matches?0:185,easing:cubicOut}}>
+    <div class="menu">
       {#each sections as {title,list} (title)}
         <section>
           <h3>{title}</h3>
@@ -63,6 +61,7 @@
 </nav>
 <style>
   @media(prefers-reduced-motion:reduce){.trigger span{transition:none}}
+  @media(prefers-reduced-motion:no-preference){.menu{animation:drop .1s ease-out}@keyframes drop{from{opacity:.5;translate:0 -5px}}}
   span{display:flex;transition:transform .16s}
   .up{transform:rotate(180deg)}
   nav{margin-left:auto;color:var(--ink-2)}

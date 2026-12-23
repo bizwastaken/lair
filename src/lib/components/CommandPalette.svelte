@@ -162,12 +162,6 @@
     display: flex;
     justify-content: center;
     align-items:flex-start;padding-top:12vh;
-    animation: fade 0.15s ease;
-  }
-  @keyframes fade {
-    from {
-      opacity: 0;
-    }
   }
   .palette {
     width: min(640px, 92vw);
@@ -177,12 +171,12 @@
     background:var(--bg-raised);
     box-shadow: 0 40px 100px -30px rgba(0, 0, 0, 0.9);
     overflow: hidden;
-    animation: pop 0.18s ease;
+    animation: pop 0.1s ease-out;
   }
   @keyframes pop {
     from {
-      transform: translateY(-6px) scale(0.985);
-      opacity: 0;
+      transform: translateY(-4px) scale(0.985);
+      opacity: 0.5;
     }
   }
   .search {

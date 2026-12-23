@@ -156,9 +156,9 @@
   .panel{position:fixed;inset:auto;margin:0;padding:0;overflow:hidden;color:var(--ink);font:13px var(--font-ui);
     background:color-mix(in srgb,var(--bg-raised) 88%,transparent);backdrop-filter:blur(12px) saturate(1.3);
     border:1px solid color-mix(in srgb,var(--ink) 18%,transparent);border-radius:calc(var(--radius) + 6px);box-shadow:var(--shadow);
-    opacity:0;translate:0 -14px;transition:opacity .16s ease-out,translate .22s cubic-bezier(.2,.8,.3,1),overlay .22s allow-discrete,display .22s allow-discrete}
-  .panel:popover-open{display:flex;flex-direction:column;opacity:1;translate:0}
-  @starting-style{.panel:popover-open{opacity:0;translate:0 -14px}}
+    opacity:0;translate:0 -8px;pointer-events:none;transition:opacity .1s ease-out,translate .13s cubic-bezier(.2,.8,.3,1),overlay .1s allow-discrete,display .1s allow-discrete}
+  .panel:popover-open{display:flex;flex-direction:column;opacity:1;translate:0;pointer-events:auto}
+  @starting-style{.panel:popover-open{opacity:.5;translate:0 -8px}}
   .top{display:flex;align-items:center;gap:12px;padding:14px 16px 10px}
   h2{margin:0;font:650 21px/1 var(--font-display)}
   label{display:flex;align-items:center;gap:7px;flex:1;max-width:260px;min-width:0;margin-left:auto;height:32px;padding:0 11px;border:1px solid var(--line-strong);border-radius:20px;background:var(--bg-input);color:var(--ink-3)}
@@ -175,7 +175,7 @@
   .grid.small{grid-template-columns:repeat(auto-fill,minmax(112px,1fr))}
   .card{position:relative;display:flex;flex-direction:column;gap:6px;min-width:0}
   .open{display:block;border-radius:var(--radius)}
-  .pic{position:relative;display:block;aspect-ratio:1.55;overflow:hidden;border:1px solid var(--line-strong);border-radius:var(--radius);background:var(--bg-note);transition:border-color .14s,translate .14s}
+  .pic{position:relative;display:block;aspect-ratio:1.55;overflow:hidden;border:1px solid var(--line-strong);border-radius:var(--radius);background:var(--bg-note);transition:translate .14s}
   img{display:block;width:100%;height:100%;object-fit:cover}
   .open:hover .pic,.open:focus-visible .pic{border-color:var(--accent);translate:0 -2px}
   .current .pic{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}

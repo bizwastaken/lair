@@ -249,7 +249,7 @@
     border: 1px solid var(--line);
     background: color-mix(in srgb, var(--bg-app) 55%, transparent);
     backdrop-filter: var(--blur);
-    transition: all 0.2s ease;
+    transition: transform 0.14s ease-out;
   }
   .card:hover {
     transform: translateY(-3px);

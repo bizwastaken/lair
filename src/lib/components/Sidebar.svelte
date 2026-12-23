@@ -388,7 +388,6 @@
     border-radius:var(--radius-sm);
     color: var(--ink-4);
     opacity: 0;
-    transition: opacity 0.15s;
   }
   .group-head:hover .add, .group-head:focus-within .add, .subfolder:hover .folder-add, .subfolder:focus-within .folder-add {
     opacity: 1;

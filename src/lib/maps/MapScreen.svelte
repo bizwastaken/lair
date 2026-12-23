@@ -72,19 +72,12 @@
     const page=pageOf(pin);
     return page?[[page.id,pin] as const]:[];
   })));
-  // Going into a place moves towards it, and the next map settles as it opens.
-  let diving=$state<{x:number;y:number}>();
+  // The next map opens at once and settles as it does.
   async function travel(target:string,via:string[],pin?:string){
     try{
       await save();
-      const door=map?.data.pins.find(p=>p.map===target);
-      if(door&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
-        diving={x:view.x+door.x*nat.w*view.k,y:view.y+door.y*nat.h*view.k};
-        await new Promise(done=>setTimeout(done,240));
-      }
       if(app.view.name==='map'&&app.view.id===id)app.go({name:'map',id:target,via,pin});
     }catch{app.notify('Save this map before travelling.','error')}
-    finally{diving=undefined}
   }
   async function createInside(pin:MapPin,file?:File){
     if(creating||!map)return;
@@ -1032,7 +1025,7 @@
   const cell=$derived(map?.data.grid&&nat.w?map.data.grid.size/(map.data.scale?.perWidth??100)*nat.w*view.k:0);
   // Zooming right in on a place with its own map offers the way in, and zooming right out the way back.
   const door=$derived.by(()=>{
-    if(!nat.w||drawing||placing||posting||adding||brush||writing||wordId||sel||diving)return;
+    if(!nat.w||drawing||placing||posting||adding||brush||writing||wordId||sel)return;
     if(view.k<whole*.75&&parents.length){const up=parents.at(-1)!;return {label:'Back up to '+up.name,go:()=>travel(up.id,path.slice(0,-1))}}
     if(view.k<whole*2.5)return;
     const pin=markers.filter(p=>p.map&&all.some(m=>m.id===p.map)).map(p=>({p,far:Math.hypot(view.x+p.x*nat.w*view.k-size.w/2,view.y+p.y*nat.h*view.k-size.h/2)}))
@@ -1170,7 +1163,7 @@
       </div>
     {:else}
       <!-- svelte-ignore a11y_no_static_element_interactions -->
-      <div class="stage" class:diving={!!diving} class:arriving={!!via?.length} style:transform-origin={diving?diving.x+'px '+diving.y+'px':undefined}
+      <div class="stage" class:arriving={!!via?.length}
         oncontextmenu={quickPin} ondragover={e=>e.preventDefault()} ondrop={drop} class:editing={adding||!!drawing||!!placing||posting||!!brush||writing} onpointerleave={()=>brushAt=undefined} class:unlocked bind:this={el} bind:clientWidth={size.w} bind:clientHeight={size.h} onwheel={e=>wheel(e)} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} onlostpointercapture={up} ondblclick={dbl}>
         <div class="layer" data-wash={look.wash} style:--unit={1/view.k+'px'} style:transform={`translate(${view.x}px, ${view.y}px) scale(${view.k})`}>
           <img src={app.asset(map.image)} alt={map.name} onload={onImg} draggable="false" />
@@ -1690,9 +1683,8 @@
 
   .stage{position:absolute;inset:0;cursor:grab;touch-action:none;overflow:hidden}
   .stage.editing{cursor:crosshair}
-  .stage.diving{transform:scale(2.3);opacity:0;filter:blur(3px);transition:transform .25s cubic-bezier(.5,0,.8,.4),opacity .25s ease-in,filter .25s}
-  @media (prefers-reduced-motion:no-preference){.stage.arriving:not(.diving){animation:arrive .32s cubic-bezier(.2,.7,.2,1)}}
-  @keyframes arrive{from{transform:scale(1.07);opacity:0}}
+  @media (prefers-reduced-motion:no-preference){.stage.arriving{animation:arrive .18s cubic-bezier(.2,.7,.2,1)}}
+  @keyframes arrive{from{transform:scale(1.04);opacity:.5}}
   .layer{position:absolute;left:0;top:0;transform-origin:0 0}
   .layer img{display:block;max-width:none;user-select:none;box-shadow:0 calc(var(--unit)*6) calc(var(--unit)*34) #0007}
   .overlay{position:absolute;left:0;top:0;transform-origin:0 0;pointer-events:none}
