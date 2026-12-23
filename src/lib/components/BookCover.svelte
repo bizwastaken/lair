@@ -55,7 +55,7 @@
             style:left={design.behind==='band'?'0':design.x+'%'} style:top={design.y+'%'} style:translate={(design.behind==='band'?0:-design.x)+'% '+-design.y+'%'}
             style:text-align={design.align} style:color={design.color} style:font-family={fontOf(design)}
             style:--behind={design.behindColor||undefined}>
-            {#if design.showText&&words}<span class="name" style:--share={titleShare(words,design)*design.size/100} style:font-weight={design.bold?700:400} style:font-style={design.italic?'italic':'normal'}
+            {#if design.showText&&words}<span class="name" style:--share={titleShare(words,design)} style:font-weight={design.bold?700:400} style:font-style={design.italic?'italic':'normal'}
               style:text-transform={design.caps?'uppercase':'none'} style:letter-spacing={design.spacing/100+'em'} style:line-height={design.line/100}>{words}</span>{/if}
             {#if small}<span class="kind" style:font-family={smallFontOf(design)} style:--share={.066*design.smallSize/100}>{small}</span>{/if}
           </span>

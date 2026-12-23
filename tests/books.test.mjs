@@ -58,6 +58,9 @@ test('Cover lettering has defaults, limits and no way to break the page',()=>{
   assert.equal(fontOf(coverDesign({font:'own'})),COVER_FONTS[0].css);
   assert.ok(titleShare('Dune')>titleShare('The Long Road Home Again and Back'));
   assert.ok(titleShare('Unquestionableness')<titleShare('Two short words ok'));
+  // A larger size never breaks a word in half, but still enlarges short words.
+  assert.ok(titleShare('Unquestionableness',{...PLAIN_COVER,size:260})<.09);
+  assert.ok(titleShare('Ash',{...PLAIN_COVER,size:150})>titleShare('Ash'));
 });
 test('A ready-made look keeps the words, and how the picture sits',()=>{
   const mine={...PLAIN_COVER,text:'Mine',small:'By me',zoom:180,px:20,py:70,font:'hand',size:200};

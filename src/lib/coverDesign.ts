@@ -91,5 +91,7 @@ const broad=(d:CoverDesign)=>(d.caps?1.2:1)*({carved:1.2,uncial:1.15,western:1.1
 export function titleShare(text:string,d:CoverDesign=PLAIN_COVER){
   const word=Math.max(1,...text.split(/\s+/).map(w=>w.length));
   const all=text.length<=12?.17:text.length<=24?.145:text.length<=40?.12:.1;
-  return Math.max(.05,Math.min(all,1.35/word)/broad(d));
+  // A larger size may fill the line, but never so far that a word breaks in half.
+  const room={plate:1.05,band:1.3}[d.behind as string]??1.45;
+  return Math.max(.05,Math.min(Math.min(all,1.35/word)*d.size/100,room/word/(1+Math.max(0,d.spacing)/55))/broad(d));
 }
