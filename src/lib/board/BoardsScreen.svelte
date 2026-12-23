@@ -4,6 +4,7 @@
   import { api } from '../api';
   import type { BoardSummary } from '../types';
   import Icon from '../components/Icon.svelte';
+  import { showMenu } from '../contextmenu.svelte';
 
   let boards = $state<BoardSummary[]>([]);
   let confirm = $state<string | null>(null);
@@ -16,6 +17,19 @@
     const b = await api.saveBoard({ name: `Board ${boards.length + 1}` });
     app.go({ name: 'board', id: b.id });
   }
+  async function duplicate(id: string) {
+    const b = await api.getBoard(id);
+    if (!b) return;
+    await api.saveBoard({ name: b.name + ' copy', data: b.data });
+    load();
+  }
+  const options = (e: MouseEvent, b: BoardSummary) => showMenu(e, [
+    { head: b.name, icon: 'shapes', hint: b.nodes + ' cards' },
+    { label: 'Open', icon: 'shapes', run: () => app.go({ name: 'board', id: b.id }) },
+    { label: 'Duplicate', icon: 'copy', run: () => duplicate(b.id) },
+    { sep: true },
+    { label: 'Delete board', icon: 'trash-2', danger: true, confirm: true, run: () => del(b.id) },
+  ]);
   async function del(id: string) {
     await api.deleteBoard(id);
     confirm = null;
@@ -41,7 +55,7 @@
       <span>New board</span>
     </button>
     {#each boards as b (b.id)}
-      <div class="tile">
+      <div class="tile" role="group" aria-label={b.name} oncontextmenu={(e) => options(e, b)}>
         <button class="open" onclick={() => app.go({ name: 'board', id: b.id })}>
           <div class="dots"><Icon name="shapes" size={26} stroke={1.3} /></div>
           <div class="meta">

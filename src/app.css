@@ -80,6 +80,13 @@
   --radius-sm: 0px;
   --shadow: 0 12px 30px -12px rgba(0, 0, 0, 0.7);
   --blur: none;
+  /* The frosted glass of the wheel, right-click menus and panels that open over the page. */
+  --frost: color-mix(in srgb, var(--bg-raised) 78%, transparent);
+  --frost-blur: blur(9px) saturate(1.3);
+  --frost-line: color-mix(in srgb, var(--ink) 16%, transparent);
+  --frost-radius: 10px;
+  --frost-shadow: 0 10px 34px #0006;
+  --frost-ease: cubic-bezier(.2, .8, .3, 1);
   line-height: 1.1;
 
   color-scheme: dark;

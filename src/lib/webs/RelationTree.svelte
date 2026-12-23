@@ -39,7 +39,7 @@
       </svg>
       {#each tree.nodes as n (n.id)}
         {@const page=app.pageById.get(n.id)}
-        {#if page}<NodeCard {page} x={n.x} y={n.y} w={202} h={60} focus={n.id===root} sub={n.sub}/>{/if}
+        {#if page}<NodeCard {page} x={n.x} y={n.y} w={202} h={60} focus={n.id===root} centre={()=>app.go({name:'graph',tab:'relations',focus:n.id})} sub={n.sub}/>{/if}
       {/each}
     </PanZoom>
   {/key}

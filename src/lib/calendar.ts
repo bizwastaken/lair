@@ -188,22 +188,12 @@ const PHASE_ICONS = ['●', '◔', '◑', '◕', '○', '◕', '◐', '◔'];
 
 export function moonPhase(c: Calendar, d: GDate, moon = c.moons[0]) {
   if (!moon) return null;
-  const f = mod(absDay(c, d) + moon.offset, moon.cycle) / moon.cycle;
+  const age = mod(absDay(c, d) + moon.offset, moon.cycle), f = age / moon.cycle;
   const i = Math.round(f * 8) % 8;
-  return { name: moon.name, phase: PHASES[i], icon: PHASE_ICONS[i], index: i, at: f };
+  // `turns` is true only on the day it becomes new or full.
+  return { name: moon.name, phase: PHASES[i], icon: PHASE_ICONS[i], index: i, at: f, turns: age < 1 || age >= moon.cycle / 2 && age < moon.cycle / 2 + 1 };
 }
 
 export function sameDay(a: GDate | null, b: GDate | null) {
   return !!a && !!b && a.year === b.year && a.month === b.month && a.day === b.day;
-}
-
-/** "New" or "Full" when a moon turns on this exact day, for marking calendars. */
-export function moonMark(c: Calendar, d: GDate) {
-  const n = absDay(c, d);
-  for (const m of c.moons) {
-    const p = mod(n + m.offset, m.cycle);
-    if (p < 1) return { icon: '●', title: `${m.name}: New moon` };
-    if (p >= m.cycle / 2 && p < m.cycle / 2 + 1) return { icon: '○', title: `${m.name}: Full moon` };
-  }
-  return null;
 }

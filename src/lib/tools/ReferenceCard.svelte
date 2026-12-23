@@ -59,12 +59,12 @@
     if(!button||!expr)return;
     const d20=/^\s*1?d20(?!\d)/i.test(expr);
     showMenu(e,d20?[
-      {label:'Roll',hint:expr,run:()=>throwDice(button,expr)},
-      {label:'Advantage',run:()=>throwDice(button,variant(expr,'advantage'),'advantage')},
-      {label:'Disadvantage',run:()=>throwDice(button,variant(expr,'disadvantage'),'disadvantage')}
+      {label:'Roll',icon:'dices',hint:expr,run:()=>throwDice(button,expr)},
+      {label:'Advantage',icon:'arrow-up',run:()=>throwDice(button,variant(expr,'advantage'),'advantage')},
+      {label:'Disadvantage',icon:'arrow-down',run:()=>throwDice(button,variant(expr,'disadvantage'),'disadvantage')}
     ]:[
-      {label:'Roll',hint:expr,run:()=>throwDice(button,expr)},
-      {label:'Critical hit',hint:variant(expr,'critical'),run:()=>throwDice(button,variant(expr,'critical'),'critical')}
+      {label:'Roll',icon:'dices',hint:expr,run:()=>throwDice(button,expr)},
+      {label:'Critical hit',icon:'sparkles',hint:variant(expr,'critical'),run:()=>throwDice(button,variant(expr,'critical'),'critical')}
     ]);
   }
   function click(e:MouseEvent){

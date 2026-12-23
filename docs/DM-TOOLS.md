@@ -42,6 +42,8 @@ The toolbar clock opens **Note history**. Browse recent edits, revisit notes fro
 
 For a single note, open **More → Version history**. Preview the saved Markdown and properties, then choose **Recover a copy**. The new note has its own ID. Existing notes, incoming links and relationship records are left alone. Recovered copies do not recreate map pins or relationships. Earlier edits omit embedded portraits and banners to save space.
 
+Right-click almost anything for what you can do with it: notes, links, tabs, folders, tools, cards and arrows on a board, cards on a web, calendar days, songs and creatures in a fight. An empty spot offers Back, Search and New note. Point at an item with an arrow to open more beside it. The arrow keys, Enter, Esc and the first letter of an item work too. The VTT and Cartography open their wheel instead.
+
 From this update onwards, each campaign database keeps up to 24 snapshots per note, including a snapshot before deletion. Within each five-minute interval, the first and most recent pre-edit states are kept. Deleted content can therefore remain in the local campaign file. The desktop app also keeps the last 14 daily database backups on this device, taken when opening the campaign. Keep a separate copy of the full campaign folder for media and protection against drive failure.
 
 ## Find a note
@@ -466,6 +468,12 @@ Right-click anywhere and choose **Roll → Encounter** or **Roll → Find**. **M
 **Contents → Mist over unexplored land** covers the map. The party clears it as they move. You see through it, but on the TV it is solid and hides the places under it. **Paint** clears or covers it by hand.
 
 A place can show players a question mark instead of its name, for rumours. Set **Players see** on the place. **Where the party has been** draws their footprints. **Light** turns the map to dusk or night, with a lantern around the party. The TV shows both.
+
+## Calendar
+
+The calendar widget is laid out like Calendarium in Obsidian. Choose **Week**, **Month** or **Year** at the top, and use the arrows or **Today** to move. Dots under a day are the notes dated to it, in the colour of their kind; **+** means there are more. Ages and long periods that cover the whole month are named under it instead of marking every day. In a wide panel, days show the notes’ names.
+
+Click a day to open it: its moon, its notes, and buttons to add an event or make it today. On today, **End the day** moves the world on one day. Hover over a note for a preview. Right-click a day for the same choices. The cog has **Go to a day**, **Week numbers** and **Moons**.
 
 ## Calendar of Harptos
 

@@ -38,10 +38,11 @@
     app.notify((count>1?count+' × ':'')+e.name+' added to initiative.');
   }
   function menu(ev:MouseEvent,e:Entry){
-    const items:MenuItem[]=[{label:'Open',run:()=>open(e)}];
-    if(e.kind==='monster')items.push({sep:true},
-      ...[1,2,3,4,6,8].map(n=>({label:'Add '+n+' to initiative',run:()=>fight(e,n)})),
-      {sep:true},{label:'Edit a copy',run:()=>{toolkit.editSlug=e.slug;drawer.close();showTool('Statblock Builder')}});
+    const items:MenuItem[]=[{head:e.name,icon:e.kind==='monster'?'skull':'book-open'},{label:'Open',icon:'scroll-text',run:()=>open(e)}];
+    if(e.kind==='monster')items.push(
+      {label:'Add to initiative',icon:'swords',run:()=>fight(e,1)},
+      {label:'Add several',icon:'users',sub:[2,3,4,5,6,8,10].map(n=>({label:n+' of them',run:()=>fight(e,n)}))},
+      {sep:true},{label:'Edit a copy',icon:'pencil',run:()=>{toolkit.editSlug=e.slug;drawer.close();showTool('Statblock Builder')}});
     showMenu(ev,items);
   }
 </script>

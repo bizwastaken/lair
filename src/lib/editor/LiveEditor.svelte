@@ -23,7 +23,7 @@
   import { linkMenu, showMenu } from '../contextmenu.svelte';
   import { tv } from '../../modules/vtt/tv.svelte';
   import { handoutOf } from '../handout';
-  import { undo, redo } from '@codemirror/commands';
+  import { undo, redo, undoDepth, redoDepth } from '@codemirror/commands';
 
 
   // One transaction for the toolbar, keyboard shortcuts and right-click actions.
@@ -88,14 +88,17 @@
       label,icon,hint,disabled:!format(state.doc,state.selection.main,action),run:()=>{apply(v,action,state)}
     });
     const selected = () => v.state.sliceDoc(v.state.selection.main.from, v.state.selection.main.to);
+    const clipboard = v.dom.ownerDocument.defaultView!.navigator.clipboard;
+    const insert = (b: { label: string; text: string; cursor?: number }) => ({ label: b.label, run: () => insertBlock(b.text, false, b.cursor) });
     showMenu(e, [
-      { label: 'Cut', icon: 'scissors', hint: 'Ctrl X', disabled: !has, run: async () => { await navigator.clipboard.writeText(selected()); v.dispatch(v.state.replaceSelection('')); v.focus(); } },
-      { label: 'Copy', icon: 'copy', hint: 'Ctrl C', disabled: !has, run: async () => { await navigator.clipboard.writeText(selected()); v.focus(); } },
+      { quick: [
+      { label: 'Cut', icon: 'scissors', disabled: !has, run: async () => { await clipboard.writeText(selected()); v.dispatch(v.state.replaceSelection('')); v.focus(); } },
+      { label: 'Copy', icon: 'copy', disabled: !has, run: async () => { await clipboard.writeText(selected()); v.focus(); } },
       {
-        label: 'Paste', icon: 'clipboard-paste', hint: 'Ctrl V',
+        label: 'Paste', icon: 'clipboard-paste',
         run: async () => {
           try {
-            const text = await navigator.clipboard.readText();
+            const text = await clipboard.readText();
             v.dispatch(v.state.replaceSelection(text));
           } catch {
             app.notify('Press Ctrl V to paste here.');
@@ -103,17 +106,23 @@
           v.focus();
         },
       },
+      { label: 'Undo', icon: 'undo-2', disabled: !undoDepth(state), run: () => void undo(v) },
+      { label: 'Redo', icon: 'redo-2', disabled: !redoDepth(state), run: () => void redo(v) },
+      ] },
       { sep: true },
       command('Link to a page','link','link','[[ ]]'),
-      command('Bold','bold','bold','Ctrl B'),
-      command('Italic','italic','italic','Ctrl I'),
-      command('Heading','heading-2','heading'),
-      command('Checklist','list-checks','task'),
       command('Make secret','eye-closed',{callout:calloutBlocks[0].text},'DM only'),
       command('Read aloud','book-open',{callout:calloutBlocks[1].text}),
       { sep: true },
-      { label: 'Undo', icon: 'rotate-ccw', hint: 'Ctrl Z', run: () => void undo(v) },
-      { label: 'Redo', icon: 'arrow-right-left', hint: 'Ctrl Y', run: () => void redo(v) },
+      { label: 'Style', icon: 'bold', sub: [
+        command('Bold','bold','bold','Ctrl B'),
+        command('Italic','italic','italic','Ctrl I'),
+        command('Heading','heading-2','heading'),
+        command('Checklist','list-checks','task'),
+      ] },
+      // The ones made for play. The rest are in the callout button and under /.
+      { label: 'Callout', icon: 'message-square', sub: calloutBlocks.slice(0, 17).map(b => ({ label: b.label, disabled: !format(state.doc,state.selection.main,{callout:b.text}), run: () => { apply(v,{callout:b.text},state); } })) },
+      { label: 'Insert', icon: 'plus', sub: BLOCKS.filter(b => !calloutBlocks.includes(b as typeof calloutBlocks[number]) && !b.text.endsWith('[[')).map(insert) },
     ]);
     return true;
   }
@@ -318,7 +327,7 @@
   });
 
   // A toolbar action inserts after the current line without replacing selected text.
-  export function insertBlock(text:string,append=false){
+  export function insertBlock(text:string,append=false,cursor=text.length){
     if(!view||view.state.readOnly)return;
     const {doc,selection}=view.state;
     const at=append?doc.length:doc.lineAt(selection.main.to).to;
@@ -326,7 +335,7 @@
     const gap=before && !before.endsWith('\n') ?
       (text.startsWith('- [ ] ') && /^\s*- \[[ xX]\] /.test(doc.lineAt(at).text)?'\n':'\n\n') : '';
     const insert=gap+text;
-    view.dispatch({changes:{from:at,insert},selection:{anchor:at+insert.length},scrollIntoView:true});
+    view.dispatch({changes:{from:at,insert},selection:{anchor:at+gap.length+cursor},scrollIntoView:true});
     view.focus();
   }
 

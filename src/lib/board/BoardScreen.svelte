@@ -11,6 +11,7 @@
   import Icon from '../components/Icon.svelte';
   import Scenery from '../components/Scenery.svelte';
   import {readTable} from '../../modules/vtt/tablePrefs';
+  import { linkMenu, showMenu, type MenuItem } from '../contextmenu.svelte';
   import LinkInput from '../components/LinkInput.svelte';
   import { linkTitle } from '../links';
   import { PRESETS, bounds, colorOf, curve, anchor, edgeGeometry, facing, hit, inside, isImage, nid, type Pt, type Side } from './geometry';
@@ -29,6 +30,8 @@
   let spaceDown = $state(false);
   let addingPage = $state(false);
   let pageDraft = $state('');
+  /** Where the next page card goes, when it was asked for with a right-click. */
+  let pageAt: Pt | undefined;
 
   const byId = $derived(new Map(nodes.map((n) => [n.id, n])));
   // Groups sit underneath everything else.
@@ -253,11 +256,11 @@
     if ((e.target as HTMLElement).closest('.node, .ui')) return;
     add({ type: 'text', text: '', ...at(toWorld(e.clientX, e.clientY), 260, 120) }, true);
   }
-  const addNote = () => add({ type: 'text', text: '', ...at(centerWorld(), 260, 120) }, true);
-  const addGroup = () => add({ type: 'group', label: 'Group', ...at(centerWorld(), 640, 420) });
-  async function addImage() {
+  const addNote = (p = centerWorld()) => add({ type: 'text', text: '', ...at(p, 260, 120) }, true);
+  const addGroup = (p = centerWorld()) => add({ type: 'group', label: 'Group', ...at(p, 640, 420) });
+  async function addImage(p = centerWorld()) {
     const url = await pickImage(1600);
-    if (url) add({ type: 'file', file: url, ...at(centerWorld(), 360, 260) });
+    if (url) add({ type: 'file', file: url, ...at(p, 360, 260) });
   }
   function addPageByTitle(title: string, p: Pt = centerWorld()) {
     const t = linkTitle(title).trim();
@@ -266,7 +269,8 @@
     add({ type: 'file', file: pg?.title ?? t, ...at(p, 300, pg?.banner ? 260 : 150) });
   }
   function pageChosen() {
-    addPageByTitle(pageDraft);
+    addPageByTitle(pageDraft, pageAt);
+    pageAt = undefined;
     pageDraft = '';
     addingPage = false;
   }
@@ -326,6 +330,81 @@
     if (!selEdge) return;
     edges = edges.map((x) => (x.id === selEdge ? { ...x, ...patch } : x));
     save();
+  }
+
+  // ----- right-click -----
+  const colours = (current?: string): MenuItem => ({
+    colours: ['', ...Object.keys(PRESETS)].map((value, i) => ({ value, label: value ? 'Colour ' + i : 'No colour', colour: colorOf(value), on: (current ?? '') === value })),
+    pick: setColor,
+  });
+  /** Move the chosen cards over or under the others. */
+  function stack(top: boolean) {
+    checkpoint();
+    const mine = nodes.filter((n) => selected.has(n.id)), rest = nodes.filter((n) => !selected.has(n.id));
+    nodes = top ? [...rest, ...mine] : [...mine, ...rest];
+    save();
+  }
+  function groupChosen() {
+    const b = bounds(nodes.filter((n) => selected.has(n.id)));
+    if (b) add({ type: 'group', label: 'Group', x: b.x - 30, y: b.y - 50, width: b.width + 60, height: b.height + 80 }, true);
+  }
+  function boardMenu(e: MouseEvent) {
+    const el = e.target as HTMLElement;
+    if (el.closest('.ui, textarea, input')) return;
+    const p = toWorld(e.clientX, e.clientY);
+    selected = new Set();
+    selEdge = null;
+    showMenu(e, [
+      { quick: [
+        { label: 'Note', icon: 'sticky-note', run: () => void addNote(p) },
+        { label: 'Page', icon: 'file-text', run: () => { pageAt = p; addingPage = true; } },
+        { label: 'Image', icon: 'image-plus', run: () => addImage(p) },
+        { label: 'Group', icon: 'square-dashed', run: () => void addGroup(p) },
+      ] },
+      { sep: true },
+      { label: 'Undo', icon: 'undo-2', hint: 'Ctrl Z', disabled: !undoStack.length, run: undo },
+      { label: 'Redo', icon: 'redo-2', hint: 'Ctrl Y', disabled: !redoStack.length, run: redo },
+      { sep: true },
+      { label: 'Select everything', icon: 'scan', hint: 'Ctrl A', disabled: !nodes.length, run: () => void (selected = new Set(nodes.map((n) => n.id))) },
+      { label: 'Show the whole board', icon: 'maximize', hint: 'Shift 1', disabled: !nodes.length, run: fit },
+    ]);
+  }
+  function cardMenu(e: MouseEvent, n: CanvasNode) {
+    if (editing === n.id) return;
+    const link = (e.target as HTMLElement).closest<HTMLElement>('a.wikilink');
+    if (link?.dataset.title) return showMenu(e, linkMenu(link.dataset.title));
+    selEdge = null;
+    if (!selected.has(n.id)) selected = new Set([n.id]);
+    const many = selected.size > 1, picture = n.type === 'file' && isImage(n.file);
+    const pg = n.type === 'file' && !picture ? app.pageByTitle.get((n.file ?? '').toLowerCase()) : undefined;
+    const writes = n.type === 'text' || n.type === 'group';
+    showMenu(e, [
+      many ? { head: selected.size + ' cards', icon: 'layers' }
+        : { head: pg?.title ?? (n.type === 'file' && !picture ? n.file : n.type === 'group' ? n.label || 'Group' : picture ? 'Picture' : n.type === 'link' ? 'Link' : 'Note'), icon: pg ? app.typeById.get(pg.type_id)?.icon : picture ? 'image' : n.type === 'group' ? 'square-dashed' : 'sticky-note' },
+      ...(many ? [{ label: 'Group these', icon: 'square-dashed', run: groupChosen }]
+        : writes ? [{ label: n.type === 'group' ? 'Rename' : 'Edit', icon: 'pencil', hint: 'Enter', run: () => { checkpoint(); editing = n.id; } }]
+        : pg ? [{ label: 'Open', icon: 'file-text', run: () => app.go({ name: 'page', id: pg.id }) }, { label: 'Open beside', icon: 'columns-2', run: () => app.openSplit(pg.id) }]
+        : picture ? [] : [{ label: n.type === 'link' ? 'Open link' : 'Create this page', icon: n.type === 'link' ? 'globe' : 'plus', run: () => openNode(n, e) }]),
+      colours(many ? undefined : n.color),
+      { sep: true },
+      { label: 'Duplicate', icon: 'copy', hint: 'Ctrl D', run: duplicate },
+      { label: 'Bring to front', icon: 'arrow-up', run: () => stack(true) },
+      { label: 'Send to back', icon: 'arrow-down', run: () => stack(false) },
+      { sep: true },
+      { label: many ? 'Delete these' : 'Delete', icon: 'trash-2', hint: 'Del', danger: true, run: remove },
+    ]);
+  }
+  function arrowMenu(e: MouseEvent, ed: CanvasEdge) {
+    selEdge = ed.id;
+    selected = new Set();
+    showMenu(e, [
+      { head: ed.label || 'Arrow', icon: 'move-right' },
+      { label: ed.label ? 'Change the label' : 'Add a label', icon: 'pencil', run: () => void setTimeout(() => root?.querySelector<HTMLInputElement>('.elabel-input')?.focus()) },
+      { label: 'Arrow at both ends', icon: 'arrow-right-left', on: ed.fromEnd === 'arrow', run: () => { checkpoint(); updateEdge({ fromEnd: ed.fromEnd === 'arrow' ? 'none' : 'arrow' }); } },
+      colours(ed.color),
+      { sep: true },
+      { label: 'Delete arrow', icon: 'trash-2', hint: 'Del', danger: true, run: remove },
+    ]);
   }
 
   function onKey(e: KeyboardEvent) {
@@ -392,6 +471,7 @@
   bind:clientHeight={size.h}
   onpointerdown={bgDown}
   ondblclick={bgDouble}
+  oncontextmenu={boardMenu}
   onwheel={onWheel}
   ondragover={(e) => e.preventDefault()}
   ondrop={onDrop}
@@ -411,7 +491,7 @@
           {@const g = edgeGeometry(ed, a, b)}
           <!-- svelte-ignore a11y_click_events_have_key_events -->
           <g class="edge" class:sel={selEdge === ed.id} style:--ec={colorOf(ed.color) || 'var(--on-art)'}>
-            <path class="hitline" d={g.path} onpointerdown={(e) => (e.stopPropagation(), (selEdge = ed.id), (selected = new Set()))} />
+            <path class="hitline" d={g.path} onpointerdown={(e) => (e.stopPropagation(), (selEdge = ed.id), (selected = new Set()))} oncontextmenu={(e) => arrowMenu(e, ed)} />
             <path
               class="line"
               d={g.path}
@@ -450,6 +530,7 @@
         style:height={`${n.height}px`}
         style:--c={c || (t?.color ?? '')}
         onpointerdown={(e) => nodeDown(e, n)}
+        oncontextmenu={(e) => cardMenu(e, n)}
         ondblclick={(e) => (e.stopPropagation(), openNode(n, e))}
       >
         {#if n.type === 'group'}
@@ -539,10 +620,10 @@
 
   <!-- bottom toolbar -->
   <div class="ui dock glass">
-    <button title="Note (or double-click the board)" onclick={addNote}><Icon name="sticky-note" size={17} /><span>Note</span></button>
-    <button title="Add a page card" onclick={() => (addingPage = !addingPage)}><Icon name="file-text" size={17} /><span>Page</span></button>
-    <button title="Image" onclick={addImage}><Icon name="image-plus" size={17} /><span>Image</span></button>
-    <button title="Group" onclick={addGroup}><Icon name="square-dashed" size={17} /><span>Group</span></button>
+    <button title="Note (or double-click the board)" onclick={() => addNote()}><Icon name="sticky-note" size={17} /><span>Note</span></button>
+    <button title="Add a page card" onclick={() => ((pageAt = undefined), (addingPage = !addingPage))}><Icon name="file-text" size={17} /><span>Page</span></button>
+    <button title="Image" onclick={() => addImage()}><Icon name="image-plus" size={17} /><span>Image</span></button>
+    <button title="Group" onclick={() => addGroup()}><Icon name="square-dashed" size={17} /><span>Group</span></button>
     <span class="sep"></span>
     <button title="Undo (Ctrl Z)" onclick={undo}><Icon name="undo-2" size={17} /></button>
     <button title="Redo (Ctrl Shift Z)" onclick={redo}><Icon name="redo-2" size={17} /></button>

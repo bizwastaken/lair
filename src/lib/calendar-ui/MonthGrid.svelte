@@ -65,17 +65,17 @@
           class:out={!rows && d.month !== month}
           class:today={sameDay(d, app.today)}
           class:sel={sameDay(d, selected)}
-          oncontextmenu={(e) => showMenu(e, dayMenu(d, () => pick(d)))}
+          oncontextmenu={(e) => showMenu(e, dayMenu(d, on.map((x) => x.page), () => pick(d)))}
         >
           <button class="hit" aria-label={fmtDay(cal, d) + (on.length ? `, ${on.length} on this day` : '')} title={chips ? undefined : on.map((e) => e.page.title).join('\n')} onclick={() => pick(d)}></button>
           <span class="num">{festival(cal, d) ?? d.day}</span>
-          {#if moon && (moons || moon.index % 4 === 0)}
-            <span class="moon"><Moon at={moon.at} size={chips ? 15 : 10} title={`${moon.name}: ${moon.phase}`} /></span>
+          {#if moon && (moons || moon.turns)}
+            <span class="moon"><Moon at={moon.at} size={chips ? 15 : 8} title={`${moon.name}: ${moon.phase}`} /></span>
           {/if}
           {#if chips}
             {#each on.slice(0, on.length > 4 ? 3 : 4) as e (e.page.id + e.s)}
               <button
-                class="chip" class:band={e.e > e.s} class:from={n === e.s} class:to={n === e.e}
+                class="entry" class:band={e.e > e.s} class:from={n === e.s} class:to={n === e.e}
                 style:--c={color(e.page.type_id)} data-preview={e.page.id}
                 aria-label={e.page.title}
                 onclick={(ev) => (ev.ctrlKey ? app.openSplit(e.page.id) : app.go({ name: 'page', id: e.page.id }))}
@@ -113,7 +113,7 @@
   .dots{display:flex;align-items:center;gap:3px;height:8px;margin-top:2px}
   .dots i{width:5px;height:5px;border-radius:50%;background:var(--c,var(--accent))}
   .dots b{font:600 10px/8px var(--font-ui);color:var(--ink-2)}
-  .moon{position:absolute!important;top:2px;right:2px}
+  .moon{position:absolute!important;top:1px;right:1px}
 
   .chips{border-top:1px solid var(--line-strong);border-left:1px solid var(--line-strong)}
   .chips .wd,.chips .wn{border-right:1px solid var(--line)}
@@ -122,10 +122,10 @@
   .chips .day.feast{min-height:40px}
   .chips .num{padding:0 7px;margin-bottom:2px}
   .chips .moon{top:6px;right:6px}
-  .chip{display:block;pointer-events:auto!important;height:19px;margin:0 5px;padding:0 6px;overflow:hidden;border-left:3px solid var(--c,var(--accent));background:color-mix(in srgb,var(--c,var(--accent)) 20%,transparent);font:12px/19px var(--font-ui);text-align:left;text-overflow:ellipsis;white-space:nowrap;color:var(--ink);cursor:pointer}
-  .chip:hover{background:color-mix(in srgb,var(--c,var(--accent)) 34%,transparent)}
-  .chip.band{margin:0;border-left:0}
-  .chip.band.from{margin-left:5px;border-left:3px solid var(--c,var(--accent))}
-  .chip.band.to{margin-right:5px}
+  .entry{display:block;pointer-events:auto!important;height:19px;margin:0 5px;padding:0 6px;overflow:hidden;border-left:3px solid var(--c,var(--accent));background:color-mix(in srgb,var(--c,var(--accent)) 20%,transparent);font:12px/19px var(--font-ui);text-align:left;text-overflow:ellipsis;white-space:nowrap;color:var(--ink);cursor:pointer}
+  .entry:hover{background:color-mix(in srgb,var(--c,var(--accent)) 34%,transparent)}
+  .entry.band{margin:0;border-left:0}
+  .entry.band.from{margin-left:5px;border-left:3px solid var(--c,var(--accent))}
+  .entry.band.to{margin-right:5px}
   .more{padding:0 7px;font-size:11.5px;color:var(--ink-2)}
 </style>

@@ -1,7 +1,7 @@
 <script lang="ts">
   import {onMount,mount,unmount,type Snippet} from 'svelte';
   import {panes,detached} from '../panes.svelte';
-  import {menu,closeMenu} from '../contextmenu.svelte';
+  import {menu,closeMenu,pointMenu} from '../contextmenu.svelte';
   import {drawer} from '../tools/reference.svelte';
   import {app} from '../store.svelte';
   import {api} from '../api';
@@ -83,6 +83,7 @@
           }
         });
         win.addEventListener('blur',closeMenu);
+        win.addEventListener('contextmenu',e=>pointMenu(e,()=>[{label:'Put back in the main window',icon:'panel-left',run:()=>toggle()}]));
         timer=window.setInterval(()=>{if(win.closed)returned()},400);
         onpop?.();
         win.focus();

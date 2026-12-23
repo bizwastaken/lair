@@ -75,8 +75,8 @@
     showMenu(e,[
       {label:'Add party',icon:'users',disabled:!party.length,run:()=>initiative.addParty()},
       ...party.map(p=>{
-        const member=c.list.find(x=>x.page===p.id);
-        return {label:(member?'✓ ':'')+p.title,run:async()=>{
+        return {label:p.title,on:()=>initiative.combat.list.some(x=>x.page===p.id),keep:true,run:async()=>{
+          const member=initiative.combat.list.find(x=>x.page===p.id);
           if(member)return initiative.remove(member.id);
           const world=app.worldPath;
           const page=await api.getPage(p.id);
@@ -92,7 +92,7 @@
       ...saved.map(enc=>{
         const foes=enc.foes.map(f=>({...f,entry:compendium.bySlug(f.slug)!}));
         const missing=!foes.length||foes.some(f=>!f.entry);
-        return {label:enc.name,disabled:missing,hint:missing?'Unavailable':'Add',run:()=>initiative.addEncounter(foes)};
+        return {label:enc.name,icon:'layers',disabled:missing,hint:missing?'Unavailable':'Add',run:()=>initiative.addEncounter(foes)};
       })
     ]);
   }
@@ -109,9 +109,9 @@
           app.notify('Encounter copied.');
         }catch{app.notify('Could not copy the encounter.','error')}
       }},
-      ...(api.backend==='sqlite'?[{label:'Wayfarer sync',run:()=>{sync=true}}]:[]),
+      ...(api.backend==='sqlite'?[{label:'Wayfarer sync',icon:'compass',run:()=>{sync=true}}]:[]),
       {sep:true},
-      {label:'End combat',disabled:!c.started,confirm:true,run:()=>initiative.end()},
+      {label:'End combat',icon:'flag',disabled:!c.started,confirm:true,run:()=>initiative.end()},
       {label:'New encounter',hint:'Keep party',confirm:true,run:()=>initiative.end(true)},
       {label:'Clear tracker',confirm:true,danger:true,run:()=>initiative.clear()}
     ]);
@@ -213,6 +213,7 @@
 
   function rowMenu(e: MouseEvent, x: Combatant) {
     showMenu(e, [
+      { head: x.name, icon: x.side === 'party' ? 'user-round' : 'skull', hint: x.max ? x.hp + '/' + x.max + ' HP' : undefined },
       ...(x.slug || x.page ? [{ label: x.slug ? 'Show stat block' : 'Open page', icon: x.slug ? 'scroll-text' : 'file-text', run: () => open(x, e) }] : []),
       {label:'Roll initiative',icon:'dices',hint:signed(x.bonus),disabled:!!x.summon?.follows,run:()=>initiative.roll(x.id)},
       {label:'Move up',icon:'arrow-up',disabled:x===c.list[0],run:()=>move(x.id,-1)},
@@ -226,7 +227,9 @@
         {label:x.reveal==='stats'?'Keep HP and AC secret':'Show name, HP and AC',icon:x.reveal==='stats'?'eye-off':'eye',run:()=>initiative.show([x.id],x.reveal==='stats'?'name':'stats')},
       ]:[]),
       { sep: true },
-      ...CONDITIONS.map((k) => ({ label: `${x.conditions.includes(k) ? '✓ ' : ''}${k}`, run: () => initiative.toggleCondition(x.id, k) })),
+      { label: 'Conditions', icon: 'activity', hint: x.conditions.length ? String(x.conditions.length) : undefined, sub: CONDITIONS.map((k) => ({
+        label: k, keep: true, on: () => !!initiative.combat.list.find((y) => y.id === x.id)?.conditions.includes(k), run: () => initiative.toggleCondition(x.id, k),
+      })) },
       { sep: true },
       { label: 'Remove from fight', icon: 'x', danger: true, run: () => initiative.remove(x.id) },
     ]);

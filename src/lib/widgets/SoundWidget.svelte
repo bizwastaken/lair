@@ -6,6 +6,7 @@
   import { formatTime } from '../tools/loudness';
   import { battleFor, calmFor, moodName, sideOf, type Side } from '../tools/moods';
   import { library, type Channel, type MusicGroup, type Track } from '../tools/library.svelte';
+  import { showMenu } from '../contextmenu.svelte';
   import LuteString from './LuteString.svelte';
 
   const VOLUMES: { id: Channel; name: string }[] = [{ id: 'background', name: 'Music' }, { id: 'ambience', name: 'Ambience' }];
@@ -89,6 +90,28 @@
     else sound.toggleList('mix/' + mix.name, mix.name, music, 'background');
     for (const rel of keep) if (!sound.isOn(rel)) sound.toggleTrack(tracks.get(rel)!, 'ambience');
   }
+  function playingMenu(e: MouseEvent, p: Playing) {
+    const list = p.list;
+    showMenu(e, [
+      { head: p.track.name, icon: 'music' },
+      { quick: [
+        ...(list ? [{ label: 'Back', icon: 'skip-back', run: () => sound.skip(p.key, -1) }] : []),
+        { label: p.paused ? 'Resume' : 'Pause', icon: p.paused ? 'play' : 'pause', run: () => sound.togglePause(p.key) },
+        ...(list ? [{ label: 'Next', icon: 'skip-forward', run: () => sound.skip(p.key, 1) }] : []),
+        { label: 'Stop', icon: 'square', run: () => sound.stop(p.key) },
+      ] },
+      { sep: true },
+      { label: 'Loop', icon: 'rotate-ccw', on: p.loop, run: () => sound.setLoop(p.key, !p.loop) },
+    ]);
+  }
+  function mixMenu(e: MouseEvent, mix: Mix) {
+    showMenu(e, [
+      { head: mix.name, icon: 'music' },
+      { label: 'Play', icon: 'play', run: () => recall(mix) },
+      { sep: true },
+      { label: 'Remove set list', icon: 'trash-2', danger: true, confirm: true, run: () => app.setSetting('soundMixes', mixes.filter((m) => m !== mix)) },
+    ]);
+  }
   function play(r: (typeof rows)[number]) {
     // Going from calm into a fight, remember the calm song so Stand down can bring it back.
     if (r.g.channel === 'background' && !sound.isOn(r.key) && !fighting) sound.keepPlace(sideOf(r.g) === 'combat' ? songs[0] : undefined);
@@ -104,7 +127,8 @@
   <section class="stage" aria-label="Now playing">
     {#each songs as p (p.key)}
       {@const at = position(p.key, tick)}
-      <div class="song" class:paused={p.paused}>
+      <!-- svelte-ignore a11y_no_static_element_interactions -->
+      <div class="song" class:paused={p.paused} oncontextmenu={(e) => playingMenu(e, p)}>
         <div class="line"><strong title={p.track.name}>{p.track.name}</strong><small>{formatTime(at.time)}{at.length ? ' / ' + formatTime(at.length) : ''}</small></div>
         <LuteString id={p.key} label={'Position in ' + p.track.name} thick={2.5} value={at.time} max={at.length || 1} step={1} set={(v) => sound.seek(p.key, v)} />
         <div class="line"><small class="from">{about(p)}</small>
@@ -126,7 +150,8 @@
       <p>{layers.length ? 'Only the ambience is playing.' : 'The stage is quiet. Pick a mood, then a song.'}</p>
     {/each}
     {#each layers as p (p.key)}
-      <div class="layer" class:paused={p.paused}>
+      <!-- svelte-ignore a11y_no_static_element_interactions -->
+      <div class="layer" class:paused={p.paused} oncontextmenu={(e) => playingMenu(e, p)}>
         <span title={p.track.name}>{p.track.name}</span>
         <LuteString id={p.key} label={p.track.name + ' volume'} value={p.volume} live={(v) => sound.setTrackVolume(p.key, v, false)} set={(v) => sound.setTrackVolume(p.key, v)} />
         <button aria-label={'Stop ' + p.track.name} onclick={() => sound.stop(p.key)}>Stop</button>
@@ -179,7 +204,8 @@
           <button class="btn" disabled={!mixName.trim() || !sound.playing.length}>Save</button>
         </form>
         {#each mixes as mix (mix.name)}
-          <div class="mood" class:on={!!sound.isOn('mix/' + mix.name)}><button onclick={() => recall(mix)}>{mix.name}</button>
+          <!-- svelte-ignore a11y_no_static_element_interactions -->
+          <div class="mood" class:on={!!sound.isOn('mix/' + mix.name)} oncontextmenu={(e) => mixMenu(e, mix)}><button onclick={() => recall(mix)}>{mix.name}</button>
             <button class="count" aria-label={'Remove ' + mix.name} onclick={() => app.setSetting('soundMixes', mixes.filter((m) => m !== mix))}>Remove</button></div>
         {:else}<p class="muted">Get music and ambience going together, then save the mix here to bring it back in one click.</p>{/each}
       {:else}

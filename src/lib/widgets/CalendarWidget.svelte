@@ -66,8 +66,8 @@
   const options = (e: MouseEvent) => showMenu(e, [
     { label: 'Go to a day', icon: 'search', run: () => { to = { ...cursor }; going = true; } },
     { sep: true },
-    { label: look.weeks ? 'Hide week numbers' : 'Show week numbers', icon: 'calendar-days', run: () => set({ weeks: !look.weeks }) },
-    ...(cal.moons.length ? [{ label: look.moons ? 'Hide moons' : 'Show moons', icon: 'moon', run: () => set({ moons: !look.moons }) }] : []),
+    { label: 'Week numbers', on: () => look.weeks, keep: true, run: () => set({ weeks: !look.weeks }) },
+    ...(cal.moons.length ? [{ label: 'Moons', on: () => look.moons, keep: true, run: () => set({ moons: !look.moons }) }] : []),
     { sep: true },
     { label: 'Open the Timeline', icon: 'chart-gantt', run: () => app.go({ name: 'timeline' }) },
     { label: 'Calendar settings', icon: 'settings', run: () => app.go({ name: 'settings', tab: 'calendar' }) },
@@ -82,7 +82,7 @@
     {/each}
   </div>
   <div class="bar">
-    <strong>{#if look.mode !== 'year'}{cal.months[cursor.month]?.name} {/if}<span>{yearLabel(cal, cursor.year)}</span></strong>
+    <strong>{#if look.mode !== 'year'}{cal.months[cursor.month]?.name + ' '}{/if}<span>{yearLabel(cal, cursor.year)}</span></strong>
     <div class="nav">
       <button class="btn icon small ghost" title={'Previous ' + look.mode} onclick={() => step(-1)}><Icon name="chevron-left" size={16} /></button>
       <button class="btn small ghost" onclick={toToday}>Today</button>
