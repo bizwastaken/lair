@@ -5,7 +5,7 @@
   import ShopReference from '../tools/ShopReference.svelte';
   import SessionEncounters from '../tools/SessionEncounters.svelte';
   import { tick, untrack } from 'svelte';
-  import { fmtLong, parseDate } from '../calendar';
+  import { fmtStored } from '../calendar';
   import { app } from '../store.svelte';
   import { api } from '../api';
   import { embedTitles, render } from '../markdown';
@@ -685,8 +685,8 @@
                       {#if locked&&!hasValue(v)}—
                       {:else if !hasValue(v) && sessionFact(f)}
                         <button class="plink" onclick={()=>editingFact=f.key}>{f.key==='quests'?'Link quest':'Set date'}</button>
-                      {:else if f.kind === 'gamedate' && parseDate(v)}
-                        {fmtLong(app.calendar, parseDate(v)!)}
+                      {:else if f.kind === 'gamedate' && fmtStored(app.calendar, v)}
+                        {fmtStored(app.calendar, v)}
                       {:else}
                         {@const parts=valueParts(v)}
                         {#snippet values()}

@@ -13,7 +13,7 @@
   const focus = $derived(selected ?? app.today);
   const moon = $derived(moonPhase(cal, focus));
   const onDay = $derived(
-    app.dated.filter((d) => {
+    app.datedIn(focus.year).filter((d) => {
       const n = absDay(cal, focus);
       const s = absDay(cal, d.start);
       return d.end ? n >= s && n <= absDay(cal, d.end) : n === s;

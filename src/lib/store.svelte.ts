@@ -18,7 +18,7 @@ import type { Page, PageSummary, PageType, Settings } from './types';
 import { creationFolders } from './noteFolders';
 import { starterBody, missingAtlasKinds,missingCharacterKinds, cardTypeAdditions, cardTypeIds, PARTY_FIELDS, STARTER_TYPES } from './seed';
 import { joinSections, splitSections, sessionDefaults, templateProps, templatesFor, type Template } from './templates';
-import { resolveCalendar, fmtIso, parseDate, type Calendar, type GDate } from './calendar';
+import { resolveCalendar, fmtIso, parseDate, parseYearly, yearlyIn, type Calendar, type GDate } from './calendar';
 
 function newSidekick() {
   return {
@@ -38,7 +38,7 @@ export type View =
   | { name: 'home'; board?: boolean; desk?: 'plan' | 'threads' }
   | { name: 'page'; id: string; edit?: boolean }
   | { name: 'type'; id: string; subtype?:string; folder?:string; find?:string }
-  | { name: 'graph'; tab?: string }
+  | { name: 'graph'; tab?: string; focus?: string }
   | { name: 'timeline' }
   | { name: 'boards' }
   | { name: 'board'; id: string }
@@ -211,6 +211,13 @@ class AppState {
       .map((p) => ({ page: p, start: parseDate(p.date), end: parseDate(p.end) }))
       .filter((d): d is { page: PageSummary; start: GDate; end: GDate | null } => !!d.start),
   );
+
+  /** Pages whose date comes round every year, such as birthdays and holidays. */
+  yearly = $derived(this.pages.flatMap((page) => { const on = parseYearly(page.date); return on ? [{ page, on }] : []; }));
+  /** Everything on the calendar in one year, yearly dates included. */
+  datedIn(year: number) {
+    return [...this.dated, ...this.yearly.flatMap(({ page, on }) => { const at = yearlyIn(this.calendar, on, year); return at ? [{ page, ...at }] : []; })];
+  }
 
   customTemplates = $derived<Template[]>(((this.settings.templates as Template[]) ?? []).map((t) => ({ ...t, custom: true })));
 

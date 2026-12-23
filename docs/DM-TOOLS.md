@@ -475,7 +475,19 @@ Each month has three tendays. Festivals appear below the month grid. For a date 
 
 ## Timeline and rules
 
-Chronicle groups dated pages by year. Click a date to see the calendar or a title to read the note. Search the title and summary, filter page types or use Today. Line keeps the zoomable time scale.
+Chronicle reads from top to bottom, with your ages as chapters and a list on the left to jump between them. Click a date to see the calendar or a title to read the note. Search the title and summary, filter page types or use Today.
+
+Line shows everything on one long scale, with a row for each kind of note. Scroll to zoom and drag to move. Four or more notes crowded into one spot become a single label such as “8 sessions”: click it to zoom in. The strip along the bottom is all of history, and dragging on it moves you through it. Right-click an empty spot to add an event or a period there, or to make that day today.
+
+An **age** is an event of the kind **Era**, or any dated note named like “First Age” or “Age of Humanity”. Without an end date it runs until the next age, or until today.
+
+Tick **Every year** under an in-world date for birthdays and holidays. They show in the month and day views, on the Dashboard calendar, on the Line once a year is wide enough, and under Today in the Chronicle. Dates written the Calendarium way work too: `*-10-16`, `*-03-[21-23]` for several days, or `[1990-*]-10-08` to start from a set year.
+
+## Webs
+
+**Everything** maps your notes and their links. Point at a note to see only what it touches, click to open it, or drag it out of the way. Coloured lines are relationships. The chips along the bottom hide a kind of note, and notes that nothing links to stay out until you choose **Show unlinked**.
+
+Type a name in **Focus on a note**, or right-click any note in Gamemaster and choose **Show connections**, to put it in the middle with its links in a ring around it. **Links away** reaches one, two or three links out. **Relation tree** starts from the same note.
 
 Alt + G opens Rules. Browse the local rulebooks or type what you need, such as `falling damage`. Search reads the full text of every rule, condition and spell. Matches by name come first with the line that answers your search, then everything that only mentions it. Each rule, condition and spell is listed once. Your own note comes before the Compendium, then the 2024 text, then the fuller one. Notes with a house ruling are always listed, and nothing is removed from your files. Results open as a small card. Press Enter to open the first result. Choose Spells to filter by level. Results open beside the search panel on wider screens.
 

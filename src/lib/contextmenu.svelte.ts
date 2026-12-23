@@ -54,6 +54,7 @@ export function pageMenu(id: string): MenuItem[] {
   return [
     { label: 'Open', icon: 'file-text', run: () => app.go({ name: 'page', id }) },
     { label: 'Open beside', icon: 'columns-2', hint: 'Ctrl click', run: () => app.openSplit(id) },
+    ...(app.moduleOn('webs') ? [{ label: 'Show connections', icon: 'network', run: () => app.go({ name: 'graph', tab: 'all', focus: id }) }] : []),
     { label: 'Show to players', icon: 'eye', run: () => void (app.playerView = id) },
     ...tvPicture(app.asset(p.banner), p.title),
     { sep: true },
