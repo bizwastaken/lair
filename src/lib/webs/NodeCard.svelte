@@ -3,8 +3,9 @@
   import { app } from '../store.svelte';
   import type { PageSummary } from '../types';
   import Icon from '../components/Icon.svelte';
+  import { pageMenu, showMenu } from '../contextmenu.svelte';
 
-  let { page, x, y, w = 190, h = 56, focus = false, sub = '' }: { page: PageSummary; x: number; y: number; w?: number; h?: number; focus?: boolean; sub?: string } = $props();
+  let { page, x, y, w = 190, h = 56, focus = false, sub = '', centre }: { /** Draw the web around this page instead. */ centre?: () => void; page: PageSummary; x: number; y: number; w?: number; h?: number; focus?: boolean; sub?: string } = $props();
   const t = $derived(app.typeById.get(page.type_id));
 </script>
 
@@ -17,6 +18,10 @@
   style:height={`${h}px`}
   style:--c={t?.color}
   onclick={(e) => app.openPage(page.id, e)}
+  oncontextmenu={(e) => {
+    const [head, ...rest] = pageMenu(page.id);
+    showMenu(e, [head, ...(centre && !focus ? [{ label: 'Centre the web here', icon: 'crosshair', run: centre }, { sep: true }] : []), ...rest]);
+  }}
   title="Open (Ctrl click to open beside)"
 >
   {#if page.banner}

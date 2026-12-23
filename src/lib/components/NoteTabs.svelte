@@ -39,6 +39,7 @@
   }
   function toolOptions(e:MouseEvent,tool:Tool){
     showMenu(e,[
+      {head:tool.name,icon:tool.icon},
       {label:'Move to right sidebar',icon:'panel-right',run:()=>placeTool(tool,'top')},
       {label:'Open in its own window',icon:'popout',run:()=>panes.get(tool.name)?.toggle()},
       {sep:true},
@@ -46,14 +47,15 @@
     ]);
   }
   function options(e:MouseEvent,id:string){
-    const pinned=app.tabs.locked.includes(id);
+    const pinned=app.tabs.locked.includes(id),p=app.pageById.get(id);
     showMenu(e,[
+      {head:p?.title,icon:app.typeById.get(p?.type_id??'')?.icon},
       {label:pinned?'Unpin tab':'Pin tab',icon:'pin',run:()=>app.pinTab(id)},
       {label:pane==='main'?'Move to right pane':'Move to main pane',icon:'columns-2',run:()=>app.moveTab(id,destination)},
       {label:'Open in its own window',icon:'popout',run:()=>app.popNote(id)},
       {sep:true},
       {label:'Close tab',icon:'x',disabled:pinned,run:()=>app.closeTab(id)},
-      {label:'Close other tabs',run:()=>{
+      {label:'Close other tabs',icon:'layers',disabled:ids.length<2,run:()=>{
         for(const other of [...ids])if(other!==id&&!app.tabs.locked.includes(other))app.closeTab(other);
       }},
       {label:'Reopen closed tab',icon:'rotate-ccw',hint:'Ctrl Shift T',disabled:!app.tabs.closed.length,run:()=>app.reopenTab()}
@@ -107,8 +109,8 @@
   <button class="add" title="Tab list" onclick={e=>showMenu(e,[
     {label:'Reopen closed tab',icon:'rotate-ccw',disabled:!app.tabs.closed.length,run:()=>app.reopenTab()},
     {sep:true},
-    ...workspaces.map(tool=>({label:tool.name,icon:activeTool===tool.name?'check':tool.icon,run:()=>showTool(tool.name)})),
-    ...ids.map(id=>({label:app.pageById.get(id)?.title,icon:id===current?'check':'file-text',run:()=>focus(id)}))
+    ...workspaces.map(tool=>({label:tool.name,icon:tool.icon,on:activeTool===tool.name,run:()=>showTool(tool.name)})),
+    ...ids.map(id=>({label:app.pageById.get(id)?.title,icon:app.typeById.get(app.pageById.get(id)?.type_id??'')?.icon,on:id===current,run:()=>focus(id)}))
   ])}><Icon name="chevron-down" size={15}/></button>
 </nav>
 

@@ -159,6 +159,7 @@
   }
   function menu(e:MouseEvent,b:Button) {
     showMenu(e,[
+      { head:b.label,icon:'feather' },
       { label:'Roll '+b.label,icon:'dices',run:()=>void run(b) },
       { label:'Edit its table',icon:'pencil',run:()=>editTable(b) },
       { label:'Take off Sidekick',icon:'eye-off',run:()=>takeOff(b) },

@@ -1,8 +1,14 @@
 // Right-click menus. Anything can call `showMenu(e, items)` from an oncontextmenu
-// handler; <ContextMenu /> in App.svelte draws it.
+// handler; <ContextMenu /> in App.svelte draws it. Places without a menu of their own
+// get one from `pointMenu`, which looks at what is under the pointer.
 import { app } from './store.svelte';
 import { api } from './api';
 import { tv } from '../modules/vtt/tv.svelte';
+import { panes } from './panes.svelte';
+import { initiative } from './tools/initiative.svelte';
+import { cardTypeIds } from './seed';
+import { isPartyMember } from './noteFolders';
+import { placeTool, showTool, wideTool, workspace, type Tool } from './toolkit.svelte';
 
 export interface MenuItem {
   label?: string;
@@ -12,19 +18,33 @@ export interface MenuItem {
   disabled?: boolean;
   /** A thin divider instead of an item. */
   sep?: boolean;
+  /** A heading that says what the menu is about. `icon` and `hint` go with it. */
+  head?: string;
+  /** A row of small buttons, for things done often. */
+  quick?: MenuItem[];
+  /** A row of colours. An empty colour is "no colour". */
+  colours?: { value: string; label: string; colour: string; on: boolean }[];
+  pick?: (value: string) => void;
+  /** Opens beside this item. */
+  sub?: MenuItem[];
+  /** Ticked. A function is read again after each click, for items that keep the menu open. */
+  on?: boolean | (() => boolean);
+  /** Stay open after a click, to tick several. */
+  keep?: boolean;
   /** Keep the menu open and ask "Sure?" first. */
   confirm?: boolean;
   run?: () => void | Promise<void>;
 }
 
 class MenuState {
-  open = $state<{ pane?: string; x: number; y: number; items: MenuItem[] } | null>(null);
+  open = $state.raw<{ pane?: string; x: number; y: number; items: MenuItem[] } | null>(null);
 }
 export const menu = new MenuState();
 
 export function showMenu(e: MouseEvent, items: MenuItem[]) {
   e.preventDefault();
   e.stopPropagation();
+  if (!items.length) return;
   menu.open = { pane:(e.target as Node)?.ownerDocument?.body.dataset.pane, x: e.clientX, y: e.clientY, items };
 }
 
@@ -32,9 +52,9 @@ export function closeMenu() {
   menu.open = null;
 }
 
-async function copy(text: string) {
+export async function copy(text: string, clipboard = navigator.clipboard) {
   try {
-    await navigator.clipboard.writeText(text);
+    await clipboard.writeText(text);
     app.notify('Copied.');
   } catch {
     app.notify('Could not reach the clipboard.', 'error');
@@ -46,29 +66,46 @@ export function tvPicture(src: string, title = ''): MenuItem[] {
   return src && app.moduleOn('vtt') ? [{ label: 'Show picture on TV', icon: 'monitor', run: () => tv.push({ kind: 'picture', src, title }) }] : [];
 }
 
-/** The menu for a page wherever it appears: sidebar rows, links, cards. */
-export function pageMenu(id: string): MenuItem[] {
+async function fight(id: string) {
+  const world = app.worldPath, page = await api.getPage(id);
+  if (!page || world !== app.worldPath) return;
+  initiative.addFromPage(page, isPartyMember(page.subtype) ? 'party' : 'foe');
+  app.notify(page.title + ' added to initiative.');
+}
+
+/** The menu for a page wherever it appears: sidebar rows, links, cards. A locked page can't be changed from it. */
+export function pageMenu(id: string, locked = false): MenuItem[] {
   const p = app.pageById.get(id);
   if (!p) return [];
   const type = app.typeById.get(p.type_id);
+  const ids = cardTypeIds(app.types);
+  const fighter = p.type_id === ids.get('character') || p.type_id === ids.get('creature');
   return [
+    { head: p.title, icon: type?.icon, hint: p.subtype || type?.name },
     { label: 'Open', icon: 'file-text', run: () => app.go({ name: 'page', id }) },
     { label: 'Open beside', icon: 'columns-2', hint: 'Ctrl click', run: () => app.openSplit(id) },
+    { label: 'Open in its own window', icon: 'popout', run: () => app.popNote(id) },
+    { sep: true },
     { label: 'Show to players', icon: 'eye', run: () => void (app.playerView = id) },
     ...tvPicture(app.asset(p.banner), p.title),
+    ...(fighter && app.moduleOn('initiative') && !initiative.combat.list.some((x) => x.page === id)
+      ? [{ label: 'Add to initiative', icon: 'swords', run: () => fight(id) }] : []),
     { sep: true },
     { label: `New ${type?.name.toLowerCase() ?? 'page'} inside`, icon: 'plus', run: () => void app.newPage(p.type_id, '', { parent_id: id }) },
-    {
-      label: p.pinned ? 'Unpin' : 'Pin to sidebar',
+    ...(locked ? [] : [{
+      label: p.pinned ? 'Unpin from sidebar' : 'Pin to sidebar',
       icon: 'pin',
       run: async () => {
         const full = await api.getPage(id);
         if (full) await app.savePage({ ...full, pinned: !full.pinned });
       },
-    },
-    { label: 'Copy link', icon: 'link', hint: `[[${p.title}]]`, run: () => copy(`[[${p.title}]]`) },
-    { sep: true },
-    { label: 'Delete page', icon: 'trash-2', danger: true, confirm: app.prefs.confirmDelete, run: () => app.deletePage(id) },
+    }]),
+    { label: 'Copy link', icon: 'link', run: () => copy(`[[${p.title}]]`) },
+    ...(app.moduleOn('history') ? [{ label: 'Version history', icon: 'history', run: () => void (app.noteHistory = { page: id }) }] : []),
+    ...(locked ? [] : [
+      { sep: true },
+      { label: 'Delete page', icon: 'trash-2', danger: true, confirm: app.prefs.confirmDelete, run: () => app.deletePage(id) },
+    ]),
   ];
 }
 
@@ -77,7 +114,84 @@ export function linkMenu(title: string): MenuItem[] {
   const p = app.pageByTitle.get(title.toLowerCase());
   if (p) return pageMenu(p.id);
   return [
-    { label: `Create “${title}”`, icon: 'plus', run: () => app.openTitle(title) },
+    { head: title, icon: 'link', hint: 'Not written yet' },
+    { label: 'Create this page', icon: 'plus', run: () => app.openTitle(title) },
     { label: 'Copy link', icon: 'link', run: () => copy(`[[${title}]]`) },
   ];
+}
+
+/** Where a tool can go. */
+export function toolMenu(tool: Tool, name: string = tool.name): MenuItem[] {
+  return [
+    { head: name, icon: tool.icon },
+    { label: 'Open', icon: tool.icon, run: () => showTool(tool.name) },
+    ...(wideTool(tool) ? [{ label: 'Open as a page', icon: 'file-text', run: () => workspace(tool) }] : []),
+    { label: 'Open in the right sidebar', icon: 'panel-right', run: () => placeTool(tool, 'top') },
+    // A tool has to be on screen before it can move to a window.
+    { label: 'Open in its own window', icon: 'popout', run: () => { showTool(tool.name); setTimeout(() => { const p = panes.get(tool.name); if (p && !p.active()) p.toggle(); }, 60); } },
+  ];
+}
+
+/** For the empty parts of the app. */
+export function anywhere(): MenuItem[] {
+  return [
+    { quick: [
+      { label: 'Back', icon: 'arrow-left', disabled: !app.history.length, run: () => app.back() },
+      { label: 'Forward', icon: 'move-right', disabled: !app.forwardStack.length, run: () => app.forward() },
+      { label: 'Search', icon: 'search', run: () => void (app.paletteOpen = true) },
+      { label: 'New note', icon: 'plus', run: () => app.quickCreate() },
+    ] },
+    { sep: true },
+    { label: 'Dashboard', icon: 'layout-dashboard', run: () => app.go({ name: 'home' }) },
+    { label: 'Reopen closed tab', icon: 'rotate-ccw', disabled: !app.tabs.closed.length, run: () => app.reopenTab() },
+    { label: 'Settings', icon: 'settings', run: () => app.go({ name: 'settings' }) },
+  ];
+}
+
+type Field = HTMLInputElement | HTMLTextAreaElement;
+/** Cut, copy and paste for a text box. */
+function fieldMenu(field: Field): MenuItem[] {
+  const doc = field.ownerDocument;
+  const fixed = field.readOnly || field.disabled;
+  // Number boxes don't say what is selected, so everything is offered there.
+  const some = field.selectionStart === null || field.selectionStart !== field.selectionEnd;
+  const act = (command: string) => () => { field.focus(); doc.execCommand(command); };
+  return [{ quick: [
+    { label: 'Cut', icon: 'scissors', disabled: fixed || !some, run: act('cut') },
+    { label: 'Copy', icon: 'copy', disabled: !some, run: act('copy') },
+    { label: 'Paste', icon: 'clipboard-paste', disabled: fixed, run: async () => {
+      try {
+        const text = await doc.defaultView!.navigator.clipboard.readText();
+        field.focus();
+        // Typed in, so Ctrl Z takes it out again and the box saves as usual.
+        doc.execCommand('insertText', false, text);
+      } catch { app.notify('Press Ctrl V to paste here.'); }
+    } },
+    { label: 'Select all', icon: 'scan', disabled: !field.value, run: () => { field.focus(); field.select(); } },
+  ] }];
+}
+
+/**
+ * The menu for whatever is under the pointer: a text box, selected text, a link or a page.
+ * `rest` is what the place itself offers when it is none of those.
+ */
+export function pointMenu(e: MouseEvent, rest: () => MenuItem[]) {
+  const el = e.target as HTMLElement;
+  if (e.defaultPrevented || !el.closest) return;
+  const field = el.closest<Field>('input, textarea');
+  if (field) {
+    if (/^(checkbox|radio|range|color|file|button|submit)$/.test(field.type)) return void e.preventDefault();
+    // The system menu is the only one that can suggest spellings. It also shows above a modal window.
+    if (app.prefs.spellcheck || el.closest('dialog')) return;
+    return showMenu(e, fieldMenu(field));
+  }
+  if (el.closest('select')) return;
+  if (el.closest('dialog')) return void e.preventDefault();
+  const link = el.closest<HTMLElement>('a[data-title], button[data-title], [data-preview], [data-about]');
+  const { title, preview, about: id } = link?.dataset ?? {};
+  const about = title ? linkMenu(title) : preview || id ? pageMenu((preview || id)!) : [];
+  const chosen = el.ownerDocument.getSelection();
+  const text = chosen && !chosen.isCollapsed && chosen.containsNode(el, true) ? chosen.toString().trim() : '';
+  const copying: MenuItem[] = text ? [{ label: 'Copy selected text', icon: 'copy', hint: 'Ctrl C', run: () => copy(text, el.ownerDocument.defaultView!.navigator.clipboard) }, { sep: true }] : [];
+  showMenu(e, [...copying, ...(about.length ? about : rest())]);
 }

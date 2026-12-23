@@ -2,7 +2,8 @@
   // One month of the world calendar as a weekday grid, with dots (or chips)
   // for dated pages. Shared by the Home calendar widget and the Timeline.
   import { app } from '../store.svelte';
-  import { festival, monthDays, absDay, fromAbs, moonMark, sameDay, weekday, type GDate } from '../calendar';
+  import { showMenu } from '../contextmenu.svelte';
+  import { fmtIso, fmtLong, festival, monthDays, absDay, fromAbs, moonMark, sameDay, weekday, type GDate } from '../calendar';
 
   let {
     year,
@@ -43,6 +44,16 @@
   });
 
   const short = (w: string) => (w.length > 4 ? w.slice(0, 3) : w);
+  const eventType = $derived(app.typeById.has('event') ? 'event' : (app.types[0]?.id ?? 'lore'));
+  function dayMenu(e: MouseEvent, d: GDate, pages: typeof app.dated) {
+    showMenu(e, [
+      { head: fmtLong(cal, d), icon: 'calendar-days' },
+      { label: 'New event on this day', icon: 'plus', run: () => void app.newPage(eventType, '', { props: { 'fc-date': fmtIso(d) } }) },
+      { label: 'Make this today', icon: 'sun', disabled: sameDay(d, app.today), run: () => app.setToday(d) },
+      ...(pages.length ? [{ sep: true }] : []),
+      ...pages.map(({ page }) => ({ label: page.title, icon: app.typeById.get(page.type_id)?.icon, run: () => app.go({ name: 'page', id: page.id }) })),
+    ]);
+  }
   const pick = (day: number) => {
     selected = { year, month, day };
     onpick?.(selected);
@@ -66,6 +77,7 @@
       class:sel={sameDay(d, selected)}
       class:has={evs.length > 0}
       onclick={() => pick(day)}
+      oncontextmenu={(e) => dayMenu(e, d, [...pers.map((p) => p.d), ...evs])}
       title={[...pers.map((p) => p.d.page.title), ...evs.map((e) => e.page.title)].join(', ')}
     >
       <span class="num">{feast??day}</span>
