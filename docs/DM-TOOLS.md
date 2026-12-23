@@ -22,7 +22,7 @@ The **Party member** template follows the full player note from your TheBadDM va
 
 ## Browsing a note
 
-Click text to edit it in place. A filled callout renders once you leave it. Click its body to edit it again. Use **Contents** to jump to a heading.
+Click text to edit it in place. A filled callout renders once you leave it. Click its body to edit it again, or its title bar to fold it. Each kind has its own colour and icon, and headings inside it are ruled off. Read aloud is always parchment, whichever theme you use. Use **Contents** to jump to a heading.
 
 Choose **Lock** or press **Ctrl + E** (**Cmd + E** on Mac) to prevent accidental edits in this tab. **Unlock** or the same shortcut restores editing. The lock lasts until you close the tab or leave the campaign. Links still open other notes. DM secrets stay visible. Use the eye button for the separate player view with secrets hidden.
 
