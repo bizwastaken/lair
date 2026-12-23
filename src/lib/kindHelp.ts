@@ -147,3 +147,23 @@ export function kindHelp(type:string,kind:string){
   const key=kind.trim().toLowerCase();
   return Object.entries(KIND_HELP[type]??{}).find(([name])=>name.toLowerCase()===key)?.[1]??'';
 }
+
+/** The Atlas folders: an icon and one line on what belongs inside. Keep the names in step with noteFolders.ts. */
+export const PLACE_FOLDERS:Record<string,{icon:string;help:string}>={
+  Settlements:{icon:'house',help:'Where people live together, from a lonely hamlet to a crowded city.'},
+  Realms:{icon:'crown',help:'Lands under one ruler, with borders, laws and a throne to fight over.'},
+  Regions:{icon:'map',help:'Broad stretches of the map that hold many smaller places.'},
+  Districts:{icon:'signpost',help:'The quarters of a town or city, each with its own character.'},
+  Buildings:{icon:'store',help:'Single places to step inside, whether for a drink, a prayer or a siege.'},
+  Wilderness:{icon:'trees',help:'Untamed land to cross, where the terrain is part of the danger.'},
+  Waters:{icon:'waves',help:'Water to sail, ford or follow, and whatever lies beneath it.'},
+  Routes:{icon:'route',help:'The ways between places, by foot, by wheel or by magic.'},
+  Dungeons:{icon:'skull',help:'Dangerous places to delve into, with something worth the risk.'},
+  Ruins:{icon:'brick-wall',help:'What remains of places long fallen, and the secrets left in them.'},
+  Landmarks:{icon:'landmark',help:'Memorable sights that travellers steer by, visit or leave offerings at.'},
+  Planes:{icon:'orbit',help:'Realms beyond the ordinary world that follow rules of their own.'},
+  Worlds:{icon:'globe',help:'The biggest picture: whole worlds, and everything found on them.'},
+  Unsorted:{icon:'folder',help:'Places that haven’t been given a kind yet.'},
+};
+/** Folders for kinds the DM made up get a plain line of their own. */
+export const placeFolder=(label:string)=>PLACE_FOLDERS[label]??{icon:'map-pin',help:'A kind of place you added yourself.'};
