@@ -267,6 +267,13 @@ class AppState {
     return t ? this.createFrom(t) : this.newPage(typeId, '', { subtype: 'Party member' });
   }
 
+  /** A filled-in party member, saved without leaving the current page. */
+  addPartyNote(title: string, props: Record<string, unknown>) {
+    const typeId = cardTypeIds(this.types).get('character') ?? 'character';
+    const t = this.templatesFor(typeId).find((t) => t.subtype === 'Party member');
+    return this.savePage({ type_id: typeId, title, subtype: 'Party member', body: t?.body ?? starterBody(this.typeById.get(typeId), false), props: { ...(t ? templateProps(t) : {}), ...props } });
+  }
+
   /** Save a page's body as a reusable template. Prompts are kept; written text is dropped. */
   async saveTemplate(page: Page, name: string, keepText: boolean) {
     const body = keepText ? page.body : joinSections(splitSections(page.body).map((s) => ({ ...s, content: '' })));

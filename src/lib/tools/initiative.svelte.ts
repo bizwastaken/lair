@@ -132,7 +132,7 @@ class Initiative {
     if (this.combat.started) wayfarer.update(this.last);
   }
 
-  private get remembered(){return (app.settings.wayfarerParty as Record<string,string>|undefined)??{}}
+  get remembered(){return (app.settings.wayfarerParty as Record<string,string>|undefined)??{}}
 
   /** Match the party to its website characters and update their summons. */
   private absorb() {
@@ -154,15 +154,21 @@ class Initiative {
     return changed;
   }
 
-  /** Tell a party row which website character it is, and remember it for this page. */
-  assign(id:string,character:string){
-    const row=this.combat.list.find(c=>c.id===id);
-    if(!row||this.combat.list.some(c=>c.character===character))return;
-    row.character=character;
-    if(row.page)app.setSetting('wayfarerParty',{...this.remembered,[row.page]:character});
-    this.merge();
-    this.sort();
-    this.keep();
+  /** Which note is which website character, chosen by the DM. Rows already in the fight follow. */
+  async linkNotes(chosen:Record<string,string>){
+    const links=Object.fromEntries(Object.entries(this.remembered).filter(([note,character])=>!(character in chosen)&&!Object.values(chosen).includes(note)));
+    for(const [character,note] of Object.entries(chosen))if(note)links[note]=character;
+    let changed=false;
+    for(const row of this.combat.list){
+      if(row.side!=='party')continue;
+      const character=row.page?links[row.page]:undefined;
+      if(row.character===character||!character&&!(row.character&&row.character in chosen))continue;
+      if(character)row.character=character;else delete row.character;
+      changed=true;
+    }
+    await app.setSetting('wayfarerParty',links);
+    this.absorb();
+    if(changed){this.sort();this.keep()}
   }
 
   /** Party members without a number who can be asked on the website. */

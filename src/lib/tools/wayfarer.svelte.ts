@@ -19,6 +19,8 @@ class Wayfarer {
   busy = $state(false);
   /** The campaign's characters and their summons, as the website last sent them. */
   party = $state.raw<WebMember[]>([]);
+  /** The campaign's players have arrived since it was chosen. */
+  heard = $state(false);
   /** Characters asked to roll, and the totals they sent. */
   asked = $state.raw<string[]>([]);
   rolls = $state.raw<Record<string, number>>({});
@@ -148,6 +150,7 @@ class Wayfarer {
       ]);
       if (generation !== this.generation) return false;
       this.trouble = '';
+      this.heard = true;
       if (epoch !== this.epoch) return true;
       if (!party.unchanged) {
         this.revision = party.revision ?? '';
@@ -201,6 +204,7 @@ class Wayfarer {
     clearTimeout(this.timer);
     this.generation++;
     this.party = [];
+    this.heard = false;
     this.revision = this.trouble = '';
     this.token = this.linked = this.code = this.secret = this.published = this.status = '';
     this.campaigns = [];

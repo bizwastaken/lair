@@ -16,7 +16,12 @@ export interface WebSummon {
   ac?: number;
   conditions?: string[];
 }
-export interface WebMember { characterId: string; name: string; connected?: boolean; summons?: WebSummon[] }
+export interface WebSheet {
+  level?: number; ac?: number; hp?: number; hpMax?: number; initiative?: number; speed?: number; species?: string;
+  classes?: { name: string; level: number }[];
+  passives?: { perception?: number; investigation?: number; insight?: number };
+}
+export interface WebMember { characterId: string; name: string; connected?: boolean; summons?: WebSummon[]; /** The person playing. */ player?: string; sheet?: WebSheet }
 export interface SummonLink {
   owner: string;
   key: string;
@@ -56,6 +61,27 @@ export function linkParty(rows: Row[], members: WebMember[], remembered: Record<
     }
   }
   return changed;
+}
+
+/** The note each website character belongs to: the one already chosen, or a likely match by name. */
+export function matchNotes(members: WebMember[], notes: { id: string; title: string }[], remembered: Record<string, string>) {
+  const rows = notes.map((n) => ({ side: 'party', name: n.title, page: n.id })) as Row[];
+  linkParty(rows, members, remembered);
+  return Object.fromEntries(members.map((m) => {
+    const note = rows.find((r) => r.character === m.characterId)?.page ?? '';
+    return [m.characterId, { note, linked: !!note && remembered[note] === m.characterId }];
+  }));
+}
+
+/** What a new player note starts with, in the party note's own fields. */
+export function noteFields(m: WebMember) {
+  const s = m.sheet ?? {};
+  const fields = {
+    player: m.player, ancestry: s.species, class: s.classes?.map((c) => c.name + (s.classes!.length > 1 && c.level ? ' ' + c.level : '')).join(' / '),
+    level: s.level, ac: s.ac, hp: s.hp ?? s.hpMax, hp_max: s.hpMax, init: s.initiative, speed: s.speed,
+    pp: s.passives?.perception, pins: s.passives?.insight, pinv: s.passives?.investigation,
+  };
+  return Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined && v !== null && v !== ''));
 }
 
 /** Rows that share an initiative sit right after their owner, with the owner's number. */
