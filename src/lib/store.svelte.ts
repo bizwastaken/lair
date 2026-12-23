@@ -37,7 +37,7 @@ function newSidekick() {
 }
 
 export type View =
-  | { name: 'home'; board?: boolean; desk?: 'plan' | 'threads' }
+  | { name: 'home'; board?: boolean; desk?: 'threads' }
   | { name: 'page'; id: string; edit?: boolean }
   | { name: 'type'; id: string; subtype?:string; folder?:string; find?:string }
   | { name: 'graph'; tab?: string; focus?: string }
@@ -259,15 +259,18 @@ class AppState {
     this.gallery={quick:false,type,folders,...options};
   }
 
-  openGallery(typeId: string | null = null) {
+  /** `planning` makes the new session note the next planned session. */
+  openGallery(typeId: string | null = null, planning = false) {
     this.paletteOpen = false;
     this.gallery=null;
-    toolkit.templateFilter={typeId};
+    toolkit.templateFilter={typeId,planning};
     showTool('Templates');
   }
 
-  createFrom(t: Template, title = '') {
-    return this.newPage(t.typeId, title, { subtype: t.subtype ?? '', body: t.body, props: {...sessionDefaults(t,fmtIso(this.today)), ...templateProps(t)} });
+  planSession() { this.openGallery(cardTypeIds(this.types).get('session') ?? 'session', true); }
+
+  createFrom(t: Template, title = '', props: Record<string, unknown> = {}) {
+    return this.newPage(t.typeId, title, { subtype: t.subtype ?? '', body: t.body, props: {...sessionDefaults(t,fmtIso(this.today)), ...templateProps(t), ...props} });
   }
 
   /** A new party member from their template, wherever the button is. */

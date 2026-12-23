@@ -47,25 +47,10 @@ export function planNote(draft:Draft, fallback:string, quests:PageSummary[]){
   };
 }
 
-// Bring forward only genuine checklist entries. Ignore examples and template prompts.
-export function openTasks(source:string,draft:string){
-  function tasks(text:string,includeDone:boolean){
-    const rows=new Set<string>();
-    let fence='';
-    for(const line of text.replace(/%%[\s\S]*?%%/g,'').split(/\r?\n/)){
-      if(fence){
-        if(line.trim().startsWith(fence)&&!line.trim().replaceAll(fence[0],''))fence='';
-        continue;
-      }
-      const start=/^\s*(`{3,}|~{3,})/.exec(line);
-      if(start){fence=start[1];continue}
-      const item=/^\s*(?:[-+*]|\d+[.)])\s+\[([ xX])\]\s+(.+?)\s*$/.exec(line);
-      if(item && (includeDone||item[1]===' ') && item[2].trim())rows.add(item[2].trim());
-    }
-    return rows;
-  }
-  const used=tasks(draft,true);
-  return [...tasks(source,false)].filter(task=>!used.has(task));
+/** A plan with its own headings is a whole note. Anything less is lines to carry into a template. */
+export const wholePlan=(body:string)=>/^#{1,6}\s+\S/m.test(body);
+export function carryPlan(body:string,plan:string){
+  return plan.trim()?'## Carried Over\n\n'+plan.trim()+'\n\n'+body:body;
 }
 
 // The headings with something written under them, for a glance at a session.

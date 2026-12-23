@@ -176,7 +176,7 @@ Open **Quests** in the sidebar to work through your journal. Choose **Board** fo
 
 Choose **New Session** under **Session Notes** for a Campaign session, One-shot or short Session log. Campaign sessions use the light prep structure from your TheBadDM vault. One-shots add setting, levels, duration and a scene timing table. Customise the outline to skip optional sections. In an empty Session Planning draft, use **Use a template** to start either adventure format.
 
-The campaign Dashboard has the banner across the top, with your party as portrait cards on its lower edge, then the calendar, open threads and your notes. Weather, long rest, travel and a timer sit there too; switch them off with **Travel** in **Settings → Built-in modules**. A card shows the picture from the party member's note, their hit points, armour class, initiative and passive Perception. Click it to open the note. When the portraits no longer fit on one row, for a big party or a small screen, they become short cards with the picture at the side. **Plan a session** opens Session Planning. If you have a draft, choose **Continue planning** to pick it up. Planned and last played sessions appear as links when available.
+The campaign Dashboard has the banner across the top, with your party as portrait cards on its lower edge, then the calendar, open threads and your notes. Weather, long rest, travel and a timer sit there too; switch them off with **Travel** in **Settings → Built-in modules**. A card shows the picture from the party member's note, their hit points, armour class, initiative and passive Perception. Click it to open the note. When the portraits no longer fit on one row, for a big party or a small screen, they become short cards with the picture at the side. **Plan a session** opens your session note templates. Planned and last played sessions appear as links when available.
 
 The Dashboard, collections, Quests, Notepad, Boards and Timeline have a full-width banner with the page's cards on its lower edge. Hover over the far right of a banner on one of these pages or on a note to show its buttons. Choose **Adjust banner** to change its height and the position of the artwork, then **Done**. Choose **Change banner** to use your own artwork. Each page remembers its framing.
 
@@ -192,7 +192,7 @@ Open **Tools** and select **Initiative**, **Soundbar** or **Travel** without lea
 
 Threads work like a chat with yourself. The list on the left gathers unresolved work from your notes. Select a thread to open it, then type in the box at the bottom and press Enter to add a reply. Shift + Enter starts a new line and [[ links a note. Replies are grouped by in-world day. Right-click a reply, or use its dots, to edit or delete it. Quests and events also list the sessions that link to them.
 
-Use **+** to start a thread of your own that isn't in any note. The corner button expands threads to the full width. **Plan** appends the thread to Session Planning, and **Note** opens its source beside the Dashboard. Right-click a thread to archive it. The box button lists archived threads, where you can restore them. Replies are optional and never change your notes.
+Use **+** to start a thread of your own that isn't in any note. The corner button expands threads to the full width. **Plan** saves the thread for the next session you plan, and **Note** opens its source beside the Dashboard. Right-click a thread to archive it. The box button lists archived threads, where you can restore them. Replies are optional and never change your notes.
 
 **Done** finishes a thread where it came from: it ticks the line in its note, sets the quest to Done or ticks off the party objective. Choose **Undo** above the list to take it back. Threads you started yourself move to Archived. Events clear on their own date. Right-click a thread to pin it to the top.
 
@@ -220,7 +220,138 @@ Press Ctrl + Enter in the writing, or click **Turn into a note**. Choose a new n
 
 ### Session Notes
 
-The campaign and one-shot templates start as Planned with today’s date and the current in-world date. Both dates can be edited. Open **Session Notes** for a chronological table of session titles, summaries and dates. Expand it in the sidebar for a single list. The short **Session log** uses **Log**, **Learned**, **Gained** and **Next Time**. The planner keeps the text of your draft intact.
+The campaign and one-shot templates start as Planned with today’s date and the current in-world date. Both dates can be edited. Open **Session Notes** for a chronological table of session titles, summaries and dates. Expand it in the sidebar for a single list. The short **Session log** uses **Log**, **Learned**, **Gained** and **Next Time**.
+
+### Session Planning
+
+**Plan a session** on the Dashboard opens the session note templates, including any you saved yourself. Pick one, look through its sections and choose **Create session**. The note opens ready to write in, is numbered for you, and shows on the Dashboard as Planned.
+
+Threads you added with **Plan** are placed at the top of the new note under **Carried Over**. Untick **Add what you saved for this session** to keep them for later. If you had already started a plan in an earlier version, it is first in the list and keeps everything you wrote.
+
+## Note tabs and connections
+
+Open a note to keep it in the tab strip. Right-click a tab to pin it, move it to the other pane or close the other unpinned tabs. Middle-click closes an unpinned tab. Hold the left button on any tab to pick it up. Let go on a tab bar to reorder it or move it between panes, near the right edge of a note to open it beside, or anywhere else to give it a window of its own. A label beside the pointer says what will happen, and Escape puts the tab back. Close a note’s window, or press its dock button, to turn it back into a tab. Closing the split reunites the tabs. Pinned tabs and sidebar pins are independent. Open note IDs and the pane layout are remembered on this device for each campaign folder.
+
+Use Add linked note on a location, faction or character to create a related page in the other pane. Give the original note a unique title first. A character’s Where link, a guild’s Base link and a tavern’s Inside field put them in Residents, Local factions and Establishments on a settlement. Ordinary text mentions with wiki links appear in Connections. Property links use titles, so check them after renaming the target.
+
+### Link existing notes
+
+Choose **Add linked note → Link existing note** on a character, location or faction. Find the other note and select the relationship. For example, select **Has resident** on a town and the character will show **Lives in**. For a tavern, choose **Contains** on the town or **Located in** on the tavern. Use **Based in** on a guild to add it to a settlement’s local factions.
+
+The **Connections** tab lets you add or remove relationships for all note types. Choose **Custom** for your own label. A relationship uses note IDs and survives a rename. It does not change either note’s text or infobox. Removing a relationship leaves independent links in properties or text intact.
+
+Link a character in a session note with [[Character name]] to include that session in the character’s appearances. Dated sessions appear newest first using the campaign calendar. Scenes appear separately. Hover over a linked note for its summary or an extract and up to three worldbuilding facts.
+
+### Atlas folders
+
+**Atlas** opens on the same folders as the sidebar, from Settlements to Worlds, including the empty ones. Each has an icon and a line on what belongs there; hover over one to see the kinds inside. Choose one to see its places, narrow it to one kind, or add a new place there. Every place is listed under the folders.
+
+### Large locations
+
+Small locations list connected names on the page. When a location has more than six connections on the page, more than three groups or more than three entries in a group, it switches to **Local directory**. Select a count to browse that section in Connections. **Places** includes establishments, settlements and landmarks. Ordinary mentions stay off the main page.
+
+Search by name or summary and filter by kind, such as Tavern. Use the split button to open a result beside the directory without losing your search. There are eight results per page. **Reset** clears both the filters and the search. Open **Connections** for the full directory.
+
+## Shortcuts
+
+Press Ctrl or Cmd with / for the shortcut list. Alt is Option on Mac. Navigation shortcuts leave text fields alone.
+
+| Keys | Action |
+|---|---|
+| Ctrl or Cmd + P or K | Search, with recently viewed pages first |
+| Shift + Enter | Open a page result beside the main page |
+| Ctrl or Cmd + E | Lock or unlock the current note |
+| Ctrl + Tab | Next note tab. Hold Shift for the previous tab. On a Mac use Control, since Cmd + Tab switches apps |
+| Ctrl or Cmd + W | Close the current unpinned tab |
+| Ctrl or Cmd + Shift + T | Reopen a recently closed note tab |
+| Ctrl or Cmd + S | Save the note in the focused pane |
+| Alt + 1 through 7 | Dashboard, Boards, Cartography, Timeline, Webs, Roll Tables, VTT |
+| Alt + Left | Back |
+| Alt + N | Open Create |
+| Alt + F | Hide or show the sidebar |
+| Alt + S | Toggle Sidekick |
+| Alt + O | Toggle Threads |
+| Alt + D | Dice |
+| Alt + I | Initiative |
+| Alt + T | Travel tools and calendar |
+| Alt + A | Soundbar |
+| Alt + G | Rules glossary |
+| Esc | Dismiss the active panel |
+| Alt + M | Stop music and ambience |
+| Alt + R | Reroll a Sidekick result or run the selected generator or single table in the library |
+
+Hover over a sidebar page or wiki link to preview it. Pin a page from its header. Click the 204 × 204 infobox square or drop a picture onto it. Pictures crop to fit. Right-click to replace or remove the picture. The More menu exports the current page as Markdown with properties. Artwork and related pages are separate.
+
+### Soundbar
+
+- **Volume.** Background and Ambience each have a slider. **Level** plays every song in that channel at the same loudness, whatever its source. It starts on for background music and off for ambience.
+- **Measuring.** A song is measured the first time it plays, so it may settle in the first second or two. **Settings → Soundbar → Measure all** does the whole library ahead of time. Measurements are saved in the campaign and travel with it.
+- **Even out loud and quiet parts** (same settings page, off at first) also narrows the swing inside each song.
+- **Moods.** Each music folder is a mood, under **Calm**, **Combat** or **Ambience**. Click one to see its songs, then pick what to play. The Soundbar never chooses a song itself; a playlist plays in its own order. Folders ending in “- Background” or “- Combat” are sorted by that ending.
+- **To battle!** opens the combat songs of the mood that's playing (Pirate to Pirate), or every combat mood if it has none. The music carries on until you pick one. **Stand down** then picks the earlier song up where it stopped, and **Silence** stops everything.
+- **The stage.** Everything playing has a string that sways slowly with the sound. Slide the peg on the song's string to move through it, and on an ambience string to change its volume. **More** has loop and volume for the song. Volumes are remembered per track. Reduce motion keeps the strings still.
+- **Set lists** remember the current background queue, ambience and both volumes, using paths inside the shared library.
+
+## Quest Journal
+
+Open **Quests** in the sidebar to work through your journal. Choose **Board** for the cards or switch to **Table** to scan the same quests in rows. Use **Journal** to return to the objectives. If you disable the journal module, Quests opens the board.
+
+- **Objectives** are the checklist lines under an **Objectives** heading in the quest's note. The first one not ticked is the current one. The rest are listed under **Still to come**, which only you see. A quest without that heading uses any checklist in its note. One with no checklist shows its Goal and Leads, and can copy the leads into objectives.
+- **Done** ticks the line, links your last played session and asks what happened. The answer is optional and is kept as a bullet under the line. **Not done yet** puts it back.
+- **Only you** shows the `[!secret]` blocks in the note.
+- **Show players** previews the current objective and the story so far, then puts them on the TV. While the quest is up, the TV follows what you tick and write.
+- **Journal options** groups quests by kind, place, giver or status, and hides the parts you don't use. It is saved with the campaign.
+- To put a quest inside another, right-click it and choose **New quest inside**, or set the parent in its note.
+
+## Dashboard
+
+Choose **New Session** under **Session Notes** for a Campaign session, One-shot or short Session log. Campaign sessions use the light prep structure from your TheBadDM vault. One-shots add setting, levels, duration and a scene timing table. Customise the outline to skip optional sections. In an empty Session Planning draft, use **Use a template** to start either adventure format.
+
+The campaign Dashboard has the banner across the top, with your party as portrait cards on its lower edge, then the calendar, open threads and your notes. Weather, long rest, travel and a timer sit there too; switch them off with **Travel** in **Settings → Built-in modules**. A card shows the picture from the party member's note, their hit points, armour class, initiative and passive Perception. Click it to open the note. When the portraits no longer fit on one row, for a big party or a small screen, they become short cards with the picture at the side. **Plan a session** opens your session note templates. Planned and last played sessions appear as links when available.
+
+The Dashboard, collections, Quests, Notepad, Boards and Timeline have a full-width banner with the page's cards on its lower edge. Hover over the far right of a banner on one of these pages or on a note to show its buttons. Choose **Adjust banner** to change its height and the position of the artwork, then **Done**. Choose **Change banner** to use your own artwork. Each page remembers its framing.
+
+Choose **Week**, **Month** or **Year** on the calendar. The arrows browse dates without changing the campaign date. **Today** returns to the current in-world date. Select a day to see its notes.
+
+The shortcuts on the banner open VTT, Timeline, Boards and Webs. Use **Modules** in the notes sidebar for Encounters, Shops, Statblocks, Templates and Roll Tables. **Tools** opens Initiative, Creatures, Rules, Compendium, Dice and Soundbar in the right sidebar.
+
+A mini adventure shows the party, sessions and a list of its people, places, creatures, items and quests. A one-shot shows the adventure itself, read from its One-shot session note with unused headings left out, beside the same list. Both have a shorter sidebar, where other kinds of note appear once you write one, and both start without Timeline, Webs, Boards and Threads. A one-shot also starts without Travel and Shops. Switch any of them on in **Settings → Built-in modules**, or change the kind in **Settings → Campaign**. Only the layout changes, never your notes.
+
+Open **Tools** and select **Initiative**, **Soundbar** or **Travel** without leaving the current note or map. Travel includes pace, weather, long rests and the campaign calendar. Use the VTT for encounters on a grid. Search for “Free board” with Ctrl or Cmd + P to use the original canvas, then choose Dashboard to return.
+
+### Threads
+
+Threads work like a chat with yourself. The list on the left gathers unresolved work from your notes. Select a thread to open it, then type in the box at the bottom and press Enter to add a reply. Shift + Enter starts a new line and [[ links a note. Replies are grouped by in-world day. Right-click a reply, or use its dots, to edit or delete it. Quests and events also list the sessions that link to them.
+
+Use **+** to start a thread of your own that isn't in any note. The corner button expands threads to the full width. **Plan** saves the thread for the next session you plan, and **Note** opens its source beside the Dashboard. Right-click a thread to archive it. The box button lists archived threads, where you can restore them. Replies are optional and never change your notes.
+
+**Done** finishes a thread where it came from: it ticks the line in its note, sets the quest to Done or ticks off the party objective. Choose **Undo** above the list to take it back. Threads you started yourself move to Archived. Events clear on their own date. Right-click a thread to pin it to the top.
+
+Open **Tools → Threads** or press Alt + O to use threads in the right sidebar beside any page. While a note is open, its own threads and the ones that link to it are listed first under **On this note**, and a new thread is attached to that note unless you untick the box.
+
+- Active quests, quests on hold and quests without a status are included. Close them in the Quest Board. Done or failed quests disappear along with their checklists.
+- Open objectives come from the Party journal. A linked personal quest is listed once as a quest.
+- A checklist item such as `- [ ] Prepare the handout` appears as a task. Choose **Done**, or check the box in the source note, to clear it.
+- Use bullets under **Promises** or **Loose ends**, or mark a line anywhere with `#promise` or `#thread`. Use one item per line. Check it off or strike through the bullet text when resolved. Plain narrative is left alone.
+- Current and upcoming events follow in-world dates, including festivals and ongoing date ranges. Advance the calendar under Travel to update them.
+
+The list uses your campaign notes. Archived threads and replies remember the source and its exact line. If you finish or reword that line, a thread you replied to moves to Archived with its replies, and the new wording starts a fresh thread.
+
+Open **Settings → Appearance** or search for **Appearance** with Ctrl + K. Changes apply to the current campaign and its detached windows. New campaigns start with Parchment. Choose an ink, or switch to Dark or Light for the other palettes. Choosing an ink or palette clears a custom accent. Gamemaster adjusts accents for contrast.
+
+**Use Obsidian preset** applies Dungeon, square corners, underlined tabs and an 860 px text width. Open Typography for note fonts, spacing and heading styles. Expand Notes to change infobox placement, template hints, checks and table stripes. Narrow panes adapt the infobox width to fit. Workspace includes Calm mode and an option to match reference cards to your theme.
+
+**Export** downloads a style JSON file without notes or images. **Import** accepts these files or the Obsidian Style Settings file at `.obsidian/plugins/obsidian-style-settings/data.json`. It reads supported Campaign look and ITS options and leaves other settings alone. It does not install themes or run CSS. Undo a preset, import or reset before making another change.
+
+**Artwork** controls built-in paintings, the campaign banner and the backdrop. Each note keeps its own banner and infobox picture. Use More to change or hide a note banner, or restore the painting. Dropping a picture on a note changes the infobox picture. Reset keeps your custom images.
+
+Open **Notepad** below Cartography. Three quick rolls stay at the top, with a page to write on below. Choose **Customise** to add To-Do, Timeframes, Players’ Personal Goals, Random Events or more writing, and to move, rename or resize them. Removing a section keeps its contents.
+
+Press Ctrl + Enter in the writing, or click **Turn into a note**. Choose a new notepad and folder or append the text to an existing notepad. Saving clears the draft after the note is saved. Saved notes are listed under the page. Each of the three quick rolls has a table selector, and **Add to my writing** puts a result on the page.
+
+### Session Notes
+
+The campaign and one-shot templates start as Planned with today’s date and the current in-world date. Both dates can be edited. Open **Session Notes** for a chronological table of session titles, summaries and dates. Expand it in the sidebar for a single list. The short **Session log** uses **Log**, **Learned**, **Gained** and **Next Time**.
 
 ### Session Planning
 

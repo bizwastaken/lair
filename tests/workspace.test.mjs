@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { reorder, takeTab, emptyTabs, selectTab, mergeTabs, restoreTabs, closeTab } from '../src/lib/noteTabs.ts';
 import { collectLinks, rolesFor, describeRelation, suggestedRole, directoryCounts, needsDirectory, matchesDirectory } from '../src/lib/connections.ts';
-import { readDraft, sessionTitle, planNote, openTasks, outline, glance, sessionDesk } from '../src/lib/sessionPlan.ts';
+import { readDraft, sessionTitle, planNote, wholePlan, carryPlan, outline, glance, sessionDesk } from '../src/lib/sessionPlan.ts';
 import { cues } from '../src/lib/callouts.ts';
 
 test('reorder, move across panes and merge without duplicate editors',()=>{
@@ -88,11 +88,11 @@ test('a passing mention does not make someone a resident and a link is counted o
   assert.equal(byId('s').group,'Establishments');
 });
 
-test('planning only suggests unfinished tasks missing from this draft',()=>{
-  const source=['- [ ] Check [[Map]]','- [x] Done','- [ ] Check [[Map]]','* [ ] Key','  1. [ ] Door',
-    '~~~md','- [ ] Example','~~~','%%','- [ ] Prompt','%%','+ [ ] Rumour','- [ ]   '].join('\r\n');
-  assert.deepEqual(openTasks(source,'- [X] Key\n- [ ] Rumour'),['Check [[Map]]','Door']);
-  assert.deepEqual(openTasks(source,''),['Check [[Map]]','Key','Door','Rumour']);
+test('saved threads go into the template, and a whole plan stays whole',()=>{
+  assert.equal(wholePlan('- [ ] Check [[Map]]\n- #thread'),false);
+  assert.equal(wholePlan('Opening\n\n## Scenes\n'),true);
+  assert.equal(carryPlan('## Log\n','- [ ] Key\n'),'## Carried Over\n\n- [ ] Key\n\n## Log\n');
+  assert.equal(carryPlan('## Log\n','  '),'## Log\n');
 });
 
 test('relationship choices show the inverse role on the other note',()=>{
