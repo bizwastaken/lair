@@ -96,7 +96,7 @@ Link a character in a session note with [[Character name]] to include that sessi
 
 ### Atlas folders
 
-**Atlas** opens on the same folders as the sidebar, from Settlements to Worlds, including the empty ones. Choose one to see its places, narrow it to one kind, or add a new place there. Every place is listed under the folders.
+**Atlas** opens on the same folders as the sidebar, from Settlements to Worlds, including the empty ones. Each has an icon and a line on what belongs there; hover over one to see the kinds inside. Choose one to see its places, narrow it to one kind, or add a new place there. Every place is listed under the folders.
 
 ### Large locations
 

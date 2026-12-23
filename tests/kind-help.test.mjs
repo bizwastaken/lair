@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {KIND_HELP,kindHelp} from '../src/lib/kindHelp.ts';
+import {KIND_HELP,kindHelp,PLACE_FOLDERS,placeFolder} from '../src/lib/kindHelp.ts';
 import {STARTER_TYPES} from '../src/lib/seed.ts';
 import {creationFolders,matchingKinds} from '../src/lib/noteFolders.ts';
 import {BUILTIN_TEMPLATES} from '../src/lib/templates.ts';
@@ -25,4 +25,12 @@ test('search reads explanations, with names first',()=>{
   assert.equal(matchingKinds(folders,'island',help)[0].kind,'Island');
   assert.deepEqual(matchingKinds(folders,'rumours'),[]);
   assert.equal(kindHelp('location','My own kind'),'');
+});
+test('every Atlas folder has its own icon and description',()=>{
+  const location=STARTER_TYPES.find(t=>t.id==='location');
+  const labels=creationFolders('location',location,[]).map(f=>f.label);
+  for(const label of labels)assert.ok(PLACE_FOLDERS[label],label);
+  assert.equal(new Set(labels.map(l=>PLACE_FOLDERS[l].icon)).size,labels.length);
+  for(const {help} of Object.values(PLACE_FOLDERS)){assert.ok(help.length<=115,help);assert.match(help,/\.$/)}
+  assert.ok(placeFolder('Moon base').help);
 });
