@@ -31,7 +31,17 @@
   }
 </script>
 
-<div class="party" bind:clientWidth={width} class:compact class:pairs class:short class:snug={snug&&!compact&&!pairs} class:waiting={!compact&&members.length>0&&!notes.length}>
+<!-- What a card holds before anything is filled in, so an empty one is exactly as tall. -->
+{#snippet blank()}
+  <span class="who" aria-hidden="true"><b>&nbsp;</b><small></small></span>
+  <span class="stats" aria-hidden="true"><span><small>&nbsp;</small>&nbsp;</span></span>
+{/snippet}
+
+<div class="party" bind:clientWidth={width} class:compact class:pairs class:short class:snug={snug&&!compact&&!pairs}>
+  {#if !notes.length&&!compact}
+    <!-- Holds the space until the notes are read, so nothing jumps. -->
+    {#each members as p (p.id)}<div class="member waiting"><span class="face"></span>{@render blank()}</div>{/each}
+  {/if}
   {#each notes as p (p.id)}
     {@const hp=health(p)}
     <button class="member" data-page data-preview={p.id} title={short?[p.title,partyStat(p.props,'player')].filter(Boolean).join(' · '):undefined} onclick={e=>app.openPage(p.id,e)} oncontextmenu={e=>showMenu(e,pageMenu(p.id))}>
@@ -50,18 +60,28 @@
       </span>
     </button>
   {/each}
-  <button class="add" title="Add party member" aria-label="Add party member" onclick={()=>app.newPartyMember(typeId)}>
-    <Icon name="plus" size={17}/>{#if !members.length}Add your first party member{/if}
-  </button>
+  {#if !members.length&&!compact}
+    <button class="member first" onclick={()=>app.newPartyMember(typeId)}>
+      <span class="face"><Icon name="plus" size={26} stroke={1.3}/>Add your first party member</span>
+      {@render blank()}
+    </button>
+  {:else}
+    <button class="add" title="Add party member" aria-label="Add party member" onclick={()=>app.newPartyMember(typeId)}>
+      <Icon name="plus" size={17}/>{#if !members.length}Add your first party member{/if}
+    </button>
+  {/if}
 </div>
 
 <style>
   .party{display:flex;gap:12px;flex-wrap:wrap}
-  /* Holds the space until the notes are read, so nothing jumps. */
-  .waiting{min-height:240px}
   .member{display:flex;flex-direction:column;flex:1 1 0;max-width:236px;min-width:0;text-align:left;background:var(--bg-raised);border:1px solid var(--line-strong);border-radius:var(--radius);overflow:hidden;box-shadow:0 10px 22px -10px color-mix(in srgb,var(--binding) 55%,transparent)}
   .member:hover{border-color:var(--accent)}
   .face{aspect-ratio:1;display:grid;place-items:center;color:var(--ink-3);background:var(--bg-input) center 20%/cover;border-bottom:1px solid var(--line-strong)}
+  .waiting{visibility:hidden}
+  /* As wide as a card with the add button beside it. */
+  .first{max-width:min(236px,calc(100% - 56px));border-style:dashed;box-shadow:none}
+  .first .face{align-content:center;gap:10px;padding:0 14px;font-size:13px;text-align:center;color:var(--ink-2);background:none;border-color:transparent}
+  .first:hover .face{color:var(--accent)}
   /* A short window keeps the calendar in view. */
   @media(max-height:820px){.face{aspect-ratio:3/2}}
   .who{min-width:0;display:grid;gap:3px;padding:11px 13px 0}
