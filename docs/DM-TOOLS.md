@@ -268,7 +268,7 @@ Turn on **Calculate HP** to use size and Constitution. Select damage types under
 
 ### Running combat
 
-Use the players button to select participants, or **Start Combat** to include the whole party if no players were selected. **Saved Encounters** adds foes directly. Drag a name to reorder, or hold Alt and press an arrow key in the initiative field. **Pause** keeps the current round and turn for **Resume Combat**. In the options menu, **End combat** keeps the roster and HP. **New encounter** keeps only the party.
+Use the players button to select participants, or **Start Combat** to include the whole party if no players were selected. If anyone has no initiative yet, **Roll for initiative** opens. Type totals, use the dice beside each name, or choose **Roll the rest**. Copies of the same creature share one row and one roll unless you untick **Matching creatures share a roll**. Creatures you leave empty roll when the fight starts. **Saved Encounters** adds foes directly. Drag a name to reorder, or hold Alt and press an arrow key in the initiative field. **Pause** keeps the current round and turn for **Resume Combat**. In the options menu, **End combat** keeps the roster and HP. **New encounter** keeps only the party.
 
 Click an HP value, type damage and press Enter. Sums work too, such as `8+5` or `27/2`. Use `+5` to heal or `t5` for temporary HP. HP turns red at half or below.
 
@@ -477,7 +477,9 @@ Settings → General checks the public bizwastaken/lair GitHub releases. On desk
 
 The light at the far right of the Dashboard’s row is green while Wayfarer is connected, and red when it isn’t or when syncing fails. Click it, or choose **Wayfarer sync** from Initiative’s options menu, to open the Wayfarer pop-up, and select **Connect Wayfarer**. Initiative only mentions Wayfarer when there is a problem. **Open approval page** takes you to the website in your browser. Approve the code there, then choose **Check approval**. **Website** opens Wayfarer at any time. Choose a campaign where you are an owner or DM. Selecting a campaign while combat is active publishes that order immediately.
 
-**Start Combat** asks everyone in the party who has no number to roll on Wayfarer. Their totals fill in as they arrive and the fight begins when the last one lands. **Start now** begins without waiting, and late totals still slot in. You can always type a number yourself. If a website name doesn't match a party page, the Wayfarer panel asks who it is once and remembers.
+**Start Combat** opens **Roll for initiative** and asks everyone in the party who has no number to roll on Wayfarer. Their totals fill in as they arrive. Press **Start Combat** there when you're ready. Late totals still slot in, and you can always type a number yourself. If a website name doesn't match a party page, choose **Match them** to say who it is. Gamemaster remembers.
+
+**Players see** sets what the website shows about creatures: no names, names, or names with HP and AC. The eye beside a creature changes only that one. During a fight, use its right-click menu. Creatures added later start with no name.
 
 Creatures that players summon join by themselves. Those that share a turn follow their owner. The rest use the total their player sends. Health and conditions follow the player's sheet when it changes, and a dismissed summon leaves the fight. **Remove from fight** keeps one out until the next fight.
 

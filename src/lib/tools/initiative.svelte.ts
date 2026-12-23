@@ -5,6 +5,7 @@ import {applyAmount,type Amount} from './damage';
 import {firstTurn,stepTurn} from './turns';
 import {tickConditions,type TurnEdge,type Timers} from './conditionTimers';
 import { wayfarer } from './wayfarer.svelte';
+import { kindOf } from './matching';
 import { followOwners, linkParty, mergeSummons, summonKey, type SummonLink } from './webParty';
 import { api } from '../api';
 import { app } from '../store.svelte';
@@ -13,6 +14,7 @@ import { d } from './dice';
 import { compendium, xpOf, vitals, type Entry } from './compendium.svelte';
 
 export type Side = 'party' | 'foe' | 'ally';
+export type Reveal = 'name' | 'stats';
 export interface Combatant {
   id: string;
   name: string;
@@ -33,6 +35,8 @@ export interface Combatant {
   slug?: string;
   page?: string;
   hidden?: boolean;
+  /** What players see of this creature on Wayfarer. Nothing but its place in the order when unset. */
+  reveal?: Reveal;
   /** Wayfarer character behind this party member. */
   character?: string;
   /** Set on a creature a player summoned on Wayfarer. */
@@ -67,8 +71,8 @@ const prop = (p: Page, keys: string[]) => {
 
 class Initiative {
   combat = $state<Combat>(blank());
-  /** Start was pressed while players were still rolling. */
-  holding = $state(false);
+  /** Where the initiative pop-up is open: a tracker's own id, 'app' for the main window, or '' for closed. */
+  setup = $state('');
   /** Concentration saves owed since the turn began, by combatant. A reminder only, so not saved. */
   saves = $state<Record<string,number>>({});
 
@@ -89,6 +93,7 @@ class Initiative {
     const key = app.worldPath ?? 'browser';
     if (this.loadedFor === key) return;
     this.loadedFor = key;
+    this.setup = '';
     const saved = app.settings.initiative as Combat | undefined;
     this.combat = saved?.list ? $state.snapshot(saved) : blank();
     this.last=$state.snapshot(this.combat);
@@ -187,7 +192,6 @@ class Initiative {
     const party=this.combat.list.filter(c=>c.side==='party');
     const totals=this.totals();
     const answered=wayfarer.asked.every(id=>!party.some(c=>c.character===id)||totals[id]!==undefined);
-    if(this.holding&&party.every(c=>c.init!=null))this.start();
     return {done:this.combat.started&&answered,totals};
   }
 
@@ -195,7 +199,6 @@ class Initiative {
 
   /** Stop waiting. Totals already sent are kept. */
   stopAsking(){
-    this.holding=false;
     const totals=this.totals();
     if(this.combat.started||Object.keys(wayfarer.rolls).length)void wayfarer.settle(totals);
     else wayfarer.close();
@@ -302,8 +305,8 @@ class Initiative {
     if(start)await this.addParty(false,memberIds,levels);
     if(world!==app.worldPath)return;
     for(const {entry,count} of foes)this.addCreature(entry,count,'foe',false);
-    if(start&&!this.combat.started)this.start();
-    else this.save();
+    this.save();
+    if(start&&!this.combat.started)await this.begin();
   }
 
   addCustom(name: string, side: Side = 'foe') {
@@ -313,8 +316,14 @@ class Initiative {
   }
 
   /** Roll for everyone without a number. Party members keep what their players said. */
-  rollMissing(includeParty = false,save=true) {
-    for (const c of this.combat.list) if (c.init == null && (includeParty || c.side !== 'party')) this.rollRow(c);
+  rollMissing(includeParty = false,save=true,together=false) {
+    const shared=new Map<string,number>();
+    if(together)for(const c of this.combat.list)if(c.init!=null)shared.set(kindOf(c),c.init-c.bonus);
+    for (const c of this.combat.list) if (c.init == null && (includeParty || c.side !== 'party')) {
+      const kind=kindOf(c);
+      if(!together||!shared.has(kind))shared.set(kind,d(20));
+      this.rollRow(c,shared.get(kind));
+    }
     this.sort();
     if(save)this.save();
   }
@@ -325,6 +334,37 @@ class Initiative {
     c.init=die+c.bonus;
     delete c.order;
     if(c.summon)c.summon.auto=true;
+  }
+
+  /** One roll for a combatant, or for several that share a number. Returns the die. */
+  rollFor(ids:string[]){
+    const die=d(20);
+    for(const c of this.combat.list)if(ids.includes(c.id)){
+      this.rollRow(c,die);
+      if(c.summon)delete c.summon.auto;
+    }
+    this.sort();
+    this.save();
+    return die;
+  }
+
+  /** The same total for several, as one step in Undo. */
+  setInit(ids:string[],init:number|null){
+    for(const c of this.combat.list)if(ids.includes(c.id)){
+      c.init=init;
+      delete c.order;
+      if(c.summon){delete c.summon.follows;delete c.summon.auto;}
+    }
+    this.sort();
+    this.save();
+  }
+
+  /** Choose what players see of these creatures. */
+  show(ids:string[],reveal?:Reveal){
+    for(const c of this.combat.list)if(ids.includes(c.id)&&c.side!=='party'&&!c.summon){
+      if(reveal)c.reveal=reveal;else delete c.reveal;
+    }
+    this.save();
   }
 
   /** Roll again for one combatant, whoever they are. */
@@ -352,11 +392,21 @@ class Initiative {
     this.save();
   }
 
-  start() {
+  /** Start Combat: open the pop-up for any missing totals, or go straight in when there are none. */
+  async begin(where='app'){
+    if(this.combat.started)return this.resume();
+    const world=app.worldPath;
+    if(!this.combat.list.some(c=>c.side==='party'))await this.addParty();
+    if(world!==app.worldPath||this.combat.started||!this.combat.list.length)return;
+    if(this.combat.list.every(c=>c.init!=null||c.summon?.follows))this.start();
+    else this.setup=where;
+  }
+
+  start(together=false) {
     if(!this.combat.list.length)return;
     if(this.combat.started)return this.resume();
-    this.holding=false;
-    this.rollMissing(false,false);
+    this.setup='';
+    this.rollMissing(false,false,together);
     this.combat.started = true;
     this.combat.turn = firstTurn(this.combat.list,app.prefs.skipFallen);
     this.combat.round = 1;
@@ -366,7 +416,7 @@ class Initiative {
   next(dir: 1 | -1 = 1) {
     const len = this.combat.list.length;
     if (!len) return;
-    if (!this.combat.started) return this.start();
+    if (!this.combat.started) return void this.begin();
     if (this.combat.paused) return this.resume();
     // Immediately stepping back restores effects that expired on the last advance.
     const prior=this.previous;
@@ -465,7 +515,7 @@ class Initiative {
   /** Ending preserves the roster. New encounter removes opponents. */
   end(keepPartyOnly=false) {
     if (this.combat.started) wayfarer.update(blank());
-    this.holding=false;
+    this.setup='';
     this.saves={};
     wayfarer.close();
     this.combat = { list: this.combat.list.filter((c) => !keepPartyOnly||c.side === 'party').map(({order,timers,summon,...c}) => ({ ...c, init: null, conditions: [], ...(summon&&{summon:{owner:summon.owner,key:summon.key,...(summon.follows&&{follows:true})}}) })), turn: 0, round: 1, started: false };
@@ -474,7 +524,7 @@ class Initiative {
 
   clear() {
     if (this.combat.started) wayfarer.update(blank());
-    this.holding=false;
+    this.setup='';
     this.saves={};
     wayfarer.close();
     this.combat = blank();
