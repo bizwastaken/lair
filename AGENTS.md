@@ -74,7 +74,7 @@ src-tauri/src/import.rs, updates.rs, wayfarer.rs                                
 - **Secrets:** `> [!secret]` callouts are DM-only. Anything shown to players (the VTT player view, handouts) must render with `showSecrets: false`.
 - **Styling:** use the CSS variables and primitives in `src/app.css` (`.chip`, `.btn`, `.input`, `.label`, `--bg-*`, `--ink-*`, `--accent`, `--radius`, `--font-display`). Never hard-code colours: palettes swap the variables. Headings use the serif. Keep motion subtle.
 - **Trim colours:** use `--brass`, `--binding` and `--art-accent` for trim, leather and lettering on pictures. They follow the chosen look (`trim` in palettes.ts), so never hard-code gold or blue.
-- **New tools and screens** need an entry in `src/lib/modules/core.ts`, so they can be switched off. A new option needs a field in `prefs.ts` and a row in `settings/options.ts`, and must do something.
+- **New tools and screens** need an entry in `src/lib/modules/core.ts`, so they can be switched off. Give it `core` only if other tools stop working without it. A new option needs a field in `prefs.ts` and a row in `settings/options.ts`, and must do something.
 - **Right-click:** use `showMenu` with a `head`, words and icons, and put long lists in a `sub`. Never draw another menu. Glass that opens over the page uses the `--frost` variables. The VTT and Cartography keep their wheel.
 - **Icons:** add Lucide icons to the map in `src/lib/components/Icon.svelte`, then use `<Icon name="..." />`.
 - **Content:** don't invent campaign lore in seeds or examples. Use structure only.

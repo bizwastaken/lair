@@ -60,7 +60,7 @@
       {#each SETTINGS_TABS.filter(t=>t.group===group) as t (t.id)}{@render item(t.id,t.label,t.icon)}{/each}
     {/each}
     {#if coreTabs.length}
-      <h4>Core module options</h4>
+      <h4>Built-in module options</h4>
       {#each coreTabs as m (m.id)}{@render item('core:'+m.id,m.name,m.icon)}{/each}
     {/if}
     {#if communityTabs.length}

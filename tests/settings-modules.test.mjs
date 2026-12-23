@@ -40,6 +40,12 @@ test('Core modules cover each tool and screen once',()=>{
   assert.deepEqual(readOff('shops'),[]);
 });
 
+test('Core parts stay on, even in a campaign that had switched one off',()=>{
+  assert.deepEqual(CORE_MODULES.filter(m=>m.core).map(m=>m.id),['statblocks','templates','tables']);
+  assert.deepEqual(readOff(['templates','tables','statblocks','shops']),['shops']);
+  for(const kind of ['campaign','adventure','oneshot'])assert.ok(!readOff(undefined,kind).some(id=>CORE_MODULES.find(m=>m.id===id).core),kind);
+});
+
 test('A module.json is checked before anything runs',()=>{
   const good={id:'my-module',name:'Mine',api:1,permissions:['notes:read','notes:read'],settings:[{key:'n',label:'N',type:'number',default:'x'},{key:'s',label:'S',type:'select',options:['a','b'],default:'b'}]};
   const m=readManifest('\uFEFF'+JSON.stringify(good));

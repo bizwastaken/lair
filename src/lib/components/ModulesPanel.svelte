@@ -1,20 +1,23 @@
 <script lang="ts">
   // The Modules button at the foot of the notes sidebar, and the glass panel that slides out of it.
+  // It opens modules as cards, and turns over to a list that switches them on and off.
   // Built to hold many more than the few that come with Gamemaster: search, pins and headings.
   import {app} from '../store.svelte';
   import {isOpen,moduleTools,toolOn,tools,wideTool,type Tool} from '../toolkit.svelte';
-  import {moduleForTool} from '../modules/core';
+  import {CORE_MODULES,moduleForTool} from '../modules/core';
+  import {switchModule} from '../modules/switch';
+  import Switch from '../settings/Switch.svelte';
   import {community} from '../modules/community.svelte';
   import {hinted,shortcut} from '../shortcuts.svelte';
   import {showMenu,toolMenu} from '../contextmenu.svelte';
   import Icon from './Icon.svelte';
   let {pick}:{pick:(name:Tool['name'])=>void}=$props();
-  interface Entry {tool:Tool;name:string;text:string;added:boolean}
+  interface Entry {tool:Tool;name:string;text:string;kind:'core'|'module'|'added'}
   const names:Partial<Record<Tool['name'],string>>={'Encounter Builder':'Encounters','Statblock Builder':'Statblocks'};
   const PINS='modulePinsV1';
   const all=$derived<Entry[]>([
-    ...tools.filter(t=>wideTool(t)&&toolOn(t.name)).map(tool=>({tool,name:names[tool.name]??tool.name,text:moduleForTool(tool.name)?.text??'',added:false})),
-    ...moduleTools.map(tool=>({tool,name:tool.name,text:community.installed.find(m=>m.manifest?.id===tool.module)?.manifest?.description??'',added:true}))
+    ...tools.filter(t=>wideTool(t)&&toolOn(t.name)).map(tool=>({tool,name:names[tool.name]??tool.name,text:moduleForTool(tool.name)?.text??'',kind:moduleForTool(tool.name)?.core?'core' as const:'module' as const})),
+    ...moduleTools.map(tool=>({tool,name:tool.name,text:community.installed.find(m=>m.manifest?.id===tool.module)?.manifest?.description??'',kind:'added' as const}))
   ]);
   const pins=$derived((app.settings[PINS] as string[]|undefined)??[]);
   let find=$state(''),open=$state(false);
@@ -24,9 +27,24 @@
   const found=$derived(all.filter(e=>(e.name+' '+e.tool.name+' '+e.text).toLowerCase().includes(wanted)));
   const sections=$derived([
     {title:'Pinned',list:found.filter(e=>pins.includes(e.tool.name))},
-    {title:'Built in',list:found.filter(e=>!e.added&&!pins.includes(e.tool.name))},
-    {title:'Added by you',list:found.filter(e=>e.added&&!pins.includes(e.tool.name))}
+    ...([['Core','core'],['Modules','module'],['Added by you','added']] as const).map(([title,kind])=>({title,list:found.filter(e=>e.kind===kind&&!pins.includes(e.tool.name))}))
   ].filter(s=>s.list.length));
+
+  // The list, after Foundry's Manage Modules: everything there is, with tags and a filter for what is on.
+  let managing=$state(false),show=$state<'all'|'on'|'off'>('all');
+  const rows=$derived([
+    ...CORE_MODULES.map(m=>({id:m.id,name:m.name,icon:m.icon,text:m.text,on:app.moduleOn(m.id),locked:!!m.core,options:m.options?'core:'+m.id:'',
+      tags:[m.core??'',m.usedBy?'Used by '+m.usedBy:''].filter(Boolean),group:m.core?'Core':m.group==='Table'?'At the table':m.group,
+      change:(on:boolean)=>void switchModule(m,on)})),
+    ...community.installed.flatMap(m=>m.manifest?[{id:'added:'+m.folder,name:m.manifest.name,icon:m.manifest.icon,text:m.manifest.description,on:community.enabled&&community.isOn(m),locked:false,
+      options:m.manifest.settings.length?'community:'+m.manifest.id:'',tags:['v'+m.manifest.version,m.manifest.author].filter(Boolean),group:'Added by you',
+      // Switching one on lists what it may see first, and that is asked in Settings.
+      change:(on:boolean)=>on?settings('community'):community.setOn(m,false)}]:[])
+  ]);
+  const matching=$derived(rows.filter(r=>(r.name+' '+r.text+' '+r.group+' '+r.tags.join(' ')).toLowerCase().includes(wanted)));
+  const listed=$derived(matching.filter(r=>show==='all'||r.on===(show==='on')));
+  const groups=$derived(['Core','At the table','Preparation','World','Reference','Added by you'].map(title=>({title,list:listed.filter(r=>r.group===title)})).filter(g=>g.list.length));
+  function turn(to:boolean){managing=to;find='';show='all';search?.focus({preventScroll:true})}
   const using=$derived(all.some(e=>isOpen(e.tool.name)));
 
   /** Sit against the sidebar's edge, or over it when the window has no room beside it. */
@@ -55,8 +73,8 @@
   /** Arrow keys walk the grid as it is laid out. Enter in the search box opens the first match. */
   function keys(e:KeyboardEvent){
     const cards=[...panel.querySelectorAll<HTMLButtonElement>('.open')],here=panel.ownerDocument.activeElement;
-    if(e.key==='Enter'&&here===search&&wanted&&sections.length){e.preventDefault();choose(sections[0].list[0]);return}
-    if(!e.key.startsWith('Arrow')||here===search&&e.key!=='ArrowDown'||!cards.length)return;
+    if(e.key==='Enter'&&here===search&&!managing&&wanted&&sections.length){e.preventDefault();choose(sections[0].list[0]);return}
+    if(managing||!e.key.startsWith('Arrow')||here===search&&e.key!=='ArrowDown'||!cards.length)return;
     e.preventDefault();
     const i=cards.indexOf(here as HTMLButtonElement);
     if(i<0)return cards[0].focus();
@@ -75,11 +93,33 @@
 </div>
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <div class="panel" id="modules-panel" popover="auto" role="dialog" tabindex="-1" aria-label="Modules" bind:this={panel}
-  onbeforetoggle={e=>{if(e.newState==='open'){find='';place()}}} ontoggle={toggled} onkeydown={keys}>
+  onbeforetoggle={e=>{if(e.newState==='open'){find='';managing=false;show='all';place()}}} ontoggle={toggled} onkeydown={keys}>
   <header>
-    <h2>Modules</h2>
+    {#if managing}<button class="back" title="Back to your modules" aria-label="Back to your modules" onclick={()=>turn(false)}><Icon name="chevron-left" size={17}/></button>{/if}
+    <h2>{managing?'Manage modules':'Modules'}</h2>
     <label><Icon name="search" size={14}/><input type="search" placeholder="Find a module" aria-label="Find a module" bind:value={find} bind:this={search}/></label>
   </header>
+  {#if managing}
+  <div class="show" role="group" aria-label="Show modules that are">
+    {#each [['all','All',matching.length],['on','On',matching.filter(r=>r.on).length],['off','Off',matching.filter(r=>!r.on).length]] as const as [id,label,n] (id)}
+      <button aria-pressed={show===id} onclick={()=>show=id}>{label}<span>{n}</span></button>
+    {/each}
+  </div>
+  <div class="list rows">
+    {#each groups as g (g.title)}
+      <h3>{g.title}</h3>
+      {#each g.list as r (r.id)}
+        <div class="row" class:off={!r.on}>
+          <span class="seal"><Icon name={r.icon} size={16}/></span>
+          <div class="about"><b>{r.name}</b>{#each r.tags as t (t)}<i>{t}</i>{/each}<small>{r.text}</small></div>
+          {#if r.options&&r.on}<button class="cog" title={r.name+' options'} aria-label={r.name+' options'} onclick={()=>settings(r.options)}><Icon name="settings" size={15}/></button>{/if}
+          {#if r.locked}<span class="locked"><Icon name="lock" size={12}/>Always on</span>
+          {:else}<Switch on={r.on} label={r.name} change={r.change}/>{/if}
+        </div>
+      {/each}
+    {:else}<p>{matching.length?'None are '+show+'.':'No module matches that.'}</p>{/each}
+  </div>
+  {:else}
   <div class="list">
     {#each sections as s (s.title)}
       {#if sections.length>1}<h3>{s.title}</h3>{/if}
@@ -99,11 +139,13 @@
         {/each}
       </div>
     {:else}
-      <p>{all.length?'No module matches that.':'Every module is switched off.'}</p>
+      <p>No module matches that.</p>
     {/each}
   </div>
+  {/if}
   <footer>
-    <button onclick={()=>settings('core')}><Icon name="toolbox" size={14}/>Switch on or off</button>
+    {#if managing}<button onclick={()=>turn(false)}><Icon name="chevron-left" size={14}/>Back to your modules</button>
+    {:else}<button onclick={()=>turn(true)}><Icon name="toolbox" size={14}/>Switch on or off</button>{/if}
     <button onclick={()=>settings('community')}><Icon name="plus" size={14}/>Add a module</button>
   </footer>
 </div>
@@ -152,6 +194,25 @@
   .card:hover .pin,.card:focus-within .pin,.pin.on{opacity:1}
   .pin.on,.pin:hover{color:var(--nav-accent)}
   .pin:hover{background:color-mix(in srgb,var(--nav-ink) 12%,transparent)}
+  .back{display:grid;place-items:center;width:28px;height:28px;margin:-4px -8px -4px -6px;border-radius:50%;color:var(--nav-accent)}
+  .back:hover,.cog:hover{background:color-mix(in srgb,var(--nav-ink) 12%,transparent)}
+  .show{display:flex;gap:6px;padding:0 16px 8px}
+  .show button{display:flex;align-items:center;gap:6px;padding:4px 11px;border:1px solid var(--line);border-radius:20px;font-size:12px;color:var(--ink-2)}
+  .show button span{color:var(--ink-3);font-size:11px}
+  .show button:hover{border-color:var(--nav-accent)}
+  .show button[aria-pressed=true]{background:color-mix(in srgb,var(--nav-accent) 20%,transparent);border-color:var(--nav-accent);color:var(--nav-ink)}
+  /* A fixed height, so the panel doesn't jump while filtering. */
+  .rows{height:460px;flex:0 1 auto}
+  .row{display:flex;align-items:center;gap:11px;padding:8px 6px;border-top:1px solid color-mix(in srgb,var(--nav-ink) 10%,transparent)}
+  .row .seal{flex:none;width:30px;height:30px}
+  .row:hover{background:color-mix(in srgb,var(--nav-ink) 5%,transparent)}
+  .about{flex:1;min-width:0;line-height:1.5}
+  .about b{padding:0;margin-right:8px}
+  .about small{color:var(--ink-3)}
+  .off .seal,.off b{opacity:.6}
+  i{display:inline-block;margin-right:5px;padding:1px 7px;border-radius:20px;font:500 10.5px/1.5 var(--font-ui);color:var(--ink-2);background:color-mix(in srgb,var(--nav-ink) 11%,transparent)}
+  .cog{flex:none;display:grid;place-items:center;width:28px;height:28px;border-radius:50%;color:var(--ink-3)}
+  .locked{flex:none;display:flex;align-items:center;gap:5px;font-size:11.5px;color:var(--ink-3)}
   p{margin:0;padding:26px;text-align:center;font-size:13px;color:var(--ink-2)}
   footer{display:flex;gap:4px;padding:7px 10px;border-top:1px solid var(--line)}
   footer button{display:flex;align-items:center;gap:7px;padding:6px 9px;font-size:12.5px;color:var(--ink-2);border-radius:var(--radius-sm)}

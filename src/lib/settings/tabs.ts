@@ -8,6 +8,6 @@ export const SETTINGS_TABS=[
   {id:'hotkeys',label:'Hotkeys',icon:'keyboard',group:'Options'},
   {id:'types',label:'Note types',icon:'layers',group:'Options'},
   {id:'calendar',label:'Calendar',icon:'calendar-days',group:'Options'},
-  {id:'core',label:'Core modules',icon:'toolbox',group:'Modules'},
+  {id:'core',label:'Built-in modules',icon:'toolbox',group:'Modules'},
   {id:'community',label:'Community modules',icon:'puzzle',group:'Modules'}
 ] as const;
