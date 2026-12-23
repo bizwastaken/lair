@@ -139,7 +139,7 @@ class Community {
       case 'panel':
         if(run.panel)break;
         run.panel=true;
-        moduleTools.push({name:toolName(m),group:'Modules',key:'',icon:m.icon,module:m.id});
+        moduleTools.push({name:toolName(m),group:'Modules',key:'',icon:m.icon,module:m.id,page:m.opens==='page'});
         break;
       case 'command':{
         const id=String(message.id).slice(0,60);

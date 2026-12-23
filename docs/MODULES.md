@@ -27,6 +27,7 @@ Install one in **Settings › Community modules › Choose files** (pick both fi
   "description": "Split coins between the party.",
   "author": "You",
   "icon": "coins",
+  "opens": "beside",
   "permissions": ["notes:read"],
   "settings": [
     { "key": "partyFund", "label": "Set aside a share", "type": "toggle", "default": false }
@@ -36,6 +37,9 @@ Install one in **Settings › Community modules › Choose files** (pick both fi
 
 - `id`: 2 to 40 lowercase letters, numbers and dashes. The folder must have the same name.
 - `icon`: a name from `src/lib/components/Icon.svelte`.
+- `opens`: where the panel opens, the same two ways as the built-in modules.
+  - `"beside"` (the default) makes it a **tool**. It opens in the right sidebar next to the page the DM is reading, and is also in the Tools menu. Use it for things needed during play, such as Dice. Design for about 300 pixels.
+  - `"page"` makes it a **page**. It opens as a tab with the full width, like Shops. Use it for building and preparing.
 - `settings`: each gets a control in Settings. `type` is `toggle`, `text`, `number` or `select` (with `options`). `description` is optional.
 - `permissions`:
 
@@ -63,7 +67,7 @@ gamemaster.panel((values) => [
 
 | Call | What it does |
 | --- | --- |
-| `panel(draw)` | Adds a tool to the Modules panel, at the bottom of the notes sidebar. `draw(values)` returns blocks, and may be async. It runs again after every input, button or `refresh()`. The DM can also put the panel on the Dashboard as a widget; both show the same values, so keep it readable at 260 pixels wide. |
+| `panel(draw)` | Adds the module to the Modules panel, at the bottom of the notes sidebar. A tool is in the Tools menu too. `draw(values)` returns blocks, and may be async. It runs again after every input, button or `refresh()`. The DM can also put the panel on the Dashboard as a widget; both show the same values, so keep it readable at 260 pixels wide. The DM can choose between three sizes there, and it scrolls when it is taller. |
 | `refresh()` | Draw the panel again. |
 | `command({id, name, icon}, run)` | Adds a command to search (Ctrl/Cmd + K) and to Settings › Hotkeys. |
 | `on(event, fn)` | Listen for an event. Returns a function that stops listening. |

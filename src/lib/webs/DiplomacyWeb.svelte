@@ -5,6 +5,7 @@
   import type { Relation } from '../types';
   import PanZoom from './PanZoom.svelte';
   import Scenery from '../components/Scenery.svelte';
+  import { cardTypeIds } from '../seed';
   import NodeCard from './NodeCard.svelte';
   import { ATTITUDE_COLORS, attColor } from './attitudes';
 
@@ -12,7 +13,8 @@
   const H = 52;
   let rels = $state<Relation[]>([]);
   api.listRelations().then((r) => (rels = r));
-  const factionTypes = $derived(app.types.filter((t) => /faction|organi[sz]ation|guild|group|house|clan/i.test(t.name + ' ' + t.plural)).map((t) => t.id));
+  // Factions count whatever the DM has renamed them to.
+  const factionTypes = $derived(app.types.filter((t) => t.id === cardTypeIds(app.types).get('faction') || /faction|organi[sz]ation|guild|group|house|clan/i.test(t.name + ' ' + t.plural)).map((t) => t.id));
   let everyone = $state(false);
   let hidden = $state<Record<string, boolean>>({});
 

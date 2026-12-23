@@ -1,7 +1,9 @@
 <script lang="ts">
+  import {untrack} from 'svelte';
   import {toolkit,showTool} from '../toolkit.svelte';
   import {app} from '../store.svelte';
   import {showMenu,type MenuItem} from '../contextmenu.svelte';
+  import StarterNote from './StarterNote.svelte';
   import {compendium,crOf,type Entry} from './compendium.svelte';
   import {RATINGS,facets,find,type Picks} from './compendiumFilter';
   import {initiative} from './initiative.svelte';
@@ -11,7 +13,10 @@
   initiative.sync();
   compendium.load();
   const kinds:Record<string,string[]>={Creatures:['monster'],Items:['item','armor','weapon'],Spells:['spell'],Conditions:['condition']};
-  let kind=$state('Creatures'),limit=$state(40),sort=$state<'name'|'cr'>('name');
+  let kind=$state(untrack(()=>creatures?'Creatures':app.prefs.compendiumOpen)),limit=$state(untrack(()=>app.prefs.listRows)),sort=$state<'name'|'cr'>(untrack(()=>app.prefs.creatureSort));
+  // A change in the options shows straight away.
+  $effect(()=>{sort=app.prefs.creatureSort});
+  $effect(()=>{limit=app.prefs.listRows});
   let picks=$state<Picks>({});
   const pool=$derived(compendium.entries.filter(e=>kinds[kind].includes(e.kind)));
   const lists=$derived(facets(kind,pool));
@@ -24,7 +29,7 @@
     void selected;
     if(results)results.scrollTop=0;
   });
-  function reset(){limit=40;if(results)results.scrollTop=0}
+  function reset(){limit=app.prefs.listRows;if(results)results.scrollTop=0}
   function open(e:Entry){
     if(!creatures){drawer.showEntry(e);return}
     toolkit.creature=e.slug;q='';
@@ -70,6 +75,7 @@
   {#if selected}
     <ReferenceCard entry={selected}/>
   {:else}
+    <StarterNote/>
     <div class="heading">
       <small>{hits.length.toLocaleString()} {kind.toLowerCase()}</small>
       {#if filtering}<button class="link" onclick={()=>{picks={};reset()}}>Clear filters</button>{/if}
@@ -78,8 +84,7 @@
       {#if kind!=='Conditions'}<button class="btn small" title="Open one of these at random" disabled={!hits.length} onclick={pickOne}>Pick one</button>{/if}
       {#if kind==='Creatures'}<button class="btn small" onclick={()=>{toolkit.editSlug=undefined;showTool('Statblock Builder')}}>+ New creature</button>{/if}
     </div>
-    {#if compendium.status==='loading'}<p>Opening the compendium…</p>
-    {:else if compendium.status==='missing'}<p>Choose a shared folder with compendium.json.gz in Settings.</p>{/if}
+    {#if compendium.status==='loading'}<p>Opening the compendium…</p>{/if}
     {#each hits.slice(0,limit) as e (e.slug)}
       <button class="result" onclick={()=>open(e)} oncontextmenu={ev=>menu(ev,e)}><strong>{e.name}</strong>
         <span>{e.kind==='monster'?'CR '+(crOf(e)||'–'):e.kind==='spell'?(e.data.level?'Level '+e.data.level:'Cantrip'):e.kind}</span><small>{e.source}</small>

@@ -5,6 +5,8 @@
   import Encounters from '../tools/Encounters.svelte';
   import ThreadsTool from '../tools/ThreadsTool.svelte';
   import Shops from '../tools/Shops.svelte';
+  import ToolOptions from '../settings/ToolOptions.svelte';
+  import {moduleForTool} from '../modules/core';
   import PaneButton from './PaneButton.svelte';
   import {detached} from '../panes.svelte';
   import InitiativeWidget from '../widgets/InitiativeWidget.svelte';
@@ -12,6 +14,7 @@
   import {sitsOut} from '../tools/turns';
   import {inDock,inspectCreature,wideTool,toolkit,dock,type Tool} from '../toolkit.svelte';
   import TemplateGallery from './TemplateGallery.svelte';
+  import SidekickButtons from '../tools/SidekickButtons.svelte';
   import TableLibrary from '../tools/TableLibrary.svelte';
   import CalendarWidget from '../widgets/CalendarWidget.svelte';
   import TravelWidget from '../widgets/TravelWidget.svelte';
@@ -25,9 +28,10 @@
   import RulesWidget from '../widgets/RulesWidget.svelte';
   let { tool, close }: {tool:Tool; close:()=>void} = $props();
   const wide=$derived(wideTool(tool)&&(!inDock(tool)||detached[tool.name]));
+  const parts=$derived(app.prefs.travelParts);
   const popped=$derived(detached[tool.name]);
   const following=$derived.by(()=>{
-    if(tool.name!=='Creatures')return;
+    if(tool.name!=='Creatures'||!app.prefs.creatureFollow)return;
     const c=initiative.combat;
     if(!c.started)return;
     for(let offset=0;offset<c.list.length;offset++){
@@ -41,6 +45,7 @@
   {#if wide||popped}
   <header>
     <Icon name={tool.icon} size={16}/><h2>{tool.name==='Creatures'?'Creature Pane':tool.name}</h2>
+    <ToolOptions module={moduleForTool(tool.name)}/>
     <PaneButton id={tool.name} label={tool.name==='Creatures'?'Creature Pane':tool.name}/>
     <button class="btn icon ghost" title="Close tool" onclick={()=>{drawer.close();close()}}><Icon name="x" size={17}/></button>
   </header>
@@ -67,12 +72,15 @@
     {:else if tool.name==='Soundbar'}<SoundWidget />
     {:else if tool.name==='Templates'}<TemplateGallery/>
     {:else if tool.name==='Roll Tables'}<TableLibrary/>
+    {:else if tool.name==='Customise Sidekick'}<SidekickButtons/>
     {:else if tool.name==='Travel'}
       <div class="journey">
         <TravelWidget/>
-        <div class="checks"><RollWidget compact kind="weather"/><RollWidget compact kind="rest"/></div>
-        {#if app.moduleOn('cartography')}<button class="btn small" onclick={()=>{app.go({name:'maps'});close()}}><Icon name="map"/>Cartography</button>{/if}
-        <CalendarWidget/>
+        {#if parts.includes('weather')||parts.includes('rest')}<div class="checks">
+          {#if parts.includes('weather')}<RollWidget compact kind="weather"/>{/if}{#if parts.includes('rest')}<RollWidget compact kind="rest"/>{/if}
+        </div>{/if}
+        {#if parts.includes('map')&&app.moduleOn('cartography')}<button class="btn small" onclick={()=>{app.go({name:'maps'});close()}}><Icon name="map"/>Cartography</button>{/if}
+        {#if parts.includes('calendar')}<CalendarWidget/>{/if}
       </div>
     {:else if tool.name==='Currency'}<Currency/>
     {:else if tool.name==='Compendium'}<ReferenceBrowser creatures={false}/>
@@ -97,7 +105,7 @@
   .creature-under{display:flex;flex-direction:column}
   .follow{display:flex;justify-content:space-between;align-items:center;color:var(--ink-2);font:12px var(--font-ui);margin-bottom:5px}
   .journey{display:grid;gap:18px;padding:4px}
-  .checks{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .checks{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:14px}
   .checks :global(button){font-size:12px}
   .journey :global(.cal){min-height:330px}
   .journey :global(.seg.on){background:var(--accent);color:var(--accent-ink)}

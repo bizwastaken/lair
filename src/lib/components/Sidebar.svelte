@@ -144,6 +144,7 @@
     <button class:chosen={!toolkit.current&&app.view.name==='home'} onclick={() => app.go({name:'home'})}><Icon name="layout-dashboard" size={16}/>Dashboard</button>
     {#if viewOn('maps')}<button class:chosen={!toolkit.current&&(app.view.name==='maps'||app.view.name==='map')} title={hinted('Cartography','view:maps')} onclick={()=>app.go({name:'maps'})}><Icon name="map" size={16}/>Cartography</button>{/if}
     {#if viewOn('notepad')}<button class:chosen={!toolkit.current&&app.view.name==='notepad'} onclick={()=>app.go({name:'notepad'})}><Icon name="feather" size={16}/>Notepad</button>{/if}
+    {#if viewOn('quests')}<button class:chosen={!toolkit.current&&app.view.name==='quests'} title={hinted('Quest Journal','view:quests')} onclick={()=>app.go({name:'quests'})}><Icon name="notebook-text" size={16}/>Quest Journal</button>{/if}
   </nav>
   <div class="find">
     <div class="filter">

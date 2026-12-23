@@ -19,11 +19,11 @@
   import type {PageSummary} from '../types';
   import Icon from './Icon.svelte';
 
-  let {items,loaded,failed,retry,full=false,docked=false}:{
-    items:Thread[];loaded:boolean;failed:boolean;retry:()=>void;full?:boolean;docked?:boolean
+  let {items,loaded,failed,retry,full=false,docked=false,fill=false}:{
+    items:Thread[];loaded:boolean;failed:boolean;retry:()=>void;full?:boolean;docked?:boolean;/** As tall as the place it is in. */fill?:boolean
   }=$props();
 
-  const FEW=6;
+  const FEW=$derived(app.prefs.threadRows);
   const kinds=Object.keys(topicGroups) as TopicKind[];
   const logs=$derived((app.settings[LOG_KEY] as Logs|undefined)??{});
   const pins=$derived(new Set((app.settings.threadPinsV1 as string[]|undefined)??[]));
@@ -40,8 +40,9 @@
   let folded=$state<Record<string,boolean>>({});
   let more=$state<Record<string,boolean>>({});
   const query=$derived(search.trim().toLowerCase());
-  const visible=$derived((archive?archived:open).filter(t=>!query||
-    [t.title,t.detail,t.note?.title,t.note?.summary,...t.posts.map(p=>p.text)].some(s=>s?.toLowerCase().includes(query))));
+  // A search still finds the kinds left out in Threads options.
+  const visible=$derived((archive?archived:open).filter(t=>(query||app.prefs.threadKinds.includes(t.kind))&&(!query||
+    [t.title,t.detail,t.note?.title,t.note?.summary,...t.posts.map(p=>p.text)].some(s=>s?.toLowerCase().includes(query)))));
   // Beside a note, its own threads come first. Pinned ones follow, then the rest by kind.
   const here=$derived(docked&&app.view.name==='page'?app.pageById.get(app.view.id):undefined);
   const sections=$derived.by(()=>{
@@ -318,7 +319,7 @@
   const focus=(el:HTMLElement)=>el.focus();
 </script>
 
-<section class="threads" class:full class:docked class:narrow class:reading={narrow&&!!current} aria-label="Threads" bind:clientWidth={width}>
+<section class="threads" class:full class:fill class:docked class:narrow class:reading={narrow&&!!current} aria-label="Threads" bind:clientWidth={width}>
   <div class="index">
     <header>
       <h2>{archive?'Archived':docked?open.length+' open':'Threads'}</h2>
@@ -455,6 +456,7 @@
 <style>
   .threads{display:grid;grid-template-columns:minmax(210px,34%) minmax(0,1fr);height:clamp(460px,66vh,820px);min-width:0;background:var(--bg-raised);border:1px solid var(--line-strong);border-radius:var(--radius);overflow:hidden;font:14px/1.45 var(--font-ui)}
   .full{grid-template-columns:minmax(210px,min(34%,400px)) minmax(0,1fr);height:clamp(420px,calc(100vh - 290px),1400px)}
+  .fill{height:100%}
   .threads.narrow{grid-template-columns:minmax(0,1fr)}
   .narrow .talk,.reading .index{display:none}
   .reading .talk{display:flex}

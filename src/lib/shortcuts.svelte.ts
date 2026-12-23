@@ -5,7 +5,7 @@ import {moduleForView} from './modules/core';
 import {community} from './modules/community.svelte';
 import {tools,toolOn} from './toolkit.svelte';
 
-const VIEWS=[['home','Dashboard'],['boards','Boards'],['maps','Cartography'],['timeline','Timeline'],['graph','Webs'],['','Roll Tables'],['table','VTT']] as const;
+const VIEWS=[['home','Dashboard'],['boards','Boards'],['maps','Cartography'],['timeline','Timeline'],['graph','Webs'],['','Roll Tables'],['table','VTT'],['quests','Quest Journal']] as const;
 export const isMac=navigator.platform.includes('Mac');
 
 export function hotkeys():Hotkey[]{

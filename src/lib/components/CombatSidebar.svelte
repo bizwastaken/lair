@@ -2,10 +2,12 @@
   import Icon from './Icon.svelte';
   import {tick} from 'svelte';
   import WindowPane from './WindowPane.svelte';
+  import ToolOptions from '../settings/ToolOptions.svelte';
+  import {moduleForTool} from '../modules/core';
   import ToolPanel from './ToolPanel.svelte';
   import ResizeHandle from './ResizeHandle.svelte';
   import {detached,panes} from '../panes.svelte';
-  import {showMenu,type MenuItem} from '../contextmenu.svelte';
+  import {optionsItem,showMenu,type MenuItem} from '../contextmenu.svelte';
   import {wideTool,workspace,active,dismiss,dock,pinTab,placeTool,sidebarOrder,sidebarTools,type Tool} from '../toolkit.svelte';
   import {grab,markerIn,tabDrag} from '../tabDrag.svelte';
   import {opposite,type Slot} from '../dockLayout';
@@ -53,6 +55,7 @@
       {label:'Open in its own window',icon:'popout',run:()=>panes.get(tool.name)?.toggle()}
     ];
     if(wideTool(tool))items.push({label:'Open as a page',icon:'columns-2',run:()=>workspace(tool)});
+    items.push(...optionsItem(tool.name));
     items.push({sep:true},{label:'Add a tool here',icon:'plus',run:()=>choose(e,slot)});
     if(!paired)items.push({label:'Add a tool '+(other==='top'?'above':'below'),icon:'rows-2',run:()=>choose(e,other)});
     items.push({sep:true},{label:'Close '+label(tool),icon:'x',run:()=>dismiss(tool.name)});
@@ -77,6 +80,7 @@
               </button>
             {/each}
           </nav>
+          <ToolOptions module={moduleForTool(current.name)} small/>
           <button title={(tab.pinned?'Unpin ':'Pin ')+label(current)} aria-pressed={tab.pinned} onclick={()=>pinTab(tab.name)}><Icon name="pin" size={14}/></button>
         </header>
         {#if slot==='top'&&paired}

@@ -5,7 +5,7 @@
   import type {Pane} from '../noteTabs';
   import {grab,markerIn} from '../tabDrag.svelte';
   import {panes} from '../panes.svelte';
-  import {preparationTabs,toolkit,showTool,closeTool,placeTool,type Tool} from '../toolkit.svelte';
+  import {preparationTabs,toolkit,showTool,closeTool,placeTool,sidekickPage,type Tool} from '../toolkit.svelte';
   import Icon from './Icon.svelte';
 
   let {pane,includeSide=false}:{pane:Pane;includeSide?:boolean}=$props();
@@ -40,7 +40,7 @@
   function toolOptions(e:MouseEvent,tool:Tool){
     showMenu(e,[
       {head:tool.name,icon:tool.icon},
-      {label:'Move to right sidebar',icon:'panel-right',run:()=>placeTool(tool,'top')},
+      ...(tool===sidekickPage?[]:[{label:'Move to right sidebar',icon:'panel-right',run:()=>placeTool(tool,'top')}]),
       {label:'Open in its own window',icon:'popout',run:()=>panes.get(tool.name)?.toggle()},
       {sep:true},
       {label:'Close tab',icon:'x',run:()=>closeTool(tool)}

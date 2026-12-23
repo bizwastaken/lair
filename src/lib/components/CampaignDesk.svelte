@@ -9,14 +9,19 @@
   import {addDays,fmtDay,fmtIso,fmtLong,moonPhase,parseDate} from '../calendar';
   import {pageMenu,showMenu} from '../contextmenu.svelte';
   import {inspectCreature,showTool} from '../toolkit.svelte';
-  import {ADDED,type DeskWidget} from '../deskLayout';
+  import {ADDED,type DeskWidget,type Placed} from '../deskLayout';
   import ModulePanel from '../modules/ModulePanel.svelte';
   import CalendarWidget from '../widgets/CalendarWidget.svelte';
   import DiceWidget from '../widgets/DiceWidget.svelte';
   import InitiativeWidget from '../widgets/InitiativeWidget.svelte';
   import RulesWidget from '../widgets/RulesWidget.svelte';
   import SoundWidget from '../widgets/SoundWidget.svelte';
-  import TimerWidget from '../widgets/TimerWidget.svelte';
+  import RollWidget from '../widgets/RollWidget.svelte';
+  import DeskTimer from '../widgets/DeskTimer.svelte';
+  import DeskNote from '../widgets/DeskNote.svelte';
+  import DeskPicture from '../widgets/DeskPicture.svelte';
+  import DeskNames from '../widgets/DeskNames.svelte';
+  import DeskSound from '../widgets/DeskSound.svelte';
   import TravelWidget from '../widgets/TravelWidget.svelte';
   import DeskGrid from './DeskGrid.svelte';
   import {hinted} from '../shortcuts.svelte';
@@ -67,7 +72,8 @@
   // Wayfarer needs the desktop app. The light is green only while players can be reached.
   const online=$derived(api.backend==='sqlite'&&app.moduleOn('initiative'));
   const live=$derived(!!wayfarer.linked&&!wayfarer.broken);
-  const link=$derived(live?'connected':wayfarer.broken?'sync problem':'not connected');
+  const link=$derived(live?'Online':'Offline');
+  const linkHint=$derived('Wayfarer '+(live?'is connected':wayfarer.broken?'has a sync problem':'is not connected')+'. Click to open sync.');
   let sync=$state(false);
   let editing=$state(false);
   $effect(()=>{if(desk)editing=false});
@@ -133,10 +139,16 @@
   </section>
 {/snippet}
 
-{#snippet widget(w:DeskWidget)}
-  {#if w.id==='party'}<PartyStrip members={party} typeId={people}/>
+{#snippet widget(w:DeskWidget,item:Placed,change:(c:Partial<Placed>)=>void)}
+  {#if w.id==='party'}<PartyStrip members={party} typeId={people} compact={item.size==='S'} pairs={item.size==='M'}/>
   {:else if w.id==='session'}{@render nextSession()}
-  {:else if w.id==='threads'}<ThreadsPanel items={feed.threads} loaded={feed.loaded} failed={feed.failed} retry={feed.retry}/>
+  {:else if w.id==='threads'}<ThreadsPanel fill items={feed.threads} loaded={feed.loaded} failed={feed.failed} retry={feed.retry}/>
+  {:else if w.id==='timer'}<DeskTimer {item} {change}/>
+  {:else if w.id==='note'}<DeskNote {item} {change}/>
+  {:else if w.id==='picture'}<DeskPicture {item} {change}/>
+  {:else if w.id==='names'}<DeskNames {item} {change}/>
+  {:else if w.id==='weather'||w.id==='rest'}<section class="card roll" aria-label={w.name}><RollWidget kind={w.id} compact/></section>
+  {:else if w.id==='soundbar'&&item.size==='S'}<DeskSound/>
   {:else if w.id==='ideas'}<section class="card pad"><Scratchpad/></section>
   {:else if w.id==='story'}
     <section class="card story" aria-label="The adventure">
@@ -170,7 +182,18 @@
         {#if pages.length>12}<button class="link" onclick={()=>app.go({name:'type',id:type.id})}>See all {pages.length}</button>{/if}
       {/each}
     </section>
-  {:else if w.id==='today'}
+  {:else if w.id==='calendar'&&item.size==='S'}
+    <section class="card day" aria-label="Today">
+      <div class="today">
+        <button class="glyph" title="Back one day" onclick={()=>step(-1)}><Icon name="chevron-left" size={16}/></button>
+        <div><strong>{app.today.day}</strong></div>
+        <button class="glyph" title="Forward one day" onclick={()=>step(1)}><Icon name="chevron-right" size={16}/></button>
+      </div>
+      <b title={fmtDay(app.calendar,app.today)}>{app.calendar.months[app.today.month]?.name}</b>
+      {#if coming[0]}{@const t=coming[0]}<button class="link" data-preview={t.note.id} onclick={e=>app.openPage(t.note.id,e)}>{t.text}, {t.detail.split(' · ')[0].toLowerCase()}</button>
+      {:else if moon}<small>{moon.name}: {moon.phase}</small>{/if}
+    </section>
+  {:else if w.id==='calendar'&&item.size==='M'}
     <section class="card" aria-label="Calendar">
       <h2><Icon name="calendar-days" size={16}/>Today</h2>
       <div class="today">
@@ -200,8 +223,9 @@
     </section>
   {:else}
     <section class="card tool" aria-label={w.name}>
-      <h2><Icon name={w.icon} size={16}/>{w.name}</h2>
-      <div class="scroll" class:tall={w.id==='calendar'}>
+      <!-- The calendar shows its own name. -->
+      {#if w.id!=='calendar'}<h2><Icon name={w.icon} size={16}/>{w.name}</h2>{/if}
+      <div class="scroll">
         {#if w.id.startsWith(ADDED)}<ModulePanel id={w.id.slice(ADDED.length)}/>
         {:else if w.id==='calendar'}<CalendarWidget/>
         {:else if w.id==='initiative'}<InitiativeWidget inspect={inspectCreature}/>
@@ -209,7 +233,7 @@
         {:else if w.id==='soundbar'}<SoundWidget/>
         {:else if w.id==='travel'}<TravelWidget/>
         {:else if w.id==='rules'}<RulesWidget/>
-        {:else if w.id==='timer'}<TimerWidget/>{/if}
+        {/if}
       </div>
     </section>
   {/if}
@@ -242,7 +266,7 @@
       </nav>
       {#if !desk}<button class="custom" aria-pressed={editing} title="Choose and arrange the widgets on this page" onclick={()=>editing=!editing}><Icon name="sliders-horizontal" size={15}/>Customise</button>{/if}
       {#if online}
-        <button class="wayfarer" class:live aria-haspopup="dialog" aria-label={'Wayfarer '+link} title={'Wayfarer '+link+'. Click to open sync.'} onclick={()=>sync=true}><i></i>Wayfarer<span>{link}</span></button>
+        <button class="wayfarer" class:live aria-haspopup="dialog" aria-label={'Wayfarer '+link.toLowerCase()} title={linkHint} onclick={()=>sync=true}><i></i>{link}</button>
       {/if}
       </div>
       {#if sync}<WayfarerDialog combat={initiative.combat} close={()=>sync=false}/>{/if}
@@ -255,7 +279,7 @@
       {:else if desk==='threads'&&threadsOn}
         <ThreadsPanel full items={feed.threads} loaded={feed.loaded} failed={feed.failed} retry={feed.retry}/>
       {:else}
-        <DeskGrid {widget} bind:editing/>
+        <DeskGrid {widget} members={party.length} bind:editing/>
       {/if}
     </div>
   </article>
@@ -280,8 +304,6 @@
   nav button :global(svg),.custom :global(svg){color:var(--accent)}
   .custom{margin-left:auto}
   nav+.wayfarer{margin-left:auto}
-  .wayfarer span{margin-left:-3px}
-  @container(max-width:600px){.wayfarer span{display:none}}
   .wayfarer i{width:9px;height:9px;border-radius:50%;background:var(--danger)}
   .wayfarer.live i{background:var(--good)}
   nav button:hover,.wayfarer:hover,.custom:hover,.custom[aria-pressed=true]{color:var(--ink);background:var(--accent-soft)}
@@ -295,9 +317,9 @@
   .story .prose{max-width:78ch;font-size:15px;line-height:1.6}
   .cast h3{display:flex;align-items:center;justify-content:space-between;margin:12px 0 2px;font:600 16px/1.2 var(--font-display);color:var(--h1)}
   .cast h3:first-child{margin-top:0}
-  .tool .scroll{max-height:460px;overflow:auto;overscroll-behavior:contain}
-  .tool .tall{max-height:none}
-  .card{min-width:0;padding:15px 17px;background:var(--bg-raised);border:1px solid var(--line-strong);border-radius:var(--radius)}
+  .tool{display:flex;flex-direction:column}
+  .tool .scroll{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain}
+  .card{min-width:0;height:100%;overflow:auto;overscroll-behavior:contain;padding:15px 17px;background:var(--bg-raised);border:1px solid var(--line-strong);border-radius:var(--radius)}
   h2{display:flex;align-items:center;gap:9px;margin:0 0 9px;font:600 20px/1.2 var(--font-display);color:var(--h1)}
   h2 .link{margin-left:auto}
   .link{font:500 12.5px var(--font-ui);color:var(--link);text-align:left}
@@ -315,6 +337,18 @@
   .today{display:flex;align-items:center;gap:4px;padding-bottom:8px;margin:0 -7px}
   .today div{flex:1;display:grid;text-align:center}
   .today b{font-weight:600}
+  .day{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-align:center}
+  .day .today{align-self:stretch;padding:0;margin:0}
+  .day strong{font:600 44px/1 var(--font-display);color:var(--h1)}
+  .day b{font-weight:600}
+  .day .link{text-align:center}
+  .roll{padding:14px}
+  .roll :global(.roll){height:100%}
+  .roll :global(.roll){gap:7px}
+  .roll :global(.result){padding:7px 10px;font-size:14px;line-height:1.3}
+  .roll :global(.top){display:contents}
+  .roll :global(.top .hint){flex:none}
+  .roll :global(.top .btn){order:1;align-self:flex-start;margin-top:auto}
   .glyph{display:grid;place-items:center;width:28px;height:28px;flex:none;color:var(--ink-2);border-radius:var(--radius-sm)}
   .glyph:hover{color:var(--accent);background:var(--accent-soft)}
   .entry{display:flex;align-items:center;gap:10px;width:100%;padding:8px 0;text-align:left;border-top:1px solid var(--line)}

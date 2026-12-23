@@ -7,7 +7,7 @@
   import {pageMenu,showMenu} from '../contextmenu.svelte';
   import Icon from './Icon.svelte';
 
-  let {members,typeId}:{members:PageSummary[];typeId:string}=$props();
+  let {members,typeId,compact=false,pairs=false}:{members:PageSummary[];typeId:string;/** One line each, in a small widget. */compact?:boolean;/** Two to a row. */pairs?:boolean}=$props();
   let notes=$state.raw<Page[]>([]);
   $effect(()=>{
     let live=true;
@@ -24,7 +24,7 @@
   }
 </script>
 
-<div class="party">
+<div class="party" class:compact class:pairs>
   {#each notes as p (p.id)}
     {@const hp=health(p)}
     <button class="member" data-page data-preview={p.id} onclick={e=>app.openPage(p.id,e)} oncontextmenu={e=>showMenu(e,pageMenu(p.id))}>
@@ -62,6 +62,21 @@
   .stats{display:flex;gap:11px;flex:none}
   .stats span{display:grid;justify-items:center;font:600 15px/1.2 var(--font-ui);color:var(--ink);font-variant-numeric:tabular-nums}
   .stats small{font-weight:500;font-size:10.5px}
+  .pairs .member{flex-basis:max(222px,calc(50% - 5px));max-width:none}
+  .pairs .member~.add{display:none}
+  .compact{flex-direction:column;flex-wrap:nowrap;gap:0;height:100%;overflow:auto;padding:4px 14px;background:var(--bg-raised);border:1px solid var(--line-strong);border-radius:var(--radius)}
+  .compact .member{flex:1 0 34px;max-width:none;padding:2px 0;border:0;border-top:1px solid var(--line);border-radius:0;background:none}
+  .compact .member:first-child{border-top:0}
+  .compact .member:hover b{color:var(--link)}
+  .compact :is(.face,small){display:none}
+  .compact .who{display:flex;align-items:center;gap:10px}
+  .compact b{flex:1;font-size:15.5px}
+  .compact .hp{flex:0 1 48%}
+  .compact .stats span:not(:first-child){display:none}
+  .compact .stats span{display:inline;font-size:13.5px}
+  .compact .stats small{display:inline;margin-right:4px}
+  .compact .add{flex:none;min-height:30px;margin:4px 0;border:0}
+  .compact .member~.add{display:none}
   .add{display:flex;align-items:center;justify-content:center;gap:8px;min-width:44px;min-height:44px;padding:0 13px;font-size:13px;color:var(--ink-2);border:1px dashed var(--line-strong);border-radius:var(--radius)}
   .add:hover{color:var(--accent);border-color:var(--accent)}
 </style>

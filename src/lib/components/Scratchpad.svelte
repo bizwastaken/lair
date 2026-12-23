@@ -2,9 +2,11 @@
   import { onDestroy } from 'svelte';
   import { app } from '../store.svelte';
   import {api} from '../api';
+  import {addLine} from '../notepad';
   import Icon from './Icon.svelte';
+  import NotepadWriting from './NotepadWriting.svelte';
 
-  let {standalone=false}:{standalone?:boolean}=$props();
+  let {standalone=false,tall=false}:{standalone?:boolean;/** Fill most of the page. */tall?:boolean}=$props();
   const world = app.worldPath;
   let draft = $state(String(app.settings.deskNotes ?? ''));
   const pads=$derived(app.pages.filter(p=>p.type_id==='notepad').sort((a,b)=>b.updated-a.updated));
@@ -38,6 +40,18 @@
   }
   onDestroy(() => { if (timer) void save(); });
 
+  /** Put a line at the end of the writing, such as a roll. */
+  export function add(line:string){
+    if(saving)return;
+    draft=addLine(draft,line);
+    void save();
+  }
+  const leave=()=>{if(timer)void save()};
+  function keys(e:KeyboardEvent){
+    if(e.key!=='Enter'||!(e.ctrlKey||e.metaKey))return;
+    e.preventDefault();e.stopPropagation();prepare();
+  }
+
   function prepare(){
     if(!draft.trim())return;
     editing=true;
@@ -66,11 +80,18 @@
   }
 </script>
 
-<div class="heading">
-  {#if !standalone}<Icon name="feather" size={17}/>{/if}<h2>{standalone?'Random':'Idea pad'}</h2>
+{#if standalone}
   {#if status}<small role="alert">{status}</small>{/if}
-</div>
-<textarea aria-label="Idea pad" placeholder="A rumour, a name, a question for later…" bind:value={draft} disabled={saving} oninput={changed} onblur={()=>{if(timer)void save()}} onkeydown={e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();prepare()}}}></textarea>
+  <div role="presentation" onkeydowncapture={keys}>
+    <NotepadWriting label="Notepad writing" big {tall} bind:value={draft} locked={saving} oninput={changed} onleave={leave}/>
+  </div>
+{:else}
+  <div class="heading">
+    <Icon name="feather" size={17}/><h2>Idea pad</h2>
+    {#if status}<small role="alert">{status}</small>{/if}
+  </div>
+  <textarea aria-label="Idea pad" placeholder="A rumour, a name, a question for later…" bind:value={draft} disabled={saving} oninput={changed} onblur={leave} onkeydown={keys}></textarea>
+{/if}
 {#if editing}
   <form onsubmit={e=>{e.preventDefault();void create()}}>
     <select class="input destination" aria-label="Save to" bind:value={destination}>
@@ -89,24 +110,13 @@
   {#if duplicate}<small>This name is in use. Choose an existing notepad above or change the title.</small>{/if}
 {:else}
   <footer>
-    {#if standalone}<small>Saved notepads · {pads.length}</small>{:else}<button class="light" onclick={()=>app.go({name:'notepad'})}><Icon name="book-open" size={14}/>Notepads · {pads.length}</button>{/if}
-    <button class="btn small primary" title="Save to notepad (Ctrl + Enter)" disabled={!draft.trim()||saving} onclick={prepare}>Save to notepad</button>
+    {#if standalone}<span></span>{:else}<button class="light" onclick={()=>app.go({name:'notepad'})}><Icon name="book-open" size={14}/>Notepads · {pads.length}</button>{/if}
+    <button class="btn small" class:ghost={standalone} class:primary={!standalone} title="Keep this as its own note (Ctrl + Enter)" disabled={!draft.trim()||saving} onclick={prepare}>{standalone?'Turn into a note':'Save to notepad'}</button>
   </footer>
 {/if}
-{#if app.view.name==='notepad'&&pads.length}
-  <div class="list">
-    {#each pads as pad (pad.id)}
-      <button onclick={e=>app.openPage(pad.id,e)}><Icon name="feather" size={15}/><span>{pad.title}</span><small>{pad.subtype}</small><Icon name="chevron-right" size={14}/></button>
-    {/each}
-  </div>
-{/if}
 <style>
-  .heading,form,footer,.light,.list button{display:flex;align-items:center;gap:8px}
+  .heading,form,footer,.light{display:flex;align-items:center;gap:8px}
   .heading{margin-bottom:12px;color:var(--accent)}
-  .list{margin-top:22px;border-top:1px solid var(--line-strong)}
-  .list button{width:100%;padding:12px 4px;color:var(--accent);text-align:left;border-bottom:1px solid var(--line)}
-  .list button:hover{background:var(--bg-embed)}
-  .list span{flex:1;overflow-wrap:anywhere;color:var(--ink);font:600 18px var(--font-display)}
   .kind{width:116px}
   .destination{width:100%}
   h2 { font:550 23px/1.15 var(--font-display); margin:3px 0 0; flex:1; color:var(--h1); }

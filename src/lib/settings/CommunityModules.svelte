@@ -48,7 +48,7 @@
       <div class="top">
         <span class="icon"><Icon name={info?.icon??'puzzle'} size={17}/></span>
         <div class="name">{info?.name??m.folder}
-          {#if info}<span class="by">{info.version}{info.author?' · '+info.author:''}</span>{/if}
+          {#if info}<span class="by">{info.opens==='page'?'Opens as a page':'Opens beside your page'} · {info.version}{info.author?' · '+info.author:''}</span>{/if}
           {#if info?.description}<small>{info.description}</small>{/if}
         </div>
         {#if info?.settings.length&&community.isOn(m)}<button class="btn small ghost icon" title={info.name+' options'} aria-label={info.name+' options'} onclick={()=>open('community:'+info.id)}><Icon name="settings" size={15}/></button>{/if}

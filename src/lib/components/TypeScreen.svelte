@@ -10,6 +10,7 @@
 
   import {cardTypeIds} from '../seed';
   import {foldersFor,characterGroup,isPartyMember,noteKinds} from '../noteFolders';
+  import {placeFolder} from '../kindHelp';
   import {untrack} from 'svelte';
   let { id, initial, folder, find }: { id: string; initial?:string; folder?:string; find?:string } = $props();
 
@@ -90,9 +91,11 @@
     {:else if atlas}
       <div class="shelf">
         {#each shelf as g (g.label)}
-          <button class="drawer" onclick={() => app.go({ name: 'type', id, folder: g.label })}>
+          {@const about = placeFolder(g.label)}
+          <button class="drawer" title={g.kinds.filter(Boolean).join(', ') || undefined} onclick={() => app.go({ name: 'type', id, folder: g.label })}>
+            <i class="seal"><Icon name={about.icon} size={20} stroke={1.5} /></i>
             <strong>{g.label}</strong><span>{g.count || ''}</span>
-            {#if g.kinds.some(k => k && k + 's' !== g.label && k !== g.label)}<small>{g.kinds.filter(Boolean).join(', ')}</small>{/if}
+            <small>{about.help}</small>
           </button>
         {/each}
       </div>
@@ -225,11 +228,13 @@
     margin: 18px 0 4px;
   }
   .shelf { display:grid; grid-template-columns:repeat(auto-fill,minmax(205px,1fr)); gap:12px; margin:18px 0 4px; }
-  .drawer { display:grid; grid-template-columns:minmax(0,1fr) auto; align-content:start; gap:2px 8px; padding:13px 15px; text-align:left; border:1px solid var(--line-strong); border-radius:var(--radius); background:var(--bg-raised); }
-  .drawer:hover { border-color:var(--accent); }
+  .drawer { display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; align-content:start; gap:10px 11px; padding:14px 15px 15px; text-align:left; border:1px solid var(--line-strong); border-radius:var(--radius); background:var(--bg-raised); transition:border-color .15s ease; }
+  .drawer:hover, .drawer:focus-visible { border-color:var(--accent); }
+  .seal { display:grid; place-items:center; width:42px; height:42px; border:3px double var(--brass); border-radius:50%; background:var(--binding); color:var(--on-art); transition:background-color .15s ease, color .15s ease; }
+  .drawer:hover .seal, .drawer:focus-visible .seal { background:var(--accent); color:var(--accent-ink); }
   .drawer strong { font:600 18px/1.25 var(--font-display); color:var(--ink); }
   .drawer span { font-size:13px; color:var(--ink-2); line-height:23px; }
-  .drawer small { grid-column:1/-1; font-size:12px; line-height:1.4; color:var(--ink-2); }
+  .drawer small { grid-column:1/-1; font-size:12px; line-height:1.45; color:var(--ink-2); }
   .inside { align-items:center; }
   .inside h2 { margin:0 10px 0 6px; font:600 22px/1.2 var(--font-display); color:var(--ink); }
   .empty {

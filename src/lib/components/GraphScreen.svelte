@@ -82,7 +82,7 @@
     renderer = new Sigma(g, host, {
       labelColor: { color: text },
       labelFont: 'system-ui, Segoe UI, sans-serif',
-      labelSize: 12,
+      labelSize: app.prefs.webNames,
       // The best connected notes are named first, and the rest as you come closer.
       labelRenderedSizeThreshold: few ? 0 : 9,
       labelDensity: 0.6,
@@ -207,7 +207,8 @@
     {/if}
   </div>
   {#if list && !shown.length}
-    <div class="empty"><p class="glass">{app.pages.length && (kinds.length || looseCount) ? 'Nothing to show with these filters.' : 'Nothing to map yet. Pages appear here as you create and link them.'}</p></div>
+    <div class="empty"><p class="glass">{app.pages.length && (kinds.length || looseCount) ? 'Nothing to show with these filters.' : 'Nothing to map yet. Notes appear here as you write and link them.'}
+      {#if !app.pages.length}<button class="btn primary small" onclick={()=>app.quickCreate()}><Icon name="plus" size={14}/>Create a note</button>{/if}</p></div>
   {/if}
 </div>
 
@@ -284,7 +285,13 @@
     border-radius: 50%;
   }
   .empty p {
+    display: grid;
+    justify-items: center;
+    gap: 12px;
     padding: 14px 20px;
+  }
+  .empty button {
+    pointer-events: auto;
   }
   .empty {
     position: absolute;

@@ -42,7 +42,7 @@
       const type=app.typeById.get(p.type_id);
       const key=[...ids].find(([,id])=>id===p.type_id)?.[0]??p.type_id;
       const fields=note ? allFields(note,type).filter(f=>hasValue(note.props[f.key])) : [];
-      const facts=referenceRows(fields,key).slice(0,3).map(f=>({
+      const facts=referenceRows(fields,key).slice(0,app.prefs.previewFacts).map(f=>({
         label:f.label,value:linkTitle(String(note?.props[f.key]))
       }));
       const excerpt=(note?.body??'').replace(/%%[\s\S]*?(?:%%|$)/g,'')
@@ -62,13 +62,13 @@
   <aside role="tooltip" style:left={preview.x+'px'} style:top={preview.y<=innerHeight/2?preview.y+18+'px':undefined}
     style:bottom={preview.y>innerHeight/2?innerHeight-preview.y+12+'px':undefined}>
     <header>
-      {#if preview.page.banner}<img src={app.asset(preview.page.banner)} alt=""/>{/if}
+      {#if preview.page.banner&&app.prefs.previewImage}<img src={app.asset(preview.page.banner)} alt=""/>{/if}
       <div>
         <small>{preview.kind}{#if preview.date} · {preview.date}{/if}</small>
         <strong>{preview.page.title}</strong>
       </div>
     </header>
-    {#if preview.text}<p>{preview.text}</p>{/if}
+    {#if preview.text&&app.prefs.previewText}<p>{preview.text}</p>{/if}
     {#if preview.facts.length}
       <dl>
         {#each preview.facts as f}

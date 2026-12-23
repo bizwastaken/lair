@@ -41,6 +41,7 @@
   initiative.sync();
   compendium.load();
   const c = $derived(initiative.combat);
+  const size=$derived({small:.88,normal:1,large:1.18}[app.prefs.fightRows]);
   let q = $state('');
   let count = $state(1);
   let searching = $state(false);
@@ -265,7 +266,7 @@
     <button class="btn icon ghost" title="Encounter options" onclick={options}><Icon name="ellipsis" size={16}/></button>
   </div>
   {#if c.paused}<div class="paused" role="status">Paused · Round {c.round} · {initiative.current?.name}’s turn</div>{/if}
-  <Budget levels={c.list.filter(x=>x.side==='party').map(x=>x.level||1)} xp={c.list.reduce((n,x)=>n+(x.side==='foe'?xp(x):0),0)}/>
+  {#if app.prefs.fightBudget}<Budget levels={c.list.filter(x=>x.side==='party').map(x=>x.level||1)} xp={c.list.reduce((n,x)=>n+(x.side==='foe'?xp(x):0),0)}/>{/if}
 
   <!-- The Dashboard shows the connection. Only trouble interrupts the tracker. -->
   {#if wayfarer.broken}
@@ -280,7 +281,7 @@
     <Icon name="search" size={13} />
     <input
       class="q" bind:this={search} aria-label="Add creature"
-      placeholder={compendium.status === 'missing' ? 'Add by name (no compendium in this world)' : 'Add a creature from the compendium'}
+      placeholder={compendium.status === 'missing' ? 'Add a creature by name' : 'Add a creature from the compendium'}
       bind:value={q}
       onfocus={focusSearch}
       onblur={() => setTimeout(() => (searching = false), 150)}
@@ -310,13 +311,13 @@
       <small>Click everyone affected. Click again for half.</small>
     </form>
   {/if}
-  <div class="row labels">
+  <div class="row labels" style:zoom={size}>
     <span title="Initiative"><Icon name="dices" size={13}/></span><span>Name</span>
     <span title="Temporary HP"><Icon name="heart-plus" size={13}/></span>
     <span title="Hit points"><Icon name="heart" size={13}/></span>
     <span title="Armour class"><Icon name="shield" size={13}/></span>
   </div>
-  <ol class="list" bind:this={list}>
+  <ol class="list" style:zoom={size} bind:this={list}>
     {#each c.list as x, i (x.id)}
       <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
       <li class="row {x.side}" class:turn={c.started && i === c.turn} class:down={x.max > 0 && x.hp <= 0} oncontextmenu={(e) => rowMenu(e, x)}
@@ -357,7 +358,7 @@
           <input class="dmg" placeholder="± HP" aria-label={'Adjust HP for '+x.name} bind:value={hpEdit[x.id]} onblur={()=>change=''}
             onkeydown={e=>{if(e.key==='Enter')applyHp(x);else if(e.key==='Escape'){e.stopPropagation();change=''}}}/>
         {:else}
-          <button class="hp" class:bloodied={x.max>0&&x.hp<=x.max/2} aria-label={'Hit points for '+x.name} title={(x.max>0&&x.hp>0&&x.hp<=x.max/2?'Bloodied. ':'')+HP_HINT} onclick={e=>editHP(x.id,e)}>
+          <button class="hp" class:bloodied={app.prefs.bloodied&&x.max>0&&x.hp<=x.max/2} aria-label={'Hit points for '+x.name} title={(x.max>0&&x.hp>0&&x.hp<=x.max/2?'Bloodied. ':'')+HP_HINT} onclick={e=>editHP(x.id,e)}>
             {x.hp}{#if x.max}/{x.max}{/if}
           </button>
         {/if}

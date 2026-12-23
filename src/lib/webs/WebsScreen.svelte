@@ -17,7 +17,7 @@
   ];
   // The note in focus carries over between the two views that start from one.
   const focus = $derived(app.view.name === 'graph' ? app.view.focus : undefined);
-  const tab = $derived(app.view.name === 'graph' ? (app.view.tab ?? 'all') : 'all');
+  const tab = $derived(app.view.name === 'graph' ? (app.view.tab ?? (app.view.focus ? 'all' : app.prefs.websTab)) : 'all');
 </script>
 
 <div class="webs">

@@ -40,7 +40,7 @@
   {#if run}{@render draw(run.blocks)}{/if}
 </div>
 <style>
-  .module{display:grid;gap:11px;padding:2px 3px 14px;font-size:13.5px}
+  .module{display:grid;gap:11px;max-width:900px;padding:2px 3px 14px;font-size:13.5px}
   h3{margin:6px 0 0;font:600 18px var(--font-display);color:var(--h2)}
   p{margin:0;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
   .hint{font-size:12.5px;color:var(--ink-2)}

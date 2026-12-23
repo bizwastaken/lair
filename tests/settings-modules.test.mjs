@@ -50,6 +50,9 @@ test('A module.json is checked before anything runs',()=>{
   const good={id:'my-module',name:'Mine',api:1,permissions:['notes:read','notes:read'],settings:[{key:'n',label:'N',type:'number',default:'x'},{key:'s',label:'S',type:'select',options:['a','b'],default:'b'}]};
   const m=readManifest('\uFEFF'+JSON.stringify(good));
   assert.deepEqual(m.permissions,['notes:read']);
+  assert.equal(m.opens,'beside');
+  assert.equal(readManifest(JSON.stringify({...good,opens:'page'})).opens,'page');
+  assert.throws(()=>readManifest(JSON.stringify({...good,opens:'window'})),/opens/);
   assert.deepEqual(m.settings.map(s=>s.default),[0,'b']);
   assert.equal(validOption(m.settings[1],'c'),'b');
   for(const bad of [{id:'../x'},{id:'My'},{name:''},{api:2},{api:'1'},{permissions:['files']},{permissions:['constructor']},
