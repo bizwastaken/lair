@@ -357,7 +357,7 @@ Scroll or pinch to zoom. You can zoom out well past the edges of the map. Drag t
 
 **Party** clears fog as the group moves, and **Reveal → All of it** lifts everything. Players see a change when you let go. Undo takes back the last one.
 
-**Weather.** The weather button on the tool bar starts rain, snow, autumn leaves, harsh wind, drifting mist or embers, and **Clear** stops them. It moves on your map and on the TV. **Wind and light** opens the settings: snow with a strong wind makes a blizzard, and rain with a strong wind a storm. **Weather on your map too** turns it off for you while players keep it.
+**Weather.** The weather button on the tool bar starts rain, snow, autumn leaves, harsh wind, drifting mist or embers, and **Clear** stops them. It drifts slowly over your map and the TV, a little fainter on yours. **How heavy** in Settings thins it out or thickens it. **Wind and light** opens the settings: snow with a strong wind makes a blizzard, and rain with a strong wind a storm. **Weather on your map too** turns it off for you while players keep it.
 
 **Areas.** Choose Circle, Cone, Line or Square, pick a colour and drag. The squares it covers light up here and on the TV: a square counts when its centre is inside. **Keep** (or Enter) leaves it there for a lasting spell or hazard. In Move, drag a kept area to shift it by whole squares, and right-click it to remove it. A cone is as wide at its far end as it is long.
 

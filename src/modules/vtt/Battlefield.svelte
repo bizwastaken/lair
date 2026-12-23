@@ -1021,7 +1021,8 @@
 .corner.right{left:auto;right:12px}
 .corner.turn{top:12px;bottom:auto;padding-left:12px;gap:8px}
 .corner.beside{left:66px}.corner.named{left:84px}.corner.further{left:220px}
-.sky{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+/* Fainter than on the TV: the DM has to read the map through it. */
+.sky{opacity:.8;position:absolute;inset:0;overflow:hidden;pointer-events:none}
 .tint{mix-blend-mode:multiply}
 .corner button{padding:5px 10px;border-radius:16px;color:var(--ink-2)}
 .corner b{padding:0 10px}
