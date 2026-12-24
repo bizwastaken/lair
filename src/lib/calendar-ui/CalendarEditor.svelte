@@ -2,15 +2,22 @@
   // Settings > Calendar: build a custom calendar (months, weekdays, moons,
   // eras) and set the in-world date. Saved as the `calendar` setting.
   import { app } from '../store.svelte';
+  import { beforeClosing } from '../unsaved';
   import { DEFAULT_CALENDAR, STANDARD_CALENDAR, validDate, daysPerYear, fmtIso, fmtLong, parseDate, type Calendar } from '../calendar';
   import Icon from '../components/Icon.svelte';
 
   let cal = $state<Calendar>(structuredClone($state.snapshot(app.calendar)));
-  let timer: ReturnType<typeof setTimeout>;
+  let timer: ReturnType<typeof setTimeout> | undefined;
   function save() {
     clearTimeout(timer);
-    timer = setTimeout(() => app.setSetting('calendar', $state.snapshot(cal)), 400);
+    timer = setTimeout(store, 400);
   }
+  function store() {
+    clearTimeout(timer);
+    timer = undefined;
+    return app.setSetting('calendar', $state.snapshot(cal));
+  }
+  $effect(() => beforeClosing(() => { if (timer) return store(); }));
   let today = $state(fmtIso(app.today));
   const todayOk = $derived(validDate(cal,parseDate(today)));
 

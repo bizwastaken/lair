@@ -1,6 +1,7 @@
 // Measures how loud each song is, one at a time, and remembers it in the campaign
 // (setting `soundLoudness`), so the USB carries the measurements between computers.
 import { app } from '../store.svelte';
+import { beforeClosing } from '../unsaved';
 import type { Track } from './moods';
 import { dbToGain, evenOut, gatedLoudness, levelGain } from './loudness';
 
@@ -104,10 +105,15 @@ class Leveller {
     void this.run();
   }
 
+  /** Keep what was measured since the last save. */
+  keep() {
+    if (this.timer) { clearTimeout(this.timer); return this.save(); }
+  }
+
   stop() {
     this.queue = this.queue.filter((j) => !j.bulk);
     this.count();
-    if (this.timer) { clearTimeout(this.timer); void this.save(); }
+    void this.keep();
   }
 
   async forget() {
@@ -152,3 +158,4 @@ class Leveller {
 }
 
 export const leveller = new Leveller();
+beforeClosing(() => leveller.keep());

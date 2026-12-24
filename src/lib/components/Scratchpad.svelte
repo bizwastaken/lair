@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
   import { app } from '../store.svelte';
+  import { beforeClosing } from '../unsaved';
   import {api} from '../api';
   import {addLine} from '../notepad';
   import Icon from './Icon.svelte';
@@ -46,7 +47,8 @@
     draft=addLine(draft,line);
     void save();
   }
-  const leave=()=>{if(timer)void save()};
+  const leave=()=>{if(timer)return save()};
+  onDestroy(beforeClosing(leave));
   function keys(e:KeyboardEvent){
     if(e.key!=='Enter'||!(e.ctrlKey||e.metaKey))return;
     e.preventDefault();e.stopPropagation();prepare();

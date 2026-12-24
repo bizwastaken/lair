@@ -4,6 +4,7 @@
   // canvas: drag a widget by its title, resize from its corner, drag the empty
   // background (or scroll) to pan, Ctrl + scroll to zoom. Saved per world.
   import { app } from '../store.svelte';
+  import { beforeClosing } from '../unsaved';
   import { pickImage } from '../image';
   import { BOARD_KEY, CATALOG, SNAP, defaultBoard, wid, type Widget, type WidgetKind } from '../dashboard';
   import Icon from './Icon.svelte';
@@ -48,8 +49,14 @@
   let viewTimer: ReturnType<typeof setTimeout> | undefined;
   function saveView() {
     clearTimeout(viewTimer);
-    viewTimer = setTimeout(() => app.setSetting('dashboardView', $state.snapshot(view)), 400);
+    viewTimer = setTimeout(storeView, 400);
   }
+  function storeView() {
+    clearTimeout(viewTimer);
+    viewTimer = undefined;
+    return app.setSetting('dashboardView', $state.snapshot(view));
+  }
+  $effect(() => beforeClosing(() => { if (viewTimer) return storeView(); }));
 
   function down(e: PointerEvent, w: Widget, mode: 'move' | 'resize') {
     if (e.button !== 0) return;

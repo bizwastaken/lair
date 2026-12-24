@@ -7,6 +7,7 @@
   import { tick, untrack } from 'svelte';
   import { fmtStored } from '../calendar';
   import { app } from '../store.svelte';
+  import { beforeClosing } from '../unsaved';
   import { api } from '../api';
   import { embedTitles, render } from '../markdown';
   import { asLink, extractLinks, linkTitle } from '../links';
@@ -154,6 +155,8 @@
     });
     return ()=>{app.editors.delete(pid)};
   });
+
+  $effect(() => beforeClosing(flush));
 
   $effect(() => {
     load(id);

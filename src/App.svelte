@@ -69,6 +69,7 @@
 
   onMount(() => {
     app.init();
+    void api.onClosing(() => app.saveAll());
     updates.start();
   });
 

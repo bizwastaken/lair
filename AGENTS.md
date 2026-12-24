@@ -24,6 +24,7 @@ Design goals, in order:
 src-tauri/src/db.rs        Storage: schema, pages, types, links, relations, FTS search, backups (+ tests)
 src-tauri/src/lib.rs       Tauri commands, world folder open/close, device config, shared asset library
 src-tauri/src/worker.rs    The queue plain commands run in, in order, so a slow USB stick never freezes the window. Commands that change windows go in ON_WINDOW (lib.rs)
+src/lib/unsaved.ts         A screen that saves after a pause must register with beforeClosing, or closing the app in that pause loses the change
 src/lib/api/index.ts       LairApi interface: the ONLY way the UI touches data
 src/lib/api/tauri.ts       LairApi over Tauri invoke (desktop)
 src/lib/api/local.ts       LairApi over localStorage (browser preview); mirrors db.rs

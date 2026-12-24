@@ -1,3 +1,4 @@
+import { saveWaiting } from './unsaved';
 import {campaignStyle} from './styleSettings';
 // App-wide state (Svelte 5 runes). Components read `app` directly and call
 // the actions below; all persistence goes through `api`.
@@ -111,7 +112,13 @@ class AppState {
     return this.editNote(id,p=>{p.body+=(p.body?'\n\n':'')+text});
   }
   hasDraft(id:string){return this.drafts.has(id)}
+  /** Before the app closes: save what was still waiting, and let saves already under way end. */
+  async saveAll(){
+    await saveWaiting();
+    await Promise.allSettled(this.writes.values());
+  }
   private async finishWrites(){
+    await saveWaiting();
     await Promise.all(this.writes.values());
     if(this.drafts.size)throw Error('Save your unsaved notes before switching campaigns.');
   }

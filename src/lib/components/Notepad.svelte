@@ -1,6 +1,7 @@
 <script lang="ts">
   import {onDestroy} from 'svelte';
   import {app} from '../store.svelte';
+  import { beforeClosing } from '../unsaved';
   import {personalGoal} from '../partyGoals';
   import {emptyParty,type PartyDesk} from '../party';
   import {cardTypeIds} from '../seed';
@@ -48,10 +49,11 @@
   function persist(){
     clearTimeout(timer);timer=undefined;
     if(app.worldPath!==world)return;
-    void app.setSetting(key,$state.snapshot(pad)).catch(()=>app.notify('Could not save the notepad.','error'));
+    return app.setSetting(key,$state.snapshot(pad)).catch(()=>app.notify('Could not save the notepad.','error'));
   }
   function changed(){clearTimeout(timer);timer=setTimeout(persist,250)}
-  const leave=()=>{if(timer)persist()};
+  const leave=()=>{if(timer)return persist()};
+  onDestroy(beforeClosing(leave));
   function keep(i:number){
     writing?.add(title(i)+': '+pad.results[i].replace(/\s+/g,' ').trim());
     app.notify('Added to your writing.');

@@ -2,6 +2,7 @@
   import {untrack,type Snippet} from 'svelte';
   import {app} from '../../lib/store.svelte';
   import {api} from '../../lib/api';
+  import {beforeClosing} from '../../lib/unsaved';
   import {initiative, CONDITIONS, type Combatant} from '../../lib/tools/initiative.svelte';
   import {detached} from '../../lib/panes.svelte';
   import Icon from '../../lib/components/Icon.svelte';
@@ -195,6 +196,7 @@
   let typing:ReturnType<typeof setTimeout>|undefined;
   function typed(){clearTimeout(typing);typing=setTimeout(save,600)}
   $effect(()=>()=>{if(typing)save()});
+  $effect(()=>beforeClosing(()=>{if(typing)save()}));
   function save(){
     clearTimeout(typing);typing=undefined;
     past=[...past.slice(-29),saved];

@@ -2,6 +2,7 @@
   // A note pinned to the Dashboard. It is the note itself: what you write here is saved in it.
   import {onDestroy,untrack} from 'svelte';
   import {app} from '../store.svelte';
+  import { beforeClosing } from '../unsaved';
   import {render} from '../markdown';
   import {linkTitle} from '../links';
   import {pageMenu,showMenu} from '../contextmenu.svelte';
@@ -43,6 +44,7 @@
     }catch{app.notify('Could not save the pinned note. Copy your text before leaving.','error')}
   }
   onDestroy(()=>{if(timer)void save()});
+  onDestroy(beforeClosing(()=>{if(timer)return save()}));
   function choose(){
     const found=app.pageByTitle.get(linkTitle(picked).toLowerCase());
     if(found){picked='';change({page:found.id})}

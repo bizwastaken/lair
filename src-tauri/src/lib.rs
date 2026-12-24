@@ -13,7 +13,7 @@ use serde_json::Value;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 
 /// The open world (a folder holding `world.lair`), if any.
 pub struct AppState {
@@ -24,7 +24,10 @@ type R<T> = Result<T, String>;
 
 /// Commands that must run on the window's own thread, because they change windows.
 /// Every other plain command reads or writes files, and runs in the queue in worker.rs.
-const ON_WINDOW: [&str; 3] = ["tv_fullscreen", "close_pane", "set_zoom"];
+const ON_WINDOW: [&str; 4] = ["tv_fullscreen", "close_pane", "set_zoom", "finish_closing"];
+
+/// How long closing waits for the page to hand over its last saves, in case the page has stopped.
+const LAST_SAVES: std::time::Duration = std::time::Duration::from_secs(5);
 
 #[tauri::command]
 async fn export_markdown(app: AppHandle, name: String, text: String) -> R<bool> {
@@ -559,6 +562,12 @@ fn close_pane(app: AppHandle, title: String) {
     }
 }
 
+/// The page has saved everything it was still holding back, so the window can go.
+#[tauri::command]
+fn finish_closing(app: AppHandle) {
+    if let Some(window) = app.get_webview_window("main") { let _ = window.destroy(); }
+}
+
 /// A screen left of or above the main one has negative positions, which WebView2 reports as huge
 /// unsigned numbers. Placing a window there would crash the app.
 fn signed(place: f64) -> f64 { place as i64 as i32 as f64 }
@@ -613,7 +622,15 @@ pub fn run() {
     // macOS: Tauri's stock menu binds Cmd+W to "Close Window", which would close the
     // whole app instead of the current note tab. Keep everything else it offers.
     #[cfg(target_os = "macos")]
-    let builder = builder.menu(mac_menu);
+    let builder = builder.menu(mac_menu).on_menu_event(|app, event| {
+        // Quitting closes the window first, so the last changes are saved.
+        if event.id() == "quit" {
+            match app.get_webview_window("main") {
+                Some(window) => { let _ = window.close(); }
+                None => app.exit(0),
+            }
+        }
+    });
     builder
         .setup(move |app| {
             if cfg!(debug_assertions) {
@@ -651,12 +668,25 @@ pub fn run() {
                 if room.width < 1560.0 || room.height < 980.0 { let _ = window.maximize(); }
             }
             let app_handle = app.handle().clone();
-            window.on_window_event(move |event| {
-                if let tauri::WindowEvent::Destroyed = event {
+            let asked = std::sync::atomic::AtomicBool::new(false);
+            window.on_window_event(move |event| match event {
+                // The page saves a moment after each change, so it is asked for the last ones first.
+                tauri::WindowEvent::CloseRequested { api, .. } => {
+                    api.prevent_close();
+                    if asked.swap(true, std::sync::atomic::Ordering::SeqCst) { return; }
+                    let app = app_handle.clone();
+                    if app.emit("closing", ()).is_err() { return finish_closing(app); }
+                    std::thread::spawn(move || {
+                        std::thread::sleep(LAST_SAVES);
+                        finish_closing(app);
+                    });
+                }
+                tauri::WindowEvent::Destroyed => {
                     for (label,child) in app_handle.webview_windows() {
                         if label.starts_with("pane-") { let _ = child.destroy(); }
                     }
                 }
+                _ => {}
             });
             Ok(())
         })
@@ -711,6 +741,7 @@ pub fn run() {
             map_pins,
             tv_fullscreen,
             close_pane,
+            finish_closing,
             set_zoom,
             list_battlemaps, save_battlemap, delete_battlemap,
             list_maps,
@@ -727,7 +758,7 @@ pub fn run() {
 
 #[cfg(target_os = "macos")]
 fn mac_menu<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> tauri::Result<tauri::menu::Menu<R>> {
-    use tauri::menu::{AboutMetadata, Menu, PredefinedMenuItem as Item, Submenu};
+    use tauri::menu::{AboutMetadata, Menu, MenuItem, PredefinedMenuItem as Item, Submenu};
     let info = app.package_info();
     let about = AboutMetadata {
         name: Some(info.name.clone()),
@@ -743,7 +774,7 @@ fn mac_menu<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> tauri::Result<tauri
             &Item::hide(app, None)?,
             &Item::hide_others(app, None)?,
             &Item::separator(app)?,
-            &Item::quit(app, None)?,
+            &MenuItem::with_id(app, "quit", format!("Quit {}", info.name), true, Some("Cmd+Q"))?,
         ])?,
         // Cut, copy and paste only work in a macOS web view when the menu offers them.
         &Submenu::with_items(app, "Edit", true, &[

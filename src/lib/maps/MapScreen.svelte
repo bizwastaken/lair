@@ -44,6 +44,7 @@
   import {isPartyMember} from '../noteFolders';
   import {emptyParty,type Entry,type PartyDesk} from '../party';
   import { linkTitle } from '../links';
+  import { beforeClosing } from '../unsaved';
   import {describe,scaleFor,lengthOf,linkStops,followPins,allRough,curve,trace,nameStretch,byRoad,smooth,step as stepOn,camps,dayReach,type Waypoint,type MapScale,type MapRoute} from './routes';
   import { mapStill,pickMap,readMap } from '../mapFile';
   import { canBeMap,isMoving } from '../moving';
@@ -300,6 +301,7 @@
   });
 
   let timer: ReturnType<typeof setTimeout> | undefined;
+  $effect(()=>beforeClosing(save));
   let failed=$state(false);
   let pending:Promise<void>|undefined;
   function touch() {

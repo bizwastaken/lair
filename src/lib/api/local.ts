@@ -327,6 +327,7 @@ export const localApi: LairApi = {
       .map(m=>({id:m.id,name:m.name,noteId:m.data.noteId,pins:structuredClone(m.data.pins??[])})).sort((a,b)=>a.name.localeCompare(b.name));
   },
   tvFullscreen: async () => false,
+  onClosing: async (save) => { addEventListener('pagehide', () => void save()); },
   closePane: async () => {},
   setZoom: async () => false,
   async listBattlemaps(){
