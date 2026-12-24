@@ -4,6 +4,32 @@ import { TV_TITLE } from '../screenFit';
 import type { LairApi, LibraryFile } from './index';
 import type { Board, Page, PageType, Relation, WorldMap } from '../types';
 
+/**
+ * Map pictures already read from this world. A picture can be several megabytes, so a list names the
+ * ones it has, and Rust sends those back as a mark instead. Keep `mark` in step with db.rs.
+ */
+class Pictures {
+  private held = new Map<string, { mark: string; image: string }>();
+  clear() { this.held.clear(); }
+  known() { return Object.fromEntries([...this.held].map(([id, p]) => [id, p.mark])); }
+  fill<T extends { id: string; image: string }>(m: T): T {
+    const had = this.held.get(m.id);
+    if (had && m.image === had.mark) return { ...m, image: had.image };
+    // Only pictures kept inside the world are long. The rest are file names.
+    if (m.image.startsWith('data:') && m.image.length > 10000) this.held.set(m.id, { mark: mark(m.image), image: m.image });
+    else this.held.delete(m.id);
+    return m;
+  }
+  async list<T extends { id: string; image: string }>(command: string): Promise<T[]> {
+    return (await invoke<T[]>(command, { known: this.known() })).map((m) => this.fill(m));
+  }
+}
+const mark = (image: string) => {
+  const part = (at: number) => image.slice(at, at + 48), n = image.length;
+  return ['same', n, part(n >> 2), part(n >> 1), part(n - 48)].join('|');
+};
+const atlas = new Pictures(), battles = new Pictures();
+
 const blankPage = {
   id: '',
   subtype: '',
@@ -24,7 +50,7 @@ export const tauriApi: LairApi = {
   openReleases: () => invoke('open_releases'),
   openWayfarer: (code) => invoke('open_wayfarer', { code: code ?? null }),
   deviceConfig: () => invoke('device_config'),
-  openWorld: (folder, create = false) => invoke('open_world', { folder, create }),
+  openWorld: (folder, create = false) => { atlas.clear(); battles.clear(); return invoke('open_world', { folder, create }); },
   closeWorld: () => invoke('close_world'),
   shelf: () => invoke('shelf'),
   forgetWorld: (folder) => invoke('forget_world', { folder }),
@@ -92,11 +118,15 @@ export const tauriApi: LairApi = {
   tvFullscreen: (title) => invoke('tv_fullscreen', { title }),
   closePane: (title) => invoke('close_pane', { title }),
   setZoom: async (scale) => { await invoke('set_zoom', { scale, except: TV_TITLE }); return true; },
-  listBattlemaps: () => invoke('list_battlemaps'),
+  listBattlemaps: () => battles.list('list_battlemaps'),
   saveBattlemap: (map) => invoke('save_battlemap',{map}),
   deleteBattlemap: (id) => invoke('delete_battlemap',{id}),
-  listMaps: () => invoke('list_maps'),
-  getMap: (id) => invoke('get_map', { id }),
+  listMaps: () => atlas.list('list_maps'),
+  getMap: async (id) => {
+    const m = await invoke<WorldMap | null>('get_map', { id, known: atlas.known() });
+    return m && atlas.fill(m);
+  },
+  saveMapData: ({ id, name, data }) => invoke('save_map_data', { id, name, data }),
   saveMap: (m) => invoke('save_map', { map: { id: '', image: '', data: { pins: [] }, updated: 0, ...m } as WorldMap }),
   deleteMap: (id) => invoke('delete_map', { id }),
 };

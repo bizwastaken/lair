@@ -12,6 +12,7 @@
   import {circlePath,reaches,shapePath,squaresAlong,type Reach} from './fog';
   import {camera,tvBox,zoomRange} from './tvView';
   import MapBackdrop from '../../lib/maps/MapBackdrop.svelte';
+  import {onPixel} from '../../lib/screenFit';
   import {pickImage} from '../../lib/image';
   import SceneryBackdrop from './SceneryBackdrop.svelte';
   import {ownKey,sceneryPicture} from './scenery';
@@ -66,7 +67,16 @@
   /** Screen pixels to one map unit, and where the map's corner is. */
   const unit=$derived(Math.min(room.w/1200,room.h/height)*zoom);
   const corner0=$derived({x:room.w/2-(pan.x+600/zoom)*unit,y:room.h/2-(pan.y+height/2/zoom)*unit});
-  let board:SVGSVGElement;
+  // While zooming, the picture already drawn is stretched. It is drawn again, sharp, once the zoom rests or has gone far.
+  let drawnAt=$state(0);
+  $effect(()=>{
+    const to=unit,far=to/untrack(()=>drawnAt);
+    if(!(far>.5&&far<3)){drawnAt=to;return}
+    const rest=setTimeout(()=>drawnAt=to,140);
+    return ()=>clearTimeout(rest);
+  });
+  const glide=$derived(`translate(${onPixel(corner0.x)}px,${onPixel(corner0.y)}px)`+(drawnAt&&drawnAt!==unit?` scale(${unit/drawnAt})`:''));
+  let board:HTMLDivElement;
   let panel=$state<HTMLElement>();
   // One card at a time: picking something on the map puts the TV settings away.
   let settingsAt=$state('');
@@ -264,8 +274,8 @@
     if(arrow&&tool==='Party'&&scene.party){e.preventDefault();step(arrow[0],arrow[1])}
   }
   function point(e:MouseEvent){
-    const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(board.getScreenCTM()!.inverse());
-    return {x:p.x,y:p.y};
+    const r=board.getBoundingClientRect();
+    return {x:(e.clientX-r.left-corner0.x)/unit,y:(e.clientY-r.top-corner0.y)/unit};
   }
   function fit(){zoom=zoomRange.fit;pan={x:600-600/zoom,y:height/2-height/2/zoom}}
   function scale(factor:number,p:Point={x:pan.x+600/zoom,y:pan.y+height/2/zoom}){
@@ -804,12 +814,14 @@
     <div class="ground" bind:clientWidth={room.w} bind:clientHeight={room.h}>
     {#if behind}<SceneryBackdrop picture={behind} tint={lights[scene.light][1]} strength={scene.lightStrength} x={corner0.x} y={corner0.y}/>
     {:else}<MapBackdrop {picture} x={corner0.x} y={corner0.y}/>{/if}
-    <div class="lift" style:left={corner0.x+'px'} style:top={corner0.y+'px'} style:width={1200*unit+'px'} style:height={height*unit+'px'}>{#if moving}<MovingMap image={moving} playing={table.moveHere} tint={scene.light==='day'?'':lights[scene.light][1]} strength={scene.lightStrength}/>{/if}</div>
+    <!-- Moving the map only slides this finished picture. Zooming is what draws it again. -->
+    <div class="glide" style:transform={glide} style:width={1200*drawnAt+'px'} style:height={height*drawnAt+'px'}><div class="lift">{#if moving}<MovingMap image={moving} playing={table.moveHere} tint={scene.light==='day'?'':lights[scene.light][1]} strength={scene.lightStrength}/>{/if}</div></div>
     <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <svg class="mat" class:aim={(tool!=='Move'||aligning)&&!spacebar} class:panning={spacebar||drag?.pan} class:removing={tool==='Remove'} class:building bind:this={board} viewBox={[pan.x,pan.y,1200/zoom,height/zoom].join(' ')}
+    <div class="mat" class:aim={(tool!=='Move'||aligning)&&!spacebar} class:panning={spacebar||drag?.pan} class:removing={tool==='Remove'} class:building bind:this={board}
       onpointerleave={()=>hover=undefined} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={cancel} onlostpointercapture={e=>{if(drag?.pointer===e.pointerId)cancel()}}
       oncontextmenu={rightClick} ondragover={e=>e.preventDefault()} ondrop={drop}
       onwheel={e=>{e.preventDefault();if(!drag)scale(zoomFactor(e,table.zoomSpeed/100),point(e))}}>
+      <svg class="glide" viewBox="0 0 1200 {height}" width={1200*drawnAt} height={height*drawnAt} style:transform={glide}>
       <defs>
         <pattern id="squares" patternUnits="userSpaceOnUse" width={size} height={size} x={scene.dx*size/100} y={scene.dy*size/100}>
           <path d={'M0 '+size+' V0 H'+size} fill="none" stroke={scene.gridInk||(image?'var(--on-art)':'var(--ink)')} stroke-width={size*.046*scene.gridWidth/100} opacity={scene.opacity/100}/>
@@ -942,6 +954,7 @@
         </g>
       {/if}
     </svg>
+    </div>
     {#if table.skyHere&&scene.weather!=='none'}<div class="sky" style:clip-path={`inset(${Math.max(0,corner0.y)}px ${Math.max(0,room.w-corner0.x-1200*unit)}px ${Math.max(0,room.h-corner0.y-height*unit)}px ${Math.max(0,corner0.x)}px)`}><Weather kind={scene.weather} strength={scene.weatherStrength} wind={scene.wind}/></div>{/if}
     {#if table.rail}<ToolRail groups={rail} bind:open={shelf}/>{/if}
     {#if (tool!=='Move'||gridOpen)&&!wheel}
@@ -1099,7 +1112,10 @@
 .corner button{padding:5px 10px;border-radius:16px;color:var(--ink-2)}
 .corner b{padding:0 10px}
 .corner .next{color:var(--accent);font-weight:600}
-.lift{position:absolute;pointer-events:none;box-shadow:0 10px 40px #0006,0 2px 8px #0005}
+.glide{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform}
+div.glide{pointer-events:none}
+svg.glide{overflow:visible}
+.lift{position:absolute;inset:0;box-shadow:0 10px 40px #0006,0 2px 8px #0005}
 .mat{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;user-select:none}
 .mat.aim{cursor:crosshair}
 button{font:inherit;color:inherit}

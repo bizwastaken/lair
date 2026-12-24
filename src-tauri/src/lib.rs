@@ -490,8 +490,10 @@ fn map_pins(s: State<AppState>) -> R<Vec<Value>> {
 }
 
 #[tauri::command]
-fn list_battlemaps(s: State<AppState>) -> R<Vec<BattleMap>> {
-    with_db(&s, |db| db.list_battlemaps())
+fn list_battlemaps(s: State<AppState>, known: Option<HashMap<String, String>>) -> R<Vec<BattleMap>> {
+    let mut maps = with_db(&s, |db| db.list_battlemaps())?;
+    for m in &mut maps { db::skip_known(&known, &m.id, &mut m.image); }
+    Ok(maps)
 }
 
 #[tauri::command]
@@ -506,18 +508,28 @@ fn delete_battlemap(s: State<AppState>, id: String) -> R<()> {
 }
 
 #[tauri::command]
-fn list_maps(s: State<AppState>) -> R<Vec<MapSummary>> {
-    with_db(&s, |db| db.list_maps())
+fn list_maps(s: State<AppState>, known: Option<HashMap<String, String>>) -> R<Vec<MapSummary>> {
+    let mut maps = with_db(&s, |db| db.list_maps())?;
+    for m in &mut maps { db::skip_known(&known, &m.id, &mut m.image); }
+    Ok(maps)
 }
 
 #[tauri::command]
-fn get_map(s: State<AppState>, id: String) -> R<Option<WorldMap>> {
-    with_db(&s, |db| db.get_map(&id))
+fn get_map(s: State<AppState>, id: String, known: Option<HashMap<String, String>>) -> R<Option<WorldMap>> {
+    let mut map = with_db(&s, |db| db.get_map(&id))?;
+    if let Some(m) = &mut map { db::skip_known(&known, &m.id, &mut m.image); }
+    Ok(map)
 }
 
 #[tauri::command]
 fn save_map(s: State<AppState>, map: WorldMap) -> R<WorldMap> {
     with_db(&s, |db| db.save_map(map))
+}
+
+/// Save everything but the picture.
+#[tauri::command]
+fn save_map_data(s: State<AppState>, id: String, name: String, data: Value) -> R<()> {
+    with_db(&s, |db| db.save_map_data(&id, &name, &data))
 }
 
 #[tauri::command]
@@ -704,6 +716,7 @@ pub fn run() {
             list_maps,
             get_map,
             save_map,
+            save_map_data,
             delete_map
         ]))
         .build(context)

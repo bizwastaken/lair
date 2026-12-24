@@ -129,6 +129,8 @@ export interface LairApi {
   listMaps(): Promise<MapSummary[]>;
   getMap(id: string): Promise<WorldMap | null>;
   saveMap(m: Partial<WorldMap> & { name: string }): Promise<WorldMap>;
+  /** Save everything but the picture, which can be far larger than the rest. The map must exist. */
+  saveMapData(m: Pick<WorldMap, 'id' | 'name' | 'data'>): Promise<void>;
   deleteMap(id: string): Promise<void>;
 }
 

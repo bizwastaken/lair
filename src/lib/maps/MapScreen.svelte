@@ -4,6 +4,7 @@
   import MapAppearance from './MapAppearance.svelte';
   import Rose from './Rose.svelte';
   import MapBackdrop from './MapBackdrop.svelte';
+  import {onPixel} from '../screenFit';
   import MapContents from './MapContents.svelte';
   import MapGrid from './MapGrid.svelte';
   import {forPlayers,playerMap} from './playerMap';
@@ -142,6 +143,8 @@
   let nat = $state({ w: 0, h: 0 }),picture=$state.raw<HTMLImageElement>();
   let size = $state({ w: 0, h: 0 });
   let view = $state({ x: 0, y: 0, k: 1 });
+  /** Read this and not view.k in anything worked out from the zoom, or moving the map works it all out again. */
+  const zoom=$derived(view.k);
   let drawing=$state<'route'|'scale'|'measure'|'territory'>();
   const measuring=$derived(drawing==='measure');
   const ruler=$derived(measuring||drawing==='scale');
@@ -283,7 +286,7 @@
     linkStops(m.data.routes??[],m.data.pins);
     followPins(m.data.routes??[],m.data.pins);
     labels=!m.data.hideNames;
-    map = m;
+    map = m;pictured=m.image;
     past=[];future=[];settled=contents();ended=undefined;
     const list=await api.listMaps();
     if(mid!==id)return;
@@ -303,6 +306,13 @@
     clearTimeout(timer);
     timer=setTimeout(()=>{void save().catch(()=>app.notify('Could not save the map.','error'))},400);
   }
+  /** The picture that is already saved. It can be several megabytes, so it is only saved again when it changes. */
+  let pictured:string|undefined;
+  async function store(m:WorldMap){
+    if(m.image===pictured)return api.saveMapData(m);
+    await api.saveMap(m);
+    if(m.id===id)pictured=m.image;
+  }
   async function save(){
     if(!map||(!timer&&!failed))return pending;
     clearTimeout(timer);
@@ -315,7 +325,7 @@
       const p=pageOf(pin);
       if(p){pin.pageId=p.id;pin.title=p.title}
     }
-    const job=(pending?pending.catch(()=>{}).then(()=>api.saveMap(snapshot)):api.saveMap(snapshot)).then(()=>{if(pending===job)failed=false})
+    const job=(pending?pending.catch(()=>{}).then(()=>store(snapshot)):store(snapshot)).then(()=>{if(pending===job)failed=false})
       .catch(error=>{if(pending===job)failed=true;throw error})
       .finally(()=>{if(pending===job)pending=undefined});
     pending=job;
@@ -586,7 +596,7 @@
   // Text written straight on the map. It belongs to the picture, so it grows and shrinks with it.
   let writing=$state(false),wordId=$state('');
   const word=$derived(map?.data.words?.find(t=>t.id===wordId));
-  const words=$derived((map?.data.words??[]).filter(t=>t.id===wordId||!t.hidden&&near(t)&&textSizes[t.size??'medium']*nat.w*view.k>=7));
+  const words=$derived((map?.data.words??[]).filter(t=>t.id===wordId||!t.hidden&&near(t)&&textSizes[t.size??'medium']*nat.w*zoom>=7));
   function write(at:Waypoint){
     if(!map||!onMap(at))return;
     ready();panel='';
@@ -661,12 +671,12 @@
   const look=$derived(mapLook(app.style.cartography,map?.data.look));
   const finish=$derived(finishes[look.finish]);
   // Markers belong to the map, so they get smaller with it when you zoom out.
-  const pinning=$derived(pinScale(nat.w*view.k));
-  const fine=$derived(Math.min(1,pinning+.2)/view.k);
+  const pinning=$derived(pinScale(nat.w*zoom));
+  const fine=$derived(Math.min(1,pinning+.2)/zoom);
   const whole=$derived<number>(nat.w&&size.w?Math.max(.01,Math.min((size.w-48)/nat.w,(size.h-barHeight-112)/nat.h)):1);
   // Things can wait until you are close enough, or give way once you are.
-  const level=$derived(zoomLevel(view.k/whole));
-  const scaleBar=$derived(distanceBar(nat.w*view.k,map?.data.scale));
+  const level=$derived(zoomLevel(zoom/whole));
+  const scaleBar=$derived(distanceBar(nat.w*zoom,map?.data.scale));
   const layers=$derived.by(()=>{
     const groups=new Map<string,number>();
     for(const p of map?.data.pins??[]){
@@ -679,11 +689,11 @@
   const present=$derived((map?.data.pins??[]).filter(p=>unlocked||p.id===sel||!hidden.has(p.layer?.trim()??'')&&near(p)));
   // Zoomed out on a busy map, lesser places shrink to dots and crowded ones stand behind a neighbour.
   // Everything is out in the open while drawing or moving, so nothing is hard to reach.
-  const busy=$derived(present.length>14&&view.k<whole*2.2);
+  const busy=$derived(present.length>14&&zoom<whole*2.2);
   const leading=(p:MapPin)=>p.id===sel||p.major||p.nameMode==='always'||p.id===standing?.pin?.id;
   const minor=(p:MapPin)=>(busy&&!leading(p)&&!p.map)||(look.markerSize+(p.major?6:0))*pinning<15;
-  const crowd=$derived(drawing||unlocked||adding||placing||posting||carry?.moved||view.k>whole*6?new Map<string,string[]>():gather(present.map(p=>({
-    id:p.id,x:p.x*nat.w*view.k,y:p.y*nat.h*view.k,priority:leading(p)?2:p.map?1:0
+  const crowd=$derived(drawing||unlocked||adding||placing||posting||carry?.moved||zoom>whole*6?new Map<string,string[]>():gather(present.map(p=>({
+    id:p.id,x:p.x*nat.w*zoom,y:p.y*nat.h*zoom,priority:leading(p)?2:p.map?1:0
   })),Math.max(9,(busy?17:look.markerSize*.72)*pinning)));
   const behind=$derived(new Set([...crowd.values()].flat()));
   const markers=$derived(present.filter(p=>!behind.has(p.id)));
@@ -700,7 +710,7 @@
   const markerSize=(pin:MapPin)=>minor(pin)?Math.max(8,Math.min(13,(look.markerSize+(pin.major?6:0))*pinning*.8)):(look.markerSize+(pin.major?6:0))*pinning;
   const nameSize=$derived(Math.max(11,look.textSize*(.62+.38*pinning)));
   const readable=$derived(look.names==='smart'&&labels?labelLayout(markers.map(p=>({
-    id:p.id,x:p.x*nat.w*view.k,y:p.y*nat.h*view.k,size:markerSize(p),
+    id:p.id,x:p.x*nat.w*zoom,y:p.y*nat.h*zoom,size:markerSize(p),
     title:p.nameMode==='hover'?'':nameOf(p),priority:p.nameMode==='always'?3:p.major?2:p.map?1:0
   })),nameSize,look.lettering==='smallcaps'):new Set<string>());
   function quiet(p:MapPin){
@@ -709,7 +719,6 @@
     if(minor(p)&&busy)return true;
     return p.nameMode==='hover'||look.names==='hover'||(look.names==='smart'&&!readable.has(p.id));
   }
-  const zoom=$derived(view.k);
   // Minutes are noise on a journey of days.
   const brief=(time:string)=>time.includes('day')?time.replace(/ \d+ min$/,''):time;
   // Territory names keep clear of pins, so work them out in screen pixels at this zoom.
@@ -1098,9 +1107,9 @@
     if(!standing)return;
     void startJourney('Journey to '+(nameOf(pin)||'an unnamed place'),way.points,undefined,!way.road);
   }
-  const rings=$derived(map?.data.reach&&standing?dayReach(map.data.scale)*nat.w*view.k:0);
+  const rings=$derived(map?.data.reach&&standing?dayReach(map.data.scale)*nat.w*zoom:0);
   const nights=$derived(map?.data.scale&&!drawing?drawn.flatMap(r=>camps(r.points,aspect,map!.data.scale,r.pace).map(c=>({...c,key:r.id+c.day}))):[]);
-  const cell=$derived(map?.data.grid&&nat.w?map.data.grid.size/(map.data.scale?.perWidth??100)*nat.w*view.k:0);
+  const cell=$derived(map?.data.grid&&nat.w?map.data.grid.size/(map.data.scale?.perWidth??100)*nat.w*zoom:0);
   // Zooming right in on a place with its own map offers the way in, and zooming right out the way back.
   const door=$derived.by(()=>{
     if(!nat.w||drawing||placing||posting||adding||brush||writing||wordId||sel)return;
@@ -1245,12 +1254,14 @@
       <!-- svelte-ignore a11y_no_static_element_interactions -->
       <div class="stage" class:arriving={!!via?.length}
         oncontextmenu={quickPin} ondragover={e=>e.preventDefault()} ondrop={drop} class:editing={adding||!!drawing||!!placing||posting||!!brush||writing} onpointerleave={()=>brushAt=undefined} class:unlocked bind:this={el} bind:clientWidth={size.w} bind:clientHeight={size.h} onwheel={e=>wheel(e)} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} onlostpointercapture={up} ondblclick={dbl}>
-        <div class="layer" data-wash={look.wash} style:--unit={1/view.k+'px'} style:transform={`translate(${view.x}px, ${view.y}px) scale(${view.k})`}>
+        <!-- Moving the map only slides this finished picture. Zooming is what draws it again. -->
+        <div class="glide" style:transform={`translate(${onPixel(view.x)}px, ${onPixel(view.y)}px)`}>
+        <div class="layer" data-wash={look.wash} style:--unit={1/zoom+'px'} style:transform={`scale(${zoom})`}>
           <img src={mapStill(map.image)} crossorigin={isMoving(map.image)?'anonymous':undefined} alt={map.name} onload={onImg} draggable="false" />
           {#if isMoving(map.image)&&nat.w}<div class="film"><MovingMap image={map.image} playing={readTable(app.settings.vttV1).moveHere}/></div>{/if}
           {#if nat.w}
             {#if map.data.grid}
-              <div class="overlay" style:transform={`scale(${1/view.k})`}><MapGrid w={nat.w*view.k} h={nat.h*view.k} {cell} grid={map.data.grid}/></div>
+              <div class="overlay" style:transform={`scale(${1/zoom})`}><MapGrid w={nat.w*zoom} h={nat.h*zoom} {cell} grid={map.data.grid}/></div>
             {/if}
             <svg class="regions" width={nat.w} height={nat.h} aria-hidden="true">
               {#each regions as region (region.id)}
@@ -1259,26 +1270,26 @@
                 <clipPath id={'area-'+region.id}><polygon points={shape}/></clipPath>
                 <polygon points={shape} clip-path={'url(#area-'+region.id+')'} fill="none" stroke={region.color} stroke-opacity={Math.min(.6,look.tint/100+.22)} stroke-width={22*fine} stroke-linejoin="round"/>
                 <polygon points={shape} fill={region.color} fill-opacity={look.tint/100}
-                  stroke={region.color} stroke-width={2.5*fine} stroke-dasharray={region.dashed?8/view.k+' '+4/view.k:undefined} stroke-linejoin="round"/>
+                  stroke={region.color} stroke-width={2.5*fine} stroke-dasharray={region.dashed?8/zoom+' '+4/zoom:undefined} stroke-linejoin="round"/>
               {/each}
               {#if territory&&draft.length>1}
                 <polygon points={draft.map(p=>p.x*nat.w+','+p.y*nat.h).join(' ')} fill={territory.color} fill-opacity={look.tint/100} stroke={territory.color}
-                  stroke-width={3/view.k} stroke-dasharray={territory.dashed?8/view.k+' '+4/view.k:undefined} stroke-linejoin="round"/>
+                  stroke-width={3/zoom} stroke-dasharray={territory.dashed?8/zoom+' '+4/zoom:undefined} stroke-linejoin="round"/>
               {/if}
               {#if trek&&!drawing}
                 <!-- Only for the pointer: the line itself is drawn above, with the routes. -->
-                <path class="trek-hit" d={curve(trek.points.map(p=>({x:p.x*nat.w,y:p.y*nat.h})))} stroke-width={Math.max(9*fine,14/view.k)}/>
+                <path class="trek-hit" d={curve(trek.points.map(p=>({x:p.x*nat.w,y:p.y*nat.h})))} stroke-width={Math.max(9*fine,14/zoom)}/>
               {/if}
               {#if rings>14&&standing&&!drawing}
                 {#each [1,2,3] as n}
-                  <circle class="ring" cx={standing.x*nat.w} cy={standing.y*nat.h} r={rings*n/view.k} stroke-width={5/view.k}/>
-                  <circle class="ring ink" cx={standing.x*nat.w} cy={standing.y*nat.h} r={rings*n/view.k} stroke-width={2/view.k} stroke-dasharray={n===1?undefined:6/view.k+' '+5/view.k}/>
+                  <circle class="ring" cx={standing.x*nat.w} cy={standing.y*nat.h} r={rings*n/zoom} stroke-width={5/zoom}/>
+                  <circle class="ring ink" cx={standing.x*nat.w} cy={standing.y*nat.h} r={rings*n/zoom} stroke-width={2/zoom} stroke-dasharray={n===1?undefined:6/zoom+' '+5/zoom}/>
                 {/each}
               {/if}
             </svg>
             {#if rings>14&&standing&&!drawing}
               {#each [1,2,3] as n}
-                <span class="tag" style:left={standing.x*nat.w+'px'} style:top={standing.y*nat.h+rings*n/view.k+'px'} style:transform={'translate(-50%,-50%) scale('+1/view.k+')'}>{n===1?'1 day':n+' days'}</span>
+                <span class="tag" style:left={standing.x*nat.w+'px'} style:top={standing.y*nat.h+rings*n/zoom+'px'} style:transform={'translate(-50%,-50%) scale('+1/zoom+')'}>{n===1?'1 day':n+' days'}</span>
               {/each}
             {/if}
             {#if map.data.mist?.on}<MapMist dabs={map.data.mist.dabs} {aspect} {tone}/>{/if}
@@ -1287,7 +1298,7 @@
             {/if}
             {#each areaNames as {region,x,y,size} (region.id)}
               {@const owner=app.pageById.get(region.owner??'')}
-              <span class="area-name" style:left={x/view.k+'px'} style:top={y/view.k+'px'} style:font-size={size+'px'} style:transform={'translate(-50%,-50%) scale('+1/view.k+')'}>
+              <span class="area-name" style:left={x/zoom+'px'} style:top={y/zoom+'px'} style:font-size={size+'px'} style:transform={'translate(-50%,-50%) scale('+1/zoom+')'}>
                 {region.name}{#if owner&&owner.title!==region.name}<small>{owner.title}</small>{/if}{#if region.danger&&region.danger!=='normal'}<small class="danger" data-danger={region.danger}>{dangers[region.danger].name}</small>{/if}
               </span>
             {/each}
@@ -1307,11 +1318,11 @@
                 {/if}
                 {#if !ruler||path!==draft}
                   {#each path as p,i}
-                    {#if i&&p.rough}<path d={curve(at,i-1)} fill="none" stroke="var(--brass)" stroke-opacity=".55" stroke-width={10/view.k} stroke-linecap="round"/>{/if}
+                    {#if i&&p.rough}<path d={curve(at,i-1)} fill="none" stroke="var(--brass)" stroke-opacity=".55" stroke-width={10/zoom} stroke-linecap="round"/>{/if}
                   {/each}
                 {/if}
                 {#each path as p,i}
-                  {#if path===draft||!p.pin}<circle cx={p.x*nat.w} cy={p.y*nat.h} r={(i===0||i===path.length-1?5.5:path===draft?3:0)/view.k} fill="var(--route-ink)" stroke="var(--chart-paper)" stroke-width={(path===draft||i===0||i===path.length-1?2:0)/view.k}/>{/if}
+                  {#if path===draft||!p.pin}<circle cx={p.x*nat.w} cy={p.y*nat.h} r={(i===0||i===path.length-1?5.5:path===draft?3:0)/zoom} fill="var(--route-ink)" stroke="var(--chart-paper)" stroke-width={(path===draft||i===0||i===path.length-1?2:0)/zoom}/>{/if}
                 {/each}
               {/each}
               {#if footprints&&!map.data.hideTrail&&!drawing}
@@ -1322,31 +1333,31 @@
                 {@const way=curve(trek.points.map(p=>({x:p.x*nat.w,y:p.y*nat.h})))}
                 <path d={way} fill="none" stroke="var(--route-ink)" stroke-opacity=".45" stroke-width={9*fine} stroke-linecap="round" stroke-linejoin="round"/>
               {/if}
-              {#if brush&&brushAt}<circle class="brush" class:cover={brush==='cover'} cx={brushAt.x*nat.w} cy={brushAt.y*nat.h} r={brushSize*nat.w} stroke-width={2/view.k}/>{/if}
+              {#if brush&&brushAt}<circle class="brush" class:cover={brush==='cover'} cx={brushAt.x*nat.w} cy={brushAt.y*nat.h} r={brushSize*nat.w} stroke-width={2/zoom}/>{/if}
               {#if labels&&!drawing}
                 {#each roads as road (road.id)}
                   {#if road.text}
                     <path id={'road-'+road.id} d={road.path} fill="none"/>
-                    <text class="road-name" font-size={13.5/view.k} stroke-width={4/view.k} dy={-14/view.k}><textPath href={'#road-'+road.id} startOffset={road.spot*100+'%'} text-anchor="middle">{road.text}</textPath></text>
+                    <text class="road-name" font-size={13.5/zoom} stroke-width={4/zoom} dy={-14/zoom}><textPath href={'#road-'+road.id} startOffset={road.spot*100+'%'} text-anchor="middle">{road.text}</textPath></text>
                   {/if}
                 {/each}
               {/if}
             </svg>
-            {#if view.k>whole*.8}
+            {#if zoom>whole*.8}
               {#each nights as c (c.key)}
-                <span class="camp" title={'End of day '+c.day} style:left={c.x*nat.w+'px'} style:top={c.y*nat.h+'px'} style:transform={'translate(-50%,-50%) scale('+1/view.k+')'}>{c.day}</span>
+                <span class="camp" title={'End of day '+c.day} style:left={c.x*nat.w+'px'} style:top={c.y*nat.h+'px'} style:transform={'translate(-50%,-50%) scale('+1/zoom+')'}>{c.day}</span>
               {/each}
             {/if}
             {#if trek&&!drawing}
               {#each trek.days as day (day.day)}
                 {#if day.night}<button class="fire" class:trouble={!!day.night.text||!!day.road?.text} title={'Camp on night '+day.day+(day.night.text?': '+day.night.text:'')} style:left={day.x*nat.w+'px'} style:top={day.y*nat.h+'px'}
-                  style:transform={'translate(-50%,-50%) scale('+Math.max(.6,pinning)/view.k+')'} onclick={()=>{ready();panel='journey'}}><Icon name="flame-kindling" size={14}/></button>{/if}
+                  style:transform={'translate(-50%,-50%) scale('+Math.max(.6,pinning)/zoom+')'} onclick={()=>{ready();panel='journey'}}><Icon name="flame-kindling" size={14}/></button>{/if}
               {/each}
             {/if}
-            {#if found}<span class="found-spot" style:left={found.x*nat.w+'px'} style:top={found.y*nat.h+'px'} style:transform={'translate(-50%,-50%) scale('+1/view.k+')'}></span>{/if}
+            {#if found}<span class="found-spot" style:left={found.x*nat.w+'px'} style:top={found.y*nat.h+'px'} style:transform={'translate(-50%,-50%) scale('+1/zoom+')'}></span>{/if}
             {#if ruler&&measured}
               <span class="tag big" style:left={(draft[0].x+draft[1].x)*nat.w/2+'px'} style:top={(draft[0].y+draft[1].y)*nat.h/2+'px'}
-                style:transform={'translate(-50%,-50%) scale('+1/view.k+')'}>{measured}{#if measuring&&map.data.scale}<small>{brief(journey(draft,aspect,map.data.scale))} on foot</small>{/if}</span>
+                style:transform={'translate(-50%,-50%) scale('+1/zoom+')'}>{measured}{#if measuring&&map.data.scale}<small>{brief(journey(draft,aspect,map.data.scale))} on foot</small>{/if}</span>
             {/if}
             {#each markers as pin (pin.id)}
               {@const small=minor(pin)}
@@ -1363,7 +1374,7 @@
                 style:left={`${pin.x * nat.w}px`}
                 style:top={`${pin.y * nat.h}px`}
                 style:--pc={colorOf(pin)}
-                style:transform={`scale(${1 / view.k})`}
+                style:transform={`scale(${1 / zoom})`}
                 onpointerdown={e=>{if(!drawing&&!brush)down(e,pin)}}
                 onclick={(e) => {if(more&&!title&&!pin.map)spread(pin);else pinClick(e, pin)}}
                 oncontextmenu={quickPin}
@@ -1377,8 +1388,8 @@
                   {@const inside=pin.map&&all.find(m=>m.id===pin.map)}
                   {#if page||inside}
                     {@const trip=tripsTo(pin)[0]}
-                    <span class="peek" class:west={view.x+pin.x*nat.w*view.k>size.w-320}
-                      class:north={view.y+pin.y*nat.h*view.k>size.h-(page?.banner||inside?310:190)} aria-hidden="true">
+                    <span class="peek" class:west={view.x+pin.x*nat.w*zoom>size.w-320}
+                      class:north={view.y+pin.y*nat.h*zoom>size.h-(page?.banner||inside?310:190)} aria-hidden="true">
                       <PlaceHead small kind={page?.subtype||pin.layer||'Place'} {title} icon={symbolOf(pin)} colour={colorOf(pin)}
                         picture={page?.banner?app.asset(page.banner):inside?mapStill(inside.image):''}/>
                       <span class="peek-body">
@@ -1391,17 +1402,17 @@
                 {/if}
               </button>
             {/each}
-            {#if posting&&ghost}<span class="party-mark ghost" style:left={ghost.x*nat.w+'px'} style:top={ghost.y*nat.h+'px'} style:--flag={Math.max(.5,pinning)} style:transform={`scale(${1/view.k})`}><PartyFlag size={46*Math.max(.5,pinning)}/></span>{/if}
+            {#if posting&&ghost}<span class="party-mark ghost" style:left={ghost.x*nat.w+'px'} style:top={ghost.y*nat.h+'px'} style:--flag={Math.max(.5,pinning)} style:transform={`scale(${1/zoom})`}><PartyFlag size={46*Math.max(.5,pinning)}/></span>{/if}
             {#if (standing||carry?.moved||asking)&&!drawing}
               {@const lifted=carry?.moved?carry:asking}
               {@const at=lifted??standing!}
               {@const way=(carriedWay??askWay)?.points}
               {#if lifted&&way}
-                <svg class="regions" width={nat.w} height={nat.h} aria-hidden="true"><path class="trek" d={curve(way.map(p=>({x:p.x*nat.w,y:p.y*nat.h})))} stroke-width={5/view.k} stroke-dasharray={'0 '+10/view.k}/></svg>
+                <svg class="regions" width={nat.w} height={nat.h} aria-hidden="true"><path class="trek" d={curve(way.map(p=>({x:p.x*nat.w,y:p.y*nat.h})))} stroke-width={5/zoom} stroke-dasharray={'0 '+10/zoom}/></svg>
               {/if}
               <button class="party-mark" class:lifted={carry?.moved} aria-label={'The party'+(standing?.pin?' at '+nameOf(standing.pin):'')} title={carry||asking?undefined:'Drag to move the party. Hold Alt to ignore nearby places.'}
                 style:left={at.x*nat.w+'px'} style:top={at.y*nat.h+'px'} style:--flag={Math.max(.5,pinning)}
-                style:transform={`scale(${1/view.k}) translate(${lifted?0:flagShift}px, ${standing?.pin&&!lifted?-4:0}px)`}
+                style:transform={`scale(${1/zoom}) translate(${lifted?0:flagShift}px, ${standing?.pin&&!lifted?-4:0}px)`}
                 onpointerdown={e=>lift(e)} onpointermove={haul} onpointerup={settle} onpointercancel={settle} onlostpointercapture={settle}
                 onclick={e=>{e.stopPropagation();if(carried){carried=false;return}partyMenu(e)}}
                 oncontextmenu={partyMenu}>
@@ -1414,19 +1425,20 @@
                 {@const next=draft[(i+1)%draft.length]}
                 {@const x=(p.x+next.x)/2}
                 {@const y=(p.y+next.y)/2}
-                {#if Math.hypot((next.x-p.x)*nat.w,(next.y-p.y)*nat.h)*view.k>52}
+                {#if Math.hypot((next.x-p.x)*nat.w,(next.y-p.y)*nat.h)*zoom>52}
                   <button class="midpoint" title={'Insert corner after '+(i+1)} style:left={x*nat.w+'px'} style:top={y*nat.h+'px'}
-                    style:transform={'translate(-50%,-50%) scale('+1/view.k+')'} onclick={()=>draft.splice(i+1,0,{x,y})}>+</button>
+                    style:transform={'translate(-50%,-50%) scale('+1/zoom+')'} onclick={()=>draft.splice(i+1,0,{x,y})}>+</button>
                 {/if}
               {/each}
             {/if}
             {#each draft as p,i}
               <button class="handle" title={'Drag point '+(i+1)+' or click to remove'}
                 style:left={p.x*nat.w+'px'} style:top={p.y*nat.h+'px'}
-                style:transform={'translate(-50%,-50%) scale('+1/view.k+')'}
+                style:transform={'translate(-50%,-50%) scale('+1/zoom+')'}
                 onpointerdown={e=>down(e,p)} onclick={e=>{if(!movedPin||!e.detail)draft.splice(i,1);movedPin=false}}></button>
             {/each}
           {/if}
+        </div>
         </div>
       </div>
 
@@ -1782,6 +1794,7 @@
   .stage.editing{cursor:crosshair}
   @media (prefers-reduced-motion:no-preference){.stage.arriving{animation:arrive .18s cubic-bezier(.2,.7,.2,1)}}
   @keyframes arrive{from{transform:scale(1.04);opacity:.5}}
+  .glide{position:absolute;left:0;top:0;will-change:transform}
   .layer{position:absolute;left:0;top:0;transform-origin:0 0}
   .film{position:absolute;inset:0}
   .layer img{display:block;max-width:none;user-select:none;box-shadow:0 calc(var(--unit)*6) calc(var(--unit)*34) #0007}

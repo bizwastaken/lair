@@ -362,6 +362,12 @@ export const localApi: LairApi = {
     save();
     return structuredClone(m);
   },
+  async saveMapData({ id, name, data }) {
+    const old = db.maps?.find((x) => x.id === id);
+    if (!old) throw Error('Map not found');
+    Object.assign(old, { name, data: structuredClone(data), updated: Date.now() });
+    save();
+  },
   async deleteMap(id) {
     db.maps = (db.maps ?? []).filter((m) => m.id !== id);
     save();

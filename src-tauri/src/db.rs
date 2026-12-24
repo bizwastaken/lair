@@ -936,10 +936,19 @@ impl Db {
             .execute(
                 "INSERT INTO maps(id, name, image, data, updated) VALUES(?1, ?2, ?3, ?4, ?5)
                  ON CONFLICT(id) DO UPDATE SET name=excluded.name, image=excluded.image, data=excluded.data, updated=excluded.updated",
-                params![m.id, m.name, m.image, m.data.to_string(), m.updated],
+                params![m.id, m.name, m.image, padded(&m.data), m.updated],
             )
             .map_err(e)?;
         Ok(m)
+    }
+
+    /// Save a map's pins and view, and leave its picture as it is.
+    pub fn save_map_data(&self, id: &str, name: &str, data: &Value) -> Result<()> {
+        let saved = self.conn
+            .execute("UPDATE maps SET name=?2, data=?3, updated=?4 WHERE id=?1", params![id, name, padded(data), now()])
+            .map_err(e)?;
+        if saved == 0 { return Err("Map not found".into()); }
+        Ok(())
     }
 
     /// Returns the moving map it showed, if no other map shows it.
@@ -948,6 +957,26 @@ impl Db {
         self.conn.execute("DELETE FROM maps WHERE id = ?1", params![id]).map_err(e)?;
         unused_file(&self.conn, file)
     }
+}
+
+/// A map's data with spaces after it, up to a whole number of 4 KB blocks. JSON ignores them.
+/// SQLite writes only the blocks that changed when a row keeps its length. Otherwise it writes the whole
+/// row again, and the map's picture is in the same row: megabytes to a USB stick each time a map is moved.
+fn padded(data: &Value) -> String {
+    let mut text = data.to_string();
+    let spare = text.len().next_multiple_of(4096) - text.len();
+    text.extend(std::iter::repeat_n(' ', spare));
+    text
+}
+
+/// Swap a picture the interface already has for its mark. Keep in step with `mark` in src/lib/api/tauri.ts.
+pub fn skip_known(known: &Option<HashMap<String, String>>, id: &str, image: &mut String) {
+    let Some(had) = known.as_ref().and_then(|k| k.get(id)) else { return };
+    let n = image.len();
+    if n <= 10000 { return; }
+    let part = |at: usize| image.get(at..at + 48).unwrap_or_default();
+    let mark = ["same", &n.to_string(), part(n >> 2), part(n >> 1), part(n - 48)].join("|");
+    if *had == mark { *image = mark; }
 }
 
 /// The moving map a map shows. Its pictures live in files, unlike every other map's.
@@ -1226,6 +1255,43 @@ mod tests {
         let after = db.get_page(&p.id).unwrap().unwrap();
         assert_eq!((after.type_id.as_str(), after.subtype.as_str(), after.body.as_str(), after.updated), ("item", "Sloop", p.body.as_str(), p.updated));
         db.delete_type("ships").unwrap();
+    }
+
+    #[test]
+    fn moving_a_map_does_not_write_its_picture_again() {
+        let db = temp_db();
+        let picture = format!("data:image/webp;base64,{}", "Az09".repeat(500_000));
+        let data = |x: f64| serde_json::json!({"pins":[{"id":"a","x":0.5,"y":0.5}],"view":{"x":x,"y":2,"k":1}});
+        let m = db.save_map(WorldMap { id: String::new(), name: "World".into(), image: picture.clone(), data: data(1.0), updated: 0 }).unwrap();
+        db.conn.execute_batch("PRAGMA cache_spill=OFF").unwrap();
+        // The rollback journal holds each block that is about to change.
+        let written = |x: f64| {
+            db.conn.execute_batch("BEGIN").unwrap();
+            db.save_map_data(&m.id, "World", &data(x)).unwrap();
+            let journal = std::fs::metadata(format!("{}-journal", db.path.display())).unwrap().len();
+            db.conn.execute_batch("COMMIT").unwrap();
+            journal
+        };
+        assert!(written(-1234.5678) < 100_000);
+        assert!(written(7.0) < 100_000);
+        let after = db.get_map(&m.id).unwrap().unwrap();
+        assert_eq!((after.image, &after.data), (picture, &data(7.0)));
+        assert_eq!(db.list_maps().unwrap()[0].pins, 1);
+        assert_eq!(db.map_pins().unwrap()[0]["pins"][0]["id"], "a");
+        assert!(db.save_map_data("gone", "World", &data(1.0)).is_err());
+    }
+
+    #[test]
+    fn a_picture_the_interface_has_is_not_sent_again() {
+        let picture = "0123456789".repeat(2000);
+        // What `mark` in tauri.ts makes of the same picture.
+        let mark = format!("same|20000|{0}|{0}|{1}", &picture[..48], &picture[2..50]);
+        let known = Some(HashMap::from([("m".to_string(), mark.clone())]));
+        let sent = |id: &str, image: &str| { let mut i = image.to_string(); skip_known(&known, id, &mut i); i };
+        assert_eq!(sent("m", &picture), mark);
+        assert_eq!(sent("other", &picture), picture);
+        assert_eq!(sent("m", &(picture.clone() + "x")), picture.clone() + "x");
+        assert_eq!(sent("m", ""), "");
     }
 
     #[test]
