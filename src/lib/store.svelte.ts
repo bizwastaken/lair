@@ -16,6 +16,7 @@ import {moduleForView,readOff} from './modules/core';
 import { api, type DeviceConfig } from './api';
 import type { Page, PageSummary, PageType, Settings } from './types';
 import { creationFolders } from './noteFolders';
+import { withPage } from './pageList';
 import { kindHelp } from './kindHelp';
 import { missingTypes, PARTY, sidebarGroups } from './categories';
 import { starterBody, missingAtlasKinds,missingCharacterKinds, cardTypeAdditions, cardTypeIds, PARTY_FIELDS, STARTER_TYPES } from './seed';
@@ -70,7 +71,13 @@ class AppState {
   parchment = $derived(this.style.theme==='parchment');
   paintings = $derived(this.style.artwork==='always'||(this.style.artwork==='theme'&&this.parchment));
   types = $state<PageType[]>([]);
-  pages = $state<PageSummary[]>([]);
+  /** Replace the list or a note in it, never change one in place: a big campaign is slow to watch field by field. */
+  pages = $state.raw<PageSummary[]>([]);
+  /** Counts saved notes, so a refresh that began before one doesn't bring the old version back. */
+  private kept=0;
+  /** Refreshes begun, and the newest one shown, so an older one that finishes late changes nothing. */
+  private begun=0;
+  private shown=0;
   relationVersion=$state(0);
   deleting=new Set<string>();
   private writes=new Map<string, Promise<Page>>();
@@ -370,6 +377,8 @@ class AppState {
   }
 
   async refresh() {
+    const turn=++this.begun;
+    let kept=this.kept;
     let [types, pages] = await Promise.all([api.listTypes(), api.listPages()]);
     if(this.settings.onboarded && !this.settings.cardTypesV1){
       const updates=cardTypeAdditions(types);
@@ -435,8 +444,23 @@ class AppState {
       for (const t of lost) await api.saveType(t);
       types = await api.listTypes();
     }
+    while(kept!==this.kept){
+      kept=this.kept;
+      pages=await api.listPages();
+    }
+    if(turn<this.shown)return;
+    this.shown=turn;
     this.types = types;
     this.pages = pages;
+  }
+
+  /** Put a saved note in the list without reading every other note again. */
+  private async keep(saved: Page, world: string | null) {
+    if (world !== this.worldPath) return;
+    this.kept++;
+    // refresh() brings back a built-in type this campaign had removed.
+    if (!this.typeById.has(saved.type_id)) return this.refresh();
+    this.pages = withPage(this.pages, saved);
   }
 
   async setSetting(key: string, value: unknown) {
@@ -516,19 +540,21 @@ class AppState {
 
   async newPage(typeId: string, title = '', extra: Partial<Page> = {}) {
     const type = this.typeById.get(typeId);
+    const world = this.worldPath;
     const name = title || `New ${type?.name ?? 'page'}`;
     const p = await api.savePage({ type_id: typeId, title: name, body: starterBody(type,cardTypeIds(this.types).get('session')===typeId), ...extra });
-    await this.refresh();
+    await this.keep(p, world);
     this.go({ name: 'page', id: p.id, edit: true });
     return p;
   }
 
   async savePage(p: Partial<Page> & { type_id: string; title: string }) {
+    const world=this.worldPath;
     const write=async()=>{
       // An old version of a note can belong to a category that has since been removed.
       if(!this.typeById.has(p.type_id)&&!STARTER_TYPES.some(t=>t.id===p.type_id))p={...p,type_id:this.noteType};
       const saved=await api.savePage(p);
-      await this.refresh();
+      await this.keep(saved,world);
       return saved;
     };
     if(!p.id)return write();

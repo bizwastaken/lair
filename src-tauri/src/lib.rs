@@ -1,4 +1,5 @@
 mod updates;
+mod worker;
 mod modules;
 mod moving;
 mod sounds;
@@ -20,6 +21,10 @@ pub struct AppState {
 }
 
 type R<T> = Result<T, String>;
+
+/// Commands that must run on the window's own thread, because they change windows.
+/// Every other plain command reads or writes files, and runs in the queue in worker.rs.
+const ON_WINDOW: [&str; 3] = ["tv_fullscreen", "close_pane", "set_zoom"];
 
 #[tauri::command]
 async fn export_markdown(app: AppHandle, name: String, text: String) -> R<bool> {
@@ -104,6 +109,19 @@ fn set_music_folders(app: AppHandle, paths: Vec<String>) -> R<DeviceConfig> {
     Ok(c)
 }
 
+/// Back up a world once the app has settled. Copying it first would hold up the first opening of each day.
+fn backup_later(world: PathBuf, to: PathBuf) {
+    static ONE: Mutex<()> = Mutex::new(());
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_secs(10));
+        // Opening one world after another never copies two at once.
+        let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+        if let Err(err) = Db::daily_backup(&world, &to) {
+            log::warn!("backup failed: {err}");
+        }
+    });
+}
+
 /// Open (or create) the world in `folder`. Returns the world's settings.
 #[tauri::command]
 fn open_world(app: AppHandle, s: State<AppState>, folder: String, create: bool) -> R<HashMap<String, Value>> {
@@ -113,8 +131,8 @@ fn open_world(app: AppHandle, s: State<AppState>, folder: String, create: bool) 
         std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     }
     let db = Db::campaign(&dir, create)?;
-    if let Err(err) = backup_dir(&app, &dir).and_then(|b| db.daily_backup(&b)) {
-        log::warn!("backup failed: {err}");
+    if let Ok(to) = backup_dir(&app, &dir) {
+        backup_later(db.path.clone(), to);
     }
     let settings = db.settings()?;
     *s.db.lock().map_err(|e| e.to_string())? = Some(db);
@@ -257,7 +275,9 @@ fn walk_library(dir: &Path, rel: &str, depth: u32, out: &mut Vec<LibraryFile>) {
             continue;
         }
         let rel = if rel.is_empty() { name } else { format!("{rel}/{name}") };
-        if p.is_dir() {
+        // The listing already says what most entries are. Asking again for each file is slow on a USB stick.
+        let folder = entry.file_type().map(|t| if t.is_symlink() { p.is_dir() } else { t.is_dir() }).unwrap_or(false);
+        if folder {
             walk_library(&p, &rel, depth + 1, out);
             continue;
         }
@@ -570,6 +590,13 @@ fn tv_fullscreen(app: AppHandle, title: String) -> R<bool> {
 pub fn run() {
     let mut context = tauri::generate_context!();
     let main = context.config_mut().app.windows.remove(0);
+    let files = std::sync::Arc::new(worker::Worker::new());
+    let queue = files.clone();
+    let in_order = move |handler: fn(tauri::ipc::Invoke) -> bool| move |invoke: tauri::ipc::Invoke| {
+        if ON_WINDOW.contains(&invoke.message.command()) { return handler(invoke); }
+        queue.run(move || { handler(invoke); });
+        true
+    };
     let builder = tauri::Builder::default().plugin(tauri_plugin_dialog::init());
     // macOS: Tauri's stock menu binds Cmd+W to "Close Window", which would close the
     // whole app instead of the current note tab. Keep everything else it offers.
@@ -621,7 +648,7 @@ pub fn run() {
             });
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![
+        .invoke_handler(in_order(tauri::generate_handler![
             updates::github_releases,
             updates::open_releases,
             device_config,
@@ -678,9 +705,11 @@ pub fn run() {
             get_map,
             save_map,
             delete_map
-        ])
-        .run(context)
-        .expect("error while running Gamemaster");
+        ]))
+        .build(context)
+        .expect("error while running Gamemaster")
+        // Closing the window waits for what was still being saved.
+        .run(move |_, event| if let tauri::RunEvent::Exit = event { files.finish(std::time::Duration::from_secs(20)) });
 }
 
 #[cfg(target_os = "macos")]

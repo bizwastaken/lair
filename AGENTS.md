@@ -23,10 +23,12 @@ Design goals, in order:
 ```
 src-tauri/src/db.rs        Storage: schema, pages, types, links, relations, FTS search, backups (+ tests)
 src-tauri/src/lib.rs       Tauri commands, world folder open/close, device config, shared asset library
+src-tauri/src/worker.rs    The queue plain commands run in, in order, so a slow USB stick never freezes the window. Commands that change windows go in ON_WINDOW (lib.rs)
 src/lib/api/index.ts       LairApi interface: the ONLY way the UI touches data
 src/lib/api/tauri.ts       LairApi over Tauri invoke (desktop)
 src/lib/api/local.ts       LairApi over localStorage (browser preview); mirrors db.rs
 src/lib/store.svelte.ts    App state (app.pages, app.types, app.view...) and navigation (app.go)
+src/lib/pageList.ts        Puts one saved note in app.pages without re-reading the rest; summaryOf mirrors list_pages in db.rs
 src/lib/types.ts           Shared types; mirror the Rust structs
 src/lib/seed.ts            Starter types/templates (match the owner's Obsidian templates)
 src/lib/categories.ts, categoryEdits.svelte.ts, components/SidebarScreen.svelte   Sidebar categories: names, groups, order, hiding, ready-made sets (setting sidebarV1). Show a category's name with app.categoryName

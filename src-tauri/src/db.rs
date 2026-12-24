@@ -244,6 +244,9 @@ pub struct Graph {
     pub edges: Vec<(String, String)>,
 }
 
+/// Everything the lists show about a note, without its text. Read with `Db::summaries`.
+const SUMMARIES: &str = "SELECT id, type_id, title, subtype, parent_id, icon, banner, summary, pinned, updated, COALESCE(CAST(json_extract(props, '$.\"fc-date\"') AS TEXT), ''), COALESCE(CAST(json_extract(props, '$.\"fc-end\"') AS TEXT), ''), COALESCE(CAST(json_extract(props, '$.obsidian_path') AS TEXT), '') FROM pages";
+
 static WIKILINK: Lazy<Regex> = Lazy::new(|| Regex::new(r"\[\[([^\]\|#]+)(?:#[^\]\|]*)?(?:\|[^\]]*)?\]\]").unwrap());
 
 /// Titles linked from a page body and from any string property values.
@@ -319,18 +322,24 @@ impl Db {
         Ok(Db { conn, path: path.to_path_buf() })
     }
 
-    /// Copy the world file into `dir` once a day and keep the newest 14.
+    /// Copy the world at `path` into `dir` once a day and keep the newest 14.
     /// Lair passes a folder on the computer's own drive, so losing the USB never loses the world.
-    pub fn daily_backup(&self, dir: &Path) -> Result<()> {
-        std::fs::create_dir_all(&dir).map_err(e)?;
+    /// It reads a little at a time over its own connection, so the world can be used meanwhile.
+    pub fn daily_backup(path: &Path, dir: &Path) -> Result<()> {
+        std::fs::create_dir_all(dir).map_err(e)?;
         let stem = "world";
         let target = dir.join(format!("{}-{}.db", stem, chrono::Local::now().format("%Y-%m-%d")));
         if !target.exists() {
-            self.conn
-                .execute("VACUUM INTO ?1", params![target.to_string_lossy()])
-                .map_err(e)?;
+            // Named as a backup only once it is whole. A copy cut short is started again next time.
+            let part = dir.join("unfinished.db");
+            let _ = std::fs::remove_file(&part);
+            if let Err(err) = Self::copy(path, &part) {
+                let _ = std::fs::remove_file(&part);
+                return Err(err);
+            }
+            std::fs::rename(&part, &target).map_err(e)?;
         }
-        let mut files: Vec<_> = std::fs::read_dir(&dir)
+        let mut files: Vec<_> = std::fs::read_dir(dir)
             .map_err(e)?
             .filter_map(|f| f.ok())
             .filter(|f| f.file_name().to_string_lossy().starts_with(stem))
@@ -341,6 +350,14 @@ impl Db {
             let _ = std::fs::remove_file(f.path());
         }
         Ok(())
+    }
+
+    fn copy(path: &Path, to: &Path) -> Result<()> {
+        let from = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY).map_err(e)?;
+        let mut into = Connection::open(to).map_err(e)?;
+        let copy = rusqlite::backup::Backup::new(&from, &mut into).map_err(e)?;
+        // 1 MB at a time. A note saved in between restarts the copy, so it is always of one moment.
+        copy.run_to_completion(256, std::time::Duration::from_millis(5), None).map_err(e)
     }
 
     // ---------- settings ----------
@@ -445,12 +462,16 @@ impl Db {
     // ---------- pages ----------
 
     pub fn list_pages(&self) -> Result<Vec<PageSummary>> {
+        self.summaries(&format!("{SUMMARIES} ORDER BY title COLLATE NOCASE"), [])
+    }
+
+    fn summaries(&self, sql: &str, params: impl rusqlite::Params) -> Result<Vec<PageSummary>> {
         let mut st = self
             .conn
-            .prepare("SELECT id, type_id, title, subtype, parent_id, icon, banner, summary, pinned, updated, COALESCE(CAST(json_extract(props, '$.\"fc-date\"') AS TEXT), ''), COALESCE(CAST(json_extract(props, '$.\"fc-end\"') AS TEXT), ''), COALESCE(CAST(json_extract(props, '$.obsidian_path') AS TEXT), '') FROM pages ORDER BY title COLLATE NOCASE")
+            .prepare(sql)
             .map_err(e)?;
         let rows = st
-            .query_map([], |r| {
+            .query_map(params, |r| {
                 Ok(PageSummary {
                     id: r.get(0)?,
                     type_id: r.get(1)?,
@@ -644,7 +665,8 @@ impl Db {
         }).map_err(e)?;
         let mut sources = rows.collect::<std::result::Result<HashMap<_,_>,_>>().map_err(e)?;
         if sources.is_empty() { return Ok(vec![]); }
-        Ok(self.list_pages()?.into_iter().filter_map(|mut page| {
+        let from = format!("{SUMMARIES} WHERE id IN (SELECT src FROM links WHERE dst = ?1) ORDER BY title COLLATE NOCASE");
+        Ok(self.summaries(&from, params![title])?.into_iter().filter_map(|mut page| {
             page.via = sources.remove(&page.id)?;
             Some(page)
         }).collect())
@@ -1207,6 +1229,53 @@ mod tests {
     }
 
     #[test]
+    fn a_backup_is_whole_even_while_notes_are_saved() {
+        let mut db = temp_db();
+        for i in 0..40 {
+            db.save_page(page(&format!("Note {i}"), &"words ".repeat(20000))).unwrap();
+        }
+        let dir = db.path.parent().unwrap().join("backups");
+        // What an earlier copy left behind when the app was closed halfway.
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("unfinished.db"), b"half a copy").unwrap();
+        let (from, to) = (db.path.clone(), dir.clone());
+        let copying = std::thread::spawn(move || Db::daily_backup(&from, &to));
+        for i in 0..5 {
+            db.save_page(page(&format!("Later {i}"), "text")).unwrap();
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        copying.join().unwrap().unwrap();
+        let files: Vec<_> = std::fs::read_dir(&dir).unwrap().map(|f| f.unwrap().path()).collect();
+        assert_eq!(files.len(), 1);
+        let copy = Db::open(&files[0]).unwrap();
+        assert!((40..=45).contains(&copy.list_pages().unwrap().len()));
+        assert_eq!(copy.conn.query_row("PRAGMA integrity_check", [], |r| r.get::<_, String>(0)).unwrap(), "ok");
+        // Once a day: a second opening leaves the copy alone.
+        let made = std::fs::metadata(&files[0]).unwrap().modified().unwrap();
+        Db::daily_backup(&db.path, &dir).unwrap();
+        assert_eq!(std::fs::metadata(&files[0]).unwrap().modified().unwrap(), made);
+    }
+
+    /// Timings on a big made-up campaign: cargo test --release -- --ignored --nocapture
+    #[test]
+    #[ignore]
+    fn how_long_a_big_campaign_takes() {
+        let mut db = temp_db();
+        let tx = db.conn.transaction().unwrap();
+        for i in 0..1000 {
+            let banner = if i % 4 == 0 { format!("data:image/webp;base64,{}", "A".repeat(400_000)) } else { String::new() };
+            tx.execute("INSERT INTO pages(id,type_id,title,banner,body,created,updated) VALUES(?1,'npc',?1,?2,?3,1,1)",
+                params![format!("p{i}"), banner, "words ".repeat(600)]).unwrap();
+            tx.execute("INSERT INTO links VALUES(?1,?2)", params![format!("p{i}"), format!("p{}", i % 100)]).unwrap();
+        }
+        tx.commit().unwrap();
+        let time = |name: &str, f: &dyn Fn()| { let t = std::time::Instant::now(); f(); println!("{name}: {:?}", t.elapsed()); };
+        time("whole copy", &|| Db::daily_backup(&db.path, &db.path.parent().unwrap().join("backups")).unwrap());
+        time("list_pages", &|| { db.list_pages().unwrap(); });
+        time("backlinks", &|| assert_eq!(db.backlinks("p5").unwrap().len(), 9));
+    }
+
+    #[test]
     fn settings_and_types() {
         let db = temp_db();
         db.set_setting("name", &serde_json::json!("Obojima")).unwrap();
@@ -1226,6 +1295,6 @@ mod tests {
             .unwrap();
         assert_eq!(db.list_types().unwrap().len(), 1);
         db.delete_type(&t.id).unwrap();
-        db.daily_backup(&db.path.parent().unwrap().join("backups")).unwrap();
+        Db::daily_backup(&db.path, &db.path.parent().unwrap().join("backups")).unwrap();
     }
 }

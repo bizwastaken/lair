@@ -2,8 +2,9 @@
 // Used for UI development and previews only; the desktop app uses SQLite.
 
 import type { LairApi, LibraryFile, NoteVersion } from './index';
-import type { BattleMap, Board, Page, PageSummary, PageType, Relation, Settings, WorldMap } from '../types';
+import type { BattleMap, Board, Page, PageType, Relation, Settings, WorldMap } from '../types';
 import { extractLinks } from '../links.ts';
+import { summaryOf as summary } from '../pageList.ts';
 
 // Keep in step with note_facts in db.rs.
 const FACT_KEYS=['role','status','attitude','ancestry','aliases','faction','factions','location','home','residence','settlement','region','residents','inhabitants','locals','leaders','leader','ruler','owner','giver','habitat'];
@@ -35,12 +36,6 @@ function load(): Store {
 let db = load();
 const save = () => localStorage.setItem(KEY, JSON.stringify(db));
 const uid = () => crypto.randomUUID();
-
-function summary(p: Page): PageSummary {
-  const { id, type_id, title, subtype, parent_id, icon, banner, summary, pinned, updated } = p;
-  const str = (v: unknown) => (v == null ? '' : String(v));
-  return { id, type_id, title, subtype, parent_id, icon, banner, summary, pinned, updated, date: str(p.props['fc-date']), end: str(p.props['fc-end']), obsidian_path: str(p.props.obsidian_path) };
-}
 
 const byTitle = (a: { title: string }, b: { title: string }) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' });
 
