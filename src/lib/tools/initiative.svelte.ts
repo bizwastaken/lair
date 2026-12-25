@@ -98,6 +98,11 @@ class Initiative {
   get own(){return readOwn(app.settings.ownConditions)}
   /** Every condition there is to choose, the rules' own first. */
   get conditions(){return [...CONDITIONS,...this.own.map(c=>c.name)]}
+  /** The rules' conditions the DM left out of the lists. */
+  get hidden(){const h=app.settings.hiddenConditions;return Array.isArray(h)?h.filter((k):k is string=>typeof k==='string'):[]}
+  hideCondition(name:string,hide:boolean){return app.setSetting('hiddenConditions',hide?[...this.hidden,name]:this.hidden.filter(k=>k!==name))}
+  /** What to list for a creature. One it already has always shows, so it can be taken off. */
+  choices(has:string[]=[]){return this.conditions.filter(k=>!this.hidden.includes(k)||has.includes(k))}
   conditionHelp(name:string){return CONDITION_HELP[name]??this.own.find(c=>c.name===name)?.text??''}
   /** Add a condition, or change the one called `was`. Creatures that have it follow. */
   async saveOwn(next:OwnCondition,was=''){

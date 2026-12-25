@@ -1036,7 +1036,7 @@
           {#if c.temp}<span>{c.temp} temp HP</span>{/if}
           <select class="input" aria-label="Toggle condition" onchange={e=>{initiative.toggleCondition(c.id,e.currentTarget.value);e.currentTarget.value=''}}>
             <option value="" disabled selected>Conditions</option>
-            {#each initiative.conditions as cond}<option value={cond}>{c.conditions.includes(cond)?'Remove ':'Add '}{cond}</option>{/each}
+            {#each initiative.choices(c.conditions) as cond}<option value={cond}>{c.conditions.includes(cond)?'Remove ':'Add '}{cond}</option>{/each}
           </select>
           {#if c.conditions.length}<span>{c.conditions.join(', ')}</span>{/if}
           <div class="actions">

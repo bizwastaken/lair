@@ -210,7 +210,7 @@
         {label:x.reveal==='stats'?'Keep HP and AC secret':'Show name, HP and AC',icon:x.reveal==='stats'?'eye-off':'eye',run:()=>initiative.show([x.id],x.reveal==='stats'?'name':'stats')},
       ]:[]),
       { sep: true },
-      { label: 'Conditions', icon: 'activity', hint: x.conditions.length ? String(x.conditions.length) : undefined, sub: [...initiative.conditions.map((k) => ({
+      { label: 'Conditions', icon: 'activity', hint: x.conditions.length ? String(x.conditions.length) : undefined, sub: [...initiative.choices(x.conditions).map((k) => ({
         label: k, keep: true, on: () => !!initiative.combat.list.find((y) => y.id === x.id)?.conditions.includes(k), run: () => initiative.toggleCondition(x.id, k),
       })),{sep:true as const},{label:'New condition',icon:'plus',run:()=>openPanel(x,'new')}] },
       { sep: true },

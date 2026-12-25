@@ -8,6 +8,7 @@
   import MapAppearance from '../maps/MapAppearance.svelte';
   import MapSample from '../maps/MapSample.svelte';
   import Row from './Row.svelte';
+  import Conditions from './Conditions.svelte';
   import SongFolders from './SongFolders.svelte';
   import SongLevels from './SongLevels.svelte';
   import ToolRows from './ToolRows.svelte';
@@ -35,6 +36,7 @@
 {#if id==='soundbar'}<SongFolders/>{/if}
 <ToolRows {id}/>
 {#if id==='soundbar'}<SongLevels/>{/if}
+{#if id==='initiative'}<Conditions/>{/if}
 {#if id==='cartography'}
   <h3>How maps look</h3>
   <p class="lead">For every world map. Each map can still have its own look, from the map itself.</p>

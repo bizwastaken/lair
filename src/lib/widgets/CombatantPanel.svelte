@@ -14,6 +14,7 @@
   let writing=$state<string|undefined>(untrack(()=>start==='new'?'':undefined));
   let name=$state(''),text=$state('');
   const own=$derived(initiative.own);
+  const listed=$derived(initiative.choices(x.conditions));
   const has=$derived(!!condition&&x.conditions.includes(condition));
   const mine=$derived(own.find(c=>c.name===condition));
   onMount(()=>{
@@ -64,7 +65,7 @@
     <form class="line" onsubmit={e=>{e.preventDefault();if(condition)initiative.setCondition(x.id,condition,turns||0,edge)}}>
       <select class="input which" aria-label="Condition" bind:value={()=>condition,choose}>
         <option value="">Choose a condition</option>
-        {#each CONDITIONS as k}<option>{k}</option>{/each}
+        {#each CONDITIONS.filter(k=>listed.includes(k)||k===condition) as k}<option>{k}</option>{/each}
         {#if own.length}<optgroup label="This campaign">{#each own as c (c.name)}<option>{c.name}</option>{/each}</optgroup>{/if}
         <option value="new">New condition…</option>
       </select>

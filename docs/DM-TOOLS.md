@@ -450,7 +450,7 @@ Use the players button to select participants, or **Start Combat** to include th
 
 Double-click anyone in the list to open a small panel under their name. Type an amount and choose **Damage**, **Heal** or **Temp HP**; Enter applies damage. The same panel adds and removes conditions, with an optional number of turns. Double-click again or press Esc to close it. A single click on a name still opens its stat block or page.
 
-To add a condition of your own, choose **New condition…** at the end of the list in that panel and write its name and what it does. It is saved with the campaign and appears everywhere conditions do, including the VTT. **Edit** beside its description changes or deletes it, and creatures that have it follow.
+To add a condition of your own, choose **New condition…** at the end of the list in that panel and write its name and what it does. It is saved with the campaign and appears everywhere conditions do, including the VTT. **Edit** beside its description changes or deletes it, and creatures that have it follow. **Settings → Built-in modules → Initiative** lists every condition with what it does. Use the eye there to hide ones you never use, and **Add condition** to write your own.
 
 You can also click an HP value, type damage and press Enter. Sums work too, such as `8+5` or `27/2`. Use `+5` to heal or `t5` for temporary HP. HP turns red at half or below.
 
