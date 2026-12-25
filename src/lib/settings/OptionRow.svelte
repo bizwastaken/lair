@@ -4,18 +4,11 @@
   import Icon from '../components/Icon.svelte';
   import Row from './Row.svelte';
   import Switch from './Switch.svelte';
-  import TimerButtons from './TimerButtons.svelte';
-  import {playTimerSound} from '../timerSound';
-  import type {TimerButton} from '../timer';
   import type {Option} from './options';
   let {option}:{option:Option}=$props();
   const value=$derived(readOption(option));
   const limits=$derived(limitsOf(option));
-  async function set(next:unknown){
-    await saveOptions([[option,next]]);
-    if(option.key==='timerSound'||option.key==='timerVolume')hear();
-  }
-  const hear=()=>playTimerSound(app.prefs.timerSound,app.prefs.timerVolume);
+  const set=(next:unknown)=>saveOptions([[option,next]]);
   function flip(id:string){
     const on=value as string[];
     void set(option.choices!.map(c=>c[0]).filter(c=>c===id?!on.includes(id):on.includes(c)));
@@ -26,14 +19,11 @@
     <select class="input" aria-label={option.label} value={app.noteType} onchange={e=>set(e.currentTarget.value)}>
       {#each app.types as t (t.id)}<option value={t.id}>{t.name}</option>{/each}
     </select>
-  {:else if option.key==='timerButtons'}
-    <TimerButtons value={value as TimerButton[]} change={set}/>
   {:else if option.many}
     <div class="many" role="group" aria-label={option.label}>
       {#each option.choices??[] as [id,label]}{@const on=(value as string[]).includes(id)}<button aria-pressed={on} onclick={()=>flip(id)}>{#if on}<Icon name="check" size={12}/>{/if}{label}</button>{/each}
     </div>
   {:else if option.choices&&option.choices.length>4}
-    {#if option.key==='timerSound'}<button class="btn small ghost" disabled={value==='off'} onclick={hear}>Play</button>{/if}
     <select class="input" aria-label={option.label} value={value} onchange={e=>set(e.currentTarget.value)}>{#each option.choices as [id,label]}<option value={id}>{label}</option>{/each}</select>
   {:else if option.choices}
     <div class="segments" role="group" aria-label={option.label}>
