@@ -153,7 +153,7 @@
           {/if}
           {#if loose}
             <p class="hint">Someone on Wayfarer isn’t matched to a player here. <button type="button" class="text" onclick={()=>sync=true}>Match them</button></p>
-          {:else if !wayfarer.linked&&api.backend==='sqlite'}
+          {:else if !wayfarer.linked&&api.backend==='sqlite'&&app.moduleOn('wayfarer')}
             <p class="hint">Players can roll for themselves on Wayfarer. <button type="button" class="text" onclick={()=>sync=true}>Connect</button></p>
           {/if}
         </section>

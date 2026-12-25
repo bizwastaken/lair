@@ -116,7 +116,7 @@
           app.notify('Encounter copied.');
         }catch{app.notify('Could not copy the encounter.','error')}
       }},
-      ...(api.backend==='sqlite'?[{label:'Wayfarer sync',icon:'compass',run:()=>{sync=true}}]:[]),
+      ...(api.backend==='sqlite'&&app.moduleOn('wayfarer')?[{label:'Wayfarer sync',icon:'compass',run:()=>{sync=true}}]:[]),
       {sep:true},
       {label:'End combat',icon:'flag',disabled:!c.started,confirm:true,run:()=>initiative.end()},
       {label:'New encounter',hint:'Keep party',confirm:true,run:()=>initiative.end(true)},
