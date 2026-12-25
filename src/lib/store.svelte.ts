@@ -5,6 +5,8 @@ import {campaignStyle} from './styleSettings';
 
 import {kindOf,type Kind} from './books';
 import {focusPane,noteKey} from './panes.svelte';
+import {askName} from './naming.svelte';
+import {sessionTitle} from './sessionPlan';
 import {leavePreparation, showTool, toolkit} from './toolkit.svelte';
 import {emptyTabs, restoreTabs, selectTab, closeTab, mergeTabs, takeTab, type Pane} from './noteTabs';
 import { wayfarer } from './tools/wayfarer.svelte';
@@ -540,16 +542,24 @@ class AppState {
     this.navigate(next);
   }
 
+  /** Sessions are usually numbered, so their name starts filled in. */
+  private nextSession(typeId: string, subtype = '') {
+    if (typeId !== cardTypeIds(this.types).get('session') || /^(scene|one-shot)$/i.test(subtype)) return '';
+    return sessionTitle(this.pages.filter((p) => p.type_id === typeId && p.subtype !== 'Scene').length, this.pageByTitle);
+  }
+
   openTitle(title: string) {
     const p = this.pageByTitle.get(title.trim().toLowerCase());
     if (p) this.go({ name: 'page', id: p.id });
     else this.newPage(this.noteType, title.trim());
   }
 
-  async newPage(typeId: string, title = '', extra: Partial<Page> = {}) {
+  /** Without a title, ask for one first. Null means it was cancelled and nothing was made. */
+  async newPage(typeId: string, title = '', extra: Partial<Page> = {}, suggestion = ''): Promise<Page | null> {
     const type = this.typeById.get(typeId);
     const world = this.worldPath;
-    const name = title || `New ${type?.name ?? 'page'}`;
+    const name = title.trim() || await askName({ kind: extra.subtype || type?.name || 'Page', icon: type?.icon, note: true, suggestion: suggestion || this.nextSession(typeId, extra.subtype) });
+    if (!name || world !== this.worldPath) return null;
     const p = await api.savePage({ type_id: typeId, title: name, body: starterBody(type,cardTypeIds(this.types).get('session')===typeId), ...extra });
     await this.keep(p, world);
     this.go({ name: 'page', id: p.id, edit: true });

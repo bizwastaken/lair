@@ -5,6 +5,7 @@
   import {QUICK_TYPES,cardTypeIds} from '../seed';
   import {foldersFor,noteKinds} from '../noteFolders';
   import {api} from '../api';
+  import {askName} from '../naming.svelte';
   import Icon from './Icon.svelte';
   import type {PageType} from '../types';
 
@@ -21,7 +22,7 @@
     const priority=key?QUICK_TYPES[key].map(sub=>sub.toLowerCase()):[];
     const rankSub=(s:string)=>priority.includes(s.toLowerCase())?priority.indexOf(s.toLowerCase()):priority.length;
     if(t.id===ids.get('session'))return presets.filter(p=>p.typeId===t.id).map(p=>p.name);
-    return noteKinds(t,key).sort((a,b)=>rankSub(a)-rankSub(b));
+    return [...noteKinds(t,key)].sort((a,b)=>rankSub(a)-rankSub(b));
   }
   const rank=(id:string)=>order.includes(id)?order.indexOf(id):order.length;
   // A category hidden from the sidebar is still found by searching.
@@ -56,7 +57,8 @@
     if(busy)return;
     busy=true;
     try{
-      await action();
+      // Null when naming was cancelled, so something else can be chosen.
+      if(await action()===null)return;
       if(app.gallery?.quick)app.gallery=null;
     }catch{
       error='Could not create this entry. Check your campaign folder.';
@@ -64,13 +66,14 @@
   }
   function canvas(){
     return create(async()=>{
-      const boards=await api.listBoards();
-      const next=await api.saveBoard({name:'Canvas '+(boards.length+1)});
+      const name=await askName({kind:'Canvas',icon:'shapes'});
+      if(!name)return null;
+      const next=await api.saveBoard({name});
       app.go({name:'board',id:next.id});
     });
   }
   function note(t:PageType,sub=''){
-    if(!sub)return create(async()=>{await app.chooseNote(t.id,{blank:true})});
+    if(!sub)return create(async()=>app.chooseNote(t.id,{blank:true}));
     const guide=sub?preset(t,sub):undefined;
     if(guide&&t.id===ids.get('session'))return create(()=>app.createFrom(guide));
     return create(()=>guide?app.createFrom({...guide,subtype:sub}):app.newPage(t.id,'',{subtype:sub}));

@@ -123,6 +123,7 @@
         else{
           const body=Object.entries(info).filter(([,text])=>text.trim()).map(([label,text])=>'## '+label+'\n\n'+text).join('\n\n');
           const page=await app.newPage(cardTypeIds(app.types).get('creature')??'creature',name.trim(),{body,props:{cr},subtype:cap(type)});
+          if(!page)return;
           await app.setSetting('referenceLinks',{...links,[page.id]:slug});
         }
         dismiss('Statblock Builder');

@@ -3,6 +3,7 @@
   // All boards in the world.
   import { app } from '../store.svelte';
   import { api } from '../api';
+  import { askName } from '../naming.svelte';
   import type { BoardSummary } from '../types';
   import Icon from '../components/Icon.svelte';
   import { showMenu } from '../contextmenu.svelte';
@@ -15,7 +16,9 @@
   load();
 
   async function create() {
-    const b = await api.saveBoard({ name: `Board ${boards.length + 1}` });
+    const name = await askName({ kind: 'Board', icon: 'shapes' });
+    if (!name) return;
+    const b = await api.saveBoard({ name });
     app.go({ name: 'board', id: b.id });
   }
   async function duplicate(id: string) {

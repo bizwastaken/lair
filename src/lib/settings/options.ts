@@ -71,15 +71,6 @@ export const OPTIONS:Option[]=[
   {tab:'core:travel',section:'Panel',key:'travelParts',label:'Show in Travel',many:true,choices:[['weather','Weather'],['rest','Long rest'],['map','Cartography button'],['calendar','Calendar']]},
   {tab:'core:travel',section:'Panel',key:'restChance',label:'Chance a long rest is interrupted',unit:'%'},
 
-  {tab:'core:timer',key:'timerButtons',label:'Time buttons',hint:'Type 5 for five minutes, 2:30 or 45s. A named button shows its name, such as Turn or Break.'},
-  {tab:'core:timer',key:'timerStep',label:'Minus and plus buttons change the time by',choices:[['10','10s'],['30','30s'],['60','1m'],['300','5m']]},
-  {tab:'core:timer',section:'Display',key:'timerBar',label:'Show a progress bar'},
-  {tab:'core:timer',section:'Display',key:'timerWarn',label:'Highlight the last seconds',hint:'The time changes colour when this many seconds are left. Set it to 0 to turn this off.',unit:' s'},
-  {tab:'core:timer',section:'When time runs out',key:'timerEnd',label:'At zero',hint:'Count past zero shows how far over time you are.',choices:[['stop','Stop'],['over','Count past zero'],['repeat','Start again']]},
-  {tab:'core:timer',section:'When time runs out',key:'timerSound',label:'Play a sound',choices:[['off','No sound'],['chime','Chime'],['bell','Bell'],['drum','Drum'],['horn','Horn']]},
-  {tab:'core:timer',section:'When time runs out',key:'timerVolume',label:'Sound volume',unit:'%'},
-  {tab:'core:timer',section:'When time runs out',key:'timerMessage',label:'Show a message',hint:'It appears on any page, so you see it away from the Dashboard.'},
-
   {tab:'core:currency',key:'purseSplit',label:'Split the total between players'},
   {tab:'core:currency',store:'purse',key:'electrum',label:'Include electrum in payouts',hint:'Applies only to the standard D&D currency.'},
   {tab:'core:currency',key:'purseAsk',label:'Ask before clearing the coins'},

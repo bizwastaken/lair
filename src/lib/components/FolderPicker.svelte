@@ -33,8 +33,10 @@
     busy=true;
     try{
       const template=request.template??(!request.blank&&preset(kind));
-      if(template)await app.createFrom({...template,subtype:kind},request.title);
-      else await app.newPage(request.type.id,request.title,{subtype:kind});
+      const made=template?await app.createFrom({...template,subtype:kind},request.title)
+        :await app.newPage(request.type.id,request.title,{subtype:kind});
+      // Naming was cancelled, so another kind can be chosen.
+      if(!made){busy=false;return}
       app.gallery=null;
     }catch{
       busy=false;

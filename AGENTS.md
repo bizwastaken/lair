@@ -63,12 +63,13 @@ src/lib/hotkeys.ts, shortcuts.svelte.ts   Changeable shortcuts and their labels
 src/lib/modules/           core.ts = built-in tools that can be switched off (setting `modulesOff`), and extras such as Wayfarer that start off (`extra`, setting `modulesOn`);
                            the rest runs community modules in a sandbox (see docs/MODULES.md)
 src-tauri/src/modules.rs   Stores community modules in <world>/modules
+src/lib/naming.svelte.ts, components/NameDialog.svelte   askName asks what something new is called before it is saved. app.newPage calls it when it gets no title; null means cancelled
 src/lib/contextmenu.svelte.ts, menu.ts, components/ContextMenu.svelte   Right-click menus: showMenu(e, items), pageMenu, pointMenu (whatever is under the pointer)
 src/lib/autolink.ts        Unlinked mentions
 src/lib/components/        Screens and shared components
 src/modules/vtt/           VTT battle maps: Battlefield.svelte (grid, walls, fog, tokens), scene.ts (see docs/VTT.md)
 src/lib/components/CampaignDesk.svelte, PartyStrip.svelte, ThreadsPanel.svelte   Dashboard (one page; view.desk opens full-width threads). Plan a session, now only in search, opens TemplateGallery
-src/lib/timer.ts, timerSound.ts, deskTimers.svelte.ts, widgets/DeskTimer.svelte   Dashboard timer (options in prefs; length in `deskTimerSeconds`, name in `deskTimerName`)
+src/lib/timer.ts, deskTimers.svelte.ts, widgets/DeskTimer.svelte   Dashboard timer (length in `deskTimerSeconds`). Kept simple on purpose: the owner wants only a typed time, no options
 src/lib/threads.ts, threadLog.ts, sessionPlan.ts, party.ts, partyGoals.ts            Threads read from notes, replies (setting `threadLogV1`), session drafts, party
 src/lib/quests.ts, components/QuestJournal.svelte   Quest Journal: objectives are checklist lines in the quest note (settings in `questJournalV1`)
 src/lib/noteTabs.ts, panes.svelte.ts, components/NoteTabs.svelte, WindowPane.svelte   Note tabs, split panes, pop-out windows
@@ -91,6 +92,7 @@ src-tauri/src/import.rs, updates.rs, wayfarer.rs                                
 - **New tools and screens** need an entry in `src/lib/modules/core.ts`, so they can be switched off. Give it `core` only if other tools stop working without it. A new option needs a field in `prefs.ts` and a row in `settings/options.ts`, and must do something. Give its page as `tab` (`core:<module id>`), and `store` when it already lives in another setting. The row then shows in Settings and behind the options button on the tool. A tool has to be useful the first time it is opened, or say what to do next with a button that does it.
 - **Right-click:** use `showMenu` with a `head`, words and icons, and put long lists in a `sub`. Never draw another menu. Glass that opens over the page uses the `--frost` variables. The VTT and Cartography keep their wheel.
 - **Maps stay quick:** a map moves by sliding its finished picture (`.glide`), so nothing in it may change on every step of a pan. A map's picture is megabytes inside the campaign file: save pins and views with `saveMapData`, and use `saveMap` only for a new picture.
+- **Names come first:** never save a note, board or map under a made-up name such as “New Tavern”. Without a name, use `askName`, and save nothing when it returns null.
 - **Icons:** add Lucide icons to the map in `src/lib/components/Icon.svelte`, then use `<Icon name="..." />`.
 - **Content:** don't invent campaign lore in seeds or examples. Use structure only.
 - **In-world dates** are `YYYY-MM-DD` strings with 1-based months (Calendarium `fc-date`). Periods add `fc-end`. Use `app.calendar` and the helpers in `calendar.ts`; never assume Gregorian months.

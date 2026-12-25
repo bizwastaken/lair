@@ -46,7 +46,8 @@
   import { linkTitle } from '../links';
   import { beforeClosing } from '../unsaved';
   import {describe,scaleFor,lengthOf,linkStops,followPins,allRough,curve,trace,nameStretch,byRoad,smooth,step as stepOn,camps,dayReach,type Waypoint,type MapScale,type MapRoute} from './routes';
-  import { mapStill,pickMap,readMap } from '../mapFile';
+  import { mapStill,pickMap,pickMapFiles,readMap } from '../mapFile';
+  import { askName } from '../naming.svelte';
   import { canBeMap,isMoving } from '../moving';
   import MovingMap from '../components/MovingMap.svelte';
 
@@ -88,9 +89,12 @@
     const world=app.worldPath;
     creating=true;
     try{
-      const image=file?(await readMap(file))?.url:await pickMap();
+      const picked=file??(await pickMapFiles(false))[0];
+      // Named before it is read, since reading copies a moving map into the campaign.
+      const name=picked&&(nameOf(pin)||await askName({kind:'Map',icon:'map'}));
+      if(!name||world!==app.worldPath)return;
+      const image=(await readMap(picked))?.url;
       if(!image||world!==app.worldPath||app.view.name!=='map'||app.view.id!==id)return;
-      const name=nameOf(pin)||'Map '+(all.length+1);
       const next=await api.saveMap({name,image});
       if(world!==app.worldPath||app.view.name!=='map'||app.view.id!==id)return;
       all=[...all,{...next,pins:0}];

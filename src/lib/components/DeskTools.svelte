@@ -4,8 +4,6 @@
   import TravelWidget from '../widgets/TravelWidget.svelte';
   import RollWidget from '../widgets/RollWidget.svelte';
   import DeskTimer from '../widgets/DeskTimer.svelte';
-  import ToolOptions from '../settings/ToolOptions.svelte';
-  import {CORE_MODULES} from '../modules/core';
 
   const travel=$derived(app.moduleOn('travel')),timer=$derived(app.moduleOn('timer'));
   const checks=$derived((['weather','rest'] as const).filter(k=>travel&&app.prefs.travelParts.includes(k)));
@@ -20,7 +18,7 @@
     <TravelWidget/>
   </div>{/if}
   {#if timer}<div class="clock" class:single={!travel}>
-    <div class="head"><h3><Icon name="hourglass" size={16}/>Timer</h3><ToolOptions module={CORE_MODULES.find(m=>m.id==='timer')} small/></div>
+    <h3><Icon name="hourglass" size={16}/>Timer</h3>
     <DeskTimer/>
   </div>{/if}
 </section>
@@ -36,8 +34,6 @@
   .pace :global(.seg){flex:1;padding-inline:4px;color:var(--ink-2)}
   .pace :global(.seg.on){background:var(--accent);color:var(--accent-ink)}
   .clock{display:flex;flex-direction:column}
-  .head{display:flex;align-items:flex-start;justify-content:space-between;margin:-3px -6px 0 0}
-  .head h3{margin-top:3px}
   .check :global(.result){background:none;padding:0;min-height:32px;justify-content:center;font-size:15px}
   .check :global(.result.empty){font-size:13px;color:var(--ink-2)}
   .single{grid-column:1/-1}

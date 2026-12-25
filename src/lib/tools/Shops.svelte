@@ -144,6 +144,7 @@
     if(existing){if(!shop.page&&existing.subtype==='Shop'){shop.page=existing.id;persist()}app.openPage(existing.id);dismiss('Shops');return}
     const body='## Description\n\n## Rumours\n\n## Connections\n';
     const p=await app.newPage(cardTypeIds(app.types).get('location')??'location',title,{subtype:'Shop',body});
+    if(!p)return;
     shop.page=p.id;persist();dismiss('Shops');
   }
 
