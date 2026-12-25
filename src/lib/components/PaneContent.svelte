@@ -4,12 +4,15 @@
   import {app} from '../store.svelte';
   import Drawer from '../tools/Drawer.svelte';
   import ContextMenu from './ContextMenu.svelte';
+  import NameDialog from './NameDialog.svelte';
+  import {naming} from '../naming.svelte';
   let {children,id}:{children:Snippet;id:string}=$props();
 </script>
 {@render children()}
 {#if detached[id]}
   <ContextMenu pane={id}/>
   <Drawer pane={id}/>
+  {#if naming.open?.pane===id}{#key naming.open}<NameDialog request={naming.open}/>{/key}{/if}
   {#if app.toast}<div role="status">{app.toast.text}</div>{/if}
 {/if}
 <style>

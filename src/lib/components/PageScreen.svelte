@@ -7,6 +7,7 @@
   import { tick, untrack } from 'svelte';
   import { fmtStored } from '../calendar';
   import { app } from '../store.svelte';
+  import { askName } from '../naming.svelte';
   import { beforeClosing } from '../unsaved';
   import { api } from '../api';
   import { embedTitles, render } from '../markdown';
@@ -133,7 +134,8 @@
       const template=subtype?app.templatesFor(typeId).find(t=>t.subtype===subtype&&!t.custom):undefined;
       const props:Record<string,unknown>=template?templateProps(template):{};
       if(field!=='inside')props[field]=asLink(page.title.trim());
-      const base='New '+(subtype||target.name);
+      const world=app.worldPath,base=await askName({kind:subtype||target.name,icon:target.icon,note:true});
+      if(!base||world!==app.worldPath)return;
       let title=base;
       for(let i=2;app.pageByTitle.has(title.toLowerCase());i++)title=base+' '+i;
       const next=await app.savePage({type_id:typeId,title,subtype,props,

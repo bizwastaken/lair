@@ -1,6 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { app } from '../store.svelte';
+  import { askName } from '../naming.svelte';
   import { showMenu } from '../contextmenu.svelte';
   import Sidekick from '../tools/Sidekick.svelte';
   import DmScreen from '../tools/DmScreen.svelte';
@@ -173,10 +174,12 @@
       if (type==='session' && !subtype) {
         const count=app.pages.filter(p=>p.type_id===id && p.subtype!=='Scene').length;
         const plan=planNote({ title:'',day:fmtIso(app.today),body:note.body },sessionTitle(count,app.pageByTitle),[]);
-        await app.newPage(id,plan.title,plan);
+        await app.newPage(id,'',{ subtype:plan.subtype,body:plan.body,props:plan.props },plan.title);
         return;
       }
-      const name=note.title || label;
+      // A roll with no name of its own is asked for one.
+      const name=note.title || await askName({ kind:label,note:true });
+      if (!name) return;
       let unique=name;
       for (let n=2; app.pageByTitle.has(unique.toLowerCase()); n++) unique=name+' '+n;
       await app.newPage(id,unique,{ subtype,body:note.body });

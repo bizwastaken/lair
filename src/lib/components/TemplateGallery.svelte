@@ -86,11 +86,11 @@
     if (creating) return;
     creating = true;
     try {
-      if(planning)await plan(t);
+      // Null when naming was cancelled: the template stays open.
+      if(planning){if(!await plan(t))return}
       else if(!t.subtype){
-        await app.chooseNote(t.typeId,{template:t});
-        if(app.gallery)return;
-      }else await app.createFrom(t);
+        if(await app.chooseNote(t.typeId,{template:t})===null||app.gallery)return;
+      }else if(!await app.createFrom(t))return;
       chosen = null;
     } catch { app.notify('Could not create the page.', 'error'); }
     finally { creating = false; }
@@ -103,10 +103,13 @@
     const quest = cardTypeIds(app.types).get('quest') ?? 'quest';
     const quests = extractLinks(body, {}).flatMap(name => app.pageByTitle.get(name) ?? []).filter(p => p.type_id === quest);
     const day = fmtIso(app.today);
-    const note = planNote({ title: used && !app.pageByTitle.has(title.toLowerCase()) ? title : '', day: whole ? draft.day : day, body }, sessionTitle(count, app.pageByTitle), quests);
-    await app.createFrom({ ...t, body }, note.title, { ...sessionDefaults(sessionLayouts[0], day), ...note.props });
+    const named = used && !app.pageByTitle.has(title.toLowerCase()) ? title : '';
+    const note = planNote({ title: named, day: whole ? draft.day : day, body }, sessionTitle(count, app.pageByTitle), quests);
+    const made = await app.createFrom({ ...t, body }, named, { ...sessionDefaults(sessionLayouts[0], day), ...note.props });
+    if (!made) return false;
     planned = false;
     if (used) await app.setSetting('sessionPlanV1', null);
+    return true;
   }
   function properties(t: Template) {
     const base=app.typeById.get(t.typeId)?.fields.filter(f=>!f.subtypes?.length||f.subtypes.includes(t.subtype??'')) ?? [];

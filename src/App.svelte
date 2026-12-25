@@ -49,6 +49,8 @@
   import Drawer from './lib/tools/Drawer.svelte';
   import { applyPalette } from './lib/palettes';
   import FolderPicker from './lib/components/FolderPicker.svelte';
+  import NameDialog from './lib/components/NameDialog.svelte';
+  import {naming} from './lib/naming.svelte';
   import QuickCreate from './lib/components/QuickCreate.svelte';
   import InitiativeSetup from './lib/tools/InitiativeSetup.svelte';
   import PlayerArrivals from './lib/tools/PlayerArrivals.svelte';
@@ -131,7 +133,7 @@
   });
   let shortcuts: HTMLDialogElement;
   function onKey(e: KeyboardEvent) {
-    if (needsWorld || onboarding || e.defaultPrevented || e.isComposing || app.playerView || app.gallery) return;
+    if (needsWorld || onboarding || e.defaultPrevented || e.isComposing || app.playerView || app.gallery || naming.open) return;
     if (shortcuts.open) return;
     const key = e.key.toLowerCase();
     const mod = e.ctrlKey || e.metaKey;
@@ -362,6 +364,7 @@
   {:else if app.gallery}
     <FolderPicker request={app.gallery}/>
   {/if}
+  {#if naming.open&&!naming.open.pane}{#key naming.open}<NameDialog request={naming.open}/>{/key}{/if}
 {/if}
 
 <ContextMenu />

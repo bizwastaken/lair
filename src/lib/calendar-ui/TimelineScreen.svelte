@@ -80,7 +80,7 @@
   const eventType = $derived(app.typeById.has('event') ? 'event' : (app.types[0]?.id ?? 'lore'));
   const newEvent = (on: GDate = selected ?? app.today) => void app.newEvent(on);
   function newPeriod(from: GDate = selected ?? app.today) {
-    app.newPage(eventType, 'New period', { subtype: 'Era', props: { 'fc-date': fmtIso(from), 'fc-end': fmtIso(addDays(cal, from, yearStart(from.year+1)-yearStart(from.year))) } });
+    void app.newPage(eventType, '', { subtype: 'Era', props: { 'fc-date': fmtIso(from), 'fc-end': fmtIso(addDays(cal, from, yearStart(from.year+1)-yearStart(from.year))) } });
   }
   /** For a year or a month: add to it, or open something in it. */
   function cardMenu(e: MouseEvent, name: string, from: GDate, found: { page: PageSummary }[]) {
