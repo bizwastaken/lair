@@ -21,11 +21,11 @@ The virtual tabletop is built as a self-contained module. Read [AGENTS.md](../AG
 ## Expected features
 
 1. Scenes: a battle map image with a grid (square or hex, adjustable size and offset).
-2. Tokens: drag from Characters and Creatures pages (link a token to a page id), with HP, conditions and initiative.
+2. No creature tokens: the owner uses real minis. `scene.tokens` holds ones made by older versions; they are only drawn, moved and removed.
 3. Fog of war: manual reveal and hide brushes. Dynamic lighting is optional.
 4. Measurement and AoE templates.
 5. **Player view:** a second Tauri window (label `player`) for a TV or second screen, showing the map without the DM's secrets. Sync the windows with Tauri events.
-6. Initiative: use the existing tracker in `src/lib/tools/initiative.svelte.ts` (`initiative.combat` holds the list, turn and round; `addCreature`, `update`, `hurt`, `next` change it and save to the world). Tokens can link to a combatant by its `id`. Creature stat blocks come from `compendium` in `src/lib/tools/compendium.svelte.ts`.
+6. Initiative: use the existing tracker in `src/lib/tools/initiative.svelte.ts` (`initiative.combat` holds the list, turn and round; `addCreature`, `update`, `hurt`, `next` change it and save to the world). Creature stat blocks come from `compendium` in `src/lib/tools/compendium.svelte.ts`.
 
 ## Player screen and party sight
 
@@ -39,11 +39,14 @@ The virtual tabletop is built as a self-contained module. Read [AGENTS.md](../AG
 - `grounds.ts` names the built-in grounds. `ground:grass-tv` is 48 × 27 squares at 3840 × 2160, one inch a square on a 55-inch TV; `ground:grass` is the older 24 × 16 picture. Keep both: maps are saved by these names. Draw them again with `make(kind)` in `scripts/make-grounds.html`.
 - `tv_fullscreen` in `lib.rs` moves the window to a display the DM isn't using. In the browser preview the page uses its own full screen.
 - A map can be a video or an animated GIF, WebP, PNG or AVIF (`src/lib/moving.ts`, `mapFile.ts`, `src-tauri/src/moving.rs`). Its image is then a path in `<world>/moving-maps/`, with a still at the same path plus `.webp`. `mapPicture` and `mapStill` return the still; `MovingMap.svelte` plays the file as HTML under the SVG, because WebKit misplaces video inside one. The fog stays in the SVG above it. MP4 (H.264) plays on both Windows and Mac.
-- The owner plays with real minis on a flat TV and doesn't want creature tokens. Keep them optional and off the player screen.
+- `TvScreen` with `peek` is the small live picture in `TvControls`. It must draw what the TV draws, so change both through the one component.
+- `slideView` moves the TV by whole squares, so minis on the glass keep standing on squares. Use it for anything that moves the TV's view.
+- On the DM's map B only ever blacks the TV out. Showing the map takes a click.
+- Settings have one home each: `VttSettings` is the battlemap, `TvControls` is the TV, `options.ts` is every battlemap. Don't repeat one in another.
 
 ## Constraints
 
 - It must run on Windows and macOS (Tauri webview: WebView2 and WKWebView). Test with `npm run tauri dev` on both if you can.
-- Use Canvas2D or WebGL (PixiJS is a good fit). Keep 60 fps with a 4k map and around 50 tokens.
+- Use Canvas2D or WebGL (PixiJS is a good fit). Keep 60 fps with a 4k map.
 - No network services are required. A player view over LAN can come later as an option.
 - Don't change files outside `src/modules/vtt/`, `src-tauri/src/vtt.rs`, the API files and `lib.rs` registration without a clear reason in the PR.

@@ -127,7 +127,8 @@
     <Icon name="swords" size={19}/><h1>VTT</h1>
     <span class="title" title={selected?.name}>{maps?selected?.name??'Default map':''}</span>
     <button class="btn small ghost" title="Clear what you have put on this map" aria-haspopup="menu" disabled={!field?.clearable().length} onclick={e=>under(e,field!.clearable())}>Clear</button>
-    <button class="btn small ghost" class:live={tv.open&&!tv.black} aria-expanded={tv.panel} onclick={()=>panel(!tv.panel)}><Icon name="monitor" size={14}/>{!tv.open?'Player screen':tv.black?'TV is black':'TV is on'}</button>
+    <button class="btn small ghost" class:live={tv.open&&!tv.black} aria-expanded={tv.panel} onclick={()=>panel(!tv.panel)}><Icon name="monitor" size={14}/>{!tv.open?'Player screen':tv.black&&!tv.card?'TV is black':'TV is on'}</button>
+    {#if tv.open&&(!tv.black||tv.card||tv.key===mapKey)}<button class="btn small" title={tv.black&&!tv.card?'Show this map on the TV':'Turn the TV black (B)'} onclick={()=>tv.black&&!tv.card?tv.showMap():tv.blackout()}>{tv.black&&!tv.card?'Show map':'Blackout'}</button>{/if}
     <button class="btn small ghost" class:live={settings} aria-expanded={settings} onclick={()=>{if(!settings)panel(false);settings=!settings}}><Icon name="settings" size={14}/>Settings</button>
     <PaneButton id="vtt" label="VTT"/>
     <button class="btn small" class:primary={library.open} aria-expanded={library.open} onclick={()=>library.open=!library.open}><Icon name="library" size={14}/>Library</button>
@@ -154,7 +155,7 @@
   <div class="body">
   <div class="stage">
   {#if over}<div class="dropping">Drop to add to your library</div>{/if}
-  {#if tv.panel}<TvControls id={mapKey} name={selected?.name??'the default map'} onclose={()=>panel(false)}/>{/if}
+  {#if tv.panel}<TvControls id={mapKey} name={selected?.name??'the default map'} toParty={field?.toParty()} onclose={()=>panel(false)}/>{/if}
   {#if maps}
     {#key selected?.id}<Battlefield bind:this={field} map={selected} bind:settings {basics}/>{/key}
   {/if}

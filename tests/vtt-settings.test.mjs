@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readStart,readTable,startFrom,tableDefaults} from '../src/modules/vtt/tablePrefs.ts';
 import {newScene,areaSize} from '../src/modules/vtt/scene.ts';
-import {weatherIcons,weathers} from '../src/modules/vtt/light.ts';
+import {setLight,setWeather,weatherIcons,weathers} from '../src/modules/vtt/light.ts';
 import {blow,landing,lightning,paint,place,push,scatter,viewScale} from '../src/modules/vtt/weather.ts';
 import {existsSync} from 'node:fs';
 import {sceneries,sceneryPicture} from '../src/modules/vtt/scenery.ts';
@@ -31,7 +31,7 @@ test('an older map keeps looking and playing the same',()=>{
   const old={...newScene(),...{grid:30,feet:5}};
   assert.equal(old.light,'day');assert.equal(old.weather,'none');assert.ok(old.clears&&old.blocks&&old.bars);
   const tv=readSetup({v:2,diagonal:65});
-  assert.ok(tv.grid&&tv.areas&&tv.measure&&tv.mood&&tv.diagonal===65);
+  assert.ok(tv.grid&&tv.diagonal===65);
 });
 test('distances use the unit of the map',()=>{
   const s={...newScene(),unit:'m',feet:1.5};
@@ -73,4 +73,10 @@ test('rain and snow land all over the map, and lightning is rare and soft',()=>{
   let starts=0,most=0;
   for(let t=0;t<600;t+=1/60){const a=lightning(t),b=lightning(t+1/60);if(!a&&b)starts++;most=Math.max(most,Math.abs(b-a));assert.ok(a>=0&&a<=1)}
   assert.ok(starts>20&&starts<40,String(starts));assert.ok(most<.08,'it never snaps on or off');
+});
+
+test('choosing a light or weather again brings back its usual look',()=>{
+  const s={...newScene(),light:'night',lightStrength:100,weather:'rain',wind:-80};
+  setLight(s,'dusk');setWeather(s,'snow');
+  assert.deepEqual([s.light,s.lightStrength,s.weather,s.wind],['dusk',70,'snow',20]);
 });

@@ -3,8 +3,11 @@
   import {pickImage} from '../../lib/image';
   import Icon from '../../lib/components/Icon.svelte';
   import TvSize from './TvSize.svelte';
-  let {id,name,onclose}:{id:string;name:string;onclose:()=>void}=$props();
+  import TvScreen from './TvScreen.svelte';
+  import Switch from '../../lib/settings/Switch.svelte';
+  let {id,name,toParty,onclose}:{id:string;name:string;/** Bring the TV to the party. Missing when there is nowhere to go. */ toParty?:()=>void;onclose:()=>void}=$props();
   const here=$derived(tv.key===id);
+  let wide=$state(0);
   function send(){
     tv.clear();
     tv.key=id;
@@ -17,10 +20,16 @@
 <div class="tvcard" role="group" aria-label="Player screen">
   <header><strong class:live={tv.open&&(!!tv.card||here&&!tv.black)}>{!tv.open?'Player screen':tv.card?(tv.card.kind==='picture'?'Picture on the TV':'Handout on the TV'):tv.black||!tv.key?'TV is black':here?'On the TV now':'TV shows another map'}</strong>
     <button class="shut" title="Close" aria-label="Close" onclick={onclose}><Icon name="x" size={15}/></button></header>
+  {#if tv.open&&(tv.scene||tv.card)}
+    <div class="peek" bind:clientWidth={wide} style:aspect-ratio={tv.window.width+'/'+tv.window.height} title="What the players see">
+      <div style:width={tv.window.width+'px'} style:height={tv.window.height+'px'} style:transform={`scale(${wide/tv.window.width})`}><TvScreen peek/></div>
+      {#if tv.black&&!tv.card}<span>Black until you choose Show map</span>{/if}
+    </div>
+  {/if}
   {#if !tv.open}
     <button class="btn primary" onclick={()=>{tv.show();if(tv.open)tv.key=id}}>Open player screen</button>
   {:else if here}
-    <button class="btn" class:primary={tv.black} title="B on the player screen does the same" onclick={()=>tv.black?tv.showMap():tv.blackout()}>{tv.black?'Show map':'Blackout'}</button>
+    <button class="btn" class:primary={tv.black} title="Press B to black it out" onclick={()=>tv.black?tv.showMap():tv.blackout()}>{tv.black?'Show map':'Blackout'}</button>
   {:else}
     <button class="btn primary" title="The screen stays black until you choose Show map" onclick={send}>Put {name} on TV</button>
     {#if tv.key&&!tv.black}<button class="btn" onclick={()=>tv.blackout()}>Blackout</button>{/if}
@@ -29,8 +38,10 @@
     <button aria-pressed={tv.setup.mode==='full'} title="Show the whole map" onclick={()=>tv.remember({mode:'full'})}>Whole map</button>
     <button aria-pressed={tv.setup.mode==='real'} title="One square matches a miniature’s base" onclick={()=>tv.remember({mode:'real'})}>Miniature scale</button>
   </span>
+  {#if toParty}<button class="btn" title="Moves the TV by whole squares, so minis stay lined up" onclick={toParty}>Centre on the party</button>{/if}
   <button class="line" aria-expanded={tv.sizing} onclick={()=>{tv.sizing=!tv.sizing;tv.ruler=false}}>Screen size <span>{tv.setup.diagonal}″</span></button>
   {#if tv.sizing}<TvSize/>{/if}
+  <div class="line">Grid lines <Switch label="Show the grid on the TV" on={tv.setup.grid} change={grid=>tv.remember({grid})}/></div>
   {#if tv.open}
     <button class="line" title="Rotate the picture on the TV" onclick={()=>tv.remember({rotation:(tv.setup.rotation+90)%360})}>Rotate <span>{tv.setup.rotation}°</span></button>
     <label class="line" title="Lower the brightness on the TV">Dim <input type="range" min="0" max=".8" step=".05" value={tv.setup.dim} oninput={e=>tv.remember({dim:+e.currentTarget.value})}/></label>
@@ -45,6 +56,10 @@ header{display:flex;align-items:center;justify-content:space-between}
 strong{font:600 20px var(--font-display);color:var(--ink)}
 strong.live{color:var(--accent)}
 button{font:inherit;color:inherit}
+.peek{position:relative;overflow:hidden;background:#000;border:1px solid var(--line-strong);border-radius:var(--radius-sm)}
+/* The TV's own drawing, made small. The scale also keeps its fixed layer inside this box. */
+.peek div{position:absolute;left:0;top:0;transform-origin:0 0;pointer-events:none}
+.peek span{position:absolute;inset:auto 0 0;padding:4px 8px;color:#fff;background:#000b;font-size:12px;text-align:center}
 .shut{padding:5px;color:var(--ink-2)}
 .seg{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line-strong)}
 .seg button{padding:6px}
