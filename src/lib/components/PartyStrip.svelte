@@ -18,9 +18,10 @@
   });
   // Portraits stay on one row. When they no longer fit, for a big party or a small screen, every card
   // becomes a short one with the picture at its side, so the calendar and threads stay in view.
-  const GAP=12,ADD=44,PORTRAIT=148,ROOMY=180;
+  const GAP=12,PORTRAIT=148,ROOMY=180;
   let width=$state(0);
-  const each=$derived((width-ADD)/Math.max(1,members.length)-GAP);
+  // The add card is one more card, the same size as the rest.
+  const each=$derived((width-GAP*members.length)/(members.length+1));
   const short=$derived(!compact&&!pairs&&width>0&&members.length>0&&each<PORTRAIT);
   const snug=$derived(!short&&each<ROOMY);
   const show=(p:Page,key:string)=>String(partyStat(p.props,key)??'–');
@@ -60,16 +61,12 @@
       </span>
     </button>
   {/each}
-  {#if !members.length&&!compact}
-    <!-- A short card in the look of the filled ones, so an empty party never leaves a tall blank box. -->
-    <button class="member first" onclick={()=>app.newPartyMember(typeId)}>
-      <span class="face"><Icon name="user-round" size={34} stroke={1.2}/></span>
-      <span class="who"><b>Add a party member</b><small>Their picture and stats will show here.</small></span>
-      <span class="plus"><Icon name="plus" size={18}/></span>
-    </button>
-  {:else}
-    <button class="add" title="Add party member" aria-label="Add party member" onclick={()=>app.newPartyMember(typeId)}>
-      <Icon name="plus" size={17}/>{#if !members.length}Add your first party member{/if}
+  {#if compact}
+    <button class="add" onclick={()=>app.newPartyMember(typeId)}><Icon name="plus" size={17}/>Add a party member</button>
+  {:else if !pairs||!members.length}
+    <button class="member new" onclick={()=>app.newPartyMember(typeId)}>
+      <span class="face"><span class="figure"><Icon name="user-round" size={76} stroke={1}/><i><Icon name="plus" size={17} stroke={2.4}/></i></span></span>
+      <span class="text"><span class="words"><b>Add a party member</b><small>Create a character note</small></span><span class="space">{@render blank()}</span></span>
     </button>
   {/if}
 </div>
@@ -80,13 +77,19 @@
   .member:hover{border-color:var(--accent)}
   .face{aspect-ratio:1;display:grid;place-items:center;color:var(--ink-3);background:var(--bg-input) center 20%/cover;border-bottom:1px solid var(--line-strong)}
   .waiting{visibility:hidden}
-  .first{flex:0 1 440px;max-width:none;flex-direction:row;align-items:center;min-height:84px}
-  .first .face{align-self:stretch;flex:none;width:84px;aspect-ratio:auto;border-bottom:0;border-right:1px solid var(--line-strong)}
-  .first .who{flex:1;padding:10px 4px 10px 16px}
-  .first b{white-space:normal}
-  .first small{font-size:12.5px;line-height:1.35}
-  .plus{flex:none;display:grid;place-items:center;width:34px;height:34px;margin:0 14px 0 8px;color:var(--accent-ink);background:var(--accent);border-radius:var(--radius-sm)}
-  .first:hover .plus{background:var(--accent-lite)}
+  /* The add card is a player card seen from the back: the same size, bound like a book. */
+  .new .face{position:relative;color:var(--art-accent);background:var(--binding)}
+  .new .face::before,.new .face::after{content:"";position:absolute;inset:9px;border:1px solid var(--brass);border-radius:max(0px,calc(var(--radius) - 3px));opacity:.8;pointer-events:none}
+  .new .face::after{inset:13px;opacity:.35}
+  .figure{position:relative;display:grid}
+  .figure i{position:absolute;right:-5px;bottom:3px;display:grid;place-items:center;width:30px;height:30px;color:var(--accent-ink);background:var(--accent);border:2px solid var(--binding);border-radius:50%}
+  .new:hover .figure i{background:var(--accent-lite)}
+  /* The words sit over the space a player's name and numbers take, so both cards are as tall. */
+  .text{flex:1;display:grid}
+  .text>*{grid-area:1/1;min-width:0}
+  .words{display:grid;align-content:center;gap:3px;padding:8px 13px}
+  .new b{white-space:normal}
+  .space{visibility:hidden}
   /* A short window keeps the calendar in view. */
   @media(max-height:820px){.face{aspect-ratio:3/2}}
   .who{min-width:0;display:grid;gap:3px;padding:11px 13px 0}
@@ -102,7 +105,7 @@
   .snug .stats{gap:4px;justify-content:space-between;padding:6px 10px 9px}
   .snug .stats span{gap:3px;font-size:13.5px}
   .snug b{font-size:16.5px}
-  .short{position:relative;padding-right:52px;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(204px,100%),1fr));gap:8px}
+  .short{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(204px,100%),1fr));gap:8px}
   .short .member{display:grid;grid-template:1fr auto/62px minmax(0,1fr);max-width:none;box-shadow:0 5px 12px -7px color-mix(in srgb,var(--binding) 55%,transparent)}
   .short .face{grid-row:1/3;aspect-ratio:auto;height:100%;min-height:68px;border:0;border-right:1px solid var(--line-strong)}
   .short .who{padding:6px 10px 0;gap:2px}
@@ -110,10 +113,15 @@
   .short b{font-size:16px;padding-bottom:0}
   .short .stats{gap:10px;padding:3px 10px 6px}
   .short .stats span{gap:3px;font-size:13px}
-  /* At the side, so it never takes a row of its own. */
-  .short .add{position:absolute;right:0;bottom:0}
+  .short .new .text{grid-row:1/3}
+  .short .new .words{padding:6px 10px}
+  .short .new :is(.space,small){display:none}
+  .short .new .face::before{inset:4px}
+  .short .new .face::after{display:none}
+  .short .figure :global(svg){width:34px;height:34px}
+  .short .figure i{right:-6px;bottom:-3px;width:19px;height:19px}
+  .short .figure i :global(svg){width:12px;height:12px}
   .pairs .member{flex-basis:max(222px,calc(50% - 5px));max-width:none}
-  .pairs .member~.add{display:none}
   .compact{flex-direction:column;flex-wrap:nowrap;gap:0;height:100%;overflow:auto;padding:4px 14px;background:var(--bg-raised);border:1px solid var(--line-strong);border-radius:var(--radius)}
   .compact .member{flex-direction:row;align-items:center;gap:12px;box-shadow:none;flex:1 0 34px;max-width:none;padding:2px 0;border:0;border-top:1px solid var(--line);border-radius:0;background:none}
   .compact .member:first-child{border-top:0}
@@ -126,9 +134,7 @@
   .compact .stats span:not(:first-child){display:none}
   .compact .stats span{display:inline;font-size:13.5px}
   .compact .stats small{display:inline;margin-right:4px}
-  .compact .add{flex:none;align-self:stretch;width:auto;height:30px;margin:4px 0;border:0;box-shadow:none}
   .compact .member~.add{display:none}
-  /* A small button at the foot of the cards, whatever their height. */
-  .add{flex:none;align-self:flex-end;display:flex;align-items:center;justify-content:center;gap:8px;width:44px;height:44px;font-size:13px;color:var(--accent);background:var(--bg-raised);border:1px solid var(--line-strong);border-radius:var(--radius);box-shadow:0 5px 12px -7px color-mix(in srgb,var(--binding) 55%,transparent)}
-  .add:hover{color:var(--accent);border-color:var(--accent)}
+  .add{flex:none;display:flex;align-items:center;justify-content:center;gap:8px;min-height:30px;margin:4px 0;font-size:13px;color:var(--ink-2)}
+  .add:hover{color:var(--accent)}
 </style>

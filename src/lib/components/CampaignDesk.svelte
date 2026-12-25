@@ -82,7 +82,7 @@
   <Home/>
   <button class="btn board-exit" onclick={()=>app.go({name:'home'})}><Icon name="book-open" size={15}/> Dashboard</button>
 {:else}
-  <article class:parchment={app.paintings} class:lap={app.paintings&&!desk} class:empty={!party.length} bind:this={scroller}>
+  <article class:parchment={app.paintings} class:lap={app.paintings&&!desk} bind:this={scroller}>
     <header>
       {#if app.paintings}<Painting scope="dashboard" painting="departure" custom={app.settings.banner?app.asset(String(app.settings.banner)):''}/>
       {:else if app.settings.banner}<div class="photo" style:background-image={'url("'+app.asset(String(app.settings.banner))+'")'}></div>
@@ -206,9 +206,6 @@
   /* The party's cards sit half on the banner, as they do on Wayfarer. */
   .lap header{padding-bottom:96px}
   .lap .paper{position:relative;z-index:1;margin-top:-84px;padding-top:0}
-  /* The card for an empty party is short, so less of the banner makes room for it. */
-  .lap.empty header{padding-bottom:56px}
-  .lap.empty .paper{margin-top:-42px}
   .board-exit{position:absolute;top:12px;right:18px;background:var(--bg-raised);z-index:6}
 
   header{position:relative;isolation:isolate;min-height:104px;padding:18px var(--side) 12px;display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden;border-bottom:1px solid var(--line-strong)}
