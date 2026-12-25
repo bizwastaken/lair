@@ -31,6 +31,7 @@ export const CORE_MODULES:CoreModule[]=[
   {id:'webs',name:'Webs',icon:'network',group:'World',views:['graph'],options:true,text:'Family trees, diplomacy and the note graph.'},
   {id:'boards',name:'Boards',icon:'shapes',group:'World',views:['boards','board'],options:true,text:'Freeform canvases for cards and pictures.'},
   {id:'compendium',name:'Compendium',icon:'book-open',group:'Reference',tools:['Compendium'],options:true,text:'Look up spells, items and other rules content.'},
+  {id:'spells',name:'Spell Search',icon:'wand-sparkles',group:'Reference',tools:['Spell Search'],options:true,text:'Find a spell by name, level, class or what it does.'},
   {id:'rules',name:'Rules Glossary',icon:'book-marked',group:'Reference',tools:['Rules'],options:true,text:'Search conditions and rules at the table.'},
   {id:'tables',name:'Roll Tables',icon:'list-ordered',group:'Reference',tools:['Roll Tables'],core:'Sidekick and Shops roll on these',options:true,text:'Keep and roll on your own tables.'},
   {id:'previews',name:'Hover previews',icon:'eye',group:'Reference',options:true,text:'Show a short preview when you point at a link.'},

@@ -40,7 +40,7 @@ export const OPTIONS:Option[]=[
 
   {tab:'core:creatures',key:'creatureFollow',label:'Follow initiative turns',hint:'Show the current creature’s stat block. During a player’s turn, show the next creature.'},
   {tab:'core:creatures',also:['core:compendium'],key:'creatureSort',label:'Sort creatures by',choices:[['name','Name'],['cr','Challenge rating (CR)']]},
-  {tab:'core:creatures',also:['core:compendium'],key:'listRows',label:'Initial results',hint:'Choose how many entries appear before you select More results.'},
+  {tab:'core:creatures',also:['core:compendium','core:spells'],key:'listRows',label:'Initial results',hint:'Choose how many entries appear before you select More results.'},
   {tab:'core:creatures',also:['core:statblocks','core:compendium'],section:'Stat blocks',key:'statText',label:'Text size',unit:'%'},
   {tab:'core:creatures',also:['core:statblocks','core:compendium'],section:'Stat blocks',key:'statTabs',label:'Separate actions and traits into tabs',hint:'Turn this off to see the full stat block at once.'},
 
@@ -107,7 +107,7 @@ export const OPTIONS:Option[]=[
 
   {tab:'core:compendium',key:'compendiumOpen',label:'Default view',choices:[['Creatures','Creatures'],['Items','Items'],['Spells','Spells'],['Conditions','Conditions']]},
 
-  {tab:'core:compendium',also:['core:creatures','core:encounters','core:rules'],section:'Library',key:'starterNote',label:'Show a notice when using the free rules',hint:'The notice includes an option to choose your own compendium.'},
+  {tab:'core:compendium',also:['core:creatures','core:encounters','core:spells','core:rules'],section:'Library',key:'starterNote',label:'Show a notice when using the free rules',hint:'The notice includes an option to choose your own compendium.'},
   {tab:'core:rules',key:'rulesOpen',label:'Default view',choices:[['All','All'],['Rules','Rules'],['Conditions','Conditions'],['Spells','Spells']]},
   {tab:'core:rules',key:'rulesText',label:'Show the first lines of each entry'},
 
