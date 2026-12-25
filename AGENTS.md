@@ -67,7 +67,7 @@ src/lib/naming.svelte.ts, components/NameDialog.svelte   askName asks what somet
 src/lib/contextmenu.svelte.ts, menu.ts, components/ContextMenu.svelte   Right-click menus: showMenu(e, items), pageMenu, pointMenu (whatever is under the pointer)
 src/lib/autolink.ts        Unlinked mentions
 src/lib/components/        Screens and shared components
-src/modules/vtt/           VTT battle maps: Battlefield.svelte (grid, walls, fog, tokens), scene.ts (see docs/VTT.md)
+src/modules/vtt/           VTT battle maps: Battlefield.svelte (grid, walls, fog, party marker), scene.ts (see docs/VTT.md)
 src/lib/components/CampaignDesk.svelte, PartyStrip.svelte, ThreadsPanel.svelte   Dashboard (one page; view.desk opens full-width threads). Plan a session, now only in search, opens TemplateGallery
 src/lib/timer.ts, deskTimers.svelte.ts, widgets/DeskTimer.svelte   Dashboard timer (length in `deskTimerSeconds`). Kept simple on purpose: the owner wants only a typed time, no options
 src/lib/threads.ts, threadLog.ts, sessionPlan.ts, party.ts, partyGoals.ts            Threads read from notes, replies (setting `threadLogV1`), session drafts, party

@@ -5,12 +5,11 @@ export interface TablePrefs {
   /** The tool bar down the left side. */ rail:boolean;
   /** How far one notch of the wheel zooms, in percent. */ zoomSpeed:number;
   /** How dark fog looks to the DM, in percent. */ shade:number;
-  /** Numbers on the note markers. */ noteNumbers:boolean;
   /** Weather over the DM's map too. */ skyHere:boolean;
   /** Videos and GIFs play on the DM's map too. */ moveHere:boolean;
   turnBar:boolean;
 }
-export const tableDefaults:TablePrefs={rail:true,zoomSpeed:100,shade:66,noteNumbers:false,skyHere:true,moveHere:true,turnBar:true};
+export const tableDefaults:TablePrefs={rail:true,zoomSpeed:100,shade:66,skyHere:true,moveHere:true,turnBar:true};
 export const tableLimits={zoomSpeed:[25,300,25],shade:[20,95,5]} as const;
 
 /** Read what was saved, ignoring anything unknown or out of range. */

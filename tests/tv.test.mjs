@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {sightOutline,crosses,cutWalls} from '../src/modules/vtt/sight.ts';
-import {camera,defaultSetup,pixelsPerInch,readSetup,squaresShown,tvBox,zoomRange} from '../src/modules/vtt/tvView.ts';
+import {camera,defaultSetup,pixelsPerInch,readSetup,slideView,squaresShown,tvBox,zoomRange} from '../src/modules/vtt/tvView.ts';
 
 const p=(x,y)=>({x,y});
 function sees(from,to,walls,radius=0){
@@ -81,4 +81,16 @@ test('the map can be far smaller than the view, but never lost',()=>{
   assert.deepEqual(camera(.25,{x:-1800,y:-1200},800),{x:-1800,y:-1200});
   const far=camera(.25,{x:9999,y:-9999},800);
   assert.deepEqual([far.x+600/.25,far.y+400/.25],[1200,0]);
+});
+test('the TV moves by whole squares and never leaves the map',()=>{
+  const size=1200/24,from=p(610,407);
+  for(const to of [p(300,120),p(-500,-500),p(5000,5000),p(612,405)]){
+    const at=slideView(from,to,size,800);
+    for(const [a,b,limit] of [[at.x,from.x,1200],[at.y,from.y,800]]){
+      const moved=(a-b)/size;
+      assert.ok(Math.abs(moved-Math.round(moved))<1e-6);
+      assert.ok(a>=-1e-6&&a<=limit+1e-6);
+    }
+  }
+  assert.deepEqual(slideView(from,p(612,405),size,800),from);
 });

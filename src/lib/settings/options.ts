@@ -49,7 +49,6 @@ export const OPTIONS:Option[]=[
   {tab:'core:vtt',also:['core:cartography','core:timeline','core:webs','core:boards'],section:'Zoom',store:'table',key:'zoomSpeed',label:'Mouse wheel zoom speed',hint:'Applies to battle maps, world maps, boards, webs and the timeline.',unit:'%'},
   {tab:'core:vtt',section:'Map',store:'table',key:'turnBar',label:'Show turn order during combat'},
   {tab:'core:vtt',section:'Fog',store:'table',key:'shade',label:'Fog opacity on your map',hint:'Higher values make hidden areas darker. Players always see solid black.',unit:'%'},
-  {tab:'core:vtt',section:'Notes',store:'table',key:'noteNumbers',label:'Number the note markers',hint:'Useful for matching notes to numbered rooms.'},
   {tab:'core:vtt',section:'Scenery',store:'table',key:'skyHere',label:'Show weather on your map',hint:'Weather effects remain visible on the player display.'},
   {tab:'core:vtt',also:['core:cartography'],section:'Scenery',store:'table',key:'moveHere',label:'Play moving maps on your screen',hint:'Turn this off if a video map slows your computer. It keeps playing on the player display.'},
 

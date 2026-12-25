@@ -7,9 +7,9 @@ export interface TvSetup {
   mode:'full'|'real'; rotation:number; dim:number;
   /** Which defaults it was saved under. */ v?:number;
   /** Which way a picture or handout faces, in degrees. Separate from the map. */ cardTurn:number;
-  /** What the players see besides the map and the fog. */ grid:boolean;areas:boolean;measure:boolean;mood:boolean;
+  /** Grid lines on the TV. */ grid:boolean;
 }
-export const defaultSetup=():TvSetup=>({v:2,diagonal:55,square:25.4,calibration:1,mode:'full',rotation:0,dim:0,cardTurn:0,grid:true,areas:true,measure:true,mood:true});
+export const defaultSetup=():TvSetup=>({v:2,diagonal:55,square:25.4,calibration:1,mode:'full',rotation:0,dim:0,cardTurn:0,grid:true});
 /** What was saved on this device. An untouched 43 inches was the old default, not a choice. */
 export function readSetup(saved:Partial<TvSetup>):TvSetup{
   const old=!saved.v&&saved.diagonal===43&&(saved.calibration??1)===1;
@@ -42,4 +42,13 @@ export const zoomRange={min:1/6,max:10,fit:.94} as const;
 export function camera(zoom:number,pan:Point,height:number){
   const hold=(at:number,half:number,limit:number)=>Math.max(0,Math.min(limit,at+half))-half;
   return {x:hold(pan.x,600/zoom,1200),y:hold(pan.y,height/2/zoom,height)};
+}
+
+/** Move the TV's view toward a spot by whole squares, so minis on the glass still stand on squares. */
+export function slideView(from:Point,to:Point,size:number,height:number):Point{
+  function axis(from:number,to:number,limit:number){
+    const least=Math.ceil(-from/size-1e-9),most=Math.floor((limit-from)/size+1e-9);
+    return from+size*Math.max(least,Math.min(most,Math.round((to-from)/size)));
+  }
+  return {x:axis(from.x,to.x,1200),y:axis(from.y,to.y,height)};
 }
