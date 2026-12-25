@@ -111,7 +111,7 @@
   .short .stats{gap:10px;padding:3px 10px 6px}
   .short .stats span{gap:3px;font-size:13px}
   /* At the side, so it never takes a row of its own. */
-  .short .add{position:absolute;inset:0 0 0 auto;width:44px;padding:0}
+  .short .add{position:absolute;right:0;bottom:0}
   .pairs .member{flex-basis:max(222px,calc(50% - 5px));max-width:none}
   .pairs .member~.add{display:none}
   .compact{flex-direction:column;flex-wrap:nowrap;gap:0;height:100%;overflow:auto;padding:4px 14px;background:var(--bg-raised);border:1px solid var(--line-strong);border-radius:var(--radius)}
@@ -126,8 +126,9 @@
   .compact .stats span:not(:first-child){display:none}
   .compact .stats span{display:inline;font-size:13.5px}
   .compact .stats small{display:inline;margin-right:4px}
-  .compact .add{flex:none;min-height:30px;margin:4px 0;border:0}
+  .compact .add{flex:none;align-self:stretch;width:auto;height:30px;margin:4px 0;border:0;box-shadow:none}
   .compact .member~.add{display:none}
-  .add{display:flex;align-items:center;justify-content:center;gap:8px;min-width:44px;min-height:44px;padding:0 13px;font-size:13px;color:var(--ink-2);background:var(--bg-raised);border:1px dashed var(--line-strong);border-radius:var(--radius)}
+  /* A small button at the foot of the cards, whatever their height. */
+  .add{flex:none;align-self:flex-end;display:flex;align-items:center;justify-content:center;gap:8px;width:44px;height:44px;font-size:13px;color:var(--accent);background:var(--bg-raised);border:1px solid var(--line-strong);border-radius:var(--radius);box-shadow:0 5px 12px -7px color-mix(in srgb,var(--binding) 55%,transparent)}
   .add:hover{color:var(--accent);border-color:var(--accent)}
 </style>
