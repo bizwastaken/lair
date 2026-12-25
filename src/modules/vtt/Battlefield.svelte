@@ -3,7 +3,7 @@
   import {app} from '../../lib/store.svelte';
   import {api} from '../../lib/api';
   import {beforeClosing} from '../../lib/unsaved';
-  import {initiative, CONDITIONS, type Combatant} from '../../lib/tools/initiative.svelte';
+  import {initiative, type Combatant} from '../../lib/tools/initiative.svelte';
   import {detached} from '../../lib/panes.svelte';
   import Icon from '../../lib/components/Icon.svelte';
   import type {BattleMap} from '../../lib/types';
@@ -1036,7 +1036,7 @@
           {#if c.temp}<span>{c.temp} temp HP</span>{/if}
           <select class="input" aria-label="Toggle condition" onchange={e=>{initiative.toggleCondition(c.id,e.currentTarget.value);e.currentTarget.value=''}}>
             <option value="" disabled selected>Conditions</option>
-            {#each CONDITIONS as cond}<option value={cond}>{c.conditions.includes(cond)?'Remove ':'Add '}{cond}</option>{/each}
+            {#each initiative.conditions as cond}<option value={cond}>{c.conditions.includes(cond)?'Remove ':'Add '}{cond}</option>{/each}
           </select>
           {#if c.conditions.length}<span>{c.conditions.join(', ')}</span>{/if}
           <div class="actions">

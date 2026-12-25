@@ -9,9 +9,10 @@
   import { app } from '../store.svelte';
   import { compendium, xpOf, crOf, type Entry } from '../tools/compendium.svelte';
   import { drawer } from '../tools/reference.svelte';
-  import { CONDITIONS, initiative, type Combatant } from '../tools/initiative.svelte';
+  import { initiative, type Combatant } from '../tools/initiative.svelte';
   import { signed } from '../tools/dice';
-  import {CONDITION_HELP,readAmount} from '../tools/damage';
+  import {readAmount} from '../tools/damage';
+  import CombatantPanel from './CombatantPanel.svelte';
 
   import {showTool} from '../toolkit.svelte';
   import Budget from '../tools/Budget.svelte';
@@ -171,17 +172,25 @@
   }
 
   let status=$state('');
-  let condition=$state(CONDITIONS[0]);
-  let duration=$state(0);
-  let edge=$state<'start'|'end'>('end');
-  async function editCondition(x:Combatant,k=CONDITIONS[0]){
-    editing='';
-    status=x.id;
-    condition=k;
-    duration=x.timers?.[k]?.rounds??0;
-    edge=x.timers?.[k]?.ends??'end';
-    await tick();
-    list?.querySelector('form.status')?.scrollIntoView({block:'nearest'});
+  /** The condition the panel opens on. 'new' starts one of the DM's own. */
+  let condition=$state(''),opened=$state(0);
+  function openPanel(x:Combatant,k=''){
+    editing='';change='';
+    condition=k;opened++;status=x.id;
+  }
+  // One click on a name opens its stat block or page, so wait to see if it is the first of two.
+  let single:ReturnType<typeof setTimeout>|undefined;
+  function nameClick(x:Combatant,e:MouseEvent){
+    clearTimeout(single);
+    if(!e.detail){open(x,e);return}
+    if(e.detail===1)single=setTimeout(()=>open(x,e),250);
+  }
+  onDestroy(()=>clearTimeout(single));
+  function twice(x:Combatant,e:MouseEvent){
+    if((e.target as HTMLElement).closest('.ini,.row-menu,.cond,.affect,.stats'))return;
+    clearTimeout(single);
+    if(status===x.id)status='';
+    else openPanel(x);
   }
 
   function rowMenu(e: MouseEvent, x: Combatant) {
@@ -193,7 +202,7 @@
       {label:'Move up',icon:'arrow-up',disabled:x===c.list[0],run:()=>move(x.id,-1)},
       {label:'Move down',icon:'arrow-down',disabled:x===c.list.at(-1),run:()=>move(x.id,1)},
       { label:'Edit combat stats', icon:'pencil', run:()=>{status='';editing=x.id} },
-      { label:'Condition timer',icon:'hourglass',run:()=>editCondition(x) },
+      { label:'Hit points and conditions',icon:'heart',hint:'Double-click',run:()=>openPanel(x) },
       { label: 'Full health', icon: 'heart', run: () => initiative.update(x.id, { hp: x.max, temp: 0 }) },
       { label: x.hidden ? 'Show to players' : 'Hide from players', icon: x.hidden ? 'eye' : 'eye-off', run: () => initiative.update(x.id, { hidden: !x.hidden }) },
       ...(wayfarer.linked&&x.side!=='party'&&!x.summon?[
@@ -201,9 +210,9 @@
         {label:x.reveal==='stats'?'Keep HP and AC secret':'Show name, HP and AC',icon:x.reveal==='stats'?'eye-off':'eye',run:()=>initiative.show([x.id],x.reveal==='stats'?'name':'stats')},
       ]:[]),
       { sep: true },
-      { label: 'Conditions', icon: 'activity', hint: x.conditions.length ? String(x.conditions.length) : undefined, sub: CONDITIONS.map((k) => ({
+      { label: 'Conditions', icon: 'activity', hint: x.conditions.length ? String(x.conditions.length) : undefined, sub: [...initiative.conditions.map((k) => ({
         label: k, keep: true, on: () => !!initiative.combat.list.find((y) => y.id === x.id)?.conditions.includes(k), run: () => initiative.toggleCondition(x.id, k),
-      })) },
+      })),{sep:true as const},{label:'New condition',icon:'plus',run:()=>openPanel(x,'new')}] },
       { sep: true },
       ...(player?[{label:'Sit out until I bring them back',icon:'moon',run:()=>initiative.sitOut(player)}]:[]),
       { label: player?'Leave out of this fight':'Remove from fight', icon: 'x', danger: true, run: () => initiative.remove(x.id) },
@@ -285,7 +294,7 @@
   <ol class="list" style:zoom={size} bind:this={list}>
     {#each c.list as x, i (x.id)}
       <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-      <li class="row {x.side}" class:turn={c.started && i === c.turn} class:down={x.max > 0 && x.hp <= 0} oncontextmenu={(e) => rowMenu(e, x)}
+      <li class="row {x.side}" class:turn={c.started && i === c.turn} class:down={x.max > 0 && x.hp <= 0} oncontextmenu={(e) => rowMenu(e, x)} ondblclick={e=>twice(x,e)}
         ondragover={e=>{if(dragged)e.preventDefault()}}
         ondrop={e=>{
           if(!dragged)return;
@@ -304,12 +313,12 @@
           onchange={(e) => initiative.update(x.id, { init: e.currentTarget.value === '' ? null : Number(e.currentTarget.value) })}
         />
         <div class="who">
-          <button class="name" draggable="true" title="Drag to reorder" ondragstart={e=>{dragged=x.id;e.dataTransfer?.setData('text/plain',x.name)}} ondragend={()=>dragged=''} onclick={(e) => open(x, e)}>{x.name}{#if x.hidden}<Icon name="eye-off" size={11} />{/if}</button>
+          <button class="name" draggable="true" title="Double-click for hit points and conditions. Drag to reorder." ondragstart={e=>{dragged=x.id;e.dataTransfer?.setData('text/plain',x.name)}} ondragend={()=>dragged=''} onclick={(e) => nameClick(x, e)}>{x.name}{#if x.hidden}<Icon name="eye-off" size={11} />{/if}</button>
           {#if note(x)}<small class="note">{note(x)}</small>{/if}
           {#if x.conditions.length}
             <div class="conds">{#each x.conditions as k}
               {@const timer=x.timers?.[k]}
-              <button class="cond" class:owed={k==='Concentrating'&&initiative.saves[x.id]} title={(CONDITION_HELP[k]??'')+' Click to set a timer. Right-click to remove.'} onclick={()=>editCondition(x,k)}
+              <button class="cond" class:owed={k==='Concentrating'&&initiative.saves[x.id]} title={(initiative.conditionHelp(k)+' Click to set a timer. Right-click to remove.').trim()} onclick={()=>openPanel(x,k)}
                 oncontextmenu={e=>{e.preventDefault();e.stopPropagation();initiative.toggleCondition(x.id,k)}}>
                 {k}{#if timer} · {timer.rounds} {timer.ends}{/if}{#if k==='Concentrating'&&initiative.saves[x.id]} · save DC {initiative.saves[x.id]}{/if}
               </button>
@@ -328,28 +337,7 @@
         <button class="ac" title="Edit armour class and health" onclick={()=>editing=x.id}>{x.ac}</button>
         <button class="row-menu" title="Combatant options" aria-label={'Options for '+x.name} onclick={e=>rowMenu(e,x)}><Icon name="ellipsis" size={16}/></button>
         {#if status===x.id}
-          <form class="stats status" onsubmit={e=>{
-            e.preventDefault();
-            initiative.setCondition(x.id,condition,duration,edge);
-            status='';
-          }}>
-            <label>Condition<select class="input" bind:value={condition} onchange={e=>editCondition(x,e.currentTarget.value)}>
-              {#each CONDITIONS as k}<option>{k}</option>{/each}
-            </select></label>
-            <label>Turns<input class="input" type="number" min="0" max="999" required bind:value={duration}/></label>
-            <label>Expires<select class="input" bind:value={edge} disabled={!duration}>
-              <option value="start">At start</option><option value="end">At end</option>
-            </select></label>
-            {#if CONDITION_HELP[condition]}<p class="help">{CONDITION_HELP[condition]}</p>{/if}
-            <div class="status-actions">
-              <small>{duration?'Counts this combatant’s turns.':'Zero turns keeps it until removed.'}</small>
-              {#if x.conditions.includes(condition)}
-                <button type="button" class="btn small ghost" onclick={()=>{initiative.toggleCondition(x.id,condition);status=''}}>Remove</button>
-              {/if}
-              <button class="btn small" type="submit">Apply</button>
-              <button class="btn icon ghost" type="button" title="Cancel" onclick={()=>status=''}><Icon name="x" size={14}/></button>
-            </div>
-          </form>
+          {#key opened}<CombatantPanel {x} start={condition} close={()=>status=''}/>{/key}
         {:else if editing===x.id}
           <form class="stats" onsubmit={e=>{
             e.preventDefault();
@@ -367,7 +355,7 @@
         {/if}
       </li>
     {:else}
-      <li class="empty muted">Add your party and a few creatures, then press Start. Right-click anyone for conditions.</li>
+      <li class="empty muted">Add your party and a few creatures, then press Start. Double-click anyone for hit points and conditions.</li>
     {/each}
   </ol>
   {#if changes.length}
@@ -412,13 +400,8 @@
   .paired .row.labels{margin-bottom:-5px}
   .paired .hits{max-height:min(180px,22dvh)}
   .stats{display:flex;align-items:end;grid-column:1/-1;gap:5px;font-size:11px;padding:6px 0}
-  .stats.status{display:grid;grid-template-columns:minmax(0,2fr) 56px minmax(0,1.2fr)}
-  .status select{width:100%;font-size:12px;padding:4px}
-  .help{grid-column:1/-1;margin:0;font-size:12px;line-height:1.4;color:var(--ink-2)}
   .row .hp.bloodied{color:var(--danger)}
   .cond.owed{color:var(--danger);font-weight:600}
-  .status-actions{grid-column:1/-1;display:flex;align-items:center;gap:3px}
-  .status-actions small{font-size:11px;flex:1;color:var(--ink-2)}
   .stats label{min-width:0;flex:1}
   .stats input{display:block;width:100%;min-width:0;padding:4px 2px}
   .launch{flex:1;justify-content:center}

@@ -3,6 +3,8 @@
 import {changesBetween,reverseChange,type Change} from './combatLog';
 import {applyAmount,type Amount} from './damage';
 import {firstTurn,stepTurn} from './turns';
+import {CONDITION_HELP} from './damage';
+import {readOwn,renameOn,withOwn,type OwnCondition} from './ownConditions';
 import {tickConditions,type TurnEdge,type Timers} from './conditionTimers';
 import { wayfarer } from './wayfarer.svelte';
 import { kindOf } from './matching';
@@ -91,6 +93,26 @@ class Initiative {
   private history=$state.raw<Combat[]>([]);
   get previous(){return this.history.at(-1)}
   private loadedFor: string | null = null;
+
+  /** Conditions the DM added to this campaign. */
+  get own(){return readOwn(app.settings.ownConditions)}
+  /** Every condition there is to choose, the rules' own first. */
+  get conditions(){return [...CONDITIONS,...this.own.map(c=>c.name)]}
+  conditionHelp(name:string){return CONDITION_HELP[name]??this.own.find(c=>c.name===name)?.text??''}
+  /** Add a condition, or change the one called `was`. Creatures that have it follow. */
+  async saveOwn(next:OwnCondition,was=''){
+    const list=withOwn(this.own,next,was),name=next.name.trim();
+    await app.setSetting('ownConditions',list);
+    if(was&&was!==name)this.carry(was,name);
+  }
+  async removeOwn(name:string){
+    await app.setSetting('ownConditions',this.own.filter(c=>c.name!==name));
+    this.carry(name);
+  }
+  private carry(was:string,name?:string){
+    // Every row, so no short-circuit.
+    if(this.combat.list.filter(c=>renameOn(c,was,name)).length)this.save();
+  }
 
   /** Read the saved fight for the open world (once per world). */
   sync() {
@@ -248,7 +270,7 @@ class Initiative {
   private merge() {
     const current=this.current,at=this.combat.turn;
     const changed=mergeSummons(this.combat.list,wayfarer.party,{
-      uid,conditions:CONDITIONS,removed:this.combat.removed??[],
+      uid,conditions:this.conditions,removed:this.combat.removed??[],
       rolls:this.combat.started||wayfarer.requested,
     });
     // If the creature whose turn it was has gone, the next one is up.
@@ -631,7 +653,7 @@ class Initiative {
 
   setCondition(id:string,cond:string,rounds:number,ends:TurnEdge){
     const member=this.combat.list.find(c=>c.id===id);
-    if(!member||!CONDITIONS.includes(cond))return;
+    if(!member||!this.conditions.includes(cond))return;
     if(!member.conditions.includes(cond))member.conditions.push(cond);
     if(rounds>0){
       member.timers??={};
