@@ -2,11 +2,14 @@
   // Wayfarer sync as a pop-up over the tracker. The panel inside holds everything else.
   import {movable} from '../floating.svelte';
   import {onMount} from 'svelte';
+  import {app} from '../store.svelte';
   import WayfarerPanel from './WayfarerPanel.svelte';
   import {wayfarer} from './wayfarer.svelte';
   import {initiative,type Combat} from './initiative.svelte';
   let {combat,close}:{combat:Combat;close:()=>void}=$props();
   let dialog:HTMLDialogElement;
+  // Settings can be a window of its own, so the module can be switched off while this is open.
+  $effect(()=>{if(!app.moduleOn('wayfarer'))dialog.close()});
   onMount(()=>{
     dialog.showModal();
     wayfarer.open++;

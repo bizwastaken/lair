@@ -1,5 +1,6 @@
 // Core modules: the built-in tools and screens a DM can switch off per campaign
 // (setting `modulesOff`). Switching one off hides it and never deletes its data.
+// Extras (`extra`) start switched off in every campaign, until the DM adds them (setting `modulesOn`).
 // Parts that other tools rely on have `core` and are always on.
 import {modulesWithout,type Kind} from '../books.ts';
 export interface CoreModule {
@@ -8,6 +9,7 @@ export interface CoreModule {
   tools?:string[]; views?:string[]; options?:boolean;
   /** Why it can't be switched off. */ core?:string;
   /** Other tools with buttons that open it. */ usedBy?:string;
+  /** Not part of the standard app: off until the DM switches it on. */ extra?:boolean;
 }
 export const CORE_MODULES:CoreModule[]=[
   {id:'initiative',name:'Initiative',icon:'swords',group:'Table',tools:['Initiative'],options:true,text:'Track turns, hit points and conditions.'},
@@ -21,6 +23,7 @@ export const CORE_MODULES:CoreModule[]=[
   {id:'sidekick',name:'Sidekick',icon:'feather',group:'Table',tools:['Sidekick','Customise Sidekick'],text:'Roll names, people and places from your tables, with a DM Screen.'},
   {id:'threads',name:'Threads',icon:'message-square',group:'Table',tools:['Threads'],options:true,text:'Follow open quests, tasks and promises, and reply to them.'},
   {id:'quests',name:'Quest Journal',icon:'notebook-text',group:'Table',views:['quests'],text:'Follow each quest objective by objective, with the story so far.'},
+  {id:'wayfarer',name:'Wayfarer',icon:'globe',group:'Table',extra:true,text:'Connect to your campaign on the Wayfarer website to bring in players and their initiative rolls. Connect from the light on the Dashboard.'},
   {id:'encounters',name:'Encounter Builder',icon:'layers',group:'Preparation',tools:['Encounter Builder'],usedBy:'Initiative',options:true,text:'Balance fights against your party.'},
   {id:'statblocks',name:'Statblock Builder',icon:'scroll-text',group:'Preparation',tools:['Statblock Builder'],core:'Creatures are made and edited here',options:true,text:'Make and edit your own creatures.'},
   {id:'shops',name:'Shops',icon:'store',group:'Preparation',tools:['Shops'],options:true,text:'Stock shops and record sales.'},
@@ -37,9 +40,16 @@ export const CORE_MODULES:CoreModule[]=[
   {id:'previews',name:'Hover previews',icon:'eye',group:'Reference',options:true,text:'Show a short preview when you point at a link.'},
   {id:'history',name:'Note history',icon:'history',group:'Reference',options:true,text:'Show the button for old versions and deleted notes. Versions are kept either way.'}
 ];
-/** The switched-off modules: the DM's own choice, or what this kind of book starts without. */
-export function readOff(value:unknown,kind:Kind='campaign'):string[]{
-  return Array.isArray(value)?CORE_MODULES.filter(m=>!m.core&&value.includes(m.id)).map(m=>m.id):modulesWithout(kind);
+/** The switched-off modules: the DM's own choice, or what this kind of book starts without, and any extra not added. */
+export function readOff(value:unknown,kind:Kind='campaign',added?:unknown):string[]{
+  const off=Array.isArray(value)?value:modulesWithout(kind),on=Array.isArray(added)?added:[];
+  return CORE_MODULES.filter(m=>m.extra?!on.includes(m.id):!m.core&&off.includes(m.id)).map(m=>m.id);
+}
+/** The setting to save for one switch. Extras keep their own list, so a campaign made before them starts without them. */
+export function switched(id:string,on:boolean,off:string[],added:unknown):{key:'modulesOn'|'modulesOff';value:string[]}{
+  const list=(ids:string[],keep:boolean)=>[...ids.filter(m=>m!==id),...keep?[id]:[]];
+  if(CORE_MODULES.find(m=>m.id===id)?.extra)return {key:'modulesOn',value:list(Array.isArray(added)?added:[],on)};
+  return {key:'modulesOff',value:list(off.filter(m=>!CORE_MODULES.find(c=>c.id===m)?.extra),!on)};
 }
 export const moduleForTool=(name:string)=>CORE_MODULES.find(m=>m.tools?.includes(name));
 export const moduleForView=(name:string)=>CORE_MODULES.find(m=>m.views?.includes(name));

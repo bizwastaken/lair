@@ -686,6 +686,8 @@ Settings → General checks the public bizwastaken/lair GitHub releases. On desk
 
 ## Wayfarer
 
+Wayfarer is an extra module, so it is off until you want it. Choose **Modules → Switch on or off** and switch on **Wayfarer**. Each campaign has its own switch. While it is off, nothing about the website shows and Gamemaster never contacts it. Switching it off disconnects, and keeps the notes you matched to players for next time.
+
 The light at the far right of the Dashboard’s row is green while Wayfarer is connected, and red when it isn’t or when syncing fails. Click it, or choose **Wayfarer sync** from Initiative’s options menu, to open the Wayfarer pop-up, and select **Connect Wayfarer**. Initiative only mentions Wayfarer when there is a problem. **Open approval page** takes you to the website in your browser. Approve the code there, then choose **Check approval**. **Website** opens Wayfarer at any time. Choose a campaign where you are an owner or DM. Selecting a campaign while combat is active publishes that order immediately.
 
 Once a campaign is connected, **Player notes** lists its players. For each one, choose **Create new note** or one of your party notes, then **Save**. A note with a matching name is already chosen. **No note** is remembered too. If someone new comes across later, Gamemaster asks about them by itself, or after the fight if one is running. **Not now** asks again the next time you connect. New notes start with the player's name, class, level, AC, HP and other numbers from their sheet. Notes you already have aren't changed. Gamemaster remembers your choices. To change one, open the Wayfarer pop-up again.
@@ -718,7 +720,7 @@ Gamemaster draws everything a little smaller on a laptop, so about as much fits 
 
 Open Settings with the gear or **Ctrl/Cmd + ,**. It is a window you can work beside: drag its bar to move it, drag an edge or corner to resize it, and carry on using Gamemaster behind it. Double-click the bar to put it back in the middle. Drag it off the edge of Gamemaster, or press the pop-out button, to give it a window of its own that you can put on another screen. **Interface → Open settings in its own window** makes that the default. Note history works the same way. Create, the character journal, Roll for initiative and Wayfarer sync can be dragged by their headers, but stay inside Gamemaster. The box at the top searches every page.
 
-**Built-in modules** are the tools that come with Gamemaster. Switch one off to clear it from the sidebar, Modules panel, Tools menu, search and shortcuts for this campaign. Its data stays, and comes back when you switch it on. Templates, Roll Tables and the Statblock Builder are core: other tools rely on them, so they are always on. You can also do this from **Modules → Switch on or off**, which lists everything and can show only what is on or off.
+**Built-in modules** are the tools that come with Gamemaster. Switch one off to clear it from the sidebar, Modules panel, Tools menu, search and shortcuts for this campaign. Its data stays, and comes back when you switch it on. Templates, Roll Tables and the Statblock Builder are core: other tools rely on them, so they are always on. Wayfarer is marked **Extra**: it is off in every campaign until you switch it on. You can also do this from **Modules → Switch on or off**, which lists everything and can show only what is on or off.
 
 **Hotkeys** changes most shortcuts. A shortcut that is already taken is refused, and the arrow puts the original back.
 
