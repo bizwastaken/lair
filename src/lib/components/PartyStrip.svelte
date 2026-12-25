@@ -61,9 +61,11 @@
     </button>
   {/each}
   {#if !members.length&&!compact}
+    <!-- A short card in the look of the filled ones, so an empty party never leaves a tall blank box. -->
     <button class="member first" onclick={()=>app.newPartyMember(typeId)}>
-      <span class="face"><Icon name="plus" size={26} stroke={1.3}/>Add your first party member</span>
-      {@render blank()}
+      <span class="face"><Icon name="user-round" size={34} stroke={1.2}/></span>
+      <span class="who"><b>Add a party member</b><small>Their picture and stats will show here.</small></span>
+      <span class="plus"><Icon name="plus" size={18}/></span>
     </button>
   {:else}
     <button class="add" title="Add party member" aria-label="Add party member" onclick={()=>app.newPartyMember(typeId)}>
@@ -78,10 +80,13 @@
   .member:hover{border-color:var(--accent)}
   .face{aspect-ratio:1;display:grid;place-items:center;color:var(--ink-3);background:var(--bg-input) center 20%/cover;border-bottom:1px solid var(--line-strong)}
   .waiting{visibility:hidden}
-  /* As wide as a card with the add button beside it. */
-  .first{max-width:min(236px,calc(100% - 56px));border-style:dashed;box-shadow:none}
-  .first .face{align-content:center;gap:10px;padding:0 14px;font-size:13px;text-align:center;color:var(--ink-2);background:none;border-color:transparent}
-  .first:hover .face{color:var(--accent)}
+  .first{flex:0 1 440px;max-width:none;flex-direction:row;align-items:center;min-height:84px}
+  .first .face{align-self:stretch;flex:none;width:84px;aspect-ratio:auto;border-bottom:0;border-right:1px solid var(--line-strong)}
+  .first .who{flex:1;padding:10px 4px 10px 16px}
+  .first b{white-space:normal}
+  .first small{font-size:12.5px;line-height:1.35}
+  .plus{flex:none;display:grid;place-items:center;width:34px;height:34px;margin:0 14px 0 8px;color:var(--accent-ink);background:var(--accent);border-radius:var(--radius-sm)}
+  .first:hover .plus{background:var(--accent-lite)}
   /* A short window keeps the calendar in view. */
   @media(max-height:820px){.face{aspect-ratio:3/2}}
   .who{min-width:0;display:grid;gap:3px;padding:11px 13px 0}
