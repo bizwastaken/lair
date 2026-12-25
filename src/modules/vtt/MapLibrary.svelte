@@ -46,7 +46,7 @@
   function holds(m:BattleMap){
     const s=app.settings['battle.'+m.id] as Partial<Scene>|undefined;
     const count=(n:number|undefined,one:string)=>n?[n+' '+one+(n===1?'':'s')]:[];
-    return count(s?.notes?.length,'note').join('');
+    return [...count(s?.tokens?.length,'token'),...count(s?.notes?.length,'note')].join(', ');
   }
   /** Folders to move something to. A folder is never offered itself or what is inside it. */
   function places(at:string,move:(folder:string)=>void,skip?:string):MenuItem[]{

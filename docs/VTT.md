@@ -21,7 +21,7 @@ The virtual tabletop is built as a self-contained module. Read [AGENTS.md](../AG
 ## Expected features
 
 1. Scenes: a battle map image with a grid (square or hex, adjustable size and offset).
-2. No creature tokens: the owner uses real minis. `scene.tokens` holds ones made by older versions; they are only drawn, moved and removed.
+2. Tokens: optional, made from the folded list under Notes, with HP, conditions and a link to a combatant by its `id`.
 3. Fog of war: manual reveal and hide brushes. Dynamic lighting is optional.
 4. Measurement and AoE templates.
 5. **Player view:** a second Tauri window (label `player`) for a TV or second screen, showing the map without the DM's secrets. Sync the windows with Tauri events.
@@ -39,6 +39,7 @@ The virtual tabletop is built as a self-contained module. Read [AGENTS.md](../AG
 - `grounds.ts` names the built-in grounds. `ground:grass-tv` is 48 × 27 squares at 3840 × 2160, one inch a square on a 55-inch TV; `ground:grass` is the older 24 × 16 picture. Keep both: maps are saved by these names. Draw them again with `make(kind)` in `scripts/make-grounds.html`.
 - `tv_fullscreen` in `lib.rs` moves the window to a display the DM isn't using. In the browser preview the page uses its own full screen.
 - A map can be a video or an animated GIF, WebP, PNG or AVIF (`src/lib/moving.ts`, `mapFile.ts`, `src-tauri/src/moving.rs`). Its image is then a path in `<world>/moving-maps/`, with a still at the same path plus `.webp`. `mapPicture` and `mapStill` return the still; `MovingMap.svelte` plays the file as HTML under the SVG, because WebKit misplaces video inside one. The fog stays in the SVG above it. MP4 (H.264) plays on both Windows and Mac.
+- The owner plays with real minis on a flat TV and mostly won't use creature tokens, but wants the functionality kept (22 December 2026). Keep them folded away and off the player screen.
 - `TvScreen` with `peek` is the small live picture in `TvControls`. It must draw what the TV draws, so change both through the one component.
 - `slideView` moves the TV by whole squares, so minis on the glass keep standing on squares. Use it for anything that moves the TV's view.
 - On the DM's map B only ever blacks the TV out. Showing the map takes a click.

@@ -1,8 +1,9 @@
 <script lang="ts">
   import {untrack,type Snippet} from 'svelte';
   import {app} from '../../lib/store.svelte';
+  import {api} from '../../lib/api';
   import {beforeClosing} from '../../lib/unsaved';
-  import {initiative} from '../../lib/tools/initiative.svelte';
+  import {initiative, type Combatant} from '../../lib/tools/initiative.svelte';
   import {detached} from '../../lib/panes.svelte';
   import Icon from '../../lib/components/Icon.svelte';
   import type {BattleMap} from '../../lib/types';
@@ -84,10 +85,11 @@
   /** Where the right-click wheel is open, on screen and on the map. */
   let wheel=$state.raw<{x:number;y:number}>();
   let wheelSpot:Point|undefined;
-  /** Older maps can hold creature tokens. They still show and can be moved or removed, but no new ones are made. */
-  let current=$state('');
+  let current=$state(''), name=$state(''), foe=$state(true), query=$state('');
   const selected=$derived(scene.tokens.find(t=>t.id===current));
+  const combat=$derived(initiative.combat.list.find(c=>c.id===selected?.combat));
   const size=$derived(1200/scene.grid);
+  const roster=$derived(app.pages.filter(p=>['character','creature'].includes(p.type_id) && p.title.toLowerCase().includes(query.trim().toLowerCase())).slice(0,12));
   type Tool='Move'|'Party'|'Measure'|'Area'|'Wall'|'Door'|'Reveal'|'Hide'|'Note'|'Remove';
   const hotkeys={v:'Move',p:'Party',m:'Measure',a:'Area',w:'Wall',d:'Door',r:'Reveal',h:'Hide',n:'Note',x:'Remove'} as const;
   const kinds:[AreaKind,string,string][]=[['circle','Circle','circle'],['cone','Cone','triangle'],['line','Line','minus'],['square','Square','square']];
@@ -126,6 +128,8 @@
   let shelf=$state('');
   let drag=$state.raw<{sx:number;sy:number;note?:Point;area?:Area;start:Point;origin?:Point;party?:Point;frame?:Point;pointer:number;pan:boolean}>();
   let failed=$state(false), aligning=$state(false), span=$state(5), brushSize=$state(1.4);
+  let amount=$state(1);
+  $effect(()=>{if(current)amount=1});
   let past=$state.raw<Scene[]>([]), future=$state.raw<Scene[]>([]);
   let saved=untrack(()=>$state.snapshot(scene));
   let revision=0;
@@ -280,12 +284,64 @@
     zoom=Math.max(zoomRange.min,Math.min(zoomRange.max,zoom*factor));
     pan=camera(zoom,{x:p.x-(p.x-pan.x)*before/zoom,y:p.y-(p.y-pan.y)*before/zoom},height);
   }
+  function add(label:string,enemy:boolean,page?:string,c?:Combatant,at?:Point,cells=1){
+    if(!label.trim())return;
+    const id=crypto.randomUUID();
+    let p=place(at??{x:pan.x+600/zoom,y:pan.y+height/2/zoom},scene,height,cells);
+    const center=p;
+    for(let i=0;i<Math.min(800,scene.grid*height/size) && scene.tokens.some(t=>Math.hypot(t.x-p.x,t.y-p.y)<size*((t.cells??1)+cells)*.46);i++){
+      const ring=Math.floor(Math.sqrt(i))+1;
+      const angle=i*2.4;
+      p=place({x:center.x+Math.round(ring*Math.cos(angle))*size,y:center.y+Math.round(ring*Math.sin(angle))*size},scene,height,cells);
+    }
+    scene.tokens.push({...p,id,cells,name:label.trim(),foe:enemy,page,combat:c?.id});
+    current=id;noteId='';name='';mode('Move');toTop();save();
+  }
   function drop(e:DragEvent){
     e.preventDefault();
     const title=e.dataTransfer?.getData('text/lair-page');
     if(!title)return;
     const page=app.pageByTitle.get(title.toLowerCase());
     if(page)addNote(point(e),page.id);
+  }
+  function duplicate(t:Token){
+    let i=2;
+    const base=t.name.replace(/ #\d+$/,'');
+    while(scene.tokens.some(t=>t.name===base+' #'+i))i++;
+    add(base+' #'+i,t.foe,t.page,undefined,t,t.cells);
+  }
+  function resize(t:Token,cells:number){
+    t.cells=cells;Object.assign(t,place(t,scene,height,cells));save();
+  }
+  function attach(t:Token,c:Combatant){
+    // Map history should never unlink a combatant or roll back their live stats.
+    t.combat=c.id;
+    for(const entry of [...past,...future]){
+      const token=entry.tokens.find(v=>v.id===t.id);
+      if(token)token.combat=c.id;
+    }
+    saved=$state.snapshot(scene);persist();
+  }
+  function focusToken(t:Token){
+    mode('Move');current=t.id;toTop();
+    if(zoom>1)pan={x:t.x-600/zoom,y:t.y-height/2/zoom};
+  }
+  async function link(t:Token){
+    if(t.page){
+      const world=app.worldPath;
+      const p=await api.getPage(t.page);
+      if(world!==app.worldPath||!scene.tokens.includes(t)||t.combat && initiative.combat.list.some(c=>c.id===t.combat))return;
+      if(p){
+        const party=p.subtype==='Party member';
+        const existing=party?initiative.combat.list.find(c=>c.page===p.id):undefined;
+        const c=existing??initiative.addFromPage(p,party?'party':t.foe?'foe':'ally');
+        attach(t,c);return;
+      }
+    }
+    initiative.addCustom(t.name,t.foe?'foe':'ally');
+    const c=initiative.combat.list.at(-1)!;
+    
+    attach(t,c);
   }
   function corner(p:Point,free=false){
     function axis(n:number,offset:number,max:number){
@@ -351,7 +407,7 @@
       drag={...at,note:mark&&{x:mark.x,y:mark.y},area:area&&$state.snapshot(area),pan:false};
       return;
     }
-    if(tool==='Move'&&!aligning&&e.button===0&&!spacebar){current=id;noteId='';opened=undefined}
+    if(tool==='Move'&&!aligning&&e.button===0&&!spacebar){current=id;noteId='';opened=undefined;if(id)toTop()}
     const origin=!panning&&!aligning&&tool==='Move'&&selected?{x:selected.x,y:selected.y}:undefined;
     drag={...at,origin,pan:panning};
     if(panning)return;
@@ -549,7 +605,7 @@
   }
   export function clearable():MenuItem[]{
     const doors=scene.walls.length,parts:[number,string,string,string,()=>void][]=[
-      [scene.tokens.length,'Old tokens','users','Tokens',()=>{scene.tokens=[]}],
+      [scene.tokens.length,'Tokens','users','Tokens',()=>{scene.tokens=[]}],
       [scene.notes.length,'Notes','notebook-text','Notes',()=>{scene.notes=[]}],
       [doors,'Walls, doors and windows','brick-wall','Walls',()=>{scene.walls=[]}],
       [scene.areas.length,'Spell areas','flame','Spell areas',()=>{scene.areas=[]}],
@@ -582,7 +638,7 @@
       return {items:[{label:'Open',icon:kind.icon,run:()=>findNote(n)},{label:n.done?'Not '+kind.done.toLowerCase():kind.done,icon:n.done?'rotate-ccw':'check',run:()=>{n.done=!n.done;save()}}],remove:gone('note',()=>removeNote(n))};
     }
     const t=scene.tokens.find(v=>v.id===id('token'));
-    if(t)return {items:[],remove:gone(t.name,()=>remove(t))};
+    if(t)return {items:[{label:'Copy token',icon:'copy',run:()=>duplicate(t)}],remove:gone(t.name,()=>remove(t))};
     if(target.closest?.('[data-party]'))return {items:[],remove:gone('party marker',()=>{scene.party=undefined;save()})};
     const at=id('wall'),wall=at?scene.walls[+at]:undefined;
     if(wall){
@@ -670,7 +726,7 @@
       {id:'grid',icon:'grid-3x3',label:'Grid',key:'G',on:gridOpen,run:()=>{const open=!gridOpen;mode('Move');gridOpen=open}},
       {id:'notes',icon:'notebook-text',label:'Notes',key:'N',on:tool==='Note',items:[
         ...(Object.keys(noteKinds) as NoteKind[]).map(k=>({pick:true,icon:noteKinds[k].icon,label:noteKinds[k].label,on:tool==='Note'&&noteKind===k,run:()=>{noteKind=k;mode('Note')}})),
-        {icon:'list',label:'List them',under:'On this map',on:listing,run:()=>list(!listing)},
+        {icon:'list',label:'Notes and tokens',under:'On this map',on:listing,run:()=>list(!listing)},
       ]},
       {id:'weather',icon:scene.weather==='none'?'cloud-sun':weatherIcons[scene.weather],label:'Weather',on:false,items:[
         ...(Object.keys(weathers) as WeatherKind[]).map(w=>({icon:weatherIcons[w],label:weathers[w],on:scene.weather===w,run:()=>{setWeather(scene,w);save()}})),
@@ -697,6 +753,7 @@
       picks:gridOpen||shelf&&shelf===group?.id?[]:group?.items?.filter(i=>i.pick)??[]};
   });
   const hasOptions=$derived(gridOpen||['Area','Party'].includes(tool)||fogging&&(reach==='brush'||tool==='Reveal'&&!covered(scene))||tool==='Wall'||tool==='Door'&&!!scene.walls.length);
+  let tokensOpen=$state(untrack(()=>!!scene.tokens.length));
   let unreadable=$state(false);
   untrack(fit);
 </script>
@@ -826,11 +883,13 @@
         </g>
       {/if}
       {#each scene.tokens as t (t.id)}
+        {@const c=t.combat?initiative.combat.list.find(v=>v.id===t.combat):undefined}
+        {@const active=!!c && c.id===initiative.current?.id}
         {@const portrait=t.page?app.pageById.get(t.page)?.banner:undefined}
         {@const d=size*(t.cells??1)}
         <g transform={'translate('+t.x+','+t.y+')'} data-token={t.id}>
-          <title>{t.name}. Only you see it. Right-click to remove.</title>
-          {#if current===t.id}<circle r={d*.51} fill="none" stroke="var(--accent)" stroke-width={size*.07}/>{/if}
+          <title>{t.name}{c?' · HP '+c.hp+' · AC '+c.ac+' '+c.conditions.join(', '):''}</title>
+          {#if active||current===t.id}<circle r={d*.51} fill="none" stroke={active?'var(--brass)':'var(--accent)'} stroke-width={size*.07}/>{/if}
           <circle r={d*.46} fill="var(--mat-dark)" stroke="var(--on-art)" stroke-width={size*.02}/>
           <circle r={d*.4} fill={t.foe?'var(--foe)':'var(--ally)'} stroke="var(--brass)" stroke-width={size*.04}/>
           <text text-anchor="middle" y={d*.13} font-size={d*.39} font-weight="600" fill="var(--on-art)">{t.name.split(/\s+/).slice(0,2).map(n=>n[0]).join('').toUpperCase()}</text>
@@ -838,6 +897,11 @@
             <clipPath id={'portrait-'+t.id}><circle r={d*.34}/></clipPath>
             <image href={app.asset(portrait)} x={-d*.34} y={-d*.34} width={d*.68} height={d*.68} preserveAspectRatio="xMidYMid slice" clip-path={'url(#portrait-'+t.id+')'}/>
           {/if}
+          {#if c&&c.max>0&&scene.bars}
+            <rect x={-d*.34} y={d*.32} width={d*.68} height={size*.09} fill="var(--mat-dark)"/>
+            <rect x={-d*.34} y={d*.32} width={d*.68*Math.max(0,Math.min(1,c.hp/c.max))} height={size*.09} fill={c.hp*2<=c.max?'var(--foe)':'var(--brass)'}/>
+          {/if}
+          {#if c?.conditions.length}<circle cx={d*.33} cy={-d*.33} r={size*.105} fill="var(--brass)" stroke="var(--mat-dark)" stroke-width={size*.035}/>{/if}
           {#if scene.labels}
             <text pointer-events="none" text-anchor="middle" y={d*.49+size*.22} font-size={size*.26} font-weight="600" fill="var(--on-art)" stroke="var(--mat-dark)" paint-order="stroke" stroke-width={size*.08}>{t.name}</text>
           {/if}
@@ -904,13 +968,14 @@
       {:else if line&&!building}<b>{readout(line.a,line.b)} </b>
       {:else if !listing&&!table.rail}<button title="Or press Q" onclick={()=>openWheel()}>Right-click for tools</button>{/if}
       {#if failed}<button onclick={persist}>Save failed · Retry</button>{/if}
-      {#if !listing&&!table.rail}<button onclick={()=>list(true)}>Notes</button>{/if}
+      {#if !listing&&!table.rail}<button onclick={()=>list(true)}>Notes and tokens</button>{/if}
     </footer>
     {/if}
-    {#if initiative.current&&table.turnBar}
+    {#if initiative.current&&!listing&&table.turnBar}
+      {@const active=scene.tokens.find(t=>t.combat===initiative.current?.id)}
       <div class="corner turn" class:beside={table.rail} class:further={!!shelf}>
         <span>Round {initiative.combat.round}</span>
-        <b>{initiative.current.name}</b>
+        {#if active}<button title="Find on the map" onclick={()=>focusToken(active)}>{initiative.current.name}</button>{:else}<b>{initiative.current.name}</b>{/if}
         <button class="next" onclick={()=>initiative.next()}>{initiative.combat.paused?'Resume':'Next turn'}</button>
       </div>
     {/if}
@@ -923,7 +988,7 @@
       align={()=>{mode('Move');settings=false;gridOpen=aligning=true}}
       start={()=>app.setSetting('vttStartV1',startFrom($state.snapshot(scene))).then(()=>app.notify('New battlemaps will use these settings.')).catch(()=>app.notify('Could not save that.','error'))}/>
   {/if}
-  {#if (listing||note||chosen)&&!tv.panel&&!settings}
+  {#if (listing||selected||note||chosen)&&!tv.panel&&!settings}
   <aside bind:this={panel} class:peek={!listing} class:peek2={!!chosen&&!note} class:writes={!!note} class:wide={!!note&&wide}>
     {#if note}
       {#key note.id}<NoteCard {note} change={(edit,typing)=>{edit(note!);if(typing)typed();else save()}} remove={()=>removeNote(note!)} {wide} {widen} onclose={()=>noteId=''}/>{/key}
@@ -932,13 +997,90 @@
       <section class="barrier"><WallCard wall={w} unit={scene.unit} others={alike(w)-1} change={edit=>{edit(w);look();save()}}
         all={()=>{const n=matchAll(scene.walls,w);look();save();app.notify(n+(n===1?' other changed.':' others changed.'))}} remove={()=>dropWall(w)} onclose={()=>opened=undefined}/></section>
     {:else}
-    <button class="shut" title="Close" aria-label="Close" onclick={()=>list(false)}><Icon name="x" size={15}/></button>
+    <button class="shut" title="Close" aria-label="Close" onclick={()=>{if(listing)list(false);current='';noteId=''}}><Icon name="x" size={15}/></button>
+    {#if listing&&initiative.combat.list.length}
+      <section>
+        <h3><Icon name="swords" size={15}/> {initiative.current?'Round '+initiative.combat.round:'Initiative'}</h3>
+        {#if initiative.current}
+          {@const active=scene.tokens.find(t=>t.combat===initiative.current?.id)}
+          {#if active}<button class="entry chosen" title="Find active token" onclick={()=>focusToken(active)}><Icon name="compass" size={16}/>{initiative.current.name}</button>
+          {:else}<strong>{initiative.current.name}</strong>{/if}
+        {/if}
+        <button class="btn primary" onclick={()=>initiative.next()}>{initiative.combat.paused?'Resume combat':initiative.current?'Next turn':'Start combat'}</button>
+      </section>
+    {/if}
+    {#if selected}
+      {@const token=selected}
+      <section>
+        <h3>{token.name}</h3>
+        <div class="actions">
+          <select class="input" aria-label="Token size" value={token.cells??1} onchange={e=>resize(token,+e.currentTarget.value)}>
+            {#each [1,2,3,4] as n}<option value={n}>{n} × {n}</option>{/each}
+          </select>
+          <button class="btn small" onclick={()=>duplicate(token)}><Icon name="copy" size={14}/>Duplicate</button>
+        </div>
+        {#if combat}
+          {@const c=combat}
+          <div class="stats">
+            <label>HP<input type="number" min="0" aria-label="Current HP" value={c.hp} onchange={e=>initiative.update(c.id,{hp:Math.max(0,+e.currentTarget.value)})}/></label>
+            <label>Max<input type="number" min="0" aria-label="Maximum HP" value={c.max} onchange={e=>initiative.update(c.id,{max:Math.max(0,+e.currentTarget.value)})}/></label>
+            <label>AC<input type="number" min="0" aria-label="Armor class" value={c.ac} onchange={e=>initiative.update(c.id,{ac:Math.max(0,+e.currentTarget.value)})}/></label>
+          </div>
+          {#if c.temp}<span>{c.temp} temp HP</span>{/if}
+          <select class="input" aria-label="Toggle condition" onchange={e=>{initiative.toggleCondition(c.id,e.currentTarget.value);e.currentTarget.value=''}}>
+            <option value="" disabled selected>Conditions</option>
+            {#each initiative.choices(c.conditions) as cond}<option value={cond}>{c.conditions.includes(cond)?'Remove ':'Add '}{cond}</option>{/each}
+          </select>
+          {#if c.conditions.length}<span>{c.conditions.join(', ')}</span>{/if}
+          <div class="actions">
+            <button class="btn small" disabled={!amount||amount<1} onclick={()=>initiative.hurt(c.id,amount)}>−{amount} HP</button>
+            <input type="number" aria-label="Damage or healing" min="1" bind:value={amount}/>
+            <button class="btn small" disabled={!amount||amount<1} onclick={()=>initiative.hurt(c.id,-amount)}>+{amount} HP</button>
+          </div>
+        {:else}
+          <label><input type="checkbox" bind:checked={token.foe} onchange={save}/> Hostile token</label>
+          <button class="btn" onclick={()=>link(token)}>Add to initiative</button>
+        {/if}
+        {#if token.page&&app.pages.some(p=>p.id===token.page)}<button class="entry" onclick={()=>app.go({name:'page',id:token.page!})}>Open notes</button>{/if}
+        <button class="entry" onclick={()=>remove(token)}>Remove from map</button>
+      </section>
+    {/if}
+    {#if listing}
     <section>
       <h3><Icon name="notebook-text" size={15}/> Notes on this map</h3>
       {#each scene.notes as n (n.id)}
         <div class="line" class:over={n.done}><button class="entry" onclick={()=>findNote(n)}><span class="mark" style:--kind={kindOf(n).ink}><Icon name={kindOf(n).icon} size={14}/></span><span class="cut">{noteTitle(n)}</span></button><button class="off" title="Remove note" aria-label="Remove note" onclick={()=>removeNote(n)}><Icon name="trash-2" size={14}/></button></div>
       {:else}<span class="aside">Right-click the map and choose Note, or drag a note here from the sidebar.</span>{/each}
     </section>
+    <details bind:open={tokensOpen}>
+      <summary>Creature tokens{scene.tokens.length?' · '+scene.tokens.length:''}</summary>
+      <section>
+      <span>Only you see these. The TV never shows them.</span>
+      <div class="reserves">
+        {#each initiative.combat.list as c}
+          {#if !scene.tokens.some(t=>t.combat===c.id)}<button class="entry" onclick={()=>add(c.name,c.side==='foe',c.page,c)}>+ {c.name}</button>{/if}
+        {/each}
+      </div>
+      <label><input type="checkbox" bind:checked={scene.labels} onchange={save}/> Show names on map</label>
+      <label><input type="checkbox" bind:checked={scene.bars} onchange={save}/> Show health bars</label>
+      {#each scene.tokens as t}
+        <button class="entry" class:chosen={current===t.id} onclick={()=>focusToken(t)}>
+          <i style:background={t.foe?'var(--foe)':'var(--ally)'}></i>{t.name}
+        </button>
+      {/each}
+      <form onsubmit={e=>{e.preventDefault();add(name,foe)}}>
+        <input class="input" required placeholder="Token name" bind:value={name}/>
+        <label><input type="checkbox" bind:checked={foe}/> Hostile</label>
+        <button class="btn primary" disabled={!name.trim()}>Place</button>
+      </form>
+      <input class="input" placeholder="Find character or creature" bind:value={query}/>
+      {#if query.trim()}
+        {#each roster as p}<button class="entry" onclick={()=>{add(p.title,p.type_id==='creature',p.id);query=''}}>+ {p.title}</button>
+        {:else}<span>No matching pages</span>{/each}
+      {/if}
+      </section>
+    </details>
+    {/if}
     {/if}
   </aside>
   {/if}
@@ -967,6 +1109,14 @@ svg.glide{overflow:visible}
 button{font:inherit;color:inherit}
 .entry{padding:6px 8px;border-radius:var(--radius-sm)}
 .corner button:hover,.entry:hover,.chosen{background:color-mix(in srgb,var(--accent) 12%,transparent);color:var(--accent)}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.stats label{min-width:0;align-items:start;flex-direction:column}
+.stats input[type=number]{width:100%}
+.reserves{max-height:110px;overflow:auto}
+.reserves:empty{display:none}
+.actions{display:flex;align-items:center;gap:5px}
+.actions input,.actions select{flex:1;min-width:0}
+.actions button{white-space:nowrap}
 .mat.panning{cursor:grabbing}
 .mat:not(.building) .wall{opacity:.6}
 .grab{cursor:grab}
@@ -989,6 +1139,9 @@ button{font:inherit;color:inherit}
 .aside{color:var(--ink-2)}
 .off{margin-left:auto;padding:2px}
 .door{cursor:pointer}
+details{border-bottom:1px solid var(--line-strong)}
+details section{border:0;padding-top:0}
+summary{padding:13px 15px;cursor:pointer;color:var(--ink-2)}
 aside{position:absolute;z-index:3;top:12px;right:12px;bottom:12px;width:min(288px,calc(100% - 24px));padding-bottom:var(--pet-clearance,0px);overflow:auto;border:1px solid var(--line-strong);background:var(--bg-note);box-shadow:0 10px 30px #0005}
 aside.peek{bottom:auto;max-height:calc(100% - 70px);padding-bottom:0}
 .shut{position:absolute;top:10px;right:8px;z-index:1;padding:6px;color:var(--ink-2)}
@@ -1004,7 +1157,10 @@ section{display:grid;gap:8px;padding:15px;border-bottom:1px solid var(--line-str
 h3{display:flex;gap:8px;align-items:center;font:600 20px var(--font-display);margin:0 0 5px;color:var(--accent)}
 .field{font:13px var(--font-ui);color:var(--ink)}
 .entry{text-align:left;display:flex;align-items:center;gap:9px}
+i{height:10px;width:10px;border-radius:50%;flex:none}
+form{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between}
 input{accent-color:var(--accent);min-width:0}
+input.input{width:100%;font-size:13px}
 input[type=number]{width:70px;background:var(--bg-input);color:inherit;border:1px solid var(--line);padding:4px}
 input[type=range]{width:72px}
 label{display:flex;align-items:center;gap:5px}
