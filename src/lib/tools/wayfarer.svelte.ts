@@ -114,6 +114,9 @@ class Wayfarer {
     this.listen();
   }
 
+  /** One character's items and coins, from their saved sheet. */
+  inventory(character:string) { return api.wayfarer('inventory', { id:this.linked, token:this.token, character }); }
+
   /** Close the request with the totals the fight is using. Late players can no longer roll. */
   async settle(totals:Record<string,number>) {
     const { linked:id, token, request:requestId, generation } = this;

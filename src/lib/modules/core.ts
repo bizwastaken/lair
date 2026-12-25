@@ -23,7 +23,7 @@ export const CORE_MODULES:CoreModule[]=[
   {id:'sidekick',name:'Sidekick',icon:'feather',group:'Table',tools:['Sidekick','Customise Sidekick'],text:'Roll names, people and places from your tables, with a DM Screen.'},
   {id:'threads',name:'Threads',icon:'message-square',group:'Table',tools:['Threads'],options:true,text:'Follow open quests, tasks and promises, and reply to them.'},
   {id:'quests',name:'Quest Journal',icon:'notebook-text',group:'Table',views:['quests'],text:'Follow each quest objective by objective, with the story so far.'},
-  {id:'wayfarer',name:'Wayfarer',icon:'globe',group:'Table',extra:true,text:'Connect to your campaign on the Wayfarer website to bring in players and their initiative rolls. Connect from the light on the Dashboard.'},
+  {id:'wayfarer',name:'Wayfarer',icon:'globe',group:'Table',tools:['Party Inventory'],extra:true,text:'Connect to your campaign on the Wayfarer website to bring in players, their initiative rolls and their inventories. Connect from the light on the Dashboard.'},
   {id:'encounters',name:'Encounter Builder',icon:'layers',group:'Preparation',tools:['Encounter Builder'],usedBy:'Initiative',options:true,text:'Balance fights against your party.'},
   {id:'statblocks',name:'Statblock Builder',icon:'scroll-text',group:'Preparation',tools:['Statblock Builder'],core:'Creatures are made and edited here',options:true,text:'Make and edit your own creatures.'},
   {id:'shops',name:'Shops',icon:'store',group:'Preparation',tools:['Shops'],options:true,text:'Stock shops and record sales.'},

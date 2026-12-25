@@ -6,6 +6,7 @@
 import type { BattleMap, Board, BoardSummary, Graph, MapSummary, WorldMap, Page, PageSummary, PageType, Relation, SearchHit, Settings } from '../types';
 import type { Book } from '../books';
 import type { WebMember } from '../tools/webParty';
+import type { WebItem } from '../tools/partyBags';
 import { tauriApi } from './tauri';
 import { localApi } from './local';
 
@@ -78,9 +79,10 @@ export interface LairApi {
   removeSong(rel: string): Promise<void>;
   /** One-time import of an Obsidian vault folder into the open world. */
   importObsidian(vault: string): Promise<ImportReport>;
-  wayfarer(action:'start'|'poll'|'campaigns'|'publish'|'disconnect'|'party'|'ask'|'rolls'|'commit'|'cancel', params?: Record<string,unknown>): Promise<{
+  wayfarer(action:'start'|'poll'|'campaigns'|'publish'|'disconnect'|'party'|'ask'|'rolls'|'commit'|'cancel'|'inventory', params?: Record<string,unknown>): Promise<{
     userCode?:string; deviceSecret?:string; pending?:boolean; token?:string; campaigns?:{id:string;name:string;role:string}[]; ok?:boolean;
-    revision?:string; unchanged?:boolean; party?:WebMember[]; id?:string; characters?:string[]; values?:Record<string,number>; closed?:boolean
+    revision?:string; unchanged?:boolean; party?:WebMember[]; id?:string; characters?:string[]; values?:Record<string,number>; closed?:boolean;
+    items?:WebItem[]; coins?:Record<string,unknown>
   }>;
   exportMarkdown(name: string, text: string): Promise<boolean>;
   /** URL for an image stored as a path relative to the world folder. */

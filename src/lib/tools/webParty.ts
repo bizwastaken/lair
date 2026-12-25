@@ -21,7 +21,7 @@ export interface WebSheet {
   classes?: { name: string; level: number }[];
   passives?: { perception?: number; investigation?: number; insight?: number };
 }
-export interface WebMember { characterId: string; name: string; connected?: boolean; summons?: WebSummon[]; /** The person playing. */ player?: string; sheet?: WebSheet }
+export interface WebMember { characterId: string; name: string; connected?: boolean; summons?: WebSummon[]; /** The person playing. */ player?: string; sheet?: WebSheet; /** Goes up each time their sheets are saved. */ saved?: number }
 export interface SummonLink {
   owner: string;
   key: string;

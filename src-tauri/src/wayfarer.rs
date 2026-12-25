@@ -10,6 +10,11 @@ fn campaign_url(id: &str, part: &str) -> Result<String, String> {
     Ok(format!("{API}/campaigns/{id}/{part}"))
 }
 
+fn character_url(campaign: &str, character: &str) -> Result<String, String> {
+    campaign_url(character, "")?;
+    campaign_url(campaign, &format!("characters/{character}"))
+}
+
 fn page_url(code: Option<&str>) -> Result<String, String> {
     match code {
         None => Ok("https://wayfarerclient.party/".into()),
@@ -47,10 +52,31 @@ fn party_view(party: &Value) -> Value {
         .filter(|m| m["characterId"].is_string())
         .map(|m| json!({
             "characterId":m["characterId"], "name":m["name"], "connected":m["connected"],
-            "summons":m["stats"]["summons"], "player":m["displayName"], "sheet":sheet(&m["stats"])
+            "summons":m["stats"]["summons"], "player":m["displayName"], "sheet":sheet(&m["stats"]),
+            "saved":m["characterRevision"]
         }))
         .collect();
     json!({"revision":party["revision"], "party":members})
+}
+
+/// One character's items and coins. Notes and everything else on the sheet stay behind.
+fn inventory_view(reply: &Value) -> Value {
+    let pc = &reply["character"];
+    let items: Vec<Value> = pc["equipment"].as_array().into_iter().flatten()
+        .filter(|i| i.is_object())
+        .map(|i| {
+            let mut row: serde_json::Map<_, _> = ["item", "name", "qty", "equipped", "attuned", "id", "in"].iter()
+                .filter(|key| !i[**key].is_null())
+                .map(|key| (key.to_string(), i[*key].clone()))
+                .collect();
+            // An item the player renamed.
+            if let Some(name) = i["overrides"]["name"].as_str() {
+                row.insert("name".into(), name.into());
+            }
+            row.into()
+        })
+        .collect();
+    json!({"items":items, "coins":pc["currency"]})
 }
 
 /// Open the Wayfarer website, or its approval page for a pairing code.
@@ -92,6 +118,11 @@ pub async fn wayfarer(action: String, params: Value) -> Result<Value, String> {
                 _ => request,
             }
         }
+        "inventory" => {
+            let id = params["id"].as_str().ok_or("Missing campaign")?;
+            let character = params["character"].as_str().ok_or("Missing character")?;
+            client.get(character_url(id, character)?)
+        }
         _ => return Err("Unsupported Wayfarer operation".into()),
     };
     let request = if matches!(action.as_str(), "start" | "poll") {
@@ -107,7 +138,11 @@ pub async fn wayfarer(action: String, params: Value) -> Result<Value, String> {
         return Err(format!("Wayfarer returned {}", response.status()));
     }
     let body: Value = response.json().await.map_err(|_| "Invalid Wayfarer response")?;
-    Ok(if action == "party" { party_view(&body) } else { body })
+    Ok(match action.as_str() {
+        "party" => party_view(&body),
+        "inventory" => inventory_view(&body),
+        _ => body,
+    })
 }
 
 #[test]
@@ -138,8 +173,19 @@ fn initiative_actions_only_send_their_own_fields() {
 #[test]
 fn party_keeps_only_names_summons_and_sheet_numbers() {
     let view = party_view(&json!({"revision":"abc", "party":[
-        {"characterId":"a", "name":"Ari", "displayName":"Dana", "connected":true, "portrait":{"url":"x"}, "currency":{"gp":9}, "stats":{"hp":3, "exhaustion":1, "summons":[{"id":"w"}]}},
+        {"characterId":"a", "characterRevision":7, "name":"Ari", "displayName":"Dana", "connected":true, "portrait":{"url":"x"}, "currency":{"gp":9}, "stats":{"hp":3, "exhaustion":1, "summons":[{"id":"w"}]}},
         {"characterId":null, "name":"Offline"}
     ]}));
-    assert_eq!(view, json!({"revision":"abc", "party":[{"characterId":"a", "name":"Ari", "connected":true, "summons":[{"id":"w"}], "player":"Dana", "sheet":{"hp":3}}]}));
+    assert_eq!(view, json!({"revision":"abc", "party":[{"characterId":"a", "name":"Ari", "connected":true, "summons":[{"id":"w"}], "player":"Dana", "sheet":{"hp":3}, "saved":7}]}));
+}
+
+#[test]
+fn inventory_keeps_only_items_and_coins() {
+    let view = inventory_view(&json!({"character":{"name":"Ari", "currency":{"gp":9}, "details":"secret", "equipment":[
+        {"item":"[[rope]]", "qty":2, "in":"p", "state":{"charges":1}}, {"item":"[[sword]]", "equipped":true, "overrides":{"name":"Moon Blade"}}, null
+    ]}}));
+    assert_eq!(view, json!({"coins":{"gp":9}, "items":[{"item":"[[rope]]", "qty":2, "in":"p"}, {"item":"[[sword]]", "equipped":true, "name":"Moon Blade"}]}));
+    assert_eq!(inventory_view(&json!({})), json!({"coins":null, "items":[]}));
+    assert!(character_url("game", "../x").is_err());
+    assert!(character_url("game", "pc-1").unwrap().ends_with("/campaigns/game/characters/pc-1"));
 }
