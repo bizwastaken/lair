@@ -59,7 +59,7 @@
   async function create() {
     const world = app.worldPath, [file] = await pickMapFiles(false);
     // Named before it is read, since reading copies a moving map into the campaign.
-    const name = file && await askName({ kind: 'map', icon: 'map' });
+    const name = file && await askName({ kind: 'Map', icon: 'map' });
     if (!name || world !== app.worldPath) return;
     const image = (await readMap(file))?.url;
     if (!image || world !== app.worldPath) return;

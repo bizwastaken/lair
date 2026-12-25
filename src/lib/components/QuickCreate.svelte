@@ -22,7 +22,7 @@
     const priority=key?QUICK_TYPES[key].map(sub=>sub.toLowerCase()):[];
     const rankSub=(s:string)=>priority.includes(s.toLowerCase())?priority.indexOf(s.toLowerCase()):priority.length;
     if(t.id===ids.get('session'))return presets.filter(p=>p.typeId===t.id).map(p=>p.name);
-    return noteKinds(t,key).sort((a,b)=>rankSub(a)-rankSub(b));
+    return [...noteKinds(t,key)].sort((a,b)=>rankSub(a)-rankSub(b));
   }
   const rank=(id:string)=>order.includes(id)?order.indexOf(id):order.length;
   // A category hidden from the sidebar is still found by searching.

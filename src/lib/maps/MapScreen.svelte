@@ -91,7 +91,7 @@
     try{
       const picked=file??(await pickMapFiles(false))[0];
       // Named before it is read, since reading copies a moving map into the campaign.
-      const name=picked&&(nameOf(pin)||await askName({kind:'map',icon:'map'}));
+      const name=picked&&(nameOf(pin)||await askName({kind:'Map',icon:'map'}));
       if(!name||world!==app.worldPath)return;
       const image=(await readMap(picked))?.url;
       if(!image||world!==app.worldPath||app.view.name!=='map'||app.view.id!==id)return;

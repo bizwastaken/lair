@@ -16,7 +16,7 @@
   load();
 
   async function create() {
-    const name = await askName({ kind: 'board', icon: 'shapes' });
+    const name = await askName({ kind: 'Board', icon: 'shapes' });
     if (!name) return;
     const b = await api.saveBoard({ name });
     app.go({ name: 'board', id: b.id });
