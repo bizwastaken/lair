@@ -38,7 +38,7 @@
   let managing=$state(false),show=$state<'all'|'on'|'off'>('all');
   const rows=$derived([
     ...CORE_MODULES.map(m=>({id:m.id,name:m.name,icon:m.icon,text:m.text,on:app.moduleOn(m.id),locked:!!m.core,options:m.options?'core:'+m.id:'',
-      tags:[kindOf(m),m.core??'',m.usedBy?'Used by '+m.usedBy:''].filter(Boolean),group:groupOf(m),
+      tags:[kindOf(m),m.extra?'Extra':'',m.core??'',m.usedBy?'Used by '+m.usedBy:''].filter(Boolean),group:groupOf(m),
       change:(on:boolean)=>void switchModule(m,on)})),
     ...community.installed.flatMap(m=>m.manifest?[{id:'added:'+m.folder,name:m.manifest.name,icon:m.manifest.icon,text:m.manifest.description,on:community.enabled&&community.isOn(m),locked:false,
       options:m.manifest.settings.length?'community:'+m.manifest.id:'',tags:[m.manifest.opens==='page'?'Page':'Tool','v'+m.manifest.version,m.manifest.author].filter(Boolean),group:'Added by you',

@@ -47,8 +47,8 @@
 
   // Every button here opens a full page. Tools that open in the right sidebar are in the Tools menu.
   const screens=$derived(SCREENS.filter(([view])=>app.moduleOn(moduleForView(view)?.id??'')));
-  // Wayfarer needs the desktop app. The light is green only while players can be reached.
-  const online=$derived(api.backend==='sqlite'&&app.moduleOn('initiative'));
+  // Wayfarer is an extra module and needs the desktop app. The light is green only while players can be reached.
+  const online=$derived(api.backend==='sqlite'&&app.moduleOn('wayfarer'));
   const live=$derived(!!wayfarer.linked&&!wayfarer.broken);
   const link=$derived(live?'Online':'Offline');
   const linkHint=$derived('Wayfarer '+(live?'is connected':wayfarer.broken?'has a sync problem':'is not connected')+'. Click to open sync.');

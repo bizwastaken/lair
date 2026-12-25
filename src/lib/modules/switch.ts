@@ -3,6 +3,7 @@ import {app} from '../store.svelte';
 import {dismiss,dock,findTool,isOpen} from '../toolkit.svelte';
 import {detached,panes} from '../panes.svelte';
 import {sound} from '../tools/audio.svelte';
+import {wayfarer} from '../tools/wayfarer.svelte';
 import {moduleForView,type CoreModule} from './core';
 export async function switchModule(m:CoreModule,on:boolean){
   if(m.core)return;
@@ -13,5 +14,6 @@ export async function switchModule(m:CoreModule,on:boolean){
   for(const name of m.tools??[])if(isOpen(name)||dock.tabs.some(t=>t.name===name)||detached[name])if(findTool(name))dismiss(name);
   if(m.id==='vtt'&&detached.vtt)panes.get('vtt')?.reset();
   if(m.id==='soundbar')sound.stopAll();
+  if(m.id==='wayfarer')wayfarer.reset();
   if(moduleForView(app.view.name)?.id===m.id)app.go({name:'home'});
 }

@@ -5,16 +5,16 @@ import {COVER_FONTS,coverDesign,fontOf,LOOKS,PLAIN_COVER,wear,titleShare} from '
 import {CORE_MODULES,readOff} from '../src/lib/modules/core.ts';
 import {written} from '../src/lib/sessionPlan.ts';
 
-test('A world from before books is a campaign with everything on',()=>{
+test('A world from before books is a campaign with everything standard on',()=>{
   assert.equal(kindOf({name:'Old',purpose:'A game or one-shot'}),'campaign');
   assert.equal(kindOf({kind:'nonsense'}),'campaign');
-  assert.deepEqual(readOff(undefined,'campaign'),[]);
+  assert.deepEqual(readOff(undefined,'campaign'),['wayfarer']);
   assert.ok(listsGroup('campaign','lore',0));
 });
 test('Shorter books start with less, and the DM has the last word',()=>{
   assert.ok(readOff(undefined,'oneshot').includes('timeline'));
-  assert.deepEqual(readOff([],'oneshot'),[]);
-  assert.deepEqual(readOff(['dice'],'oneshot'),['dice']);
+  assert.deepEqual(readOff([],'oneshot'),['wayfarer']);
+  assert.deepEqual(readOff(['dice'],'oneshot'),['dice','wayfarer']);
   for(const kind of ['adventure','oneshot'])for(const id of modulesWithout(kind))assert.ok(CORE_MODULES.some(m=>m.id===id),id);
   assert.ok(!listsGroup('oneshot','lore',0));
   assert.ok(listsGroup('oneshot','lore',1));

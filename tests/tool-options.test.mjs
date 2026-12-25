@@ -11,7 +11,7 @@ import {referenceFacts} from '../src/lib/tools/referenceFormat.ts';
 import {ruleText} from '../src/lib/tools/statblockText.ts';
 
 test('Every built-in module has options unless it arranges itself, and every option belongs to a module or page',()=>{
-  for(const m of CORE_MODULES)if(!['sidekick','notepad','quests'].includes(m.id)){
+  for(const m of CORE_MODULES)if(!['sidekick','notepad','quests','wayfarer'].includes(m.id)){
     assert.ok(m.options,m.name);
     assert.ok(optionsOn('core:'+m.id).length,m.name);
   }

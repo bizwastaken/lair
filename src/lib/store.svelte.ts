@@ -13,7 +13,7 @@ import type { Roll } from './tools/dice';
 import type { Draw, Generator } from './tools/rollTables';
 import type { Rolled } from './tools/widgetRolls';
 import {readPrefs,type Prefs} from './prefs';
-import {moduleForView,readOff} from './modules/core';
+import {moduleForView,readOff,switched} from './modules/core';
 import { api, type DeviceConfig } from './api';
 import type { Page, PageSummary, PageType, Settings } from './types';
 import { creationFolders } from './noteFolders';
@@ -66,7 +66,7 @@ class AppState {
   prefs = $derived(readPrefs(this.settings));
   /** A campaign, a mini adventure or a one-shot. */
   kind = $derived(kindOf(this.settings));
-  private modulesOff = $derived(readOff(this.settings.modulesOff,this.kind));
+  private modulesOff = $derived(readOff(this.settings.modulesOff,this.kind,this.settings.modulesOn));
   /** The settings window, and which page it shows. Null when closed. */
   settingsOpen = $state<{tab:string}|null>(null);
   parchment = $derived(this.style.theme==='parchment');
@@ -93,7 +93,8 @@ class AppState {
   moduleOn(id:string){return !this.modulesOff.includes(id)}
   moduleIsOff(name:string){this.notify(`${name} is switched off in Modules › Switch on or off.`)}
   async setModule(id:string,on:boolean){
-    await this.setSetting('modulesOff',on?this.modulesOff.filter(m=>m!==id):[...this.modulesOff,id]);
+    const {key,value}=switched(id,on,this.modulesOff,this.settings.modulesOn);
+    await this.setSetting(key,value);
   }
   /** The type used for a note made from a link to nowhere. */
   noteType = $derived(this.types.find(t=>t.id===this.prefs.newNoteType)?.id??this.types[0]?.id??'lore');
