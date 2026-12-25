@@ -5,6 +5,7 @@
   import { compendium, type Entry } from '../tools/compendium.svelte';
   import { drawer } from '../tools/reference.svelte';
   import { library, type RuleFile } from '../tools/library.svelte';
+  import SpellSigil from '../tools/SpellSigil.svelte';
   import StarterNote from '../tools/StarterNote.svelte';
   import {newest} from '../tools/compendiumFilter';
   import {excerpt,mentionOnly,normal,plain,rankRule} from '../tools/ruleSearch';
@@ -82,8 +83,8 @@
       {#each hits.slice(0,limit) as h,i (h.key)}
         {#if mentionOnly(h.rank)&&!mentionOnly(hits[i-1]?.rank)}<div class="label">Mentioned in</div>{/if}
         <button class="row hit" onclick={()=>open(h)}>
-          <b>{h.name}</b><small>{h.detail}</small>
-          {#if h.text&&app.prefs.rulesText}<span>{#each excerpt(h.text,needle,h.name,90) as piece}{#if piece.hit}<mark>{piece.text}</mark>{:else}{piece.text}{/if}{/each}</span>{/if}
+          {#if h.entry?.kind==='spell'}<SpellSigil school={h.entry.data.school} size={20}/>{/if}<b>{h.name}</b><small>{h.detail}</small>
+          {#if h.text&&app.prefs.rulesText}<span class="lines">{#each excerpt(h.text,needle,h.name,90) as piece}{#if piece.hit}<mark>{piece.text}</mark>{:else}{piece.text}{/if}{/each}</span>{/if}
         </button>
       {/each}
       {#if hits.length>limit}<button class="btn" onclick={()=>limit+=40}>Show more</button>{/if}
@@ -109,7 +110,7 @@ nav button[aria-pressed=true]{border-color:var(--accent);color:var(--accent);fon
 .meta,.label{justify-content:space-between;padding:5px;color:var(--ink-2);font-size:12px}
 .row{width:100%;border-bottom:1px solid var(--line);gap:9px;padding:9px 6px;text-align:left}
 .row.hit{flex-wrap:wrap;gap:1px 9px;padding:6px}
-.row.hit span{flex-basis:100%;min-width:0;color:var(--ink-2);font-size:12px;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row.hit .lines{flex-basis:100%;min-width:0;color:var(--ink-2);font-size:12px;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 mark{background:var(--accent-soft);color:var(--ink);font-weight:600}
 .row b{flex:1;font-weight:500;overflow-wrap:anywhere}
 small{max-width:45%;text-align:right;color:var(--ink-2);font-size:11px}

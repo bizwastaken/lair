@@ -3,6 +3,7 @@
   import {render} from '../markdown';
   import Icon from '../components/Icon.svelte';
   import CreatureActions from './CreatureActions.svelte';
+  import SpellSigil from './SpellSigil.svelte';
   import Statblock from './Statblock.svelte';
   import {referenceType,referenceFacts,sourceName,words} from './referenceFormat';
   import {compendium,type Entry} from './compendium.svelte';
@@ -89,7 +90,8 @@
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
 <article class="reference-card" onclick={click} oncontextmenu={choose}>
   <header>
-    <h3>{entry.name||'New creature'}</h3>
+    {#if entry.kind==='spell'}<span class="school"><SpellSigil school={words(d.school)} size={42}/></span>{/if}
+    <h3>{entry.name||'New creature'}{#if entry.kind==='spell'}<span class="type">{referenceType(entry)}</span>{/if}</h3>
     <small>{sourceName(entry)}</small>
     {#if !preview&&entry.kind==='monster'}<CreatureActions {entry}/>{/if}
     {#if close}<button type="button" class="close" title="Close (Esc)" aria-label="Close reference" onclick={close}><Icon name="x" size={14}/></button>{/if}
@@ -97,7 +99,7 @@
   {#if entry.kind==='monster'}
     {#key entry.slug}<Statblock {entry}/>{/key}
   {:else}
-    <p class="type">{referenceType(entry)}</p>
+    {#if entry.kind!=='spell'}<p class="type">{referenceType(entry)}</p>{/if}
     <div class="rule"></div>
     {#each facts as [label,value]}
       <div class="fact"><strong>{label}.</strong> <span use:rollText={value.replaceAll('&','&amp;').replaceAll('<','&lt;')}></span></div>
@@ -131,6 +133,8 @@
   .close{display:grid;place-items:center;color:var(--card-muted);height:24px;width:22px}
   .close:hover{background:var(--card-tint)}
   .type,.reference-card :global(.sb .type){font:italic 12px/1.35 var(--font-ui);margin:3px 0}
+  .school{margin-right:9px}
+  h3 .type{display:block;color:var(--card-ink);font-variant:normal;letter-spacing:0}
   .rule,.reference-card :global(.sb .rule){height:4px;clip-path:polygon(0 0,100% 48%,0 100%);background:var(--copper);margin:6px 0}
   .fact,.reference-card :global(.sb .fact){margin:2px 0}
   strong,.reference-card :global(.sb strong){color:var(--card-red);font-weight:700}

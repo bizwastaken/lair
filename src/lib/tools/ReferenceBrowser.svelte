@@ -4,6 +4,7 @@
   import {app} from '../store.svelte';
   import {showMenu,type MenuItem} from '../contextmenu.svelte';
   import Icon from '../components/Icon.svelte';
+  import SpellSigil from './SpellSigil.svelte';
   import StarterNote from './StarterNote.svelte';
   import {compendium,crOf,type Entry} from './compendium.svelte';
   import {RATINGS,facets,find,type Picks} from './compendiumFilter';
@@ -97,7 +98,7 @@
     </div>
     {#if compendium.status==='loading'}<p>Opening the compendium…</p>{/if}
     {#each hits.slice(0,limit) as e (e.slug)}
-      <button class="result" onclick={()=>open(e)} oncontextmenu={ev=>menu(ev,e)}><strong>{e.name}</strong>
+      <button class="result" onclick={()=>open(e)} oncontextmenu={ev=>menu(ev,e)}><strong>{#if e.kind==='spell'}<SpellSigil school={e.data.school} size={22}/>{/if}{e.name}</strong>
         <span>{e.kind==='monster'?'CR '+(crOf(e)||'–'):e.kind==='spell'?(e.data.level?'Level '+e.data.level:'Cantrip'):e.kind}</span><small>{e.source}</small>
       </button>
     {:else}{#if compendium.status==='ready'}<p>No matches found.</p>{/if}{/each}
@@ -125,7 +126,7 @@
   nav button{padding:5px 8px;color:var(--ink-2)}
   nav .active{border-bottom:2px solid var(--accent);color:var(--accent)}
   .result{display:grid;grid-template-columns:1fr 74px 70px;width:100%;text-align:left;align-items:center;padding:9px 5px;gap:6px;border-bottom:1px solid var(--line);color:var(--ink)}
-  strong{font-weight:550}
+  strong{display:flex;align-items:center;gap:8px;font-weight:550}
   .result:hover{background:var(--accent-soft)}
   small,span{color:var(--ink-2);font-size:12px}
   .result small{text-align:right}
