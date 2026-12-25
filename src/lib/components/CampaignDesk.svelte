@@ -82,7 +82,7 @@
   <Home/>
   <button class="btn board-exit" onclick={()=>app.go({name:'home'})}><Icon name="book-open" size={15}/> Dashboard</button>
 {:else}
-  <article class:parchment={app.paintings} class:lap={app.paintings&&!desk} bind:this={scroller}>
+  <article class:parchment={app.paintings} class:lap={app.paintings&&!desk&&!!party.length} bind:this={scroller}>
     <header>
       {#if app.paintings}<Painting scope="dashboard" painting="departure" custom={app.settings.banner?app.asset(String(app.settings.banner)):''}/>
       {:else if app.settings.banner}<div class="photo" style:background-image={'url("'+app.asset(String(app.settings.banner))+'")'}></div>
@@ -100,8 +100,17 @@
           <button title={hinted(label,'view:'+view)} onclick={()=>app.go({name:view})}><Icon name={icon} size={16}/>{label}</button>
         {/each}
       </nav>
-      {#if !desk&&app.kind!=='oneshot'}
-        <button class="planner" onclick={()=>app.planSession()}><Icon name="feather" size={15}/>Plan a session</button>
+      {#if !desk}
+        <div class="players">
+          {#if party.length}
+            <div class="look" role="group" aria-label="Show players as">
+              {#each [['cards','Cards','grid-2x2'],['list','List','list']] as const as [look,label,icon] (look)}
+                <button title={'Show players as '+(look==='list'?'a list':'cards')} aria-label={label} aria-pressed={app.prefs.partyView===look} onclick={()=>app.setPref('partyView',look)}><Icon name={icon} size={16}/></button>
+              {/each}
+            </div>
+          {/if}
+          <button class="recruit" onclick={()=>app.newPartyMember(people)}><Icon name="plus" size={15}/>Add a party member</button>
+        </div>
       {/if}
       {#if online}
         <button class="wayfarer" class:live aria-haspopup="dialog" aria-label={'Wayfarer '+link.toLowerCase()} title={linkHint} onclick={()=>sync=true}><i></i>{link}</button>
@@ -117,7 +126,7 @@
       {#if desk==='threads'&&threadsOn}
         <ThreadsPanel full items={feed.threads} loaded={feed.loaded} failed={feed.failed} retry={feed.retry}/>
       {:else}
-        <PartyStrip members={party} typeId={people}/>
+        {#if party.length}<PartyStrip members={party}/>{/if}
         <div class="overview">
           {#if short}
             <div>
@@ -220,20 +229,25 @@
 
   .bar{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding-top:12px}
   nav{display:flex;flex-wrap:wrap;gap:4px}
-  nav button,.wayfarer,.planner{display:flex;align-items:center;gap:7px;height:34px;padding:0 12px;font-size:13px;font-weight:500;color:var(--ink-2);border-radius:var(--radius-sm)}
-  nav button :global(svg),.planner :global(svg){color:var(--accent)}
-  .planner{margin-left:auto}
+  nav button,.wayfarer,.recruit{display:flex;align-items:center;gap:7px;height:34px;padding:0 12px;font-size:13px;font-weight:500;color:var(--ink-2);border-radius:var(--radius-sm)}
+  nav button :global(svg),.recruit :global(svg){color:var(--accent)}
+  .players{display:flex;align-items:center;gap:10px;margin-left:auto}
+  /* Cards or a list, for the players below. */
+  .look{display:flex;padding:2px;background:var(--bg-raised);border:1px solid var(--line-strong);border-radius:var(--radius-sm)}
+  .look button{display:grid;place-items:center;width:32px;height:28px;color:var(--ink-2);border-radius:var(--radius-sm)}
+  .look button:hover{color:var(--accent)}
+  .look button[aria-pressed=true]{color:var(--accent-ink);background:var(--accent)}
   nav+.wayfarer{margin-left:auto}
   .wayfarer i{width:9px;height:9px;border-radius:50%;background:var(--danger)}
   .wayfarer.live i{background:var(--good)}
-  nav button:hover,.wayfarer:hover,.planner:hover{color:var(--ink);background:var(--accent-soft)}
+  nav button:hover,.wayfarer:hover,.recruit:hover{color:var(--ink);background:var(--accent-soft)}
   nav{margin-left:-12px}
   .parchment :is(nav button,.wayfarer){color:var(--on-art);text-shadow:0 1px 4px #201107}
   .parchment nav button :global(svg){color:var(--art-accent)}
   .parchment :is(nav button,.wayfarer):hover{background:color-mix(in srgb,var(--on-art) 16%,transparent)}
-  .parchment .planner{color:var(--accent-ink);background:var(--accent)}
-  .parchment .planner :global(svg){color:inherit}
-  .parchment .planner:hover{color:var(--accent-ink);background:var(--accent-lite)}
+  .parchment .recruit{color:var(--accent-ink);background:var(--accent)}
+  .parchment .recruit :global(svg){color:inherit}
+  .parchment .recruit:hover{color:var(--accent-ink);background:var(--accent-lite)}
 
   .back{display:flex;align-items:center;gap:7px;margin:0 0 14px;font-size:13px;color:var(--accent)}
   .back:hover{text-decoration:underline}

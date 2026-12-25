@@ -35,6 +35,8 @@ export interface Prefs {
   soundEven:boolean;
   oneBackground:boolean;
   soundParts:string[];
+  /** How the Dashboard shows the players. */
+  partyView:'cards'|'list';
   travelPace:'Slow'|'Normal'|'Fast';
   fightRows:'small'|'normal'|'large';
   fightBudget:boolean;
@@ -101,7 +103,7 @@ export const prefDefaults:Prefs={
   previewDelay:400,diceLog:30,skipFallen:true,fadeSeconds:0.8,
   // As in the owner's Obsidian soundboard: music is levelled, ambience plays as recorded.
   levelMusic:true,levelAmbience:false,soundTarget:-18,soundEven:false,oneBackground:true,soundParts:['loop','volume','length'],
-  travelPace:'Normal',
+  partyView:'cards',travelPace:'Normal',
   fightRows:'normal',fightBudget:true,bloodied:true,creatureFollow:true,creatureSort:'name',statText:100,statTabs:true,
   diceSet:['4','6','8','10','12','20','100'],diceEdge:true,diceWorking:true,diceNaturals:false,
   travelHours:8,travelUnit:'mi',travelParts:['weather','rest','map','calendar'],restChance:50,
@@ -123,7 +125,7 @@ export const prefLimits={
   shopLines:[1,30,1],shopPercent:[50,200,5],shopVariation:[0,50,5],webNames:[9,20,1],boardGrid:[5,50,5],listRows:[20,200,20],previewFacts:[0,8,1]
 } as const;
 export const prefChoices={
-  startView:['last','home'],linkTarget:['here','beside'],travelPace:['Slow','Normal','Fast'],
+  startView:['last','home'],linkTarget:['here','beside'],partyView:['cards','list'],travelPace:['Slow','Normal','Fast'],
   fightRows:['small','normal','large'],creatureSort:['name','cr'],travelUnit:['mi','km'],encounterSort:['name','cr'],
   timerStep:['10','30','60','300'],timerEnd:['stop','over','repeat'],timerSound:['off','chime','bell','drum','horn'],
   shopTrade:['General goods','Armoury','Herbalist','Supplies','Outfitter','Curios'],

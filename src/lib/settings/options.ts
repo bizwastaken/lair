@@ -30,6 +30,7 @@ export const OPTIONS:Option[]=[
   {tab:'interface',section:'Notes sidebar',key:'showAssets',label:'Show Assets',hint:'Includes saved encounters and shops.'},
   {tab:'interface',section:'Notes sidebar',key:'showLibrary',label:'Show Library',hint:'Includes the Compendium and Rules Glossary.'},
   {tab:'interface',section:'Notes sidebar',key:'showCounts',label:'Number of notes in each group'},
+  {tab:'interface',section:'Dashboard',key:'partyView',label:'Show players as',hint:'You can also switch with the buttons beside Add a party member on the Dashboard.',choices:[['cards','Cards'],['list','List']]},
   {tab:'interface',section:'Motion',key:'reduceMotion',label:'Reduce motion',hint:'Turn off fades and slides.'},
 
   {tab:'core:initiative',section:'Tracker',key:'fightRows',label:'Initiative list size',choices:[['small','Small'],['normal','Normal'],['large','Large']]},
