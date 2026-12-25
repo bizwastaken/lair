@@ -24,6 +24,10 @@ export function words(x:unknown):string{
 }
 const props:Record<string,string>={af:'Ammunition',rld:'Reload',fin:'Finesse',l:'Light',h:'Heavy',v:'Versatile',t:'Thrown'};
 const display=(x:unknown)=>words(x).split(', ').map(k=>props[k]??cap(k)).join(', ');
+/** Books write it several ways: "bonus-action", "1 bonus (after a hit)", "1minute", "1 action". */
+export function castingTime(x:unknown){
+  return cap(words(x).replace(/^(?:1 )?bonus(?:[- ]action)?(?=$| )/i,'bonus action').replace(/^1 (action|reaction)\b/i,'$1').replace(/^(\d+)(?=[a-z])/i,'$1 '));
+}
 export function referenceType(e:Entry){
   const d=e.data;
   if(e.kind==='condition')return 'Condition';
@@ -42,8 +46,8 @@ export function referenceFacts(e:Entry){
   }
   if(e.kind==='spell'){
     const components=typeof d.components==='object'&&d.components?Object.entries(d.components)
-      .filter(([,v])=>v).map(([k,v])=>k.toUpperCase()+(typeof v==='string'?' ('+v+')':'')).join(', '):d.components;
-    add('Casting Time',cap(words(d.casting_time).replace(/^1 bonus$/i,'1 bonus action')));
+      .filter(([,v])=>v).map(([k,v])=>{const what=typeof v==='string'?v:words((v as {text?:string}).text);return k.toUpperCase()+(what?' ('+what+')':'')}).join(', '):d.components;
+    add('Casting Time',castingTime(d.casting_time));
     add('Range',cap(words(d.range)));add('Components',components);
     add('Duration',d.concentration&&!/concentration/i.test(d.duration)?'Concentration, '+words(d.duration):cap(words(d.duration)));
     add('Saving Throw',cap(words(d.saving_throw?.ability)));

@@ -95,6 +95,7 @@
       ['Shops','store',()=>showTool('Shops'),'Shops'],
       ['Statblock Builder','scroll-text',()=>showTool('Statblock Builder'),'Statblock Builder'],
       ['Compendium','book-open',()=>showTool('Compendium'),'Compendium'],
+      ['Spell Search','wand-sparkles',()=>showTool('Spell Search'),'Spell Search'],
       ['Travel','compass',()=>showTool('Travel'),'Travel'],
       ['Rules','scale',()=>showTool('Rules'),'Rules'],
       ['Dice','dices',()=>showTool('Dice'),'Dice'],

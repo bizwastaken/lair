@@ -16,6 +16,7 @@ export const tools = [
   {name:'Shops',group:'Preparation',key:'H',icon:'store'},
   {name:'Statblock Builder',group:'Preparation',key:'K',icon:'scroll-text'},
   {name:'Compendium',group:'Reference',key:'L',icon:'book-open'},
+  {name:'Spell Search',group:'Reference',key:'P',icon:'wand-sparkles'},
   {name:'Rules',group:'Reference',key:'G',icon:'book-marked'},
   {name:'Templates',group:'Preparation',key:'Y',icon:'file-text'},
   {name:'Roll Tables',group:'Reference',key:'6',icon:'list-ordered'},
