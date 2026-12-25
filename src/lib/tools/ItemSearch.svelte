@@ -6,7 +6,7 @@
   import {compendium} from './compendium.svelte';
   import {cap} from './referenceFormat';
   import {drawer} from './reference.svelte';
-  import {excerpt,mentionOnly} from './ruleSearch';
+  import {excerpt,mentionOnly,normal,wordsOf} from './ruleSearch';
   import {findItems,itemsIn,kindsOf,raritiesOf,type ItemHit,type ItemPicks} from './itemSearch';
   void compendium.load();
   let q=$state(''),picks=$state<ItemPicks>({}),extra=$state(0),opened=$state('');
@@ -24,7 +24,8 @@
     if(!hit.versions.length){opened='';drawer.showEntry(hit.entry);return}
     opened=opened===hit.name?'':hit.name;
     if(!opened)return;
-    const named=q.trim()?findItems(hit.versions,q).find(v=>!mentionOnly(v.rank)):undefined;
+    const more=wordsOf(q).some(w=>!normal(hit.name).includes(w));
+    const named=more?findItems(hit.versions,q).find(v=>!mentionOnly(v.rank)):undefined;
     drawer.showEntry((named??hit).entry);
   }
 </script>
