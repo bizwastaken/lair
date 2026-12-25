@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {gunzipSync} from 'node:zlib';
 import {byOtherName,choices,findSpells,readQuery,spellsIn} from '../src/lib/tools/spellSearch.ts';
+import {schoolIcon} from '../src/lib/tools/spellIcons.ts';
 import {castingTime,referenceFacts} from '../src/lib/tools/referenceFormat.ts';
 
 const starter=JSON.parse(gunzipSync(fs.readFileSync(new URL('../public/starter/srd.json.gz',import.meta.url)))).entities
@@ -47,4 +48,12 @@ test('Casting times and materials read the same whichever book wrote them',()=>{
     ['Action','Action','Bonus action','Bonus action','Bonus action (after a hit)','1 minute','10 minutes','Reaction','Action or 8 hours']);
   const facts=Object.fromEntries(referenceFacts(spell('Test','XPHB',{components:{v:true,m:{text:'a pearl worth 100+ GP',cost:10000}}})));
   assert.equal(facts.Components,'V, M (a pearl worth 100+ GP)');
+});
+
+test('Every school in the free rules has its own icon',()=>{
+  const schools=[...new Set(spellsIn(starter).map(s=>s.school))],icons=schools.map(schoolIcon);
+  assert.equal(schools.length,8);
+  assert.equal(new Set([...icons,schoolIcon('')]).size,9);
+  assert.equal(schoolIcon('Evocation'),schoolIcon('evocation'));
+  assert.equal(schoolIcon('constructor'),schoolIcon('unknown'));
 });

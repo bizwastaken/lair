@@ -1,6 +1,7 @@
 <script lang="ts">
   import {app} from '../store.svelte';
   import Icon from '../components/Icon.svelte';
+  import SpellSigil from './SpellSigil.svelte';
   import StarterNote from './StarterNote.svelte';
   import {compendium} from './compendium.svelte';
   import {cap} from './referenceFormat';
@@ -62,9 +63,9 @@
         {#each hits.slice(0,limit) as s,i (s.entry.slug)}
           {#if mentionOnly(s.rank)&&!mentionOnly(hits[i-1]?.rank)}<div class="label">Mentioned in</div>{/if}
           <button class="card" class:open={drawer.item?.entry.slug===s.entry.slug} onclick={()=>drawer.showEntry(s.entry)}>
-            <b>{s.name}</b>
-            {#if byOtherName(s,q)}<small>Also called {s.also}</small>{/if}
-            <small>{levelName(s.level)} · {s.school}</small>
+            <span class="top"><SpellSigil school={s.school} size={30}/><span><b>{s.name}</b>
+              {#if byOtherName(s,q)}<small>Also called {s.also}</small>{/if}
+              <small>{levelName(s.level)} · {s.school}</small></span></span>
             <small>{[s.cast,s.range].filter(Boolean).join(' · ')}</small>
             {#if s.concentration||s.ritual}<span class="tags">{#if s.concentration}<i>Concentration</i>{/if}{#if s.ritual}<i>Ritual</i>{/if}</span>{/if}
             {#if mentionOnly(s.rank)}<small class="said">{#each excerpt(s.text,wanted,s.name,70) as piece}{#if piece.hit}<mark>{piece.text}</mark>{:else}{piece.text}{/if}{/each}</small>{/if}
@@ -93,12 +94,14 @@
   .results{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain}
   .meta{display:flex;justify-content:space-between;padding:2px 2px 6px;color:var(--ink-2);font-size:12px}
   .link{color:var(--accent);font-size:12px;text-decoration:underline;text-underline-offset:3px}
-  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(138px,1fr));gap:6px;margin-bottom:8px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(158px,1fr));gap:6px;margin-bottom:8px}
   .label{grid-column:1/-1;padding:6px 2px 0;color:var(--ink-2);font-size:12px}
   .card{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0;padding:8px 9px;text-align:left;border:1px solid var(--line);border-radius:var(--radius-sm);color:var(--ink)}
   .card:hover,.card:focus-visible,.card.open{border-color:var(--accent);background:var(--accent-soft)}
   b{font:600 14px/1.2 var(--font-display);overflow-wrap:anywhere}
   small{color:var(--ink-2);font-size:11.5px;line-height:1.35}
+  .top{display:flex;gap:7px;align-items:flex-start;min-width:0}
+  .top>span{display:flex;flex-direction:column;gap:2px;min-width:0}
   .tags{display:flex;flex-wrap:wrap;gap:3px;margin-top:2px}
   i{padding:0 6px;border-radius:20px;background:var(--accent-soft);color:var(--accent);font:500 10.5px/1.6 var(--font-ui)}
   mark{background:var(--accent-soft);color:var(--ink);font-weight:600}
