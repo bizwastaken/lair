@@ -21,6 +21,7 @@ How they work:
 
 Lasting preferences. These are as important as the code rules.
 - **Low upkeep.** Never add features that make them track something new every session (faction clocks, spotlight trackers, session logs). Derive from what they already write.
+- **Few settings.** On 25 December 2026 Brodie asked to "remove fluff and settings that are over the top", and cut the timer back to picking or typing a time. Prefer a good default, or remembering what was last chosen in the tool, over a new row in Settings.
 - **Never invent lore.** For campaign content, do only what's asked (for example a name plus one trait). Seeds and examples use structure only.
 - **In-world dates** are `YYYY-MM-DD` (Lantern Calendar, imported from Calendarium).
 - **Look.** They dislike anything that feels "AI-made": glows, gradients, glassy panels, corner light. The current look is **Parchment**: warm parchment, brown leather sidebar, muted red, broad painted banners with an inset rule, infoboxes. Dark and Light remain in Settings › Appearance. They rejected an earlier green-and-ivory palette and a design too close to Wayfarer's. The paintings in `public/art` are public-domain and approved.

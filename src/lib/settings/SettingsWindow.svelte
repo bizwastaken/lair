@@ -8,6 +8,6 @@
   // A link to a settings page brings the window forward, wherever it is.
   $effect(()=>{if(app.settingsOpen&&!focusPane('settings'))floating.front='settings'});
 </script>
-<FloatWindow id="settings" title="Settings" width={1120} height={820} least={{w:460,h:320}} apart={app.prefs.settingsWindow} close={()=>app.settingsOpen=null}>
+<FloatWindow id="settings" title="Settings" width={1120} height={820} least={{w:460,h:320}} close={()=>app.settingsOpen=null}>
   <SettingsBody/>
 </FloatWindow>

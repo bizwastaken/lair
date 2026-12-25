@@ -136,7 +136,8 @@
     | { kind: 'connect'; from: string; side: Side; to: Pt }
     | { kind: 'box'; start: Pt; to: Pt };
   let drag = $state<Drag | null>(null);
-  const snapTo = (v: number, alt: boolean) => (alt === app.prefs.boardSnap ? v : Math.round(v / app.prefs.boardGrid) * app.prefs.boardGrid);
+  const GRID = 20;
+  const snapTo = (v: number, alt: boolean) => (alt === app.prefs.boardSnap ? v : Math.round(v / GRID) * GRID);
 
   function bgDown(e: PointerEvent) {
     if (e.button !== 0 && e.button !== 1) return;

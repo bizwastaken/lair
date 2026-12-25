@@ -100,7 +100,7 @@ class AppState {
   }
   /** The type used for a note made from a link to nowhere. */
   noteType = $derived(this.types.find(t=>t.id===this.prefs.newNoteType)?.id??this.types[0]?.id??'lore');
-  logRoll(r:Roll){this.sidekick.dice=[r,...this.sidekick.dice].slice(0,this.prefs.diceLog)}
+  logRoll(r:Roll){this.sidekick.dice=[r,...this.sidekick.dice].slice(0,30)}
   /** Open editors, so a change made from elsewhere joins what is being typed instead of racing it. */
   readonly editors=new Map<string,(change:(page:Page)=>void)=>Promise<void>>();
   async editNote(id:string,change:(page:Page)=>void){
@@ -636,7 +636,7 @@ class AppState {
     this.toast = { text, kind };
     setTimeout(() => {
       if (this.toast?.text === text) this.toast = null;
-    }, this.prefs.toastSeconds*1000+(kind==='error'?1000:200));
+    }, kind==='error'?4000:3200);
   }
 }
 

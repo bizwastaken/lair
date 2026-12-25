@@ -136,7 +136,7 @@
               <span class="seal"><Icon name={e.tool.icon} size={19}/></span>
               <b>{e.name}</b>
               <small>{e.text}</small>
-              <span class="how">{#if app.prefs.shortcutHints&&e.tool.key}<kbd>{shortcut('tool:'+e.tool.name)}</kbd>{/if}
+              <span class="how">{#if e.tool.key}<kbd>{shortcut('tool:'+e.tool.name)}</kbd>{/if}
                 {#if !wideTool(e.tool)&&e.tool.name!=='Sidekick'}<span title="Opens beside your page"><Icon name="panel-right" size={13}/></span>{/if}</span>
             </button>
             <button class="pin" class:on={pinned} aria-pressed={pinned} title={pinned?'Unpin':'Pin to the top'} aria-label={(pinned?'Unpin ':'Pin ')+e.name} onclick={()=>pin(e)}><Icon name="pin" size={13}/></button>

@@ -330,7 +330,7 @@
           <input class="dmg" placeholder="± HP" aria-label={'Adjust HP for '+x.name} bind:value={hpEdit[x.id]} onblur={()=>change=''}
             onkeydown={e=>{if(e.key==='Enter')applyHp(x);else if(e.key==='Escape'){e.stopPropagation();change=''}}}/>
         {:else}
-          <button class="hp" class:bloodied={app.prefs.bloodied&&x.max>0&&x.hp<=x.max/2} aria-label={'Hit points for '+x.name} title={(x.max>0&&x.hp>0&&x.hp<=x.max/2?'Bloodied. ':'')+HP_HINT} onclick={e=>editHP(x.id,e)}>
+          <button class="hp" class:bloodied={x.max>0&&x.hp<=x.max/2} aria-label={'Hit points for '+x.name} title={(x.max>0&&x.hp>0&&x.hp<=x.max/2?'Bloodied. ':'')+HP_HINT} onclick={e=>editHP(x.id,e)}>
             {x.hp}{#if x.max}/{x.max}{/if}
           </button>
         {/if}

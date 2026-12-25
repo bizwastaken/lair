@@ -110,7 +110,7 @@
   <div class="controls glass">
     <div class="seg">
       {#each [['chronicle','Chronicle'], ['line', 'Line'], ['years', 'Years'], ['months', 'Months'], ['days', 'Days']] as [m, label]}
-        <button class:on={mode === m} onclick={() => {mode=m as Mode;query="";if(mode!=="days")selected=null}}>{label}</button>
+        <button class:on={mode === m} onclick={() => {mode=m as Mode;void app.setPref("timelineView",mode);query="";if(mode!=="days")selected=null}}>{label}</button>
       {/each}
     </div>
     {#if mode==='chronicle'||mode==='line'}

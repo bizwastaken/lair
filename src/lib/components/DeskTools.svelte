@@ -6,12 +6,11 @@
   import DeskTimer from '../widgets/DeskTimer.svelte';
 
   const travel=$derived(app.moduleOn('travel')),timer=$derived(app.moduleOn('timer'));
-  const checks=$derived((['weather','rest'] as const).filter(k=>travel&&app.prefs.travelParts.includes(k)));
 </script>
 
 <section aria-label="Session tools">
-  {#each checks as kind}
-    <div class="check" class:single={checks.length===1}><RollWidget {kind} compact/></div>
+  {#each travel?(['weather','rest'] as const):[] as kind}
+    <div class="check"><RollWidget {kind} compact/></div>
   {/each}
   {#if travel}<div class="pace" class:single={!timer}>
     <h3><Icon name="compass" size={16}/>Travel</h3>

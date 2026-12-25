@@ -2,7 +2,6 @@
   // A built-in tool's page in Settings: its options, then its shortcut and anything it sets up elsewhere.
   import {app} from '../store.svelte';
   import {CORE_MODULES} from '../modules/core';
-  import {showTool,toolkit} from '../toolkit.svelte';
   import {shortcut} from '../shortcuts.svelte';
   import {mapLook,type MapLook} from '../maps/cartography';
   import MapAppearance from '../maps/MapAppearance.svelte';
@@ -20,7 +19,7 @@
   const module=$derived(CORE_MODULES.find(m=>m.id===id));
   const options=$derived(optionsOn('core:'+id));
   const tool=$derived(module?.tools?.[0]);
-  const reads=$derived(['creatures','encounters','shops','compendium','spells','items','rules'].includes(id));
+  const reads=$derived(['creatures','shops','compendium'].includes(id));
   $effect(()=>{if(reads)void compendium.load()});
   const keys=$derived(tool?shortcut('tool:'+tool):'');
   const go=(tab:string)=>app.go({name:'settings',tab});
@@ -29,7 +28,6 @@
     try{await app.setSetting('styleV1',{...style,cartography:patch?mapLook(style.cartography,{...patch,v:2}):mapLook()})}
     catch{app.notify('Could not save that setting.','error')}
   }
-  function open(before?:()=>void){before?.();app.settingsOpen=null;showTool(tool!)}
 </script>
 <h2>{module?.name}</h2>
 <p class="lead">{module?.text}</p>
@@ -47,10 +45,8 @@
 {#if reads}
   <Row label="Your library" hint={compendium.starter?'You are using the free D&D rules. Choose the folder with your own compendium.json.gz or Rules folder to use those instead.':app.device.library??'Choose the folder with your compendium.json.gz.'}><button class="btn small" disabled={!canChoose()} onclick={chooseLibrary}>Choose folder</button></Row>
 {/if}
-{#if id==='currency'}<Row label="Your currencies" hint="Coins for each nation, and the one this campaign uses."><button class="btn small" onclick={()=>open(()=>toolkit.currencies=true)}>Edit currencies</button></Row>{/if}
 {#if id==='vtt'}<Row label="Settings for one battlemap" hint="The grid, fog, light, weather and player screen are under Settings in the VTT."><button class="btn small" onclick={()=>{app.settingsOpen=null;app.go({name:'table'})}}>Open the VTT</button></Row>{/if}
-{#if id==='travel'||id==='timeline'}<Row label="Calendar" hint="Months, weekdays, moons and ages."><button class="btn small" onclick={()=>go('calendar')}>Calendar settings</button></Row>{/if}
-{#if id==='templates'}<Row label="Note types" hint="The properties and icon each kind of note starts with."><button class="btn small" onclick={()=>go('types')}>Edit note types</button></Row>{/if}
+{#if id==='travel'}<Row label="Calendar" hint="Months, weekdays, moons and ages."><button class="btn small" onclick={()=>go('calendar')}>Calendar settings</button></Row>{/if}
 {#if tool}<Row label="Keyboard shortcut" hint={keys?'Opens '+module!.name+' with '+keys+'.':'None set.'}><button class="btn small" onclick={()=>go('hotkeys')}>Change</button></Row>{/if}
 <Row label="Reset these options" hint="Puts this page back to how it came."><button class="btn small" disabled={!options.some(changed)} onclick={()=>saveOptions(options.filter(changed).map(o=>[o,usualOf(o)]))}>Reset</button></Row>
 {#if reads&&compendium.starter}

@@ -4,7 +4,7 @@
   import { mount,unmount,onMount } from 'svelte';
   import {headingTools,reveal} from './headingTools';
   import { Annotation, Compartment, EditorState, Prec } from '@codemirror/state';
-  import { EditorView, keymap, lineNumbers, placeholder as ph, drawSelection } from '@codemirror/view';
+  import { EditorView, keymap, placeholder as ph, drawSelection } from '@codemirror/view';
   import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
   import { markdown, markdownLanguage, markdownKeymap } from '@codemirror/lang-markdown';
   import { syntaxHighlighting, HighlightStyle,syntaxTree } from '@codemirror/language';
@@ -211,10 +211,9 @@
   // Settings › Editor, applied to open notes as they change.
   const options=new Compartment();
   function editing(){
-    const {spellcheck,lineNumbers:numbers,autoPair}=app.prefs;
+    const {spellcheck,autoPair}=app.prefs;
     return [
       EditorView.contentAttributes.of({spellcheck:String(spellcheck)}),
-      numbers?lineNumbers():[],
       autoPair?[closeBrackets(),markdownLanguage.data.of({closeBrackets:{brackets:['(','[','{','"','*','_','`']}}),keymap.of(closeBracketsKeymap)]:[]
     ];
   }

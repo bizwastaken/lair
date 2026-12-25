@@ -1,25 +1,13 @@
 <script lang="ts">
-  import MapSample from '../maps/MapSample.svelte';
-  import MapAppearance from '../maps/MapAppearance.svelte';
-  import {mapLook,type MapLook} from '../maps/cartography';
   import type {Snippet} from 'svelte';
   import {app} from '../store.svelte';
   import {colours,inks,PALETTES} from '../palettes';
-  import {defaults,vaultPreset,limits,importStyle,type VaultStyle} from '../styleSettings';
+  import {defaults,limits,importStyle,type VaultStyle} from '../styleSettings';
   import Icon from './Icon.svelte';
-  import SidekickIconPicker from './SidekickIconPicker.svelte';
-  import {sidekickIcons} from '../tools/sidekickIcons';
 
   let {children}:{children:Snippet}=$props();
   const style=$derived(app.style);
   const theme=$derived(colours(style));
-  let search=$state('');
-  const query=$derived(search.trim().toLowerCase());
-  const showMaps=$derived(matches('Cartography maps pins lettering names route line ink marker compass territory size previews vellum woodland midnight'));
-  const showSidekick=$derived(matches('Sidekick icon mascot',...Object.values(sidekickIcons)));
-  function saveMaps(patch:Partial<MapLook> | null){
-    set('cartography',patch?mapLook(style.cartography,{...patch,v:2}):mapLook());
-  }
   let file:HTMLInputElement;
   let previous=$state<VaultStyle>();
   let message=$state('');
@@ -29,33 +17,24 @@
     headings:[['underline','Underline'],['band','Band'],['plain','Plain']],
     body:[['sans','Inter'],['serif','Newsreader']],
     artwork:[['theme','Follow theme'],['always','Always'],['never','Never']],
-    cards:[['paper','Parchment'],['theme','Match theme']],
-    tabs:[['top','Top'],['bottom','Bottom']]
+    cards:[['paper','Parchment'],['theme','Match theme']]
   };
   type Row=[keyof VaultStyle,string,string?];
   const groups:{title:string;icon:string;rows:Row[]}[]=[
     {title:'Colour',icon:'palette',rows:[
       ['theme','Appearance'],['palette','Palette'],['accent','Accent colour','Adjusted for readable text.'],['corners','Corners']
     ]},
-    {title:'Typography',icon:'book-open',rows:[
+    {title:'Text',icon:'book-open',rows:[
       ['body','Note font'],['size','Text size'],['spacing','Line spacing'],['headings','Heading style'],
-      ['sans','Plain heading font','Use Inter for titles and headings.'],['mono','Single heading colour','Use the accent at every heading level.']
+      ['sans','Plain heading font','Use Inter for titles and headings.']
     ]},
     {title:'Notes',icon:'file-text',rows:[
-      ['width','Text width'],['boxWidth','Infobox width','Narrows automatically in a split pane.'],['boxLeft','Infobox on the left'],
-      ['hints','Template hints','Show prompts below section headings.'],['stripes','Striped table rows'],
-      ['largeChecks','Larger checkboxes'],['readableDone','Keep completed tasks readable']
-    ]},
-    {title:'Workspace',icon:'layers',rows:[
-      ['cards','Statblocks and item cards'],['tabs','Active tab line'],['scroll','Scrollbar width'],['activeLine','Highlight the current line'],
+      ['width','Text width'],['boxWidth','Infobox width','Narrows automatically in a split pane.'],
+      ['hints','Template hints','Show prompts below section headings.'],['cards','Statblocks and item cards'],
       ['calm','Calm mode','Dim the toolbar, tabs and note header until you use them.']
     ]},
     {title:'Artwork',icon:'image',rows:[['artwork','Built-in paintings','Custom covers take priority.']]}
   ];
-  function matches(...terms:string[]){return terms.join(' ').toLowerCase().includes(query)}
-  const results=$derived(groups.map(group=>({...group,rows:group.rows.filter(([key,title,hint])=>
-    matches(group.title,title,hint??'',key,...options[key]?.flat()??[],key==='artwork'?'campaign banner backdrop image':'',
-      key==='palette'?Object.values(style.theme==='parchment'?inks:PALETTES).map(p=>p.name).join(' '):''))})).filter(group=>group.rows.length));
   function numeric(key:keyof VaultStyle):key is keyof typeof limits{return key in limits}
 
   async function change(next:VaultStyle,description=''){
@@ -103,20 +82,16 @@
     <input hidden type="file" accept=".json" bind:this={file} onchange={loadFile} aria-label="Import style file"/>
     <button class="btn small" onclick={()=>file.click()} title="Open Gamemaster Style.json or Obsidian Style Settings data.json">Import</button>
     <button class="btn small" onclick={exportStyle}>Export</button>
-    <button class="btn small ghost" onclick={()=>change(defaults,'Restored defaults')} title="Reset style without changing custom images"><Icon name="rotate-ccw" size={14}/>Reset</button>
+    <button class="btn small ghost" onclick={()=>change({...defaults,cartography:style.cartography},'Restored defaults')} title="Reset style without changing maps or custom images"><Icon name="rotate-ccw" size={14}/>Reset</button>
   </div>
 </header>
-<div class="search">
-  <Icon name="search" size={15}/>
-  <input placeholder="Find a style setting…" aria-label="Find a style setting" type="search" bind:value={search}/>
-</div>
 {#if message && previous}
   <div class="message" role="status">{message}<button class="btn small" onclick={()=>change(previous!)}>Undo</button></div>
 {/if}
 <div class="layout">
   <div class="groups">
-    {#each results as group (group.title)}
-      <details open={!!query||group.title==='Colour'||group.title==='Typography'}>
+    {#each groups as group (group.title)}
+      <details open>
         <summary><Icon name="chevron-right" size={14}/><Icon name={group.icon} size={16}/>{group.title}</summary>
         {#each group.rows as [key,label,hint] (key)}
           <div class="row" class:swatches={key==='palette'}>
@@ -163,29 +138,10 @@
         {/each}
         {#if group.title==='Artwork'}{@render children()}{/if}
       </details>
-    {:else}
-      {#if !showMaps&&!showSidekick}<p>No matching settings. <button class="btn small" onclick={()=>search=''}>Clear search</button></p>{/if}
     {/each}
-    {#if showSidekick}
-      <details open>
-        <summary><Icon name="chevron-right" size={14}/><Icon name="sparkles" size={16}/>Sidekick icon</summary>
-        <div class="sidekick-icons"><SidekickIconPicker/></div>
-      </details>
-    {/if}
-    {#if showMaps}
-      <details class="map-options" open={!!query}>
-        <summary><Icon name="chevron-right" size={14}/><Icon name="map" size={16}/>Cartography</summary>
-        <small>These defaults apply across the atlas. Each map keeps its individual changes.</small>
-        <MapAppearance value={style.cartography} live={false} change={saveMaps}/>
-        <button class="btn small" onclick={()=>saveMaps(null)}>Restore map defaults</button>
-      </details>
-    {/if}
   </div>
   <aside>
     <div class="preview" aria-label="Style preview">
-      <div class="map-preview"><div class="bar"><Icon name="map" size={15}/>Cartography</div>
-        <MapSample look={style.cartography}/>
-      </div>
       <div class="bar"><Icon name="book-open" size={15}/>Session notes</div>
       <section>
         <h3 class="sample-heading">Strong start</h3>
@@ -195,21 +151,16 @@
         <div class="prose"><table><tbody><tr><td>Event</td><td>1d6</td></tr><tr><td>Rumour</td><td>1d8</td></tr></tbody></table></div>
       </section>
     </div>
-    <button class="btn preset" onclick={()=>change({...vaultPreset,cartography:style.cartography},'Applied Obsidian preset')}>Use Obsidian preset</button>
-    <small>Dungeon palette, square corners and an 860 px text column. Import also accepts Campaign look and ITS options from Style Settings.</small>
   </aside>
 </div>
 
 <style>
-  header,.buttons,.search,summary,.row,.slider,.segments,.tone,.bar,.message{display:flex;align-items:center}
+  header,.buttons,summary,.row,.slider,.segments,.tone,.bar,.message{display:flex;align-items:center}
   header,.row,.message{flex-wrap:wrap;justify-content:space-between;gap:10px}
-  header{padding-right:78px}
+  header{padding-right:78px;margin-bottom:12px}
   header h2{font-size:27px;margin:0}
   .buttons{gap:6px;flex-wrap:wrap}
   .message{margin-bottom:12px;background:var(--accent-soft);padding:7px 10px;border-radius:var(--radius-sm)}
-  .search{margin:16px 0 12px;border:1px solid var(--line-strong);background:var(--bg-input);border-radius:var(--radius-sm);padding:0 10px;color:var(--ink-2);gap:9px}
-  .search:focus-within{border-color:var(--accent)}
-  .search input{background:none;border:none;outline:none;min-width:0;flex:1;height:34px;font:14px var(--font-ui)}
   .layout{display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:28px;align-items:start}
   .groups{min-width:0}
   details{border-bottom:1px solid var(--line-strong)}
@@ -217,7 +168,6 @@
   summary::-webkit-details-marker{display:none}
   details[open] summary :global(svg:first-child){transform:rotate(90deg)}
   summary :global(svg){color:var(--accent)}
-  .sidekick-icons{padding-bottom:16px}
   .row{border-top:1px solid var(--line);padding:12px 0;font-size:13px}
   .name{font-weight:550;flex:1 0 94px}
   small{display:block;color:var(--ink-2);font:400 12px/1.5 var(--font-ui);margin-top:3px}
@@ -241,8 +191,6 @@
   .switch[aria-checked=true]{background:var(--accent)}
   .switch[aria-checked=true] span{transform:translateX(14px);background:var(--accent-ink)}
   aside{position:sticky;top:18px}
-  .map-preview,.layout:has(.map-options[open]) .preview>:not(.map-preview){display:none}
-  .layout:has(.map-options[open]) .map-preview{display:block}
   .preview{background:var(--bg-note);border:1px solid var(--line-strong);border-radius:var(--radius);overflow:hidden}
   .bar{gap:7px;padding:9px 14px;font:550 14px var(--font-ui)}
   section{padding:18px 14px 10px}
@@ -252,7 +200,6 @@
   label{display:flex;align-items:center;gap:5px;font-size:13px;color:var(--ink-2)}
   .prose table{margin:8px 0;font-size:12px}
   .prose td:last-child{text-align:right}
-  .preset{margin:14px 0 5px;width:100%}
   @container(max-width:350px){
     .tones.paper{grid-template-columns:1fr}
     .row{gap:6px}
@@ -264,6 +211,5 @@
     .preview{display:grid;grid-template-columns:minmax(0,1fr)}
     .preview .prose,.preview .clue,.preview label{display:none}
     section{padding:10px 14px}
-    .preset{margin-top:0}
   }
 </style>

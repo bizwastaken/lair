@@ -13,7 +13,7 @@
   // Links act as they do in a note, including making a page that does not exist yet.
   function open(title:string,e:MouseEvent){
     const note=app.pageByTitle.get(title.toLowerCase());
-    if(note&&(e.ctrlKey||e.metaKey||e.shiftKey||app.prefs.linkTarget==='beside'))app.openSplit(note.id);
+    if(note&&(e.ctrlKey||e.metaKey||e.shiftKey))app.openSplit(note.id);
     else app.openTitle(title);
   }
   function drop(e:DragEvent){

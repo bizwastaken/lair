@@ -237,23 +237,21 @@
       <button class="glyph" title={hinted(!layout.left ? 'Show notes' : 'Hide notes','sidebar:left')} aria-expanded={!!layout.left} onclick={toggleIndex}>
         <Icon name="panel-left" size={17}/>
       </button>
-      {#if app.prefs.navButtons}
       <button class="glyph" title={hinted('Back','nav:back')} disabled={!app.history.length&&!panel} onclick={() => app.back()}><Icon name="arrow-left" size={16}/></button>
       <button class="glyph forward" title={hinted('Forward','nav:forward')} disabled={!app.forwardStack.length} onclick={()=>app.forward()}><Icon name="arrow-left" size={16}/></button>
-      {/if}
       {#if app.moduleOn('history')}<button class="glyph" title="Note history" onclick={()=>app.noteHistory={}}><Icon name="history" size={16}/></button>{/if}
       {#if focus}
         <button class="glyph" title={hinted('Dashboard','view:home')} onclick={() => app.go({name:'home'})}><Icon name="house" size={16}/></button>
       {/if}
       <button class="search-notes" title={hinted('Search notes','app:search')} onclick={() => app.paletteOpen=true}>
-        <Icon name="search" size={15}/><span>Search notes</span>{#if app.prefs.shortcutHints}<kbd>{shortcut('app:search').replace(' + ',' ')}</kbd>{/if}
+        <Icon name="search" size={15}/><span>Search notes</span><kbd>{shortcut('app:search').replace(' + ',' ')}</kbd>
       </button>
       {#if updates.available}<button class="glyph" title={updates.available+' available'} onclick={()=>app.go({name:'settings'})}><Icon name="flag" size={15}/></button>{/if}
       {#if !panel}<ToolOptions module={moduleForView(app.view.name)} glyph/>{/if}
       <ToolsMenu/>
       <button class="glyph dock-toggle" aria-expanded={combatOpen} onclick={toggleDock}
         title={hinted((combatOpen?'Hide':'Show')+' right sidebar','sidebar:right')}><Icon name="panel-right" size={17}/></button>
-      {#if !app.playerView&&app.prefs.sidekickButton&&toolOn('Sidekick')}
+      {#if !app.playerView&&toolOn('Sidekick')}
         <button class="sidekick-launcher" title={hinted('Sidekick · Right-click to roll again','tool:Sidekick')} aria-label="Sidekick"
           aria-expanded={toolkit.sidekick} aria-controls={toolkit.sidekick?'sidekick-widget':undefined}
           onclick={()=>toggleTool(sidekick)}

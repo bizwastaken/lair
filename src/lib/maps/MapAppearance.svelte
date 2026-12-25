@@ -32,6 +32,9 @@
       <output>{value[key]}{key==='tint'?'%':' px'}</output>
     </label>
   {/each}
+  <details>
+    <summary>More choices</summary>
+    <div class="finer">
   <label>Names
     <select class="input" value={value.names} onchange={e=>change({names:e.currentTarget.value as MapLook['names']})}>
       <option value="smart">Avoid overlaps</option><option value="all">Show all</option><option value="hover">On hover</option>
@@ -59,6 +62,8 @@
   {#each [['compass','Compass rose'],['previews','Place previews']] as [key,title]}
     <label class="tick"><input type="checkbox" checked={!!value[key as keyof MapLook]} onchange={e=>change({[key]:e.currentTarget.checked})}/>{title}</label>
   {/each}
+    </div>
+  </details>
 </div>
 
 <style>
@@ -68,6 +73,9 @@
   .styles button,.choices button{display:flex;align-items:center;justify-content:center;gap:7px;border:1px solid var(--line-strong);border-radius:var(--radius-sm);padding:8px 2px}
   .styles button{background:var(--paper);color:var(--tone);border-color:var(--trim);font:600 16px var(--font-display)}
   .styles button[aria-pressed=true]{outline:2px solid var(--accent);outline-offset:1px}
+  .finer{display:grid;gap:10px;padding-top:10px}
+  summary{cursor:pointer;color:var(--ink-2)}
+  summary:hover{color:var(--accent)}
   .choices{grid-template-columns:repeat(4,minmax(0,1fr));margin:3px 0}
   .choices button{flex-direction:column;font-size:12px;text-transform:capitalize}
   .choices button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}

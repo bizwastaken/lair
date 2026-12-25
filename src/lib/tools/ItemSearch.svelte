@@ -1,5 +1,4 @@
 <script lang="ts">
-  import {app} from '../store.svelte';
   import Icon from '../components/Icon.svelte';
   import ItemSigil from './ItemSigil.svelte';
   import StarterNote from './StarterNote.svelte';
@@ -13,7 +12,7 @@
   let results:HTMLDivElement;
   const items=$derived(itemsIn(compendium.entries));
   const hits=$derived(findItems(items,q,picks));
-  const limit=$derived(app.prefs.listRows+extra);
+  const limit=$derived(40+extra);
   const kinds=$derived(kindsOf(items)),rarities=$derived(raritiesOf(items));
   const filtered=$derived(!!q.trim()||Object.values(picks).some(Boolean));
   const shown=$derived(drawer.item?.entry.slug);

@@ -155,7 +155,7 @@
     <button title={hinted('Create a note','note:new')} aria-label="Create" onclick={() => app.quickCreate()}><Icon name="plus" size={14}/> Create</button>
   </div>
   <nav class="tree" aria-label="Notes">
-  {#if app.pinned.length && !filter && app.prefs.showPinned}
+  {#if app.pinned.length && !filter}
     <div class="section-label label">Pinned</div>
     {#each app.pinned as p (p.id)}
       <button class="item" data-preview={p.id} class:active={activeId === p.id} onclick={(e) => app.openPage(p.id, e)} oncontextmenu={(e) => showMenu(e, pageMenu(p.id))} title="Ctrl click to open beside, or drag onto a board, map or battle table" draggable="true" ondragstart={(e) => e.dataTransfer?.setData('text/lair-page', p.title)}>
@@ -203,7 +203,7 @@
           <button class="group-title" aria-label={g.label} onclick={() => openGroup(g)}>
             <span class="type-icon"><Icon name={g.icon} size={15} stroke={1.85} /></span>
             <span class="t">{g.label}</span>
-            <span class="count">{app.prefs.showCounts&&g.pages.length || ''}</span>
+            <span class="count">{g.pages.length || ''}</span>
           </button>
           <button class="add" title={`New ${g.one}`} onclick={() => create(g)}>
             <Icon name="plus" size={13} />
@@ -233,7 +233,7 @@
                   {label:expanded?'Close folder':'Open folder',icon:expanded?'chevron-right':'chevron-down',run:()=>void(collapsed[key]=expanded)}])}>
                   <button class="folder-name" title={folder.kinds.filter(Boolean).join(', ') || folder.label} aria-expanded={expanded} onclick={()=>collapsed[key]=expanded}>
                     <Icon name={expanded?'chevron-down':'chevron-right'} size={11}/><Icon name="folder" size={13}/>
-                    <span class="t">{folder.label}</span><span class="count">{app.prefs.showCounts&&folder.pages.length||''}</span>
+                    <span class="t">{folder.label}</span><span class="count">{folder.pages.length||''}</span>
                   </button>
                   <button class="folder-add" title={'Add to '+folder.label} onclick={()=>addIn(g,folder)}><Icon name="plus" size={13}/></button>
                 </div>
@@ -252,7 +252,7 @@
     {/each}
     {#if !filter}
       <button class="customise" onclick={()=>customise()}><Icon name="sliders-horizontal" size={13}/>Customise sidebar{hiddenCount?` (${hiddenCount} hidden)`:''}</button>
-      {#each resources.filter(([heading,items])=>(heading==='Assets'?app.prefs.showAssets:app.prefs.showLibrary)&&items.some(listed)) as [heading,items]}
+      {#each resources.filter(([,items])=>items.some(listed)) as [heading,items]}
         <button class="division label" aria-expanded={!collapsed[heading]} onclick={()=>collapsed[heading]=!collapsed[heading]}>
           <Icon name={collapsed[heading]?'chevron-right':'chevron-down'} size={13}/>{heading}
         </button>
@@ -266,7 +266,7 @@
               {:else}<span class="caret"></span>{/if}
               <button class="group-title resource" aria-label={label} onclick={()=>openResource(tool)}>
                 <span class="type-icon"><Icon name={icon} size={15}/></span>{label}
-                {#if records.length&&app.prefs.showCounts}<span class="count">{records.length}</span>{/if}
+                {#if records.length}<span class="count">{records.length}</span>{/if}
               </button>
             </div>
             {#if expanded}

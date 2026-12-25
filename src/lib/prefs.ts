@@ -1,126 +1,68 @@
 // Behaviour options (setting `prefsV1`). Looks live in styleSettings.ts.
-// Defaults match how Gamemaster behaved before the option existed, unless noted.
+// Defaults match how Gamemaster behaved before the option existed, unless noted. partyView, creatureSort, levelMusic,
+// levelAmbience, timelineView, websTab and starterNote have no row in Settings: the tool's own buttons set them.
+// An option that is taken out goes back to its default and is dropped from the campaign the next time one is saved.
 import type {Settings} from './types';
 
 export interface Prefs {
   startView:'last'|'home';
-  toastSeconds:number;
   spellcheck:boolean;
-  lineNumbers:boolean;
   autoPair:boolean;
   formatBar:boolean;
   openLocked:boolean;
-  linkTarget:'here'|'beside';
   newNoteType:string;
   confirmDelete:boolean;
-  unlinked:boolean;
-  settingsWindow:boolean;
-  navButtons:boolean;
-  sidekickButton:boolean;
-  showPinned:boolean;
-  showAssets:boolean;
-  showLibrary:boolean;
-  showCounts:boolean;
-  shortcutHints:boolean;
   reduceMotion:boolean;
-  previewDelay:number;
-  diceLog:number;
   skipFallen:boolean;
   fadeSeconds:number;
   levelMusic:boolean;
   levelAmbience:boolean;
-  soundTarget:number;
-  soundEven:boolean;
   oneBackground:boolean;
-  soundParts:string[];
   /** How the Dashboard shows the players. */
   partyView:'cards'|'list';
-  travelPace:'Slow'|'Normal'|'Fast';
   fightRows:'small'|'normal'|'large';
   fightBudget:boolean;
-  bloodied:boolean;
   creatureFollow:boolean;
   creatureSort:'name'|'cr';
   statText:number;
   statTabs:boolean;
-  diceSet:string[];
-  diceEdge:boolean;
-  diceWorking:boolean;
-  diceNaturals:boolean;
-  travelHours:number;
   travelUnit:'mi'|'km';
-  travelParts:string[];
   restChance:number;
-  purseSplit:boolean;
-  purseAsk:boolean;
   threadKinds:string[];
-  threadRows:number;
-  encounterRows:number;
-  encounterSort:'name'|'cr';
-  encounterParty:boolean;
-  shopTrade:string;
-  shopLines:number;
-  shopPercent:number;
   shopVariation:number;
-  templatesMine:boolean;
   timelineView:'chronicle'|'line'|'years'|'months'|'days';
   websTab:'all'|'relations'|'family'|'factions'|'hierarchy';
-  webNames:number;
   boardSnap:boolean;
-  boardGrid:number;
   /** Say so in a tool while it shows the free rules that come with the app. */
   starterNote:boolean;
-  compendiumOpen:string;
-  listRows:number;
-  rulesOpen:'All'|'Rules'|'Conditions'|'Spells';
-  rulesText:boolean;
-  tablesOpen:'All'|'Pinned'|'Edited'|'Campaign';
-  previewImage:boolean;
-  previewText:boolean;
-  previewFacts:number;
-  historyTab:'Recently edited'|'Visited'|'Recovery';
   hotkeys:Record<string,string>;
 }
 
 export const prefDefaults:Prefs={
-  startView:'last',toastSeconds:3,
-  spellcheck:false,lineNumbers:false,autoPair:false,formatBar:true,openLocked:false,
-  linkTarget:'here',newNoteType:'',confirmDelete:true,unlinked:true,
-  settingsWindow:false,navButtons:true,sidekickButton:true,showPinned:true,showAssets:true,showLibrary:true,
-  showCounts:true,shortcutHints:true,reduceMotion:false,
-  previewDelay:400,diceLog:30,skipFallen:true,fadeSeconds:0.8,
+  startView:'last',
+  spellcheck:false,autoPair:false,formatBar:true,openLocked:false,newNoteType:'',confirmDelete:true,reduceMotion:false,
+  skipFallen:true,fadeSeconds:0.8,
   // As in the owner's Obsidian soundboard: music is levelled, ambience plays as recorded.
-  levelMusic:true,levelAmbience:false,soundTarget:-18,soundEven:false,oneBackground:true,soundParts:['loop','volume','length'],
-  partyView:'cards',travelPace:'Normal',
-  fightRows:'normal',fightBudget:true,bloodied:true,creatureFollow:true,creatureSort:'name',statText:100,statTabs:true,
-  diceSet:['4','6','8','10','12','20','100'],diceEdge:true,diceWorking:true,diceNaturals:false,
-  travelHours:8,travelUnit:'mi',travelParts:['weather','rest','map','calendar'],restChance:50,
-  purseSplit:true,purseAsk:false,
-  threadKinds:['Thread','Quest','Promise','Loose end','Task','Objective','Event'],threadRows:6,
-  encounterRows:40,encounterSort:'name',encounterParty:true,
-  shopTrade:'General goods',shopLines:8,shopPercent:100,shopVariation:10,
-  templatesMine:false,
-  timelineView:'chronicle',websTab:'all',webNames:12,boardSnap:true,boardGrid:20,
-  starterNote:true,compendiumOpen:'Creatures',listRows:40,rulesOpen:'All',rulesText:true,tablesOpen:'All',
-  previewImage:true,previewText:true,previewFacts:3,historyTab:'Recently edited',
+  levelMusic:true,levelAmbience:false,oneBackground:true,
+  partyView:'cards',fightRows:'normal',fightBudget:true,creatureFollow:true,creatureSort:'name',statText:100,statTabs:true,
+  travelUnit:'mi',restChance:50,
+  threadKinds:['Thread','Quest','Promise','Loose end','Task','Objective','Event'],
+  shopVariation:10,timelineView:'chronicle',websTab:'all',boardSnap:true,starterNote:true,
   hotkeys:{}
 };
 
 export const prefLimits={
-  toastSeconds:[2,10,1],previewDelay:[100,1500,100],diceLog:[10,100,10],fadeSeconds:[0,5,0.2],soundTarget:[-26,-12,1],
-  statText:[80,150,5],travelHours:[4,16,1],restChance:[0,100,5],threadRows:[3,30,1],encounterRows:[10,100,10],
-  shopLines:[1,30,1],shopPercent:[50,200,5],shopVariation:[0,50,5],webNames:[9,20,1],boardGrid:[5,50,5],listRows:[20,200,20],previewFacts:[0,8,1]
+  fadeSeconds:[0,5,0.2],
+  statText:[80,150,5],restChance:[0,100,5],
+  shopVariation:[0,50,5]
 } as const;
 export const prefChoices={
-  startView:['last','home'],linkTarget:['here','beside'],partyView:['cards','list'],travelPace:['Slow','Normal','Fast'],
-  fightRows:['small','normal','large'],creatureSort:['name','cr'],travelUnit:['mi','km'],encounterSort:['name','cr'],
-  shopTrade:['General goods','Armoury','Herbalist','Supplies','Outfitter','Curios'],
-  timelineView:['chronicle','line','years','months','days'],websTab:['all','relations','family','factions','hierarchy'],
-  compendiumOpen:['Creatures','Items','Spells','Conditions'],rulesOpen:['All','Rules','Conditions','Spells'],
-  tablesOpen:['All','Pinned','Edited','Campaign'],historyTab:['Recently edited','Visited','Recovery']
+  startView:['last','home'],partyView:['cards','list'],
+  fightRows:['small','normal','large'],creatureSort:['name','cr'],travelUnit:['mi','km'],
+  timelineView:['chronicle','line','years','months','days'],websTab:['all','relations','family','factions','hierarchy']
 } as const;
 /** Options where any number can be on. The defaults list them all, in the order they are shown. */
-export const prefLists=['diceSet','soundParts','travelParts','threadKinds'] as const;
+export const prefLists=['threadKinds'] as const;
 
 /** Read saved options, ignoring anything unknown or out of range. */
 export function readPrefs(settings:Settings):Prefs{

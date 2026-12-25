@@ -4,7 +4,7 @@
 // Keeps playing while you move around. The two volumes are saved on this device.
 import { app } from '../store.svelte';
 import type { Channel, Track } from './moods';
-import { dbToGain, evenOut, levelGain, PROVISIONAL_DB } from './loudness';
+import { dbToGain, levelGain, PROVISIONAL_DB, TARGET_LUFS } from './loudness';
 import { leveller } from './leveller.svelte';
 
 /** A song as the panel shows it. */
@@ -39,7 +39,6 @@ interface Live {
   measuring: boolean;
   source?: MediaElementAudioSourceNode;
   norm?: GainNode;
-  even?: { input: AudioNode; output: AudioNode };
   vol?: GainNode;
   meter?: AnalyserNode;
   blob?: string;
@@ -70,8 +69,8 @@ class Sound {
     // Changing a levelling option moves whatever is playing to its new level.
     $effect.root(() => {
       $effect(() => {
-        void [app.prefs.levelMusic, app.prefs.levelAmbience, app.prefs.soundTarget, app.prefs.soundEven];
-        for (const i of this.live.values()) { this.wire(i); this.level(i, true); }
+        void [app.prefs.levelMusic, app.prefs.levelAmbience];
+        for (const i of this.live.values()) this.level(i, true);
         this.emit();
       });
     });
@@ -126,26 +125,19 @@ class Sound {
 
   private wire(i: Live) {
     if (!this.ctx || !i.norm || !i.vol) return;
-    const want = app.prefs.soundEven && this.levelled(i.channel);
     i.norm.disconnect();
-    i.even?.output.disconnect();
-    i.even = want ? evenOut(this.ctx, app.prefs.soundTarget, leveller.shift(i.track.rel)) : undefined;
-    if (i.even) {
-      i.norm.connect(i.even.input);
-      i.even.output.connect(i.vol);
-    } else i.norm.connect(i.vol);
+    i.norm.connect(i.vol);
   }
 
   private level(i: Live, smooth: boolean) {
     i.measuring = false;
     if (!this.levelled(i.channel)) return this.setDb(i, 0, smooth);
     const known = leveller.known(i.track.rel);
-    if (known !== undefined) return this.setDb(i, levelGain(known, app.prefs.soundTarget), smooth);
+    if (known !== undefined) return this.setDb(i, levelGain(known, TARGET_LUFS), smooth);
     i.measuring = true;
     this.setDb(i, PROVISIONAL_DB, smooth);
     void leveller.measure(i.track, true).then(() => {
       if (this.live.get(i.key) !== i) return;
-      if (i.even) this.wire(i);
       this.level(i, true);
       this.emit();
     });
@@ -184,7 +176,6 @@ class Sound {
     clearInterval(i.probe);
     i.source?.disconnect();
     i.norm?.disconnect();
-    i.even?.output.disconnect();
     i.vol?.disconnect();
     i.audio.pause();
     i.audio.removeAttribute('src');

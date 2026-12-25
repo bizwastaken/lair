@@ -31,7 +31,6 @@
   import RulesWidget from '../widgets/RulesWidget.svelte';
   let { tool, close }: {tool:Tool; close:()=>void} = $props();
   const wide=$derived(wideTool(tool)&&(!inDock(tool)||detached[tool.name]));
-  const parts=$derived(app.prefs.travelParts);
   const popped=$derived(detached[tool.name]);
   let browsing=$state(false);
   $effect(()=>{if(toolkit.creature)browsing=false});
@@ -86,11 +85,9 @@
     {:else if tool.name==='Travel'}
       <div class="journey">
         <TravelWidget/>
-        {#if parts.includes('weather')||parts.includes('rest')}<div class="checks">
-          {#if parts.includes('weather')}<RollWidget compact kind="weather"/>{/if}{#if parts.includes('rest')}<RollWidget compact kind="rest"/>{/if}
-        </div>{/if}
-        {#if parts.includes('map')&&app.moduleOn('cartography')}<button class="btn small" onclick={()=>{app.go({name:'maps'});close()}}><Icon name="map"/>Cartography</button>{/if}
-        {#if parts.includes('calendar')}<CalendarWidget/>{/if}
+        <div class="checks"><RollWidget compact kind="weather"/><RollWidget compact kind="rest"/></div>
+        {#if app.moduleOn('cartography')}<button class="btn small" onclick={()=>{app.go({name:'maps'});close()}}><Icon name="map"/>Cartography</button>{/if}
+        <CalendarWidget/>
       </div>
     {:else if tool.name==='Currency'}<Currency/>
     {:else if tool.name==='Compendium'}<ReferenceBrowser creatures={false}/>

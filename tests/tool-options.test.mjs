@@ -6,21 +6,24 @@ import {prefDefaults,prefLimits,prefLists,readPrefs} from '../src/lib/prefs.ts';
 import {tableDefaults,tableLimits} from '../src/modules/vtt/tablePrefs.ts';
 import {CORE_MODULES} from '../src/lib/modules/core.ts';
 import {OPTIONS,optionsOn} from '../src/lib/settings/options.ts';
+import {SETTINGS_TABS} from '../src/lib/settings/tabs.ts';
 import {facets,find} from '../src/lib/tools/compendiumFilter.ts';
 import {referenceFacts} from '../src/lib/tools/referenceFormat.ts';
 import {ruleText} from '../src/lib/tools/statblockText.ts';
 
-test('Every built-in module has options unless it arranges itself, and every option belongs to a module or page',()=>{
-  for(const m of CORE_MODULES)if(!['sidekick','notepad','quests','wayfarer','timer'].includes(m.id)){
-    assert.ok(m.options,m.name);
-    assert.ok(optionsOn('core:'+m.id).length,m.name);
-  }
-  const ids=new Set(CORE_MODULES.map(m=>'core:'+m.id));
-  for(const o of OPTIONS)for(const tab of [o.tab,...o.also??[]])if(tab.startsWith('core:'))assert.ok(ids.has(tab),tab);
+test('A module has an options button only when it has options, and every option belongs to a module or page',()=>{
+  for(const m of CORE_MODULES)assert.equal(!!m.options,!!optionsOn('core:'+m.id).length,m.name);
+  const pages=new Set([...SETTINGS_TABS.map(t=>t.id),...CORE_MODULES.map(m=>'core:'+m.id)]);
+  for(const o of OPTIONS)for(const tab of [o.tab,...o.also??[]])assert.ok(pages.has(tab),tab);
+});
+
+test('An option that was taken out goes back to normal and leaves nothing behind',()=>{
+  const read=readPrefs({prefsV1:{navButtons:false,previewDelay:1500,diceSet:[],travelHours:16,spellcheck:true}});
+  assert.deepEqual(read,{...prefDefaults,spellcheck:true});
 });
 
 test('Every option has a usual value its control can show',()=>{
-  const usual={prefs:prefDefaults,table:tableDefaults,purse:{electrum:false},world:{initiativeTogether:true}};
+  const usual={prefs:prefDefaults,table:tableDefaults,world:{initiativeTogether:true}};
   const limits={prefs:prefLimits,table:tableLimits};
   for(const o of OPTIONS){
     const store=o.store??'prefs',value=usual[store][o.key];

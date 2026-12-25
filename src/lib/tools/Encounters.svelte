@@ -43,9 +43,9 @@
       return (!source||e.source===source)&&(!type||typeOf(e)===type)&&(!size||sizeOf(e).includes(size))
         &&(!low||rank>=ratings.indexOf(low))&&(!high||rank>=0&&rank<=ratings.indexOf(high))
         &&(!query||e.name.toLowerCase().includes(query));
-    }).sort((a,b)=>Number(b.name.toLowerCase()===query)-Number(a.name.toLowerCase()===query)||(app.prefs.encounterSort==='cr'?ratings.indexOf(crOf(a))-ratings.indexOf(crOf(b)):0)||a.name.localeCompare(b.name));
+    }).sort((a,b)=>Number(b.name.toLowerCase()===query)-Number(a.name.toLowerCase()===query)||(app.prefs.creatureSort==='cr'?ratings.indexOf(crOf(a))-ratings.indexOf(crOf(b)):0)||a.name.localeCompare(b.name));
   });
-  const rows=$derived(app.prefs.encounterRows);
+  const rows=40;
   const start=$derived(Math.min(page,Math.max(0,Math.ceil(matches.length/rows)-1))*rows);
   async function fromParty(){
     const ticket=++revision;
@@ -91,7 +91,7 @@
     revision++;joining=false;
     selected=e?.memberIds&&initiative.currentIds(e.memberIds);
     ranks=Object.fromEntries((selected??[]).map((member,i)=>[member,levelOf(e?.levels[i])]));
-    if(!e&&members.length&&app.prefs.encounterParty)void fromParty();
+    if(!e&&members.length)void fromParty();
   }
   // Players who come across from Wayfarer while this is open join a new encounter's party.
   let known=untrack(()=>members.map(p=>p.id));
@@ -100,7 +100,7 @@
     untrack(()=>{
       const before=known,fresh=now.filter(p=>!before.includes(p.id));
       known=now.map(p=>p.id);
-      if(id||!app.prefs.encounterParty)return;
+      if(id)return;
       if(!selected){if(!before.length&&fresh.length&&!levels.trim())void fromParty();return}
       const left=before.filter(id=>!known.includes(id));
       if(left.length)selected=selected.filter(id=>!left.includes(id));
@@ -194,6 +194,7 @@
   </div>
   <div class="line pager">
     <small>{matches.length?start+1:0}–{Math.min(start+rows,matches.length)} of {matches.length.toLocaleString()}</small>
+    <button class="btn small ghost" onclick={()=>{page=0;void app.setPref('creatureSort',app.prefs.creatureSort==='cr'?'name':'cr')}}>{app.prefs.creatureSort==='cr'?'Sort by name':'Sort by CR'}</button>
     <button class="btn small" disabled={!start} onclick={()=>page=start/rows-1}>Previous</button>
     <button class="btn small" disabled={start+rows>=matches.length} onclick={()=>page=start/rows+1}>Next</button>
   </div>

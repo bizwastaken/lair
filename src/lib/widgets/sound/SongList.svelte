@@ -60,7 +60,6 @@
       ...(r.track && soundbar.isAdded(r.track) ? [{ sep: true as const }, { label: 'Remove song', icon: 'trash-2', danger: true, confirm: true, run: () => soundbar.removeSong(r.track!) }] : []),
     ]);
   }
-  const shows = (part: string) => app.prefs.soundParts.includes(part);
   const level = $derived(sound.levelled(channel));
 </script>
 
@@ -94,10 +93,10 @@
           <div class="row" class:on oncontextmenu={(e) => menu(e, r)}>
             <button class="go" title={(on ? 'Stop ' : 'Play ') + r.title} aria-label={(on ? 'Stop ' : 'Play ') + r.title} onclick={() => play(r)}><Icon name={on ? 'square' : 'play'} size={on ? 11 : 13} /></button>
             <button class="what" tabindex="-1" title={r.full} onclick={() => play(r)}><b>{r.title}</b> {#if r.source}<small>{r.source}</small>{/if}</button>
-            {#if shows('loop')}<button class="loop" class:lit={pref.loop} aria-pressed={pref.loop} title={r.title + (pref.loop ? ' loops' : ' plays once')} aria-label={'Loop ' + r.title} onclick={() => sound.setLoop(r.key, !pref.loop)}><Icon name="repeat" size={15} stroke={2} /></button>{/if}
-            {#if shows('volume')}<input type="range" aria-label={r.title + ' volume'} title="Volume of this one" min="0" max="1" step="0.01" value={pref.volume}
-              oninput={(e) => sound.setTrackVolume(r.key, e.currentTarget.valueAsNumber, false)} onchange={(e) => sound.setTrackVolume(r.key, e.currentTarget.valueAsNumber)} />{/if}
-            {#if music && shows('length')}<span class="len">{#if r.track}<SongLength track={r.track} />{/if}</span>{/if}
+            <button class="loop" class:lit={pref.loop} aria-pressed={pref.loop} title={r.title + (pref.loop ? ' loops' : ' plays once')} aria-label={'Loop ' + r.title} onclick={() => sound.setLoop(r.key, !pref.loop)}><Icon name="repeat" size={15} stroke={2} /></button>
+            <input type="range" aria-label={r.title + ' volume'} title="Volume of this one" min="0" max="1" step="0.01" value={pref.volume}
+              oninput={(e) => sound.setTrackVolume(r.key, e.currentTarget.valueAsNumber, false)} onchange={(e) => sound.setTrackVolume(r.key, e.currentTarget.valueAsNumber)} />
+            {#if music}<span class="len">{#if r.track}<SongLength track={r.track} />{/if}</span>{/if}
           </div>
         {/each}
       </div>

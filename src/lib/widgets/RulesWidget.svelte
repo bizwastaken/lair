@@ -1,7 +1,5 @@
 <script lang="ts">
-  import {untrack} from 'svelte';
   import Icon from '../components/Icon.svelte';
-  import { app } from '../store.svelte';
   import { compendium, type Entry } from '../tools/compendium.svelte';
   import { drawer } from '../tools/reference.svelte';
   import { library, type RuleFile } from '../tools/library.svelte';
@@ -15,7 +13,7 @@
   $effect(()=>{if(library.status==='ready')void library.readRules()});
   compendium.load();
   const groups=['All','Rules','Conditions','Spells'] as const;
-  let group=$state<typeof groups[number]>(untrack(()=>app.prefs.rulesOpen));
+  let group=$state<typeof groups[number]>('All');
   let q=$state(''), cat=$state(''), level=$state(''), limit=$state(40);
   let results:HTMLDivElement;
   type Found=typeof index[number]&{rank:number};
@@ -84,7 +82,7 @@
         {#if mentionOnly(h.rank)&&!mentionOnly(hits[i-1]?.rank)}<div class="label">Mentioned in</div>{/if}
         <button class="row hit" onclick={()=>open(h)}>
           {#if h.entry?.kind==='spell'}<SpellSigil school={h.entry.data.school} size={20}/>{/if}<b>{h.name}</b><small>{h.detail}</small>
-          {#if h.text&&app.prefs.rulesText}<span class="lines">{#each excerpt(h.text,needle,h.name,90) as piece}{#if piece.hit}<mark>{piece.text}</mark>{:else}{piece.text}{/if}{/each}</span>{/if}
+          {#if h.text}<span class="lines">{#each excerpt(h.text,needle,h.name,90) as piece}{#if piece.hit}<mark>{piece.text}</mark>{:else}{piece.text}{/if}{/each}</span>{/if}
         </button>
       {/each}
       {#if hits.length>limit}<button class="btn" onclick={()=>limit+=40}>Show more</button>{/if}

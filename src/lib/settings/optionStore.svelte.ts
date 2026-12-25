@@ -3,7 +3,6 @@
 import {app} from '../store.svelte';
 import {prefDefaults,prefLimits} from '../prefs';
 import {readTable,tableDefaults,tableLimits} from '../../modules/vtt/tablePrefs';
-import type {Purse} from '../tools/currency';
 import type {Option} from './options';
 
 type Values=Record<string,unknown>;
@@ -12,7 +11,6 @@ interface Store {setting:string;read:()=>Values;usual:Values;limits?:Limits;/** 
 const stores={
   prefs:{setting:'prefsV1',read:()=>app.prefs as unknown as Values,usual:prefDefaults as unknown as Values,limits:prefLimits,write:patch=>({...app.prefs,...patch})},
   table:{setting:'vttV1',read:()=>readTable(app.settings.vttV1) as unknown as Values,usual:tableDefaults as unknown as Values,limits:tableLimits,write:patch=>({...readTable(app.settings.vttV1),...patch})},
-  purse:{setting:'purseV1',read:()=>({electrum:(app.settings.purseV1 as Purse|undefined)?.electrum??false}),usual:{electrum:false},write:patch=>({amounts:{},...app.settings.purseV1 as Purse|undefined,...patch})},
   world:{setting:'initiativeTogether',read:()=>({initiativeTogether:app.settings.initiativeTogether!==false}),usual:{initiativeTogether:true},write:patch=>patch.initiativeTogether}
 } satisfies Record<string,Store>;
 export type StoreName=keyof typeof stores;

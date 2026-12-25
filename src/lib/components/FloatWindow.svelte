@@ -8,9 +8,8 @@
   import {detached,panes} from '../panes.svelte';
   import Icon from './Icon.svelte';
   import WindowPane from './WindowPane.svelte';
-  let {id,title,close,children,width=900,height=700,least={w:380,h:300},apart=false}:{
-    id:string;title:string;close:()=>void;children:Snippet;width?:number;height?:number;least?:{w:number;h:number};
-    /** Start in a window of its own. */ apart?:boolean}=$props();
+  let {id,title,close,children,width=900,height=700,least={w:380,h:300}}:{
+    id:string;title:string;close:()=>void;children:Snippet;width?:number;height?:number;least?:{w:number;h:number}}=$props();
   const EDGES=['n','s','e','w','ne','nw','se','sw'];
   const saveKey=$derived('gm-window-'+id);
   let view=$state({w:innerWidth,h:innerHeight});
@@ -68,8 +67,7 @@
     floats.set(id,shut);
     toFront();
     void tick().then(()=>{
-      if(apart&&!detached[id])panes.get(id)?.toggle();
-      else if(!frame.contains(document.activeElement))frame.focus({preventScroll:true});
+      if(!frame.contains(document.activeElement))frame.focus({preventScroll:true});
     });
     return ()=>{
       floats.delete(id);

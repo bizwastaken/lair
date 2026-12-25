@@ -1,5 +1,4 @@
 <script lang="ts">
-  import {untrack} from 'svelte';
   import {toolkit,showTool} from '../toolkit.svelte';
   import {app} from '../store.svelte';
   import {showMenu,type MenuItem} from '../contextmenu.svelte';
@@ -17,10 +16,9 @@
   initiative.sync();
   compendium.load();
   const kinds:Record<string,string[]>={Creatures:['monster'],Items:['item','armor','weapon'],Spells:['spell'],Conditions:['condition']};
-  let kind=$state(untrack(()=>creatures?'Creatures':app.prefs.compendiumOpen)),limit=$state(untrack(()=>app.prefs.listRows)),sort=$state<'name'|'cr'>(untrack(()=>app.prefs.creatureSort));
-  // A change in the options shows straight away.
-  $effect(()=>{sort=app.prefs.creatureSort});
-  $effect(()=>{limit=app.prefs.listRows});
+  const ROWS=40;
+  let kind=$state('Creatures'),limit=$state(ROWS);
+  const sort=$derived(app.prefs.creatureSort);
   let picks=$state<Picks>({});
   const pool=$derived(compendium.entries.filter(e=>kinds[kind].includes(e.kind)));
   const lists=$derived(facets(kind,pool));
@@ -34,7 +32,7 @@
     void selected;
     if(results)results.scrollTop=0;
   });
-  function reset(){limit=app.prefs.listRows;if(results)results.scrollTop=0}
+  function reset(){limit=ROWS;if(results)results.scrollTop=0}
   function open(e:Entry){
     if(!creatures){drawer.showEntry(e);return}
     toolkit.creature=e.slug;q='';
@@ -94,7 +92,7 @@
     <div class="heading">
       <small>{hits.length.toLocaleString()} {kind.toLowerCase()}</small>
       <span class="gap"></span>
-      {#if kind==='Creatures'}<button class="link" title={sort==='cr'?'Sort by name':'Sort by challenge rating'} onclick={()=>{sort=sort==='cr'?'name':'cr';reset()}}>{sort==='cr'?'Sort by name':'Sort by CR'}</button>{/if}
+      {#if kind==='Creatures'}<button class="link" title={sort==='cr'?'Sort by name':'Sort by challenge rating'} onclick={()=>{void app.setPref('creatureSort',sort==='cr'?'name':'cr');reset()}}>{sort==='cr'?'Sort by name':'Sort by CR'}</button>{/if}
       {#if kind!=='Conditions'}<button class="btn small" title="Open one of these at random" disabled={!hits.length} onclick={pickOne}>Random</button>{/if}
       {#if kind==='Creatures'}<button class="btn small" onclick={()=>{toolkit.editSlug=undefined;showTool('Statblock Builder')}}>+ New creature</button>{/if}
     </div>

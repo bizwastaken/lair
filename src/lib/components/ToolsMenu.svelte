@@ -2,7 +2,6 @@
   import {tick} from 'svelte';
   import {isOpen,availableTools,showTool,wideTool,type Tool} from '../toolkit.svelte';
   import {shortcut} from '../shortcuts.svelte';
-  import {app} from '../store.svelte';
   import {drawer} from '../tools/reference.svelte';
   import {detached} from '../panes.svelte';
   import Icon from './Icon.svelte';
@@ -51,7 +50,7 @@
               {#if detached[name]&&isOpen(name)}
                 <span title="In another window"><Icon name="popout" size={13}/></span>
               {/if}
-              {#if app.prefs.shortcutHints}<kbd>{shortcut('tool:'+name)}</kbd>{/if}
+              <kbd>{shortcut('tool:'+name)}</kbd>
             </button>
           {/each}
         </section>

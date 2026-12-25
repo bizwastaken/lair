@@ -1,5 +1,4 @@
 <script lang="ts">
-  import {untrack} from 'svelte';
   import {app} from '../store.svelte';
   import {showMenu} from '../contextmenu.svelte';
   import StarterNote from './StarterNote.svelte';
@@ -20,7 +19,7 @@
   compendium.load();
   const kinds=['General goods','Armoury','Herbalist','Supplies','Outfitter','Curios'];
   const saved=$derived((app.settings.shopsV1 as Shop[]|undefined)??[]);
-  const blank=():Shop=>({id:'',name:'',kind:app.prefs.shopTrade,percent:app.prefs.shopPercent,till:0,stock:[]});
+  const blank=():Shop=>({id:'',name:'',kind:kinds[0],percent:100,till:0,stock:[]});
   const initial=()=>{
     const found=saved.find(s=>s.id===toolkit.shop)??saved[0];
     toolkit.shop=undefined;
@@ -32,7 +31,7 @@
   const price=(cp:number)=>localPrice(cp,money.current);
   $effect(()=>{if(toolkit.shop)choose(initial())});
   const catalog=$derived(catalogFor(app.pages,app.settings[tableKey] as Edits));
-  let trade=$state(untrack(()=>app.prefs.shopTrade)),count=$state(untrack(()=>app.prefs.shopLines));
+  let trade=$state('General goods'),count=$state(8);
   let generator=$state(!initialShop.id);
   const stockFor=(key:string)=>catalog.find(s=>s.folder==='Shops'&&s.name===key);
   function stockOptions(key:string){

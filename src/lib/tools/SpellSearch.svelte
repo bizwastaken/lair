@@ -1,5 +1,4 @@
 <script lang="ts">
-  import {app} from '../store.svelte';
   import Icon from '../components/Icon.svelte';
   import SpellSigil from './SpellSigil.svelte';
   import StarterNote from './StarterNote.svelte';
@@ -14,7 +13,7 @@
   const spells=$derived(spellsIn(compendium.entries));
   const hits=$derived(findSpells(spells,q,picks));
   const wanted=$derived(readQuery(q).text);
-  const limit=$derived(app.prefs.listRows+extra);
+  const limit=$derived(40+extra);
   const levels=$derived(choices(spells,'level'));
   const lists=$derived(([['school','Any school'],['cast','Any casting time'],['damage','Any damage'],['save','Any saving throw']] as const)
     .map(([key,label])=>({key,label,values:choices(spells,key)})).filter(l=>l.values.length>1));

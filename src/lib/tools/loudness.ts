@@ -32,27 +32,11 @@ export const dbToGain = (db: number) => Math.pow(10, db / 20);
 export const levelGain = (lufs: number | null, target: number) =>
   lufs === null ? 0 : Math.max(-30, Math.min(18, target - lufs));
 
+/** Every levelled song plays at this loudness. */
+export const TARGET_LUFS = -18;
+
 /** Used until a song has been measured. */
 export const PROVISIONAL_DB = -6;
-
-/** Evens out loud and quiet parts inside a song that is already levelled to `target`. `shift` is how much louder
- *  this song came out when it was measured (see leveller.svelte.ts), which is taken off again. */
-export function evenOut(ctx: BaseAudioContext, target: number, shift = 0): { input: AudioNode; output: AudioNode } {
-  const threshold = target - 12, ratio = 3;
-  const comp = ctx.createDynamicsCompressor();
-  comp.threshold.value = threshold;
-  comp.knee.value = 6;
-  comp.ratio.value = ratio;
-  comp.attack.value = 0.05;
-  comp.release.value = 0.6;
-  // Browsers add make-up gain of their own. Take it off again, less what the compressor removes at the target.
-  const makeUp = 0.6 * -threshold * (1 - 1 / ratio);
-  const removed = (target - threshold) * (1 - 1 / ratio);
-  const trim = ctx.createGain();
-  trim.gain.value = dbToGain(removed - makeUp - shift);
-  comp.connect(trim);
-  return { input: comp, output: trim };
-}
 
 export const formatTime = (s: number) => {
   if (!s || !Number.isFinite(s)) return '0:00';

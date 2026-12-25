@@ -293,7 +293,7 @@
       if(e.ctrlKey||e.metaKey||e.shiftKey)app.openPage(target.id);
       else app.openSplit(target.id);
     }
-    else if (target && (e.ctrlKey || e.metaKey || e.shiftKey || app.prefs.linkTarget==='beside')) app.openSplit(target.id);
+    else if (target && (e.ctrlKey || e.metaKey || e.shiftKey)) app.openSplit(target.id);
     else app.openTitle(title);
   }
 
@@ -609,7 +609,7 @@
               <ConnectedNotes {locked} initial={directorySection} {kind} pageId={page.id} {relations} links={connected} create={addLinked} {secondary}/>
               {#if !locked}
               <Relations pageId={page.id} bind:relations />
-              {#if app.prefs.unlinked}<UnlinkedMentions {page} onchange={(b) => ((page!.body = b), (saved = false), flush())} />{/if}
+              <UnlinkedMentions {page} onchange={(b) => ((page!.body = b), (saved = false), flush())} />
               {/if}
             </div>
           {/if}
@@ -1111,10 +1111,6 @@
   }
   .outline button:hover {
     color: var(--ink);
-  }
-  @container (min-width:761px){
-    :global(.box-left) .art-body{grid-template-columns:var(--box-column) minmax(0,1fr)}
-    :global(.box-left) .side{order:-1}
   }
   @container (min-width: 761px) and (max-width: 980px) {
     .wiki { padding-inline:24px; }

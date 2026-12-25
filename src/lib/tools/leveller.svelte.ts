@@ -3,14 +3,13 @@
 import { app } from '../store.svelte';
 import { beforeClosing } from '../unsaved';
 import type { Track } from './moods';
-import { dbToGain, evenOut, gatedLoudness, levelGain } from './loudness';
+import { gatedLoudness } from './loudness';
 
 const RATE = 16000;
 const MB = 1024 * 1024;
 
-/** Loudness in LUFS, and how far evening out moves it. How far depends on the song, so it is measured too. */
+/** Loudness in LUFS. The second number is from an option that has gone, and stays because older versions read it. */
 type Measured = [lufs: number, shift: number];
-const REFERENCE = -18;
 
 async function analyse(track: Track): Promise<Measured | null> {
   const res = await fetch(track.url);
@@ -26,12 +25,10 @@ async function analyse(track: Track): Promise<Measured | null> {
     catch (e) { if (bytes.byteLength > 40 * MB) throw e; audio = await decode(bytes); }
   const lufs = await loudness(audio);
   if (lufs === null) return null;
-  const evened = await loudness(audio, levelGain(lufs, REFERENCE));
-  const round = (v: number) => Math.round(v * 10) / 10;
-  return [round(lufs), evened === null ? 0 : round(evened - REFERENCE)];
+  return [Math.round(lufs * 10) / 10, 0];
 }
 
-async function loudness(audio: AudioBuffer, evenAt?: number): Promise<number | null> {
+async function loudness(audio: AudioBuffer): Promise<number | null> {
   const n = Math.min(2, audio.numberOfChannels);
   const ctx = new OfflineAudioContext(n, audio.length, RATE);
   const src = ctx.createBufferSource();
@@ -44,14 +41,7 @@ async function loudness(audio: AudioBuffer, evenAt?: number): Promise<number | n
   lowCut.type = 'highpass';
   lowCut.frequency.value = 38;
   lowCut.Q.value = 0.5;
-  if (evenAt === undefined) src.connect(shelf);
-  else {
-    const gain = ctx.createGain(), even = evenOut(ctx, REFERENCE);
-    gain.gain.value = dbToGain(evenAt);
-    src.connect(gain).connect(even.input);
-    even.output.connect(shelf);
-  }
-  shelf.connect(lowCut).connect(ctx.destination);
+  src.connect(shelf).connect(lowCut).connect(ctx.destination);
   src.start();
   const out = await ctx.startRendering();
   return gatedLoudness(Array.from({ length: n }, (_, i) => out.getChannelData(i)), RATE);
@@ -76,8 +66,6 @@ class Leveller {
   known(rel: string): number | null | undefined {
     return this.song(rel)?.[0] ?? (this.failed.has(rel) ? null : undefined);
   }
-  /** How much louder evening out makes this song. */
-  shift(rel: string) { return this.song(rel)?.[1] ?? 0; }
   private song(rel: string): Measured | undefined { return this.fresh[rel] ?? this.saved[rel]; }
 
   measure(track: Track, urgent = false): Promise<number | null> {

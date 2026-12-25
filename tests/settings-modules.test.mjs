@@ -10,8 +10,8 @@ import {defaults} from '../src/lib/styleSettings.ts';
 
 test('Options fall back to how Gamemaster worked before them',()=>{
   assert.deepEqual(readPrefs({}),prefDefaults);
-  const p=readPrefs({prefsV1:{spellcheck:'yes',autoPair:true,diceLog:9999,previewDelay:NaN,startView:'elsewhere',linkTarget:'beside',extra:1,hotkeys:{a:'Alt+KeyA',b:4}}});
-  assert.deepEqual(p,{...prefDefaults,autoPair:true,diceLog:100,linkTarget:'beside',hotkeys:{a:'Alt+KeyA'}});
+  const p=readPrefs({prefsV1:{spellcheck:'yes',autoPair:true,statText:9999,restChance:NaN,startView:'elsewhere',timelineView:'years',extra:1,lineNumbers:true,hotkeys:{a:'Alt+KeyA',b:4}}});
+  assert.deepEqual(p,{...prefDefaults,autoPair:true,statText:150,timelineView:'years',hotkeys:{a:'Alt+KeyA'}});
   assert.deepEqual(prefDefaults.hotkeys,{});
 });
 

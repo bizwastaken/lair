@@ -23,7 +23,7 @@
     items:Thread[];loaded:boolean;failed:boolean;retry:()=>void;full?:boolean;docked?:boolean;dashboard?:boolean
   }=$props();
 
-  const FEW=$derived(app.prefs.threadRows);
+  const FEW=6;
   const kinds=Object.keys(topicGroups) as TopicKind[];
   const logs=$derived((app.settings[LOG_KEY] as Logs|undefined)??{});
   const pins=$derived(new Set((app.settings.threadPinsV1 as string[]|undefined)??[]));
