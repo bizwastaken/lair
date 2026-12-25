@@ -2,6 +2,7 @@
   import Currency from '../tools/Currency.svelte';
   import ReferenceBrowser from '../tools/ReferenceBrowser.svelte';
   import SpellSearch from '../tools/SpellSearch.svelte';
+  import ItemSearch from '../tools/ItemSearch.svelte';
   import PartyInventory from '../tools/PartyInventory.svelte';
   import StatBuilder from '../tools/StatBuilder.svelte';
   import Encounters from '../tools/Encounters.svelte';
@@ -95,6 +96,7 @@
     {:else if tool.name==='Compendium'}<ReferenceBrowser creatures={false}/>
     {:else if tool.name==='Party Inventory'}<PartyInventory/>
     {:else if tool.name==='Spell Search'}<SpellSearch/>
+    {:else if tool.name==='Item Search'}<ItemSearch/>
     {:else if tool.name==='Statblock Builder'}<StatBuilder/>
     {:else if tool.name==='Encounter Builder'}<Encounters/>
     {:else if tool.name==='Shops'}<Shops/>

@@ -4,6 +4,8 @@
   import Icon from '../components/Icon.svelte';
   import CreatureActions from './CreatureActions.svelte';
   import SpellSigil from './SpellSigil.svelte';
+  import ItemSigil from './ItemSigil.svelte';
+  import {pictured} from './itemIcons';
   import Statblock from './Statblock.svelte';
   import {referenceType,referenceFacts,sourceName,words} from './referenceFormat';
   import {compendium,type Entry} from './compendium.svelte';
@@ -14,6 +16,7 @@
   let {entry,preview=false,close}:{entry:Entry;preview?:boolean;close?:()=>void}=$props();
   const d=$derived(entry.data);
   const rule=$derived(entry.kind==='rule');
+  const marked=$derived(entry.kind==='spell'||pictured(entry));
   const ruleNamed=(title:string)=>library.rules.find(r=>r.name.toLowerCase()===title.toLowerCase());
   const facts=$derived(referenceFacts(entry));
   const body=$derived.by(()=>{
@@ -90,8 +93,9 @@
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
 <article class="reference-card" onclick={click} oncontextmenu={choose}>
   <header>
-    {#if entry.kind==='spell'}<span class="school"><SpellSigil school={words(d.school)} size={42}/></span>{/if}
-    <h3>{entry.name||'New creature'}{#if entry.kind==='spell'}<span class="type">{referenceType(entry)}</span>{/if}</h3>
+    {#if entry.kind==='spell'}<span class="school"><SpellSigil school={words(d.school)} size={42}/></span>
+    {:else if pictured(entry)}<span class="school"><ItemSigil {entry} size={42}/></span>{/if}
+    <h3>{entry.name||'New creature'}{#if marked}<span class="type">{referenceType(entry)}</span>{/if}</h3>
     <small>{sourceName(entry)}</small>
     {#if !preview&&entry.kind==='monster'}<CreatureActions {entry}/>{/if}
     {#if close}<button type="button" class="close" title="Close (Esc)" aria-label="Close reference" onclick={close}><Icon name="x" size={14}/></button>{/if}
@@ -99,7 +103,7 @@
   {#if entry.kind==='monster'}
     {#key entry.slug}<Statblock {entry}/>{/key}
   {:else}
-    {#if entry.kind!=='spell'}<p class="type">{referenceType(entry)}</p>{/if}
+    {#if !marked}<p class="type">{referenceType(entry)}</p>{/if}
     <div class="rule"></div>
     {#each facts as [label,value]}
       <div class="fact"><strong>{label}.</strong> <span use:rollText={value.replaceAll('&','&amp;').replaceAll('<','&lt;')}></span></div>

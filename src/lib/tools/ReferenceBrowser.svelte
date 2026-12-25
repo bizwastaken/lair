@@ -5,6 +5,8 @@
   import {showMenu,type MenuItem} from '../contextmenu.svelte';
   import Icon from '../components/Icon.svelte';
   import SpellSigil from './SpellSigil.svelte';
+  import ItemSigil from './ItemSigil.svelte';
+  import {pictured} from './itemIcons';
   import StarterNote from './StarterNote.svelte';
   import {compendium,crOf,type Entry} from './compendium.svelte';
   import {RATINGS,facets,find,type Picks} from './compendiumFilter';
@@ -98,7 +100,7 @@
     </div>
     {#if compendium.status==='loading'}<p>Opening the compendium…</p>{/if}
     {#each hits.slice(0,limit) as e (e.slug)}
-      <button class="result" onclick={()=>open(e)} oncontextmenu={ev=>menu(ev,e)}><strong>{#if e.kind==='spell'}<SpellSigil school={e.data.school} size={22}/>{/if}{e.name}</strong>
+      <button class="result" onclick={()=>open(e)} oncontextmenu={ev=>menu(ev,e)}><strong>{#if e.kind==='spell'}<SpellSigil school={e.data.school} size={22}/>{:else if pictured(e)}<ItemSigil entry={e} size={22}/>{/if}{e.name}</strong>
         <span>{e.kind==='monster'?'CR '+(crOf(e)||'–'):e.kind==='spell'?(e.data.level?'Level '+e.data.level:'Cantrip'):e.kind}</span><small>{e.source}</small>
       </button>
     {:else}{#if compendium.status==='ready'}<p>No matches found.</p>{/if}{/each}

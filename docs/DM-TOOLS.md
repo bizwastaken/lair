@@ -424,6 +424,7 @@ Creature Pane follows the current turn and shows the next creature during a part
 | Statblock Builder | Alt + K | Start blank or use Randomise to pick a creature by type and CR. Edit the copy with a live preview. Save to Bestiary creates a linked note. |
 | Compendium | Alt + L | Search creatures, spells, equipment and conditions. Click an entry to read its details. |
 | Spell Search | Alt + P | Type a spell’s name or what it does, such as `level 3 fire`. Pick a level or class, or open Filters for school, casting time, damage, saving throw, concentration and ritual. Click a card to read the spell. Each spell is listed once, in its newest version. |
+| Item Search | Alt + X | Type an item’s name or what it does, such as `rare ring`. Pick a kind or rarity, or show only items that need attunement. Click a card to read the item. An enchantment that comes on many weapons or suits of armour has one card; click it, then choose the weapon or armour. |
 
 Compendium and Creature Pane search by what a thing is as well as its name: try `cr 3 undead`, `level 3 fire` or `rare ring`. The lists below the box narrow by challenge, type, place, level, class, school, kind or rarity. **Pick one** opens a random match. Each name is listed once in its newest version; choose **Every version** or a book to see the others. Right-click a creature to add up to eight to initiative.
 

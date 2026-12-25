@@ -18,6 +18,7 @@ export const tools = [
   {name:'Compendium',group:'Reference',key:'L',icon:'book-open'},
   {name:'Party Inventory',group:'Play',key:'W',icon:'box'},
   {name:'Spell Search',group:'Reference',key:'P',icon:'wand-sparkles'},
+  {name:'Item Search',group:'Reference',key:'X',icon:'gem'},
   {name:'Rules',group:'Reference',key:'G',icon:'book-marked'},
   {name:'Templates',group:'Preparation',key:'Y',icon:'file-text'},
   {name:'Roll Tables',group:'Reference',key:'6',icon:'list-ordered'},

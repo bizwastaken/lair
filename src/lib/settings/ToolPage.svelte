@@ -19,7 +19,7 @@
   const module=$derived(CORE_MODULES.find(m=>m.id===id));
   const options=$derived(optionsOn('core:'+id));
   const tool=$derived(module?.tools?.[0]);
-  const reads=$derived(['creatures','encounters','shops','compendium','spells','rules'].includes(id));
+  const reads=$derived(['creatures','encounters','shops','compendium','spells','items','rules'].includes(id));
   $effect(()=>{if(reads)void compendium.load()});
   const keys=$derived(tool?shortcut('tool:'+tool):'');
   const go=(tab:string)=>app.go({name:'settings',tab});

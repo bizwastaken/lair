@@ -97,6 +97,7 @@
       ['Compendium','book-open',()=>showTool('Compendium'),'Compendium'],
       ['Party Inventory','box',()=>showTool('Party Inventory'),'Party Inventory'],
       ['Spell Search','wand-sparkles',()=>showTool('Spell Search'),'Spell Search'],
+      ['Item Search','gem',()=>showTool('Item Search'),'Item Search'],
       ['Travel','compass',()=>showTool('Travel'),'Travel'],
       ['Rules','scale',()=>showTool('Rules'),'Rules'],
       ['Dice','dices',()=>showTool('Dice'),'Dice'],
