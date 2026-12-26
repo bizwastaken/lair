@@ -6,7 +6,7 @@ import {campaignStyle} from './styleSettings';
 import {kindOf,type Kind} from './books';
 import {focusPane,noteKey} from './panes.svelte';
 import {askName} from './naming.svelte';
-import {sessionTitle} from './sessionPlan';
+import {sessionTitle} from './sessions';
 import {leavePreparation, showTool, toolkit} from './toolkit.svelte';
 import {emptyTabs, restoreTabs, selectTab, closeTab, mergeTabs, takeTab, type Pane} from './noteTabs';
 import { wayfarer } from './tools/wayfarer.svelte';
@@ -278,15 +278,12 @@ class AppState {
     this.gallery={quick:false,type,folders,...options};
   }
 
-  /** `planning` makes the new session note the next planned session. */
-  openGallery(typeId: string | null = null, planning = false) {
+  openGallery(typeId: string | null = null) {
     this.paletteOpen = false;
     this.gallery=null;
-    toolkit.templateFilter={typeId,planning};
+    toolkit.templateFilter={typeId};
     showTool('Templates');
   }
-
-  planSession() { this.openGallery(cardTypeIds(this.types).get('session') ?? 'session', true); }
 
   createFrom(t: Template, title = '', props: Record<string, unknown> = {}) {
     return this.newPage(t.typeId, title, { subtype: t.subtype ?? '', body: t.body, props: {...sessionDefaults(t,fmtIso(this.today)), ...templateProps(t), ...props} });

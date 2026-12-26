@@ -174,9 +174,9 @@ Open **Quests** in the sidebar to work through your journal. Choose **Board** fo
 
 ## Dashboard
 
-Choose **New Session** under **Session Notes** for a Campaign session, One-shot or short Session log. Campaign sessions use the light prep structure from your TheBadDM vault. One-shots add setting, levels, duration and a scene timing table. Customise the outline to skip optional sections. In an empty Session Planning draft, use **Use a template** to start either adventure format.
+Choose **New Session** under **Session Notes** for a Campaign session, One-shot or short Session log. Campaign sessions use the light prep structure from your TheBadDM vault. One-shots add setting, levels, duration and a scene timing table. Customise the outline to skip optional sections.
 
-The campaign Dashboard has the banner across the top, with your party as portrait cards on its lower edge, then the calendar, open threads and your notes. Weather, long rest, travel and a timer sit there too; switch them off with **Travel** and **Timer** in **Settings → Built-in modules**. Choose a time on the timer, or **Custom** to type your own. A card shows the picture from the party member's note, their hit points, armour class, initiative and passive Perception. Click it to open the note. When the portraits no longer fit on one row, for a big party or a small screen, they become short cards with the picture at the side. **Add a party member** in the banner makes a note for a new player. The two buttons beside it show the players as cards or as a list with one line each. Planned and last played sessions appear as links when available.
+The campaign Dashboard has the banner across the top, with your party as portrait cards on its lower edge, then the calendar, open threads and your notes. Weather, long rest, travel and a timer sit there too; switch them off with **Travel** and **Timer** in **Settings → Built-in modules**. Choose a time on the timer, or **Custom** to type your own. A card shows the picture from the party member's note, their hit points, armour class, initiative and passive Perception. Click it to open the note. When the portraits no longer fit on one row, for a big party or a small screen, they become short cards with the picture at the side. **Add a party member** in the banner makes a note for a new player. The two buttons beside it show the players as cards or as a list with one line each. Your next session and the last one played appear as links when available.
 
 The Dashboard, collections, Quests, Notepad, Boards and Timeline have a full-width banner with the page's cards on its lower edge. Hover over the far right of a banner on one of these pages or on a note to show its buttons. Choose **Adjust banner** to change its height and the position of the artwork, then **Done**. Choose **Change banner** to use your own artwork. Each page remembers its framing.
 
@@ -192,7 +192,7 @@ Open **Tools** and select **Initiative**, **Soundbar** or **Travel** without lea
 
 Threads work like a chat with yourself. The list on the left gathers unresolved work from your notes. Select a thread to open it, then type in the box at the bottom and press Enter to add a reply. Shift + Enter starts a new line and [[ links a note. Replies are grouped by in-world day. Right-click a reply, or use its dots, to edit or delete it. Quests and events also list the sessions that link to them.
 
-Use **+** to start a thread of your own that isn't in any note. The corner button expands threads to the full width. **Plan** saves the thread for the next session you plan, and **Note** opens its source beside the Dashboard. Right-click a thread to archive it. The box button lists archived threads, where you can restore them. Replies are optional and never change your notes.
+Use **+** to start a thread of your own that isn't in any note. The corner button expands threads to the full width. **Note** opens its source beside the Dashboard. Right-click a thread to archive it. The box button lists archived threads, where you can restore them. Replies are optional and never change your notes.
 
 **Done** finishes a thread where it came from: it ticks the line in its note, sets the quest to Done or ticks off the party objective. Choose **Undo** above the list to take it back. Threads you started yourself move to Archived. Events clear on their own date. Right-click a thread to pin it to the top.
 
@@ -220,13 +220,7 @@ Press Ctrl + Enter in the writing, or click **Turn into a note**. Choose a new n
 
 ### Session Notes
 
-The campaign and one-shot templates start as Planned with today’s date and the current in-world date. Both dates can be edited. Open **Session Notes** for a chronological table of session titles, summaries and dates. Expand it in the sidebar for a single list. The short **Session log** uses **Log**, **Learned**, **Gained** and **Next Time**.
-
-### Session Planning
-
-Press Ctrl + K and choose **Plan a session**. It opens the session note templates, including any you saved yourself. Pick one, look through its sections and choose **Create session**. The note opens ready to write in, is numbered for you, and shows on the Dashboard as Planned.
-
-Threads you added with **Plan** are placed at the top of the new note under **Carried Over**. Untick **Add what you saved for this session** to keep them for later. If you had already started a plan in an earlier version, it is first in the list and keeps everything you wrote.
+The campaign and one-shot templates start with the status Planned, today’s date and the current in-world date. The Dashboard shows a Planned session as **Next session**. Change its status to Played afterwards. Both dates can be edited. Open **Session Notes** for a chronological table of session titles, summaries and dates. Expand it in the sidebar for a single list. The short **Session log** uses **Log**, **Learned**, **Gained** and **Next Time**.
 
 ## Note tabs
 

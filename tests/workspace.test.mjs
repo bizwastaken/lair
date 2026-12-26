@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { reorder, takeTab, emptyTabs, selectTab, mergeTabs, restoreTabs, closeTab } from '../src/lib/noteTabs.ts';
 import { collectLinks, rolesFor, describeRelation, suggestedRole, directoryCounts, needsDirectory, matchesDirectory } from '../src/lib/connections.ts';
-import { readDraft, sessionTitle, planNote, wholePlan, carryPlan, outline, glance, sessionDesk } from '../src/lib/sessionPlan.ts';
+import { sessionTitle, sessionDesk } from '../src/lib/sessions.ts';
 import { cues } from '../src/lib/callouts.ts';
 
 test('reorder, move across panes and merge without duplicate editors',()=>{
@@ -45,32 +45,13 @@ test('restoring a workspace discards missing pages and duplicate IDs',()=>{
   assert.deepEqual(t,{main:['b'],side:['a'],beside:'a',active:'b',closed:[],locked:['a']});
 });
 
-test('the simple planner saves only what was written and suggests an unused title',()=>{
-  const pages=new Map([['session 3',{id:'3'}]]);
-  const draft=readDraft(null,pages,'1492-01-02');
-  assert.equal(draft.body,'');
-  draft.body='Next session\n\n- [[A]]';
-  const note=planNote(draft,sessionTitle(2,pages),[]);
-  assert.equal(note.title,'Session 4');
-  assert.equal(note.subtype,'');
-  assert.equal(note.body,draft.body);
-  assert.deepEqual(readDraft(draft,pages,'1492-01-03'),draft);
+test('a new session gets the next unused number',()=>{
+  assert.equal(sessionTitle(2,new Map([['session 3',{id:'3'}]])),'Session 4');
+  assert.equal(sessionTitle(0,new Map()),'Session 1');
 });
 
-test('older planner drafts retain dates, ordered scenes, GM cues, tasks and quest links',()=>{
-  const plan={day:'1492-01-01',opening:'Recap'};
-  Object.assign(plan,{title:'  A  ',refs:['x','b','c'],scenes:[{text:'First'},{text:''},{text:'Second'}],
-    tasks:[{text:'Done',done:true},{text:'Next',done:false}],secrets:'Clue 1\n\nClue 2'});
-  const pages=new Map([['b',{title:'B',type_id:'quest'}],['c',{title:'C',type_id:'item'}]]);
-  const draft=readDraft(plan,pages,'1492-01-02');
-  assert.match(draft.body,/Recap/);
-  const note=planNote(draft,'Session 1',[pages.get('b')]);
-  assert.deepEqual(note.props,{status:'Planned','fc-date':'1492-01-01',quests:['[[B]]']});
-  assert.equal(note.title,'A');
-  assert.match(note.body,/1\. First\n2\. Second/);
-  assert.match(note.body,/- \[x\] Done\n- \[ \] Next/);
-  assert.equal(cues(note.body).length,2);
-  assert.ok(note.body.includes('[[C]]'));
+test('each secret in a note is one cue',()=>{
+  assert.equal(cues('> [!secret] Secret or clue\n> Clue 1\n\n> [!secret] Secret or clue\n> Clue 2').length,2);
 });
 
 test('a passing mention does not make someone a resident and a link is counted once',()=>{
@@ -86,13 +67,6 @@ test('a passing mention does not make someone a resident and a link is counted o
   assert.equal(byId('y').mention,true);
   assert.equal(byId('z').group,'Local factions');
   assert.equal(byId('s').group,'Establishments');
-});
-
-test('saved threads go into the template, and a whole plan stays whole',()=>{
-  assert.equal(wholePlan('- [ ] Check [[Map]]\n- #thread'),false);
-  assert.equal(wholePlan('Opening\n\n## Scenes\n'),true);
-  assert.equal(carryPlan('## Log\n','- [ ] Key\n'),'## Carried Over\n\n- [ ] Key\n\n## Log\n');
-  assert.equal(carryPlan('## Log\n','  '),'## Log\n');
 });
 
 test('relationship choices show the inverse role on the other note',()=>{
@@ -187,13 +161,6 @@ test('an untouched party member note adds no goals or threads, and hooks stay ou
   const hooks=body.split('## Hooks for the DM')[1].split('\n## ')[0];
   assert.ok(hooks.includes('Loves:'));
   assert.ok(hooks.trim().split('\n').slice(1).filter(Boolean).every(line=>line.startsWith('>')));
-});
-test('A session outline lists only headings with writing under them',()=>{
-  const body='Opening\n## Quest Board\n%%? Which quest? %%\n\n## Strong Start\n%%? What interrupts? %%\nA knock\n\n> [!read-aloud] Opening\n> \n\n## Scenes\n| | |\n| --- | --- |\n\n### The gate\n- Guards\n```\n## Code\n```\n## NPCs\n> [!secret] Truth\n> Hidden';
-  assert.deepEqual(outline(body),['Strong Start','The gate','NPCs']);
-  assert.deepEqual(outline(''),[]);
-  assert.deepEqual(glance('- [[The gate|Gate]]\n\n- [ ] Print the map\n%%? Prompt %%'),['Gate','Print the map']);
-  assert.deepEqual(glance('Loose line\n## Scene\nText'),['Scene']);
 });
 test('The next session is the planned one, and the last is the latest already played',()=>{
   const pages=['C','B','A'].map(id=>({id,title:id}));

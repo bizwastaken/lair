@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {about,addPost,buildTopics,continues,editPost,removePost,startThread,topicPlanLine} from '../src/lib/threadLog.ts';
+import {about,addPost,buildTopics,continues,editPost,removePost,startThread} from '../src/lib/threadLog.ts';
 
 const note={id:'N',title:'Note',updated:50};
 const pages=new Map([['N',note]]);
@@ -23,12 +23,11 @@ test('Replies survive when the line leaves the note, but only once the notes are
   assert.equal(kept.gone,true);
   assert.equal(kept.note,note);
   assert.equal(kept.posts.length,1);
-  assert.equal(topicPlanLine(kept),'- A — [[Note]]');
 });
 test('A thread started here stays open without a note or any replies',()=>{
   const logs=startThread({},'  The locked door ','1',10);
   const [t]=buildTopics([],logs,pages,false);
-  assert.deepEqual([t.title,t.own,t.gone,topicPlanLine(t)],['The locked door',true,false,'- The locked door']);
+  assert.deepEqual([t.title,t.own,t.gone],['The locked door',true,false]);
   const once=removePost(addPost(logs,t,post('1',20)),t.key,'1');
   assert.equal(buildTopics([],once,pages,true).length,1);
 });
@@ -56,7 +55,6 @@ test('A thread belongs to the note it was started on, or one its replies link to
   const other={id:'O',title:'Harbour',updated:1};
   const [t]=buildTopics([],startThread({},'The locked door','1',10,'N'),pages,true);
   assert.equal(t.note,note);
-  assert.equal(topicPlanLine(t),'- The locked door — [[Note]]');
   assert.equal(about(t,note),true);
   assert.equal(about(t,other),false);
   assert.equal(about({...t,posts:[post('1',1,'Ask at [[Harbour|the docks]]')]},other),true);

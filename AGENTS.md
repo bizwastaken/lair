@@ -70,9 +70,9 @@ src/lib/contextmenu.svelte.ts, menu.ts, components/ContextMenu.svelte   Right-cl
 src/lib/autolink.ts        Unlinked mentions
 src/lib/components/        Screens and shared components
 src/modules/vtt/           VTT battle maps: Battlefield.svelte (grid, walls, fog, party marker), scene.ts (see docs/VTT.md)
-src/lib/components/CampaignDesk.svelte, PartyStrip.svelte, ThreadsPanel.svelte   Dashboard (one page; view.desk opens full-width threads). Plan a session, now only in search, opens TemplateGallery
+src/lib/components/CampaignDesk.svelte, PartyStrip.svelte, ThreadsPanel.svelte   Dashboard (one page; view.desk opens full-width threads).
 src/lib/timer.ts, deskTimers.svelte.ts, widgets/DeskTimer.svelte   Dashboard timer (length in `deskTimerSeconds`). Kept simple on purpose: the owner wants only a typed time, no options
-src/lib/threads.ts, threadLog.ts, sessionPlan.ts, party.ts, partyGoals.ts            Threads read from notes, replies (setting `threadLogV1`), session drafts, party
+src/lib/threads.ts, threadLog.ts, sessions.ts, party.ts, partyGoals.ts            Threads read from notes, replies (setting `threadLogV1`), next and last session, party
 src/lib/quests.ts, components/QuestJournal.svelte   Quest Journal: objectives are checklist lines in the quest note (settings in `questJournalV1`)
 src/lib/noteTabs.ts, panes.svelte.ts, components/NoteTabs.svelte, WindowPane.svelte   Note tabs, split panes, pop-out windows
 src/lib/toolkit.svelte.ts, components/ToolsMenu.svelte, CombatSidebar.svelte          Tools menu, right sidebar, shortcuts
