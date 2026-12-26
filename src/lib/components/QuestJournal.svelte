@@ -8,7 +8,7 @@
   import {linkTitle} from '../links';
   import {render} from '../markdown';
   import {cardTypeIds,starterBody} from '../seed';
-  import {sessionDesk} from '../sessionPlan';
+  import {sessionDesk} from '../sessions';
   import {closed,type Source} from '../threads';
   import type {Page,PageSummary} from '../types';
   import {tv} from '../../modules/vtt/tv.svelte';

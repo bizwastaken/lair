@@ -18,7 +18,7 @@
   import { builtInId, button, buttons, layoutKey, readLayout, tableFor, type Button } from '../tools/sidekickLayout';
   import { cardTypeIds } from '../seed';
   import { fmtIso } from '../calendar';
-  import { planNote, sessionTitle } from '../sessionPlan';
+  import { sessionTitle } from '../sessions';
 
   let { close }: { close:()=>void } = $props();
   const tabs = [['roll','Roll','dices'],['screen','DM Screen','shield'],['rules','Rules','scale']] as const;
@@ -173,8 +173,7 @@
       const note=noteFrom(hit);
       if (type==='session' && !subtype) {
         const count=app.pages.filter(p=>p.type_id===id && p.subtype!=='Scene').length;
-        const plan=planNote({ title:'',day:fmtIso(app.today),body:note.body },sessionTitle(count,app.pageByTitle),[]);
-        await app.newPage(id,'',{ subtype:plan.subtype,body:plan.body,props:plan.props },plan.title);
+        await app.newPage(id,'',{ subtype:'',body:note.body,props:{ status:'Planned','fc-date':fmtIso(app.today),quests:[] } },sessionTitle(count,app.pageByTitle));
         return;
       }
       // A roll with no name of its own is asked for one.

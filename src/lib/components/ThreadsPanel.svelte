@@ -8,12 +8,11 @@
   import {api} from '../api';
   import {fmtIso,fmtLong,parseDate} from '../calendar';
   import {cardTypeIds} from '../seed';
-  import {WIKILINK,extractLinks} from '../links';
+  import {WIKILINK} from '../links';
   import {render} from '../markdown';
-  import {readDraft,type Draft,type SessionPlan} from '../sessionPlan';
   import {finishLine,type Kind,type Thread} from '../threads';
   import type {PartyDesk} from '../party';
-  import {LOG_KEY,about,addPost,buildTopics,continues,editPost,removePost,removeThread,startThread,topicGroups,topicPlanLine,
+  import {LOG_KEY,about,addPost,buildTopics,continues,editPost,removePost,removeThread,startThread,topicGroups,
     type Logs,type Post,type Topic,type TopicKind} from '../threadLog';
   import {linkMenu,pageMenu,showMenu,type MenuItem} from '../contextmenu.svelte';
   import type {PageSummary} from '../types';
@@ -210,18 +209,6 @@
     finally{saving=false}
   }
 
-  // Add to the session plan
-  const plan=$derived(readDraft(app.settings.sessionPlanV1 as Draft|SessionPlan|null,app.pageById,fmtIso(app.today)));
-  const lines=$derived(new Set(plan.body.split(/\r?\n/).map(l=>l.trim().replace(/^- \[[xX ]\] /,'- '))));
-  const refs=$derived(new Set(extractLinks(plan.body,{})));
-  const planned=(t:Topic)=>lines.has(topicPlanLine(t))||lines.has('- '+t.title)||
-    ((t.kind==='Quest'||t.kind==='Event')&&!!t.note&&refs.has(t.note.title.toLowerCase()));
-  function addToPlan(t:Topic){
-    if(planned(t))return;
-    const gap=!plan.body||plan.body.endsWith('\n')?'':plan.body.split('\n').at(-1)?.startsWith('- ')?'\n':'\n\n';
-    void change('sessionPlanV1',{...plan,body:plan.body+gap+topicPlanLine(t)});
-  }
-
   // Sessions that already link to the subject of the thread
   const sessionId=$derived(cardTypeIds(app.types).get('session')??'session');
   const subject=$derived(current&&(current.kind==='Quest'||current.kind==='Event')?current.note?.id??'':'');
@@ -303,7 +290,6 @@
       ...(canFinish(t)?[{label:'Mark as done',icon:'check',run:()=>finish(t)}]:[]),
       ...(t.gone?[]:[{label:pins.has(t.key)?'Unpin':'Pin to top',icon:'pin',run:()=>togglePin(t)}]),
       ...(t.note?[{label:'Open note beside',icon:'columns-2',run:()=>app.openSplit(t.note!.id)}]:[]),
-      {label:planned(t)?'In session plan':'Add to session plan',icon:planned(t)?'check':'plus',disabled:planned(t),run:()=>addToPlan(t)},
       ...(t.gone?[]:[{label:tucked.has(t.key)?'Restore thread':'Archive thread',icon:tucked.has(t.key)?'rotate-ccw':'archive',run:()=>toggleArchive(t)}]),
       ...(t.own||t.gone?[{sep:true},{label:t.own?'Delete thread':'Delete replies',icon:'trash-2',danger:true,confirm:true,run:()=>removeOwn(t)}]:[]),
     ];
@@ -385,14 +371,11 @@
   <div class="talk">
     {#if current}
       {@const t=current}
-      {@const inPlan=planned(t)}
       <header>
         {#if narrow}<button class="glyph" title="All threads" onclick={()=>selected=''}><Icon name="arrow-left" size={16}/></button>{/if}
         <Icon name={topicGroups[t.kind][1]} size={17}/>
         <h3>{plain(t.title)}</h3>
         {#if canFinish(t)}<button class="act" disabled={saving} title={finishTitle(t)} onclick={()=>finish(t)}><Icon name="check" size={14}/><span>Done</span></button>{/if}
-        <button class="act" disabled={inPlan||saving} title={inPlan?'In your session plan':'Add to your session plan'} onclick={()=>addToPlan(t)}>
-          <Icon name={inPlan?'calendar-days':'plus'} size={14}/><span>{inPlan?'In plan':'Plan'}</span></button>
         {#if t.note}<button class="act" title={'Open '+t.note.title+' beside'} data-preview={t.note.id} onclick={()=>app.openSplit(t.note!.id)}>
           <Icon name="columns-2" size={14}/><span>Note</span></button>{/if}
         <button class="glyph" title="More" onclick={e=>showMenu(e,topicMenu(t))}><Icon name="ellipsis" size={16}/></button>
