@@ -8,11 +8,12 @@
   import {compendium,crOf,xpOf,vitals,type Entry} from './compendium.svelte';
   import {initiative} from './initiative.svelte';
   import {drawer} from './reference.svelte';
-  import {budget,type Encounter} from './tableMath';
+  import {budget,type Encounter,type EncounterDraft} from './tableMath';
   import Budget from './Budget.svelte';
   import type {Player} from './webParty';
   import JoinParty from './JoinParty.svelte';
   import Icon from '../components/Icon.svelte';
+  let {carried}:{/** What was being built before switching between the old and new builder. */ carried?:EncounterDraft}=$props();
   initiative.sync();
   compendium.load();
   let id=$state(''),name=$state(''),q=$state(''),levels=$state(''),foes=$state<Encounter['foes']>([]);
@@ -86,6 +87,7 @@
   const initial=()=>saved.find(e=>e.id===toolkit.encounter);
   load(initial());
   toolkit.encounter=undefined;
+  untrack(()=>{if(carried)resume(carried)});
   $effect(()=>{if(toolkit.encounter){load(initial());toolkit.encounter=undefined}});
   function load(e?:Encounter){
     id=e?.id??'';name=e?.name??'';foes=e?.foes.map(f=>({...f}))??[];levels=e?.levels.join(', ')??'';q='';page=0;
@@ -93,6 +95,16 @@
     selected=e?.memberIds&&initiative.currentIds(e.memberIds);
     ranks=Object.fromEntries((selected??[]).map((member,i)=>[member,levelOf(e?.levels[i])]));
     if(!e&&members.length)void fromParty();
+  }
+  export function draft():EncounterDraft{
+    return $state.snapshot({id,name,q,levels,foes,selected,ranks});
+  }
+  function resume(d:EncounterDraft){
+    ({id,name,q,foes}=d);
+    // Nobody chosen yet, so the party load() is fetching still applies.
+    if(!d.selected&&!d.levels.trim())return;
+    revision++;
+    ({levels,selected,ranks}=d);
   }
   // Players who come across from Wayfarer while this is open join a new encounter's party.
   let known=untrack(()=>members.map(p=>p.id));

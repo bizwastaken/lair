@@ -303,7 +303,7 @@ In a stat block, right-click an attack for advantage or disadvantage, or damage 
 
 With Wayfarer connected, each player shows as **Connected** or **Not connected**, and **Only connected players** leaves out the rest. Party members who don't use Wayfarer aren't affected.
 
-**Compare with the old Encounter Builder** switches to the earlier layout and back. Both use the same saved encounters.
+**Compare with the old Encounter Builder** switches to the earlier layout and back. Both use the same saved encounters, and whatever you are building comes along.
 
 ### Several fights at once
 

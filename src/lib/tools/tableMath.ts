@@ -45,6 +45,9 @@ export function sameLevels(a:number[],b:number[]){
 }
 export interface Encounter {id:string;name:string;levels:number[];memberIds?:string[];foes:{slug:string;count:number}[]}
 
+/** An encounter still being put together, saved or not. */
+export interface EncounterDraft {id:string;name:string;q:string;levels:string;foes:Encounter['foes'];selected?:string[];ranks:Record<string,number>}
+
 export interface ShopPricing {percent:number; attitude?:number; haggle?:number}
 export function pricePercent(shop:ShopPricing,haggle=shop.haggle??0){
   return Math.max(1,shop.percent+(shop.attitude??0)+haggle);
