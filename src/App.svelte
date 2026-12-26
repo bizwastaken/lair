@@ -1,5 +1,6 @@
 <script lang="ts">
   import { updates } from './lib/updates.svelte';
+  import UpdatePrompt from './lib/components/UpdatePrompt.svelte';
   import { onMount, untrack } from 'svelte';
   import { app, type View } from './lib/store.svelte';
   import {anywhere,menu,pointMenu} from './lib/contextmenu.svelte';
@@ -72,7 +73,7 @@
   onMount(() => {
     app.init();
     void api.onClosing(() => app.saveAll());
-    updates.start();
+    void updates.start();
   });
 
   const needsWorld = $derived(api.backend === 'sqlite' && !app.worldPath);
@@ -246,7 +247,7 @@
       <button class="search-notes" title={hinted('Search notes','app:search')} onclick={() => app.paletteOpen=true}>
         <Icon name="search" size={15}/><span>Search notes</span><kbd>{shortcut('app:search').replace(' + ',' ')}</kbd>
       </button>
-      {#if updates.available}<button class="glyph" title={updates.available+' available'} onclick={()=>app.go({name:'settings'})}><Icon name="flag" size={15}/></button>{/if}
+      {#if updates.found}<button class="glyph" title="An update is ready" onclick={()=>updates.asking=true}><Icon name="arrow-down-to-line" size={15}/></button>{/if}
       {#if !panel}<ToolOptions module={moduleForView(app.view.name)} glyph/>{/if}
       <ToolsMenu/>
       <button class="glyph dock-toggle" aria-expanded={combatOpen} onclick={toggleDock}
@@ -365,6 +366,7 @@
   {#if naming.open&&!naming.open.pane}{#key naming.open}<NameDialog request={naming.open}/>{/key}{/if}
 {/if}
 
+{#if updates.asking&&updates.found&&(needsWorld||app.ready)&&!onboarding&&!app.playerView&&!app.gallery&&!naming.open}<UpdatePrompt/>{/if}
 <ContextMenu />
 <TvCardBar offset={layout.right}/>
 <Drawer offset={layout.right}/>

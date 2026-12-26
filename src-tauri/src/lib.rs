@@ -693,6 +693,8 @@ pub fn run() {
         .invoke_handler(in_order(tauri::generate_handler![
             updates::github_releases,
             updates::open_releases,
+            updates::compare_builds,
+            updates::install_update,
             device_config,
             set_library,
             set_music_folders,
@@ -753,7 +755,10 @@ pub fn run() {
         .build(context)
         .expect("error while running Gamemaster")
         // Closing the window waits for what was still being saved.
-        .run(move |_, event| if let tauri::RunEvent::Exit = event { files.finish(std::time::Duration::from_secs(20)) });
+        .run(move |_, event| if let tauri::RunEvent::Exit = event {
+            files.finish(std::time::Duration::from_secs(20));
+            updates::open_new_copy();
+        });
 }
 
 #[cfg(target_os = "macos")]

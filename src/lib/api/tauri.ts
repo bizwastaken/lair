@@ -48,6 +48,8 @@ const blankPage = {
 export const tauriApi: LairApi = {
   backend: 'sqlite',
   githubReleases: () => invoke('github_releases'),
+  compareBuilds: (from, to) => invoke('compare_builds', { from, to }),
+  installUpdate: (tag) => invoke('install_update', { tag }),
   openReleases: () => invoke('open_releases'),
   openWayfarer: (code) => invoke('open_wayfarer', { code: code ?? null }),
   deviceConfig: () => invoke('device_config'),

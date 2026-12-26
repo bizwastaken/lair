@@ -81,6 +81,7 @@ npm run build
 
 - **All work goes through GitHub.** Branch, push, open a PR, merge to `main`. Don't leave changes only on the USB or a PC: that's how three days of work nearly existed in one place only.
 - **CI** (`.github/workflows/release.yml`) builds a Windows installer, a portable exe and a universal Mac build on every push to `main`, and refreshes the **Latest build** pre-release (tag `latest`) with `Lair-windows-portable.exe` and `Lair-mac.app.zip`. These are release builds (about 22 MB on Windows). The owner copies them to the USB. Builds are unsigned.
+- **Updates:** the app looks at GitHub's releases every time it opens and asks (`updates.svelte.ts`, `releases.ts`, `UpdatePrompt.svelte`, `updates.rs`). It only offers a build whose commit contains the running copy's commit, so merge to `main` with a merge commit, never a squash, and push a branch before building a copy from it. On Windows, Update now backs up the open campaign (`before-update.db` in the backups folder), checks the download's checksum, keeps the old exe as `(previous version)`, and restarts. The Mac opens the download page. The names `latest` and `Lair-windows-portable.exe` in release.yml are part of this.
 - **Browser previews of real data:** drop `compendium.json.gz` and `library-dev.json` into `public/`. They are gitignored; never commit them (copyrighted book text).
 - On the owner's PC, Lair must be closed before `Lair.exe` can be replaced.
 

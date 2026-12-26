@@ -51,6 +51,10 @@ export interface ModuleFiles {folder:string;manifest:string;code:string;hash:str
 export interface LairApi {
   backend: 'sqlite' | 'browser';
   githubReleases(): Promise<unknown>;
+  /** How GitHub says commit `to` relates to `from`: ahead, behind, identical, diverged, or unknown. */
+  compareBuilds(from: string, to: string): Promise<string>;
+  /** Replace this copy with the download under `tag` and restart. Windows app only. */
+  installUpdate(tag: string): Promise<void>;
   openReleases(): Promise<void>;
   /** The Wayfarer website, or its approval page for a pairing code. */
   openWayfarer(code?: string): Promise<void>;

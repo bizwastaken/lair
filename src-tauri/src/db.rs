@@ -352,6 +352,18 @@ impl Db {
         Ok(())
     }
 
+    /// A copy of the world as it was just before the app replaced itself. Only the newest is kept.
+    pub fn backup_before_update(path: &Path, dir: &Path) -> Result<()> {
+        std::fs::create_dir_all(dir).map_err(e)?;
+        let part = dir.join("unfinished-update.db");
+        let _ = std::fs::remove_file(&part);
+        if let Err(err) = Self::copy(path, &part) {
+            let _ = std::fs::remove_file(&part);
+            return Err(err);
+        }
+        std::fs::rename(&part, dir.join("before-update.db")).map_err(e)
+    }
+
     fn copy(path: &Path, to: &Path) -> Result<()> {
         let from = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY).map_err(e)?;
         let mut into = Connection::open(to).map_err(e)?;
