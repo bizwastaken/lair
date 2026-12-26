@@ -4,11 +4,13 @@
   import {api} from '../api';
   import {app} from '../store.svelte';
   import Icon from '../components/Icon.svelte';
+  import CoinIcon from './CoinIcon.svelte';
+  import CoinRow from './CoinRow.svelte';
   import WayfarerDialog from './WayfarerDialog.svelte';
   import {compendium} from './compendium.svelte';
   import {initiative} from './initiative.svelte';
   import {partyBags} from './partyBags.svelte';
-  import {COINS,addCoins,coinChange,coinText,readBag,type Bag,type BagChange,type BagItem,type Coin} from './partyBags';
+  import {COINS,addCoins,coinChange,readBag,type Bag,type BagChange,type BagItem,type Coin} from './partyBags';
   import {findItems,itemsIn} from './itemSearch';
   import {drawer} from './reference.svelte';
   import {wayfarer} from './wayfarer.svelte';
@@ -58,7 +60,7 @@
       return {id:m.characterId,name:m.name,problem:partyBags.problems[m.characterId],bag,shown:bag?.items.filter(i=>(i.name+' '+(i.within??'')).toLowerCase().includes(wanted))??[]};
     }).sort((a,b)=>a.name.localeCompare(b.name));
   });
-  const purse=$derived(coinText(addCoins(bags.flatMap(b=>b.bag?[b.bag.coins]:[]))));
+  const purse=$derived(addCoins(bags.flatMap(b=>b.bag?[b.bag.coins]:[])));
   const found=$derived(bags.filter(b=>!wanted||b.shown.length));
 </script>
 <div class="bags">
@@ -70,19 +72,19 @@
   {:else if !bags.length}<p>No characters in this campaign yet.</p>
   {:else}
     <label class="search"><Icon name="search" size={15}/><input type="search" aria-label="Find an item" placeholder="Find an item" bind:value={q}/></label>
-    {#if purse}<p class="purse"><Icon name="coins" size={15}/><span>Whole party</span><b>{purse}</b></p>{/if}
+    {#if Object.keys(purse).length}<p class="purse"><span>Whole party</span><b><CoinRow coins={purse} size={17}/></b></p>{/if}
     {#if wayfarer.trouble}<p role="status" class="issue">{wayfarer.trouble}</p>{/if}
     <div class="list">
       {#each found as b (b.id)}
         <section aria-label={b.name}>
           <header><h3>{b.name}</h3>{#if b.bag}{@const bag=b.bag}{#if wayfarer.canChange}
-            <button class="money" title="Change coins" aria-expanded={isOpen(b.id,'coins')} onclick={()=>open(b.id,'coins',bag)}>{coinText(bag.coins)||'No coins'}</button>
+            <button class="money" title="Change coins" aria-expanded={isOpen(b.id,'coins')} onclick={()=>open(b.id,'coins',bag)}><CoinRow coins={bag.coins}/></button>
             <button class="btn icon small ghost" title="Add an item" aria-label={'Add an item to '+b.name} aria-expanded={isOpen(b.id,'add')} onclick={()=>open(b.id,'add',bag)}><Icon name="plus" size={14}/></button>
-          {:else}<span>{coinText(bag.coins)||'No coins'}</span>{/if}{/if}</header>
+          {:else}<CoinRow coins={bag.coins}/>{/if}{/if}</header>
           {#if isOpen(b.id,'coins')}
             <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
             <form onsubmit={e=>{e.preventDefault();saveCoins()}} onkeydown={escape}>
-              <div class="coins">{#each COINS as c (c)}<label>{c}<input class="input" type="number" min="0" step="1" bind:value={purseEdit[c]}/></label>{/each}</div>
+              <div class="coins">{#each COINS as c (c)}<label><CoinIcon coin={c} size={20}/><input class="input" type="number" min="0" step="1" bind:value={purseEdit[c]}/></label>{/each}</div>
               <div class="row"><button class="btn small primary" disabled={busy||COINS.some(c=>!whole(purseEdit[c]??0,0))}>Save</button><button type="button" class="btn small ghost" onclick={()=>edit=undefined}>Cancel</button></div>
               {#if wrong}<p class="issue" role="alert">{wrong}</p>{/if}
             </form>
@@ -137,7 +139,7 @@
   section+section{margin-top:14px}
   header{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding-bottom:4px;border-bottom:1px solid var(--line-strong)}
   h3{margin:0;font:600 17px/1.2 var(--font-display);color:var(--h1);overflow-wrap:anywhere}
-  header span{flex:none;color:var(--ink-2);font-size:12px;font-variant-numeric:tabular-nums}
+  header :global(.held){color:var(--ink-2);font-size:12px}
   ul{margin:0;padding:0;list-style:none}
   li{display:flex;align-items:baseline;gap:7px;padding:6px 2px;border-bottom:1px solid var(--line)}
   .name{min-width:0;text-align:left;color:var(--ink);font:inherit;font-weight:550;overflow-wrap:anywhere}
@@ -157,7 +159,7 @@
   .input{min-width:0;margin:0;padding:5px 7px;font-size:12.5px}
   .input.qty{flex:none;width:64px}
   .coins{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
-  .coins label{color:var(--ink-2);font-size:11.5px}
+  .coins label{display:flex;flex-direction:column;align-items:center;gap:4px}
   .coins .input{width:100%}
   .offers{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:var(--radius-sm)}
   .offers button{display:flex;justify-content:space-between;gap:8px;padding:5px 8px;text-align:left;color:var(--ink);font-size:12.5px}

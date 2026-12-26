@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {addCoins,coinChange,coinText,readBag,slugName} from '../src/lib/tools/partyBags.ts';
+import {addCoins,coinChange,readBag,slugName} from '../src/lib/tools/partyBags.ts';
 
 test('A sheet becomes named rows, worn things first, with their container',()=>{
   const bag=readBag({items:[{item:'[[srd_item_silver-key]]',qty:2,in:'p1'},{item:'Wild Honey'},{item:'[[pack]]',id:'p1'},{item:'[[sword]]',equipped:true,attuned:true,qty:1},null],
@@ -14,8 +14,8 @@ test('An empty or odd reply is an empty bag',()=>{
   assert.equal(slugName('a/b_c_rope-of-climbing'),'Rope of climbing');
 });
 test('Coins add up across the party',()=>{
-  assert.equal(coinText(addCoins([{gp:1200,sp:3},{gp:5,cp:2},{}])),'1,205 gp · 3 sp · 2 cp');
-  assert.equal(coinText(addCoins([])),'');
+  assert.deepEqual(addCoins([{gp:1200,sp:3},{gp:5,cp:2},{}]),{gp:1205,sp:3,cp:2});
+  assert.deepEqual(addCoins([]),{});
 });
 test('Changes name the sheet row and only the coins that moved',()=>{
   const bag=readBag({items:[{item:'[[rope]]',qty:2,at:0},{name:'Keepsake',at:3}]},()=>undefined);

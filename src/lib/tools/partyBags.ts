@@ -2,6 +2,7 @@
 export type Coins=Partial<Record<Coin,number>>;
 export const COINS=['pp','gp','ep','sp','cp'] as const;
 export type Coin=typeof COINS[number];
+export const COIN_NAMES:Record<Coin,string>={pp:'Platinum',gp:'Gold',ep:'Electrum',sp:'Silver',cp:'Copper'};
 /** One line of a character's equipment, as the website stores it. */
 export interface WebItem {item?:string;name?:string;qty?:number;equipped?:boolean;attuned?:boolean;id?:string;in?:string;/** Its place on the sheet. */at?:number}
 export interface BagItem {/** How the sheet names it, to say which one to change. */key:string;at:number;name:string;/** Compendium entry, for catalogue items. */slug?:string;qty:number;equipped:boolean;attuned:boolean;/** The container it is in. */within?:string}
@@ -29,4 +30,3 @@ export function readBag(raw:{items?:WebItem[];coins?:Record<string,unknown>},kno
 /** What to add or take to get from one purse to another. */
 export const coinChange=(from:Coins,to:Coins):Coins=>Object.fromEntries(COINS.flatMap(c=>{const n=(to[c]??0)-(from[c]??0);return n?[[c,n]]:[]}));
 export const addCoins=(all:Coins[]):Coins=>Object.fromEntries(COINS.flatMap(c=>{const n=all.reduce((sum,x)=>sum+(x[c]??0),0);return n?[[c,n]]:[]}));
-export const coinText=(coins:Coins)=>COINS.filter(c=>coins[c]).map(c=>coins[c]!.toLocaleString()+' '+c).join(' · ');
