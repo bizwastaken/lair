@@ -58,7 +58,7 @@
       <div class="jobs">
         {#each Object.entries(jobs) as [role,job]}
           <label for={'job-'+role} title={job.note}>{job.name}</label>
-          <input id={'job-'+role} class="input" list="travel-crew" placeholder="Nobody" value={kit.jobs[role as Role]?.who??''} onchange={e=>give(role as Role,{who:e.currentTarget.value.trim()||undefined})}/>
+          <input id={'job-'+role} class="input" list="travel-crew" placeholder="Unassigned" value={kit.jobs[role as Role]?.who??''} onchange={e=>give(role as Role,{who:e.currentTarget.value.trim()||undefined})}/>
           <input class="input" type="number" min="-20" max="30" placeholder="+0" aria-label={job.name+' bonus'} title="Bonus to the d20" value={kit.jobs[role as Role]?.bonus} onchange={e=>give(role as Role,{bonus:Number.isFinite(e.currentTarget.valueAsNumber)?e.currentTarget.valueAsNumber:undefined})}/>
         {/each}
         <datalist id="travel-crew">{#each crew as who}<option value={who}></option>{/each}</datalist>

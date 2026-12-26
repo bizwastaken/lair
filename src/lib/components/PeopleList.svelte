@@ -77,7 +77,7 @@
   {#if searching}
     <div class="list">{#each found as p (p.page.id)}{@render row(p)}{/each}</div>
     {#if !found.length}
-      <p class="none">Nobody matches that.
+      <p class="none">No matches.
         <button onclick={()=>{query='';kind='';keep();input.focus()}}>Clear the search</button></p>
     {/if}
   {:else}

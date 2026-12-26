@@ -169,7 +169,7 @@ class Wayfarer {
       if (reply && requestId === this.request) {
         if (reply.closed) {
           this.asked = [];
-          this.trouble = 'The roll request ran out. Ask again if anyone still needs to roll.';
+          this.trouble = 'The roll request expired. Send another if any rolls are missing.';
         } else {
           this.rolls = reply.values ?? {};
           const result = this.listener?.rolls(this.rolls);

@@ -508,7 +508,7 @@
         {label:'Cover all',run:()=>wholeMap(true)},
         {label:'Turn off',run:()=>setMist(false)},
       ]:[{label:'Turn on',run:()=>setMist(true)}]},
-      ...(app.moduleOn('vtt')?[{label:'TV',on:onTv,sub:[onTv?{label:'Take down',run:()=>tv.take()}:{label:'Show map',run:()=>void showPlayers()}]}]:[]),
+      ...(app.moduleOn('vtt')?[{label:'TV',on:onTv,sub:[onTv?{label:'Stop showing',run:()=>tv.take()}:{label:'Show map',run:()=>void showPlayers()}]}]:[]),
       {label:'Map',on:unlocked,sub:[
         {label:'Contents',on:panel==='contents',run:()=>{panel='';show('contents')}},
         {label:'Style',on:panel==='style',run:()=>{panel='';show('style')}},
@@ -1079,7 +1079,7 @@
       if(meal)await setKit({...gear,food:gear.food+meal.found-meal.ate});
       // The date turns when they make camp. Arriving leaves the rest of the day.
       if(!next.arrived)await app.setToday(addDays(app.calendar,today,1));
-    }catch(e){said(e,'Could not travel. Nothing has moved.')}
+    }catch(e){said(e,'Travel failed. The party has not moved.')}
     finally{travelling=false}
   }
   async function backDay(){
@@ -1243,7 +1243,7 @@
           {/if}
           <button class="tool" class:on={adding||writing||drawing==='route'||drawing==='territory'} disabled={!nat.w||!!drawing} onclick={addMenu}>Add<Icon name="chevron-down" size={13}/></button>
           <button class="tool" class:on={measuring} aria-pressed={measuring} disabled={!nat.w||!!drawing&&!measuring} onclick={toggleMeasure}>Measure</button>
-          {#if app.moduleOn('vtt')}<button class="tool" class:on={onTv} disabled={!nat.w} title={onTv?'Players can see this map. Click to take it down.':'Show this map on the TV, without anything marked DM only'} onclick={()=>onTv?tv.take():showPlayers()}>{onTv?'On the TV':'Show players'}</button>{/if}
+          {#if app.moduleOn('vtt')}<button class="tool" class:on={onTv} disabled={!nat.w} title={onTv?'Players can see this map. Click to hide it.':'Show this map on the player screen, without anything marked DM only'} onclick={()=>onTv?tv.take():showPlayers()}>{onTv?'On player screen':'Show players'}</button>{/if}
           <button class="tool" class:on={panel==='contents'} aria-pressed={panel==='contents'} disabled={!!drawing} onclick={()=>show('contents')}>Contents</button>
           <button class="tool more" title="More" aria-label="More" onclick={moreMenu}>⋯</button>
         {/if}
@@ -1664,7 +1664,7 @@
                 <span class="enter"><span>Go into {child.name}</span><Icon name="chevron-right" size={16}/></span>
               </button>
             {:else if selected.map}
-              <small>The map inside is gone. Edit this place to pick another.</small>
+              <small>The linked map is missing. Edit this place to choose another.</small>
             {/if}
             {#if pg}
               {#key pg.id}<PlaceLinks {beside} id={pg.id} pins={new Set(placed.keys())} locate={id=>{const pin=placed.get(id);if(pin)locate(pin)}}/>{/key}

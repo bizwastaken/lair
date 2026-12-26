@@ -127,7 +127,7 @@
             </div>
             {/each}
           </section>
-        {:else}<p>Nothing matches. Try a place, character or item.</p>{/each}
+        {:else}<p>No matches. Try a place, character or item.</p>{/each}
       </div>
     </div>
 

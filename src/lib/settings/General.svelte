@@ -12,6 +12,6 @@
   <button class="btn small primary" disabled={updates.checking} onclick={()=>updates.check()}>{updates.checking?'Checking…':'Check for updates'}</button>
 </Row>
 {#if status}<p class="lead" role="status">{status}</p>{/if}
-<Row label="Check for updates when Gamemaster starts" hint="Look on GitHub for a newer version, and ask whether to install it. Nothing is installed until you say so.">
+<Row label="Check for updates when Gamemaster starts" hint="Look on GitHub for a newer version, and ask whether to install it. Nothing is installed without your approval.">
   <Switch on={updates.auto} label="Check for updates at startup" change={on=>updates.enable(on)}/>
 </Row>

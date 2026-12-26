@@ -177,7 +177,7 @@
     {#if !find.trim()}
       <div class="map" class:current={!current}><button class="row" aria-label="Default map" aria-current={!current?'true':undefined} disabled={busy} onclick={()=>choose('')}><span class="pic mat">{#if ground}{#await thumb({id:'blank',image:ground})}<i></i>{:then src}<img {src} alt="" draggable="false"/>{/await}{/if}</span><span class="about"><b>Default map</b></span></button></div>
       {#if !maps.length}<p>Add your first battlemap with <strong>Add map</strong>, or drop pictures and videos here.</p>{/if}
-    {:else if !shown.folders.length&&!shown.maps.length}<p>Nothing matches that.</p>{/if}
+    {:else if !shown.folders.length&&!shown.maps.length}<p>No matches.</p>{/if}
   </div>
 </aside>
 <style>

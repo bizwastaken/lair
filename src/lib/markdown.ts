@@ -67,7 +67,7 @@ export function render(md: string, opts: RenderOptions): string {
           const body = hit && depth < 2 ? opts.embed?.(t.title) : undefined;
           if (body === undefined) return `<div class="embed embed-pending"><div class="embed-head">${link}</div></div>`;
           const part = t.section ? sectionOf(body, t.section) : body;
-          const inner = part ? render(part, { ...opts, depth: depth + 1 }) : '<p class="muted">Nothing under that heading yet.</p>';
+          const inner = part ? render(part, { ...opts, depth: depth + 1 }) : '<p class="muted">No content under that heading.</p>';
           return `<div class="embed"><div class="embed-head">${link}</div><div class="embed-body">${inner}</div></div>`;
         },
       },

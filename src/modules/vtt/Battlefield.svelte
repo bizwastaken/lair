@@ -689,10 +689,10 @@
     {label:'TV',on:live,sub:[
       ...(!tv.open?[{label:'Open',run:()=>{tv.show();if(tv.open)tv.key=key;tv.panel=true}}]:
         !onTv?[{label:'This map',run:()=>{tv.clear();tv.key=key;tv.panel=true}}]:
-        [tv.black?{label:'Show map',run:()=>tv.showMap()}:{label:'Blackout',run:()=>tv.blackout()}]),
+        [tv.black?{label:'Show map',run:()=>tv.showMap()}:{label:'Hide map',run:()=>tv.blackout()}]),
       {label:'Whole map',on:tv.setup.mode==='full',run:()=>tv.remember({mode:'full'})},
       {label:'Miniature scale',on:tv.setup.mode==='real',run:()=>tv.remember({mode:'real'})},
-      ...(onTv&&tv.setup.mode==='real'?[{label:'Look here',run:()=>{if(wheelSpot)lookAt(wheelSpot)}}]:[]),
+      ...(onTv&&tv.setup.mode==='real'?[{label:'Centre here',run:()=>{if(wheelSpot)lookAt(wheelSpot)}}]:[]),
       {label:'Settings',run:()=>tv.panel=true},
     ]},
   ]);
@@ -746,7 +746,7 @@
     const group=rail.find(g=>g.id===(gridOpen?'grid':homes[tool]??tool.toLowerCase()));
     const hint=aligning?'Drag along '+span+' printed squares.':gridOpen?'Line it up with your map.':
       loop.length?'Click the next corner. Enter to finish.':
-      fogging?(tool==='Reveal'&&!covered(scene)?'Nothing is hidden yet.':reaches.find(r=>r[0]===reach)![2]):
+      fogging?(tool==='Reveal'&&!covered(scene)?'No hidden areas.':reaches.find(r=>r[0]===reach)![2]):
       tool==='Area'?(drawn&&!drag?'Keep it, or drag a new one.':'Drag to draw it.'):
       bending?'Move to bend it, then click.':
       tool==='Wall'?(build==='room'?'Drag a box.':build==='round'?'Drag out from the middle.':build==='curve'?'Drag from one end to the other.':chain?'Click the next corner. Right-click to stop.':'Click each corner.'):
@@ -922,7 +922,7 @@
         <!-- The faint edge keeps it visible on grey stone. Nothing is shaded when the whole map fits. -->
         <rect {x} {y} {width} {height} pointer-events="none" fill="#5c5d62" fill-opacity={x<=0&&y<=0&&x+width>=1200&&y+height>=mapHeight?0:.3} stroke="#e4e4e6" stroke-opacity=".6" stroke-width={1.25/unit}/>
         <g data-frame class="grab">
-          <title>What the TV shows. Drag the edge to move it.</title>
+          <title>Player screen area. Drag the edge to move it.</title>
           <rect {x} {y} {width} {height} fill="none" stroke="transparent" stroke-width={22/unit} pointer-events="stroke"/>
         </g>
       {/if}
@@ -1065,7 +1065,7 @@
     <details bind:open={tokensOpen}>
       <summary>Creature tokens{scene.tokens.length?' · '+scene.tokens.length:''}</summary>
       <section>
-      <span>Only you see these. The TV never shows them.</span>
+      <span>Visible only to you, never on the player screen.</span>
       <div class="reserves">
         {#each initiative.combat.list as c}
           {#if !scene.tokens.some(t=>t.combat===c.id)}<button class="entry" onclick={()=>add(c.name,c.side==='foe',c.page,c)}>+ {c.name}</button>{/if}

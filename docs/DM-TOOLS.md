@@ -299,9 +299,7 @@ In a stat block, right-click an attack for advantage or disadvantage, or damage 
 
 ### Preparing encounters
 
-**Encounter Builder** opens on the creature search. Click a creature to add it, again for another, or press Enter for the first match. **Filters** narrows by challenge rating, type, size and source. The panel beside it holds the encounter: its creatures, its players and the difficulty. Click a player to take them out or bring them in, and change their level if you need to. The moon sits someone out of every fight. **Use levels instead** plans for a group that isn't in your campaign. **Start Combat** brings in the players you chose with those levels, and leaves anyone already in Initiative. When an encounter has only a list of levels, it compares them with the campaign party and asks who joins if they differ. Saved encounters can be duplicated or deleted from the menu beside their name.
-
-With Wayfarer connected, each player shows as **Connected** or **Not connected**, and **Only connected players** leaves out the rest. Party members who don't use Wayfarer aren't affected.
+**Encounter Builder** opens on the creature search. Click a creature to add it, again for another, or press Enter for the first match. **Filters** narrows by challenge rating, type, size and source. The panel beside it holds the encounter: its creatures, its players and the difficulty. The cross takes a player out, **Add player** puts someone in, and you can change their level. Only the players in the encounter are listed. A player linked to Wayfarer uses the level on their sheet, which updates by itself. In Initiative their HP, AC and level follow the sheet too, whenever the player changes one. Anyone else keeps the numbers you enter. **Use levels instead** plans for a group that isn't in your campaign. **Start Combat** brings in the players you chose with those levels, and leaves anyone already in Initiative. When an encounter has only a list of levels, it compares them with the campaign party and asks who joins if they differ. Saved encounters can be duplicated or deleted from the menu beside their name.
 
 **Compare with the old Encounter Builder** switches to the earlier layout and back. Both use the same saved encounters, and whatever you are building comes along.
 
@@ -309,7 +307,7 @@ With Wayfarer connected, each player shows as **Connected** or **Not connected**
 
 When the party splits, run each fight on its own. In Initiative choose **Run a second fight** from the options menu, or press **Start a second fight** in the Encounter Builder while one is under way and choose who goes. Each fight gets a tab at the top of Initiative with its round and whose turn it is. Click a tab to go to that fight. Its turns, HP and conditions stay as you left them.
 
-- A player is in one fight at a time. Those who aren't in the one on screen are listed under it, with where they are. Click one to bring them over, as hurt as they are, with their summons. **Send to another fight** in someone's menu does the opposite.
+- A player is in one fight at a time. **Players** under the tracker shows who is in another fight. Click one to bring them over, as hurt as they are, with their summons. **Send to another fight** in someone's menu does the opposite.
 - Right-click a tab to rename or close the fight, or to bring everyone in it into the one on screen. Undo takes any of this back.
 - On Wayfarer, players see the order of the fight on your screen. If that one hasn't started, they see one that has.
 
@@ -325,7 +323,7 @@ Turn on **Calculate HP** to use size and Constitution. Select damage types under
 
 ### Running combat
 
-Use the players button to select participants, or **Start Combat** to include the whole party if no players were selected. If anyone has no initiative yet, **Roll for initiative** opens. Type totals, use the dice beside each name, or choose **Roll the rest**. Copies of the same creature share one row and one roll unless you untick **Matching creatures share a roll**. Creatures you leave empty roll when the fight starts. **Saved Encounters** adds foes directly. The button at the bottom right adds basic people such as a Commoner, Guard or Bandit, with their stat blocks. Commoners join as allies, so they don't count towards difficulty. Drag a name to reorder, or hold Alt and press an arrow key in the initiative field. **Pause** keeps the current round and turn for **Resume Combat**. In the options menu, **End combat** keeps the roster and HP. **New encounter** keeps only the party.
+Use the players button to select participants, or **Start Combat** to include the whole party if no players were selected. If anyone has no initiative yet, **Roll for initiative** opens. Type totals, use the dice beside each name, or choose **Roll remaining**. Copies of the same creature share one row and one roll unless you untick **Matching creatures share a roll**. Creatures you leave empty roll when the fight starts. **Saved Encounters** adds foes directly. The button at the bottom right adds basic people such as a Commoner, Guard or Bandit, with their stat blocks. Commoners join as allies, so they don't count towards difficulty. Drag a name to reorder, or hold Alt and press an arrow key in the initiative field. **Pause** keeps the current round and turn for **Resume Combat**. In the options menu, **End combat** keeps the roster and HP. **New encounter** keeps only the party.
 
 Double-click anyone in the list to open a small panel under their name. Type an amount and choose **Damage**, **Heal** or **Temp HP**; Enter applies damage. The same panel adds and removes conditions, with an optional number of turns. Double-click again or press Esc to close it. A single click on a name still opens its stat block or page.
 
@@ -415,7 +413,7 @@ Scroll or pinch to zoom. You can zoom out well past the edges of the map. Drag t
 
 - **Walls** can be **Solid**, **Low** (seen over, not crossed), **Curtain** (walked through, not seen through) or **Cover** (seen, but nothing past it). The bar at the bottom also sets the kind before you draw.
 - **Doors** can be closed, open or locked. A locked door does not open when you click it. **Secret** keeps it looking like plain wall for players until it opens, and **See through when closed** suits gates and bars.
-- **Windows** can be clear from any distance, seen through only **Up close**, or **Bit by bit**, where the party sees further the closer they get. Set the distance, close the shutters, or let the party climb through.
+- **Windows** can be clear from any distance, seen through only **Up close**, or **By distance**, where the party sees further the closer they get. Set the distance, close the shutters, or let the party climb through.
 
 **Same for all** gives the others of that kind on the map the same settings. Distances count from the edge of the party’s square.
 
@@ -445,25 +443,25 @@ Scroll or pinch to zoom. You can zoom out well past the edges of the map. Drag t
 | W | Wall | G | Grid |
 | X | Remove | | |
 | Q | The wheel | F | Fit the map |
-| B | Turn the TV black | | |
+| B | Hide the map from players | | |
 
 ### Player screen for a TV
 
-Choose **Player screen** in the VTT header, then **Open player screen**, or **TV → Open** on the wheel. Drag the new window onto the TV and double-click it, or choose **Full screen**. The screen starts black. Press **Show map** when you are ready, and **Blackout** to hide it again. The VTT header has the same button while the TV is on, and B on the map turns the TV black at any time. It never shows the map again by itself. On the player screen itself, F toggles full screen and B toggles the blackout.
+Choose **Player screen** in the VTT header, then **Open player screen**, or **TV → Open** on the wheel. Drag the new window onto the TV and double-click it, or choose **Full screen**. The screen starts black. Press **Show map** when you are ready, and **Hide map** to hide it again. The VTT header has the same button while the TV is on, and B on the map turns the TV black at any time. It never shows the map again by itself. On the player screen itself, F toggles full screen and B shows or hides the map.
 
 The small picture in the player screen card is exactly what the players see. While the TV is black it shows what **Show map** will bring up, so you can check the fog first. Weather and moving maps hold still in it.
 
-Players see the map, solid fog, the grid, your Measure line and spell areas. Kept areas stay under the fog. They never see the party marker, your notes, creature tokens, names, or walls drawn over map art. The TV keeps its map while you read notes or prepare another battlemap. Use **Put … on TV** to switch. The same button in the header holds the TV controls, and the wheel has the quick ones.
+Players see the map, solid fog, the grid, your Measure line and spell areas. Kept areas stay under the fog. They never see the party marker, your notes, creature tokens, names, or walls drawn over map art. The TV keeps its map while you read notes or prepare another battlemap. Use **Show … to players** to switch. The same button in the header holds the TV controls, and the wheel has the quick ones.
 
-**Whole map** fits everything on the screen. **Miniature scale** makes one square match a miniature’s base. Choose **Screen size** in the TV settings and pick your TV, or type its size from corner to corner. It starts at 55 inches. A soft grey area on the map shows what will fit. For an exact match, open the player screen and choose **Show test bar**. If the bar doesn’t measure 152 mm, type what you measured and choose **Correct**. In Mini scale, the grey area on your map shows what fits on the TV. Drag its edge to move it, right-click a spot and choose **TV → Look here**, or use **Centre on the party**. It moves by whole squares, so minis on the glass stay lined up with the grid. **Grid lines** turns the grid off for players only. **Rotate** turns the picture and **Dim** cuts glare. These settings stay on this computer.
+**Whole map** fits everything on the screen. **Miniature scale** makes one square match a miniature’s base. Choose **Screen size** in the TV settings and pick your TV, or type its size from corner to corner. It starts at 55 inches. A soft grey area on the map shows what will fit. For an exact match, open the player screen and choose **Show test bar**. If the bar doesn’t measure 152 mm, type what you measured and choose **Correct**. In Mini scale, the grey area on your map shows what fits on the TV. Drag its edge to move it, right-click a spot and choose **TV → Centre here**, or use **Centre on the party**. It moves by whole squares, so minis on the glass stay lined up with the grid. **Grid lines** turns the grid off for players only. **Rotate** turns the picture and **Dim** cuts glare. These settings stay on this computer.
 
 ### Pictures and handouts on the TV
 
-Show players a picture or a letter without leaving your notes. It covers the map, and **Take down** brings the map back as it was. If the screen was black, it goes back to black.
+Show players a picture or a letter without leaving your notes. It covers the map, and **Stop showing** brings the map back as it was. If the screen was black, it goes back to black.
 
-- **A picture in a note:** point at it and choose **Show on TV**, or right-click it.
-- **A note's own picture:** right-click the note in the sidebar, a link to it or its infobox picture, then choose **Show picture on TV**.
-- **A handout:** type `/handout` in a note, write the text and choose **Show on TV** on the block. It appears as a page of parchment, sized to fit. Text after `[!handout]` becomes its title. Secrets inside it stay hidden.
+- **A picture in a note:** point at it and choose **Show on player screen**, or right-click it.
+- **A note's own picture:** right-click the note in the sidebar, a link to it or its infobox picture, then choose **Show on player screen**.
+- **A handout:** type `/handout` in a note, write the text and choose **Show on player screen** on the block. It appears as a page of parchment, sized to fit. Text after `[!handout]` becomes its title. Secrets inside it stay hidden.
 - **Any picture file:** choose **Show picture** in the VTT's player screen settings.
 
 If the player screen isn't open, this opens it. A small bar stays in the corner of your own screen while something is up. **Turn** there makes it face the players without turning the map. B on the player screen blacks out everything.
@@ -583,9 +581,9 @@ Connected players appear in Initiative and the Encounter Builder by themselves. 
 
 To leave players out:
 
-- **This fight:** use the cross beside a player in **Roll for initiative**, right-click them in the tracker and choose **Leave out of this fight**, or untick them in the players menu at the bottom of the tracker. That menu can also remove everyone. **Roll for initiative** lists who is not in the fight, so you can bring them back.
-- **This encounter:** click them in the Encounter Builder, or use **Only connected players**.
-- **Every fight:** choose **Sit out until I bring them back** from either tracker menu, or the moon beside them in the Encounter Builder. The world remembers it. This works for any party member, with or without Wayfarer.
+- **This fight:** use the cross beside a player in **Roll for initiative**, right-click them in the tracker and choose **Leave out of this fight**, or untick them in the players menu at the bottom of the tracker. That menu can also remove everyone. **Add player** in **Roll for initiative** brings someone back.
+- **This encounter:** use the cross beside them in the Encounter Builder. **Add player** brings them back.
+- **Every fight:** choose **Exclude from all fights** from either tracker menu. Adding them to an encounter in the Encounter Builder brings them back. The world remembers it. This works for any party member, with or without Wayfarer.
 
 **Party Inventory** (Alt + W, or **Tools**) lists every player's items and coins from their Wayfarer sheets, with the whole party's coins at the top. Search to see who has something, and click an item to read it. It updates when a player's sheet is saved. Change items and coins on Wayfarer.
 

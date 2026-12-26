@@ -140,7 +140,7 @@
           <Icon name={b.icon} size={16}/><span>{b.label}</span>{#if filter==='All' && on(b.id)}<Icon name="check" size={13}/>{/if}
         </button>
       {:else}
-        <p>{query.trim() ? 'Nothing here by that name.' : filter==='On Sidekick' ? 'Sidekick has no buttons yet.' : 'Everything is on Sidekick.'}
+        <p>{query.trim() ? 'No matches.' : filter==='On Sidekick' ? 'Sidekick has no buttons yet.' : 'Everything is on Sidekick.'}
           {#if filter!=='All'}<button class="link" onclick={()=>filter='All'}>Search all tables</button>{/if}</p>
       {/each}
     </div>

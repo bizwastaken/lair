@@ -46,7 +46,7 @@
       {#if e.e > e.s && e.e - e.s < 100}<small>Day {n - e.s + 1} of {e.e - e.s + 1}</small>{/if}
     </button>
   {:else}
-    <p class="none">Nothing on this day.</p>
+    <p class="none">No events on this day.</p>
   {/each}
   <div class="actions">
     <button class="btn small" onclick={() => app.newEvent(day)}><Icon name="plus" size={13} /> Event</button>

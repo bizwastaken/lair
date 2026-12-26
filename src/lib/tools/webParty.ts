@@ -104,6 +104,30 @@ export function sheetRow(m: WebMember) {
   return { name: m.name, side: 'party' as const, init: null, bonus: s.initiative ?? 0, hp: s.hp ?? max, max, temp: 0, ac: s.ac ?? 10, conditions: [], level: s.level || 1, character: m.characterId };
 }
 
+const SHEET = { level: 'level', ac: 'ac', hp: 'hp', hpMax: 'max', initiative: 'bonus' } as const;
+
+/** Bring players up to date with their Wayfarer sheets. Mutates the list and says whether anything changed.
+ * Only numbers the player changed are taken, so the DM's own edits stay. `fresh` takes every number the first time. */
+export function followSheets(list: Row[], members: WebMember[], fresh: boolean) {
+  let changed = false;
+  for (const row of list) {
+    if (row.side !== 'party' || !row.character) continue;
+    const sheet = members.find((m) => m.characterId === row.character)?.sheet;
+    if (!sheet) continue;
+    const known = row.sheet?.of === row.character ? row.sheet : undefined;
+    const seen: NonNullable<Row['sheet']> = { ...known, of: row.character };
+    for (const key of Object.keys(SHEET) as (keyof typeof SHEET)[]) {
+      const value = sheet[key];
+      if (typeof value !== 'number' || known?.[key] === value) continue;
+      seen[key] = value;
+      if (known || fresh) row[SHEET[key]] = value;
+      changed = true;
+    }
+    if (changed || !known) row.sheet = seen;
+  }
+  return changed;
+}
+
 /** What a new player note starts with, in the party note's own fields. */
 export function noteFields(m: WebMember) {
   const s = m.sheet ?? {};

@@ -6,7 +6,6 @@
   import {untrack} from 'svelte';
   import {api} from '../api';
   import {askName} from '../naming.svelte';
-  import {online} from './players';
   import {wayfarer} from './wayfarer.svelte';
   import WayfarerDialog from './WayfarerDialog.svelte';
   import StarterNote from './StarterNote.svelte';
@@ -29,10 +28,15 @@
   let selected=$state<string[]|undefined>();
   let ranks=$state<Record<string,number>>({});
   let revision=0;
+  /** A Wayfarer player's level follows their sheet. Anyone else has the one typed here. */
+  function rankOf(id:string){
+    const p=initiative.players.find(p=>p.id===id);
+    return (p&&initiative.sheetLevel(p))??ranks[id]??1;
+  }
   const manual=$derived(levels.split(/[, ]+/).map(Number).filter(n=>Number.isInteger(n)&&n>=1&&n<=20));
   // Sitting out wins over a tick, and the tick is kept for when they return.
   const active=$derived(selected?.filter(id=>!initiative.sitsOut(id)));
-  const party=$derived(active?active.map(id=>ranks[id]??1):manual);
+  const party=$derived(active?active.map(rankOf):manual);
   const invalid=$derived(!selected&&levels.trim()!==''&&levels.trim().split(/[, ]+/).length!==party.length);
   const roster=$derived(foes.map(f=>({...f,entry:compendium.bySlug(f.slug)})));
   const xp=$derived(roster.reduce((sum,r)=>sum+(r.entry?xpOf(r.entry)*r.count:0),0));
@@ -55,22 +59,21 @@
     }).sort((a,b)=>Number(b.name.toLowerCase()===query)-Number(a.name.toLowerCase()===query)||(app.prefs.creatureSort==='cr'?ratings.indexOf(crOf(a))-ratings.indexOf(crOf(b)):0)||a.name.localeCompare(b.name));
   });
   const filters=$derived([source,type,size,low,high].filter(Boolean).length);
-  // Who is in, then who isn't.
   const inside=$derived(members.filter(m=>active?.includes(m.id)));
   const outside=$derived(members.filter(m=>!active?.includes(m.id)));
-  const linked=$derived(members.filter(m=>online(m.character,wayfarer.party)!==undefined));
-  const present=$derived(linked.filter(m=>online(m.character,wayfarer.party)&&!initiative.sitsOut(m.id)).map(m=>m.id));
-  const match=$derived(linked.every(m=>present.includes(m.id)===!!active?.includes(m.id)));
-  /** Leave out players who aren't connected. Anyone who doesn't use Wayfarer stays as they are. */
-  function onlyPresent(){
-    if(!selected)return;
-    const web=linked.map(m=>m.id);
-    selected=[...selected.filter(id=>!web.includes(id)),...present];
+  /** Put someone in this encounter. Someone sitting out comes back for it. */
+  async function bringIn(p:Player){
+    if(!(p.id in ranks))[ranks[p.id]]=await initiative.levels([p]);
+    if(selected&&!selected.includes(p.id))selected=[...selected,p.id];
+    if(initiative.sitsOut(p.id))await initiative.sitOut(p,false);
   }
-  function whereabouts(m:Player){
-    if(initiative.sitsOut(m.id))return 'Sitting out';
-    const away=initiative.elsewhere(m),there=online(m.character,wayfarer.party);
-    return away?'In '+away.name:there===undefined?'':there?'Connected':'Not connected';
+  function addPlayers(e:MouseEvent){
+    const ready=outside.filter(p=>!initiative.sitsOut(p.id));
+    showMenu(e,[
+      ...(ready.length>1?[{label:'Everyone',icon:'users',run:async()=>{for(const p of ready)await bringIn(p)}},{sep:true}]:[]),
+      ...outside.map(p=>({label:p.title,keep:true,hint:initiative.sitsOut(p.id)?'Excluded':'',
+        on:()=>!!active?.includes(p.id),run:()=>active?.includes(p.id)?include(p.id):bringIn(p)})),
+    ]);
   }
   async function fromParty(){
     const ticket=++revision;
@@ -87,16 +90,6 @@
     revision++;
     levels=party.join(', ');
     selected=undefined;
-  }
-  /** Out of every fight, or back in this one and the rest. */
-  async function sitOut(p:Player){
-    const back=initiative.sitsOut(p.id);
-    if(back&&selected&&!selected.includes(p.id)){
-      const [level]=await initiative.levels([p]);
-      ranks[p.id]=level;
-      selected=[...selected,p.id];
-    }
-    await initiative.sitOut(p,!back);
   }
   function include(member:string){
     if(!selected)return;
@@ -161,7 +154,7 @@
       name=given;
     }
     id||=crypto.randomUUID();
-    const enc={name:name.trim(),id,foes:$state.snapshot(foes),levels:selected?selected.map(id=>ranks[id]??1):party,memberIds:selected?.slice()};
+    const enc={name:name.trim(),id,foes:$state.snapshot(foes),levels:selected?selected.map(rankOf):party,memberIds:selected?.slice()};
     await app.setSetting('encountersV1',[enc,...saved.filter(s=>s.id!==id)]);
     app.notify('Encounter saved.');
   }
@@ -174,7 +167,7 @@
   }
   async function second(){
     if(!ready||!split)return;
-    const people=split,levels=people.map(id=>ranks[id]??1);
+    const people=split,levels=people.map(rankOf);
     split=undefined;
     await initiative.addEncounter(roster.map(r=>({entry:r.entry!,count:r.count})),true,people,selected?levels:undefined,name,true);
     drawer.close();showTool('Initiative');
@@ -193,16 +186,13 @@
     drawer.close();showTool('Initiative');
   }
 </script>
-{#snippet person(m:Player,here:boolean)}
-  {@const out=initiative.sitsOut(m.id)}
-  {@const about=whereabouts(m)}
-  {@const there=online(m.character,wayfarer.party)}
-  <li class:off={!here}>
-    <button class="who" aria-pressed={here} disabled={out} title={out?'Bring '+m.title+' back first':here?'Leave '+m.title+' out of this encounter':'Bring '+m.title+' into this encounter'} onclick={()=>include(m.id)}>
-      <Icon name={here?'check':'plus'} size={14}/><b>{m.title}</b>{#if about}<small class:there={there&&about==='Connected'}>{about}</small>{/if}
-    </button>
-    {#if here}<label class="level">Lv<input aria-label={m.title+' level'} type="number" min="1" max="20" value={ranks[m.id]??1} onchange={e=>{ranks[m.id]=levelOf(e.currentTarget.value);e.currentTarget.value=String(ranks[m.id])}}/></label>{/if}
-    <button class="btn icon ghost" aria-pressed={out} title={out?'Bring '+m.title+' back':'Sit '+m.title+' out of every fight until you bring them back'} aria-label={out?'Bring '+m.title+' back':'Sit '+m.title+' out'} onclick={()=>sitOut(m)}><Icon name={out?'user-plus':'moon'} size={14}/></button>
+{#snippet person(m:Player)}
+  {@const away=initiative.elsewhere(m)}
+  <li>
+    <span class="who"><b>{m.title}</b>{#if away}<small>In {away.name}</small>{/if}</span>
+    {#if initiative.sheetLevel(m)}<span class="level" title="From their Wayfarer sheet">Lv<b>{rankOf(m.id)}</b></span>
+    {:else}<label class="level">Lv<input aria-label={m.title+' level'} type="number" min="1" max="20" value={ranks[m.id]??1} onchange={e=>{ranks[m.id]=levelOf(e.currentTarget.value);e.currentTarget.value=String(ranks[m.id])}}/></label>{/if}
+    <button class="btn icon ghost" title={'Remove '+m.title} aria-label={'Remove '+m.title} onclick={()=>include(m.id)}><Icon name="x" size={14}/></button>
   </li>
 {/snippet}
 <div class="builder">
@@ -267,22 +257,17 @@
           {:else}<span class="foe">Unavailable · {r.slug}</span>{/if}
           <button class="btn icon ghost" aria-label={'Remove '+(r.entry?.name??'creature')} onclick={()=>foes.splice(i,1)}><Icon name="x" size={14}/></button>
         </li>
-      {:else}<li class="none">Pick creatures from the list.</li>{/each}
+      {:else}<li class="none">No creatures added.</li>{/each}
     </ul>
 
     {#if selected}
-      <h3>Players in this encounter <small>{inside.length}</small></h3>
-      <ul>{#each inside as m (m.id)}{@render person(m,true)}{:else}<li class="none">Nobody yet.</li>{/each}</ul>
-      {#if outside.length}
-        <h4>Not in it</h4>
-        <ul>{#each outside as m (m.id)}{@render person(m,false)}{/each}</ul>
-      {/if}
+      <h3>Players <small>{inside.length}</small></h3>
+      <ul>{#each inside as m (m.id)}{@render person(m)}{:else}<li class="none">No players added.</li>{/each}</ul>
       {#each selected.filter(id=>!members.some(m=>m.id===id)) as missing}
-        <button class="btn small" onclick={()=>include(missing)}>Remove missing player · Level {ranks[missing]}</button>
+        <button class="btn small" onclick={()=>include(missing)}>Remove missing player · Level {rankOf(missing)}</button>
       {/each}
       <div class="line">
-        {#if linked.length&&!match}<button class="btn small" title="Leaves out Wayfarer players who aren’t connected" onclick={onlyPresent}>Only connected players</button>{/if}
-        {#if outside.some(m=>!initiative.sitsOut(m.id))}<button class="btn small ghost" onclick={fromParty}>Everyone</button>{/if}
+        {#if outside.length}<button class="btn small" aria-haspopup="menu" onclick={addPlayers}><Icon name="plus" size={14}/>Add player</button>{/if}
         {#if !wayfarer.linked&&api.backend==='sqlite'&&app.moduleOn('wayfarer')}<button class="btn small ghost" onclick={()=>sync=true}>Connect Wayfarer</button>{/if}
         <button class="btn small ghost" title="Plan for a party that isn’t in your campaign" onclick={manualMode}>Use levels instead</button>
       </div>
@@ -307,7 +292,7 @@
 
     <footer>
       {#if split}
-        <h3>Who goes to this fight?</h3>
+        <h3>Players in this fight</h3>
         <ul>
           {#each members.filter(m=>!initiative.sitsOut(m.id)) as m (m.id)}
             {@const away=initiative.elsewhere(m)?.name??(initiative.rowOf(m)?initiative.combat.name??'the fight on screen':'')}
@@ -348,7 +333,7 @@
   small{color:var(--ink-2);font-size:12px}
   .none{padding:7px 0;color:var(--ink-2);border:0}
   .pick{flex:1;min-width:0;display:grid;grid-template-columns:22px minmax(0,1fr) 58px 84px;align-items:center;gap:8px;padding:8px 4px;text-align:left;color:var(--ink)}
-  .pick:hover,.who:not(:disabled):hover,.foe:is(button):hover{background:var(--accent-soft)}
+  .pick:hover,.foe:is(button):hover{background:var(--accent-soft)}
   .pick>:global(svg){color:var(--accent);justify-self:center}
   .pick i{min-width:20px;padding:1px 4px;text-align:center;font:600 12px var(--font-ui);color:var(--accent-ink);background:var(--accent);border-radius:9px}
   .what{min-width:0}
@@ -359,7 +344,6 @@
   .title:focus{border-bottom-color:var(--accent)}
   .title::placeholder{color:var(--ink-3)}
   h3{display:flex;align-items:baseline;gap:7px;margin:8px 0 0;font:600 17px var(--font-display);color:var(--h2)}
-  h4{margin:2px 0 0;font:600 12px var(--font-ui);color:var(--ink-2)}
   .step{width:22px;height:26px;color:var(--accent);font-size:16px}
   .step:disabled{color:var(--ink-4)}
   .count,.level input{width:32px;padding:3px 0;text-align:center;color:var(--ink);background:var(--bg-input);border:1px solid var(--line);border-radius:var(--radius-sm);appearance:textfield}
@@ -369,9 +353,6 @@
   .who{flex:1;min-width:0;display:flex;align-items:center;gap:8px;padding:7px 4px;text-align:left;color:var(--ink)}
   .who b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .who small{margin-left:auto;text-align:right}
-  .who small.there{color:var(--accent)}
-  .who :global(svg){flex:none;color:var(--accent)}
-  .off b{font-weight:500;color:var(--ink-2)}
   .level{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--ink-2)}
   .wrong{color:var(--danger)}
   dl{display:grid;grid-template-columns:1fr auto;gap:5px;margin:0;font-variant-numeric:tabular-nums}

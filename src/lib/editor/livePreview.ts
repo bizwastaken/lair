@@ -22,7 +22,7 @@ function tvButton(run: () => void) {
   const b = document.createElement('button');
   b.type = 'button';
   b.className = 'show-tv';
-  b.textContent = 'Show on TV';
+  b.textContent = 'Show on player screen';
   b.onclick = run;
   return b;
 }

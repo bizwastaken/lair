@@ -7,14 +7,14 @@
   const small=$derived(tv.window.width<tv.screen.width-20||tv.window.height<tv.screen.height-90);
 </script>
 {#if tv.open&&tv.card}
-  <div class="onair" role="group" aria-label="On the TV" style:right={offset+16+'px'}>
+  <div class="onair" role="group" aria-label="On the player screen" style:right={offset+16+'px'}>
     {#if tv.card.kind==='picture'}<img src={tv.card.under?mapStill(tv.card.under.image):tv.card.src} alt=""/>{:else}<Icon name="scroll-text" size={18}/>{/if}
-    <span><strong>On the TV</strong>{tv.card.title||(tv.card.kind==='picture'?'Picture':'Handout')}
+    <span><strong>On the player screen</strong>{tv.card.title||(tv.card.kind==='picture'?'Picture':'Handout')}
       {#if tv.card.kind==='handout'&&tv.crowded}<em>Too long to fit. Split it into two handouts.</em>{/if}
     </span>
-    <button class="btn small" title="Turn it to face the players" onclick={()=>tv.remember({cardTurn:(tv.setup.cardTurn+90)%360})}>Turn {tv.setup.cardTurn}°</button>
-    {#if small}<button class="btn small" title="Moves to the TV and fills it" onclick={()=>tv.fullscreen()}>Full screen</button>{/if}
-    <button class="btn small primary" onclick={()=>tv.take()}>Take down</button>
+    <button class="btn small" title="Rotate towards the players" onclick={()=>tv.remember({cardTurn:(tv.setup.cardTurn+90)%360})}>Turn {tv.setup.cardTurn}°</button>
+    {#if small}<button class="btn small" title="Fills the player display" onclick={()=>tv.fullscreen()}>Full screen</button>{/if}
+    <button class="btn small primary" onclick={()=>tv.take()}>Stop showing</button>
   </div>
 {/if}
 <style>

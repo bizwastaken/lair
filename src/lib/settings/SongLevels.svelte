@@ -9,7 +9,7 @@
   const done=$derived(levels.filter(l=>l!==undefined).length);
   const failed=$derived(levels.filter(l=>l===null).length);
   const n=(v:number)=>v.toLocaleString();
-  const text=$derived(!tracks.length?'Nothing to level yet.':`${n(done)} of ${n(tracks.length)} measured.${failed?` ${n(failed)} couldn't be read.`:''} A song is measured the first time it plays. Measuring them all ahead of time can take half an hour or more for a big library, and you can keep working.`);
+  const text=$derived(!tracks.length?'No tracks to level.':`${n(done)} of ${n(tracks.length)} measured.${failed?` ${n(failed)} couldn't be read.`:''} A song is measured the first time it plays. Measuring them all ahead of time can take half an hour or more for a big library, and you can keep working.`);
 </script>
 <h3>Measured songs</h3>
 <Row label="Song loudness" hint={text}>

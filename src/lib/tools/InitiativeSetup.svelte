@@ -147,11 +147,10 @@
           {#if issue||wayfarer.trouble}<p class="issue" role="alert">{issue||wayfarer.trouble}</p>{/if}
           <ol class="players">{#each players as x (x.id)}{@render line([x])}{/each}</ol>
           {#if absent.length}
-            <div class="absent"><span>Not in this fight</span>
-              {#each absent as p (p.id)}
-                <button type="button" class="btn small" title={'Bring '+p.title+' in'+(initiative.sitsOut(p.id)?'. They are sitting out.':'')} onclick={()=>initiative.addParty(true,[p.id])}><Icon name={initiative.sitsOut(p.id)?'moon':'plus'} size={13}/>{p.title}</button>
-              {/each}
-            </div>
+            <select class="input add" aria-label="Add player" value="" onchange={e=>{const id=e.currentTarget.value;e.currentTarget.value='';void initiative.addParty(true,[id])}}>
+              <option value="" disabled hidden>Add player</option>
+              {#each absent as p (p.id)}{@const where=initiative.sitsOut(p.id)?'excluded':initiative.elsewhere(p)?.name}<option value={p.id}>{p.title}{where?' ('+where+')':''}</option>{/each}
+            </select>
           {/if}
           {#if loose}
             <p class="hint">Someone on Wayfarer isn’t matched to a player here. <button type="button" class="text" onclick={()=>sync=true}>Match them</button></p>
@@ -184,11 +183,11 @@
       {/if}
       <p class="state" role="status">
         {#if !missing.length}Everyone has a total.
-        {:else if waiting.length}{names.format(waiting.map(x=>x.name))} {waiting.length===1?'has':'have'} no total yet and will go last until {waiting.length===1?'it’s':'they’re'} in.
+        {:else if waiting.length}Waiting for {names.format(waiting.map(x=>x.name))}. {waiting.length===1?'This player acts':'These players act'} last until a total is entered.
         {:else}Creatures without a total roll when you start.{/if}
       </p>
       <div class="actions">
-        <button type="button" class="btn" disabled={!missing.length} onclick={()=>initiative.rollMissing(true,true,together)}><Icon name="dices" size={15}/>Roll the rest</button>
+        <button type="button" class="btn" disabled={!missing.length} onclick={()=>initiative.rollMissing(true,true,together)}><Icon name="dices" size={15}/>Roll remaining</button>
         <span></span>
         <button type="button" class="btn ghost" onclick={()=>dialog.close()}>Cancel</button>
         <button type="submit" class="btn primary">Start Combat</button>
@@ -232,7 +231,7 @@
   .total:invalid{border-color:var(--danger);color:var(--danger)}
   .share{display:flex;align-items:center;gap:7px;font-size:12.5px;color:var(--ink-2);cursor:pointer}
   .share input{accent-color:var(--accent)}
-  .absent{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:10px;font-size:12.5px;color:var(--ink-2)}
+  .add{width:auto;margin-top:10px}
   .hint,.issue{margin:9px 0 0;font-size:12.5px;color:var(--ink-2)}
   .issue{color:var(--danger)}
   .text{color:var(--link);font-weight:600;text-decoration:underline;text-underline-offset:3px}

@@ -43,7 +43,7 @@
     <article>
       <header>
         <span>{entry.section}</span>
-        {#if entry.kind==='handout'&&app.moduleOn('vtt')}<button class="btn small" onclick={()=>show(entry.body)}><Icon name="monitor" size={14}/>Show on TV</button>{/if}
+        {#if entry.kind==='handout'&&app.moduleOn('vtt')}<button class="btn small" onclick={()=>show(entry.body)}><Icon name="monitor" size={14}/>Show on player screen</button>{/if}
         <button class="btn ghost small" onclick={()=>jump(entry.start)}>
           <Icon name="corner-left-up" size={14}/>Show in page
         </button>

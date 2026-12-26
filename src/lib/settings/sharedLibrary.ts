@@ -21,5 +21,5 @@ export async function chooseLibrary(){
     ...(compendium.starter||compendium.status!=='ready'?[]:['a compendium']),
     ...count(library.rules.length,'rule'),...count(songs,'sound')
   ];
-  app.notify(found.length?'Found '+found.join(', ')+'.':'Nothing to use in that folder yet. The free starter rules stay on.');
+  app.notify(found.length?'Found '+found.join(', ')+'.':'No supported files in that folder. The free starter rules remain active.');
 }

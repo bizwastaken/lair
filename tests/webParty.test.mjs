@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { currentIds, followOwners, playerId, playerList, sheetRow, linkParty, matchNotes, mergeSummons, noteFields } from '../src/lib/tools/webParty.ts';
+import { currentIds, followOwners, followSheets, playerId, playerList, sheetRow, linkParty, matchNotes, mergeSummons, noteFields } from '../src/lib/tools/webParty.ts';
 import { turnOrder } from '../src/lib/tools/turnOrder.ts';
 
 const row = (name, over = {}) => ({ id: name, name, side: 'party', init: null, bonus: 0, hp: 10, max: 10, temp: 0, ac: 10, conditions: [], ...over });
@@ -106,4 +106,22 @@ test('the player list is every note, then characters without one', () => {
   assert.deepEqual([guest.name, guest.hp, guest.max, guest.ac, guest.bonus, guest.level], ['Lucan', 4, 20, 15, 2, 3]);
   assert.equal(playerId(guest), 'wayfarer:l');
   assert.deepEqual(currentIds(['n2', 'wayfarer:l', 'wayfarer:x'], { n9: 'l' }), ['n2', 'n9', 'wayfarer:x']);
+});
+
+test('Wayfarer players follow their sheet, and the DM’s edits stay until the player changes that number', () => {
+  const ari = (sheet) => [{ characterId: 'a', name: 'Ari', sheet }];
+  const list = [row('Ari', { character: 'a' }), row('Borin')];
+  assert.equal(followSheets(list, ari({ level: 4, hp: 30, hpMax: 32, ac: 15, initiative: 2 }), true), true);
+  assert.deepEqual([list[0].level, list[0].hp, list[0].max, list[0].ac, list[0].bonus], [4, 30, 32, 15, 2]);
+  list[0].hp = 12;
+  assert.equal(followSheets(list, ari({ level: 4, hp: 30, hpMax: 32, ac: 15, initiative: 2 }), false), false);
+  followSheets(list, ari({ level: 4, hp: 30, hpMax: 32, ac: 17, initiative: 2 }), false);
+  assert.deepEqual([list[0].hp, list[0].ac], [12, 17]);
+  followSheets(list, ari({ level: 5, hp: 25, hpMax: 38, ac: 17 }), false);
+  assert.deepEqual([list[0].level, list[0].hp, list[0].max, list[0].bonus], [5, 25, 38, 2]);
+  assert.deepEqual([list[1].hp, list[1].sheet], [10, undefined]);
+  // A fight that was already under way keeps its numbers the first time.
+  const late = [row('Ari', { character: 'a', hp: 3 })];
+  followSheets(late, ari({ hp: 30 }), false);
+  assert.equal(late[0].hp, 3);
 });

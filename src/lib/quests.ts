@@ -161,9 +161,9 @@ export const kindLabel=(kind:string)=>!kind?'Other quests':/quests?$/i.test(kind
 /** Quests under headings, with quests inside quests below their parent. Finished ones come last. */
 export function groupQuests(rows:QuestRow[],by:Grouping,kinds:string[]=[]):QuestGroup[]{
   const label=(r:QuestRow)=>by==='status'?r.status||'No status':closed(r.status)?'Finished':
-    by==='place'?r.place||'No place yet':by==='giver'?r.giver||'Nobody yet':kindLabel(r.page.subtype);
+    by==='place'?r.place||'No place yet':by==='giver'?r.giver||'No quest giver':kindLabel(r.page.subtype);
   const order=['Active','On hold',...kinds.map(kindLabel)];
-  const last=(l:string)=>['Other quests','No place yet','Nobody yet','No status'].includes(l)?1:l==='Finished'||by==='status'&&closed(l)?2:0;
+  const last=(l:string)=>['Other quests','No place yet','No quest giver','No status'].includes(l)?1:l==='Finished'||by==='status'&&closed(l)?2:0;
   const place=(l:string)=>{const i=order.indexOf(l);return i<0?order.length:i};
   const names=[...new Set(rows.map(label))].sort((a,b)=>last(a)-last(b)||place(a)-place(b)||a.localeCompare(b));
   return names.map(name=>{

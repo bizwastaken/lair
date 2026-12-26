@@ -27,8 +27,8 @@
   // What is happening at the table, so the VTT's place in the sidebar says more than its name.
   const atTable=$derived([
     ...(initiative.others.length?[initiative.fights.length+' fights']:initiative.combat.started?['Round '+initiative.combat.round]:[]),
-    ...(tv.open?[tv.black&&!tv.card?'TV is black':'TV is on']:[]),
-  ].join(' · ')||'Battle maps and the TV');
+    ...(tv.open?[tv.black&&!tv.card?'Screen hidden':'Screen live']:[]),
+  ].join(' · ')||'Battle maps and player screen');
   let filter = $state('');
   let collapsed = $state<Record<string, boolean>>({});
 

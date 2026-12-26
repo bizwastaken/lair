@@ -109,7 +109,7 @@ class Tv {
       if(await api.tvFullscreen(TV_TITLE))return;
       if(win.document.fullscreenElement)await win.document.exitFullscreen();
       else await win.document.documentElement.requestFullscreen();
-    }catch{app.notify('Drag the player screen onto the TV, then double-click it.','error')}
+    }catch{app.notify('Drag the player screen to the players’ display, then double-click it.','error')}
   }
   close(){
     const win=this.#win;

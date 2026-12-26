@@ -42,7 +42,7 @@
     <div class="grid" style:--columns={columns}>
       {#each g.items as it (it.title)}<button title={it.title} onclick={() => open(it)}>{it.short}</button>{/each}
     </div>
-  {:else}<p class="muted">Nothing matches.</p>{/each}
+  {:else}<p class="muted">No matches.</p>{/each}
 {/if}
 
 <style>

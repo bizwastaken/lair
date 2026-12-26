@@ -53,11 +53,11 @@
                   {#if i.within}<small>in {i.within}</small>{/if}
                   <b title="Quantity">{i.qty}</b>
                 </li>
-              {:else}<li class="none">Carrying nothing.</li>{/each}
+              {:else}<li class="none">No items.</li>{/each}
             </ul>
           {/if}
         </section>
-      {:else}<p>Nobody has that.</p>{/each}
+      {:else}<p>No matches.</p>{/each}
     </div>
   {/if}
 </div>

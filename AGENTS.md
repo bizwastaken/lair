@@ -82,7 +82,7 @@ src-tauri/src/import.rs, updates.rs, wayfarer.rs                                
 
 ## Rules
 
-- Write settings in plain, professional language for first-time users. Name the action or outcome, explain unfamiliar terms and use a short hint when the effect is unclear.
+- Write settings, labels, status and empty messages in plain, professional language (“Screen hidden”, not “TV is black”) for first-time users. Name the action or outcome, explain unfamiliar terms and use a short hint when the effect is unclear.
 
 - **Add data features in three places:** the Rust function in `db.rs` (with a test), the command in `lib.rs`, and the matching method in `LairApi` plus both implementations (`tauri.ts`, `local.ts`). Keep `local.ts` behaviour in step with Rust.
 - **Don't break saved worlds.** Schema changes must be additive (`CREATE TABLE IF NOT EXISTS`, `ALTER TABLE ... ADD COLUMN` guarded by a check). Never drop or rename columns that real worlds use.

@@ -284,7 +284,7 @@
       <div class="top">
         <h2>{row.page.title}</h2>
         <button class="btn" onclick={e=>app.openPage(id,e)}><Icon name="file-text" size={15}/>Open note</button>
-        {#if app.moduleOn('vtt')}<button class="btn" aria-expanded={preview} onclick={()=>preview=!preview}><Icon name="monitor" size={15}/>{onTv?'On the TV':'Show players'}</button>{/if}
+        {#if app.moduleOn('vtt')}<button class="btn" aria-expanded={preview} onclick={()=>preview=!preview}><Icon name="monitor" size={15}/>{onTv?'On player screen':'Show players'}</button>{/if}
       </div>
       <div class="facts">
         <select class="input" aria-label="Status" value={row.status} disabled={saving} onchange={e=>void setStatus(id,e.currentTarget.value)}>
@@ -298,10 +298,10 @@
       {#if preview}
         <section class="preview" aria-label="What the players will see">
           <p><strong>Players will see this.</strong> Objectives still to come and private notes stay with you.</p>
-          <div class="sheet"><h3>{row.page.title}</h3><div class="prose">{@html render(page||'Nothing to show yet.',{resolve:()=>undefined,showSecrets:false,asset:s=>app.asset(s)})}</div></div>
+          <div class="sheet"><h3>{row.page.title}</h3><div class="prose">{@html render(page||'No content yet.',{resolve:()=>undefined,showSecrets:false,asset:s=>app.asset(s)})}</div></div>
           <div class="acts">
-            {#if onTv}<button class="btn" onclick={()=>{tv.take();preview=false}}>Take it down</button>
-            {:else}<button class="btn primary" onclick={toTv}><Icon name="monitor" size={15}/>Put it on the TV</button>{/if}
+            {#if onTv}<button class="btn" onclick={()=>{tv.take();preview=false}}>Stop showing</button>
+            {:else}<button class="btn primary" onclick={toTv}><Icon name="monitor" size={15}/>Show on player screen</button>{/if}
             <button class="btn" onclick={()=>preview=false}>Close</button>
           </div>
         </section>
