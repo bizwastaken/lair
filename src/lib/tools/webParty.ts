@@ -20,6 +20,7 @@ export interface WebSheet {
   level?: number; ac?: number; hp?: number; hpMax?: number; initiative?: number; speed?: number; species?: string;
   classes?: { name: string; level: number }[];
   passives?: { perception?: number; investigation?: number; insight?: number };
+  temp?: number; conditions?: string[]; exhaustion?: number; concentrating?: boolean;
 }
 export interface WebMember { characterId: string; name: string; connected?: boolean; summons?: WebSummon[]; /** The person playing. */ player?: string; sheet?: WebSheet; /** Goes up each time their sheets are saved. */ saved?: number }
 export interface SummonLink {
@@ -104,11 +105,20 @@ export function sheetRow(m: WebMember) {
   return { name: m.name, side: 'party' as const, init: null, bonus: s.initiative ?? 0, hp: s.hp ?? max, max, temp: 0, ac: s.ac ?? 10, conditions: [], level: s.level || 1, character: m.characterId };
 }
 
-const SHEET = { level: 'level', ac: 'ac', hp: 'hp', hpMax: 'max', initiative: 'bonus' } as const;
+const SHEET = { level: 'level', ac: 'ac', hp: 'hp', hpMax: 'max', temp: 'temp', initiative: 'bonus' } as const;
+
+/** Everything on a player's sheet that the tracker shows as a condition, in the tracker's own words.
+ * Undefined when the website sent none of it. */
+export function sheetConditions(s: WebSheet, known: string[]) {
+  if (!s.conditions && s.exhaustion === undefined && s.concentrating === undefined) return undefined;
+  const words = [...s.conditions ?? [], ...(s.exhaustion ? ['Exhaustion'] : []), ...(s.concentrating ? ['Concentrating'] : [])];
+  // One the tracker doesn't list still shows, so the DM isn't missing anything.
+  return [...new Set(words.filter((w) => plain(w)).map((w) => known.find((k) => plain(k) === plain(w)) ?? w.trim().replace(/^./, (c) => c.toUpperCase())))];
+}
 
 /** Bring players up to date with their Wayfarer sheets. Mutates the list and says whether anything changed.
- * Only numbers the player changed are taken, so the DM's own edits stay. `fresh` takes every number the first time. */
-export function followSheets(list: Row[], members: WebMember[], fresh: boolean) {
+ * Only what the player changed is taken, so the DM's own edits stay. `fresh` takes everything the first time. */
+export function followSheets(list: Row[], members: WebMember[], fresh: boolean, names: string[] = []) {
   let changed = false;
   for (const row of list) {
     if (row.side !== 'party' || !row.character) continue;
@@ -121,6 +131,20 @@ export function followSheets(list: Row[], members: WebMember[], fresh: boolean) 
       if (typeof value !== 'number' || known?.[key] === value) continue;
       seen[key] = value;
       if (known || fresh) row[SHEET[key]] = value;
+      changed = true;
+    }
+    if (sheet.exhaustion !== undefined && seen.exhaustion !== sheet.exhaustion) {
+      seen.exhaustion = sheet.exhaustion;
+      changed = true;
+    }
+    const now = sheetConditions(sheet, names), before = known?.conditions ?? [];
+    if (now && (!known?.conditions || now.join() !== before.join())) {
+      seen.conditions = now;
+      if (known || fresh) {
+        const ended = before.filter((c) => !now.includes(c));
+        for (const c of ended) if (row.timers) delete row.timers[c];
+        row.conditions = [...row.conditions.filter((c) => !ended.includes(c)), ...now.filter((c) => !before.includes(c) && !row.conditions.includes(c))];
+      }
       changed = true;
     }
     if (changed || !known) row.sheet = seen;

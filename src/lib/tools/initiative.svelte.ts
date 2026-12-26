@@ -42,8 +42,8 @@ export interface Combatant {
   reveal?: Reveal;
   /** Wayfarer character behind this party member. */
   character?: string;
-  /** The numbers last received from their Wayfarer sheet, and whose sheet it was. */
-  sheet?: { of: string; level?: number; ac?: number; hp?: number; hpMax?: number; initiative?: number };
+  /** What was last received from their Wayfarer sheet, and whose sheet it was. */
+  sheet?: { of: string; level?: number; ac?: number; hp?: number; hpMax?: number; temp?: number; initiative?: number; conditions?: string[]; exhaustion?: number };
   /** Came in from Wayfarer by itself, so an encounter's own party can leave it out. */
   arrived?: boolean;
   /** Set on a creature a player summoned on Wayfarer. */
@@ -392,7 +392,7 @@ class Initiative {
       }
     }else if(page&&!row.page)this.giveNote(row,page);
     if(p.character)row.character=p.character;
-    if(!row.sheet)followSheets([row],wayfarer.party,true);
+    if(!row.sheet)followSheets([row],wayfarer.party,true,this.conditions);
     return row;
   }
 
@@ -409,7 +409,7 @@ class Initiative {
 
   private merge(fight=this.combat) {
     const at=fight.turn,current=fight.started?fight.list[at]:undefined;
-    const sheets=followSheets(fight.list,wayfarer.party,!fight.started);
+    const sheets=followSheets(fight.list,wayfarer.party,!fight.started,this.conditions);
     const changed=mergeSummons(fight.list,wayfarer.party,{
       uid,conditions:this.conditions,removed:fight.removed??[],
       rolls:fight.started||wayfarer.requested,
@@ -859,7 +859,9 @@ class Initiative {
     this.stopRolls(this.combat);
     this.foesOnly=false;
     const {id,name}=this.combat;
-    this.combat = { ...(id&&{id,name}), list: this.combat.list.filter((c) => !keepPartyOnly||c.side === 'party').map(({order,timers,summon,...c}) => ({ ...c, init: null, conditions: [], ...(summon&&{summon:{owner:summon.owner,key:summon.key,...(summon.follows&&{follows:true})}}) })), turn: 0, round: 1, started: false };
+    this.combat = { ...(id&&{id,name}), list: this.combat.list.filter((c) => !keepPartyOnly||c.side === 'party').map(({order,timers,summon,sheet,...c}) => ({ ...c, init: null, conditions: [], ...(summon&&{summon:{owner:summon.owner,key:summon.key,...(summon.follows&&{follows:true})}}),
+      // Conditions still on a player's sheet come back from it.
+      ...(sheet&&{sheet:{...sheet,conditions:undefined}}) })), turn: 0, round: 1, started: false };
     this.save(false);
     if(over)this.publish(true);
     // Anyone who connected during the fight comes in now.

@@ -324,7 +324,7 @@
               {@const timer=x.timers?.[k]}
               <button class="cond" class:owed={k==='Concentrating'&&initiative.saves[x.id]} title={(initiative.conditionHelp(k)+' Click to set a timer. Right-click to remove.').trim()} onclick={()=>openPanel(x,k)}
                 oncontextmenu={e=>{e.preventDefault();e.stopPropagation();initiative.toggleCondition(x.id,k)}}>
-                {k}{#if timer} · {timer.rounds} {timer.ends}{/if}{#if k==='Concentrating'&&initiative.saves[x.id]} · save DC {initiative.saves[x.id]}{/if}
+                {k}{k==='Exhaustion'&&x.sheet?.exhaustion?' '+x.sheet.exhaustion:''}{#if timer} · {timer.rounds} {timer.ends}{/if}{#if k==='Concentrating'&&initiative.saves[x.id]} · save DC {initiative.saves[x.id]}{/if}
               </button>
             {/each}</div>
           {/if}

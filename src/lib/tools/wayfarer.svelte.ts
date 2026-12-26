@@ -36,6 +36,7 @@ class Wayfarer {
   private request = '';
   private revision = '';
   private timer: ReturnType<typeof setTimeout> | undefined;
+  private approval: ReturnType<typeof setTimeout> | undefined;
   /** Replies asked for before a fight began or ended are out of date. */
   private epoch = 0;
   private secret = '';
@@ -54,13 +55,14 @@ class Wayfarer {
         if (!reply.userCode?.match(/^[A-F0-9]{10}$/) || !reply.deviceSecret) throw Error('Invalid pairing code');
         this.code = reply.userCode;
         this.secret = reply.deviceSecret;
-        this.status = 'Approve in Wayfarer within ten minutes, then check approval.';
+        this.status = 'Waiting for approval. The code lasts ten minutes.';
+        this.watch();
         return;
       }
       if (!this.token) {
         const reply = await api.wayfarer('poll', { deviceSecret:this.secret });
         if (generation !== this.generation) return;
-        if (reply.pending) { this.status = 'Waiting for approval.'; return; }
+        if (reply.pending) return;
         if (!reply.token) throw Error('Approval failed');
         this.token = reply.token;
         this.code = this.secret = '';
@@ -70,8 +72,25 @@ class Wayfarer {
       this.campaigns = (result.campaigns ?? []).filter(c => ['owner','dm'].includes(c.role));
       this.status = this.campaigns.length ? 'Choose your campaign.' : 'No DM campaigns available.';
     } catch (e) {
-      if (generation === this.generation) this.status = String(e);
+      if (generation !== this.generation) return;
+      this.status = String(e);
+      // Wayfarer no longer knows this code, so the next try needs a new one.
+      if (this.secret && this.status.includes('410')) {
+        this.code = this.secret = '';
+        this.status = 'The code expired. Connect again for a new one.';
+      }
     } finally { if (generation === this.generation) this.busy = false; }
+  }
+
+  /** Notice the approval without the DM coming back to press a button. */
+  private watch() {
+    clearTimeout(this.approval);
+    const generation = this.generation;
+    this.approval = setTimeout(async () => {
+      if (generation !== this.generation || !this.code) return;
+      if (!this.busy) await this.connect();
+      if (generation === this.generation && this.code) this.watch();
+    }, 5000);
   }
 
   link(id:string, combat:Combat) {
@@ -211,6 +230,7 @@ class Wayfarer {
     const token = this.token;
     this.close();
     clearTimeout(this.timer);
+    clearTimeout(this.approval);
     this.generation++;
     this.party = [];
     this.later = [];

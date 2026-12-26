@@ -131,3 +131,28 @@ test('a party card takes its numbers from the sheet and keeps the note’s where
   assert.equal(cardProps(note), note);
   assert.deepEqual(cardProps(note, { characterId: 'a', name: 'Ari', player: 'D', sheet: { hp: 0, hpMax: 38, ac: 16 } }), { ...note, hp: 0, hp_max: 38, ac: 16 });
 });
+
+test('conditions, temporary HP, exhaustion and concentration follow the player’s sheet', () => {
+  const names = ['Prone', 'Poisoned', 'Stunned', 'Exhaustion', 'Concentrating'];
+  const list = [row('Ari', { character: 'a' })];
+  const send = (sheet, fresh = false) => followSheets(list, [{ characterId: 'a', name: 'Ari', sheet: { hp: 10, ...sheet } }], fresh, names);
+  assert.equal(send({ temp: 5, conditions: ['prone', 'moon-touched'], exhaustion: 2, concentrating: true }, true), true);
+  assert.deepEqual([list[0].temp, list[0].conditions, list[0].sheet.exhaustion], [5, ['Prone', 'Moon-touched', 'Exhaustion', 'Concentrating'], 2]);
+  assert.equal(send({ temp: 5, conditions: ['prone', 'moon-touched'], exhaustion: 2, concentrating: true }), false, 'no news, no change');
+  list[0].conditions.push('Stunned');
+  list[0].timers = { Prone: { rounds: 2, ends: 'end' }, Stunned: { rounds: 1, ends: 'end' } };
+  send({ temp: 0, conditions: ['poisoned'], exhaustion: 0, concentrating: false });
+  assert.deepEqual(list[0].conditions, ['Stunned', 'Poisoned'], 'the DM’s own condition stays');
+  assert.deepEqual(Object.keys(list[0].timers), ['Stunned']);
+  list[0].conditions = ['Stunned'];
+  send({ hp: 4, conditions: ['poisoned'], exhaustion: 0, concentrating: false });
+  assert.deepEqual([list[0].hp, list[0].conditions], [4, ['Stunned']], 'one the DM took off stays off until the sheet changes');
+});
+
+test('conditions are left alone when the website sends none, and come in for a fight saved before they were followed', () => {
+  const list = [row('Ari', { character: 'a', conditions: ['Prone'], sheet: { of: 'a', hp: 10 } })];
+  followSheets(list, [{ characterId: 'a', name: 'Ari', sheet: { hp: 9 } }], false, ['Prone', 'Poisoned']);
+  assert.deepEqual(list[0].conditions, ['Prone']);
+  followSheets(list, [{ characterId: 'a', name: 'Ari', sheet: { hp: 9, conditions: ['poisoned'] } }], false, ['Prone', 'Poisoned']);
+  assert.deepEqual(list[0].conditions, ['Prone', 'Poisoned']);
+});

@@ -38,9 +38,9 @@ fn initiative_body(action: &str, params: &Value) -> Result<Value, String> {
     }
 }
 
-/// The numbers a new player note starts with.
+/// What a new player note starts with, and what the tracker keeps up to date in a fight.
 fn sheet(stats: &Value) -> Value {
-    ["level", "ac", "hp", "hpMax", "initiative", "speed", "species", "classes", "passives"].iter()
+    ["level", "ac", "hp", "hpMax", "temp", "initiative", "speed", "species", "classes", "passives", "conditions", "exhaustion", "concentrating"].iter()
         .filter(|key| !stats[**key].is_null())
         .map(|key| (key.to_string(), stats[*key].clone()))
         .collect::<serde_json::Map<_, _>>().into()
@@ -171,12 +171,12 @@ fn initiative_actions_only_send_their_own_fields() {
 }
 
 #[test]
-fn party_keeps_only_names_summons_and_sheet_numbers() {
+fn party_keeps_only_names_summons_and_what_the_tracker_shows() {
     let view = party_view(&json!({"revision":"abc", "party":[
-        {"characterId":"a", "characterRevision":7, "name":"Ari", "displayName":"Dana", "connected":true, "portrait":{"url":"x"}, "currency":{"gp":9}, "stats":{"hp":3, "exhaustion":1, "summons":[{"id":"w"}]}},
+        {"characterId":"a", "characterRevision":7, "name":"Ari", "displayName":"Dana", "connected":true, "portrait":{"url":"x"}, "currency":{"gp":9}, "stats":{"hp":3, "temp":5, "conditions":["prone"], "exhaustion":1, "concentrating":true, "senses":{"darkvision":60}, "summons":[{"id":"w"}]}},
         {"characterId":null, "name":"Offline"}
     ]}));
-    assert_eq!(view, json!({"revision":"abc", "party":[{"characterId":"a", "name":"Ari", "connected":true, "summons":[{"id":"w"}], "player":"Dana", "sheet":{"hp":3}, "saved":7}]}));
+    assert_eq!(view, json!({"revision":"abc", "party":[{"characterId":"a", "name":"Ari", "connected":true, "summons":[{"id":"w"}], "player":"Dana", "sheet":{"hp":3, "temp":5, "conditions":["prone"], "exhaustion":1, "concentrating":true}, "saved":7}]}));
 }
 
 #[test]
