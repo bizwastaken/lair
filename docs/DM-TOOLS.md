@@ -20,7 +20,7 @@ Creatures, Compendium, Encounter Builder, Shops and Rules work straight away, us
 
 ## Create
 
-Click + Create beside Notes or press Alt + N. Canvas starts a new board. Card opens the template gallery, including your saved templates. Timeline opens the chronicle. Relation tree is also available in Webs. Choose a starting page and up to three levels of connections. You can exclude wiki links to focus on relationships and parent pages.
+Click + Create beside Notes or press Alt + N. Pick a kind of note on the left, then what it is. **Board** starts an empty board, and **From a template** opens the template gallery, including templates you saved.
 
 Webs, Boards and the Line view of the Timeline have the VTT's blurred scenery and dots behind them, and move the same way: scroll to zoom where the pointer is, and drag to move around. On a board, select a long note first to scroll its text. The blur, dots and zoom speed follow the VTT's settings.
 
@@ -286,8 +286,8 @@ Creature Pane follows the current turn and shows the next creature during a part
 | Dice | Alt + D | Click a die, or right-click it to roll several. Type a roll and press Enter; the up arrow brings back earlier ones. Click a result to roll it again, or right-click to save it as a button. Stat block rolls land in the same log. |
 | Creature Pane | Alt + B | Find a creature, select a trait or action tab and click a roll. Add it to initiative or edit a copy. |
 | Currency | Alt + C | Enter the coins and party size. Each share uses whole coins. The remainder stays separate. |
-| Encounter Builder | Alt + E | Enter one level per party member. Add foes, change quantities and check the 2024 XP budget. Save a named encounter to use again. |
-| Shops | Alt + H | Name the shop, choose a trade, roll a merchant and restock. Merchant attitude and haggling adjust the base percentage. Selling a unit updates stock and sales. Create a shop note for live inventory and a link back to the shop. |
+| Encounter Builder | Alt + E | Search for creatures on the left and build the encounter on the right. Choose who is in it, check the 2024 XP budget, then start it, add it to the fight under way or save it. |
+| Shops | Alt + H | Roll a shop, or name an empty one and restock it. The merchant's mood, haggling and base percentage sit in one row and set the asking price. Selling a unit updates stock and sales. Create a shop note for live inventory and a link back to the shop. |
 | Statblock Builder | Alt + K | Start blank or use Randomise to pick a creature by type and CR. Edit the copy with a live preview. Save to Bestiary creates a linked note. |
 | Compendium | Alt + L | Search creatures, spells, equipment and conditions. Click an entry to read its details. |
 | Spell Search | Alt + P | Type a spell’s name or what it does, such as `level 3 fire`. Pick a level or class, or open Filters for school, casting time, damage, saving throw, concentration and ritual. Click a card to read the spell. Each spell is listed once, in its newest version. |
@@ -299,7 +299,19 @@ In a stat block, right-click an attack for advantage or disadvantage, or damage 
 
 ### Preparing encounters
 
-**Encounter Builder** starts with the campaign party. Select the participants and adjust their levels for this fight, or use **Manual** to compare an alternate group. Save the encounter to keep the roster and budget. **Duplicate** creates an independent draft. Starting a saved fight adds selected characters with their planned levels and preserves anyone already in Initiative. When an encounter has only a list of levels, **Start Combat** compares it with the campaign party. If they differ, choose who joins before the fight begins.
+**Encounter Builder** opens on the creature search. Click a creature to add it, again for another, or press Enter for the first match. **Filters** narrows by challenge rating, type, size and source. The panel beside it holds the encounter: its creatures, its players and the difficulty. Click a player to take them out or bring them in, and change their level if you need to. The moon sits someone out of every fight. **Use levels instead** plans for a group that isn't in your campaign. **Start Combat** brings in the players you chose with those levels, and leaves anyone already in Initiative. When an encounter has only a list of levels, it compares them with the campaign party and asks who joins if they differ. Saved encounters can be duplicated or deleted from the menu beside their name.
+
+With Wayfarer connected, each player shows as **Connected** or **Not connected**, and **Only connected players** leaves out the rest. Party members who don't use Wayfarer aren't affected.
+
+**Compare with the old Encounter Builder** switches to the earlier layout and back. Both use the same saved encounters.
+
+### Several fights at once
+
+When the party splits, run each fight on its own. In Initiative choose **Run a second fight** from the options menu, or press **Start a second fight** in the Encounter Builder while one is under way and choose who goes. Each fight gets a tab at the top of Initiative with its round and whose turn it is. Click a tab to go to that fight. Its turns, HP and conditions stay as you left them.
+
+- A player is in one fight at a time. Those who aren't in the one on screen are listed under it, with where they are. Click one to bring them over, as hurt as they are, with their summons. **Send to another fight** in someone's menu does the opposite.
+- Right-click a tab to rename or close the fight, or to bring everyone in it into the one on screen. Undo takes any of this back.
+- On Wayfarer, players see the order of the fight on your screen. If that one hasn't started, they see one that has.
 
 In **Session Notes**, use **Link encounter** to attach a saved encounter. **Start Combat** adds the party and foes to the current roster. **Add to combat** adds only the foes, keeping the current turn during a fight. The tracker and VTT share the same combat. Characters without a recorded level default to level 1. Use **Edit combat stats** in the row menu to correct them without changing the character note.
 
@@ -572,7 +584,7 @@ Connected players appear in Initiative and the Encounter Builder by themselves. 
 To leave players out:
 
 - **This fight:** use the cross beside a player in **Roll for initiative**, right-click them in the tracker and choose **Leave out of this fight**, or untick them in the players menu at the bottom of the tracker. That menu can also remove everyone. **Roll for initiative** lists who is not in the fight, so you can bring them back.
-- **This encounter:** untick them in the Encounter Builder, or use **Untick all**.
+- **This encounter:** click them in the Encounter Builder, or use **Only connected players**.
 - **Every fight:** choose **Sit out until I bring them back** from either tracker menu, or the moon beside them in the Encounter Builder. The world remembers it. This works for any party member, with or without Wayfarer.
 
 **Party Inventory** (Alt + W, or **Tools**) lists every player's items and coins from their Wayfarer sheets, with the whole party's coins at the top. Search to see who has something, and click an item to read it. It updates when a player's sheet is saved. Change items and coins on Wayfarer.

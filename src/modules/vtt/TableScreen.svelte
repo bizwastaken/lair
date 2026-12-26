@@ -126,12 +126,12 @@
   <header>
     <Icon name="swords" size={19}/><h1>VTT</h1>
     <span class="title" title={selected?.name}>{maps?selected?.name??'Default map':''}</span>
-    <button class="btn small ghost" title="Clear what you have put on this map" aria-haspopup="menu" disabled={!field?.clearable().length} onclick={e=>under(e,field!.clearable())}>Clear</button>
+    <button class="btn small ghost" title="Clear what you have put on this map" aria-haspopup="menu" disabled={!field?.clearable().length} onclick={e=>under(e,field!.clearable())}><Icon name="eraser" size={14}/><span class="word">Clear</span></button>
     <button class="btn small ghost" class:live={tv.open&&!tv.black} aria-expanded={tv.panel} onclick={()=>panel(!tv.panel)}><Icon name="monitor" size={14}/>{!tv.open?'Player screen':tv.black&&!tv.card?'TV is black':'TV is on'}</button>
     {#if tv.open&&(!tv.black||tv.card||tv.key===mapKey)}<button class="btn small" title={tv.black&&!tv.card?'Show this map on the TV':'Turn the TV black (B)'} onclick={()=>tv.black&&!tv.card?tv.showMap():tv.blackout()}>{tv.black&&!tv.card?'Show map':'Blackout'}</button>{/if}
-    <button class="btn small ghost" class:live={settings} aria-expanded={settings} onclick={()=>{if(!settings)panel(false);settings=!settings}}><Icon name="settings" size={14}/>Settings</button>
+    <button class="btn small ghost" title="Battlemap settings" class:live={settings} aria-expanded={settings} onclick={()=>{if(!settings)panel(false);settings=!settings}}><Icon name="settings" size={14}/><span class="word">Settings</span></button>
     <PaneButton id="vtt" label="VTT"/>
-    <button class="btn small" class:primary={library.open} aria-expanded={library.open} onclick={()=>library.open=!library.open}><Icon name="library" size={14}/>Library</button>
+    <button class="btn small" title="Battlemap library" class:primary={library.open} aria-expanded={library.open} onclick={()=>library.open=!library.open}><Icon name="library" size={14}/><span class="word">Library</span></button>
   </header>
   {#snippet basics()}
     {#if selected}
@@ -175,6 +175,10 @@
   .looks button[aria-pressed=true] img{outline:2px solid var(--accent);outline-offset:1px}
   .live{color:var(--accent)}
   .table{container:table/inline-size;height:100%;display:flex;flex-direction:column;background:var(--bg-note)}
-  header{position:relative;z-index:2;display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:6px 15px;border-bottom:1px solid var(--line);color:var(--accent);font-size:13px}
+  header{position:relative;z-index:2;display:flex;gap:8px;align-items:center;padding:6px 15px;border-bottom:1px solid var(--line);color:var(--accent);font-size:13px}
+  header>:global(:not(.title)){flex:none}
+  /* One line at any width: the words go first, the icons stay. */
+  @container table (max-width:700px){header{gap:4px;padding-inline:10px}.word{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;white-space:nowrap}}
+  @container table (max-width:430px){.title{visibility:hidden;padding:0;border:0}}
   h1{font:600 24px var(--font-display);margin:4px 4px 0 0;color:var(--ink)}
 </style>

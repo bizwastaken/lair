@@ -34,7 +34,9 @@
 
   const rolling=(x:Combatant)=>x.init==null&&!!x.character&&wayfarer.waiting.includes(x.character);
   const loose=$derived(wayfarer.party.some(m=>!c.list.some(x=>x.character===m.characterId))&&players.some(x=>!x.character));
-  const sent=$derived(wayfarer.asked.length-wayfarer.waiting.length);
+  /** Asked for this fight. Others may still be rolling for another one. */
+  const asked=$derived(wayfarer.asked.filter(id=>players.some(x=>x.character===id)));
+  const sent=$derived(asked.filter(id=>!wayfarer.waiting.includes(id)).length);
 
   const absent=$derived(initiative.players.filter(p=>!initiative.rowOf(p)));
 
@@ -133,14 +135,14 @@
         <section>
           <div class="head">
             <h3>Players</h3>
-            {#if wayfarer.asked.length}
-              <span class="count" role="status">{sent} of {wayfarer.asked.length} sent from Wayfarer</span>
+            {#if asked.length}
+              <span class="count" role="status">{sent} of {asked.length} sent from Wayfarer</span>
             {:else if wayfarer.linked&&initiative.askable.length}
               <button type="button" class="btn small" disabled={asking} onclick={ask}>{asking?'Asking…':'Ask players to roll'}</button>
             {/if}
           </div>
-          {#if wayfarer.asked.length}
-            <div class="meter" aria-hidden="true"><span style:width={sent/wayfarer.asked.length*100+'%'}></span></div>
+          {#if asked.length}
+            <div class="meter" aria-hidden="true"><span style:width={sent/asked.length*100+'%'}></span></div>
           {/if}
           {#if issue||wayfarer.trouble}<p class="issue" role="alert">{issue||wayfarer.trouble}</p>{/if}
           <ol class="players">{#each players as x (x.id)}{@render line([x])}{/each}</ol>

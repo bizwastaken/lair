@@ -44,6 +44,7 @@ src/lib/dashboard.ts       Home board layout (setting `dashboard4`, pixels; view
 src/lib/notepad.ts         Notepad layout (setting `notepadLayoutV1`); components/NotepadGrid.svelte arranges it, NotepadWriting.svelte is the note editor in a section
 src/lib/widgets/           Home widgets (party, calendar, initiative, soundbar, rules, dice, map/VTT...)
 src/lib/tools/             Table tools ported from the Wayfarer Obsidian plugins: initiative (setting `initiative`),
+                           (fights.ts: several fights at once; `initiative.combat` is the one on screen, the rest are in setting `otherFights`),
                            compendium (<world>/compendium.json.gz, copied from the vault on import; never commit it),
                            shared library music + Rules/*.md (read in place), audio, dice, stat blocks, reference drawer
 src/lib/tools/soundbar.svelte.ts, moods.ts, src/lib/widgets/sound/   Soundbar: folders become moods (sorting in `soundFoldersV1`, choices in

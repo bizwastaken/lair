@@ -64,9 +64,9 @@
       error='Could not create this entry. Check your campaign folder.';
     }finally{busy=false}
   }
-  function canvas(){
+  function board(){
     return create(async()=>{
-      const name=await askName({kind:'Canvas',icon:'shapes'});
+      const name=await askName({kind:'board',icon:'shapes'});
       if(!name)return null;
       const next=await api.saveBoard({name});
       app.go({name:'board',id:next.id});
@@ -85,14 +85,12 @@
   <div class="paper">
     <header>
       <h2>Create</h2>
-      <input class="input" type="search" aria-label="Find a card type" placeholder="Search types and templates…" bind:value={query} oninput={()=>scroll.scrollTop=0} bind:this={search}/>
+      <input class="input" type="search" aria-label="Find a note type" placeholder="Search types and templates…" bind:value={query} oninput={()=>scroll.scrollTop=0} bind:this={search}/>
       <button class="btn icon ghost" title="Close" onclick={close}><Icon name="x"/></button>
     </header>
-    <nav aria-label="Create and explore">
-      <button onclick={canvas} disabled={busy} title="New blank canvas"><Icon name="shapes"/>Canvas</button>
-      <button onclick={()=>app.openGallery()} disabled={busy} title="Open the template gallery"><Icon name="layers"/>Templates</button>
-      <button onclick={()=>{close();app.go({name:'graph',tab:'relations'})}} disabled={busy}><Icon name="git-fork"/>Relations</button>
-      <button onclick={()=>{close();app.go({name:'timeline'})}} disabled={busy}><Icon name="chart-gantt"/>Timeline</button>
+    <nav aria-label="Create something else">
+      {#if app.moduleOn('boards')}<button onclick={board} disabled={busy} title="New empty board"><Icon name="shapes"/>Board</button>{/if}
+      <button onclick={()=>app.openGallery()} disabled={busy} title="Start from one of your templates"><Icon name="layers"/>From a template</button>
       {#if people && !query.trim()}
         <button class="party" disabled={busy} onclick={()=>note(people!, 'Party member')}><Icon name="users" size={15}/>Party member<Icon name="plus" size={13}/></button>
       {/if}
@@ -100,7 +98,7 @@
     {#if error}<p role="alert">{error}</p>{/if}
     <div class="catalogue">
       <aside>
-        <h3>Card types</h3>
+        <h3>Note types</h3>
         {#each types as t (t.id)}
           <button aria-pressed={current===t&&!query.trim()} onclick={()=>choose(t)}>
             <Icon name={t.icon} size={15}/>{t.name}
@@ -129,7 +127,7 @@
             </div>
             {/each}
           </section>
-        {:else}<p>No matching cards. Try a place, character or item.</p>{/each}
+        {:else}<p>Nothing matches. Try a place, character or item.</p>{/each}
       </div>
     </div>
 

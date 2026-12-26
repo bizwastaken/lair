@@ -12,6 +12,8 @@
   import { initiative, type Combatant } from '../tools/initiative.svelte';
   import { signed } from '../tools/dice';
   import {readAmount} from '../tools/damage';
+  import FightTabs from './FightTabs.svelte';
+  import {online} from '../tools/players';
   import CombatantPanel from './CombatantPanel.svelte';
 
   import {showTool} from '../toolkit.svelte';
@@ -93,6 +95,8 @@
       }))}
     ]);
   }
+  /** Players who could be here but aren't. Someone sitting out until further notice stays in the menu. */
+  const absent=$derived(c.list.length||initiative.others.length?party.filter(p=>!initiative.rowOf(p)&&!initiative.sitsOut(p.id)):[]);
   function savedEncounters(e:MouseEvent){
     const saved=(app.settings.encountersV1 as Encounter[]|undefined)??[];
     showMenu(e,[
@@ -100,7 +104,7 @@
       ...saved.map(enc=>{
         const foes=enc.foes.map(f=>({...f,entry:compendium.bySlug(f.slug)!}));
         const missing=!foes.length||foes.some(f=>!f.entry);
-        return {label:enc.name,icon:'layers',disabled:missing,hint:missing?'Unavailable':'Add',run:()=>initiative.addEncounter(foes)};
+        return {label:enc.name,icon:'layers',disabled:missing,hint:missing?'Unavailable':'Add',run:()=>initiative.addEncounter(foes,false,undefined,undefined,enc.name)};
       })
     ]);
   }
@@ -111,6 +115,7 @@
       {label:'Reroll creatures',hint:'One roll per type',icon:'dices',disabled:!c.list.some(x=>x.side!=='party'&&!x.summon),run:()=>initiative.rollCreatures(true)},
       {label:'Roll for missing players',icon:'users',disabled:!unrolled.length,run:()=>initiative.rollMissing(true)},
       ...(wayfarer.linked?[{label:'Ask players to roll',icon:'users',disabled:!initiative.askable.length||wayfarer.waiting.length>0,run:askPlayers}]:[]),
+      {label:'Run a second fight',icon:'swords',disabled:!c.list.length&&!initiative.others.length,run:()=>initiative.add()},
       {label:'Copy encounter',icon:'copy',disabled:!c.list.length,run:async()=>{
         try{
           await navigator.clipboard.writeText(c.list.map(x=>[x.init??'—',x.name,x.hp+'/'+x.max+' HP','AC '+x.ac,...x.conditions].join(' · ')).join('\n'));
@@ -214,6 +219,7 @@
         label: k, keep: true, on: () => !!initiative.combat.list.find((y) => y.id === x.id)?.conditions.includes(k), run: () => initiative.toggleCondition(x.id, k),
       })),{sep:true as const},{label:'New condition',icon:'plus',run:()=>openPanel(x,'new')}] },
       { sep: true },
+      ...(initiative.others.length?[{label:'Send to another fight',icon:'move-right',sub:initiative.fights.filter(f=>f.id!==c.id).map(f=>({label:f.name,run:()=>initiative.send(x.id,f.id!)}))}]:[]),
       ...(player?[{label:'Sit out until I bring them back',icon:'moon',run:()=>initiative.sitOut(player)}]:[]),
       { label: player?'Leave out of this fight':'Remove from fight', icon: 'x', danger: true, run: () => initiative.remove(x.id) },
     ]);
@@ -233,6 +239,7 @@
 </script>
 
 <div class="init" class:paired>
+  {#if initiative.others.length}<FightTabs/>{/if}
   <div class="bar">
     {#if c.paused}
       <button class="btn primary launch" onclick={()=>initiative.resume()}>Resume Combat</button>
@@ -358,6 +365,17 @@
       <li class="empty muted">Add your party and a few creatures, then press Start. Double-click anyone for hit points and conditions.</li>
     {/each}
   </ol>
+  {#if absent.length}
+    <div class="absent" role="group" aria-label="Players not in this fight">
+      <span>Not in this fight</span>
+      {#each absent as p (p.id)}
+        {@const away=initiative.elsewhere(p)}
+        {@const there=online(p.character,wayfarer.party)}
+        <button class="btn sm" title={(away?'In '+away.name+'. Click to bring them here, as hurt as they are.':'Click to bring them in.')+(there===undefined?'':there?' Connected on Wayfarer.':' Not connected on Wayfarer.')}
+          onclick={()=>initiative.addParty(true,[p.id])}>{#if there!==undefined}<i class:there></i>{:else}<Icon name="plus" size={12}/>{/if}{p.title}{#if away}<small>{away.name}</small>{/if}</button>
+      {/each}
+    </div>
+  {/if}
   {#if changes.length}
     <details class="changes">
       <summary>HP and conditions <small>{changes.length} {changes.length===1?'change':'changes'}</small></summary>
@@ -381,6 +399,11 @@
 
 <style>
   .trouble{align-self:flex-start;padding:2px 0;color:var(--danger);font-size:12px;font-weight:600;text-decoration:underline;text-underline-offset:3px}
+  .absent{display:flex;flex-shrink:0;flex-wrap:wrap;align-items:center;gap:5px;padding-top:6px;border-top:1px solid var(--line);font-size:12px;color:var(--ink-2)}
+  .absent .btn{gap:5px;padding:3px 8px;font-size:12px}
+  .absent small{color:var(--ink-3)}
+  .absent i{width:7px;height:7px;border:1px solid var(--ink-3);border-radius:50%}
+  .absent i.there{border-color:var(--accent);background:var(--accent)}
   .init.paired{gap:6px;min-height:255px}
   .paired .row{padding-block:3px}
   .paired .row .ini{padding-block:2px;font-size:14px}

@@ -23,7 +23,7 @@
     if(foes.some(f=>!f.entry))return;
     if(start&&!joined&&initiative.ready.length){joining=e.id;return}
     joining='';
-    await initiative.addEncounter(foes,start,joined,e.memberIds?e.levels:undefined);
+    await initiative.addEncounter(foes,start,joined,e.memberIds?e.levels:undefined,e.name);
     drawer.close();showTool('Initiative');
   }
 </script>

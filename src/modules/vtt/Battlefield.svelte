@@ -88,6 +88,7 @@
   let current=$state(''), name=$state(''), foe=$state(true), query=$state('');
   const selected=$derived(scene.tokens.find(t=>t.id===current));
   const combat=$derived(initiative.combat.list.find(c=>c.id===selected?.combat));
+  const away=$derived(!combat&&selected?.combat?initiative.others.find(f=>f.list.some(c=>c.id===selected.combat)):undefined);
   const size=$derived(1200/scene.grid);
   const roster=$derived(app.pages.filter(p=>['character','creature'].includes(p.type_id) && p.title.toLowerCase().includes(query.trim().toLowerCase())).slice(0,12));
   type Tool='Move'|'Party'|'Measure'|'Area'|'Wall'|'Door'|'Reveal'|'Hide'|'Note'|'Remove';
@@ -326,11 +327,16 @@
     mode('Move');current=t.id;toTop();
     if(zoom>1)pan={x:t.x-600/zoom,y:t.y-height/2/zoom};
   }
+  /** Go round the fights when there are several. */
+  function nextFight(){
+    const all=initiative.fights,next=all[(all.findIndex(f=>f.id===initiative.combat.id)+1)%all.length];
+    if(next.id)initiative.view(next.id);
+  }
   async function link(t:Token){
     if(t.page){
       const world=app.worldPath;
       const p=await api.getPage(t.page);
-      if(world!==app.worldPath||!scene.tokens.includes(t)||t.combat && initiative.combat.list.some(c=>c.id===t.combat))return;
+      if(world!==app.worldPath||!scene.tokens.includes(t)||initiative.find(t.combat))return;
       if(p){
         const party=p.subtype==='Party member';
         const existing=party?initiative.combat.list.find(c=>c.page===p.id):undefined;
@@ -883,8 +889,8 @@
         </g>
       {/if}
       {#each scene.tokens as t (t.id)}
-        {@const c=t.combat?initiative.combat.list.find(v=>v.id===t.combat):undefined}
-        {@const active=!!c && c.id===initiative.current?.id}
+        {@const c=initiative.find(t.combat)}
+        {@const active=!!c && initiative.isCurrent(c.id)}
         {@const portrait=t.page?app.pageById.get(t.page)?.banner:undefined}
         {@const d=size*(t.cells??1)}
         <g transform={'translate('+t.x+','+t.y+')'} data-token={t.id}>
@@ -974,6 +980,7 @@
     {#if initiative.current&&!listing&&table.turnBar}
       {@const active=scene.tokens.find(t=>t.combat===initiative.current?.id)}
       <div class="corner turn" class:beside={table.rail} class:further={!!shelf}>
+        {#if initiative.others.length}<button title="Show the next fight" onclick={nextFight}>{initiative.combat.name}</button>{/if}
         <span>Round {initiative.combat.round}</span>
         {#if active}<button title="Find on the map" onclick={()=>focusToken(active)}>{initiative.current.name}</button>{:else}<b>{initiative.current.name}</b>{/if}
         <button class="next" onclick={()=>initiative.next()}>{initiative.combat.paused?'Resume':'Next turn'}</button>
@@ -1037,6 +1044,9 @@
             <input type="number" aria-label="Damage or healing" min="1" bind:value={amount}/>
             <button class="btn small" disabled={!amount||amount<1} onclick={()=>initiative.hurt(c.id,-amount)}>+{amount} HP</button>
           </div>
+        {:else if away}
+          <span>Fighting in {away.name}.</span>
+          <button class="btn" onclick={()=>initiative.view(away.id!)}>Show that fight</button>
         {:else}
           <label><input type="checkbox" bind:checked={token.foe} onchange={save}/> Hostile token</label>
           <button class="btn" onclick={()=>link(token)}>Add to initiative</button>

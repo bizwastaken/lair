@@ -5,7 +5,7 @@
   import ItemSearch from '../tools/ItemSearch.svelte';
   import PartyInventory from '../tools/PartyInventory.svelte';
   import StatBuilder from '../tools/StatBuilder.svelte';
-  import Encounters from '../tools/Encounters.svelte';
+  import EncounterBuilder from '../tools/EncounterBuilder.svelte';
   import ThreadsTool from '../tools/ThreadsTool.svelte';
   import Shops from '../tools/Shops.svelte';
   import ToolOptions from '../settings/ToolOptions.svelte';
@@ -95,7 +95,7 @@
     {:else if tool.name==='Spell Search'}<SpellSearch/>
     {:else if tool.name==='Item Search'}<ItemSearch/>
     {:else if tool.name==='Statblock Builder'}<StatBuilder/>
-    {:else if tool.name==='Encounter Builder'}<Encounters/>
+    {:else if tool.name==='Encounter Builder'}<EncounterBuilder/>
     {:else if tool.name==='Shops'}<Shops/>
     {:else}<RulesWidget />{/if}
   </div>

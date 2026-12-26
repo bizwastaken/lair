@@ -112,7 +112,8 @@ The ideas doc "Gamemaster: what comes next" (21 Dec) has the reasoning. In order
 4. ~~**Sidekick → note.**~~ Done. **Keep as note** on a card creates the note. Rolling alone never writes.
 5. **Player screen.** The TV window, true-size squares and hidden party marker are built (see VTT.md), and so are pictures and handouts over the map. Still to add: the vault's paper styles for handouts (wanted poster, letter, scroll and so on) and its handout maker. Test full screen on the Mac with the TV connected. Offline only.
 6. **Whole-campaign Markdown export**, optionally mirrored into the campaign folder on close.
-7. Split the large JS bundle (VTT, compendium) for faster start-up.
+7. ~~Split the large JS bundle.~~ Not worth it: start-up measured 0.3 to 0.4 s in a browser (25 December 2026).
+8. Remove `tools/EncountersClassic.svelte` and `EncounterBuilder.svelte`'s switch once Brodie has compared the two Encounter Builders.
 
 ---
 

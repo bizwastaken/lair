@@ -348,7 +348,7 @@
   {#each app.popped as note (app.worldPath+'-'+note.id)}<NoteWindow id={note.id} at={note.at}/>{/each}
   <TabGhost/>
   {#if initiative.setup==='app'}<InitiativeSetup/>{/if}
-  {#if !wayfarer.open&&!initiative.setup&&!initiative.combat.started&&initiative.unanswered.length}<PlayerArrivals/>{/if}
+  {#if !wayfarer.open&&!initiative.setup&&!initiative.running&&initiative.unanswered.length}<PlayerArrivals/>{/if}
   {#if app.settingsOpen}<SettingsWindow/>{/if}
   {#if app.noteHistory}{#key app.noteHistory}<NoteHistory pageId={app.noteHistory.page}/>{/key}{/if}
   {#if app.paletteOpen}

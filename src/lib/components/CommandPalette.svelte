@@ -79,7 +79,7 @@
       ['Free board', 'layout-dashboard', () => app.go({name:'home',board:true})],
       ...(api.backend==='sqlite'?[['Bookshelf','library',()=>app.closeWorld()] as [string,string,()=>void]]:[]),
       ['Customise sidebar', 'sliders-horizontal', () => app.go({name:'sidebar'})],
-      ['Create card', 'plus', () => app.quickCreate()],
+      ['Create note', 'plus', () => app.quickCreate()],
       ['Canvas · Boards', 'shapes', () => app.go({name:'boards'}),'boards'],
       ['Relation tree','git-fork',()=>app.go({name:'graph',tab:'relations'}),'graph'],
       ['Templates', 'layers', () => app.openGallery(),'Templates'],
@@ -108,7 +108,7 @@
     ];
     for(const [label,icon,run,where] of nav){
       if(where&&(!toolOn(where)||!viewOn(where)))continue;
-      if(s?!(label+(label==='Cartography'?' maps atlas':label==='VTT'?' battle table':'')).toLowerCase().includes(s):!['Create card','Notepad','Cartography','Timeline','VTT'].includes(label))continue;
+      if(s?!(label+(label==='Cartography'?' maps atlas':label==='VTT'?' battle table':'')).toLowerCase().includes(s):!['Create note','Notepad','Cartography','Timeline','VTT'].includes(label))continue;
       out.push({group:'Shortcuts',key:'nav'+label,icon,label,hint:'',run:()=>{app.paletteOpen=false;run()}});
     }
     return [...out,...actions];

@@ -8,6 +8,8 @@ export interface Naming {
   icon?:string;
   /** Filled in and selected, for things that are usually numbered, such as sessions. */
   suggestion?:string;
+  /** It exists already and is getting another name. */
+  rename?:boolean;
   /** Notes are linked by name, so the dialog says when a name is taken. */
   note?:boolean;
 }
