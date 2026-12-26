@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {prefDefaults,readPrefs} from '../src/lib/prefs.ts';
 import {comboLabel,comboOf,comboProblem,withCustom} from '../src/lib/hotkeys.ts';
-import {CORE_MODULES,readOff} from '../src/lib/modules/core.ts';
+import {CORE_MODULES,readOff,switched} from '../src/lib/modules/core.ts';
 import {readManifest,validOption} from '../src/lib/modules/manifest.ts';
 import {readBlocks} from '../src/lib/modules/blocks.ts';
 import {contrast,inks,PALETTES,trim,colours} from '../src/lib/palettes.ts';
@@ -10,8 +10,8 @@ import {defaults} from '../src/lib/styleSettings.ts';
 
 test('Options fall back to how Gamemaster worked before them',()=>{
   assert.deepEqual(readPrefs({}),prefDefaults);
-  const p=readPrefs({prefsV1:{spellcheck:'yes',autoPair:true,diceLog:9999,previewDelay:NaN,startView:'elsewhere',linkTarget:'beside',extra:1,hotkeys:{a:'Alt+KeyA',b:4}}});
-  assert.deepEqual(p,{...prefDefaults,autoPair:true,diceLog:100,linkTarget:'beside',hotkeys:{a:'Alt+KeyA'}});
+  const p=readPrefs({prefsV1:{spellcheck:'yes',autoPair:true,statText:9999,restChance:NaN,startView:'elsewhere',timelineView:'years',extra:1,lineNumbers:true,hotkeys:{a:'Alt+KeyA',b:4}}});
+  assert.deepEqual(p,{...prefDefaults,autoPair:true,statText:150,timelineView:'years',hotkeys:{a:'Alt+KeyA'}});
   assert.deepEqual(prefDefaults.hotkeys,{});
 });
 
@@ -36,14 +36,27 @@ test('Core modules cover each tool and screen once',()=>{
     const all=CORE_MODULES.flatMap(m=>m[field]??[]);
     assert.equal(new Set(all).size,all.length,field);
   }
-  assert.deepEqual(readOff(['shops','unknown','dice',7]),['dice','shops']);
-  assert.deepEqual(readOff('shops'),[]);
+  assert.deepEqual(readOff(['shops','unknown','dice',7]),['dice','wayfarer','shops']);
+  assert.deepEqual(readOff('shops'),['wayfarer']);
 });
 
 test('Core parts stay on, even in a campaign that had switched one off',()=>{
   assert.deepEqual(CORE_MODULES.filter(m=>m.core).map(m=>m.id),['statblocks','templates','tables']);
-  assert.deepEqual(readOff(['templates','tables','statblocks','shops']),['shops']);
+  assert.deepEqual(readOff(['templates','tables','statblocks','shops']),['wayfarer','shops']);
   for(const kind of ['campaign','adventure','oneshot'])assert.ok(!readOff(undefined,kind).some(id=>CORE_MODULES.find(m=>m.id===id).core),kind);
+});
+
+test('Wayfarer is off in every campaign until it is switched on, and other switches leave it alone',()=>{
+  for(const kind of ['campaign','adventure','oneshot'])assert.ok(readOff(undefined,kind).includes('wayfarer'),kind);
+  // A campaign from before it was a module has a list without it.
+  assert.deepEqual(readOff(['shops'],'campaign'),['wayfarer','shops']);
+  assert.deepEqual(readOff(['shops'],'campaign',['wayfarer','unknown']),['shops']);
+  assert.deepEqual(readOff([],'campaign','wayfarer'),['wayfarer']);
+  assert.deepEqual(switched('wayfarer',true,['shops','wayfarer'],undefined),{key:'modulesOn',value:['wayfarer']});
+  assert.deepEqual(switched('wayfarer',true,[],['wayfarer']),{key:'modulesOn',value:['wayfarer']});
+  assert.deepEqual(switched('wayfarer',false,[],['wayfarer']),{key:'modulesOn',value:[]});
+  assert.deepEqual(switched('dice',false,['shops','wayfarer'],[]),{key:'modulesOff',value:['shops','dice']});
+  assert.deepEqual(switched('shops',true,['shops','wayfarer'],[]),{key:'modulesOff',value:[]});
 });
 
 test('A module.json is checked before anything runs',()=>{

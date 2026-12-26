@@ -1,50 +1,80 @@
 <script lang="ts">
-  // One named timer on the Dashboard. The counting is in deskTimers, so it goes on while you look elsewhere.
-  import {clock,deskTimers} from '../deskTimers.svelte';
+  // The Dashboard's timer. The counting is in deskTimers, so it goes on while you look elsewhere.
+  import {app} from '../store.svelte';
+  import {deskTimers} from '../deskTimers.svelte';
   import {showMenu} from '../contextmenu.svelte';
-  import type {Placed} from '../deskLayout';
-  let {item,change}:{item:Placed;change:(c:Partial<Placed>)=>void}=$props();
-  const total=$derived(item.secs??300);
-  const left=$derived(deskTimers.left(item.id,total));
-  const running=$derived(deskTimers.running(item.id));
-  function length(secs:number){deskTimers.reset(item.id);change({secs})}
-  /** Before it starts, the buttons set its length. After that they add or take a minute. */
+  import {clock,MAX_SECS,readTime} from '../timer';
+  import Icon from '../components/Icon.svelte';
+  const ID='campaign-clock',MINUTES=[1,3,5,10];
+  const total=$derived(Number(app.settings.deskTimerSeconds)||60);
+  const left=$derived(deskTimers.left(ID,total));
+  const running=$derived(deskTimers.running(ID));
+  const fresh=$derived(left===total&&!running);
+  let typing=$state(false);
+  async function length(secs:number){
+    deskTimers.reset(ID);
+    try{await app.setSetting('deskTimerSeconds',secs)}
+    catch{app.notify('Could not save the timer.','error')}
+  }
+  /** Before it starts, these set its length. After that they add or take a minute. */
   function nudge(by:number){
-    if(running||left!==total)deskTimers.nudge(item.id,by);
-    else length(Math.max(60,total+by));
+    if(fresh)void length(Math.min(MAX_SECS,Math.max(Math.min(total,60),total+by)));
+    else deskTimers.nudge(ID,by);
   }
   function press(){
-    if(running)deskTimers.pause(item.id);
-    else if(!left)deskTimers.reset(item.id);
-    else deskTimers.start(item.id,total,item.name??'');
+    if(!left)deskTimers.reset(ID);
+    else if(running)deskTimers.pause(ID);
+    else deskTimers.start(ID,total);
+  }
+  /** While it counts, a typed time is what is left. Otherwise it is a new length. */
+  function typed(text:string){
+    if(!typing)return;
+    typing=false;
+    if(!text.trim())return;
+    const secs=readTime(text);
+    if(!secs)app.notify('Type a time such as 5 for five minutes, 2:30 or 45s.','error');
+    else if(running)deskTimers.set(ID,secs);
+    else if(secs!==left)void length(secs);
   }
   function menu(e:MouseEvent){
     showMenu(e,[
-      {head:item.name||'Timer',icon:'hourglass'},
-      {label:'Reset',icon:'rotate-ccw',disabled:left===total&&!running,run:()=>deskTimers.reset(item.id)},
-      {sep:true},
-      ...[1,3,5,10,15,30,60].map(m=>({label:m===60?'1 hour':m+(m===1?' minute':' minutes'),on:total===m*60,run:()=>length(m*60)})),
+      {head:'Timer',icon:'hourglass'},
+      {label:'Type a time',icon:'pencil',run:()=>void(typing=true)},
+      {label:'Reset',icon:'rotate-ccw',disabled:fresh,run:()=>deskTimers.reset(ID)},
     ]);
   }
+  const focus=(el:HTMLInputElement)=>{el.focus();el.select()};
 </script>
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<section class="timer" class:over={!left} aria-label={item.name||'Timer'} oncontextmenu={menu}>
-  <input aria-label="Timer name" placeholder="Name this timer" value={item.name??''} onchange={e=>change({name:e.currentTarget.value.trim()})} onkeydown={e=>{if(e.key==='Enter')e.currentTarget.blur()}}/>
-  <strong role="timer" title="Right-click to choose a length">{left?clock(left):"Time's up"}</strong>
-  <div>
+<section class="timer" class:over={!left} aria-label="Timer" oncontextmenu={menu}>
+  <div class="durations">
+    {#each MINUTES as m}<button onclick={()=>length(m*60)} aria-pressed={!typing&&total===m*60}>{m}m</button>{/each}
+    <button title="Type your own time" onclick={()=>typing=true} aria-pressed={typing||!MINUTES.includes(total/60)}>Custom</button>
+  </div>
+  {#if typing}
+    <input class="face" aria-label="Time" title="Type 5 for five minutes, 2:30 or 45s" value={clock(left||total)} {@attach focus} onblur={e=>typed(e.currentTarget.value)}
+      onkeydown={e=>{if(e.key==='Enter')e.currentTarget.blur();else if(e.key==='Escape'){e.stopPropagation();typing=false}}}/>
+  {:else}
+    <button class="face" title="Click to type a time" onclick={()=>typing=true}><span role="timer">{left?clock(left):"Time's up"}</span></button>
+  {/if}
+  <div class="controls">
     <button class="btn small" aria-label="One minute less" title="One minute less" onclick={()=>nudge(-60)}>−</button>
-    <button class="btn small primary" onclick={press}>{running?'Pause':left?left===total?'Start':'Resume':'Reset'}</button>
+    <button class="btn small primary" onclick={press}>{!left?'Reset':running?'Pause':fresh?'Start':'Resume'}</button>
     <button class="btn small" aria-label="One minute more" title="One minute more" onclick={()=>nudge(60)}>+</button>
+    {#if !fresh&&left}<button class="btn small ghost reset" aria-label="Reset" title="Reset" onclick={()=>deskTimers.reset(ID)}><Icon name="rotate-ccw" size={13}/></button>{/if}
   </div>
 </section>
 <style>
-  .timer{display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:6px;height:100%;padding:12px 10px 14px;background:var(--bg-raised);border:1px solid var(--line-strong);border-radius:var(--radius)}
-  .over{border-color:var(--accent)}
-  input{width:100%;min-width:0;padding:3px 4px;border:0;border-radius:var(--radius-sm);background:none;color:var(--ink);font:600 14px var(--font-ui);text-align:center;text-overflow:ellipsis}
-  input:hover{background:color-mix(in srgb,var(--ink) 5%,transparent)}
-  input::placeholder{color:var(--ink-3);font-weight:400}
-  strong{font:500 36px/1 var(--font-ui);font-variant-numeric:tabular-nums;color:var(--ink);white-space:nowrap}
-  .over strong{font-size:25px;color:var(--accent)}
-  div{display:flex;gap:5px}
+  .timer{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:15px;min-height:106px;flex:1}
+  .durations{display:flex;flex-wrap:wrap;justify-content:center;gap:5px}
+  .durations button{font-size:12px;padding:3px 7px;border-radius:var(--radius-sm);color:var(--ink-2)}
+  .durations button:hover,.durations button[aria-pressed=true]{color:var(--accent-ink);background:var(--accent)}
+  .face{width:auto;max-width:100%;height:44px;padding:0 8px;border:0;border-radius:var(--radius-sm);background:none;font:600 40px/44px var(--font-display);font-variant-numeric:tabular-nums;color:var(--ink);text-align:center;white-space:nowrap}
+  button.face:hover{background:color-mix(in srgb,var(--ink) 5%,transparent)}
+  input.face{width:190px;background:color-mix(in srgb,var(--ink) 5%,transparent)}
+  .over .face{color:var(--accent)}
+  .controls{position:relative;display:flex;gap:5px}
   .btn{min-width:30px;justify-content:center}
+  /* Beside the row, so the other buttons stay where they are when it appears. */
+  .reset{position:absolute;left:calc(100% + 5px)}
 </style>

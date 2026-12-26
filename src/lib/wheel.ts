@@ -5,7 +5,7 @@ export function zoomFactor(e:Pick<WheelEvent,'deltaMode'|'deltaY'|'ctrlKey'>,spe
   const change=pixels*(e.ctrlKey?.01:.0015)*speed;
   return Math.exp(-Math.max(-.45,Math.min(.45,change)));
 }
-export const rings={inner:[46,108],size:110} as const;
+export const rings={inner:[46,137],size:139} as const;
 const point=(r:number,turn:number)=>{
   const a=(turn-.25)*2*Math.PI;
   return {x:r*Math.cos(a),y:r*Math.sin(a)};

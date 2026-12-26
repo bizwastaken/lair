@@ -82,7 +82,7 @@
     renderer = new Sigma(g, host, {
       labelColor: { color: text },
       labelFont: 'system-ui, Segoe UI, sans-serif',
-      labelSize: app.prefs.webNames,
+      labelSize: 12,
       // The best connected notes are named first, and the rest as you come closer.
       labelRenderedSizeThreshold: few ? 0 : 9,
       labelDensity: 0.6,

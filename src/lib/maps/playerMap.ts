@@ -24,8 +24,14 @@ export function forPlayers(data:WorldMap['data']){
 type Look={finish:(typeof finishes)[keyof typeof finishes];routeInk:string;tint:number;names:boolean};
 type Names={name:(pin:MapPin)=>string;colour:(pin:MapPin)=>string};
 
-/** Draws the players' map and returns it as an image address that lasts until it is revoked. */
-export async function playerMap(src:string,data:WorldMap['data'],party:{x:number;y:number}|undefined,look:Look,{name,colour}:Names){
+const address=async(canvas:HTMLCanvasElement)=>{
+  const blob=await new Promise<Blob|null>(done=>canvas.toBlob(done,'image/webp',.9));
+  if(!blob)throw new Error('The map could not be drawn');
+  return URL.createObjectURL(blob);
+};
+/** Draws the players' map as an image address that lasts until it is revoked. For a map that moves, `src` is its still:
+ *  only what lies over it is drawn, and its light comes apart, so both can be laid on the video. */
+export async function playerMap(src:string,moves:boolean,data:WorldMap['data'],party:{x:number;y:number}|undefined,look:Look,{name,colour}:Names){
   // Fetched rather than reused from the page, so the canvas may be read back.
   const picture=await createImageBitmap(await (await fetch(src)).blob());
   const scale=Math.min(1,2560/Math.max(picture.width,picture.height));
@@ -33,7 +39,7 @@ export async function playerMap(src:string,data:WorldMap['data'],party:{x:number
   const canvas=document.createElement('canvas');
   canvas.width=w;canvas.height=h;
   const pen=canvas.getContext('2d')!;
-  pen.drawImage(picture,0,0,w,h);
+  if(!moves)pen.drawImage(picture,0,0,w,h);
   const tone=toneOf(picture);
   picture.close();
   const u=Math.max(w,h)/1600,css=getComputedStyle(document.documentElement);
@@ -67,7 +73,11 @@ export async function playerMap(src:string,data:WorldMap['data'],party:{x:number
     drawMist(veil.getContext('2d')!,veil.width,veil.height,mist.dabs,tone);
     pen.drawImage(veil,0,0,w,h);
   }
+  let shade:HTMLCanvasElement|undefined;
   if(light){
+    // Lighting what is drawn here would also fill the empty parts, so they are cut out again.
+    const drawn=moves?document.createElement('canvas'):undefined;
+    if(drawn){drawn.width=w;drawn.height=h;drawn.getContext('2d')!.drawImage(canvas,0,0)}
     pen.globalCompositeOperation='multiply';
     if(light==='night'){
       const x=(party?.x??-9)*w,y=(party?.y??-9)*h,lamp=pen.createRadialGradient(x,y,0,x,y,w*.1);
@@ -79,6 +89,11 @@ export async function playerMap(src:string,data:WorldMap['data'],party:{x:number
       pen.fillStyle=sky;
     }
     pen.fillRect(0,0,w,h);
+    if(drawn){
+      pen.globalCompositeOperation='destination-in';pen.drawImage(drawn,0,0);
+      shade=document.createElement('canvas');shade.width=w;shade.height=h;
+      const over=shade.getContext('2d')!;over.fillStyle=pen.fillStyle;over.fillRect(0,0,w,h);
+    }
     pen.globalCompositeOperation='source-over';
   }
   pen.textAlign='center';pen.textBaseline='middle';
@@ -127,7 +142,5 @@ export async function playerMap(src:string,data:WorldMap['data'],party:{x:number
     pen.beginPath();pen.moveTo(x,y-48*u);pen.lineTo(x+38*u,y-48*u);pen.lineTo(x+30*u,y-37*u);pen.lineTo(x+38*u,y-26*u);pen.lineTo(x,y-26*u);pen.closePath();
     pen.fillStyle=ink('var(--accent)');pen.fill();pen.strokeStyle='#fff';pen.lineWidth=2*u;pen.stroke();
   }
-  const blob=await new Promise<Blob|null>(done=>canvas.toBlob(done,'image/webp',.9));
-  if(!blob)throw new Error('The map could not be drawn');
-  return URL.createObjectURL(blob);
+  return {url:await address(canvas),light:shade&&await address(shade),width:w,height:h};
 }

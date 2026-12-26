@@ -22,6 +22,16 @@ export function flyout(row:Box,size:Room,room:Room){
   return {x:keep(flip?left:right,size.w,room.w),y:keep(row.y-6,size.h,room.h),from:flip?'right top':'left top'};
 }
 
+/** Whether the pointer, going from one spot to another, is on its way into the menu beside it. */
+export function towards(from:{x:number;y:number},to:{x:number;y:number},menu:Box){
+  const right=menu.x>=from.x,edge=right?menu.x:menu.x+menu.w;
+  const gone=right?to.x-from.x:from.x-to.x,left=right?edge-from.x:from.x-edge;
+  if(gone<=0||left<=0)return false;
+  // Where it reaches the menu's edge if it carries on in the same line.
+  const y=from.y+(to.y-from.y)*left/gone;
+  return y>=menu.y-GAP&&y<=menu.y+menu.h+GAP;
+}
+
 /** The next row that can be chosen, going round at the ends. */
 export function step(usable:boolean[],from:number,by:1|-1){
   const n=usable.length;

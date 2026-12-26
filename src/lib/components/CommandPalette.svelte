@@ -73,12 +73,13 @@
     const nav: [string, string, () => void, string?][] = [
       ['Dashboard · Home', 'house', () => app.go({ name: 'home' })],
       ['Open Threads','message-square',()=>app.go({name:'home',desk:'threads'})],
-      ['Session Planning','feather',()=>app.go({name:'home',desk:'plan'})],
+      ['Plan a session','feather',()=>app.planSession()],
       ['Notepad','feather',()=>app.go({name:'notepad'}),'notepad'],
       ['Quest Journal','notebook-text',()=>app.go({name:'quests'}),'quests'],
       ['Free board', 'layout-dashboard', () => app.go({name:'home',board:true})],
       ...(api.backend==='sqlite'?[['Bookshelf','library',()=>app.closeWorld()] as [string,string,()=>void]]:[]),
-      ['Create card', 'plus', () => app.quickCreate()],
+      ['Customise sidebar', 'sliders-horizontal', () => app.go({name:'sidebar'})],
+      ['Create note', 'plus', () => app.quickCreate()],
       ['Canvas · Boards', 'shapes', () => app.go({name:'boards'}),'boards'],
       ['Relation tree','git-fork',()=>app.go({name:'graph',tab:'relations'}),'graph'],
       ['Templates', 'layers', () => app.openGallery(),'Templates'],
@@ -94,6 +95,9 @@
       ['Shops','store',()=>showTool('Shops'),'Shops'],
       ['Statblock Builder','scroll-text',()=>showTool('Statblock Builder'),'Statblock Builder'],
       ['Compendium','book-open',()=>showTool('Compendium'),'Compendium'],
+      ['Party Inventory','box',()=>showTool('Party Inventory'),'Party Inventory'],
+      ['Spell Search','wand-sparkles',()=>showTool('Spell Search'),'Spell Search'],
+      ['Item Search','gem',()=>showTool('Item Search'),'Item Search'],
       ['Travel','compass',()=>showTool('Travel'),'Travel'],
       ['Rules','scale',()=>showTool('Rules'),'Rules'],
       ['Dice','dices',()=>showTool('Dice'),'Dice'],
@@ -104,7 +108,7 @@
     ];
     for(const [label,icon,run,where] of nav){
       if(where&&(!toolOn(where)||!viewOn(where)))continue;
-      if(s?!(label+(label==='Cartography'?' maps atlas':label==='VTT'?' battle table':'')).toLowerCase().includes(s):!['Create card','Notepad','Cartography','Timeline','VTT'].includes(label))continue;
+      if(s?!(label+(label==='Cartography'?' maps atlas':label==='VTT'?' battle table':'')).toLowerCase().includes(s):!['Create note','Notepad','Cartography','Timeline','VTT'].includes(label))continue;
       out.push({group:'Shortcuts',key:'nav'+label,icon,label,hint:'',run:()=>{app.paletteOpen=false;run()}});
     }
     return [...out,...actions];
@@ -162,12 +166,6 @@
     display: flex;
     justify-content: center;
     align-items:flex-start;padding-top:12vh;
-    animation: fade 0.15s ease;
-  }
-  @keyframes fade {
-    from {
-      opacity: 0;
-    }
   }
   .palette {
     width: min(640px, 92vw);
@@ -177,12 +175,12 @@
     background:var(--bg-raised);
     box-shadow: 0 40px 100px -30px rgba(0, 0, 0, 0.9);
     overflow: hidden;
-    animation: pop 0.18s ease;
+    animation: pop 0.1s ease-out;
   }
   @keyframes pop {
     from {
-      transform: translateY(-6px) scale(0.985);
-      opacity: 0;
+      transform: translateY(-4px) scale(0.985);
+      opacity: 0.5;
     }
   }
   .search {

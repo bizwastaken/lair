@@ -7,6 +7,8 @@
   import { tick, untrack } from 'svelte';
   import { fmtStored } from '../calendar';
   import { app } from '../store.svelte';
+  import { askName } from '../naming.svelte';
+  import { beforeClosing } from '../unsaved';
   import { api } from '../api';
   import { embedTitles, render } from '../markdown';
   import { asLink, extractLinks, linkTitle } from '../links';
@@ -132,7 +134,8 @@
       const template=subtype?app.templatesFor(typeId).find(t=>t.subtype===subtype&&!t.custom):undefined;
       const props:Record<string,unknown>=template?templateProps(template):{};
       if(field!=='inside')props[field]=asLink(page.title.trim());
-      const base='New '+(subtype||target.name);
+      const world=app.worldPath,base=await askName({kind:subtype||target.name,icon:target.icon,note:true});
+      if(!base||world!==app.worldPath)return;
       let title=base;
       for(let i=2;app.pageByTitle.has(title.toLowerCase());i++)title=base+' '+i;
       const next=await app.savePage({type_id:typeId,title,subtype,props,
@@ -154,6 +157,8 @@
     });
     return ()=>{app.editors.delete(pid)};
   });
+
+  $effect(() => beforeClosing(flush));
 
   $effect(() => {
     load(id);
@@ -288,7 +293,7 @@
       if(e.ctrlKey||e.metaKey||e.shiftKey)app.openPage(target.id);
       else app.openSplit(target.id);
     }
-    else if (target && (e.ctrlKey || e.metaKey || e.shiftKey || app.prefs.linkTarget==='beside')) app.openSplit(target.id);
+    else if (target && (e.ctrlKey || e.metaKey || e.shiftKey)) app.openSplit(target.id);
     else app.openTitle(title);
   }
 
@@ -412,7 +417,7 @@
   function onKey(e: KeyboardEvent) {
     if(root?.closest('[hidden]'))return;
     if ((e.ctrlKey||e.metaKey)&&['e','f'].includes(e.key.toLowerCase())&&!e.shiftKey&&!e.altKey
-      &&!e.defaultPrevented&&!e.isComposing&&!app.playerView&&!app.paletteOpen&&!app.noteHistory&&!app.gallery
+      &&!e.defaultPrevented&&!e.isComposing&&!app.playerView&&!app.paletteOpen&&!app.gallery
       &&(root?.contains(e.target as Node)||(!secondary && e.target===document.body))){
       e.preventDefault();
       if(!e.repeat){
@@ -477,7 +482,7 @@
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <header class="crumbs" >
       <button class="crumb" onclick={() => app.go({ name: 'type', id: page!.type_id, subtype: partyNote ? 'Party member' : undefined })}>
-        <span style:color="var(--accent)"><Icon name={partyNote ? 'users' : type?.icon ?? 'file-text'} size={13} /></span>{partyNote ? 'Party' : type?.plural ?? 'Pages'}
+        <span style:color="var(--accent)"><Icon name={partyNote ? app.categoryById.get('_party')?.icon ?? 'users' : type?.icon ?? 'file-text'} size={13} /></span>{partyNote ? app.categoryName('', true) : type?.plural ?? 'Pages'}
       </button>
       {#if parent}<span class="sep">/</span><button class="crumb" onclick={()=>{
         app.go({name:'page',id:parent.id});
@@ -604,7 +609,7 @@
               <ConnectedNotes {locked} initial={directorySection} {kind} pageId={page.id} {relations} links={connected} create={addLinked} {secondary}/>
               {#if !locked}
               <Relations pageId={page.id} bind:relations />
-              {#if app.prefs.unlinked}<UnlinkedMentions {page} onchange={(b) => ((page!.body = b), (saved = false), flush())} />{/if}
+              <UnlinkedMentions {page} onchange={(b) => ((page!.body = b), (saved = false), flush())} />
               {/if}
             </div>
           {/if}
@@ -614,18 +619,17 @@
           <!-- The infobox: picture and facts at a glance, like a wiki article. -->
           <button class="reveal" aria-expanded={referenceOpen} onclick={()=>referenceOpen=!referenceOpen}><Icon name={type?.icon??'book-open'} size={15}/>{visibleSubtype||type?.name} · {referenceOpen?'Hide':'Show'} infobox<Icon name={referenceOpen?'chevron-down':'chevron-right'} size={15}/></button>
           <section class="infobox" class:referenceOpen aria-label="Infobox">
-            <FactHeading icon={template?.icon||type?.icon||'book-open'} kind={visibleSubtype||type?.name||'Note'}
-              title={page.title||'Untitled'}/>
+            <FactHeading icon={template?.icon||type?.icon||'book-open'} title={visibleSubtype||type?.name||'Note'}/>
             {#if locked}
-              {#if image}<div class="ib-img" role="presentation" oncontextmenu={infoboxMenu}><img src={image} alt={page.title} style:object-position={kind==='character'?'50% 25%':'center'} /></div>{:else}<div class="ib-img"><span class="drop"><Icon name="image" size={26}/>No picture</span></div>{/if}
+              {#if image}<div class="ib-img" role="presentation" oncontextmenu={infoboxMenu}><img src={image} alt={page.title} style:object-position={kind==='character'?'50% 25%':'center'} /></div>{/if}
             {:else}
-            <button class="ib-img" class:overImage title={image?'Change picture':'Add a picture'} onclick={setBanner}
+            <button class="ib-img" class:bare={!image} class:overImage title={image?'Change picture':'Add a picture'} onclick={setBanner}
               ondragover={e=>{if(e.dataTransfer?.types.includes('Files')){e.preventDefault();overImage=true}}}
               ondragleave={()=>overImage=false} ondrop={e=>{overImage=false;e.stopPropagation();void dropImage(e)}}
               oncontextmenu={(e) => showMenu(e, [...tvPicture(image,page!.title),{ label: 'Change picture', icon: 'image', run: setBanner }, ...(image?[{ label: 'Remove picture', icon: 'x', danger: true, run: () => ((page!.banner = ''), touch()) }]:[])])}>
               {#if image}<img src={image} alt={page.title} draggable="false" style:object-position={page.type_id==='character'?'50% 25%':'center'}/>
               {:else}
-                <span class="drop"><Icon name="image-plus" size={26}/>Drop an image<small>or click to choose</small></span>
+                <span class="drop"><Icon name="image-plus" size={17}/>Add a picture</span>
               {/if}
             </button>
             {/if}
@@ -854,17 +858,15 @@
   .wiki {
     max-width: calc(var(--text-width) + var(--box-width) + 120px);
     margin: 0 auto;
-    padding: 14px 40px 72px;
+    padding: 4px 40px 72px;
   }
-  .illustrated { position:relative; isolation:isolate; padding:28px 30px; min-height:clamp(120px,14cqw,184px); display:flex; flex-direction:column; justify-content:flex-end; margin-bottom:14px; }
-  /* A short window has better uses for the height than a tall banner. */
-  @media(max-height:880px){.illustrated{min-height:116px;padding:18px 28px}}
+  .illustrated { position:relative; isolation:isolate; padding:14px 26px; min-height:clamp(88px,9cqw,116px); display:flex; flex-direction:column; justify-content:flex-end; margin-bottom:8px; }
   .illustrated .chapter { color:var(--art-accent)!important; }
   .illustrated .title, .illustrated .title::placeholder { color:var(--on-art); text-shadow:0 1px 5px #21130b9e; }
   .art-head {
-    margin-bottom: 18px;
+    margin-bottom: 10px;
   }
-  .chapter { color:var(--accent); display:flex; align-items:center; gap:9px; font:600 10px/1.4 var(--font-ui); text-transform:uppercase; letter-spacing:.15em; margin-bottom:12px; }
+  .chapter { color:var(--accent); display:flex; align-items:center; gap:9px; font:600 10px/1.4 var(--font-ui); text-transform:uppercase; letter-spacing:.15em; margin-bottom:5px; }
   .chapter span { font-size:12px; }
   .title {
     width: 100%;
@@ -875,7 +877,7 @@
     font-family: var(--font-display);
     font-weight: 500;
     letter-spacing:-.025em;
-    font-size: 42px;
+    font-size: 36px;
     line-height: 1.15;
     color: var(--h1);
   }
@@ -890,8 +892,8 @@
     resize: none;
     overflow: hidden;
     line-height: 1.45;
-    padding: 10px 0 0;
-    font:italic 17px/1.45 var(--font-display);
+    padding: 7px 0 0;
+    font:italic 16px/1.45 var(--font-display);
     color: var(--ink-3);
   }
   .summary::placeholder {
@@ -1035,9 +1037,11 @@
     width:204px;min-width:204px;max-width:204px;height:204px;min-height:204px;max-height:204px;
     padding:0;margin:12px auto;border:1px solid var(--line-strong);background:var(--bg-embed);color:var(--ink-2)
   }
+  .ib-img.bare{width:calc(100% - 8px);min-width:0;max-width:none;height:42px;min-height:0;margin:4px}
+  .bare .drop{flex-direction:row;gap:8px;font:500 13px var(--font-ui);outline-offset:-4px}
+  .infobox .bare .drop :global(svg){margin:0}
   .ib-img img,.drop{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
   .drop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font:600 18px var(--font-display);outline:1px dashed var(--line-strong);outline-offset:-7px}
-  .drop small{font:12px var(--font-ui);color:var(--ink-3)}
   .drop :global(svg){color:var(--accent);margin-bottom:6px}
   button.ib-img:hover,.ib-img.overImage{outline:2px solid var(--accent);outline-offset:2px}
   table {
@@ -1106,10 +1110,6 @@
   }
   .outline button:hover {
     color: var(--ink);
-  }
-  @container (min-width:761px){
-    :global(.box-left) .art-body{grid-template-columns:var(--box-column) minmax(0,1fr)}
-    :global(.box-left) .side{order:-1}
   }
   @container (min-width: 761px) and (max-width: 980px) {
     .wiki { padding-inline:24px; }
@@ -1188,6 +1188,6 @@
     .crumbs{gap:2px;padding-inline:8px}
     .switch-view{padding:6px}
   }
-  .art-head .illustrated{min-height:var(--banner-height,clamp(136px,18cqw,232px));padding-bottom:17px}
+  .art-head .illustrated{min-height:var(--banner-height,clamp(100px,11cqw,136px));padding-bottom:17px}
   .art-head .illustrated .title{font-size:clamp(26px,3.4cqw,38px)}
 </style>

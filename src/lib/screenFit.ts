@@ -20,3 +20,9 @@ export const readChoice=(raw:string|null):SizeChoice=>SIZES.find(s=>String(s)===
 export function step(now:number,by:1|-1){
   return by>0?SIZES.find(s=>s>now)??SIZES.at(-1)!:SIZES.findLast(s=>s<now)??SIZES[0];
 }
+
+/** A place on screen that falls on whole pixels, so what is slid there stays sharp. */
+export const onPixel=(n:number)=>{
+  const fine=globalThis.devicePixelRatio||1;
+  return Math.round(n*fine)/fine;
+};

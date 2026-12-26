@@ -5,11 +5,12 @@
   import PaneButton from './PaneButton.svelte';
   import ModulesPanel from './ModulesPanel.svelte';
   import {toolkit,showTool,isOpen,toggleTool,tools,toolOn,type Tool} from '../toolkit.svelte';
+  import {categoryEdits} from '../categoryEdits.svelte';
   import {drawer} from '../tools/reference.svelte';
   import Icon from './Icon.svelte';
   import type { PageSummary } from '../types';
   import {hinted} from '../shortcuts.svelte';
-  import {listsGroup} from '../books';
+  import {isHidden,isNotepad} from '../categories';
   import {moduleForView} from '../modules/core';
   import { pageMenu, showMenu } from '../contextmenu.svelte';
 
@@ -17,9 +18,17 @@
   import { cardTypeIds } from '../seed';
   import {peopleFeed} from '../peopleFeed.svelte';
   import {findPeople,describePerson} from '../people';
+  import {initiative} from '../tools/initiative.svelte';
+  import {tv} from '../../modules/vtt/tv.svelte';
   let { help }:{help:()=>void} = $props();
   const canSwitch=api.backend==='sqlite';
   const viewOn=(view:string)=>app.moduleOn(moduleForView(view)?.id??'');
+  initiative.sync();
+  // What is happening at the table, so the VTT's place in the sidebar says more than its name.
+  const atTable=$derived([
+    ...(initiative.others.length?[initiative.fights.length+' fights']:initiative.combat.started?['Round '+initiative.combat.round]:[]),
+    ...(tv.open?[tv.black&&!tv.card?'TV is black':'TV is on']:[]),
+  ].join(' · ')||'Battle maps and the TV');
   let filter = $state('');
   let collapsed = $state<Record<string, boolean>>({});
 
@@ -55,27 +64,21 @@
   }
   const titleOrder=new Intl.Collator(undefined,{numeric:true,sensitivity:'base'});
   const groups=$derived.by(()=>{
-    const ids=cardTypeIds(app.types);
-    const result=app.types.map(type=>{
-      const key=[...ids].find(([,id])=>id===type.id)?.[0]??type.id;
-      const label=({notepad:'Saved notepads',location:'Atlas',session:'Session Notes',quest:'Quests',creature:'Bestiary'} as Record<string,string>)[key]??type.plural;
-      const log=['session','quest','notepad','note','party'].includes(key);
-      return {type,label,log,id:type.id,party:false,key};
-    });
-    result.sort((a,b)=>Number(b.key==='location')-Number(a.key==='location'));
-    const people=result.find(g=>g.key==='character');
-    if(people&&!result.some(g=>g.key==='party')){
-      result.push({...people,id:'_party',label:'Party',party:true,log:true});
-    }
+    const result=app.categories.flatMap(section=>section.cats.map(c=>({...c,label:c.name,section:section.id})));
+    // Saved notepads have their own button above, so only a filter lists them.
+    const pads=filter.trim()?app.types.filter(isNotepad):[];
+    for(const type of pads)result.push({id:type.id,type,party:false,key:'notepad',builtIn:true,name:'Saved notepads',label:'Saved notepads',one:type.name,icon:type.icon,section:app.categories.at(-1)!.id});
     const splitParty=result.some(g=>g.party);
-    return result.filter(g=>g.key!=='notepad'||filter.trim()).map(g=>{
+    return result.map(g=>{
       const pages=g.key==='character'&&!g.party&&filter.trim()?findPeople(feed.people,filter).map(p=>p.page):app.pages.filter(p=>p.type_id===g.type.id&&
         (g.key!=='character'||!splitParty||g.party===isPartyMember(p.subtype))&&
         p.title.toLowerCase().includes(filter.toLowerCase()));
       if(g.key==='session')pages.sort((a,b)=>titleOrder.compare(a.title,b.title));
       return {...g,pages,folders:foldersFor(g.key,g.type,pages,g.party)};
-    }).filter(g=>filter?g.pages.length:g.party||listsGroup(app.kind,g.key,g.pages.length));
+    }).filter(g=>filter?g.pages.length:!isHidden(g,app.kind,g.pages.length));
   });
+  const hiddenCount=$derived(filter?0:app.categories.reduce((n,g)=>n+g.cats.length,0)-groups.length);
+  const customise=(category?:string)=>app.go({name:'sidebar',category});
   function create(g:typeof groups[number],kind:string|undefined=g.party?'Party member':undefined){
     if(g.key==='session'&&!kind)return app.openGallery(g.type.id);
     if(kind===undefined)return app.chooseNote(g.type.id);
@@ -83,7 +86,7 @@
     return t?app.createFrom(t):app.newPage(g.type.id,'',{subtype:kind});
   }
   function fold(section:typeof groups,shut:boolean){
-    if(section[0])collapsed[section[0].log?'Adventure Log':'World Encyclopedia']=false;
+    if(section[0])collapsed['group/'+section[0].section]=false;
     for(const g of section)collapsed[g.id]=shut;
   }
   function openGroup(g:typeof groups[number]){
@@ -104,7 +107,7 @@
       for(const g of groups){
         const folder=g.folders.find(f=>f.pages.some(p=>p.id===view.id));
         if(!folder)continue;
-        collapsed[g.log?'Adventure Log':'World Encyclopedia']=false;
+        collapsed['group/'+g.section]=false;
         collapsed[g.id]=false;
         collapsed[g.id+'/'+folder.label]=false;
         break;
@@ -150,6 +153,9 @@
     <button class:chosen={!toolkit.current&&app.view.name==='home'} onclick={() => app.go({name:'home'})}><Icon name="layout-dashboard" size={16}/>Dashboard</button>
     {#if viewOn('maps')}<button class:chosen={!toolkit.current&&(app.view.name==='maps'||app.view.name==='map')} title={hinted('Cartography','view:maps')} onclick={()=>app.go({name:'maps'})}><Icon name="map" size={16}/>Cartography</button>{/if}
     {#if viewOn('notepad')}<button class:chosen={!toolkit.current&&app.view.name==='notepad'} onclick={()=>app.go({name:'notepad'})}><Icon name="feather" size={16}/>Notepad</button>{/if}
+    {#if viewOn('table')}<button class="mat" class:chosen={!toolkit.current&&app.view.name==='table'} title={hinted('VTT','view:table')} aria-label="VTT" onclick={()=>app.go({name:'table'})}>
+      <Icon name="swords" size={18}/><span><b>VTT</b><small>{atTable}</small></span>
+    </button>{/if}
   </nav>
   <div class="find">
     <div class="filter">
@@ -160,7 +166,7 @@
     <button title={hinted('Create a note','note:new')} aria-label="Create" onclick={() => app.quickCreate()}><Icon name="plus" size={14}/> Create</button>
   </div>
   <nav class="tree" aria-label="Notes">
-  {#if app.pinned.length && !filter && app.prefs.showPinned}
+  {#if app.pinned.length && !filter}
     <div class="section-label label">Pinned</div>
     {#each app.pinned as p (p.id)}
       <button class="item" data-preview={p.id} class:active={activeId === p.id} onclick={(e) => app.openPage(p.id, e)} oncontextmenu={(e) => showMenu(e, pageMenu(p.id))} title="Ctrl click to open beside, or drag onto a board, map or battle table" draggable="true" ondragstart={(e) => e.dataTransfer?.setData('text/lair-page', p.title)}>
@@ -171,15 +177,17 @@
   {/if}
 
 
-    {#each ['World Encyclopedia','Adventure Log'] as heading,i}
-      {@const section=groups.filter(g=>g.log===!!i)}
-      {#if section.length||i===1&&!filter}
+    {#each app.categories as {id,name:title} (id)}
+      {@const heading='group/'+id}
+      {@const section=groups.filter(g=>g.section===id)}
+      {#if section.length}
         <button class="division label" aria-expanded={!!filter||!collapsed[heading]} onclick={()=>collapsed[heading]=!collapsed[heading]}
           oncontextmenu={e=>showMenu(e,[
             {label:'New note',icon:'plus',run:()=>app.quickCreate()},{sep:true},
             {label:'Open every folder',icon:'chevron-down',run:()=>fold(section,false)},
-            {label:'Close every folder',icon:'chevron-right',run:()=>fold(section,true)}])}>
-          <Icon name={collapsed[heading]&&!filter?'chevron-right':'chevron-down'} size={13}/>{heading}
+            {label:'Close every folder',icon:'chevron-right',run:()=>fold(section,true)},{sep:true},
+            {label:'Customise sidebar',icon:'pencil',run:()=>customise()}])}>
+          <Icon name={collapsed[heading]&&!filter?'chevron-right':'chevron-down'} size={13}/><span class="t">{title}</span>
         </button>
       {/if}
       {#each filter||!collapsed[heading]?section:[] as g (g.id)}
@@ -191,21 +199,24 @@
           class:active={g.key==='quest'&&app.view.name==='quests'?true:g.key==='notepad'?app.view.name==='notepad':activeType===g.type.id&&app.view.name==='type'&&g.party===(app.view.subtype==='Party member')}
           oncontextmenu={(e) =>
             showMenu(e, [
-              { head: g.label, icon: g.party ? 'users' : g.key === 'location' ? 'globe' : g.type.icon, hint: g.pages.length ? String(g.pages.length) : undefined },
-              { label: `New ${(g.party?'Party member':g.type.name).toLowerCase()}`, icon: 'plus', run: () => void create(g) },
-              { label: `Open all ${g.label.toLowerCase()}`, icon: g.type.icon, run: () => openGroup(g) },
+              { head: g.label, icon: g.icon, hint: g.pages.length ? String(g.pages.length) : undefined },
+              { label: `New ${g.one.toLowerCase()}`, icon: 'plus', run: () => void create(g) },
+              { label: `Open all ${g.label.toLowerCase()}`, icon: g.icon, run: () => openGroup(g) },
               { label: open ? 'Collapse' : 'Expand', icon: open ? 'chevron-right' : 'chevron-down', run: () => void (collapsed[g.id] = open) },
+              ...(g.key==='notepad'?[]:[{ sep: true },
+                { label: 'Hide from sidebar', icon: 'eye-off', run: () => void categoryEdits.hide(g,true) },
+                { label: 'Rename or change icon', icon: 'pencil', run: () => customise(g.id) }]),
             ])}
         >
           <button class="caret" onclick={() => (collapsed[g.id] = open)} aria-label={(open ? "Collapse " : "Expand ")+g.label} aria-expanded={open}>
             <Icon name={open ? 'chevron-down' : 'chevron-right'} size={13} />
           </button>
-          <button class="group-title" aria-label={g.key==='location'?'Atlas locations':g.label} onclick={() => openGroup(g)}>
-            <span class="type-icon"><Icon name={g.party?'users':g.key==='location'?'globe':g.type.icon} size={15} stroke={1.85} /></span>
+          <button class="group-title" aria-label={g.label} onclick={() => openGroup(g)}>
+            <span class="type-icon"><Icon name={g.icon} size={15} stroke={1.85} /></span>
             <span class="t">{g.label}</span>
-            <span class="count">{app.prefs.showCounts&&g.pages.length || ''}</span>
+            <span class="count">{g.pages.length || ''}</span>
           </button>
-          <button class="add" title={`New ${(g.party?'Party member':g.type.name)}`} onclick={() => create(g)}>
+          <button class="add" title={`New ${g.one}`} onclick={() => create(g)}>
             <Icon name="plus" size={13} />
           </button>
         </div>
@@ -222,9 +233,10 @@
               {#each g.folders[0].pages as p (p.id)}{@render branch(p, 0, g.pages)}
               {:else}<button class="empty-folder" onclick={()=>create(g)}>+ Add party member</button>{/each}
             {:else}
-              {#each g.folders as folder}
+              <!-- Only folders in use. The rest are on the category's own screen, and turn up here with their first note. -->
+              {#each g.folders.filter(f=>f.pages.length) as folder}
                 {@const key=g.id+'/'+folder.label}
-                {@const expanded=!(collapsed[key]??(folder.pages.length===0||folder.pages.length>6))}
+                {@const expanded=!(collapsed[key]??(folder.pages.length>6))}
                 <!-- svelte-ignore a11y_no_static_element_interactions -->
                 <div class="subfolder" oncontextmenu={e=>showMenu(e,[
                   {head:folder.label,icon:'folder',hint:folder.pages.length?String(folder.pages.length):undefined},
@@ -233,16 +245,16 @@
                   {label:expanded?'Close folder':'Open folder',icon:expanded?'chevron-right':'chevron-down',run:()=>void(collapsed[key]=expanded)}])}>
                   <button class="folder-name" title={folder.kinds.filter(Boolean).join(', ') || folder.label} aria-expanded={expanded} onclick={()=>collapsed[key]=expanded}>
                     <Icon name={expanded?'chevron-down':'chevron-right'} size={11}/><Icon name="folder" size={13}/>
-                    <span class="t">{folder.label}</span><span class="count">{app.prefs.showCounts&&folder.pages.length||''}</span>
+                    <span class="t">{folder.label}</span><span class="count">{folder.pages.length||''}</span>
                   </button>
                   <button class="folder-add" title={'Add to '+folder.label} onclick={()=>addIn(g,folder)}><Icon name="plus" size={13}/></button>
                 </div>
                 {#if expanded}
                   {@const long=g.key==='character'&&folder.pages.length>LONG}
                   {#if long}<button class="empty-folder" onclick={()=>app.go({name:'type',id:g.type.id,folder:folder.label})}>Find among all {folder.pages.length}</button>{/if}
-                  {#each long?shortlist(folder.pages):folder.pages as p (p.id)}{@render branch(p, 1,g.pages)}
-                  {:else}<button class="empty-folder" onclick={()=>addIn(g,folder)}>+ Add {folder.kinds.length===1?folder.kinds[0]||g.type.name:g.type.name}</button>{/each}
+                  {#each long?shortlist(folder.pages):folder.pages as p (p.id)}{@render branch(p, 1,g.pages)}{/each}
                 {/if}
+              {:else}<button class="empty-folder" onclick={()=>create(g)}>+ New {g.one.toLowerCase()}</button>
               {/each}
             {/if}
           </div>
@@ -251,7 +263,8 @@
       {/each}
     {/each}
     {#if !filter}
-      {#each resources.filter(([heading,items])=>(heading==='Assets'?app.prefs.showAssets:app.prefs.showLibrary)&&items.some(listed)) as [heading,items]}
+      <button class="customise" onclick={()=>customise()}><Icon name="sliders-horizontal" size={13}/>Customise sidebar{hiddenCount?` (${hiddenCount} hidden)`:''}</button>
+      {#each resources.filter(([,items])=>items.some(listed)) as [heading,items]}
         <button class="division label" aria-expanded={!collapsed[heading]} onclick={()=>collapsed[heading]=!collapsed[heading]}>
           <Icon name={collapsed[heading]?'chevron-right':'chevron-down'} size={13}/>{heading}
         </button>
@@ -265,7 +278,7 @@
               {:else}<span class="caret"></span>{/if}
               <button class="group-title resource" aria-label={label} onclick={()=>openResource(tool)}>
                 <span class="type-icon"><Icon name={icon} size={15}/></span>{label}
-                {#if records.length&&app.prefs.showCounts}<span class="count">{records.length}</span>{/if}
+                {#if records.length}<span class="count">{records.length}</span>{/if}
               </button>
             </div>
             {#if expanded}
@@ -277,7 +290,7 @@
         {/if}
       {/each}
     {/if}
-    {#if !groups.length}<div class="no-results">No matching notes</div>{/if}
+    {#if filter&&!groups.length}<div class="no-results">No matching notes</div>{/if}
   </nav>
   <ModulesPanel pick={name=>{drawer.close();showTool(name)}}/>
   <footer>
@@ -305,6 +318,13 @@
   .brand { display:flex; align-items:center; gap:8px; padding:13px 4px 11px; font:650 clamp(20px,1.75vw,25px)/1 var(--font-display); letter-spacing:-.025em; }
   .shortcuts { padding-bottom:9px; }
   .shortcuts button { display:flex; align-items:center; gap:9px; width:100%; padding:8px 9px; font-size:13.5px; font-weight:500; color:var(--ink-2); border-radius:var(--radius-sm); }
+  /* The table itself: a small battle mat rather than one more line of text. */
+  .shortcuts .mat{gap:11px;margin-top:6px;padding:8px 11px;text-align:left;border:1px solid color-mix(in srgb,var(--nav-accent) 42%,transparent);
+    background:repeating-linear-gradient(0deg,var(--line) 0 1px,transparent 1px 14px),repeating-linear-gradient(90deg,var(--line) 0 1px,transparent 1px 14px),color-mix(in srgb,var(--nav-ink) 6%,transparent)}
+  .shortcuts .mat:hover,.shortcuts .mat.chosen{border-color:var(--nav-accent);background-color:color-mix(in srgb,var(--nav-ink) 15%,transparent)}
+  .mat span{min-width:0;display:grid;gap:1px}
+  .mat b{font:600 16px/1.1 var(--font-display);color:var(--nav-ink)}
+  .mat small{font-size:11.5px;font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .shortcuts button :global(svg), footer button :global(svg) { color:var(--nav-accent); }
   .sidebar .chosen, .shortcuts button:hover { background:color-mix(in srgb,var(--nav-ink) 10%, transparent); color:var(--nav-ink); }
   .sidebar .chosen { box-shadow:inset 2px 0 var(--nav-accent); }
@@ -327,6 +347,8 @@
     font:600 10px/1.6 var(--font-ui); letter-spacing:.15em; text-transform:uppercase; color:var(--ink-2);
   }
   .division{display:flex;font-family:var(--font-ui);font-style:normal;text-transform:uppercase;align-items:center;gap:6px;color:var(--nav-accent);width:100%;padding:11px 2px 6px;letter-spacing:.12em;font-size:10px;font-weight:600}
+  .customise{display:flex;align-items:center;gap:8px;width:100%;padding:7px 4px;margin-top:4px;font-size:12px;text-align:left;color:var(--ink-3)}
+  .customise:hover{color:var(--ink)}
   .division:not(:first-child){border-top:1px solid var(--line);margin-top:8px}
   .tree {
     flex: 1;
@@ -388,7 +410,6 @@
     border-radius:var(--radius-sm);
     color: var(--ink-4);
     opacity: 0;
-    transition: opacity 0.15s;
   }
   .group-head:hover .add, .group-head:focus-within .add, .subfolder:hover .folder-add, .subfolder:focus-within .folder-add {
     opacity: 1;

@@ -1,18 +1,18 @@
 # Gamemaster
 
-Every campaign, mini adventure and one-shot is a book on the **Bookshelf**. Click a book to open it. **New book** asks what it is, its setting and its name, then makes a folder for it beside your other books. **Open folder** adds a folder that already contains world.lair. Right-click a book to change its cover or take it off the shelf, which never deletes its files. A book whose drive is unplugged stays on the shelf, marked Not connected. Get back to the shelf with the books button at the bottom of the sidebar, or search for Bookshelf with Ctrl + K.
+Every campaign, mini adventure and one-shot is a book on the **Bookshelf**. Click a book to open it. **New book** asks for the book’s kind and name, then makes a folder for it beside your other books. **Open folder** adds a folder that already contains world.lair. Right-click a book to change its cover or take it off the shelf, which never deletes its files. A book whose drive is unplugged stays on the shelf, marked Not connected. Get back to the shelf with the books button at the bottom of the sidebar, or search for Bookshelf with Ctrl + K.
 
 Notes, links and Idea pad drafts live in its world.lair SQLite database. Keep the whole folder together when copying or backing up a campaign, including media. Close Gamemaster before copying. Click the name at the bottom of the sidebar to check the location, or to change the book’s kind and cover.
 
 The cover picture fills the whole front of the book. Without its own picture, the cover uses the campaign banner, then a painting. In **Settings → Campaign → Book cover**, type a title, pick a style, and choose the picture and the book’s colour. Drag the title or the picture on the cover to move it, or select the title and use the arrow keys. The slider changes the size of the title. A cover you made before these settings were simplified keeps its look, shown as **Yours** beside the styles.
 
-Use **+** beside Atlas, Factions or another collection to choose the kind of note. Each choice shows its destination folder. Search for a kind or filter by folder. For example, City goes into Settlements and Guild goes into Guilds. The **+** beside a specific folder offers only its own kinds and creates the note immediately if there is just one. Press Escape to cancel before choosing.
+Use **+** beside Atlas, Factions or another collection to choose the kind of note. Each choice shows its destination folder. Search for a kind or filter by folder. For example, City goes into Settlements and Guild goes into Guilds. The **+** beside a specific folder offers only its own kinds and goes straight to the name if there is just one. Gamemaster then asks for the name, and creates the note once you give it. Press Escape or **Cancel** to go back without creating anything. Boards and maps ask for their name first too. Sessions suggest the next number, which you can type over.
 
 The sidebar holds the Dashboard, Cartography and note index. Use the upper toolbar for search and tools while reading or writing. VTT, Timeline, Boards and Webs sit on the Dashboard.
 
 ## Make a tool work your way
 
-Every tool and screen has an options button (the sliders) in its top bar, or right-click the tool and choose **Options**. The options open beside the tool, so you can see each change as you make it. **Reset** puts that tool back to how it came. The same options are in **Settings**, under Built-in module options, and the settings search finds them by name. Sidekick has its own page instead.
+Tools with something worth changing have an options button (the sliders) in their top bar, or right-click the tool and choose **Options**. The options open beside the tool, so you can see each change as you make it. **Reset** puts that tool back to how it came. The same options are in **Settings → Built-in modules**, behind the gear beside each tool, and the settings search finds them by name. There are only a few on purpose. The rest remember what you last chose in the tool itself, such as how creatures are sorted and the view the Timeline and Webs open on. Sidekick has its own page instead.
 
 ## The free rules
 
@@ -20,7 +20,7 @@ Creatures, Compendium, Encounter Builder, Shops and Rules work straight away, us
 
 ## Create
 
-Click + Create beside Notes or press Alt + N. Canvas starts a new board. Card opens the template gallery, including your saved templates. Timeline opens the chronicle. Relation tree is also available in Webs. Choose a starting page and up to three levels of connections. You can exclude wiki links to focus on relationships and parent pages.
+Click + Create beside Notes or press Alt + N. Pick a kind of note on the left, then what it is. **Board** starts an empty board, and **From a template** opens the template gallery, including templates you saved.
 
 Webs, Boards and the Line view of the Timeline have the VTT's blurred scenery and dots behind them, and move the same way: scroll to zoom where the pointer is, and drag to move around. On a board, select a long note first to scroll its text. The blur, dots and zoom speed follow the VTT's settings.
 
@@ -52,17 +52,19 @@ For a single note, open **More → Version history**. Preview the saved Markdown
 
 Right-click almost anything for what you can do with it: notes, links, tabs, folders, tools, cards and arrows on a board, cards on a web, calendar days, songs and creatures in a fight. An empty spot offers Back, Search and New note. Point at an item with an arrow to open more beside it. The arrow keys, Enter, Esc and the first letter of an item work too. The VTT and Cartography open their wheel instead.
 
-From this update onwards, each campaign database keeps up to 24 snapshots per note, including a snapshot before deletion. Within each five-minute interval, the first and most recent pre-edit states are kept. Deleted content can therefore remain in the local campaign file. The desktop app also keeps the last 14 daily database backups on this device, taken when opening the campaign. Keep a separate copy of the full campaign folder for media and protection against drive failure.
+From this update onwards, each campaign database keeps up to 24 snapshots per note, including a snapshot before deletion. Within each five-minute interval, the first and most recent pre-edit states are kept. Deleted content can therefore remain in the local campaign file. The desktop app also keeps the last 14 daily database backups on this device, taken shortly after opening the campaign. Keep a separate copy of the full campaign folder for media and protection against drive failure.
 
 ## Find a note
 
-World Encyclopedia holds the Atlas, Bestiary and other reference collections. Adventure Log groups Quests, Session Notes and Party. Notepad sits below Cartography. Its writing is shared with the Dashboard’s Idea pad. Open **Party** under Adventure Log to add or browse party members. Characters holds NPCs, merchants and patrons. Older Hero, Villain and Mage notes keep their original labels under NPCs. To move a character into Party, change Kind to Party member on the note.
+World Encyclopedia holds the Atlas, Bestiary and other reference collections. Adventure Log groups Quests, Session Notes and Party. Notepad sits below Cartography. Open **Party** under Adventure Log to add or browse party members. Characters holds NPCs, merchants and patrons. Older Hero, Villain and Mage notes keep their original labels under NPCs. To move a character into Party, change Kind to Party member on the note.
+
+Open **Atlas** and choose **Folders** for a list of folders. Select one to browse it. The number at its end counts the notes inside. Use **Cards** or **Table** to browse all locations. Your maps and pins stay in **Cartography**.
 
 ### Party overview
 
 Open **Adventure Log → Party → Overview**. Choose a name to open the character, or use the split icon to keep the roster in view. Choose **Objectives** or **Background** to open a character’s journal. Switch between goals and relationships without moving the roster. Press Escape to return.
 
-- **Set party location** records the group's current position separately from each character’s Where field. Moving the party's flag in Cartography sets it too.
+- **Set party location** records the group's current position separately from each character’s Where field. A linked location opens its note. Map names and the precise flag position stay in Cartography.
 - **Add objective** creates a personal goal. Choose **Track** beside a linked personal quest to add it to your list. Check off the first open goal directly on the roster, or reopen a completed goal in the journal. The original quest and character notes stay intact.
 - **Shared inventory** tracks quantities of supplies, treasure and property. Adding the same entry again increases its quantity.
 
@@ -83,6 +85,12 @@ Choose **Table** in any collection. Filter by name, summary or visible property,
 Automatic columns prioritise populated worldbuilding fields and adapt to the pane width. Use **Columns** to choose specific fields, including combat stats if needed. **Restore automatic** brings back the default selection. Each collection remembers its view and columns. Party and Characters have independent settings.
 
 Expand a collection to browse its starter folders. Open Atlas → Settlements and click + to add a town, village or city. Atlas uses the same groups when you create a place from a map pin. Look under **Routes** for passes and portals, **Dungeons** for crypts and lairs, and **Planes** for demiplanes. **Worlds** holds the worlds themselves. The sidebar groups notes by subtype and keeps child pages with their parents. These folders are views of your campaign database. Changing a subtype can move a note between groups without moving files on disk.
+
+### Your own sidebar
+
+Choose **Customise sidebar** under the note index, or right-click any category. Rename a category, change its icon, drag it to another place, hide it, or add your own. Groups such as World Encyclopedia can be renamed, moved, added and removed too. **Start from** applies a ready-made set: Everything, Essentials, One-shot or Science fiction.
+
+Hidden categories stay in search, links and tools, and the sidebar filter still finds their notes. Built-in categories can be hidden but not removed, because tools save notes to them. When you remove a category of your own, its notes move to the category you choose first. **Undo** takes back each change until you close the world.
 
 Ctrl-click a page or press Shift + Enter in search to open it alongside another note. Drag the divider to resize the panes. Double-click it to restore equal widths. In narrow panes, select Show infobox to reveal the picture and facts.
 
@@ -144,13 +152,14 @@ Hover over a sidebar page or wiki link to preview it. Pin a page from its header
 
 ### Soundbar
 
-- **Volume.** Background and Ambience each have a slider. **Level** plays every song in that channel at the same loudness, whatever its source. It starts on for background music and off for ambience.
-- **Measuring.** A song is measured the first time it plays, so it may settle in the first second or two. **Settings → Soundbar → Measure all** does the whole library ahead of time. Measurements are saved in the campaign and travel with it.
-- **Even out loud and quiet parts** (same settings page, off at first) also narrows the swing inside each song.
-- **Moods.** Each music folder is a mood, under **Calm**, **Combat** or **Ambience**. Click one to see its songs, then pick what to play. The Soundbar never chooses a song itself; a playlist plays in its own order. Folders ending in “- Background” or “- Combat” are sorted by that ending.
-- **To battle!** opens the combat songs of the mood that's playing (Pirate to Pirate), or every combat mood if it has none. The music carries on until you pick one. **Stand down** then picks the earlier song up where it stopped, and **Silence** stops everything.
-- **The stage.** Everything playing has a string that sways slowly with the sound. Slide the peg on the song's string to move through it, and on an ambience string to change its volume. **More** has loop and volume for the song. Volumes are remembered per track. Reduce motion keeps the strings still.
-- **Set lists** remember the current background queue, ambience and both volumes, using paths inside the shared library.
+- **Setting it up.** Open the Soundbar and press **Choose a music folder**. Any folder with songs in it works: each folder inside becomes a mood, and nothing is moved, renamed or copied. **Pick a few songs instead**, or drop songs on the panel, copies just those into the campaign's own `music` folder so they travel with it. MP3, OGG, WAV, FLAC and M4A play.
+- **Sorting.** Moods are sorted into **Calm**, **Combat** and **Ambience** by their folder names, and the ones worth checking are listed first. **Add music** opens the list again to add songs or folders, change a mood's side, rename it or hide it. Folders with the same name become one mood, with calm and combat sides. This is saved in the campaign, not in your files. A shared assets folder with `Music Player/Background` and `Music Player/Ambience` in it still works as it did.
+- **The two dropdowns** choose the background mood and the ambience, or **All** of either. Star a mood to keep it at the top. Crossed swords mark a mood with battle songs too: choose **Calm** or **Combat** above its songs.
+- **The stage** has one track for Background and one for Ambience, each with play, back, next and stop. The background string is your place in the song. The ambience string is its volume, and each sound gets its own once there are two or more. Reduce motion keeps the strings still. Alt + M stops everything.
+- **Songs.** One background song plays at a time, and ambience layers. Each row has its own loop and volume, remembered per song. Back and Next go through the mood, and only when you press them: a song loops or stops, and only a folder played in order moves on by itself. Search looks through every song, hidden moods too.
+- **Volume.** Background and Ambience each have a slider. **Level** plays every song in that list at the same loudness, whatever its source. It starts on for background music and off for ambience.
+- **Measuring.** A song is measured the first time it plays, so it may settle in the first second or two. **Settings → Built-in modules → Soundbar → Measure all** does the whole library ahead of time. Measurements are saved in the campaign and travel with it.
+- **Set lists** remember the current background song or queue, the ambience and both volumes.
 
 ## Quest Journal
 
@@ -167,21 +176,15 @@ Open **Quests** in the sidebar to work through your journal. Choose **Board** fo
 
 Choose **New Session** under **Session Notes** for a Campaign session, One-shot or short Session log. Campaign sessions use the light prep structure from your TheBadDM vault. One-shots add setting, levels, duration and a scene timing table. Customise the outline to skip optional sections. In an empty Session Planning draft, use **Use a template** to start either adventure format.
 
-Choose **Customise** on the Dashboard, then **Add widget** to add a tool. Drag a widget to move it or select it and press the arrow keys. Use **×** or Delete to take it off. **Layouts** offers **Prep**, **At the table** and **Blank**. Choose **Done** to finish or **Cancel** to undo your changes.
+The campaign Dashboard has the banner across the top, with your party as portrait cards on its lower edge, then the calendar, open threads and your notes. Weather, long rest, travel and a timer sit there too; switch them off with **Travel** and **Timer** in **Settings → Built-in modules**. Choose a time on the timer, or **Custom** to type your own. A card shows the picture from the party member's note, their hit points, armour class, initiative and passive Perception. Click it to open the note. When the portraits no longer fit on one row, for a big party or a small screen, they become short cards with the picture at the side. **Add a party member** in the banner makes a note for a new player. The two buttons beside it show the players as cards or as a list with one line each. Planned and last played sessions appear as links when available.
 
-Hover over a banner on the Dashboard, a note, a collection, Timeline or Boards. Choose **Adjust banner** to change its height and the position of the artwork, then **Done**. Choose **Change banner** to use your own artwork. Each page remembers its framing.
+The Dashboard, collections, Quests, Notepad, Boards and Timeline have a full-width banner with the page's cards on its lower edge. Hover over the far right of a banner on one of these pages or on a note to show its buttons. Choose **Adjust banner** to change its height and the position of the artwork, then **Done**. Choose **Change banner** to use your own artwork. Each page remembers its framing.
 
-Most widgets have one set size. **S**, **M** and **L** appear on the ones that show more when they are bigger: Party, Threads, Initiative, Calendar, Pinned note, Picture, Soundbar and People and places. Community modules can be resized too. On a narrow page the widgets keep their size and sit fewer to a row.
+Choose **Week**, **Month** or **Year** on the calendar. The arrows browse dates without changing the campaign date. **Today** returns to the current in-world date. Select a day to see its notes.
 
-- **Timer** counts down while you use other pages, and tells you when time is up. Add as many as you like and name each one. Right-click it to choose a length or reset it.
-- **Pinned note** shows a note and lets you write in it. What you write is saved in that note.
-- **Picture** keeps a map, a portrait or a handout in view. Click it to see all of it, and right-click it to change it.
-- **Weather** and **Long rest** are one-button rolls. **Quick names** rolls three names from your name tables. Click a name to copy it.
-- **Calendar** is today's date when small, today with the next events at medium, and the whole month when large. **Soundbar** is a pause button and the current song when small, and the whole Soundbar at medium.
+The shortcuts on the banner open VTT, Timeline, Boards and Webs. Use **Modules** in the notes sidebar for Encounters, Shops, Statblocks, Templates and Roll Tables. **Tools** opens Initiative, Creatures, Rules, Compendium, Dice and Soundbar in the right sidebar.
 
-Each campaign keeps its own layout. Under the campaign name, the row of buttons opens your world screens: VTT, Timeline, Boards and Webs. From another page, use Alt + 7, 4, 2 and 5. Encounters, Shops, Statblocks, Templates and Roll Tables also open as pages and are under **Modules** at the bottom of the notes sidebar. Initiative, Creatures, Rules, Compendium, Dice and Soundbar are in **Tools** and open in the right sidebar, each with its own shortcut. Travel is under **Weather and rest** on the Dashboard and in **Tools**. The Prep layout has the party with hit points, armour class, initiative and passive Perception, taken from their notes. **Next session** shows your draft or the session marked Planned, with the last session you played underneath. **Today** has the in-world date, arrows to move it a day, and the next dated events. Add Recent and pinned, the Idea pad or People and places from the widget list. **Plan a session** opens Session Planning, and Back or **Dashboard** returns.
-
-A mini adventure has a shorter Dashboard: the party, the next session, and a list of its people, places, creatures, items and quests. A one-shot shows the adventure itself, read from its One-shot session note with unused headings left out, beside the same list. Both have a shorter sidebar, where other kinds of note appear once you write one, and both start without Timeline, Webs, Boards and Threads. A one-shot also starts without Travel and Shops. Switch any of them on in **Settings → Built-in modules**, or change the kind in **Settings → Campaign**. Only the layout changes, never your notes.
+A mini adventure shows the party, sessions and a list of its people, places, creatures, items and quests. A one-shot shows the adventure itself, read from its One-shot session note with unused headings left out, beside the same list. Both have a shorter sidebar, where other kinds of note appear once you write one, and both start without Timeline, Webs, Boards and Threads. A one-shot also starts without Travel and Shops. Switch any of them on in **Settings → Built-in modules**, or change the kind in **Settings → Campaign**. Only the layout changes, never your notes.
 
 Open **Tools** and select **Initiative**, **Soundbar** or **Travel** without leaving the current note or map. Travel includes pace, weather, long rests and the campaign calendar. Use the VTT for encounters on a grid. Search for “Free board” with Ctrl or Cmd + P to use the original canvas, then choose Dashboard to return.
 
@@ -189,7 +192,7 @@ Open **Tools** and select **Initiative**, **Soundbar** or **Travel** without lea
 
 Threads work like a chat with yourself. The list on the left gathers unresolved work from your notes. Select a thread to open it, then type in the box at the bottom and press Enter to add a reply. Shift + Enter starts a new line and [[ links a note. Replies are grouped by in-world day. Right-click a reply, or use its dots, to edit or delete it. Quests and events also list the sessions that link to them.
 
-Use **+** to start a thread of your own that isn't in any note. The corner button expands threads to the full width. **Plan** appends the thread to Session Planning, and **Note** opens its source beside the Dashboard. Right-click a thread to archive it. The box button lists archived threads, where you can restore them. Replies are optional and never change your notes.
+Use **+** to start a thread of your own that isn't in any note. The corner button expands threads to the full width. **Plan** saves the thread for the next session you plan, and **Note** opens its source beside the Dashboard. Right-click a thread to archive it. The box button lists archived threads, where you can restore them. Replies are optional and never change your notes.
 
 **Done** finishes a thread where it came from: it ticks the line in its note, sets the quest to Done or ticks off the party objective. Choose **Undo** above the list to take it back. Threads you started yourself move to Archived. Events clear on their own date. Right-click a thread to pin it to the top.
 
@@ -205,27 +208,25 @@ The list uses your campaign notes. Archived threads and replies remember the sou
 
 Open **Settings → Appearance** or search for **Appearance** with Ctrl + K. Changes apply to the current campaign and its detached windows. New campaigns start with Parchment. Choose an ink, or switch to Dark or Light for the other palettes. Choosing an ink or palette clears a custom accent. Gamemaster adjusts accents for contrast.
 
-**Use Obsidian preset** applies Dungeon, square corners, underlined tabs and an 860 px text width. Open Typography for note fonts, spacing and heading styles. Expand Notes to change infobox placement, template hints, checks and table stripes. Narrow panes adapt the infobox width to fit. Workspace includes Calm mode and an option to match reference cards to your theme.
+**Text** has the note font, size, spacing and heading styles. **Notes** has the text and infobox widths, template hints, Calm mode and an option to match reference cards to your theme. Narrow panes adapt the infobox width to fit.
 
-**Export** downloads a style JSON file without notes or images. **Import** accepts these files or the Obsidian Style Settings file at `.obsidian/plugins/obsidian-style-settings/data.json`. It reads supported Campaign look and ITS options and leaves other settings alone. It does not install themes or run CSS. Undo a preset, import or reset before making another change.
+**Export** downloads a style JSON file without notes or images. **Import** accepts these files or the Obsidian Style Settings file at `.obsidian/plugins/obsidian-style-settings/data.json`. It reads supported Campaign look and ITS options and leaves other settings alone. It does not install themes or run CSS. Undo an import or reset before making another change.
 
 **Artwork** controls built-in paintings, the campaign banner and the backdrop. Each note keeps its own banner and infobox picture. Use More to change or hide a note banner, or restore the painting. Dropping a picture on a note changes the infobox picture. Reset keeps your custom images.
 
-Open **Notepad** below Cartography. **Session notebook** starts with three quick rolls, then To-Do, Random Events, Players’ Personal Goals, Timeframes and Notes. Choose **Customise** to add, move, rename or resize sections. **Layouts** also offers **Just a page** and **Page and tools**. Removing a section keeps its contents.
+Open **Notepad** below Cartography. Three quick rolls stay at the top, with a page to write on below. Choose **Customise** to add To-Do, Timeframes, Players’ Personal Goals, Random Events or more writing, and to move, rename or resize them. Removing a section keeps its contents.
 
-Press Ctrl + Enter in the writing, or click **Turn into a note** (**Save to notepad** on the Dashboard). Choose a new notepad and folder or append the text to an existing notepad. Saving clears the draft after the note is saved. Saved notes are listed under the page. Each of the three quick rolls has a table selector, and **Add to my writing** puts a result on the page.
+Press Ctrl + Enter in the writing, or click **Turn into a note**. Choose a new notepad and folder or append the text to an existing notepad. Saving clears the draft after the note is saved. Saved notes are listed under the page. Each of the three quick rolls has a table selector, and **Add to my writing** puts a result on the page.
 
 ### Session Notes
 
-The campaign and one-shot templates start as Planned with today’s date and the current in-world date. Both dates can be edited. Open **Session Notes** for a chronological table of session titles, summaries and dates. Expand it in the sidebar for a single list. The short **Session log** uses **Log**, **Learned**, **Gained** and **Next Time**. The planner keeps the text of your draft intact.
+The campaign and one-shot templates start as Planned with today’s date and the current in-world date. Both dates can be edited. Open **Session Notes** for a chronological table of session titles, summaries and dates. Expand it in the sidebar for a single list. The short **Session log** uses **Log**, **Learned**, **Gained** and **Next Time**.
 
 ### Session Planning
 
-Write your plan just like a note. Use **Scene** for a heading, **Clue** or **Secret** for a callout, and **Task** for a checkbox. Type [[ to link a page, drag a note from the sidebar, or type / for more options.
+Press Ctrl + K and choose **Plan a session**. It opens the session note templates, including any you saved yourself. Pick one, look through its sections and choose **Create session**. The note opens ready to write in, is numbered for you, and shows on the Dashboard as Planned.
 
-**Look back** shows the most recently edited session. Use the arrow beside its title to choose another session. Click the title or a linked note to open it beside your plan. Click **+** next to an unfinished task to copy it into the draft. The original stays unchanged. Tasks already in your plan are hidden from the list. On narrow screens, Look back starts closed.
-
-Choose **Create session note** to move the draft into Session Notes. The session number is suggested automatically and you can enter your own title. New drafts use the current in-world date. You can edit the date in the saved note.
+Threads you added with **Plan** are placed at the top of the new note under **Carried Over**. Untick **Add what you saved for this session** to keep them for later. If you had already started a plan in an earlier version, it is first in the list and keeps everything you wrote.
 
 ## Note tabs
 
@@ -255,7 +256,7 @@ These choices are saved with the campaign.
 
 In **Roll Tables**, **Add to Sidekick** gives the open table a button, and **Delete** removes a table you made.
 
-To change the icon, choose one there or in Style Settings, under **Sidekick icon**. The crystal ball is the default. Every icon takes its colours from your palette and accent.
+To change the icon, choose one there. The crystal ball is the default. Every icon takes its colours from your palette and accent.
 
 For dice, open **Tools → Dice** or press Alt + D. Use **History** for recent or saved results. Open **Roll Tables** or press Alt + 6 for campaign tables, standalone prompts and the tables that power Sidekick. Choose a folder to narrow the list. Follow a linked table to adjust a name, detail or outcome. You can add your own tables, pin favourites and restore a bundled table to its default. Your edits apply to this campaign. Stock updates leave edited tables intact.
 
@@ -285,10 +286,12 @@ Creature Pane follows the current turn and shows the next creature during a part
 | Dice | Alt + D | Click a die, or right-click it to roll several. Type a roll and press Enter; the up arrow brings back earlier ones. Click a result to roll it again, or right-click to save it as a button. Stat block rolls land in the same log. |
 | Creature Pane | Alt + B | Find a creature, select a trait or action tab and click a roll. Add it to initiative or edit a copy. |
 | Currency | Alt + C | Enter the coins and party size. Each share uses whole coins. The remainder stays separate. |
-| Encounter Builder | Alt + E | Enter one level per party member. Add foes, change quantities and check the 2024 XP budget. Save a named encounter to use again. |
-| Shops | Alt + H | Name the shop, choose a trade, roll a merchant and restock. Merchant attitude and haggling adjust the base percentage. Selling a unit updates stock and sales. Create a shop note for live inventory and a link back to the shop. |
+| Encounter Builder | Alt + E | Search for creatures on the left and build the encounter on the right. Choose who is in it, check the 2024 XP budget, then start it, add it to the fight under way or save it. |
+| Shops | Alt + H | Roll a shop, or name an empty one and restock it. The merchant's mood, haggling and base percentage sit in one row and set the asking price. Selling a unit updates stock and sales. Create a shop note for live inventory and a link back to the shop. |
 | Statblock Builder | Alt + K | Start blank or use Randomise to pick a creature by type and CR. Edit the copy with a live preview. Save to Bestiary creates a linked note. |
 | Compendium | Alt + L | Search creatures, spells, equipment and conditions. Click an entry to read its details. |
+| Spell Search | Alt + P | Type a spell’s name or what it does, such as `level 3 fire`. Pick a level or class, or open Filters for school, casting time, damage, saving throw, concentration and ritual. Click a card to read the spell. Each spell is listed once, in its newest version. |
+| Item Search | Alt + X | Type an item’s name or what it does, such as `rare ring`. Pick a kind or rarity, or show only items that need attunement. Click a card to read the item. An enchantment that comes on many weapons or suits of armour has one card; click it, then choose the weapon or armour. |
 
 Compendium and Creature Pane search by what a thing is as well as its name: try `cr 3 undead`, `level 3 fire` or `rare ring`. The lists below the box narrow by challenge, type, place, level, class, school, kind or rarity. **Pick one** opens a random match. Each name is listed once in its newest version; choose **Every version** or a book to see the others. Right-click a creature to add up to eight to initiative.
 
@@ -296,7 +299,19 @@ In a stat block, right-click an attack for advantage or disadvantage, or damage 
 
 ### Preparing encounters
 
-**Encounter Builder** starts with the campaign party. Select the participants and adjust their levels for this fight, or use **Manual** to compare an alternate group. Save the encounter to keep the roster and budget. **Duplicate** creates an independent draft. Starting a saved fight adds selected characters with their planned levels and preserves anyone already in Initiative. When an encounter has only a list of levels, **Start Combat** compares it with the campaign party. If they differ, choose who joins before the fight begins.
+**Encounter Builder** opens on the creature search. Click a creature to add it, again for another, or press Enter for the first match. **Filters** narrows by challenge rating, type, size and source. The panel beside it holds the encounter: its creatures, its players and the difficulty. Click a player to take them out or bring them in, and change their level if you need to. The moon sits someone out of every fight. **Use levels instead** plans for a group that isn't in your campaign. **Start Combat** brings in the players you chose with those levels, and leaves anyone already in Initiative. When an encounter has only a list of levels, it compares them with the campaign party and asks who joins if they differ. Saved encounters can be duplicated or deleted from the menu beside their name.
+
+With Wayfarer connected, each player shows as **Connected** or **Not connected**, and **Only connected players** leaves out the rest. Party members who don't use Wayfarer aren't affected.
+
+**Compare with the old Encounter Builder** switches to the earlier layout and back. Both use the same saved encounters, and whatever you are building comes along.
+
+### Several fights at once
+
+When the party splits, run each fight on its own. In Initiative choose **Run a second fight** from the options menu, or press **Start a second fight** in the Encounter Builder while one is under way and choose who goes. Each fight gets a tab at the top of Initiative with its round and whose turn it is. Click a tab to go to that fight. Its turns, HP and conditions stay as you left them.
+
+- A player is in one fight at a time. Those who aren't in the one on screen are listed under it, with where they are. Click one to bring them over, as hurt as they are, with their summons. **Send to another fight** in someone's menu does the opposite.
+- Right-click a tab to rename or close the fight, or to bring everyone in it into the one on screen. Undo takes any of this back.
+- On Wayfarer, players see the order of the fight on your screen. If that one hasn't started, they see one that has.
 
 In **Session Notes**, use **Link encounter** to attach a saved encounter. **Start Combat** adds the party and foes to the current roster. **Add to combat** adds only the foes, keeping the current turn during a fight. The tracker and VTT share the same combat. Characters without a recorded level default to level 1. Use **Edit combat stats** in the row menu to correct them without changing the character note.
 
@@ -310,15 +325,17 @@ Turn on **Calculate HP** to use size and Constitution. Select damage types under
 
 ### Running combat
 
-Use the players button to select participants, or **Start Combat** to include the whole party if no players were selected. If anyone has no initiative yet, **Roll for initiative** opens. Type totals, use the dice beside each name, or choose **Roll the rest**. Copies of the same creature share one row and one roll unless you untick **Matching creatures share a roll**. Creatures you leave empty roll when the fight starts. **Saved Encounters** adds foes directly. Drag a name to reorder, or hold Alt and press an arrow key in the initiative field. **Pause** keeps the current round and turn for **Resume Combat**. In the options menu, **End combat** keeps the roster and HP. **New encounter** keeps only the party.
+Use the players button to select participants, or **Start Combat** to include the whole party if no players were selected. If anyone has no initiative yet, **Roll for initiative** opens. Type totals, use the dice beside each name, or choose **Roll the rest**. Copies of the same creature share one row and one roll unless you untick **Matching creatures share a roll**. Creatures you leave empty roll when the fight starts. **Saved Encounters** adds foes directly. The button at the bottom right adds basic people such as a Commoner, Guard or Bandit, with their stat blocks. Commoners join as allies, so they don't count towards difficulty. Drag a name to reorder, or hold Alt and press an arrow key in the initiative field. **Pause** keeps the current round and turn for **Resume Combat**. In the options menu, **End combat** keeps the roster and HP. **New encounter** keeps only the party.
 
-Click an HP value, type damage and press Enter. Sums work too, such as `8+5` or `27/2`. Use `+5` to heal or `t5` for temporary HP. HP turns red at half or below.
+Double-click anyone in the list to open a small panel under their name. Type an amount and choose **Damage**, **Heal** or **Temp HP**; Enter applies damage. The same panel adds and removes conditions, with an optional number of turns. Double-click again or press Esc to close it. A single click on a name still opens its stat block or page.
 
-**Hit several** is for a fireball or a mass heal. Type the amount, click everyone affected, and click again for half. **Apply** changes them all as one step in Undo.
+To add a condition of your own, choose **New condition…** at the end of the list in that panel and write its name and what it does. It is saved with the campaign and appears everywhere conditions do, including the VTT. **Edit** beside its description changes or deletes it, and creatures that have it follow. **Settings → Built-in modules → Initiative** lists every condition with what it does. Use the eye there to hide ones you never use, and **Add condition** to write your own.
+
+You can also click an HP value, type damage and press Enter. Sums work too, such as `8+5` or `27/2`. Use `+5` to heal or `t5` for temporary HP. HP turns red at half or below.
 
 When someone who is Concentrating takes damage, their condition shows the save DC until the next turn. Dropping to 0 HP ends concentration. Creatures at 0 HP are skipped, while players at 0 HP still get their turn. Turn skipping off in **Settings → Built-in modules → Initiative**. Click a condition for a one-line reminder of what it does.
 
-Undo steps back through up to 30 changes in the current session. To fix one mistake without rewinding turns, open **HP and conditions** below the roster and choose **Undo** beside that change. The list is saved with the fight and clears when it ends. Use **Condition timer** in a row’s menu to expire an effect after a number of that combatant’s turns. Pick the start or end of the turn. Zero keeps the condition until removed. Click the condition to adjust it or right-click to remove it. Type `/` in a note for callouts including Read aloud, Clue, Skill check, Hazard, NPC, Combat and Loot.
+Undo steps back through up to 30 changes in the current session. To fix one mistake without rewinding turns, open **HP and conditions** below the roster and choose **Undo** beside that change. The list is saved with the fight and clears when it ends. Set **Turns** in the panel to end a condition after a number of that combatant’s turns, at the start or end of the turn. Zero keeps it until you remove it. Click the condition to adjust it or right-click to remove it. Type `/` in a note for callouts including Read aloud, Clue, Skill check, Hazard, NPC, Combat and Loot.
 
 **Currency** starts with standard D&D coins and splits the purse between party members. Change the number for a different group. Expand **Coin values** for conversions and electrum. Open **Currencies** to add a system, set a campaign default or assign Atlas locations. Each system has its own purse. Select **Pay out in** to convert the total and shares without moving coins between purses. A linked location opens its currency from the infobox. Rates use copper as a common unit. Any fraction smaller than the smallest payout coin stays in the remainder as CP. Shops quote the currency of their location. Gamemaster looks at the shop note, then the places it sits inside, then the campaign default. Use the currency list beside **Stock** to choose another. Base prices are still entered in standard coins, and any part too small for the local coins is shown as CP.
 
@@ -328,7 +345,7 @@ Choose the shared assets folder in **Settings → Campaign**. Keep one `compendi
 
 Press **Alt + 3** to open Cartography. It opens on your world map: the only map that isn't inside another, or the one you picked. Choose **All maps** at the top left for the whole atlas, and right-click a map there to choose **Open Cartography here**.
 
-**The wheel.** Right-click the map, or press Q, to see the tools. Hover over an icon for its name. Click a dotted segment for a list of actions. **Place** marks the spot you clicked. **Draw** starts a route, territory or text, **Party** moves or finds the group, **Roll** gives an encounter or something to find there, and **Mist**, **TV** and **Map** hold the rest. Right-click a place for its own wheel: open its note or map, send the party there, choose what players see or remove it.
+**The wheel.** Right-click the map, or press Q, to see the tools. Hover over an icon for its name. Click a dotted segment for a list of actions. **Place** marks the spot you clicked. **Draw** starts a route, territory or text, **Party** finds the group and holds their trail, **Roll** gives an encounter or something to find there, and **Mist**, **TV** and **Map** hold the rest. Right-click a place for its own wheel: open its note or map, start a route, choose what players see or remove it.
 
 **Link note** on the map toolbar connects the whole map to an existing note. Search by title and select the note. Click the title on the map to open it, or click the map name in the note’s infobox to return. Use the link icon to change or remove this connection. It is independent of pins.
 
@@ -336,17 +353,19 @@ Press **Alt + 3** to open Cartography. It opens on your world map: the only map 
 
 In the atlas, search for a map, its parent region, a place or a pin layer. Select a place in the results to centre its pin. Choose **⋯ → Map style** on an open map to give it a category such as Realm or Settlement, or enter your own. A caption appears on its atlas card.
 
-In **Settings → Appearance → Cartography**, set the campaign’s colours, marker shape, lettering, sizes, route lines and territory shading. The campaign style export includes these choices. **Map style** overrides individual choices on one map. **Use campaign style** clears those overrides while keeping the artwork, caption and pins.
+In **Settings → Built-in modules → Cartography**, or the options button on a world map, set the campaign’s colours, marker shape, lettering, sizes, route lines and territory shading. The campaign style export includes these choices. **Map style** overrides individual choices on one map. **Use campaign style** clears those overrides while keeping the artwork, caption and pins.
 
 Double-click to mark a place, right-click for the wheel, or drag a note onto the map. Drop a picture from your computer on a place to make it the map inside, or on open ground for a new place with its own map. Places stay put until you choose **⋯ → Move places around**. Use the pencil on a place to give it a custom colour, shape or name visibility. Mark a capital as **Prominent** to give its name priority as you zoom out. **Avoid overlaps** hides crowded names until you zoom in or hover. Zoomed out, lesser places on a busy map shrink to dots, and places too close to tell apart share one marker with a count. Click the count to zoom in on them.
 
 **Undo** and **Redo** under **⋯** (Ctrl + Z, Ctrl + Shift + Z, or Cmd on a Mac) step through the last 40 changes to pins, routes, territories, scale and style while the map is open. While you draw, Ctrl + Z removes the last point.
 
-The party's flag marks where they are, and the plate at the bottom of the map says it in words. Drag the flag to move them. Let go on a pin to put them at that place, or on open ground to leave them between places. The distance and walking time show as you drag. You can also right-click a pin or any spot and choose **Party → Put here**. **Undo** on the plate puts them back.
+The party's flag marks where they are, and the plate at the bottom of the map says it in words. Drag the flag to move them. Let go near a place and Gamemaster asks if the party travelled there, with the distance and walking time if the map has a scale. **Yes** moves them, **No** puts the flag back, and **Day by day** starts a journey with weather and encounters. Let go on open ground to leave them there. Hold Alt while dragging to ignore nearby places. If the party isn't on this map yet, drag the flag up from the plate. **Undo** on the plate puts them back.
 
-When the party reaches a place with its own nested map, choose **Place them inside** and click where they are. The settlement stays as their location while you track them from the inn to the gate, and the plate reads, for example, Mill Village › The Millstone. On the wider map the flag stays on the settlement and **Follow them in** opens the inner map. Party → Overview shows both. Changing the location there clears the exact spot. Maps in the World, Continent, Realm, Region or Plane category count as country rather than a settlement, so each stop on them is a location of its own.
+When the party travels to a place with its own map, that map opens and asks where they are now. Click the spot, or choose **Skip**. The settlement stays as their location while you track them from the inn to the gate, and the plate reads, for example, Mill Village › The Millstone. On the wider map the flag stays on the settlement, and clicking the party's place on the plate opens the inner map. Party → Overview shows the linked location. Changing the location there clears the exact spot. Maps in the World, Continent, Realm, Region or Plane category count as country rather than a settlement, so each stop on them is a location of its own.
 
-With a scale set, pointing at or selecting another place shows the time and distance from the party, straight there and along your saved routes. Routes join up where they share a pin. Times are on foot at 8 hours a day, and difficult terrain counts double.
+The dotted line shows the way they go. Between two places joined by routes on the map it follows the road. Anywhere else it follows the path you drag the flag along, so take it round the mountains or up the river. Drag back over the line to take a bend out. The distance, footprints, mist and **Day by day** all use that way.
+
+With a scale set, pointing at or selecting another place shows the time and distance from the party, as the crow flies and along your saved routes. Routes join up where they share a pin. Times are on foot at 8 hours a day, and difficult terrain counts double.
 
 Type a layer name such as Trade or Ruins on a pin. Reuse that name on other pins and open **Contents** to show or hide the whole layer. Moving places reveals all layers. Finding a hidden place in Contents shows its pin while it is selected.
 
@@ -358,7 +377,9 @@ Use **Measure → Set scale** to calibrate the map. The distance bar updates as 
 
 ## VTT and maps
 
-Open the VTT from the sidebar or press Alt + 7. Start with the blank mat or use **New battlemap** to import an image. **Settings → This map** renames it, replaces its image or deletes it. Cartography has a separate collection for world, regional and settlement maps. Each battlemap keeps its own tokens, walls, square grid and fog in the campaign. Initiative is shared across maps. The VTT itself is the DM’s view. Players see the separate **Player screen**.
+Open the VTT from the sidebar or press Alt + 7. It starts on grass. **Settings** changes that to snow, rock or a plain mat. Or open **Library** at the top right and use **Add map** to choose a picture or start on **Grass**, **Snow** or **Rock**. These grounds are 48 × 27 squares in 4K, so on a 55-inch TV they fill the screen with one-inch squares. Grounds added before this keep their 24 × 16 squares. You can also drop pictures from your computer onto the VTT, several at once if you like. Any size and shape works, and very large pictures are made smaller to keep the app quick. Squares in the file name, as in “Crypt 30x20”, set the grid when they fit the picture. **Clear** takes everything, or only the tokens, notes, walls or spell areas, off the current map; Ctrl + Z brings it back. If players can see a map with fog, clearing everything turns their screen black first. **Settings** renames it or changes its picture or ground. Cartography has a separate collection for world, regional and settlement maps. Each battlemap keeps its own tokens, walls, square grid and fog in the campaign. Initiative is shared across maps. The VTT itself is the DM’s view. Players see the separate **Player screen**.
+
+**The battlemap library** opens down the right side with the **Library** button, and stays open while you work. Click a battlemap to open it. **New folder** makes a folder such as Forest or Dungeons. Drag battlemaps into it, and drag folders into other folders. You can also drop pictures from your computer straight onto a folder. Click a folder to open or close it. Use the **…** button or right-click to rename, move, pin, duplicate or delete a battlemap, or to rename, colour, move or delete a folder. Deleting a folder keeps the battlemaps in it.
 
 **The tool bar.** The icons down the left side hold every tool. Point at one for its name and key. A small notch in the corner means it opens more choices beside it, which stay open while you work. Click the icon again to fold them away. **Notes → Notes and tokens** opens the list for this map.
 
@@ -366,25 +387,25 @@ Open the VTT from the sidebar or press Alt + 7. Start with the blank mat or use 
 
 **Removing things.** Right-click a note, token, door, area or the party marker for a short menu with **Remove** in it. To clear several, take the **Remove** tool (X) and click them, walls and windows included. Undo or Ctrl + Z brings anything back.
 
-When opening an older campaign, unlinked maps with the original Battle map number and no annotations move to the VTT. Other maps stay in Cartography. Existing fights on those maps appear as recovered encounters on blank mats. Use **Settings → This map** to supply battle artwork.
+When opening an older campaign, unlinked maps with the original Battle map number and no annotations move to the VTT. Other maps stay in Cartography. Existing fights on those maps appear as recovered encounters on blank mats. Use **Settings** to supply battle artwork.
 
 ### VTT settings
 
-**Settings** in the VTT header opens every option beside the map, so you see each change as you make it. Undo works on the ones for a single battlemap.
+**Settings** in the VTT header opens this battlemap's settings on one page beside the map, so you see each change as you make it. Undo works on them.
 
-- **This map:** name, image and delete.
-- **Grid:** line it up, columns, position, line colour, strength and thickness, snapping, feet or metres, and how diagonals count.
-- **Fog and sight:** cover or reveal everything, whether the party clears fog as it moves, how far they see, whether walls stop them, and how dark the fog looks to you.
-- **Scenery and light:** the blurred scenery behind the map, which only you see. Pick one of eight paintings, your own picture or the old parchment, and set how blurred it is. Then golden hour, dusk, night, underground or a blood moon, and the weather: how heavy it is, and which way and how hard the wind blows. Light and weather show on the TV, and weather stays under the fog.
-- **Notes and tokens:** token names and health bars, the size of note markers and whether they are numbered, and the turn bar.
-- **Player screen:** TV size, turn and dimming, and whether players see the grid, spell areas, your measuring, and light and weather.
-- **Tools:** hide the tool bar, always show its names, zoom speed, what measuring shows, and **Start like this one** to give new battlemaps this map's style.
+- **Name and map:** rename it, or change its picture or ground.
+- **Grid:** line it up with the map, show or hide it, line colour and opacity, snapping, feet or metres, and diagonal movement.
+- **Party:** whether fog clears as the party moves, sight distance, and whether walls block the party marker.
+- **Light and weather:** players see both, and weather stays under the fog. **Background** is the blurred painting around the map, which only you see.
+- **Use for new battlemaps** starts new ones with this map's style. **All battlemaps** opens the VTT page in the main Settings: the left toolbar, zoom speed, turn order, fog opacity, and weather and moving maps on your screen.
+
+The TV has its own card: see **Player screen for a TV**.
 
 ### Set up the battle map
 
-Choose **Grid** on the tool bar, or **Build → Grid** on the wheel. Choose **Match the map** and set how many squares you will trace. Start on a printed grid corner and drag straight along one row or column for that many squares. A longer span improves accuracy. Use **Left, right** and **Up, down** for fine adjustments. **More** opens the rest: feet per square, line strength, and whether the lines show, which you can turn off for a map that already has some. Calibration assumes an upright square grid. It leaves existing token centres and walls where you put them.
+Choose **Grid** on the tool bar, or **Build → Grid** on the wheel. Choose **Match the map** and set how many squares you will trace. Start on a printed grid corner and drag straight along one row or column for that many squares. A longer span improves accuracy. Use **Left, right** and **Up, down** for fine adjustments. **More** opens the rest: feet per square, line opacity, and whether the lines show, which you can turn off for a map that already has some. Calibration assumes an upright square grid. It leaves existing walls where you put them.
 
-Scroll or pinch to zoom. You can zoom out well past the edges of the map. Drag the background in Move, hold Space and drag with any tool, or use the middle mouse button to pan. F fits the map. Measure highlights the squares along your path, excluding your starting square. Set how many feet a square is in the bar at the bottom, and how diagonal steps count in **Settings → Grid**. By default each diagonal costs one square. Alternating counts successive diagonals as one, two, one, two. Escape stops a wall you are tracing, cancels a drag or returns to Move.
+Scroll or pinch to zoom. You can zoom out well past the edges of the map. Drag the background in Move, hold Space and drag with any tool, or use the middle mouse button to pan. F fits the map. Measure highlights the squares along your path, excluding your starting square. Set how many feet a square is, and how diagonal steps count, in **Settings**. By default each diagonal costs one square. Alternating counts successive diagonals as one, two, one, two. Escape stops a wall you are tracing, cancels a drag or returns to Move.
 
 **Walls.** Choose **Build → Wall**. Click corner to corner to trace a wall, and right-click, press Escape or return to the first corner to stop. You can still drag a single wall. **Build → Room** drags out all four walls at once. Rooms side by side share a wall, and existing doors stay open. Hold Alt (Option on a Mac) to ignore the grid, for caves. **Build → Door** draws a closed door and makes its own gap along a wall. In Move, click a door to open or close it.
 
@@ -398,7 +419,7 @@ Scroll or pinch to zoom. You can zoom out well past the edges of the map. Drag t
 
 **Same for all** gives the others of that kind on the map the same settings. Distances count from the edge of the party’s square.
 
-**Fog.** **Hide → All of it** covers the map in fog, which you see as a striped shade so it stands out from dark artwork. Reveal and Hide work in six ways, and holding Alt (Option on a Mac) does the opposite:
+**Fog.** **Hide → Hide all** covers the map in fog, which you see as a striped shade so it stands out from dark artwork. Reveal and Hide work in six ways, and holding Alt (Option on a Mac) does the opposite:
 
 - **Brush** paints freely. Set its radius.
 - **Squares** paints whole grid squares as you drag.
@@ -407,13 +428,13 @@ Scroll or pinch to zoom. You can zoom out well past the edges of the map. Drag t
 - **Outline** follows any shape. Draw round it in one go, or click its corners and press Enter, right-click or return to the first corner.
 - **Room** takes one click and does everything in view from that spot, up to the walls and shut doors.
 
-**Party** clears fog as the group moves, and **Reveal → All of it** lifts everything. Players see a change when you let go. Undo takes back the last one.
+**Party** clears fog as the group moves, and **Reveal → Reveal all** lifts everything. Players see a change when you let go. Undo takes back the last one.
 
-**Weather.** The weather button on the tool bar starts rain, snow, autumn leaves, harsh wind, drifting mist or embers, and **Clear** stops them. It drifts slowly over your map and the TV, a little fainter on yours. **How heavy** in Settings thins it out or thickens it. **Wind and light** opens the settings: snow with a strong wind makes a blizzard, and rain with a strong wind a storm. **Weather on your map too** turns it off for you while players keep it.
+**Weather.** The weather button on the tool bar starts rain, a storm, snow, a blizzard, autumn leaves, harsh wind, drifting mist or embers, and **Clear** stops them. It moves slowly over your map and the TV, a little fainter on yours. Rain and snow come down onto the map, as seen from above. A storm glows softly with lightning now and then, without flickering. **Weather strength** thins it out or thickens it. **Light and strength** opens the settings. To turn it off for you only, use **Show weather on your map** under **All battlemaps**.
 
 **Areas.** Choose Circle, Cone, Line or Square, pick a colour and drag. The squares it covers light up here and on the TV: a square counts when its centre is inside. **Keep** (or Enter) leaves it there for a lasting spell or hazard. In Move, drag a kept area to shift it by whole squares, and right-click it to remove it. A cone is as wide at its far end as it is long.
 
-**Notes.** Take the Note tool, or right-click a spot and choose **Note**. A note sits on the nearest middle, corner or side of a square; hold Alt to put it anywhere, and drag it in Move to shift it. Choose its kind from **Journal, Trap, Loot, Fight, Person, Secret, Clue, Puzzle** and **Lock**. Each has its own marker, and some start with headings to fill in, such as Trigger and Disarm for a trap. The note holds as much as you like, with lists, tables, callouts, tick boxes and links to your other notes. The corner button makes it bigger. Tick **Sprung**, **Taken** or **Solved** to fade its marker. You can also drag any note from the sidebar onto the map. The list under **Notes → Notes and tokens** jumps to each one, and **Settings → Notes and tokens** adds numbers to the markers. Only you see these.
+**Notes.** Take the Note tool, or right-click a spot and choose **Note**. A note sits on the nearest middle, corner or side of a square; hold Alt to put it anywhere, and drag it in Move to shift it. Choose its kind from **Journal, Trap, Loot, Fight, Person, Secret, Clue, Puzzle** and **Lock**. Each has its own marker, and some start with headings to fill in, such as Trigger and Disarm for a trap. The note holds as much as you like, with lists, tables, callouts, tick boxes and links to your other notes. The corner button makes it bigger. Tick **Sprung**, **Taken** or **Solved** to fade its marker. You can also drag any note from the sidebar onto the map. **Notes → Notes and tokens** opens a list that jumps to each one. Only you see these.
 
 | Key | Tool | Key | Tool |
 | --- | --- | --- | --- |
@@ -424,14 +445,17 @@ Scroll or pinch to zoom. You can zoom out well past the edges of the map. Drag t
 | W | Wall | G | Grid |
 | X | Remove | | |
 | Q | The wheel | F | Fit the map |
+| B | Turn the TV black | | |
 
 ### Player screen for a TV
 
-Choose **Player screen** in the VTT header, then **Open player screen**, or **TV → Open** on the wheel. Drag the new window onto the TV and double-click it, or choose **Full screen**. The screen starts black. Press **Show map** when you are ready, and **Blackout** to hide it again. On the player screen itself, F toggles full screen and B toggles the blackout.
+Choose **Player screen** in the VTT header, then **Open player screen**, or **TV → Open** on the wheel. Drag the new window onto the TV and double-click it, or choose **Full screen**. The screen starts black. Press **Show map** when you are ready, and **Blackout** to hide it again. The VTT header has the same button while the TV is on, and B on the map turns the TV black at any time. It never shows the map again by itself. On the player screen itself, F toggles full screen and B toggles the blackout.
+
+The small picture in the player screen card is exactly what the players see. While the TV is black it shows what **Show map** will bring up, so you can check the fog first. Weather and moving maps hold still in it.
 
 Players see the map, solid fog, the grid, your Measure line and spell areas. Kept areas stay under the fog. They never see the party marker, your notes, creature tokens, names, or walls drawn over map art. The TV keeps its map while you read notes or prepare another battlemap. Use **Put … on TV** to switch. The same button in the header holds the TV controls, and the wheel has the quick ones.
 
-**Full map** fits everything on the screen. **Mini scale** makes one square match a mini’s base. Choose **Screen size** in the TV settings and pick your TV, or type its size from corner to corner. It starts at 55 inches. A soft grey area on the map shows what will fit. For an exact match, open the player screen and choose **Show test bar**. If the bar doesn’t measure 152 mm, type what you measured and choose **Correct**. In Mini scale, the grey area on your map shows what fits on the TV. Drag its edge to move it, or right-click a spot and choose **TV → Look here**. **Turn** rotates the picture and **Dim** cuts glare. These settings stay on this computer.
+**Whole map** fits everything on the screen. **Miniature scale** makes one square match a miniature’s base. Choose **Screen size** in the TV settings and pick your TV, or type its size from corner to corner. It starts at 55 inches. A soft grey area on the map shows what will fit. For an exact match, open the player screen and choose **Show test bar**. If the bar doesn’t measure 152 mm, type what you measured and choose **Correct**. In Mini scale, the grey area on your map shows what fits on the TV. Drag its edge to move it, right-click a spot and choose **TV → Look here**, or use **Centre on the party**. It moves by whole squares, so minis on the glass stay lined up with the grid. **Grid lines** turns the grid off for players only. **Rotate** turns the picture and **Dim** cuts glare. These settings stay on this computer.
 
 ### Pictures and handouts on the TV
 
@@ -446,11 +470,11 @@ If the player screen isn't open, this opens it. A small bar stays in the corner 
 
 ### Party marker
 
-Choose **Party** and click where the party stands. The first time, this covers the map except for what they can see from there. Drag the marker, or use the arrow keys, to clear more fog. Walls and closed doors block both sight and the marker. Opening a door reveals what is behind it from where the party stands. To jump past a wall, choose **Party** and click the new spot. **Sees** limits how far they see, in feet. **Hide → All of it** forgets explored areas and keeps only what the party sees now. Undo restores the marker and the fog together.
+Choose **Party** and click where the party stands. The first time, this covers the map except for what they can see from there. Drag the marker, or use the arrow keys, to clear more fog. Walls and closed doors block both sight and the marker. Opening a door reveals what is behind it from where the party stands. To jump past a wall, choose **Party** and click the new spot. **Sees** limits how far they see, in feet. **Hide → Hide all** forgets explored areas and keeps only what the party sees now. Undo restores the marker and the fog together.
 
 ### Run an encounter
 
-Tokens are optional and only you see them. Open **Notes → Notes and tokens → Creature tokens** to place a named token, search for a character or creature, or use + beside an existing combatant. Linked tokens use the note banner when available. Select a size from 1 × 1 to 4 × 4. Duplicate creates an independent token. Enable Show names on map for labels.
+Tokens are optional and only you see them. Open **Notes → Notes and tokens → Creature tokens** to place a named token, search for a character or creature, or use + beside an existing combatant. Linked tokens use the note banner when available. Select a size from 1 × 1 to 4 × 4. Duplicate creates an independent token. Turn names and health bars on or off there too.
 
 Select a token and choose **Add to initiative**. Set current HP, maximum HP and AC. Enter the damage or healing amount between the two HP buttons, then click minus or plus. During a fight, a small bar on the map shows whose turn it is and **Next turn**. A gold dot marks a condition. Hover for details. Click the active combatant’s name to find its token. Alt + I opens the full tracker.
 
@@ -488,9 +512,11 @@ Set the map scale to see a travel time. Adjust speed in miles or kilometres per 
 
 ### Journeys
 
-Set the map scale, then right-click a route in **Contents** and choose **Travel this route**, or right-click a place and choose **Party → Travel there**. The party sets out from where they stand. If they are nearer the far end, the route turns round.
+Set the map scale, then right-click a route in **Contents** and choose **Travel this route**, or drag the party's flag to a place and choose **Day by day**. The party sets out from where they stand. If they are nearer the far end, the route turns round.
 
 **Travel for a day** moves the party along the way, turns the calendar when they make camp, and rolls the weather plus one encounter check on the road and one at night. Pick **Slow**, **Normal** or **Fast** for each day. Each hexagon is the d20 roll: on 18 or higher something happens, rolled from your Encounter tables. Use **Roll again**, or **Roll one** when you want trouble anyway. Click the weather to roll it again. A campfire marks each camp, red when something happened. **Take back a day** undoes the day, the calendar included. **Copy log** copies the journey for a session note.
+
+The journey shows as a wide see-through line. Click it to open the journey, or right-click it and choose **Remove this journey**. **Contents** has **Remove journey** too. Moving the party by its flag ends the journey too. **Put journey back** at the foot of the map brings it back until you leave the map.
 
 Tick **Track food and getting lost** for harder travel. It works like this:
 
@@ -509,7 +535,7 @@ Right-click anywhere and choose **Roll → Encounter** or **Roll → Find**. **M
 
 **Contents → Mist over unexplored land** covers the map. The party clears it as they move. You see through it, but on the TV it is solid and hides the places under it. **Paint** clears or covers it by hand.
 
-A place can show players a question mark instead of its name, for rumours. Set **Players see** on the place. Right-click the flag and choose **Move party**, then click a place. You can also drag the flag near a marker to snap to it. Manual moves leave no footprints unless you enable **Track moves**. Use **Trail** at the bottom of the map to hide or clear existing footprints. **Light** turns the map to dusk or night, with a lantern around the party. The TV shows both.
+A place can show players a question mark instead of its name, for rumours. Set **Players see** on the place. Moves made by dragging the flag leave no footprints unless you enable **Track moves**. Use **Trail** at the bottom of the map to hide or clear existing footprints. **Light** turns the map to dusk or night, with a lantern around the party. The TV shows both.
 
 ## Calendar
 
@@ -547,9 +573,23 @@ Settings → General checks the public bizwastaken/lair GitHub releases. On desk
 
 ## Wayfarer
 
+Wayfarer is an extra module, so it is off until you want it. Choose **Modules → Switch on or off** and switch on **Wayfarer**. Each campaign has its own switch. While it is off, nothing about the website shows and Gamemaster never contacts it. Switching it off disconnects, and keeps the notes you matched to players for next time.
+
 The light at the far right of the Dashboard’s row is green while Wayfarer is connected, and red when it isn’t or when syncing fails. Click it, or choose **Wayfarer sync** from Initiative’s options menu, to open the Wayfarer pop-up, and select **Connect Wayfarer**. Initiative only mentions Wayfarer when there is a problem. **Open approval page** takes you to the website in your browser. Approve the code there, then choose **Check approval**. **Website** opens Wayfarer at any time. Choose a campaign where you are an owner or DM. Selecting a campaign while combat is active publishes that order immediately.
 
-**Start Combat** opens **Roll for initiative** and asks everyone in the party who has no number to roll on Wayfarer. Their totals fill in as they arrive. Press **Start Combat** there when you're ready. Late totals still slot in, and you can always type a number yourself. If a website name doesn't match a party page, choose **Match them** to say who it is. Gamemaster remembers.
+Once a campaign is connected, **Player notes** lists its players. For each one, choose **Create new note** or one of your party notes, then **Save**. A note with a matching name is already chosen. **No note** is remembered too. If someone new comes across later, Gamemaster asks about them by itself, or after the fight if one is running. **Not now** asks again the next time you connect. New notes start with the player's name, class, level, AC, HP and other numbers from their sheet. Notes you already have aren't changed. Gamemaster remembers your choices. To change one, open the Wayfarer pop-up again.
+
+Connected players appear in Initiative and the Encounter Builder by themselves. Someone without a note uses the numbers from their sheet. A fight already under way is left alone, and anyone new joins when it ends.
+
+To leave players out:
+
+- **This fight:** use the cross beside a player in **Roll for initiative**, right-click them in the tracker and choose **Leave out of this fight**, or untick them in the players menu at the bottom of the tracker. That menu can also remove everyone. **Roll for initiative** lists who is not in the fight, so you can bring them back.
+- **This encounter:** click them in the Encounter Builder, or use **Only connected players**.
+- **Every fight:** choose **Sit out until I bring them back** from either tracker menu, or the moon beside them in the Encounter Builder. The world remembers it. This works for any party member, with or without Wayfarer.
+
+**Party Inventory** (Alt + W, or **Tools**) lists every player's items and coins from their Wayfarer sheets, with the whole party's coins at the top. Search to see who has something, and click an item to read it. It updates when a player's sheet is saved. Change items and coins on Wayfarer.
+
+**Start Combat** opens **Roll for initiative** and asks everyone in the party who has no number to roll on Wayfarer. Their totals fill in as they arrive. Press **Start Combat** there when you're ready. Late totals still slot in, and you can always type a number yourself. If a website name doesn't match a party page, choose **Match them** and pick their note.
 
 **Players see** sets what the website shows about creatures: no names, names, or names with HP and AC. The eye beside a creature changes only that one. During a fight, use its right-click menu. Creatures added later start with no name.
 
@@ -563,13 +603,13 @@ Players see the round, active turn, party names, their summons and initiative. O
 
 ### Laptops and large screens
 
-Gamemaster draws everything a little smaller on a laptop, so about as much fits as on a large monitor. It checks again when you move the window to another display. Press **Ctrl** and **+** or **−** to change the size yourself and **Ctrl + 0** to go back to automatic, or use **Settings → Interface → Size on this computer**. Each computer remembers its own size, even when the campaign is on a USB stick. The player screen always keeps its true size, so minis still match the squares on the TV.
+Gamemaster draws everything a little smaller on a laptop, so about as much fits as on a large monitor. It checks again when you move the window to another display. Press **Ctrl** and **+** or **−** to change the size yourself and **Ctrl + 0** to go back to automatic, or use **Settings → General → Size on this computer**. Each computer remembers its own size, even when the campaign is on a USB stick. The player screen always keeps its true size, so minis still match the squares on the TV.
 
 ### Settings
 
-Open Settings with the gear or **Ctrl/Cmd + ,**. It floats over your campaign; the pop-out button moves it to a window of its own, and **Interface → Open settings in its own window** makes that the default. The box at the top searches every page.
+Open Settings with the gear or **Ctrl/Cmd + ,**. It is a window you can work beside: drag its bar to move it, drag an edge or corner to resize it, and carry on using Gamemaster behind it. Double-click the bar to put it back in the middle. Drag it off the edge of Gamemaster, or press the pop-out button, to give it a window of its own that you can put on another screen. Note history works the same way. Create, the character journal, Roll for initiative and Wayfarer sync can be dragged by their headers, but stay inside Gamemaster. The box at the top searches every page.
 
-**Built-in modules** are the tools that come with Gamemaster. Switch one off to clear it from the sidebar, Modules panel, Tools menu, search and shortcuts for this campaign. Its data stays, and comes back when you switch it on. Templates, Roll Tables and the Statblock Builder are core: other tools rely on them, so they are always on. You can also do this from **Modules → Switch on or off**, which lists everything and can show only what is on or off.
+**Built-in modules** are the tools that come with Gamemaster. Switch one off to clear it from the sidebar, Modules panel, Tools menu, search and shortcuts for this campaign. Its data stays, and comes back when you switch it on. Templates, Roll Tables and the Statblock Builder are core: other tools rely on them, so they are always on. Wayfarer is marked **Extra**: it is off in every campaign until you switch it on. You can also do this from **Modules → Switch on or off**, which lists everything and can show only what is on or off.
 
 **Hotkeys** changes most shortcuts. A shortcut that is already taken is refused, and the arrow puts the original back.
 

@@ -1,9 +1,11 @@
 <script lang="ts">
+  import {movable} from '../floating.svelte';
   import {onMount} from 'svelte';
   import {app} from '../store.svelte';
   import {QUICK_TYPES,cardTypeIds} from '../seed';
   import {foldersFor,noteKinds} from '../noteFolders';
   import {api} from '../api';
+  import {askName} from '../naming.svelte';
   import Icon from './Icon.svelte';
   import type {PageType} from '../types';
 
@@ -20,15 +22,16 @@
     const priority=key?QUICK_TYPES[key].map(sub=>sub.toLowerCase()):[];
     const rankSub=(s:string)=>priority.includes(s.toLowerCase())?priority.indexOf(s.toLowerCase()):priority.length;
     if(t.id===ids.get('session'))return presets.filter(p=>p.typeId===t.id).map(p=>p.name);
-    return noteKinds(t,key).sort((a,b)=>rankSub(a)-rankSub(b));
+    return [...noteKinds(t,key)].sort((a,b)=>rankSub(a)-rankSub(b));
   }
   const rank=(id:string)=>order.includes(id)?order.indexOf(id):order.length;
-  const types=$derived([...app.types].sort((a,b)=>rank(a.id)-rank(b.id)));
+  // A category hidden from the sidebar is still found by searching.
+  const types=$derived(app.types.filter(t=>query.trim()||!app.categoryById.get(t.id)?.hidden).sort((a,b)=>rank(a.id)-rank(b.id)));
   const terms=$derived(query.trim().toLowerCase().split(/\s+/));
   const matches=(value:string)=>terms.every(term=>value.toLowerCase().includes(term==='oneshot'?'one-shot':term));
   let selected=$state('');
   let scroll:HTMLDivElement;
-  const people=$derived(types.find(t=>t.id===ids.get('character')));
+  const people=$derived(app.types.find(t=>t.id===ids.get('character')));
   const current=$derived(types.find(t=>t.id===selected)??types[0]);
   function sections(t:PageType){
     const prefix=t.name+' '+t.plural+' ';
@@ -54,40 +57,40 @@
     if(busy)return;
     busy=true;
     try{
-      await action();
+      // Null when naming was cancelled, so something else can be chosen.
+      if(await action()===null)return;
       if(app.gallery?.quick)app.gallery=null;
     }catch{
       error='Could not create this entry. Check your campaign folder.';
     }finally{busy=false}
   }
-  function canvas(){
+  function board(){
     return create(async()=>{
-      const boards=await api.listBoards();
-      const next=await api.saveBoard({name:'Canvas '+(boards.length+1)});
+      const name=await askName({kind:'board',icon:'shapes'});
+      if(!name)return null;
+      const next=await api.saveBoard({name});
       app.go({name:'board',id:next.id});
     });
   }
   function note(t:PageType,sub=''){
-    if(!sub)return create(async()=>{await app.chooseNote(t.id,{blank:true})});
+    if(!sub)return create(async()=>app.chooseNote(t.id,{blank:true}));
     const guide=sub?preset(t,sub):undefined;
     if(guide&&t.id===ids.get('session'))return create(()=>app.createFrom(guide));
     return create(()=>guide?app.createFrom({...guide,subtype:sub}):app.newPage(t.id,'',{subtype:sub}));
   }
 </script>
 
-<dialog bind:this={dialog} aria-label="Create" oncancel={e=>{e.preventDefault();close()}}
+<dialog use:movable bind:this={dialog} aria-label="Create" oncancel={e=>{e.preventDefault();close()}}
   onclick={e=>{if(e.target===dialog)close()}}>
   <div class="paper">
     <header>
       <h2>Create</h2>
-      <input class="input" type="search" aria-label="Find a card type" placeholder="Search types and templates…" bind:value={query} oninput={()=>scroll.scrollTop=0} bind:this={search}/>
+      <input class="input" type="search" aria-label="Find a note type" placeholder="Search types and templates…" bind:value={query} oninput={()=>scroll.scrollTop=0} bind:this={search}/>
       <button class="btn icon ghost" title="Close" onclick={close}><Icon name="x"/></button>
     </header>
-    <nav aria-label="Create and explore">
-      <button onclick={canvas} disabled={busy} title="New blank canvas"><Icon name="shapes"/>Canvas</button>
-      <button onclick={()=>app.openGallery()} disabled={busy} title="Open the template gallery"><Icon name="layers"/>Templates</button>
-      <button onclick={()=>{close();app.go({name:'graph',tab:'relations'})}} disabled={busy}><Icon name="git-fork"/>Relations</button>
-      <button onclick={()=>{close();app.go({name:'timeline'})}} disabled={busy}><Icon name="chart-gantt"/>Timeline</button>
+    <nav aria-label="Create something else">
+      {#if app.moduleOn('boards')}<button onclick={board} disabled={busy} title="New empty board"><Icon name="shapes"/>Board</button>{/if}
+      <button onclick={()=>app.openGallery()} disabled={busy} title="Start from one of your templates"><Icon name="layers"/>From a template</button>
       {#if people && !query.trim()}
         <button class="party" disabled={busy} onclick={()=>note(people!, 'Party member')}><Icon name="users" size={15}/>Party member<Icon name="plus" size={13}/></button>
       {/if}
@@ -95,7 +98,7 @@
     {#if error}<p role="alert">{error}</p>{/if}
     <div class="catalogue">
       <aside>
-        <h3>Card types</h3>
+        <h3>Note types</h3>
         {#each types as t (t.id)}
           <button aria-pressed={current===t&&!query.trim()} onclick={()=>choose(t)}>
             <Icon name={t.icon} size={15}/>{t.name}
@@ -115,15 +118,16 @@
             <div class="options">
               {#each group.options as sub}
                 {@const guide=preset(g.t,sub)}
-                <button class="choice" title={app.explain(g.t.id,sub)||guide?.description} aria-label={sub} disabled={busy} onclick={()=>note(g.t,sub)}>
+                {@const about=app.explain(g.t.id,sub)||guide?.description}
+                <button class="choice" aria-label={sub} disabled={busy} onclick={()=>note(g.t,sub)}>
                   <Icon name={guide?.icon??g.t.icon} size={18}/>
-                  <strong>{sub}</strong>
+                  <span><strong>{sub}</strong>{#if about}<small>{about}</small>{/if}</span>
                 </button>
               {/each}
             </div>
             {/each}
           </section>
-        {:else}<p>No matching cards. Try a place, character or item.</p>{/each}
+        {:else}<p>Nothing matches. Try a place, character or item.</p>{/each}
       </div>
     </div>
 
@@ -156,10 +160,11 @@
   section+section{margin-top:22px}
   h4{font:600 25px var(--font-display);margin:0;color:var(--h1)}
   h5{color:var(--ink-2);font:600 11px var(--font-ui);text-transform:uppercase;letter-spacing:.08em;margin:16px 0 6px}
-  .options{display:flex;flex-wrap:wrap;gap:7px}
-  .choice{flex:1 0 min(155px,100%);min-width:0;overflow-wrap:anywhere;padding:10px 12px;text-align:left;background:var(--bg-raised);color:var(--ink);border:1px solid var(--line);border-radius:var(--radius-sm);align-items:center;gap:10px}
+  .options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .choice{min-width:0;overflow-wrap:anywhere;padding:11px 12px;text-align:left;background:var(--bg-raised);color:var(--ink);border:1px solid var(--line);border-radius:var(--radius-sm);align-items:flex-start;gap:10px}
   .choice :global(svg){flex:none}
   .choice:hover,.choice:focus-visible{border-color:var(--accent);background:var(--bg-input)}
   strong{font:600 16px var(--font-display)}
-  @media(max-width:710px){.catalogue{grid-template-columns:150px minmax(0,1fr)}.choice{flex-basis:100%}}
+  small{display:block;margin-top:3px;font:12px/1.4 var(--font-ui);color:var(--ink-2)}
+  @media(max-width:710px){.catalogue{grid-template-columns:150px minmax(0,1fr)}.options{grid-template-columns:1fr}}
 </style>

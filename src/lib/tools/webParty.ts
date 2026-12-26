@@ -16,7 +16,12 @@ export interface WebSummon {
   ac?: number;
   conditions?: string[];
 }
-export interface WebMember { characterId: string; name: string; connected?: boolean; summons?: WebSummon[] }
+export interface WebSheet {
+  level?: number; ac?: number; hp?: number; hpMax?: number; initiative?: number; speed?: number; species?: string;
+  classes?: { name: string; level: number }[];
+  passives?: { perception?: number; investigation?: number; insight?: number };
+}
+export interface WebMember { characterId: string; name: string; connected?: boolean; summons?: WebSummon[]; /** The person playing. */ player?: string; sheet?: WebSheet; /** Goes up each time their sheets are saved. */ saved?: number }
 export interface SummonLink {
   owner: string;
   key: string;
@@ -33,13 +38,14 @@ type Row = Combatant;
 const plain = (s: string) => s.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 const first = (s: string) => plain(s).split(' ')[0];
 
-/** Give party rows their website character: a remembered link, the same name, then a first name only one of each has. */
-export function linkParty(rows: Row[], members: WebMember[], remembered: Record<string, string> = {}) {
+/** Give party rows their website character: a remembered link, the same name, then a first name only one of each has.
+ * A character in `noNote` never takes a note's row by name. */
+export function linkParty(rows: Row[], members: WebMember[], remembered: Record<string, string> = {}, noNote: string[] = []) {
   const party = rows.filter((r) => r.side === 'party');
   const taken = new Set(party.map((r) => r.character).filter(Boolean));
   let changed = false;
   const link = (row: Row, member?: WebMember) => {
-    if (!member || taken.has(member.characterId)) return;
+    if (!member || taken.has(member.characterId) || (row.page && noNote.includes(member.characterId))) return;
     row.character = member.characterId;
     taken.add(member.characterId);
     changed = true;
@@ -56,6 +62,57 @@ export function linkParty(rows: Row[], members: WebMember[], remembered: Record<
     }
   }
   return changed;
+}
+
+/** The note each website character belongs to: the one already chosen, or a likely match by name.
+ * `linked` once the DM has answered, including with no note. */
+export function matchNotes(members: WebMember[], notes: { id: string; title: string }[], remembered: Record<string, string>, noNote: string[] = []) {
+  const rows = notes.map((n) => ({ side: 'party', name: n.title, page: n.id })) as Row[];
+  linkParty(rows, members, remembered, noNote);
+  return Object.fromEntries(members.map((m) => {
+    const note = rows.find((r) => r.character === m.characterId)?.page ?? '';
+    return [m.characterId, { note, linked: note ? remembered[note] === m.characterId : noNote.includes(m.characterId) }];
+  }));
+}
+
+/** A player in the campaign: a party note, or a website character that has none. */
+export interface Player { id: string; title: string; character?: string; member?: WebMember }
+const GUEST = 'wayfarer:';
+
+/** Every party note, then the website characters without one. */
+export function playerList(members: WebMember[], notes: { id: string; title: string }[], remembered: Record<string, string>, noNote: string[]): Player[] {
+  const found = matchNotes(members, notes, remembered, noNote);
+  return [
+    ...notes.map((n) => {
+      const character = members.find((m) => found[m.characterId].note === n.id)?.characterId;
+      return { id: n.id, title: n.title, ...(character && { character }) };
+    }),
+    ...members.filter((m) => !found[m.characterId].note).map((m) => ({ id: GUEST + m.characterId, title: m.name, character: m.characterId, member: m })),
+  ];
+}
+
+/** Saved player ids, with characters that have since been given a note under that note. */
+export const currentIds = (ids: string[], remembered: Record<string, string>) =>
+  ids.map((id) => (id.startsWith(GUEST) ? Object.keys(remembered).find((note) => remembered[note] === id.slice(GUEST.length)) : undefined) ?? id);
+
+/** The id a fight's row has in the player list. */
+export const playerId = (r: Row) => r.page ?? (r.character ? GUEST + r.character : '');
+
+/** A tracker row's numbers, straight from the player's sheet. */
+export function sheetRow(m: WebMember) {
+  const s = m.sheet ?? {}, max = s.hpMax ?? s.hp ?? 0;
+  return { name: m.name, side: 'party' as const, init: null, bonus: s.initiative ?? 0, hp: s.hp ?? max, max, temp: 0, ac: s.ac ?? 10, conditions: [], level: s.level || 1, character: m.characterId };
+}
+
+/** What a new player note starts with, in the party note's own fields. */
+export function noteFields(m: WebMember) {
+  const s = m.sheet ?? {};
+  const fields = {
+    player: m.player, ancestry: s.species, class: s.classes?.map((c) => c.name + (s.classes!.length > 1 && c.level ? ' ' + c.level : '')).join(' / '),
+    level: s.level, ac: s.ac, hp: s.hp ?? s.hpMax, hp_max: s.hpMax, init: s.initiative, speed: s.speed,
+    pp: s.passives?.perception, pins: s.passives?.insight, pinv: s.passives?.investigation,
+  };
+  return Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined && v !== null && v !== ''));
 }
 
 /** Rows that share an initiative sit right after their owner, with the owner's number. */

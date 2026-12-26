@@ -1,5 +1,4 @@
 <script lang="ts">
-  import {untrack} from 'svelte';
   import {app} from '../store.svelte';
   import {showMenu} from '../contextmenu.svelte';
   import StarterNote from './StarterNote.svelte';
@@ -20,7 +19,14 @@
   compendium.load();
   const kinds=['General goods','Armoury','Herbalist','Supplies','Outfitter','Curios'];
   const saved=$derived((app.settings.shopsV1 as Shop[]|undefined)??[]);
-  const blank=():Shop=>({id:'',name:'',kind:app.prefs.shopTrade,percent:app.prefs.shopPercent,till:0,stock:[]});
+    let ownName=$state('');
+  /** A new shop with nothing in it yet. */
+  function startEmpty(){
+    choose({...blank(),name:ownName.trim(),kind:trade});
+    persist();
+    ownName='';
+  }
+  const blank=():Shop=>({id:'',name:'',kind:kinds[0],percent:100,till:0,stock:[]});
   const initial=()=>{
     const found=saved.find(s=>s.id===toolkit.shop)??saved[0];
     toolkit.shop=undefined;
@@ -32,8 +38,7 @@
   const price=(cp:number)=>localPrice(cp,money.current);
   $effect(()=>{if(toolkit.shop)choose(initial())});
   const catalog=$derived(catalogFor(app.pages,app.settings[tableKey] as Edits));
-  let trade=$state(untrack(()=>app.prefs.shopTrade)),count=$state(untrack(()=>app.prefs.shopLines));
-  let generator=$state(!initialShop.id);
+  let trade=$state('General goods'),count=$state(8);
   const stockFor=(key:string)=>catalog.find(s=>s.folder==='Shops'&&s.name===key);
   function stockOptions(key:string){
     const source=stockFor(key);
@@ -94,7 +99,6 @@
       while(saved.some(s=>s.name===name)||app.pageByTitle.has(name.toLowerCase()))name=title+' '+index++;
       choose({...blank(),kind,name,keeper,detail:'The merchant '+detail});
       restock(count);
-      generator=false;
     }catch{app.notify('Check shop names and NPC details in Roll Tables.','error')}
     finally{rolling=false}
   }
@@ -144,17 +148,18 @@
     if(existing){if(!shop.page&&existing.subtype==='Shop'){shop.page=existing.id;persist()}app.openPage(existing.id);dismiss('Shops');return}
     const body='## Description\n\n## Rumours\n\n## Connections\n';
     const p=await app.newPage(cardTypeIds(app.types).get('location')??'location',title,{subtype:'Shop',body});
+    if(!p)return;
     shop.page=p.id;persist();dismiss('Shops');
   }
 
   let filter=$state('');
   const options=[
-    {key:'attitude',label:'Merchant attitude',values:{Friendly:-10,Neutral:0,Wary:15,Hostile:35}},
-    {key:'haggle',label:'Haggling outcome',values:{'No deal':0,Persuaded:-10,Favour:-15,Intimidated:-5,Offended:15}}
+    {key:'attitude',label:'Merchant',values:{Friendly:-10,Neutral:0,Wary:15,Hostile:35}},
+    {key:'haggle',label:'Haggling',values:{'No deal':0,Persuaded:-10,Favour:-15,Intimidated:-5,Offended:15}}
   ] as const;
   function choose(next?:Shop){
     shop=next?$state.snapshot(next):blank();
-    generator=!next?.id; latest='';customPrice='';
+    latest='';customPrice='';
     q='';
   }
 </script>
@@ -176,18 +181,23 @@
     {/each}
   </aside>
   <article>
-  <details class="generate" bind:open={generator}>
-    <summary><Icon name="dices" size={15}/> Roll a new shop <small>{trade} · Up to {count} lines</small></summary>
+  {#if !shop.id}
+  <div class="new" role="group" aria-label="New shop">
+    <h3>New shop</h3>
     <div class="line">
-    <select class="input" aria-label="New shop trade" bind:value={trade}>
-      {#each kinds as k}<option>{k}</option>{/each}
-    </select>
-    <label>Stock lines<input type="number" class="input" min="1" max="99" value={count}
-      onchange={e=>{count=Math.max(1,Math.min(99,Math.trunc(+e.currentTarget.value)));e.currentTarget.value=String(count)}}/></label>
-    <button class="btn small primary" disabled={!stockOptions(trade).length||rolling} onclick={rollShop}><Icon name="dices" size={15}/>Roll new shop</button>
-    <button class="btn small ghost" onclick={()=>{toolkit.tableTarget=stockFor(trade)?.key;showTool('Roll Tables')}}>Stock table</button>
+      <label>Sells <select class="input" bind:value={trade}>{#each kinds as k}<option>{k}</option>{/each}</select></label>
+      <label>Up to<input type="number" class="input" min="1" max="99" value={count}
+        onchange={e=>{count=Math.max(1,Math.min(99,Math.trunc(+e.currentTarget.value)));e.currentTarget.value=String(count)}}/>goods</label>
+      <button class="btn small ghost" onclick={()=>{toolkit.tableTarget=stockFor(trade)?.key;showTool('Roll Tables')}}>See what it can stock</button>
     </div>
-  </details>
+    <button class="btn primary" disabled={!stockOptions(trade).length||rolling} onclick={rollShop}><Icon name="dices" size={15}/>Roll a shop</button>
+    <form class="line" onsubmit={e=>{e.preventDefault();if(ownName.trim())startEmpty()}}>
+      <span>or start an empty one</span>
+      <input class="input" aria-label="Shop name" placeholder="Shop name" bind:value={ownName}/>
+      <button class="btn small" disabled={!ownName.trim()}>Start</button>
+    </form>
+  </div>
+  {:else}
   <div class="line">
     <input class="title" aria-label="Shop name" placeholder="Name your shop" bind:value={shop.name} onchange={persist}/>
     <button class="btn small" disabled={!shop.name.trim()} onclick={note}>{app.pages.some(p=>p.id===shop.page)||app.pageByTitle.has(shop.name.trim().toLowerCase())?'Open note':'Create shop note'}</button>
@@ -203,24 +213,15 @@
   </div>
   <div class="pricing">
     {#each options as group}
-      <div class="choices">
-        {group.label}
-        <div>
-          {#each Object.entries(group.values) as [label,value]}
-            <button aria-pressed={(shop[group.key]??0)===value} onclick={()=>{shop[group.key]=value;persist()}}>
-              {label}<small>{value>0?'+':''}{value}%</small>
-            </button>
-          {/each}
-        </div>
-      </div>
+      <label>{group.label}
+        <select class="input" value={String(shop[group.key]??0)} onchange={e=>{shop[group.key]=+e.currentTarget.value;persist()}}>
+          {#each Object.entries(group.values) as [label,value]}<option value={String(value)}>{label}{value?' ('+(value>0?'+':'−')+Math.abs(value)+'%)':''}</option>{/each}
+        </select>
+      </label>
     {/each}
-    <div class="line">
-      <label>Base price % <input class="input" type="number" min="1" max="1000" value={shop.percent} onchange={e=>{shop.percent=Math.max(1,Math.min(1000,+e.currentTarget.value));e.currentTarget.value=String(shop.percent);persist()}}/></label>
-      <input aria-label="Adjust base price" type="range" min="50" max="150" step="5" value={shop.percent}
-        oninput={e=>shop.percent=+e.currentTarget.value} onchange={persist}/>
-      <button class="btn small ghost" disabled={shop.percent===100} onclick={()=>{shop.percent=100;persist()}}>Reset</button>
-      <strong>Asking {pricePercent(shop)}%</strong>
-    </div>
+    <label title="100% is the listed price">Base
+      <span><input class="input" type="number" min="1" max="1000" value={shop.percent} onchange={e=>{shop.percent=Math.max(1,Math.min(1000,+e.currentTarget.value));e.currentTarget.value=String(shop.percent);persist()}}/>%</span></label>
+    <strong>Asking {pricePercent(shop)}%</strong>
   </div>
   <div class="line">
     <h3>Stock</h3>
@@ -281,13 +282,12 @@
       </div>
     </details>
   {/if}
+  {/if}
   </article>
 </div>
 <style>
-  .generate{border:1px solid var(--line-strong);border-radius:var(--radius-sm);background:var(--bg-raised)}
-  .generate summary{cursor:pointer;padding:9px 12px;font-weight:600;color:var(--accent)}
-  .generate small{display:inline;color:var(--ink-2);margin-left:8px}
-  .generate .line{padding:3px 12px 12px}
+  .new{display:grid;gap:14px;justify-items:start;padding:18px;background:var(--bg-raised);border:1px solid var(--line);border-top:3px solid var(--accent)}
+  .new form{width:100%;padding-top:12px;border-top:1px solid var(--line);color:var(--ink-2)}
   .sales summary{cursor:pointer;color:var(--accent);font-weight:600;padding:6px 0}
   .sales summary small{display:inline;margin-left:8px;color:var(--ink-2)}
   .sales div{max-height:230px;overflow:auto}
@@ -304,8 +304,8 @@
   aside,article{display:grid;align-content:start;min-width:0;gap:10px}
   aside{padding-right:16px;border-right:1px solid var(--line)}
   .record{text-align:left;padding:10px;color:var(--ink);font-weight:600;border-left:2px solid transparent;overflow-wrap:anywhere}
-  .record.active,.choices button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink)}
-  .record:hover,.choices button:hover{box-shadow:inset 0 0 0 1px var(--accent)}
+  .record.active{background:var(--accent);color:var(--accent-ink)}
+  .record:hover{box-shadow:inset 0 0 0 1px var(--accent)}
   small{display:block;font-size:11px;margin-top:4px;font-weight:400}
   .line,label{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
   .title,h3{font:600 23px var(--font-display);color:var(--h1);margin:0}
@@ -313,18 +313,17 @@
   .line>select{width:auto}
   .line>input.input{flex:1;min-width:130px}
   .input{min-width:0}
-  .pricing{display:grid;grid-template-columns:4fr 5fr;gap:14px;background:var(--bg-raised);border:1px solid var(--line);padding:14px;margin:5px 0 11px;font-size:12px}
-  .pricing input[type=range]{accent-color:var(--accent);flex:1;min-width:90px}
-  .pricing .line{grid-column:1/-1}
-  .choices>div{display:flex;flex-wrap:wrap;margin-top:6px}
-  .choices button{flex:1;padding:7px 5px;color:var(--ink);border:1px solid var(--line);margin-left:-1px}
+  .pricing{display:flex;flex-wrap:wrap;align-items:end;gap:10px 16px;padding:10px 0;border-block:1px solid var(--line);font-size:12px}
+  .new label{flex-wrap:nowrap}
+  .pricing label{display:grid;gap:4px;color:var(--ink-2)}
+  .pricing strong{padding-bottom:8px;font-size:14px;color:var(--accent)}
   .name{text-align:left;color:var(--accent);font-weight:600;overflow-wrap:anywhere}
   strong{margin-left:auto;font-size:12px}
   label input{width:70px}
   .row{display:grid;grid-template-columns:minmax(90px,1.45fr) 58px 1fr 1fr 1.85fr 53px 29px;align-items:center;gap:10px;border-bottom:1px solid var(--line);padding:0 4px 8px;font-variant-numeric:tabular-nums}
   .labels{font-size:10px;text-transform:uppercase;letter-spacing:.07em;font-weight:600;color:var(--ink-2);padding-top:8px}
   b{color:var(--accent)}
-  @container(max-width:1020px){.pricing{grid-template-columns:1fr}.range{display:none}.row{grid-template-columns:minmax(90px,1.45fr) 58px 1fr 1fr 53px 29px}}
+  @container(max-width:1020px){.range{display:none}.row{grid-template-columns:minmax(90px,1.45fr) 58px 1fr 1fr 53px 29px}}
   .compact{display:none}
   @container(max-width:820px){
     .shop{grid-template-columns:1fr;gap:12px}
@@ -342,7 +341,6 @@
     .row .btn.icon{grid-row:1;grid-column:4}
     .row .btn:not(.icon){grid-column:3/5;grid-row:2}
     .labels span:nth-child(n+3){display:none}
-    .generate small{display:block}
   }
   section{max-height:184px;overflow:auto}
   section button{display:flex;justify-content:space-between;width:100%;color:var(--ink);padding:7px}

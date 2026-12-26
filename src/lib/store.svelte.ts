@@ -1,9 +1,12 @@
+import { saveWaiting } from './unsaved';
 import {campaignStyle} from './styleSettings';
 // App-wide state (Svelte 5 runes). Components read `app` directly and call
 // the actions below; all persistence goes through `api`.
 
 import {kindOf,type Kind} from './books';
 import {focusPane,noteKey} from './panes.svelte';
+import {askName} from './naming.svelte';
+import {sessionTitle} from './sessionPlan';
 import {leavePreparation, showTool, toolkit} from './toolkit.svelte';
 import {emptyTabs, restoreTabs, selectTab, closeTab, mergeTabs, takeTab, type Pane} from './noteTabs';
 import { wayfarer } from './tools/wayfarer.svelte';
@@ -12,11 +15,13 @@ import type { Roll } from './tools/dice';
 import type { Draw, Generator } from './tools/rollTables';
 import type { Rolled } from './tools/widgetRolls';
 import {readPrefs,type Prefs} from './prefs';
-import {moduleForView,readOff} from './modules/core';
+import {moduleForView,readOff,switched} from './modules/core';
 import { api, type DeviceConfig } from './api';
 import type { Page, PageSummary, PageType, Settings } from './types';
 import { creationFolders } from './noteFolders';
+import { withPage } from './pageList';
 import { kindHelp } from './kindHelp';
+import { missingTypes, PARTY, sidebarGroups } from './categories';
 import { starterBody, missingAtlasKinds,missingCharacterKinds, cardTypeAdditions, cardTypeIds, PARTY_FIELDS, STARTER_TYPES } from './seed';
 import { joinSections, splitSections, sessionDefaults, templateProps, templatesFor, type Template } from './templates';
 import { resolveCalendar, fmtIso, parseDate, parseYearly, yearlyIn, type Calendar, type GDate } from './calendar';
@@ -36,11 +41,12 @@ function newSidekick() {
 }
 
 export type View =
-  | { name: 'home'; board?: boolean; desk?: 'plan' | 'threads' }
+  | { name: 'home'; board?: boolean; desk?: 'threads' }
   | { name: 'page'; id: string; edit?: boolean }
   | { name: 'type'; id: string; subtype?:string; folder?:string; find?:string }
   | { name: 'graph'; tab?: string; focus?: string }
   | { name: 'timeline' }
+  | { name: 'sidebar'; category?: string }
   | { name: 'boards' }
   | { name: 'board'; id: string }
   | { name:'notepad' }
@@ -56,19 +62,25 @@ class AppState {
   sidekick = $state(newSidekick());
   /** Folder of the open world, or null when none is open (desktop only). */
   worldPath = $state<string | null>(null);
-  device = $state<DeviceConfig>({ last: null, recent: [], library: null });
+  device = $state<DeviceConfig>({ last: null, recent: [], library: null, music: [] });
   settings = $state<Settings>({});
   style = $derived(campaignStyle(this.settings));
   prefs = $derived(readPrefs(this.settings));
   /** A campaign, a mini adventure or a one-shot. */
   kind = $derived(kindOf(this.settings));
-  private modulesOff = $derived(readOff(this.settings.modulesOff,this.kind));
+  private modulesOff = $derived(readOff(this.settings.modulesOff,this.kind,this.settings.modulesOn));
   /** The settings window, and which page it shows. Null when closed. */
   settingsOpen = $state<{tab:string}|null>(null);
   parchment = $derived(this.style.theme==='parchment');
   paintings = $derived(this.style.artwork==='always'||(this.style.artwork==='theme'&&this.parchment));
   types = $state<PageType[]>([]);
-  pages = $state<PageSummary[]>([]);
+  /** Replace the list or a note in it, never change one in place: a big campaign is slow to watch field by field. */
+  pages = $state.raw<PageSummary[]>([]);
+  /** Counts saved notes, so a refresh that began before one doesn't bring the old version back. */
+  private kept=0;
+  /** Refreshes begun, and the newest one shown, so an older one that finishes late changes nothing. */
+  private begun=0;
+  private shown=0;
   relationVersion=$state(0);
   deleting=new Set<string>();
   private writes=new Map<string, Promise<Page>>();
@@ -83,11 +95,12 @@ class AppState {
   moduleOn(id:string){return !this.modulesOff.includes(id)}
   moduleIsOff(name:string){this.notify(`${name} is switched off in Modules › Switch on or off.`)}
   async setModule(id:string,on:boolean){
-    await this.setSetting('modulesOff',on?this.modulesOff.filter(m=>m!==id):[...this.modulesOff,id]);
+    const {key,value}=switched(id,on,this.modulesOff,this.settings.modulesOn);
+    await this.setSetting(key,value);
   }
   /** The type used for a note made from a link to nowhere. */
   noteType = $derived(this.types.find(t=>t.id===this.prefs.newNoteType)?.id??this.types[0]?.id??'lore');
-  logRoll(r:Roll){this.sidekick.dice=[r,...this.sidekick.dice].slice(0,this.prefs.diceLog)}
+  logRoll(r:Roll){this.sidekick.dice=[r,...this.sidekick.dice].slice(0,30)}
   /** Open editors, so a change made from elsewhere joins what is being typed instead of racing it. */
   readonly editors=new Map<string,(change:(page:Page)=>void)=>Promise<void>>();
   async editNote(id:string,change:(page:Page)=>void){
@@ -102,7 +115,13 @@ class AppState {
     return this.editNote(id,p=>{p.body+=(p.body?'\n\n':'')+text});
   }
   hasDraft(id:string){return this.drafts.has(id)}
+  /** Before the app closes: save what was still waiting, and let saves already under way end. */
+  async saveAll(){
+    await saveWaiting();
+    await Promise.allSettled(this.writes.values());
+  }
   private async finishWrites(){
+    await saveWaiting();
     await Promise.all(this.writes.values());
     if(this.drafts.size)throw Error('Save your unsaved notes before switching campaigns.');
   }
@@ -195,6 +214,13 @@ class AppState {
   toast = $state<{ text: string; kind: 'info' | 'error' } | null>(null);
 
   typeById = $derived(new Map(this.types.map((t) => [t.id, t])));
+  /** The sidebar's groups and categories, hidden ones included. */
+  categories = $derived(sidebarGroups(this.types, this.settings.sidebarV1));
+  categoryById = $derived(new Map(this.categories.flatMap((g) => g.cats).map((c) => [c.id, c])));
+  /** What the DM calls a kind of note, such as Atlas or Party. */
+  categoryName(typeId: string, party = false) {
+    return this.categoryById.get(party ? PARTY : typeId)?.name ?? this.typeById.get(typeId)?.plural ?? 'Pages';
+  }
   pageById = $derived(new Map(this.pages.map((p) => [p.id, p])));
   pageByTitle = $derived(new Map(this.pages.map((p) => [p.title.toLowerCase(), p])));
   visited = $derived.by(() => {
@@ -250,21 +276,31 @@ class AppState {
     this.gallery={quick:false,type,folders,...options};
   }
 
-  openGallery(typeId: string | null = null) {
+  /** `planning` makes the new session note the next planned session. */
+  openGallery(typeId: string | null = null, planning = false) {
     this.paletteOpen = false;
     this.gallery=null;
-    toolkit.templateFilter={typeId};
+    toolkit.templateFilter={typeId,planning};
     showTool('Templates');
   }
 
-  createFrom(t: Template, title = '') {
-    return this.newPage(t.typeId, title, { subtype: t.subtype ?? '', body: t.body, props: {...sessionDefaults(t,fmtIso(this.today)), ...templateProps(t)} });
+  planSession() { this.openGallery(cardTypeIds(this.types).get('session') ?? 'session', true); }
+
+  createFrom(t: Template, title = '', props: Record<string, unknown> = {}) {
+    return this.newPage(t.typeId, title, { subtype: t.subtype ?? '', body: t.body, props: {...sessionDefaults(t,fmtIso(this.today)), ...templateProps(t), ...props} });
   }
 
   /** A new party member from their template, wherever the button is. */
   newPartyMember(typeId = cardTypeIds(this.types).get('character') ?? 'character') {
     const t = this.templatesFor(typeId).find((t) => t.subtype === 'Party member');
     return t ? this.createFrom(t) : this.newPage(typeId, '', { subtype: 'Party member' });
+  }
+
+  /** A filled-in party member, saved without leaving the current page. */
+  addPartyNote(title: string, props: Record<string, unknown>) {
+    const typeId = cardTypeIds(this.types).get('character') ?? 'character';
+    const t = this.templatesFor(typeId).find((t) => t.subtype === 'Party member');
+    return this.savePage({ type_id: typeId, title, subtype: 'Party member', body: t?.body ?? starterBody(this.typeById.get(typeId), false), props: { ...(t ? templateProps(t) : {}), ...props } });
   }
 
   /** Save a page's body as a reusable template. Prompts are kept; written text is dropped. */
@@ -351,6 +387,8 @@ class AppState {
   }
 
   async refresh() {
+    const turn=++this.begun;
+    let kept=this.kept;
     let [types, pages] = await Promise.all([api.listTypes(), api.listPages()]);
     if(this.settings.onboarded && !this.settings.cardTypesV1){
       const updates=cardTypeAdditions(types);
@@ -409,8 +447,30 @@ class AppState {
       await api.saveType({ ...ev, fields });
       types = await api.listTypes();
     }
+    // A tool can still save to a built-in type this world removed. Bring the type back, so the note is listed.
+    const known = new Set(types.map((t) => t.id));
+    const lost = missingTypes(types).filter((t) => !known.has(t.id) && pages.some((p) => p.type_id === t.id));
+    if (lost.length) {
+      for (const t of lost) await api.saveType(t);
+      types = await api.listTypes();
+    }
+    while(kept!==this.kept){
+      kept=this.kept;
+      pages=await api.listPages();
+    }
+    if(turn<this.shown)return;
+    this.shown=turn;
     this.types = types;
     this.pages = pages;
+  }
+
+  /** Put a saved note in the list without reading every other note again. */
+  private async keep(saved: Page, world: string | null) {
+    if (world !== this.worldPath) return;
+    this.kept++;
+    // refresh() brings back a built-in type this campaign had removed.
+    if (!this.typeById.has(saved.type_id)) return this.refresh();
+    this.pages = withPage(this.pages, saved);
   }
 
   async setSetting(key: string, value: unknown) {
@@ -419,10 +479,9 @@ class AppState {
   }
 
   /** Finish onboarding: save answers and seed starter types once. */
-  async createWorld(answers: { name: string; genre: string; kind?: Kind }) {
+  async createWorld(answers: { name: string; kind?: Kind }) {
     if (!this.types.length) for (const t of STARTER_TYPES) await api.saveType(t);
     await this.setSetting('name', answers.name);
-    await this.setSetting('genre', answers.genre);
     await this.setSetting('kind', answers.kind ?? 'campaign');
     await this.setSetting('onboarded', true);
     await this.refresh();
@@ -483,25 +542,37 @@ class AppState {
     this.navigate(next);
   }
 
+  /** Sessions are usually numbered, so their name starts filled in. */
+  private nextSession(typeId: string, subtype = '') {
+    if (typeId !== cardTypeIds(this.types).get('session') || /^(scene|one-shot)$/i.test(subtype)) return '';
+    return sessionTitle(this.pages.filter((p) => p.type_id === typeId && p.subtype !== 'Scene').length, this.pageByTitle);
+  }
+
   openTitle(title: string) {
     const p = this.pageByTitle.get(title.trim().toLowerCase());
     if (p) this.go({ name: 'page', id: p.id });
     else this.newPage(this.noteType, title.trim());
   }
 
-  async newPage(typeId: string, title = '', extra: Partial<Page> = {}) {
+  /** Without a title, ask for one first. Null means it was cancelled and nothing was made. */
+  async newPage(typeId: string, title = '', extra: Partial<Page> = {}, suggestion = ''): Promise<Page | null> {
     const type = this.typeById.get(typeId);
-    const name = title || `New ${type?.name ?? 'page'}`;
+    const world = this.worldPath;
+    const name = title.trim() || await askName({ kind: extra.subtype || type?.name || 'Page', icon: type?.icon, note: true, suggestion: suggestion || this.nextSession(typeId, extra.subtype) });
+    if (!name || world !== this.worldPath) return null;
     const p = await api.savePage({ type_id: typeId, title: name, body: starterBody(type,cardTypeIds(this.types).get('session')===typeId), ...extra });
-    await this.refresh();
+    await this.keep(p, world);
     this.go({ name: 'page', id: p.id, edit: true });
     return p;
   }
 
   async savePage(p: Partial<Page> & { type_id: string; title: string }) {
+    const world=this.worldPath;
     const write=async()=>{
+      // An old version of a note can belong to a category that has since been removed.
+      if(!this.typeById.has(p.type_id)&&!STARTER_TYPES.some(t=>t.id===p.type_id))p={...p,type_id:this.noteType};
       const saved=await api.savePage(p);
-      await this.refresh();
+      await this.keep(saved,world);
       return saved;
     };
     if(!p.id)return write();
@@ -519,6 +590,18 @@ class AppState {
     }finally{
       if(this.writes.get(id)===pending)this.writes.delete(id);
     }
+  }
+
+  /** File notes under another type. Open ones change in their editor, so a later save can't put them back. */
+  async moveNotes(ids: string[], typeId: string) {
+    await Promise.all(ids.map((id) => this.writes.get(id)?.catch(() => undefined)));
+    if (ids.some((id) => this.drafts.has(id))) throw Error('Some of these notes have changes that are not saved yet.');
+    const open = ids.filter((id) => this.editors.has(id));
+    for (const id of open) await this.editNote(id, (p) => { p.type_id = typeId; });
+    const moved = await api.moveNotes(ids.filter((id) => !open.includes(id)), typeId);
+    // An editor reports a failed save by keeping a draft.
+    if (open.some((id) => this.drafts.has(id))) throw Error('Some of these notes could not be saved.');
+    return [...open, ...moved];
   }
 
   async deletePage(id: string) {
@@ -553,7 +636,7 @@ class AppState {
     this.toast = { text, kind };
     setTimeout(() => {
       if (this.toast?.text === text) this.toast = null;
-    }, this.prefs.toastSeconds*1000+(kind==='error'?1000:200));
+    }, kind==='error'?4000:3200);
   }
 }
 

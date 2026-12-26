@@ -1,9 +1,10 @@
 // Browser fallback that mirrors src-tauri/src/db.rs, stored in localStorage.
 // Used for UI development and previews only; the desktop app uses SQLite.
 
-import type { LairApi, NoteVersion } from './index';
-import type { BattleMap, Board, Page, PageSummary, PageType, Relation, Settings, WorldMap } from '../types';
+import type { LairApi, LibraryFile, NoteVersion } from './index';
+import type { BattleMap, Board, Page, PageType, Relation, Settings, WorldMap } from '../types';
 import { extractLinks } from '../links.ts';
+import { summaryOf as summary } from '../pageList.ts';
 
 // Keep in step with note_facts in db.rs.
 const FACT_KEYS=['role','status','attitude','ancestry','aliases','faction','factions','location','home','residence','settlement','region','residents','inhabitants','locals','leaders','leader','ruler','owner','giver','habitat'];
@@ -36,12 +37,6 @@ let db = load();
 const save = () => localStorage.setItem(KEY, JSON.stringify(db));
 const uid = () => crypto.randomUUID();
 
-function summary(p: Page): PageSummary {
-  const { id, type_id, title, subtype, parent_id, icon, banner, summary, pinned, updated } = p;
-  const str = (v: unknown) => (v == null ? '' : String(v));
-  return { id, type_id, title, subtype, parent_id, icon, banner, summary, pinned, updated, date: str(p.props['fc-date']), end: str(p.props['fc-end']), obsidian_path: str(p.props.obsidian_path) };
-}
-
 const byTitle = (a: { title: string }, b: { title: string }) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' });
 
 function escapeHtml(s: string) {
@@ -65,6 +60,9 @@ function remember(p:Page,deleted=false){
   })];
 }
 
+let added: LibraryFile[] = [];
+const stills = new Map<string, string>();
+
 export const localApi: LairApi = {
   backend: 'browser',
   async githubReleases() {
@@ -72,10 +70,17 @@ export const localApi: LairApi = {
     if (!res.ok) throw Error('GitHub unavailable');
     return res.json();
   },
+  async compareBuilds(from, to) {
+    const res = await fetch(`https://api.github.com/repos/bizwastaken/lair/compare/${from}...${to}?per_page=1`,{credentials:'omit', referrerPolicy:'no-referrer', signal:AbortSignal.timeout(10000)});
+    if (res.status === 404) return 'unknown';
+    if (!res.ok) throw Error('GitHub unavailable');
+    return (await res.json()).status;
+  },
+  async installUpdate() { throw Error('The browser preview cannot update itself.'); },
   async openReleases() { window.open('https://github.com/bizwastaken/lair/releases','_blank','noopener'); },
   async openWayfarer(code) { window.open('https://wayfarerclient.party/'+(code?'play.html?device='+encodeURIComponent(code):''),'_blank','noopener'); },
   async deviceConfig() {
-    return { last: 'browser', recent: ['browser'], library: null };
+    return { last: 'browser', recent: ['browser'], library: null, music: [] };
   },
   async openWorld() {
     if(!db.settings.battleLibraryV1){
@@ -106,13 +111,30 @@ export const localApi: LairApi = {
     return [{ folder: 'browser', found: true, settings: structuredClone(db.settings) }];
   },
   async forgetWorld() {
-    return { last: null, recent: [], library: null };
+    return { last: null, recent: [], library: null, music: [] };
   },
   async pickFolder() {
     return null;
   },
   async setLibrary() {
-    return { last: 'browser', recent: ['browser'], library: null };
+    return { last: 'browser', recent: ['browser'], library: null, music: [] };
+  },
+  async setMusicFolders(paths) {
+    return { last: 'browser', recent: ['browser'], library: null, music: paths };
+  },
+  // Added songs last until the preview is reloaded.
+  async addSong(folder, file) {
+    added.push({ path: file.name, rel: `Added music/${folder}/${file.name}`, kind: 'audio', from: 'added', url: URL.createObjectURL(file) });
+  },
+  // Kept until the page is reloaded: the browser's storage is too small for a video.
+  async addMapFile(file, still) {
+    const url = URL.createObjectURL(file) + '#' + encodeURIComponent(file.name);
+    stills.set(url, URL.createObjectURL(still));
+    return url;
+  },
+  mapStill: (image) => stills.get(image) ?? '',
+  async removeSong(rel) {
+    added = added.filter((f) => f.rel !== rel);
   },
   async importObsidian() {
     throw 'Importing needs the desktop app.';
@@ -131,9 +153,9 @@ export const localApi: LairApi = {
     // Browser previews can drop a library-dev.json listing into public/.
     try {
       const r = await fetch('library-dev.json');
-      return r.ok ? await r.json() : [];
+      return [...(r.ok ? await r.json() : []), ...added];
     } catch {
-      return [];
+      return [...added];
     }
   },
   async listModules(){
@@ -171,6 +193,13 @@ export const localApi: LairApi = {
     if (used) throw `${used} pages still use this type. Move or delete them first.`;
     db.types = db.types.filter((t) => t.id !== id);
     save();
+  },
+  async moveNotes(ids, typeId) {
+    if (!db.types.some((t) => t.id === typeId)) throw 'That category does not exist.';
+    const moving = db.pages.filter((p) => ids.includes(p.id) && p.type_id !== typeId);
+    for (const p of moving) p.type_id = typeId;
+    save();
+    return moving.map((p) => p.id);
   },
   async listPages() {
     return db.pages.map(summary).sort(byTitle);
@@ -305,6 +334,7 @@ export const localApi: LairApi = {
       .map(m=>({id:m.id,name:m.name,noteId:m.data.noteId,pins:structuredClone(m.data.pins??[])})).sort((a,b)=>a.name.localeCompare(b.name));
   },
   tvFullscreen: async () => false,
+  onClosing: async (save) => { addEventListener('pagehide', () => void save()); },
   closePane: async () => {},
   setZoom: async () => false,
   async listBattlemaps(){
@@ -339,6 +369,12 @@ export const localApi: LairApi = {
     db.maps = (db.maps ?? []).filter((x) => x.id !== m.id).concat(m);
     save();
     return structuredClone(m);
+  },
+  async saveMapData({ id, name, data }) {
+    const old = db.maps?.find((x) => x.id === id);
+    if (!old) throw Error('Map not found');
+    Object.assign(old, { name, data: structuredClone(data), updated: Date.now() });
+    save();
   },
   async deleteMap(id) {
     db.maps = (db.maps ?? []).filter((m) => m.id !== id);

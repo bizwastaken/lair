@@ -10,17 +10,27 @@
   import {wallPath} from './walls';
   import {lights} from './light';
   import TvCard from './TvCard.svelte';
+  import MovingMap from '../../lib/components/MovingMap.svelte';
 
-  const scene=$derived(tv.black||tv.card?undefined:tv.scene);
+  let {peek=false}:{/** The DM's small picture of it: shows the map while the TV is black, and holds still. */ peek?:boolean}=$props();
+  const scene=$derived(tv.black&&!peek||tv.card?undefined:tv.scene);
   const box=$derived(tvBox(tv.setup,tv.window,tv.screen,tv.scene?.grid??24,tv.height,tv.center[tv.key]));
   const size=$derived(1200/(tv.scene?.grid??24));
+  // A moving map is not part of the drawing, so it is laid under it: this many pixels to one map unit.
+  const unit=$derived(Math.min(tv.window.width/box.width,tv.window.height/box.height));
   const inch=$derived(pixelsPerInch(tv.screen,tv.setup));
 </script>
 <div class="tv">
   {#if scene}
     {@const view=[box.center.x-box.width/2,box.center.y-box.height/2,box.width,box.height].join(' ')}
     {@const turn=`rotate(${tv.setup.rotation} ${box.center.x} ${box.center.y})`}
-    {@const weather=tv.setup.mood&&scene.weather!=='none'?scene.weather:undefined}
+    {@const weather=!peek&&scene.weather!=='none'?scene.weather:undefined}
+    {#if tv.moving}
+      {@const x=box.center.x*unit}{@const y=box.center.y*unit}
+      <div class="film" style:left={tv.window.width/2-x+'px'} style:top={tv.window.height/2-y+'px'} style:width={1200*unit+'px'} style:height={tv.height*unit+'px'} style:transform={`rotate(${tv.setup.rotation}deg)`} style:transform-origin={`${x}px ${y}px`}>
+        <MovingMap image={tv.moving} playing={!peek} tint={scene.light!=='day'?lights[scene.light][1]:''} strength={scene.lightStrength}/>
+      </div>
+    {/if}
     <svg viewBox={view}>
       <defs>
         <pattern id="tv-squares" patternUnits="userSpaceOnUse" width={size} height={size} x={scene.dx*size/100} y={scene.dy*size/100}>
@@ -30,9 +40,9 @@
       </defs>
       <g transform={turn}>
         <g clip-path="url(#tv-edge)">
-          <rect width="1200" height={tv.height} fill="#dcc79c"/>
-          {#if tv.image}<image href={tv.image} width="1200" height={tv.height}/>{/if}
-          {#if tv.setup.mood&&scene.light!=='day'}<rect class="tint" width="1200" height={tv.height} fill={lights[scene.light][1]} fill-opacity={scene.lightStrength/100}/>{/if}
+          {#if !tv.moving}<rect width="1200" height={tv.height} fill="#dcc79c"/>{/if}
+          {#if tv.image&&!tv.moving}<image href={tv.image} width="1200" height={tv.height}/>{/if}
+          {#if scene.light!=='day'&&!tv.moving}<rect class="tint" width="1200" height={tv.height} fill={lights[scene.light][1]} fill-opacity={scene.lightStrength/100}/>{/if}
           {#if scene.show&&tv.setup.grid}<rect width="1200" height={tv.height} fill="url(#tv-squares)"/>{/if}
           {#if !tv.image}
             {#each scene.walls as wall}
@@ -41,7 +51,7 @@
               {#if !(wall.door&&wall.open)}<path d={wallPath(wall)} fill="none" stroke={wall.door&&!hidden?'#8a5a2b':wall.window?(wall.view==='shut'?'#8a5a2b':'#6f9db3'):wall.style==='cover'?'#5c6b3a':wall.style==='curtain'?'#7d3b3b':'#33251a'} stroke-width={size*(wall.style==='low'?.07:.16)} stroke-dasharray={wall.bars&&wall.door&&!hidden?size*.08+' '+size*.08:undefined} stroke-linecap={wall.bend||wall.bars&&!hidden?'butt':'square'}/>{/if}
             {/each}
           {/if}
-          {#if tv.setup.areas}{#each scene.areas as area (area.id)}<AreaMark {area} {scene} height={tv.height}/>{/each}{/if}
+          {#each scene.areas as area (area.id)}<AreaMark {area} {scene} height={tv.height}/>{/each}
         </g>
       </g>
     </svg>
@@ -57,7 +67,7 @@
         <!-- The fog is not clipped: it has to lie over the map's edge, or a thin line shows where the map ends. -->
         <rect x="-4" y="-4" width="1208" height={tv.height+8} mask="url(#tv-mist)" fill="#000"/>
         <g clip-path="url(#tv-top)">
-          {#if tv.shape&&(tv.shape.area?tv.setup.areas:tv.setup.measure)}
+          {#if tv.shape}
             {@const {a,b,area,label}=tv.shape}
             {#if area}<AreaMark {area} {scene} height={tv.height}/>
             {:else}
@@ -74,13 +84,15 @@
   {/if}
   {#if tv.card}{#key tv.card}<TvCard card={tv.card}/>{/key}{/if}
   {#if tv.setup.dim&&(scene||tv.card)}<div class="dim" style:opacity={tv.setup.dim}></div>{/if}
-  {#if tv.ruler}
+  {#if tv.ruler&&!peek}
     <div class="ruler"><i style:width={6*inch+'px'}></i><span>This bar should measure 6 inches (152 mm)</span></div>
   {/if}
 </div>
 <style>
 .tv{position:fixed;inset:0;background:#000;cursor:none;overflow:hidden;font:600 20px var(--font-ui,sans-serif)}
-svg{position:absolute;inset:0;display:block;width:100%;height:100%}
+svg,.film{position:absolute;inset:0;display:block;width:100%;height:100%}
+svg{pointer-events:none}
+.film{inset:auto}
 .tint{mix-blend-mode:multiply}
 .dim{position:absolute;inset:0;background:#000}
 .ruler{position:absolute;inset:auto 0 12%;display:grid;justify-items:center;gap:12px;color:#fff}

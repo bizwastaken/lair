@@ -75,7 +75,8 @@
   }
 </script>
 
-{#if visible.length||!locked&&actions[kind]}
+<!-- With nothing connected, the note starts with your writing. Adding one is on the Connections tab. -->
+{#if visible.length||linking||!compact&&!locked&&actions[kind]}
   <section class:compact aria-label="Connected notes">
     <header>
       <h3><Icon name="network" size={16}/>{directory?'Local directory':'Connected notes'}{#if !directory&&visible.length}<small>{visible.length}</small>{/if}</h3>

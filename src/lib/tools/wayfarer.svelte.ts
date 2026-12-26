@@ -19,12 +19,20 @@ class Wayfarer {
   busy = $state(false);
   /** The campaign's characters and their summons, as the website last sent them. */
   party = $state.raw<WebMember[]>([]);
+  /** The campaign's players have arrived since it was chosen. */
+  heard = $state(false);
   /** Characters asked to roll, and the totals they sent. */
   asked = $state.raw<string[]>([]);
   rolls = $state.raw<Record<string, number>>({});
   /** Trouble hearing from players, separate from publishing the order. */
   trouble = $state('');
   listener: Listener | null = null;
+  /** The Wayfarer pop-up is open somewhere. It asks about notes itself. */
+  open = $state(0);
+  /** Characters whose note the DM will choose later. Asked again on the next connection. */
+  later = $state.raw<string[]>([]);
+  /** Characters the DM took out of Initiative, so they don't walk back in. */
+  leftOut = new Set<string>();
   private request = '';
   private revision = '';
   private timer: ReturnType<typeof setTimeout> | undefined;
@@ -60,7 +68,7 @@ class Wayfarer {
       const result = await api.wayfarer('campaigns', { token:this.token });
       if (generation !== this.generation) return;
       this.campaigns = (result.campaigns ?? []).filter(c => ['owner','dm'].includes(c.role));
-      this.status = this.campaigns.length ? 'Choose which campaign receives initiative.' : 'No DM campaigns available.';
+      this.status = this.campaigns.length ? 'Choose your campaign.' : 'No DM campaigns available.';
     } catch (e) {
       if (generation === this.generation) this.status = String(e);
     } finally { if (generation === this.generation) this.busy = false; }
@@ -69,7 +77,7 @@ class Wayfarer {
   link(id:string, combat:Combat) {
     if (!this.campaigns.some(c => c.id === id)) return;
     this.linked = id;
-    this.status = 'Ready for combat';
+    this.status = 'Connected';
     if (combat.started) this.update(combat);
     this.listen();
   }
@@ -105,6 +113,9 @@ class Wayfarer {
     this.asked = reply.characters ?? characters;
     this.listen();
   }
+
+  /** One character's items and coins, from their saved sheet. */
+  inventory(character:string) { return api.wayfarer('inventory', { id:this.linked, token:this.token, character }); }
 
   /** Close the request with the totals the fight is using. Late players can no longer roll. */
   async settle(totals:Record<string,number>) {
@@ -148,6 +159,7 @@ class Wayfarer {
       ]);
       if (generation !== this.generation) return false;
       this.trouble = '';
+      this.heard = true;
       if (epoch !== this.epoch) return true;
       if (!party.unchanged) {
         this.revision = party.revision ?? '';
@@ -201,6 +213,9 @@ class Wayfarer {
     clearTimeout(this.timer);
     this.generation++;
     this.party = [];
+    this.later = [];
+    this.leftOut.clear();
+    this.heard = false;
     this.revision = this.trouble = '';
     this.token = this.linked = this.code = this.secret = this.published = this.status = '';
     this.campaigns = [];

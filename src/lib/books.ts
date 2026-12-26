@@ -14,8 +14,8 @@ export const kindName=(kind:Kind)=>KINDS.find(k=>k.id===kind)!.name;
 /** Core modules a shorter book starts without, until the DM chooses their own in Settings. */
 const NOT_NEEDED:Record<Kind,string[]>={
   campaign:[],
-  adventure:['timeline','webs','boards','threads'],
-  oneshot:['timeline','webs','boards','threads','quests','travel','shops'],
+  adventure:['timeline','webs','boards','threads','timer'],
+  oneshot:['timeline','webs','boards','threads','quests','travel','timer','shops'],
 };
 export const modulesWithout=(kind:Kind)=>NOT_NEEDED[kind];
 

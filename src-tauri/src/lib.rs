@@ -1,5 +1,8 @@
 mod updates;
+mod worker;
 mod modules;
+mod moving;
+mod sounds;
 mod db;
 mod wayfarer;
 mod import;
@@ -10,7 +13,7 @@ use serde_json::Value;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 
 /// The open world (a folder holding `world.lair`), if any.
 pub struct AppState {
@@ -18,6 +21,13 @@ pub struct AppState {
 }
 
 type R<T> = Result<T, String>;
+
+/// Commands that must run on the window's own thread, because they change windows.
+/// Every other plain command reads or writes files, and runs in the queue in worker.rs.
+const ON_WINDOW: [&str; 4] = ["tv_fullscreen", "close_pane", "set_zoom", "finish_closing"];
+
+/// How long closing waits for the page to hand over its last saves, in case the page has stopped.
+const LAST_SAVES: std::time::Duration = std::time::Duration::from_secs(5);
 
 #[tauri::command]
 async fn export_markdown(app: AppHandle, name: String, text: String) -> R<bool> {
@@ -41,6 +51,9 @@ pub struct DeviceConfig {
     pub recent: Vec<String>,
     /// Shared assets folder (for example E:\Obsidian\Vault Assets).
     pub library: Option<String>,
+    /// Extra folders of songs for the Soundbar, played from where they are.
+    #[serde(default)]
+    pub music: Vec<String>,
 }
 
 fn config_path(app: &AppHandle) -> R<PathBuf> {
@@ -91,6 +104,27 @@ fn set_library(app: AppHandle, path: Option<String>) -> R<DeviceConfig> {
     Ok(c)
 }
 
+#[tauri::command]
+fn set_music_folders(app: AppHandle, paths: Vec<String>) -> R<DeviceConfig> {
+    let mut c = read_config(&app);
+    c.music = paths;
+    write_config(&app, &c)?;
+    Ok(c)
+}
+
+/// Back up a world once the app has settled. Copying it first would hold up the first opening of each day.
+fn backup_later(world: PathBuf, to: PathBuf) {
+    static ONE: Mutex<()> = Mutex::new(());
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_secs(10));
+        // Opening one world after another never copies two at once.
+        let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+        if let Err(err) = Db::daily_backup(&world, &to) {
+            log::warn!("backup failed: {err}");
+        }
+    });
+}
+
 /// Open (or create) the world in `folder`. Returns the world's settings.
 #[tauri::command]
 fn open_world(app: AppHandle, s: State<AppState>, folder: String, create: bool) -> R<HashMap<String, Value>> {
@@ -100,14 +134,19 @@ fn open_world(app: AppHandle, s: State<AppState>, folder: String, create: bool) 
         std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     }
     let db = Db::campaign(&dir, create)?;
-    if let Err(err) = backup_dir(&app, &dir).and_then(|b| db.daily_backup(&b)) {
-        log::warn!("backup failed: {err}");
+    if let Ok(to) = backup_dir(&app, &dir) {
+        backup_later(db.path.clone(), to);
     }
     let settings = db.settings()?;
     *s.db.lock().map_err(|e| e.to_string())? = Some(db);
     let mut c = read_config(&app);
     if let Some(moved) = c.library.as_deref().and_then(|l| relocate_library(l, &folder, |p| Path::new(p).is_dir())) {
         c.library = Some(moved);
+    }
+    for path in c.music.iter_mut() {
+        if let Some(moved) = relocate_library(path, &folder, |p| Path::new(p).is_dir()) {
+            *path = moved;
+        }
     }
     c.last = Some(folder.clone());
     c.recent.retain(|r| r != &folder);
@@ -218,45 +257,100 @@ fn relocate_library(library: &str, world: &str, exists: impl Fn(&str) -> bool) -
 #[derive(Serialize)]
 pub struct LibraryFile {
     pub path: String,
+    /// Path inside its folder, with forward slashes.
     pub rel: String,
     pub kind: &'static str,
+    /// "music" for a folder chosen in the Soundbar, "added" for songs kept with the world.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub from: Option<&'static str>,
 }
 
-/// Images, audio and Markdown in the shared library folder (searched up to 8 levels deep).
-#[tauri::command]
-fn list_library(app: AppHandle) -> R<Vec<LibraryFile>> {
-    let Some(root) = read_config(&app).library else { return Ok(vec![]) };
-    let root = PathBuf::from(root);
-    let mut out = vec![];
-    fn walk(root: &Path, dir: &Path, depth: u32, out: &mut Vec<LibraryFile>) {
-        if depth > 8 || out.len() > 30000 {
-            return;
-        }
-        let Ok(rd) = std::fs::read_dir(dir) else { return };
-        for entry in rd.flatten() {
-            let p = entry.path();
-            let name = entry.file_name().to_string_lossy().to_string();
-            if name.starts_with('.') {
-                continue;
-            }
-            if p.is_dir() {
-                walk(root, &p, depth + 1, out);
-                continue;
-            }
-            let ext = p.extension().and_then(|e| e.to_str()).unwrap_or("").to_lowercase();
-            let kind = match ext.as_str() {
-                "png" | "jpg" | "jpeg" | "webp" | "gif" | "avif" | "svg" => "image",
-                "mp3" | "ogg" | "wav" | "flac" | "m4a" | "opus" | "webm" => "audio",
-                "md" => "text",
-                _ => continue,
-            };
-            let rel = p.strip_prefix(root).unwrap_or(&p).to_string_lossy().replace('\\', "/");
-            out.push(LibraryFile { path: p.to_string_lossy().to_string(), rel, kind });
-        }
+/// Images, audio and Markdown in a folder (searched up to 8 levels deep).
+fn walk_library(dir: &Path, rel: &str, depth: u32, out: &mut Vec<LibraryFile>) {
+    if depth > 8 || out.len() > 30000 {
+        return;
     }
-    walk(&root, &root, 0, &mut out);
-    out.sort_by(|a, b| a.rel.to_lowercase().cmp(&b.rel.to_lowercase()));
+    let Ok(rd) = std::fs::read_dir(dir) else { return };
+    for entry in rd.flatten() {
+        let p = entry.path();
+        let name = entry.file_name().to_string_lossy().to_string();
+        if name.starts_with('.') {
+            continue;
+        }
+        let rel = if rel.is_empty() { name } else { format!("{rel}/{name}") };
+        // The listing already says what most entries are. Asking again for each file is slow on a USB stick.
+        let folder = entry.file_type().map(|t| if t.is_symlink() { p.is_dir() } else { t.is_dir() }).unwrap_or(false);
+        if folder {
+            walk_library(&p, &rel, depth + 1, out);
+            continue;
+        }
+        let ext = p.extension().and_then(|e| e.to_str()).unwrap_or("").to_lowercase();
+        let kind = match ext.as_str() {
+            "png" | "jpg" | "jpeg" | "webp" | "gif" | "avif" | "svg" => "image",
+            e if sounds::EXTENSIONS.contains(&e) => "audio",
+            "md" => "text",
+            _ => continue,
+        };
+        out.push(LibraryFile { path: p.to_string_lossy().to_string(), rel, kind, from: None });
+    }
+}
+
+/// The shared library, then the Soundbar's own folders and the songs added to this world.
+#[tauri::command(async)]
+fn list_library(app: AppHandle, s: State<AppState>) -> R<Vec<LibraryFile>> {
+    let config = read_config(&app);
+    let mut out = vec![];
+    if let Some(root) = &config.library {
+        walk_library(Path::new(root), "", 0, &mut out);
+    }
+    let mut songs = |dir: &Path, name: &str, from: &'static str| {
+        let mut found = vec![];
+        walk_library(dir, name, 0, &mut found);
+        out.extend(found.into_iter().filter(|f| f.kind == "audio").map(|f| LibraryFile { from: Some(from), ..f }));
+    };
+    for (path, name) in sounds::folder_names(&config.music) {
+        songs(Path::new(&path), &name, "music");
+    }
+    if let Ok(world) = world_dir(&s) {
+        songs(&world.join(sounds::FOLDER), sounds::NAME, "added");
+    }
+    out.sort_by_cached_key(|f| f.rel.to_lowercase());
     Ok(out)
+}
+
+/// Copy one song into the world. The bytes are the request's body; its folder and file name are headers.
+#[tauri::command(async)]
+fn add_song(s: State<AppState>, request: tauri::ipc::Request) -> R<()> {
+    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else { return Err("The song did not arrive in one piece.".into()) };
+    let header = |key: &str| request.headers().get(key).and_then(|v| v.to_str().ok()).map(sounds::decode).unwrap_or_default();
+    sounds::add(&world_dir(&s)?, &header("folder"), &header("name"), bytes)
+}
+
+/// Delete the world's own copy of an added song. Songs in the user's folders can't be named here.
+#[tauri::command(async)]
+fn remove_song(s: State<AppState>, rel: String) -> R<()> {
+    sounds::remove(&world_dir(&s)?, &rel)
+}
+
+/// Add the next piece of a moving map. The bytes are the request's body, so a large video never has to fit in memory.
+#[tauri::command(async)]
+fn add_map_part(s: State<AppState>, request: tauri::ipc::Request) -> R<()> {
+    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else { return Err("The map did not arrive in one piece.".into()) };
+    let header = |key: &str| request.headers().get(key).and_then(|v| v.to_str().ok()).unwrap_or_default();
+    moving::append(&world_dir(&s)?, header("id"), header("first") == "1", bytes)
+}
+
+/// Name a moving map once all of it has arrived. The body is its still picture.
+#[tauri::command(async)]
+fn finish_map_file(s: State<AppState>, request: tauri::ipc::Request) -> R<String> {
+    let tauri::ipc::InvokeBody::Raw(still) = request.body() else { return Err("The map did not arrive in one piece.".into()) };
+    let header = |key: &str| request.headers().get(key).and_then(|v| v.to_str().ok()).map(sounds::decode).unwrap_or_default();
+    moving::finish(&world_dir(&s)?, &header("id"), &header("name"), still)
+}
+
+#[tauri::command(async)]
+fn cancel_map_file(s: State<AppState>, id: String) -> R<()> {
+    moving::cancel(&world_dir(&s)?, &id)
 }
 
 fn world_dir(s: &State<AppState>) -> R<PathBuf> {
@@ -301,6 +395,11 @@ fn save_type(s: State<AppState>, t: PageType) -> R<PageType> {
 #[tauri::command]
 fn delete_type(s: State<AppState>, id: String) -> R<()> {
     with_db(&s, |db| db.delete_type(&id))
+}
+
+#[tauri::command]
+fn move_notes(s: State<AppState>, ids: Vec<String>, type_id: String) -> R<Vec<String>> {
+    with_db(&s, |db| db.move_notes(&ids, &type_id))
 }
 
 #[tauri::command]
@@ -394,8 +493,10 @@ fn map_pins(s: State<AppState>) -> R<Vec<Value>> {
 }
 
 #[tauri::command]
-fn list_battlemaps(s: State<AppState>) -> R<Vec<BattleMap>> {
-    with_db(&s, |db| db.list_battlemaps())
+fn list_battlemaps(s: State<AppState>, known: Option<HashMap<String, String>>) -> R<Vec<BattleMap>> {
+    let mut maps = with_db(&s, |db| db.list_battlemaps())?;
+    for m in &mut maps { db::skip_known(&known, &m.id, &mut m.image); }
+    Ok(maps)
 }
 
 #[tauri::command]
@@ -405,17 +506,22 @@ fn save_battlemap(s: State<AppState>, map: BattleMap) -> R<BattleMap> {
 
 #[tauri::command]
 fn delete_battlemap(s: State<AppState>, id: String) -> R<()> {
-    with_db(&s, |db| db.delete_battlemap(&id))
+    let unused = with_db(&s, |db| db.delete_battlemap(&id))?;
+    drop_map_file(&s, unused)
 }
 
 #[tauri::command]
-fn list_maps(s: State<AppState>) -> R<Vec<MapSummary>> {
-    with_db(&s, |db| db.list_maps())
+fn list_maps(s: State<AppState>, known: Option<HashMap<String, String>>) -> R<Vec<MapSummary>> {
+    let mut maps = with_db(&s, |db| db.list_maps())?;
+    for m in &mut maps { db::skip_known(&known, &m.id, &mut m.image); }
+    Ok(maps)
 }
 
 #[tauri::command]
-fn get_map(s: State<AppState>, id: String) -> R<Option<WorldMap>> {
-    with_db(&s, |db| db.get_map(&id))
+fn get_map(s: State<AppState>, id: String, known: Option<HashMap<String, String>>) -> R<Option<WorldMap>> {
+    let mut map = with_db(&s, |db| db.get_map(&id))?;
+    if let Some(m) = &mut map { db::skip_known(&known, &m.id, &mut m.image); }
+    Ok(map)
 }
 
 #[tauri::command]
@@ -423,9 +529,24 @@ fn save_map(s: State<AppState>, map: WorldMap) -> R<WorldMap> {
     with_db(&s, |db| db.save_map(map))
 }
 
+/// Save everything but the picture.
+#[tauri::command]
+fn save_map_data(s: State<AppState>, id: String, name: String, data: Value) -> R<()> {
+    with_db(&s, |db| db.save_map_data(&id, &name, &data))
+}
+
 #[tauri::command]
 fn delete_map(s: State<AppState>, id: String) -> R<()> {
-    with_db(&s, |db| db.delete_map(&id))
+    let unused = with_db(&s, |db| db.delete_map(&id))?;
+    drop_map_file(&s, unused)
+}
+
+/// Delete a moving map's file once no map shows it.
+fn drop_map_file(s: &State<AppState>, image: Option<String>) -> R<()> {
+    if let Some(image) = image {
+        moving::remove(&world_dir(s)?, &image);
+    }
+    Ok(())
 }
 
 #[tauri::command]
@@ -440,6 +561,16 @@ fn close_pane(app: AppHandle, title: String) {
         if label.starts_with("pane-") && pane.title().is_ok_and(|t| t == title) { let _ = pane.destroy(); }
     }
 }
+
+/// The page has saved everything it was still holding back, so the window can go.
+#[tauri::command]
+fn finish_closing(app: AppHandle) {
+    if let Some(window) = app.get_webview_window("main") { let _ = window.destroy(); }
+}
+
+/// A screen left of or above the main one has negative positions, which WebView2 reports as huge
+/// unsigned numbers. Placing a window there would crash the app.
+fn signed(place: f64) -> f64 { place as i64 as i32 as f64 }
 
 /// Draw the app's windows larger or smaller, as a browser's zoom does. The player screen (`except`) stays at
 /// its true size, because the map on it is measured against the TV.
@@ -480,11 +611,26 @@ fn tv_fullscreen(app: AppHandle, title: String) -> R<bool> {
 pub fn run() {
     let mut context = tauri::generate_context!();
     let main = context.config_mut().app.windows.remove(0);
+    let files = std::sync::Arc::new(worker::Worker::new());
+    let queue = files.clone();
+    let in_order = move |handler: fn(tauri::ipc::Invoke) -> bool| move |invoke: tauri::ipc::Invoke| {
+        if ON_WINDOW.contains(&invoke.message.command()) { return handler(invoke); }
+        queue.run(move || { handler(invoke); });
+        true
+    };
     let builder = tauri::Builder::default().plugin(tauri_plugin_dialog::init());
     // macOS: Tauri's stock menu binds Cmd+W to "Close Window", which would close the
     // whole app instead of the current note tab. Keep everything else it offers.
     #[cfg(target_os = "macos")]
-    let builder = builder.menu(mac_menu);
+    let builder = builder.menu(mac_menu).on_menu_event(|app, event| {
+        // Quitting closes the window first, so the last changes are saved.
+        if event.id() == "quit" {
+            match app.get_webview_window("main") {
+                Some(window) => { let _ = window.close(); }
+                None => app.exit(0),
+            }
+        }
+    });
     builder
         .setup(move |app| {
             if cfg!(debug_assertions) {
@@ -501,15 +647,16 @@ pub fn run() {
             let builder = builder.on_new_window(move |url, features| {
                 use tauri::webview::NewWindowResponse;
                 if url.as_str() != "about:blank" { return NewWindowResponse::Deny; }
-                let child = tauri::WebviewWindowBuilder::new(
+                let dropped = features.position();
+                let mut child = tauri::WebviewWindowBuilder::new(
                     &handle, format!("pane-{}",uuid::Uuid::new_v4()), tauri::WebviewUrl::External(url)
                 ).window_features(features)
                  .min_inner_size(370.0, 340.0)
                  .disable_drag_drop_handler()
                  .on_navigation(|url| url.as_str()=="about:blank")
-                 .on_document_title_changed(|window, title| { let _ = window.set_title(&title); })
-                 .build();
-                match child {
+                 .on_document_title_changed(|window, title| { let _ = window.set_title(&title); });
+                if let Some(at) = dropped { child = child.position(signed(at.x), signed(at.y)); }
+                match child.build() {
                     Ok(window) => NewWindowResponse::Create { window },
                     Err(_) => NewWindowResponse::Deny,
                 }
@@ -521,25 +668,46 @@ pub fn run() {
                 if room.width < 1560.0 || room.height < 980.0 { let _ = window.maximize(); }
             }
             let app_handle = app.handle().clone();
-            window.on_window_event(move |event| {
-                if let tauri::WindowEvent::Destroyed = event {
+            let asked = std::sync::atomic::AtomicBool::new(false);
+            window.on_window_event(move |event| match event {
+                // The page saves a moment after each change, so it is asked for the last ones first.
+                tauri::WindowEvent::CloseRequested { api, .. } => {
+                    api.prevent_close();
+                    if asked.swap(true, std::sync::atomic::Ordering::SeqCst) { return; }
+                    let app = app_handle.clone();
+                    if app.emit("closing", ()).is_err() { return finish_closing(app); }
+                    std::thread::spawn(move || {
+                        std::thread::sleep(LAST_SAVES);
+                        finish_closing(app);
+                    });
+                }
+                tauri::WindowEvent::Destroyed => {
                     for (label,child) in app_handle.webview_windows() {
                         if label.starts_with("pane-") { let _ = child.destroy(); }
                     }
                 }
+                _ => {}
             });
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![
+        .invoke_handler(in_order(tauri::generate_handler![
             updates::github_releases,
             updates::open_releases,
+            updates::compare_builds,
+            updates::install_update,
             device_config,
             set_library,
+            set_music_folders,
             open_world,
             close_world,
             shelf,
             forget_world,
             list_library,
+            add_song,
+            add_map_part,
+            finish_map_file,
+            cancel_map_file,
+            remove_song,
             export_markdown,
             wayfarer::wayfarer,
             wayfarer::open_wayfarer,
@@ -553,6 +721,7 @@ pub fn run() {
             list_types,
             save_type,
             delete_type,
+            move_notes,
             list_pages,
             thread_sources,
             note_facts,
@@ -574,20 +743,27 @@ pub fn run() {
             map_pins,
             tv_fullscreen,
             close_pane,
+            finish_closing,
             set_zoom,
             list_battlemaps, save_battlemap, delete_battlemap,
             list_maps,
             get_map,
             save_map,
+            save_map_data,
             delete_map
-        ])
-        .run(context)
-        .expect("error while running Gamemaster");
+        ]))
+        .build(context)
+        .expect("error while running Gamemaster")
+        // Closing the window waits for what was still being saved.
+        .run(move |_, event| if let tauri::RunEvent::Exit = event {
+            files.finish(std::time::Duration::from_secs(20));
+            updates::open_new_copy();
+        });
 }
 
 #[cfg(target_os = "macos")]
 fn mac_menu<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> tauri::Result<tauri::menu::Menu<R>> {
-    use tauri::menu::{AboutMetadata, Menu, PredefinedMenuItem as Item, Submenu};
+    use tauri::menu::{AboutMetadata, Menu, MenuItem, PredefinedMenuItem as Item, Submenu};
     let info = app.package_info();
     let about = AboutMetadata {
         name: Some(info.name.clone()),
@@ -603,7 +779,7 @@ fn mac_menu<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> tauri::Result<tauri
             &Item::hide(app, None)?,
             &Item::hide_others(app, None)?,
             &Item::separator(app)?,
-            &Item::quit(app, None)?,
+            &MenuItem::with_id(app, "quit", format!("Quit {}", info.name), true, Some("Cmd+Q"))?,
         ])?,
         // Cut, copy and paste only work in a macOS web view when the menu offers them.
         &Submenu::with_items(app, "Edit", true, &[
@@ -625,7 +801,14 @@ fn mac_menu<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> tauri::Result<tauri
 
 #[cfg(test)]
 mod tests {
-    use super::relocate_library;
+    use super::{relocate_library, signed};
+
+    #[test]
+    fn a_window_can_open_on_a_screen_to_the_left() {
+        assert_eq!(signed(4_294_966_596.0), -700.0);
+        assert_eq!(signed(-700.0), -700.0);
+        assert_eq!(signed(2560.0), 2560.0);
+    }
 
     #[test]
     fn library_follows_the_usb_drive_letter() {

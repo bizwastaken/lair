@@ -25,11 +25,17 @@ export interface Scene {
   /** The party clears fog as it moves. */ clears:boolean;/** Walls hold the party marker back. */ blocks:boolean;
   light:Light;lightStrength:number;weather:Weather;weatherStrength:number;/** -100 blows left, 100 blows right. */ wind:number;
   /** What lies behind the map, on the DM's screen. */ scenery:Scenery;
+  /** The ground when no battlemap is open, '' for a plain mat. Mats drawn on before this have none and stay plain and 3:2. */ ground?:string;
 }
 export function newScene():Scene {
   return {diagonal:'single',grid:24,dx:0,dy:0,show:true,snap:true,feet:5,opacity:44,labels:false,areas:[],notes:[],walls:[],tokens:[],fog:false,strokes:[],sight:0,
     unit:'ft',gridInk:'',gridWidth:100,bars:true,clears:true,blocks:true,light:'day',lightStrength:70,weather:'none',weatherStrength:70,wind:20,scenery:'valley'};
 }
+
+/** Nothing has been put on it, so its squares can still change size. */
+export const untouched=(s:Partial<Scene>)=>empty(s)&&!s.strokes?.length;
+/** Nothing shows on it. With the fog off, marks left by its brush can't be seen. */
+export const empty=(s:Partial<Scene>)=>!s.party&&!s.fog&&![s.tokens,s.notes,s.walls,s.areas].some(list=>list?.length);
 
 // A horizontal or vertical run on a printed grid. Ignore wobble on the other axis.
 export function calibrate(a:Point,b:Point,cells:number){

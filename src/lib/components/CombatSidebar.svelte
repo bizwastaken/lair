@@ -114,9 +114,8 @@
   .landing,.half{z-index:4}
   .landing::after,.half::after{content:'';position:absolute;inset:5px;border:2px solid var(--accent);border-radius:var(--radius);background:color-mix(in srgb,var(--accent) 13%,transparent);pointer-events:none}
   @media(prefers-reduced-motion:no-preference){
-    .landing::after,.half::after{animation:arrive .13s ease-out}
-    .half{transition:inset .13s ease-out}
-    @keyframes arrive{from{opacity:0;transform:scale(.97)}}
+    .landing::after,.half::after{animation:arrive .1s ease-out}
+    @keyframes arrive{from{opacity:.5;transform:scale(.97)}}
   }
   .half{position:absolute;inset:0 0 50%;pointer-events:none}
   .half.lower{inset:50% 0 0}

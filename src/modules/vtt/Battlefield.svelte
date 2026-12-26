@@ -2,17 +2,18 @@
   import {untrack,type Snippet} from 'svelte';
   import {app} from '../../lib/store.svelte';
   import {api} from '../../lib/api';
-  import {initiative, CONDITIONS, type Combatant} from '../../lib/tools/initiative.svelte';
+  import {beforeClosing} from '../../lib/unsaved';
+  import {initiative, type Combatant} from '../../lib/tools/initiative.svelte';
   import {detached} from '../../lib/panes.svelte';
   import Icon from '../../lib/components/Icon.svelte';
   import type {BattleMap} from '../../lib/types';
-  import {newScene,place,calibrate,distance,squareCenter,squares,pathCells,areaInks,areaStart,areaEnd,areaSize,slideArea,roomWalls,type Area,type AreaKind,type MapNote,type Scene,type Point,type Token,type Stroke,type Wall} from './scene';
+  import {newScene,untouched,place,calibrate,distance,squareCenter,squares,pathCells,areaInks,areaStart,areaEnd,areaSize,slideArea,roomWalls,type Area,type AreaKind,type MapNote,type Scene,type Point,type Token,type Stroke,type Wall} from './scene';
   import {bendTo,nearest,opening,openWall,part,roundWall,wallAt,wallPath,type Run} from './walls';
   import {sightOutline,outlinePath,crosses,cutWalls} from './sight';
   import {circlePath,reaches,shapePath,squaresAlong,type Reach} from './fog';
-  import {camera,tvBox,zoomRange} from './tvView';
+  import {camera,slideView,tvBox,zoomRange} from './tvView';
   import MapBackdrop from '../../lib/maps/MapBackdrop.svelte';
-  import {pickImage} from '../../lib/image';
+  import {onPixel} from '../../lib/screenFit';
   import SceneryBackdrop from './SceneryBackdrop.svelte';
   import {ownKey,sceneryPicture} from './scenery';
   import {tv} from './tv.svelte';
@@ -24,45 +25,56 @@
   import ToolBar from './ToolBar.svelte';
   import NoteCard from './NoteCard.svelte';
   import WallCard from './WallCard.svelte';
+  import {mapPicture} from './picture';
+  import MovingMap from '../../lib/components/MovingMap.svelte';
+  import {isMoving} from '../../lib/moving';
+  import {defaultGround,groundImage,groundOf,isWide,tvSquares,type Ground} from './grounds';
   import {barrierName,matchAll,shutters,wallStyles,type WallStyle} from './barriers';
   import {along} from './walls';
   import {showMenu,type MenuItem} from '../../lib/contextmenu.svelte';
   import {covered,kindOf,markerSize,noteKinds,noteName,noteSpot,setKind,type NoteKind} from './notes';
   import VttSettings from './VttSettings.svelte';
   import Weather from './Weather.svelte';
-  import {lights,weatherIcons,weathers,type Weather as WeatherKind} from './light';
-  import {readStart,readTable,startFrom,type TablePrefs} from './tablePrefs';
+  import {lights,setWeather,weatherIcons,weathers,type Weather as WeatherKind} from './light';
+  import {readStart,readTable,startFrom} from './tablePrefs';
 
   let {map,settings=$bindable(false),basics}:{map?:BattleMap;settings?:boolean;basics?:Snippet}=$props();
   const key=untrack(()=>'battle.'+(map?.id??'blank'));
-  let scene=$state<Scene>({...newScene(),...untrack(()=>app.settings[key]?{}:readStart(app.settings.vttStartV1)),...structuredClone($state.snapshot(app.settings[key] as Scene|undefined))});
+  /** The grounds that come with the app start at the TV's size. */
+  function startSize():Partial<Scene>{
+    const kept=app.settings[key] as Scene|undefined;
+    if(map)return !kept&&isWide(map.image)?{grid:tvSquares.across}:{};
+    const ground=defaultGround(kept);
+    return ground!==undefined&&kept?.ground===undefined?{ground,grid:tvSquares.across,dx:0,dy:0}:{};
+  }
+  let scene=$state<Scene>({...newScene(),...untrack(()=>app.settings[key]?{}:readStart(app.settings.vttStartV1)),...structuredClone($state.snapshot(app.settings[key] as Scene|undefined)),...untrack(startSize)});
+  const image=$derived(map?map.image:scene.ground);
+  const picturePath=$derived(mapPicture(image));
+  /** The map's video or GIF. It lies under the drawing, which then leaves its picture out. */
+  const moving=$derived(isMoving(image)?image!:'');
   initiative.sync();
   const ownScenery=untrack(()=>ownKey(map?.id??'blank'));
   const behind=$derived(sceneryPicture(scene.scenery,app.settings[ownScenery]));
-  async function pickScenery(){
-    // Small is enough: it is always blurred.
-    const src=await pickImage(720);
-    if(!src)return;
-    try{await app.setSetting(ownScenery,src);scene.scenery='own';save()}catch{app.notify('Could not save that picture.','error')}
-  }
-  // Kept here too, so a slider moves at once and is saved when it rests.
-  let table=$state(untrack(()=>readTable(app.settings.vttV1)));
-  let resting:ReturnType<typeof setTimeout>|undefined;
-  // The same options are in Settings, which can be open beside the map.
-  $effect(()=>{const saved=app.settings.vttV1;untrack(()=>{if(!resting)table=readTable(saved)})});
-  const keepTable=()=>{clearTimeout(resting);resting=undefined;app.setSetting('vttV1',$state.snapshot(table)).catch(()=>app.notify('Could not save the VTT settings.','error'))};
-  function change(next:Partial<TablePrefs>){Object.assign(table,next);clearTimeout(resting);resting=setTimeout(keepTable,300)}
-  $effect(()=>()=>{if(resting)keepTable()});
-  let height=$state(800), zoom=$state(1), pan=$state({x:0,y:0});
+  const table=$derived(readTable(app.settings.vttV1));
+  let height=$state(untrack(()=>!map&&scene.ground===''?1200*tvSquares.down/tvSquares.across:800)), zoom=$state(1), pan=$state({x:0,y:0});
   let picture=$state.raw<HTMLImageElement>(),room=$state({w:0,h:0});
   /** Screen pixels to one map unit, and where the map's corner is. */
   const unit=$derived(Math.min(room.w/1200,room.h/height)*zoom);
   const corner0=$derived({x:room.w/2-(pan.x+600/zoom)*unit,y:room.h/2-(pan.y+height/2/zoom)*unit});
-  let board:SVGSVGElement;
+  // While zooming, the picture already drawn is stretched. It is drawn again, sharp, once the zoom rests or has gone far.
+  let drawnAt=$state(0);
+  $effect(()=>{
+    const to=unit,far=to/untrack(()=>drawnAt);
+    if(!(far>.5&&far<3)){drawnAt=to;return}
+    const rest=setTimeout(()=>drawnAt=to,140);
+    return ()=>clearTimeout(rest);
+  });
+  const mapHeight=$derived(height);
+  const glide=$derived(`translate(${onPixel(corner0.x)}px,${onPixel(corner0.y)}px)`+(drawnAt&&drawnAt!==unit?` scale(${unit/drawnAt})`:''));
+  let board:HTMLDivElement;
   let panel=$state<HTMLElement>();
   // One card at a time: picking something on the map puts the TV settings away.
-  let settingsAt=$state('');
-  const openSettings=(tab:string)=>{toTop();settingsAt=tab;settings=true};
+  const openSettings=()=>{toTop();settings=true};
   const toTop=()=>{settings=tv.panel=tv.sizing=tv.ruler=false;if(panel)panel.scrollTop=0};
   // The map has the screen to itself. The list is opened when wanted, and this computer remembers it.
   let listing=$state(localStorage.getItem('gamemaster-vtt-list')==='1');
@@ -76,6 +88,7 @@
   let current=$state(''), name=$state(''), foe=$state(true), query=$state('');
   const selected=$derived(scene.tokens.find(t=>t.id===current));
   const combat=$derived(initiative.combat.list.find(c=>c.id===selected?.combat));
+  const away=$derived(!combat&&selected?.combat?initiative.others.find(f=>f.list.some(c=>c.id===selected.combat)):undefined);
   const size=$derived(1200/scene.grid);
   const roster=$derived(app.pages.filter(p=>['character','creature'].includes(p.type_id) && p.title.toLowerCase().includes(query.trim().toLowerCase())).slice(0,12));
   type Tool='Move'|'Party'|'Measure'|'Area'|'Wall'|'Door'|'Reveal'|'Hide'|'Note'|'Remove';
@@ -122,11 +135,11 @@
   let saved=untrack(()=>$state.snapshot(scene));
   let revision=0;
   // The picture sets the map's height, so nothing goes to the TV before it loads.
-  let ready=$state(untrack(()=>!map?.image));
+  let ready=$state(untrack(()=>!image));
   const onTv=$derived(tv.open&&tv.key===key);
   $effect(()=>{
     if(!onTv||!ready)return;
-    tv.scene=scene;tv.height=height;tv.image=map?.image?app.asset(map.image):'';
+    tv.scene=scene;tv.height=height;tv.image=picturePath;tv.moving=moving;
     tv.live=drag?.party?brush:undefined;
     tv.shape=line&&(tool==='Measure'||tool==='Area')?{...line,area:drawn,label:readout(line.a,line.b)}:undefined;
   });
@@ -157,6 +170,10 @@
     const path=glance(scene.party);
     if(path)scene.strokes.push(sighting(path));
   }
+  /** Move what the TV shows at miniature scale to this spot. */
+  function lookAt(to:Point){if(frame)tv.center[key]=slideView(frame.center,to,size,height)}
+  /** Bring the TV to the party, when it shows only part of the map. */
+  export const toParty=()=>onTv&&frame&&scene.party?()=>lookAt(scene.party!):undefined;
   function setParty(p:Point){
     const first=!scene.party;
     scene.party=place(p,scene,height);
@@ -177,6 +194,7 @@
   let typing:ReturnType<typeof setTimeout>|undefined;
   function typed(){clearTimeout(typing);typing=setTimeout(save,600)}
   $effect(()=>()=>{if(typing)save()});
+  $effect(()=>beforeClosing(()=>{if(typing)save()}));
   function save(){
     clearTimeout(typing);typing=undefined;
     past=[...past.slice(-29),saved];
@@ -221,7 +239,7 @@
     mode('Move');current='';opened=undefined;noteId=n.id;toTop();
     if(zoom>1)pan={x:n.x-600/zoom,y:n.y-height/2/zoom};
   }
-  const markerScale=$derived(Math.min(1,1.6/zoom)*table.noteSize/100);
+  const markerScale=$derived(Math.min(1,1.6/zoom));
   const noteTitle=(n:MapNote)=>(n.page&&app.pageById.get(n.page)?.title)||noteName(n);
   $effect(()=>{
     void detached.vtt;
@@ -251,13 +269,15 @@
     if(key==='delete'&&note&&!selected&&tool==='Move'){removeNote(note);return}
     if(key==='delete'&&selected&&tool==='Move'&&!aligning)remove(selected);
     if(key==='f')fit();
+    // Only ever hides: showing the map again takes a click, so a slip gives nothing away.
+    if(key==='b'&&tv.open)tv.blackout();
     if(key==='q'){if(wheel)wheel=undefined;else openWheel()}
     const arrow={arrowleft:[-1,0],arrowright:[1,0],arrowup:[0,-1],arrowdown:[0,1]}[key];
     if(arrow&&tool==='Party'&&scene.party){e.preventDefault();step(arrow[0],arrow[1])}
   }
   function point(e:MouseEvent){
-    const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(board.getScreenCTM()!.inverse());
-    return {x:p.x,y:p.y};
+    const r=board.getBoundingClientRect();
+    return {x:(e.clientX-r.left-corner0.x)/unit,y:(e.clientY-r.top-corner0.y)/unit};
   }
   function fit(){zoom=zoomRange.fit;pan={x:600-600/zoom,y:height/2-height/2/zoom}}
   function scale(factor:number,p:Point={x:pan.x+600/zoom,y:pan.y+height/2/zoom}){
@@ -307,11 +327,16 @@
     mode('Move');current=t.id;toTop();
     if(zoom>1)pan={x:t.x-600/zoom,y:t.y-height/2/zoom};
   }
+  /** Go round the fights when there are several. */
+  function nextFight(){
+    const all=initiative.fights,next=all[(all.findIndex(f=>f.id===initiative.combat.id)+1)%all.length];
+    if(next.id)initiative.view(next.id);
+  }
   async function link(t:Token){
     if(t.page){
       const world=app.worldPath;
       const p=await api.getPage(t.page);
-      if(world!==app.worldPath||!scene.tokens.includes(t)||t.combat && initiative.combat.list.some(c=>c.id===t.combat))return;
+      if(world!==app.worldPath||!scene.tokens.includes(t)||initiative.find(t.combat))return;
       if(p){
         const party=p.subtype==='Party member';
         const existing=party?initiative.combat.list.find(c=>c.page===p.id):undefined;
@@ -338,7 +363,7 @@
       b=place(b,grid,height,selected.cells);
     }
     if(tool==='Area')return areaSize({kind,a,b,ink},scene);
-    return (table.ruler==='both'?squares(a,b,scene)+' sq · ':'')+distance(a,b,scene)+' '+scene.unit;
+    return squares(a,b,scene)+' sq · '+distance(a,b,scene)+' '+scene.unit;
   }
   function down(e:PointerEvent){
     if(drag || (e.button!==0&&e.button!==1))return;
@@ -435,7 +460,7 @@
       const next=slideArea(drag.area,{x:p.x-drag.start.x,y:p.y-drag.start.y},scene);
       const area=scene.areas.find(a=>a.id===next.id);
       if(area){area.a=next.a;area.b=next.b}
-    }else if(drag.frame)tv.center[key]={x:Math.max(0,Math.min(1200,drag.frame.x+p.x-drag.start.x)),y:Math.max(0,Math.min(height,drag.frame.y+p.y-drag.start.y))};
+    }else if(drag.frame)tv.center[key]=slideView(drag.frame,{x:drag.frame.x+p.x-drag.start.x,y:drag.frame.y+p.y-drag.start.y},size,height);
     else if(box&&tool==='Wall')box.b=corner(p,e.altKey);
     else if(box)box.b={x:Math.max(0,Math.min(1200,p.x)),y:Math.max(0,Math.min(height,p.y))};
     else if(fogging&&reach==='outline'){
@@ -569,6 +594,38 @@
     // Undo brings the old fog back, so there is nothing to confirm.
     scene.fog=on;scene.strokes=[];look();save();
   }
+  /** What can be cleared off this map, for the Clear button. Undo brings it back. */
+  /** The ground when no battlemap is open. It keeps the mat's shape, so nothing on it moves. */
+  export const ground=()=>groundOf(scene.ground);
+  export function lay(kind?:Ground){
+    const tvShape=scene.ground===''||isWide(scene.ground);
+    scene.ground=kind?groundImage(kind,tvShape):tvShape?'':undefined;
+    save();
+  }
+  /** Give the grid another size, if nothing stands on it yet. Returns how it was. */
+  export function regrid(to:Pick<Scene,'grid'|'dx'|'dy'>){
+    if(!untouched(scene))return;
+    const {grid,dx,dy}=scene;
+    Object.assign(scene,to);save();
+    return {grid,dx,dy};
+  }
+  export function clearable():MenuItem[]{
+    const doors=scene.walls.length,parts:[number,string,string,string,()=>void][]=[
+      [scene.tokens.length,'Tokens','users','Tokens',()=>{scene.tokens=[]}],
+      [scene.notes.length,'Notes','notebook-text','Notes',()=>{scene.notes=[]}],
+      [doors,'Walls, doors and windows','brick-wall','Walls',()=>{scene.walls=[]}],
+      [scene.areas.length,'Spell areas','flame','Spell areas',()=>{scene.areas=[]}],
+    ];
+    const some=parts.filter(p=>p[0]);
+    if(!some.length&&!scene.fog&&!scene.strokes.length&&!scene.party&&scene.weather==='none')return [];
+    const wipe=(what:string,run:()=>void)=>()=>{noteId='';current='';opened=undefined;cancel();run();save();app.notify(what+' cleared. Press Ctrl+Z to undo.')};
+    return [{label:'Everything on this map',icon:'eraser',run:wipe('Map',()=>{
+      // Without fog the whole picture would show, so the TV goes black first.
+      if(onTv&&scene.fog)tv.blackout();
+      for(const part of some)part[4]();
+      scene.fog=false;scene.strokes=[];scene.party=undefined;scene.weather='none';
+    })},...(some.length?[{sep:true} as MenuItem]:[]),...some.map(([count,label,icon,what,run])=>({label,icon,hint:String(count),run:wipe(what,run)}))];
+  }
   function openWheel(e?:MouseEvent){
     const g=board.getBoundingClientRect();
     const [x,y]=e?[e.clientX-g.left,e.clientY-g.top]:[g.width/2,g.height/2];
@@ -633,9 +690,9 @@
       ...(!tv.open?[{label:'Open',run:()=>{tv.show();if(tv.open)tv.key=key;tv.panel=true}}]:
         !onTv?[{label:'This map',run:()=>{tv.clear();tv.key=key;tv.panel=true}}]:
         [tv.black?{label:'Show map',run:()=>tv.showMap()}:{label:'Blackout',run:()=>tv.blackout()}]),
-      {label:'Full map',on:tv.setup.mode==='full',run:()=>tv.remember({mode:'full'})},
-      {label:'Mini scale',on:tv.setup.mode==='real',run:()=>tv.remember({mode:'real'})},
-      ...(onTv&&tv.setup.mode==='real'?[{label:'Look here',run:()=>{if(wheelSpot)tv.center[key]=within(wheelSpot)}}]:[]),
+      {label:'Whole map',on:tv.setup.mode==='full',run:()=>tv.remember({mode:'full'})},
+      {label:'Miniature scale',on:tv.setup.mode==='real',run:()=>tv.remember({mode:'real'})},
+      ...(onTv&&tv.setup.mode==='real'?[{label:'Look here',run:()=>{if(wheelSpot)lookAt(wheelSpot)}}]:[]),
       {label:'Settings',run:()=>tv.panel=true},
     ]},
   ]);
@@ -678,8 +735,8 @@
         {icon:'list',label:'Notes and tokens',under:'On this map',on:listing,run:()=>list(!listing)},
       ]},
       {id:'weather',icon:scene.weather==='none'?'cloud-sun':weatherIcons[scene.weather],label:'Weather',on:false,items:[
-        ...(Object.keys(weathers) as WeatherKind[]).map(w=>({icon:weatherIcons[w],label:weathers[w],on:scene.weather===w,run:()=>{scene.weather=w;save()}})),
-        {icon:'sliders-horizontal',label:'Wind and light',under:'More',run:()=>openSettings('mood')},
+        ...(Object.keys(weathers) as WeatherKind[]).map(w=>({icon:weatherIcons[w],label:weathers[w],on:scene.weather===w,run:()=>{setWeather(scene,w);save()}})),
+        {icon:'sliders-horizontal',label:'Light and strength',under:'More',run:openSettings},
       ]},
       {id:'remove',icon:'eraser',label:'Remove',key:'X',on:tool==='Remove',run:()=>mode('Remove')},
     ];
@@ -701,21 +758,20 @@
       name:gridOpen?'Grid':fogging?tool+' · '+reaches.find(r=>r[0]===reach)![1]:tool==='Area'?kinds.find(k=>k[0]===kind)![1]:building?builds.find(b=>b.on())!.label:tool==='Note'?noteKinds[noteKind].label:tool,
       picks:gridOpen||shelf&&shelf===group?.id?[]:group?.items?.filter(i=>i.pick)??[]};
   });
-  const hasOptions=$derived(gridOpen||['Measure','Area','Party'].includes(tool)||fogging&&(reach==='brush'||tool==='Reveal'&&!covered(scene))||tool==='Wall'||tool==='Door'&&!!scene.walls.length);
+  const hasOptions=$derived(gridOpen||['Area','Party'].includes(tool)||fogging&&(reach==='brush'||tool==='Reveal'&&!covered(scene))||tool==='Wall'||tool==='Door'&&!!scene.walls.length);
   let tokensOpen=$state(untrack(()=>!!scene.tokens.length));
   let unreadable=$state(false);
   untrack(fit);
 </script>
 
 
-{#snippet marker(n:Point&{kind?:string;done?:boolean;text?:string;id?:string;page?:string;title?:string},grow:number,id?:string,i=0)}
+{#snippet marker(n:Point&{kind?:string;done?:boolean;text?:string;id?:string;page?:string;title?:string},grow:number,id?:string)}
   {@const side=markerSize(scene)}
   {@const kind=kindOf(n)}
   <g data-note={id} class="grab marker" class:over={n.done} style:--kind={kind.ink} transform={'translate('+n.x+','+n.y+') scale('+grow+')'}>
     {#if id}<title>{noteTitle(n as MapNote)}{n.done?' ('+kind.done.toLowerCase()+')':''}</title>{/if}
     <rect x={-side/2} y={-side/2} width={side} height={side} rx={side*.16} stroke-width={side*(id&&noteId===id?.12:.065)}/>
     <svg x={-side*.34} y={-side*.34} width={side*.68} height={side*.68} viewBox="0 0 24 24"><Icon name={kind.icon} size={24}/></svg>
-    {#if id&&table.noteNumbers}<circle cx={side/2} cy={-side/2} r={side*.25}/><text x={side/2} y={-side*.39} text-anchor="middle" font-size={side*.32}>{i+1}</text>{/if}
   </g>
 {/snippet}
 {#snippet options()}
@@ -728,13 +784,8 @@
       <label>Left, right <input type="range" min="-50" max="50" step="any" bind:value={scene.dx} onchange={save}/></label>
       <label>Up, down <input type="range" min="-50" max="50" step="any" bind:value={scene.dy} onchange={save}/></label>
       <button class="btn small primary" title="Drag along a few squares printed on the map" onclick={()=>{if(!(span>=1&&span<=200))span=5;aligning=true}}>Match the map</button>
-      <button class="btn small" onclick={()=>openSettings('grid')}>More</button>
+      <button class="btn small" onclick={openSettings}>More</button>
     {/if}
-  {:else if tool==='Measure'}
-    <label>1 square is <input type="number" min="0.1" step="any" value={scene.feet} onchange={e=>{
-      if(+e.currentTarget.value>=.1){scene.feet=+e.currentTarget.value;save()}
-      else e.currentTarget.value=String(scene.feet)
-    }}/> {scene.unit}</label>
   {:else if fogging&&tool==='Reveal'&&!covered(scene)}
     <button class="btn small primary" onclick={()=>fog(true)}>Hide the map</button>
   {:else if fogging&&reach==='brush'}
@@ -757,32 +808,34 @@
 
 <div class="field">
   <div class="surface">
-    {#if map?.image}
-      <img hidden alt="" src={app.asset(map.image)} onerror={()=>unreadable=true} onload={e=>{unreadable=false;ready=true;picture=e.currentTarget as HTMLImageElement;height=1200*(e.currentTarget as HTMLImageElement).naturalHeight/(e.currentTarget as HTMLImageElement).naturalWidth;fit()}}/>
+    {#if image}
+      <img hidden alt="" src={picturePath} onerror={()=>unreadable=true} onload={e=>{unreadable=false;ready=true;picture=e.currentTarget as HTMLImageElement;height=1200*(e.currentTarget as HTMLImageElement).naturalHeight/(e.currentTarget as HTMLImageElement).naturalWidth;fit()}}/>
     {/if}
-    {#if unreadable}<span>Map image unavailable. Replace the image in battlemap settings.</span>{/if}
+    {#if unreadable}<span>This map’s picture can’t be shown. Choose it again under Settings, This map.</span>{/if}
     <div class="ground" bind:clientWidth={room.w} bind:clientHeight={room.h}>
-    {#if behind}<SceneryBackdrop picture={behind} blur={table.haze} dots={table.dots} tint={lights[scene.light][1]} strength={scene.lightStrength} x={corner0.x} y={corner0.y}/>
+    {#if behind}<SceneryBackdrop picture={behind} tint={lights[scene.light][1]} strength={scene.lightStrength} x={corner0.x} y={corner0.y}/>
     {:else}<MapBackdrop {picture} x={corner0.x} y={corner0.y}/>{/if}
-    <div class="lift" style:left={corner0.x+'px'} style:top={corner0.y+'px'} style:width={1200*unit+'px'} style:height={height*unit+'px'}></div>
+    <!-- Moving the map only slides this finished picture. Zooming is what draws it again. -->
+    <div class="glide" style:transform={glide} style:width={1200*drawnAt+'px'} style:height={height*drawnAt+'px'}><div class="lift">{#if moving}<MovingMap image={moving} playing={table.moveHere} tint={scene.light==='day'?'':lights[scene.light][1]} strength={scene.lightStrength}/>{/if}</div></div>
     <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <svg class="mat" class:aim={(tool!=='Move'||aligning)&&!spacebar} class:panning={spacebar||drag?.pan} class:removing={tool==='Remove'} class:building bind:this={board} viewBox={[pan.x,pan.y,1200/zoom,height/zoom].join(' ')}
+    <div class="mat" class:aim={(tool!=='Move'||aligning)&&!spacebar} class:panning={spacebar||drag?.pan} class:removing={tool==='Remove'} class:building bind:this={board}
       onpointerleave={()=>hover=undefined} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={cancel} onlostpointercapture={e=>{if(drag?.pointer===e.pointerId)cancel()}}
       oncontextmenu={rightClick} ondragover={e=>e.preventDefault()} ondrop={drop}
       onwheel={e=>{e.preventDefault();if(!drag)scale(zoomFactor(e,table.zoomSpeed/100),point(e))}}>
+      <svg class="glide" viewBox="0 0 1200 {height}" width={1200*drawnAt} height={height*drawnAt} style:transform={glide}>
       <defs>
         <pattern id="squares" patternUnits="userSpaceOnUse" width={size} height={size} x={scene.dx*size/100} y={scene.dy*size/100}>
-          <path d={'M0 '+size+' V0 H'+size} fill="none" stroke={scene.gridInk||(map?.image?'var(--on-art)':'var(--ink)')} stroke-width={size*.046*scene.gridWidth/100} opacity={scene.opacity/100}/>
+          <path d={'M0 '+size+' V0 H'+size} fill="none" stroke={scene.gridInk||(image?'var(--on-art)':'var(--ink)')} stroke-width={size*.046*scene.gridWidth/100} opacity={scene.opacity/100}/>
         </pattern>
         <pattern id="veil" patternUnits="userSpaceOnUse" width={size*.4} height={size*.4} patternTransform="rotate(45)">
           <rect width={size*.4} height={size*.4} fill="var(--mat-dark)" fill-opacity={table.shade/100}/>
-          {#if table.stripes}<line x1="0" y1="0" x2="0" y2={size*.4} stroke="var(--brass)" stroke-opacity=".3" stroke-width={size*.07}/>{/if}
+          <line x1="0" y1="0" x2="0" y2={size*.4} stroke="var(--brass)" stroke-opacity=".3" stroke-width={size*.07}/>
         </pattern>
         <Mist id="mist" {scene} {height} live={brush}/>
       </defs>
-      <rect width="1200" {height} fill="var(--bg-note)"/>
-      {#if map?.image}<image href={app.asset(map.image)} width="1200" {height}/>{/if}
-      {#if scene.light!=='day'}<rect class="tint" width="1200" {height} pointer-events="none" fill={lights[scene.light][1]} fill-opacity={scene.lightStrength/100}/>{/if}
+      <rect width="1200" {height} fill={moving?'transparent':'var(--bg-note)'}/>
+      {#if image&&!moving}<image href={picturePath} width="1200" {height}/>{/if}
+      {#if scene.light!=='day'&&!moving}<rect class="tint" width="1200" {height} pointer-events="none" fill={lights[scene.light][1]} fill-opacity={scene.lightStrength/100}/>{/if}
       {#if scene.show&&!aligning}<rect width="1200" {height} fill="url(#squares)"/>{/if}
       {#each scene.walls as wall,i}
         <g fill="none" stroke-linecap={wall.bend?'butt':'square'} data-wall={i} data-door={wall.door?i:undefined} class:door={wall.door&&tool==='Move'} class:wall={!wall.door} class:chosen={wall===chosen}>
@@ -836,8 +889,8 @@
         </g>
       {/if}
       {#each scene.tokens as t (t.id)}
-        {@const c=t.combat?initiative.combat.list.find(v=>v.id===t.combat):undefined}
-        {@const active=!!c && c.id===initiative.current?.id}
+        {@const c=initiative.find(t.combat)}
+        {@const active=!!c && initiative.isCurrent(c.id)}
         {@const portrait=t.page?app.pageById.get(t.page)?.banner:undefined}
         {@const d=size*(t.cells??1)}
         <g transform={'translate('+t.x+','+t.y+')'} data-token={t.id}>
@@ -860,14 +913,14 @@
           {/if}
         </g>
       {/each}
-      {#each scene.notes as n,i (n.id)}
-        {@render marker(n,markerScale,n.id,i)}
+      {#each scene.notes as n (n.id)}
+        {@render marker(n,markerScale,n.id)}
       {/each}
       {#if hover&&tool==='Note'}<g opacity=".55" pointer-events="none">{@render marker({...hover,kind:noteKind},markerScale)}</g>{/if}
       {#if frame&&unit}
         {@const {x,y,width,height}=frame}
-        <!-- The faint edge keeps it visible on grey stone. -->
-        <rect {x} {y} {width} {height} pointer-events="none" fill="#5c5d62" fill-opacity=".3" stroke="#e4e4e6" stroke-opacity=".6" stroke-width={1.25/unit}/>
+        <!-- The faint edge keeps it visible on grey stone. Nothing is shaded when the whole map fits. -->
+        <rect {x} {y} {width} {height} pointer-events="none" fill="#5c5d62" fill-opacity={x<=0&&y<=0&&x+width>=1200&&y+height>=mapHeight?0:.3} stroke="#e4e4e6" stroke-opacity=".6" stroke-width={1.25/unit}/>
         <g data-frame class="grab">
           <title>What the TV shows. Drag the edge to move it.</title>
           <rect {x} {y} {width} {height} fill="none" stroke="transparent" stroke-width={22/unit} pointer-events="stroke"/>
@@ -902,8 +955,9 @@
         </g>
       {/if}
     </svg>
+    </div>
     {#if table.skyHere&&scene.weather!=='none'}<div class="sky" style:clip-path={`inset(${Math.max(0,corner0.y)}px ${Math.max(0,room.w-corner0.x-1200*unit)}px ${Math.max(0,room.h-corner0.y-height*unit)}px ${Math.max(0,corner0.x)}px)`}><Weather kind={scene.weather} strength={scene.weatherStrength} wind={scene.wind}/></div>{/if}
-    {#if table.rail}<ToolRail groups={rail} bind:open={shelf} names={table.names}/>{/if}
+    {#if table.rail}<ToolRail groups={rail} bind:open={shelf}/>{/if}
     {#if (tool!=='Move'||gridOpen)&&!wheel}
       <ToolBar icon={inHand.icon} name={inHand.name} hint={inHand.hint} picks={inHand.picks} beside={!!shelf} card={listing||!!note||!!chosen} done={()=>mode('Move')} children={hasOptions?options:undefined}/>
     {/if}
@@ -925,7 +979,8 @@
     {/if}
     {#if initiative.current&&!listing&&table.turnBar}
       {@const active=scene.tokens.find(t=>t.combat===initiative.current?.id)}
-      <div class="corner turn" class:beside={table.rail} class:named={table.rail&&table.names} class:further={!!shelf}>
+      <div class="corner turn" class:beside={table.rail} class:further={!!shelf}>
+        {#if initiative.others.length}<button title="Show the next fight" onclick={nextFight}>{initiative.combat.name}</button>{/if}
         <span>Round {initiative.combat.round}</span>
         {#if active}<button title="Find on the map" onclick={()=>focusToken(active)}>{initiative.current.name}</button>{:else}<b>{initiative.current.name}</b>{/if}
         <button class="next" onclick={()=>initiative.next()}>{initiative.combat.paused?'Resume':'Next turn'}</button>
@@ -936,9 +991,9 @@
     </div>
   </div>
   {#if settings}
-    <VttSettings bind:scene at={settingsAt} own={app.settings[ownScenery] as string|undefined} {pickScenery} {table} {change} {save} cover={fog} {basics} onclose={()=>{settings=false;settingsAt=''}}
+    <VttSettings bind:scene own={!!app.settings[ownScenery]} {save} {basics} onclose={()=>settings=false}
       align={()=>{mode('Move');settings=false;gridOpen=aligning=true}}
-      start={()=>app.setSetting('vttStartV1',startFrom($state.snapshot(scene))).then(()=>app.notify('New battlemaps will start like this one.')).catch(()=>app.notify('Could not save that.','error'))}/>
+      start={()=>app.setSetting('vttStartV1',startFrom($state.snapshot(scene))).then(()=>app.notify('New battlemaps will use these settings.')).catch(()=>app.notify('Could not save that.','error'))}/>
   {/if}
   {#if (listing||selected||note||chosen)&&!tv.panel&&!settings}
   <aside bind:this={panel} class:peek={!listing} class:peek2={!!chosen&&!note} class:writes={!!note} class:wide={!!note&&wide}>
@@ -981,7 +1036,7 @@
           {#if c.temp}<span>{c.temp} temp HP</span>{/if}
           <select class="input" aria-label="Toggle condition" onchange={e=>{initiative.toggleCondition(c.id,e.currentTarget.value);e.currentTarget.value=''}}>
             <option value="" disabled selected>Conditions</option>
-            {#each CONDITIONS as cond}<option value={cond}>{c.conditions.includes(cond)?'Remove ':'Add '}{cond}</option>{/each}
+            {#each initiative.choices(c.conditions) as cond}<option value={cond}>{c.conditions.includes(cond)?'Remove ':'Add '}{cond}</option>{/each}
           </select>
           {#if c.conditions.length}<span>{c.conditions.join(', ')}</span>{/if}
           <div class="actions">
@@ -989,6 +1044,9 @@
             <input type="number" aria-label="Damage or healing" min="1" bind:value={amount}/>
             <button class="btn small" disabled={!amount||amount<1} onclick={()=>initiative.hurt(c.id,-amount)}>+{amount} HP</button>
           </div>
+        {:else if away}
+          <span>Fighting in {away.name}.</span>
+          <button class="btn" onclick={()=>initiative.view(away.id!)}>Show that fight</button>
         {:else}
           <label><input type="checkbox" bind:checked={token.foe} onchange={save}/> Hostile token</label>
           <button class="btn" onclick={()=>link(token)}>Add to initiative</button>
@@ -1000,18 +1058,10 @@
     {#if listing}
     <section>
       <h3><Icon name="notebook-text" size={15}/> Notes on this map</h3>
-      {#each scene.notes as n,i (n.id)}
-        <div class="line" class:over={n.done}><button class="entry" onclick={()=>findNote(n)}><span class="mark" style:--kind={kindOf(n).ink}><Icon name={kindOf(n).icon} size={14}/></span><span class="cut">{table.noteNumbers?i+1+'. ':''}{noteTitle(n)}</span></button><button class="off" title="Remove note" aria-label="Remove note" onclick={()=>removeNote(n)}><Icon name="trash-2" size={14}/></button></div>
+      {#each scene.notes as n (n.id)}
+        <div class="line" class:over={n.done}><button class="entry" onclick={()=>findNote(n)}><span class="mark" style:--kind={kindOf(n).ink}><Icon name={kindOf(n).icon} size={14}/></span><span class="cut">{noteTitle(n)}</span></button><button class="off" title="Remove note" aria-label="Remove note" onclick={()=>removeNote(n)}><Icon name="trash-2" size={14}/></button></div>
       {:else}<span class="aside">Right-click the map and choose Note, or drag a note here from the sidebar.</span>{/each}
     </section>
-    {#if scene.areas.length}
-      <section>
-        <h3><Icon name="flame" size={15}/> Areas on the map</h3>
-        {#each scene.areas as area (area.id)}
-          <div class="entry"><i style:background={area.ink}></i>{areaSize(area,scene)}<button class="off" title="Remove area" onclick={()=>erase(area.id)}><Icon name="trash-2" size={14}/></button></div>
-        {/each}
-      </section>
-    {/if}
     <details bind:open={tokensOpen}>
       <summary>Creature tokens{scene.tokens.length?' · '+scene.tokens.length:''}</summary>
       <section>
@@ -1022,6 +1072,7 @@
         {/each}
       </div>
       <label><input type="checkbox" bind:checked={scene.labels} onchange={save}/> Show names on map</label>
+      <label><input type="checkbox" bind:checked={scene.bars} onchange={save}/> Show health bars</label>
       {#each scene.tokens as t}
         <button class="entry" class:chosen={current===t.id} onclick={()=>focusToken(t)}>
           <i style:background={t.foe?'var(--foe)':'var(--ally)'}></i>{t.name}
@@ -1052,14 +1103,17 @@
 .corner{left:12px;bottom:12px}
 .corner.right{left:auto;right:12px}
 .corner.turn{top:12px;bottom:auto;padding-left:12px;gap:8px}
-.corner.beside{left:66px}.corner.named{left:84px}.corner.further{left:220px}
+.corner.beside{left:66px}.corner.further{left:220px}
 /* Fainter than on the TV: the DM has to read the map through it. */
 .sky{opacity:.8;position:absolute;inset:0;overflow:hidden;pointer-events:none}
 .tint{mix-blend-mode:multiply}
 .corner button{padding:5px 10px;border-radius:16px;color:var(--ink-2)}
 .corner b{padding:0 10px}
 .corner .next{color:var(--accent);font-weight:600}
-.lift{position:absolute;pointer-events:none;box-shadow:0 10px 40px #0006,0 2px 8px #0005}
+.glide{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform}
+div.glide{pointer-events:none}
+svg.glide{overflow:visible}
+.lift{position:absolute;inset:0;box-shadow:0 10px 40px #0006,0 2px 8px #0005}
 .mat{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;user-select:none}
 .mat.aim{cursor:crosshair}
 button{font:inherit;color:inherit}
@@ -1083,9 +1137,7 @@ button{font:inherit;color:inherit}
 .mat.removing :is([data-note],[data-token],[data-party],[data-wall],[data-area]){cursor:pointer}
 .mat.removing :is([data-note],[data-token],[data-party],[data-wall],[data-area]):hover{opacity:.4}
 .marker,.mark{color:color-mix(in srgb,var(--kind) 82%,var(--ink))}
-.marker rect,.marker circle{fill:var(--bg-note);stroke:currentColor}
-.marker circle{stroke-width:1.5}
-.marker text{fill:var(--ink);font-weight:700}
+.marker rect{fill:var(--bg-note);stroke:currentColor}
 .marker svg{pointer-events:none}
 .over{opacity:.6}
 .mark{flex:none;display:grid;place-items:center;width:24px;height:24px;border:1.5px solid;border-radius:5px}

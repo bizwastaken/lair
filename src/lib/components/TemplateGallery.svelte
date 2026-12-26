@@ -1,14 +1,16 @@
 <script lang="ts">
   // Template gallery: start a page from a guided template (built in, or saved
   // from one of your own pages), or from a type's blank page.
-  import {untrack} from 'svelte';
   import {toolkit} from '../toolkit.svelte';
   import { app } from '../store.svelte';
   import {isWorldFact} from '../props/reference';
   import { cardTypeIds, starterBody, SESSION_BODY } from '../seed';
   import { isPartyMember, legacyRole } from '../noteFolders';
   import { calloutBlocks } from '../callouts';
-  import { customiseTemplate, matchesTemplate, splitSections } from '../templates';
+  import { customiseTemplate, matchesTemplate, sessionDefaults, sessionLayouts, splitSections } from '../templates';
+  import { carryPlan, planNote, readDraft, sessionTitle, wholePlan, type Draft, type SessionPlan } from '../sessionPlan';
+  import { fmtIso } from '../calendar';
+  import { extractLinks, WIKILINK } from '../links';
   import type { Template } from '../templates';
   import Icon from './Icon.svelte';
 
@@ -19,7 +21,10 @@
   let fields = $state<string[]>([]);
   let blocks = $state<string[]>([]);
   let query = $state('');
-  let mine = $state(untrack(() => app.prefs.templatesMine));
+  let mine = $state(false);
+  // Opened with Plan a session: the note becomes the next planned session.
+  let planned = $state(false);
+  let carry = $state(true);
   const people = $derived(cardTypeIds(app.types).get('character'));
   const list = $derived(app.templatesFor(filter === '_party' ? null : filter).filter(t => {
     if (!app.typeById.has(t.typeId) || (mine && !t.custom) || !matchesTemplate(t,query)) return false;
@@ -31,9 +36,21 @@
   $effect(()=>{
     if(!toolkit.templateFilter)return;
     filter=toolkit.templateFilter.typeId;
+    planned=!!toolkit.templateFilter.planning;carry=true;
     toolkit.templateFilter=undefined;
     chosen=null;query='';mine=false;selectedId='';
   });
+  const session = $derived(cardTypeIds(app.types).get('session') ?? 'session');
+  const planning = $derived(planned && filter === session);
+  const draft = $derived(readDraft(app.settings.sessionPlanV1 as Draft | SessionPlan | null, app.pageById, fmtIso(app.today)));
+  const unfinished = $derived.by((): Template | undefined => {
+    if (!planning || !wholePlan(draft.body)) return;
+    const layout = app.templatesFor(session).find(t => !t.custom && t.id === draft.layout);
+    return { ...layout, id: '_plan', typeId: session, icon: 'feather', name: draft.title.trim() || 'Your unfinished plan',
+      description: 'The plan you already started. Everything you wrote is kept.', body: draft.body };
+  });
+  const lines = $derived(planning && !wholePlan(draft.body) ? draft.body.split(/\r?\n/).map(l => l.trim()).filter(Boolean) : []);
+  const plain = (line: string) => line.replace(/^[-*+]\s+(?:\[.\]\s+)?/, '').replace(WIKILINK, (_, title, alias) => alias || title);
   const outline = (t: Template) => splitSections(t.body).filter((s) => s.heading);
 
   let selectedId = $state('');
@@ -48,7 +65,8 @@
     };
     if (type.id===cardTypeIds(app.types).get('session')) {
       const first=app.kind==='oneshot'?'one-shot':'campaign-session';
-      const ordered=[...list].sort((a,b)=>Number(b.id===first)-Number(a.id===first)||Number(a.id==='scene')-Number(b.id==='scene'));
+      const ordered=list.filter(t=>!planning||t.subtype!=='Scene').sort((a,b)=>Number(b.id===first)-Number(a.id===first)||Number(a.id==='scene')-Number(b.id==='scene'));
+      if (unfinished&&matchesTemplate(unfinished,query)) ordered.unshift(unfinished);
       if (blank.body.trim()===SESSION_BODY.trim()) return ordered;
       blank.name='Default session';
       blank.description='Use the session layout set in this campaign.';
@@ -56,7 +74,6 @@
     }
     return matchesTemplate(blank,query) ? [blank,...list] : list;
   });
-  const sessionId=$derived(cardTypeIds(app.types).get('session'));
   const selected = $derived(options.find(t=>t.id===selectedId) ?? options[0]);
   function configure(t: Template) {
     chosen = t;
@@ -68,13 +85,30 @@
     if (creating) return;
     creating = true;
     try {
-      if(!t.subtype){
-        await app.chooseNote(t.typeId,{template:t});
-        if(app.gallery)return;
-      }else await app.createFrom(t);
+      // Null when naming was cancelled: the template stays open.
+      if(planning){if(!await plan(t))return}
+      else if(!t.subtype){
+        if(await app.chooseNote(t.typeId,{template:t})===null||app.gallery)return;
+      }else if(!await app.createFrom(t))return;
       chosen = null;
     } catch { app.notify('Could not create the page.', 'error'); }
     finally { creating = false; }
+  }
+  async function plan(t: Template) {
+    const whole = t.id === '_plan', used = whole || (carry && !!lines.length);
+    const body = used && !whole ? carryPlan(t.body, draft.body) : t.body;
+    const count = app.pages.filter(p => p.type_id === session && p.subtype !== 'Scene').length;
+    const title = draft.title.trim();
+    const quest = cardTypeIds(app.types).get('quest') ?? 'quest';
+    const quests = extractLinks(body, {}).flatMap(name => app.pageByTitle.get(name) ?? []).filter(p => p.type_id === quest);
+    const day = fmtIso(app.today);
+    const named = used && !app.pageByTitle.has(title.toLowerCase()) ? title : '';
+    const note = planNote({ title: named, day: whole ? draft.day : day, body }, sessionTitle(count, app.pageByTitle), quests);
+    const made = await app.createFrom({ ...t, body }, named, { ...sessionDefaults(sessionLayouts[0], day), ...note.props });
+    if (!made) return false;
+    planned = false;
+    if (used) await app.setSetting('sessionPlanV1', null);
+    return true;
   }
   function properties(t: Template) {
     const base=app.typeById.get(t.typeId)?.fields.filter(f=>!f.subtypes?.length||f.subtypes.includes(t.subtype??'')) ?? [];
@@ -162,7 +196,7 @@
             </div>
             <div class="actions">
               <button class="btn small" disabled={creating} onclick={()=>configure(selected)}>Customise</button>
-              <button class="btn small primary" disabled={creating} onclick={()=>create(selected)}><Icon name="plus" size={14}/>Create {selected.typeId===sessionId?'session':'page'}</button>
+              <button class="btn small primary" disabled={creating} onclick={()=>create(selected)}><Icon name="plus" size={14}/>Create {selected.typeId===session?'session':'page'}</button>
             </div>
           </header>
           {#if selected.custom}
@@ -170,12 +204,17 @@
             <label class="own">What it’s for
               <input class="input" value={own.description} placeholder="One line to remind you when to use it" onchange={e=>app.explainTemplate(own.id,e.currentTarget.value)}/>
             </label>
-          {:else if selected.typeId!==sessionId}<p class="about">{selected.description}</p>{/if}
+          {:else if selected.typeId!==session}<p class="about">{selected.description}</p>{/if}
           {#if props.length}
-            <details open={selected.typeId!==sessionId}>
+            <details open={selected.typeId!==session}>
               <summary>Infobox · {props.length} fields</summary>
               <div class="props">{#each props as name}<span>{name}</span>{/each}</div>
             </details>
+          {/if}
+          {#if lines.length}
+            <label class="carry"><input type="checkbox" bind:checked={carry}/>
+              <span>Add what you saved for this session<small>{lines.slice(0,4).map(plain).join(' · ')}{lines.length>4?` · ${lines.length-4} more`:''}</small></span>
+            </label>
           {/if}
           <h3>Sections</h3>
           <ol>
@@ -222,6 +261,8 @@
   h2{font:600 30px/1.1 var(--font-display);color:var(--ink);margin:8px 0 0}
   h3{font:650 11px var(--font-ui);letter-spacing:.1em;text-transform:uppercase;color:var(--h1);margin:24px 0 12px}
   .about{margin:14px 0 0;font:14.5px/1.5 var(--font-ui);color:var(--ink)}
+  .carry{display:flex;gap:9px;align-items:baseline;margin-top:14px;font-size:14px;cursor:pointer}
+  .carry small{display:block;margin-top:3px;font-size:13px;line-height:1.5;color:var(--ink-2)}
   .own{display:block;margin-top:14px;font-size:13px;color:var(--ink-2)}
   .own input{width:100%;margin-top:5px}
   .props{flex-wrap:wrap;gap:5px}

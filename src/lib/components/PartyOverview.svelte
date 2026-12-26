@@ -23,7 +23,7 @@
   let undo=$state.raw<{previous:PartyDesk;section:string}|null>(null);
   const location=$derived(desk.location?.note?app.pageById.get(desk.location.note):undefined);
 
-  const spot=$derived(liveSpot(desk));
+  const place=$derived(location || !liveSpot(desk) ? desk.location : undefined);
 
   async function save(next:PartyDesk,section=''){
     if(busy)return false;
@@ -79,21 +79,19 @@
       <h2>Roster <small>{members.length}</small></h2>
       <div class="where">
         {@render restore('location')}
-        <Icon name="map-pin" size={14}/>
         {#if location}
           <button data-preview={location.id} onclick={()=>app.openSplit(location!.id)}>{location.title}</button>
-        {:else if desk.location}
-          <span>{desk.location.name}</span>
+        {:else if place}
+          <span>{place.name}</span>
         {/if}
-        {#if spot}<span aria-hidden="true">›</span><button title="Find the party on the map" onclick={()=>app.go({name:'map',id:spot!.map,pin:'party'})}>{(spot.note&&app.pageById.get(spot.note)?.title)||spot.name||'On the map'}<Icon name="map" size={13}/></button>{/if}
         <button title="Set party location" aria-label="Set party location" onclick={()=>editingPlace=!editingPlace}>
-          {#if desk.location}<Icon name="pencil" size={13}/>{:else}Set party location{/if}
+          {#if place}<Icon name="pencil" size={13}/>{:else}Set party location{/if}
         </button>
       </div>
     </header>
     {#if editingPlace}
-      <PartyEntry label="Current party location" choices={locations} initial={desk.location} save={setPlace} cancel={()=>editingPlace=false} {busy}/>
-      {#if desk.location}<button class="clear" disabled={busy} onclick={()=>setPlace()}>Clear party location</button>{/if}
+      <PartyEntry label="Current party location" choices={locations} initial={place} save={setPlace} cancel={()=>editingPlace=false} {busy}/>
+      {#if place}<button class="clear" disabled={busy} onclick={()=>setPlace()}>Clear party location</button>{/if}
     {/if}
     {#each members as member (member.id)}
       <PartyMember {restore} {member} {kinds} {quests} {busy} goals={desk.objectives[member.id]??[]}

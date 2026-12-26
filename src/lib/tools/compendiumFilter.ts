@@ -20,7 +20,7 @@ export function typesOf(e:Entry):string[]{
 }
 const placesOf=(e:Entry)=>list(e.data.environment).map(x=>String(x).replace(/^planar, /,'').toLowerCase()).filter(x=>x!=='any');
 // Imported packs list subclasses beside classes; only the plain class names are useful here.
-const classesOf=(e:Entry)=>list(e.data.classes).map(String).filter(c=>/^[a-z]+$/i.test(c)).map(c=>c.toLowerCase());
+export const classesOf=(e:Entry)=>list(e.data.classes).map(String).filter(c=>/^[a-z]+$/i.test(c)).map(c=>c.toLowerCase());
 const itemKind=(e:Entry)=>{
   if(e.kind!=='item')return e.kind;
   const t=words(e.data.type).toLowerCase();

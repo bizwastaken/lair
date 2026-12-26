@@ -20,12 +20,15 @@
     const beside=(trigger.closest('aside')?.getBoundingClientRect().left??0)-width-8;
     if(beside>=8){
       const top=Math.max(8,Math.min(at.top,view.innerHeight-480));
-      panel.style.left=beside+'px';panel.style.top=top+'px';panel.style.maxHeight=view.innerHeight-top-12+'px';
+      panel.style.bottom='auto';panel.style.left=beside+'px';panel.style.top=top+'px';panel.style.maxHeight=view.innerHeight-top-12+'px';
       return;
     }
     panel.style.left=Math.max(8,Math.min(at.right-width,view.innerWidth-width-8))+'px';
-    panel.style.top=at.bottom+6+'px';
-    panel.style.maxHeight=Math.max(200,view.innerHeight-at.bottom-18)+'px';
+    // Low on the page there is more room above the button.
+    const below=view.innerHeight-at.bottom-18,above=at.top-14,up=below<360&&above>below;
+    panel.style.top=up?'auto':at.bottom+6+'px';
+    panel.style.bottom=up?view.innerHeight-at.top+6+'px':'auto';
+    panel.style.maxHeight=(up?above:Math.max(200,below))+'px';
   }
   function settings(){panel?.hidePopover();app.go({name:'settings',tab:'core:'+module!.id})}
 </script>

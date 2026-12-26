@@ -12,7 +12,7 @@ test('zoom treats line and pixel input alike and caps jumps in both directions',
 test('the wheel stays in view, and only shrinks when there is no room',()=>{
   assert.deepEqual(seat({x:500,y:400},{w:1000,h:800}),{x:500,y:400,scale:1});
   const corner=seat({x:0,y:800},{w:1000,h:800});
-  assert.deepEqual(corner,{x:118,y:650,scale:1});
+  assert.deepEqual(corner,{x:rings.size+8,y:800-rings.size-40,scale:1});
   const small=seat({x:10,y:10},{w:200,h:700});
   assert.ok(small.scale<1&&small.x===100);
 });

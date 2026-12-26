@@ -1,4 +1,5 @@
 <script lang="ts">
+  import {mapStill} from '../../lib/mapFile';
   // Only the DM sees this: what is over the map on the TV, from any screen.
   import {tv} from './tv.svelte';
   import Icon from '../../lib/components/Icon.svelte';
@@ -7,7 +8,7 @@
 </script>
 {#if tv.open&&tv.card}
   <div class="onair" role="group" aria-label="On the TV" style:right={offset+16+'px'}>
-    {#if tv.card.kind==='picture'}<img src={tv.card.src} alt=""/>{:else}<Icon name="scroll-text" size={18}/>{/if}
+    {#if tv.card.kind==='picture'}<img src={tv.card.under?mapStill(tv.card.under.image):tv.card.src} alt=""/>{:else}<Icon name="scroll-text" size={18}/>{/if}
     <span><strong>On the TV</strong>{tv.card.title||(tv.card.kind==='picture'?'Picture':'Handout')}
       {#if tv.card.kind==='handout'&&tv.crowded}<em>Too long to fit. Split it into two handouts.</em>{/if}
     </span>

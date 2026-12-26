@@ -107,7 +107,7 @@ export function colours(style:VaultStyle){
   const accent=legible(style.accent||paperInk||p.accent,surface);
   const onAccent=contrast(p.onAccent,accent)>=4.5?p.onAccent:luminance(accent)>.18?'#000000':'#ffffff';
   const hover=mix(accent,light?'#000000':'#ffffff',.11);
-  const h=p.h.map(c=>style.mono?accent:legible(paperInk?mix(c,paperInk,.7):c,p.note));
+  const h=p.h.map(c=>legible(paperInk?mix(c,paperInk,.7):c,p.note));
   return {...p,h,accent,onAccent,accentLite:contrast(hover,onAccent)>=4.5?hover:accent,
     link:style.accent||paperInk?accent:legible(p.link,surface),faint:legible(p.faint,surface)};
 }
@@ -118,7 +118,7 @@ export function trim(style:VaultStyle){
   const p=colours(style);
   if(style.theme==='parchment'&&style.ink==='manuscript'&&!style.accent)return {binding:'#36231e',brass:'#e8b46e',art:'#ffda97'};
   const binding=style.theme==='dark'?p.app:legibleUnder(mix(p.accent,'#17120f',.62),ON_ART);
-  return {binding,brass:style.theme==='parchment'?mix(p.accent,ON_ART,.5):p.accent,art:mix(p.accent,ON_ART,.72)};
+  return {binding,brass:style.theme==='dark'?p.accent:legible(mix(p.accent,ON_ART,.5),binding),art:mix(p.accent,ON_ART,.72)};
 }
 const ON_ART='#fff6e4';
 /** Darken a background until light text reads clearly on it. */
@@ -135,15 +135,9 @@ export function applyPalette(style:VaultStyle) {
   const {corners}=style;
   const light=style.theme!=='dark',parchment=style.theme==='parchment';
   root.classList.toggle('manuscript',parchment);
-  root.classList.toggle('line-highlight',style.activeLine);
   root.classList.toggle('calm',style.calm);
-  root.classList.toggle('striped',style.stripes);
-  root.classList.toggle('box-left',style.boxLeft);
   root.classList.toggle('hide-hints',!style.hints);
-  root.classList.toggle('large-checks',style.largeChecks);
-  root.classList.toggle('readable-done',style.readableDone);
   root.dataset.headings=style.headings;
-  root.dataset.tabs=style.tabs;
   root.classList.toggle('theme-cards',style.cards==='theme');
   const p=colours(style);
   const r=root.style;
@@ -154,8 +148,7 @@ export function applyPalette(style:VaultStyle) {
   set('--note-leading',String(style.spacing));
   set('--text-width',style.width+'px');
   set('--box-width',style.boxWidth+'px');
-  set('--scroll-width',style.scroll+'px');
-  set('--stripe',style.stripes?'color-mix(in srgb,var(--ink) 4%,var(--bg-raised))':'var(--bg-raised)');
+  set('--stripe','color-mix(in srgb,var(--ink) 4%,var(--bg-raised))');
   set('--nav-bg',parchment?'var(--binding)':p.side);
   set('--nav-ink',parchment?'var(--on-art)':p.text);
   const {binding,brass,art}=trim(style);

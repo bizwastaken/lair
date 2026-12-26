@@ -1,7 +1,6 @@
 @import './lib/callouts.css';
 @import '@fontsource-variable/inter/opsz.css';
-@import '@fontsource-variable/newsreader/opsz.css';
-@import '@fontsource-variable/newsreader/opsz-italic.css';
+@import './newsreader.css';
 /* Lettering for book covers. Each file loads only when a cover uses it. */
 @import '@fontsource-variable/cinzel/index.css';
 @import '@fontsource-variable/orbitron/index.css';
@@ -136,8 +135,8 @@ a {
 }
 
 ::-webkit-scrollbar {
-  width: var(--scroll-width,10px);
-  height: var(--scroll-width,10px);
+  width: 10px;
+  height: 10px;
 }
 ::-webkit-scrollbar-thumb {
   background: color-mix(in srgb, var(--ink) 12%, transparent);
@@ -182,7 +181,6 @@ h4,
   color: var(--ink-2);
   font-size: 12.5px;
   letter-spacing: 0.01em;
-  transition: all 0.18s ease;
   white-space: nowrap;
 }
 .chip:hover {
@@ -208,7 +206,6 @@ h4,
   color: var(--ink-2);
   border: 1px solid var(--line);
   background: var(--glass-soft);
-  transition: all 0.15s ease;
 }
 .btn:hover {
   color: var(--ink);
@@ -263,7 +260,6 @@ h4,
   background: var(--bg-input);
   color:var(--ink);
   outline: none;
-  transition: border-color 0.15s;
 }
 .input:focus {
   border-color: color-mix(in srgb, var(--accent) 50%, transparent);
@@ -300,13 +296,14 @@ kbd {
   color: var(--ink-3);
 }
 
+/* Movement is decoration: what opens is readable from the first frame, and hovering answers at once. */
 .fade-in {
-  animation: fade-in 0.45s ease both;
+  animation: fade-in 0.14s ease-out both;
 }
 @keyframes fade-in {
   from {
-    opacity: 0;
-    transform: translateY(6px);
+    opacity: 0.5;
+    transform: translateY(4px);
   }
 }
 
@@ -434,7 +431,6 @@ kbd {
   color: var(--link);
   text-decoration: none;
   border-bottom: 1px solid color-mix(in srgb, var(--link) 35%, transparent);
-  transition: border-color 0.15s;
 }
 .wikilink:hover {
   border-bottom-color: currentColor;
@@ -564,6 +560,8 @@ kbd {
   --paper-shadow:0 2px 4px #452a1008;
 }
 html.dragging-tab,html.dragging-tab *{cursor:grabbing!important;user-select:none}
+dialog[data-movable] header{cursor:grab;touch-action:none;user-select:none}
+dialog[data-movable] header:active{cursor:grabbing}
 html.still *,html.still *::before,html.still *::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 .input::placeholder { color:var(--ink-3); }
 .main .painted-title {
@@ -578,14 +576,9 @@ html.still *,html.still *::before,html.still *::after{animation-duration:.01ms!i
 
 /* Shared vault styles for the editor, previews and detached panes. */
 .main .doc .prose{max-width:100%;font-size:var(--note-size);line-height:var(--note-leading);font-family:var(--note-font)}
-html[data-tabs=bottom] .rail .note.active{box-shadow:inset 0 -2px var(--accent)}
-html.striped .prose table tbody tr:nth-child(even){background:var(--stripe)}
+html .prose table tbody tr:nth-child(even){background:var(--stripe)}
 html.calm :is(.toolbar,.rail,.crumbs):not(:hover,:focus-within){opacity:.68}
-html.line-highlight .live .cm-writing:not(.cm-callout){background-color:color-mix(in srgb,var(--accent) 7%,transparent)}
 html.hide-hints .live .cm-hint{color:transparent;font-size:0;line-height:12px;min-height:12px}
-html.large-checks :is(.cm-check,.prose input[type=checkbox],.sample-check){width:20px;height:20px;vertical-align:-1.5px}
-html.large-checks :is(.cm-check,.prose input[type=checkbox],.sample-check)::before{width:15px;height:15px}
-html.readable-done .live .cm-done{color:var(--ink);text-decoration:none}
 html[data-headings=plain] :is(.live .cm-h,.prose h2,.prose h3,.sample-heading){border-bottom:none}
 html[data-headings=band] :is(.live .cm-h,.prose h2,.prose h3,.sample-heading){
   background:color-mix(in srgb,currentColor 9%,transparent);
@@ -595,3 +588,16 @@ html[data-headings=band] :is(.live .cm-h,.prose h2,.prose h3,.sample-heading){
   padding-block:.24em;
 }
 html[data-headings=underline] .live .cm-h3{border-bottom:1px solid color-mix(in srgb,var(--h3) 35%,transparent)}
+/* The banner on every page but notes: edge to edge, with the title and buttons on it in line with
+   the page below. With .lap the first row of cards sits half on it. The page sets --side. */
+.main .page-banner{position:relative;isolation:isolate;overflow:hidden;box-sizing:border-box;display:flex;flex-wrap:wrap;align-items:flex-end;align-content:flex-end;gap:10px;flex-shrink:0;
+  width:auto;margin:0;min-height:var(--banner-height,clamp(150px,15cqw,240px));padding:18px var(--side) 14px;border:0}
+.main .page-banner.lap{min-height:var(--banner-height,clamp(236px,21cqw,360px));padding-bottom:98px}
+.main .page-banner.lap+*{position:relative;z-index:1;margin-top:-84px}
+.main .page-banner :is(h1,h2,.muted){color:var(--on-art);text-shadow:0 1px 5px var(--binding)}
+.main .page-banner .btn:not(.primary){color:var(--ink);background:var(--bg-raised);border-color:var(--line-strong)}
+.main .page-banner .btn:not(.primary):hover{border-color:var(--accent)}
+.main .page-banner .chip{color:var(--on-art);background:color-mix(in srgb,var(--binding) 76%,transparent);border-color:color-mix(in srgb,var(--on-art) 40%,transparent)}
+.main .page-banner .chip.on{color:var(--accent-ink);background:var(--accent);border-color:var(--accent)}
+/* The empty space beside a title must not block the banner controls behind it. */
+.main .page-banner :is(h1,.heading){pointer-events:none}

@@ -1,8 +1,11 @@
 <script lang="ts">
   import Currency from '../tools/Currency.svelte';
   import ReferenceBrowser from '../tools/ReferenceBrowser.svelte';
+  import SpellSearch from '../tools/SpellSearch.svelte';
+  import ItemSearch from '../tools/ItemSearch.svelte';
+  import PartyInventory from '../tools/PartyInventory.svelte';
   import StatBuilder from '../tools/StatBuilder.svelte';
-  import Encounters from '../tools/Encounters.svelte';
+  import EncounterBuilder from '../tools/EncounterBuilder.svelte';
   import ThreadsTool from '../tools/ThreadsTool.svelte';
   import Shops from '../tools/Shops.svelte';
   import ToolOptions from '../settings/ToolOptions.svelte';
@@ -28,8 +31,9 @@
   import RulesWidget from '../widgets/RulesWidget.svelte';
   let { tool, close }: {tool:Tool; close:()=>void} = $props();
   const wide=$derived(wideTool(tool)&&(!inDock(tool)||detached[tool.name]));
-  const parts=$derived(app.prefs.travelParts);
   const popped=$derived(detached[tool.name]);
+  let browsing=$state(false);
+  $effect(()=>{if(toolkit.creature)browsing=false});
   const following=$derived.by(()=>{
     if(tool.name!=='Creatures'||!app.prefs.creatureFollow)return;
     const c=initiative.combat;
@@ -56,17 +60,22 @@
     {:else if tool.name==='Initiative'}
       <InitiativeWidget inspect={inspectCreature} paired/>
     {:else if tool.name==='Creatures'}
-      {#if !dock.query&&(toolkit.creature||following)}
+      {#if toolkit.creature||following}
         <div class="follow">
-          {#if toolkit.creature}
-            <button class="btn small ghost" onclick={()=>toolkit.creature=undefined}><Icon name="x" size={13}/>{following?'Follow turns':'Browse creatures'}</button>
-          {:else if following}
-            <span>{following.id===initiative.current?.id?'Current turn':'Next creature'}</span>
-            <button class="btn small ghost" onclick={()=>inspectCreature(following!.slug!)}><Icon name="pin" size={13}/>Hold creature</button>
+          {#if toolkit.creature||!browsing}
+            <button class="btn small ghost" onclick={()=>{browsing=true;toolkit.creature=undefined}}><Icon name="arrow-left" size={13}/>Browse creatures</button>
+          {/if}
+          {#if following}
+            {#if toolkit.creature||browsing}
+              <button class="btn small ghost" onclick={()=>{browsing=false;toolkit.creature=undefined;dock.query=''}}>Follow turns</button>
+            {:else}
+              <span>{following.id===initiative.current?.id?'Current turn':'Next creature'}</span>
+              <button class="btn small ghost" onclick={()=>inspectCreature(following!.slug!)}><Icon name="pin" size={13}/>Hold creature</button>
+            {/if}
           {/if}
         </div>
       {/if}
-      <ReferenceBrowser creatures bind:q={dock.query} turn={following?.slug}/>
+      <ReferenceBrowser creatures bind:q={dock.query} turn={browsing?undefined:following?.slug}/>
     {:else if tool.name==='Threads'}<ThreadsTool/>
     {:else if tool.name==='Dice'}<DiceWidget />
     {:else if tool.name==='Soundbar'}<SoundWidget />
@@ -76,16 +85,17 @@
     {:else if tool.name==='Travel'}
       <div class="journey">
         <TravelWidget/>
-        {#if parts.includes('weather')||parts.includes('rest')}<div class="checks">
-          {#if parts.includes('weather')}<RollWidget compact kind="weather"/>{/if}{#if parts.includes('rest')}<RollWidget compact kind="rest"/>{/if}
-        </div>{/if}
-        {#if parts.includes('map')&&app.moduleOn('cartography')}<button class="btn small" onclick={()=>{app.go({name:'maps'});close()}}><Icon name="map"/>Cartography</button>{/if}
-        {#if parts.includes('calendar')}<CalendarWidget/>{/if}
+        <div class="checks"><RollWidget compact kind="weather"/><RollWidget compact kind="rest"/></div>
+        {#if app.moduleOn('cartography')}<button class="btn small" onclick={()=>{app.go({name:'maps'});close()}}><Icon name="map"/>Cartography</button>{/if}
+        <CalendarWidget/>
       </div>
     {:else if tool.name==='Currency'}<Currency/>
     {:else if tool.name==='Compendium'}<ReferenceBrowser creatures={false}/>
+    {:else if tool.name==='Party Inventory'}<PartyInventory/>
+    {:else if tool.name==='Spell Search'}<SpellSearch/>
+    {:else if tool.name==='Item Search'}<ItemSearch/>
     {:else if tool.name==='Statblock Builder'}<StatBuilder/>
-    {:else if tool.name==='Encounter Builder'}<Encounters/>
+    {:else if tool.name==='Encounter Builder'}<EncounterBuilder/>
     {:else if tool.name==='Shops'}<Shops/>
     {:else}<RulesWidget />{/if}
   </div>

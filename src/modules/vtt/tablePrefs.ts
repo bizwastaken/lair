@@ -3,20 +3,14 @@ import {newScene,type Scene} from './scene.ts';
 
 export interface TablePrefs {
   /** The tool bar down the left side. */ rail:boolean;
-  /** Its words, not only when pointed at. */ names:boolean;
   /** How far one notch of the wheel zooms, in percent. */ zoomSpeed:number;
   /** How dark fog looks to the DM, in percent. */ shade:number;
-  stripes:boolean;
-  noteSize:number;
-  /** Numbers on the note markers. */ noteNumbers:boolean;
-  ruler:'both'|'distance';
   /** Weather over the DM's map too. */ skyHere:boolean;
+  /** Videos and GIFs play on the DM's map too. */ moveHere:boolean;
   turnBar:boolean;
-  /** How far out of focus the scenery is, against the size of the window, so a big screen looks the same. */ haze:number;
-  dots:boolean;
 }
-export const tableDefaults:TablePrefs={rail:true,names:false,zoomSpeed:100,shade:66,stripes:true,noteSize:100,noteNumbers:false,ruler:'both',skyHere:true,turnBar:true,haze:48,dots:true};
-export const tableLimits={zoomSpeed:[25,300,25],shade:[20,95,5],noteSize:[60,180,10],haze:[4,100,4]} as const;
+export const tableDefaults:TablePrefs={rail:true,zoomSpeed:100,shade:66,skyHere:true,moveHere:true,turnBar:true};
+export const tableLimits={zoomSpeed:[25,300,25],shade:[20,95,5]} as const;
 
 /** Read what was saved, ignoring anything unknown or out of range. */
 export function readTable(saved:unknown):TablePrefs{
@@ -25,7 +19,7 @@ export function readTable(saved:unknown):TablePrefs{
     const value=from[key],limits=(tableLimits as unknown as Record<string,[number,number]>)[key];
     if(typeof value!==typeof usual)continue;
     if(limits){if(Number.isFinite(value))Object.assign(out,{[key]:Math.min(limits[1],Math.max(limits[0],value as number))})}
-    else if(key!=='ruler'||value==='both'||value==='distance')Object.assign(out,{[key]:value});
+    else Object.assign(out,{[key]:value});
   }
   return out;
 }

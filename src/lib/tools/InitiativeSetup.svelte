@@ -1,5 +1,6 @@
 <script lang="ts">
   // Set everyone's initiative before a fight: typed totals, dice, or players' own rolls from Wayfarer.
+  import {movable} from '../floating.svelte';
   import {onMount} from 'svelte';
   import {api} from '../api';
   import {app} from '../store.svelte';
@@ -33,7 +34,11 @@
 
   const rolling=(x:Combatant)=>x.init==null&&!!x.character&&wayfarer.waiting.includes(x.character);
   const loose=$derived(wayfarer.party.some(m=>!c.list.some(x=>x.character===m.characterId))&&players.some(x=>!x.character));
-  const sent=$derived(wayfarer.asked.length-wayfarer.waiting.length);
+  /** Asked for this fight. Others may still be rolling for another one. */
+  const asked=$derived(wayfarer.asked.filter(id=>players.some(x=>x.character===id)));
+  const sent=$derived(asked.filter(id=>!wayfarer.waiting.includes(id)).length);
+
+  const absent=$derived(initiative.players.filter(p=>!initiative.rowOf(p)));
 
   const secret=$derived(others.filter(x=>!x.summon));
   const shown=$derived.by(()=>{
@@ -106,13 +111,16 @@
       <button type="button" class="tool" aria-pressed={!!x.reveal} title={x.reveal?'Players see the name. Click to hide it.':'Players see “Enemy”. Click to show the name.'}
         aria-label={(x.reveal?'Hide the name of ':'Show the name of ')+groupName(g)} onclick={()=>initiative.show(g.map(m=>m.id),x.reveal?undefined:'name')}><Icon name={x.reveal?'eye':'eye-off'} size={16}/></button>
     {/if}
+    {#if x.side==='party'}
+      <button type="button" class="tool" title={'Leave '+x.name+' out of this fight'} aria-label={'Leave '+x.name+' out of this fight'} onclick={()=>initiative.remove(x.id)}><Icon name="x" size={16}/></button>
+    {/if}
     <button type="button" class="tool" title={'Roll for '+groupName(g)} aria-label={'Roll initiative for '+groupName(g)} onclick={()=>roll(g)}><Icon name="dices" size={18}/></button>
     <input class="total" type="number" min="-100" max="1000" step="1" placeholder="–" aria-label={'Initiative for '+groupName(g)}
       value={x.init??''} onchange={e=>type(g,e.currentTarget)}/>
   </li>
 {/snippet}
 
-<dialog bind:this={dialog} aria-labelledby="setup-title" onclose={cancel}>
+<dialog use:movable bind:this={dialog} aria-labelledby="setup-title" onclose={cancel}>
   <form onsubmit={start}>
     <header>
       <div>
@@ -123,24 +131,31 @@
     </header>
 
     <div class="body">
-      {#if players.length}
+      {#if players.length||absent.length}
         <section>
           <div class="head">
             <h3>Players</h3>
-            {#if wayfarer.asked.length}
-              <span class="count" role="status">{sent} of {wayfarer.asked.length} sent from Wayfarer</span>
+            {#if asked.length}
+              <span class="count" role="status">{sent} of {asked.length} sent from Wayfarer</span>
             {:else if wayfarer.linked&&initiative.askable.length}
               <button type="button" class="btn small" disabled={asking} onclick={ask}>{asking?'Asking…':'Ask players to roll'}</button>
             {/if}
           </div>
-          {#if wayfarer.asked.length}
-            <div class="meter" aria-hidden="true"><span style:width={sent/wayfarer.asked.length*100+'%'}></span></div>
+          {#if asked.length}
+            <div class="meter" aria-hidden="true"><span style:width={sent/asked.length*100+'%'}></span></div>
           {/if}
           {#if issue||wayfarer.trouble}<p class="issue" role="alert">{issue||wayfarer.trouble}</p>{/if}
           <ol class="players">{#each players as x (x.id)}{@render line([x])}{/each}</ol>
+          {#if absent.length}
+            <div class="absent"><span>Not in this fight</span>
+              {#each absent as p (p.id)}
+                <button type="button" class="btn small" title={'Bring '+p.title+' in'+(initiative.sitsOut(p.id)?'. They are sitting out.':'')} onclick={()=>initiative.addParty(true,[p.id])}><Icon name={initiative.sitsOut(p.id)?'moon':'plus'} size={13}/>{p.title}</button>
+              {/each}
+            </div>
+          {/if}
           {#if loose}
             <p class="hint">Someone on Wayfarer isn’t matched to a player here. <button type="button" class="text" onclick={()=>sync=true}>Match them</button></p>
-          {:else if !wayfarer.linked&&api.backend==='sqlite'}
+          {:else if !wayfarer.linked&&api.backend==='sqlite'&&app.moduleOn('wayfarer')}
             <p class="hint">Players can roll for themselves on Wayfarer. <button type="button" class="text" onclick={()=>sync=true}>Connect</button></p>
           {/if}
         </section>
@@ -217,6 +232,7 @@
   .total:invalid{border-color:var(--danger);color:var(--danger)}
   .share{display:flex;align-items:center;gap:7px;font-size:12.5px;color:var(--ink-2);cursor:pointer}
   .share input{accent-color:var(--accent)}
+  .absent{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:10px;font-size:12.5px;color:var(--ink-2)}
   .hint,.issue{margin:9px 0 0;font-size:12.5px;color:var(--ink-2)}
   .issue{color:var(--danger)}
   .text{color:var(--link);font-weight:600;text-decoration:underline;text-underline-offset:3px}

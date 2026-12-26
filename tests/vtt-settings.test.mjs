@@ -2,15 +2,15 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readStart,readTable,startFrom,tableDefaults} from '../src/modules/vtt/tablePrefs.ts';
 import {newScene,areaSize} from '../src/modules/vtt/scene.ts';
-import {weatherIcons,weathers} from '../src/modules/vtt/light.ts';
-import {blow,paint,place,push,scatter,viewScale} from '../src/modules/vtt/weather.ts';
+import {setLight,setWeather,weatherIcons,weathers} from '../src/modules/vtt/light.ts';
+import {blow,landing,lightning,paint,place,push,scatter,viewScale} from '../src/modules/vtt/weather.ts';
 import {existsSync} from 'node:fs';
 import {sceneries,sceneryPicture} from '../src/modules/vtt/scenery.ts';
 import {readSetup} from '../src/modules/vtt/tvView.ts';
 test('saved VTT settings are read safely',()=>{
   assert.deepEqual(readTable(undefined),tableDefaults);
-  assert.deepEqual(readTable({rail:'yes',zoomSpeed:9999,shade:NaN,ruler:'miles',junk:1}),{...tableDefaults,zoomSpeed:300});
-  assert.equal(readTable({rail:false,ruler:'distance'}).ruler,'distance');
+  assert.deepEqual(readTable({rail:'yes',zoomSpeed:9999,shade:NaN,junk:1}),{...tableDefaults,zoomSpeed:300});
+  assert.equal(readTable({rail:false}).rail,false);
 });
 test('a new battlemap takes the style of another, never its contents',()=>{
   const from={...newScene(),weather:'snow',feet:10,grid:40,fog:true,walls:[{}],party:{x:1,y:1}};
@@ -31,7 +31,7 @@ test('an older map keeps looking and playing the same',()=>{
   const old={...newScene(),...{grid:30,feet:5}};
   assert.equal(old.light,'day');assert.equal(old.weather,'none');assert.ok(old.clears&&old.blocks&&old.bars);
   const tv=readSetup({v:2,diagonal:65});
-  assert.ok(tv.grid&&tv.areas&&tv.measure&&tv.mood&&tv.diagonal===65);
+  assert.ok(tv.grid&&tv.diagonal===65);
 });
 test('distances use the unit of the map',()=>{
   const s={...newScene(),unit:'m',feet:1.5};
@@ -62,4 +62,21 @@ test('every weather can be painted, lightly or heavily',()=>{
     const count=amount=>{marks=0;paint(ctx,kind,scatter(kind),1920,1080,12,{x:300,y:900},-80,amount,{});return marks};
     assert.ok(count(.1)>0,kind);assert.ok(count(1)>count(.1),kind);
   }
+});
+
+test('rain and snow land all over the map, and lightning is rare and soft',()=>{
+  for(const t of [0,3.3,900]){
+    const spots=scatter('rain').map(f=>landing(f,1000,600,t,.9));
+    assert.ok(spots.every(p=>p.x>=0&&p.x<=1000&&p.y>=0&&p.y<=600&&p.age>=0&&p.age<1));
+    for(const part of [p=>p.x<500,p=>p.x>=500,p=>p.y<300,p=>p.y>=300])assert.ok(spots.filter(part).length>spots.length*.3);
+  }
+  let starts=0,most=0;
+  for(let t=0;t<600;t+=1/60){const a=lightning(t),b=lightning(t+1/60);if(!a&&b)starts++;most=Math.max(most,Math.abs(b-a));assert.ok(a>=0&&a<=1)}
+  assert.ok(starts>20&&starts<40,String(starts));assert.ok(most<.08,'it never snaps on or off');
+});
+
+test('choosing a light or weather again brings back its usual look',()=>{
+  const s={...newScene(),light:'night',lightStrength:100,weather:'rain',wind:-80};
+  setLight(s,'dusk');setWeather(s,'snow');
+  assert.deepEqual([s.light,s.lightStrength,s.weather,s.wind],['dusk',70,'snow',20]);
 });

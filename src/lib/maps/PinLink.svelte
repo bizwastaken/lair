@@ -6,13 +6,13 @@
   import type {MapPin,PageSummary} from '../types';
   import Icon from '../components/Icon.svelte';
 
-  let {pin,page,attach}:{pin:MapPin;page?:PageSummary;attach:(page?:PageSummary)=>void}=$props();
-  let query=$state(''),kind=$state('Settlement'),busy=$state(false),expanded=$state(false);
+  let {pin,page,attach,rename,finish}:{pin:MapPin;page?:PageSummary;rename:(value:string)=>void;finish:()=>void;attach:(page?:PageSummary)=>void}=$props();
+  let active=$state(-1),kind=$state('Settlement'),busy=$state(false),expanded=$state(false);
   const location=$derived(app.typeById.get(cardTypeIds(app.types).get('location')??'location'));
   const groups=$derived(location?foldersFor('location',location,[]).map(f=>({...f,kinds:f.kinds.filter(k=>k&&k.toLowerCase()!=='settlement')})).filter(f=>f.kinds.length):[]);
-  const title=$derived(query.trim()||pin.label?.trim()||'');
+  const title=$derived(pin.label?.trim()||'');
   const existing=$derived(app.pageByTitle.get(title.toLowerCase()));
-  const matches=$derived(app.pages.filter(p=>query.trim()?p.title.toLowerCase().includes(query.trim().toLowerCase()):p.type_id===location?.id)
+  const matches=$derived(app.pages.filter(p=>title?p.title.toLowerCase().includes(title.toLowerCase()):p.type_id===location?.id)
     .sort((a,b)=>Number(b.id===existing?.id)-Number(a.id===existing?.id)||Number(b.type_id===location?.id)-Number(a.type_id===location?.id)||b.updated-a.updated).slice(0,6));
 
   async function create(){
@@ -35,21 +35,39 @@
     <button class="btn small ghost" onclick={()=>attach()}>Unlink</button>
   </div>
 {:else}
-  <form onsubmit={e=>{e.preventDefault();void create()}}>
-    <label class="label" for={'link-'+pin.id}>Attach a note</label>
-    <input class="input" id={'link-'+pin.id} placeholder="Find a note or name a place" bind:value={query} onfocus={()=>expanded=true} onkeydown={e=>{if(e.key==='Escape'){expanded=false;e.stopPropagation()}}}/>
+  <div class="identity">
+    <div class="search">
+      <input class="input" aria-label="Place name or existing note" placeholder="Name or find a place" value={pin.label??''} autocomplete="off"
+        oninput={e=>{rename(e.currentTarget.value);active=-1;expanded=!!e.currentTarget.value.trim()}}
+        onkeydown={e=>{
+          if(e.isComposing)return;
+          if(e.key==='Escape'&&expanded){e.stopPropagation();expanded=false;active=-1}
+          if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+            e.preventDefault();e.stopPropagation();expanded=true;
+            if(matches.length){
+              active=e.key==='ArrowDown'?(active+1)%matches.length:active<=0?matches.length-1:active-1;
+              e.currentTarget.closest('.identity')?.querySelectorAll('.choices button')[active]?.scrollIntoView({block:'nearest'});
+            }
+          }
+          if(e.key==='Enter'){e.preventDefault();e.stopPropagation();if(expanded&&matches[active])attach(matches[active]);else finish()}
+        }}/>
+      <button title="Browse existing notes" aria-label="Browse existing notes" aria-expanded={expanded} onclick={()=>{expanded=!expanded;active=-1}}><Icon name="search" size={16}/></button>
+    </div>
     {#if expanded&&matches.length}
       <div class="choices">
-        {#each matches as p (p.id)}
-          <button type="button" disabled={busy} onclick={()=>attach(p)}>
+        <small>Link existing note</small>
+        {#each matches as p,i (p.id)}
+          <button class:active={i===active} disabled={busy} onclick={()=>attach(p)}>
             <Icon name={app.typeById.get(p.type_id)?.icon??'file-text'} size={14}/>
             <span>{p.title}</span><small>{p.subtype||app.typeById.get(p.type_id)?.name}</small>
           </button>
         {/each}
       </div>
+    {:else if expanded&&!title}
+      <small>No locations yet. Type a name to search all notes.</small>
     {/if}
     {#if existing}
-      <button class="btn small primary" disabled={busy}><Icon name="link" size={14}/>Link {existing.title}</button>
+      {#if !expanded}<button class="btn small" onclick={()=>attach(existing)}><Icon name="link" size={14}/>Link existing note</button>{/if}
     {:else if location}
       <div class="make">
         <select class="input" aria-label="Location kind" bind:value={kind}>
@@ -58,20 +76,25 @@
             <optgroup label={group.label}>{#each group.kinds as k}<option value={k}>{k}</option>{/each}</optgroup>
           {/each}
         </select>
-        <button class="btn small primary" disabled={!title||busy}>{busy?'Creating…':'Create here'}</button>
+        <button class="btn small" disabled={!title||busy} onclick={create}><Icon name="plus" size={14}/>{busy?'Creating…':'Create note'}</button>
       </div>
     {/if}
-  </form>
+  </div>
 {/if}
+
 <style>
-  form{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+  .identity{display:grid;grid-template-columns:minmax(0,1fr);gap:7px;padding-bottom:3px}
+  .search{position:relative}
+  .search input{width:100%;padding-right:34px;font-size:14px}
+  .search button{position:absolute;right:0;top:0;bottom:0;width:34px;display:grid;place-items:center;color:var(--accent)}
   .make,.linked,.choices button{display:flex;align-items:center;gap:7px}
   .linked{color:var(--accent);font:600 18px var(--font-display);overflow-wrap:anywhere}
   .linked strong,.choices span{flex:1}
-  .make select{flex:1;min-width:0;font-size:13px}
-  .make button{white-space:nowrap}
-  .choices{max-height:132px;overflow:auto;background:var(--bg-input);border:1px solid var(--line)}
-  .choices button{width:100%;text-align:left;color:var(--ink);font-size:13px;padding:7px;overflow-wrap:anywhere}
-  .choices button:hover{background:var(--bg-raised);color:var(--accent)}
-  small{color:var(--ink-3)}
+  .make select{flex:1;min-width:0;font-size:13px;height:31px}
+  .make button{height:31px;white-space:nowrap}
+  .choices{max-height:158px;overflow:auto;border:1px solid var(--line);background:var(--bg-input)}
+  .choices>small{display:block;padding:6px 8px 2px;font-weight:600}
+  .choices button{width:100%;text-align:left;color:var(--ink);font-size:13px;padding:7px 8px;overflow-wrap:anywhere}
+  .choices button:is(:hover,:focus-visible,.active){background:var(--accent-soft);color:var(--accent)}
+  small{font-size:12px;color:var(--ink-2)}
 </style>

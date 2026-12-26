@@ -9,13 +9,17 @@
   import { app } from '../store.svelte';
   import { compendium, xpOf, crOf, type Entry } from '../tools/compendium.svelte';
   import { drawer } from '../tools/reference.svelte';
-  import { CONDITIONS, initiative, type Combatant } from '../tools/initiative.svelte';
+  import { initiative, type Combatant } from '../tools/initiative.svelte';
   import { signed } from '../tools/dice';
-  import {CONDITION_HELP,readAmount} from '../tools/damage';
+  import {readAmount} from '../tools/damage';
+  import FightTabs from './FightTabs.svelte';
+  import {online} from '../tools/players';
+  import CombatantPanel from './CombatantPanel.svelte';
 
   import {showTool} from '../toolkit.svelte';
   import Budget from '../tools/Budget.svelte';
   import WayfarerDialog from '../tools/WayfarerDialog.svelte';
+  import BasicCreatures from '../tools/BasicCreatures.svelte';
   import InitiativeSetup from '../tools/InitiativeSetup.svelte';
   import {describeChange} from '../tools/combatLog';
   import {type Encounter} from '../tools/tableMath';
@@ -52,7 +56,7 @@
   let sync=$state(false);
   const changes=$derived((c.log??[]).filter(v=>c.list.some(x=>x.id===v.member)));
   let starting=$state(false);
-  const party=$derived(app.pages.filter(p=>p.subtype==='Party member'));
+  const party=$derived(initiative.players);
   async function start(){
     if(starting)return;
     starting=true;
@@ -74,18 +78,25 @@
   }
   function players(e:MouseEvent){
     showMenu(e,[
-      {label:'Add party',icon:'users',disabled:!party.length,run:()=>initiative.addParty()},
-      ...party.map(p=>{
-        return {label:p.title,on:()=>initiative.combat.list.some(x=>x.page===p.id),keep:true,run:async()=>{
-          const member=initiative.combat.list.find(x=>x.page===p.id);
+      {head:'Players in this fight',icon:'users'},
+      {label:'Add everyone',icon:'plus',disabled:!initiative.ready.length,run:()=>initiative.addParty()},
+      {label:'Remove everyone',icon:'x',disabled:!c.list.some(x=>x.side==='party'),run:()=>initiative.removeParty()},
+      {sep:true},
+      ...party.filter(p=>!initiative.sitsOut(p.id)||initiative.rowOf(p)).map(p=>{
+        return {label:p.title,on:()=>!!initiative.rowOf(p),keep:true,run:()=>{
+          const member=initiative.rowOf(p);
           if(member)return initiative.remove(member.id);
-          const world=app.worldPath;
-          const page=await api.getPage(p.id);
-          if(page&&world===app.worldPath&&!c.list.some(x=>x.page===p.id))initiative.addFromPage(page,'party');
+          return initiative.addParty(true,[p.id]);
         }};
-      })
+      }),
+      {sep:true},
+      {label:'Sit out until I bring them back',icon:'moon',disabled:!party.length,hint:String(party.filter(p=>initiative.sitsOut(p.id)).length||''),sub:party.map(p=>({
+        label:p.title,keep:true,on:()=>initiative.sitsOut(p.id),run:()=>void initiative.sitOut(p,!initiative.sitsOut(p.id)),
+      }))}
     ]);
   }
+  /** Players who could be here but aren't. Someone sitting out until further notice stays in the menu. */
+  const absent=$derived(c.list.length||initiative.others.length?party.filter(p=>!initiative.rowOf(p)&&!initiative.sitsOut(p.id)):[]);
   function savedEncounters(e:MouseEvent){
     const saved=(app.settings.encountersV1 as Encounter[]|undefined)??[];
     showMenu(e,[
@@ -93,7 +104,7 @@
       ...saved.map(enc=>{
         const foes=enc.foes.map(f=>({...f,entry:compendium.bySlug(f.slug)!}));
         const missing=!foes.length||foes.some(f=>!f.entry);
-        return {label:enc.name,icon:'layers',disabled:missing,hint:missing?'Unavailable':'Add',run:()=>initiative.addEncounter(foes)};
+        return {label:enc.name,icon:'layers',disabled:missing,hint:missing?'Unavailable':'Add',run:()=>initiative.addEncounter(foes,false,undefined,undefined,enc.name)};
       })
     ]);
   }
@@ -104,13 +115,14 @@
       {label:'Reroll creatures',hint:'One roll per type',icon:'dices',disabled:!c.list.some(x=>x.side!=='party'&&!x.summon),run:()=>initiative.rollCreatures(true)},
       {label:'Roll for missing players',icon:'users',disabled:!unrolled.length,run:()=>initiative.rollMissing(true)},
       ...(wayfarer.linked?[{label:'Ask players to roll',icon:'users',disabled:!initiative.askable.length||wayfarer.waiting.length>0,run:askPlayers}]:[]),
+      {label:'Run a second fight',icon:'swords',disabled:!c.list.length&&!initiative.others.length,run:()=>initiative.add()},
       {label:'Copy encounter',icon:'copy',disabled:!c.list.length,run:async()=>{
         try{
           await navigator.clipboard.writeText(c.list.map(x=>[x.init??'—',x.name,x.hp+'/'+x.max+' HP','AC '+x.ac,...x.conditions].join(' · ')).join('\n'));
           app.notify('Encounter copied.');
         }catch{app.notify('Could not copy the encounter.','error')}
       }},
-      ...(api.backend==='sqlite'?[{label:'Wayfarer sync',icon:'compass',run:()=>{sync=true}}]:[]),
+      ...(api.backend==='sqlite'&&app.moduleOn('wayfarer')?[{label:'Wayfarer sync',icon:'compass',run:()=>{sync=true}}]:[]),
       {sep:true},
       {label:'End combat',icon:'flag',disabled:!c.started,confirm:true,run:()=>initiative.end()},
       {label:'New encounter',hint:'Keep party',confirm:true,run:()=>initiative.end(true)},
@@ -129,40 +141,6 @@
   const hits = $derived(q.trim().length >= 2 ? compendium.search(q, ['monster'], 12) : []);
   let hpEdit = $state<Record<string, string>>({});
   const HP_HINT='Type damage such as 12 or 8+5, +5 to heal, or t5 for temporary HP.';
-
-  // Hit several: tick everyone caught in it, once for the full amount and again for half.
-  let several=$state(false);
-  let groupText=$state('');
-  let marks=$state<Record<string,'full'|'half'>>({});
-  let groupInput=$state<HTMLInputElement>();
-  const groupAmount=$derived(readAmount(groupText));
-  const marked=$derived(c.list.filter(x=>marks[x.id]).map(x=>x.id));
-  async function hitSeveral(){
-    several=!several;
-    groupText='';marks={};
-    change=editing=status='';
-    await tick();
-    if(several)groupInput?.focus();
-  }
-  function mark(id:string){
-    if(!marks[id])marks[id]='full';
-    else if(marks[id]==='full')marks[id]='half';
-    else delete marks[id];
-  }
-  function share(id:string){
-    const how=marks[id];
-    if(!how)return '–';
-    if(!groupAmount)return how==='full'?'Full':'Half';
-    const n=how==='half'?Math.floor(groupAmount.value/2):groupAmount.value;
-    return (groupAmount.kind==='damage'?'−':groupAmount.kind==='heal'?'+':'t')+n;
-  }
-  function applyGroup(e:SubmitEvent){
-    e.preventDefault();
-    if(!groupAmount)return app.notify(HP_HINT);
-    if(!marked.length)return app.notify('Click everyone who is affected first.');
-    initiative.affect(marked,groupAmount,marked.filter(id=>marks[id]==='half'));
-    several=false;
-  }
 
   function focusSearch() {
     searching = true;
@@ -199,20 +177,29 @@
   }
 
   let status=$state('');
-  let condition=$state(CONDITIONS[0]);
-  let duration=$state(0);
-  let edge=$state<'start'|'end'>('end');
-  async function editCondition(x:Combatant,k=CONDITIONS[0]){
-    editing='';
-    status=x.id;
-    condition=k;
-    duration=x.timers?.[k]?.rounds??0;
-    edge=x.timers?.[k]?.ends??'end';
-    await tick();
-    list?.querySelector('form.status')?.scrollIntoView({block:'nearest'});
+  /** The condition the panel opens on. 'new' starts one of the DM's own. */
+  let condition=$state(''),opened=$state(0);
+  function openPanel(x:Combatant,k=''){
+    editing='';change='';
+    condition=k;opened++;status=x.id;
+  }
+  // One click on a name opens its stat block or page, so wait to see if it is the first of two.
+  let single:ReturnType<typeof setTimeout>|undefined;
+  function nameClick(x:Combatant,e:MouseEvent){
+    clearTimeout(single);
+    if(!e.detail){open(x,e);return}
+    if(e.detail===1)single=setTimeout(()=>open(x,e),250);
+  }
+  onDestroy(()=>clearTimeout(single));
+  function twice(x:Combatant,e:MouseEvent){
+    if((e.target as HTMLElement).closest('.ini,.row-menu,.cond,.affect,.stats'))return;
+    clearTimeout(single);
+    if(status===x.id)status='';
+    else openPanel(x);
   }
 
   function rowMenu(e: MouseEvent, x: Combatant) {
+    const player=x.side==='party'?party.find(p=>initiative.rowOf(p)?.id===x.id):undefined;
     showMenu(e, [
       { head: x.name, icon: x.side === 'party' ? 'user-round' : 'skull', hint: x.max ? x.hp + '/' + x.max + ' HP' : undefined },
       ...(x.slug || x.page ? [{ label: x.slug ? 'Show stat block' : 'Open page', icon: x.slug ? 'scroll-text' : 'file-text', run: () => open(x, e) }] : []),
@@ -220,7 +207,7 @@
       {label:'Move up',icon:'arrow-up',disabled:x===c.list[0],run:()=>move(x.id,-1)},
       {label:'Move down',icon:'arrow-down',disabled:x===c.list.at(-1),run:()=>move(x.id,1)},
       { label:'Edit combat stats', icon:'pencil', run:()=>{status='';editing=x.id} },
-      { label:'Condition timer',icon:'hourglass',run:()=>editCondition(x) },
+      { label:'Hit points and conditions',icon:'heart',hint:'Double-click',run:()=>openPanel(x) },
       { label: 'Full health', icon: 'heart', run: () => initiative.update(x.id, { hp: x.max, temp: 0 }) },
       { label: x.hidden ? 'Show to players' : 'Hide from players', icon: x.hidden ? 'eye' : 'eye-off', run: () => initiative.update(x.id, { hidden: !x.hidden }) },
       ...(wayfarer.linked&&x.side!=='party'&&!x.summon?[
@@ -228,11 +215,13 @@
         {label:x.reveal==='stats'?'Keep HP and AC secret':'Show name, HP and AC',icon:x.reveal==='stats'?'eye-off':'eye',run:()=>initiative.show([x.id],x.reveal==='stats'?'name':'stats')},
       ]:[]),
       { sep: true },
-      { label: 'Conditions', icon: 'activity', hint: x.conditions.length ? String(x.conditions.length) : undefined, sub: CONDITIONS.map((k) => ({
+      { label: 'Conditions', icon: 'activity', hint: x.conditions.length ? String(x.conditions.length) : undefined, sub: [...initiative.choices(x.conditions).map((k) => ({
         label: k, keep: true, on: () => !!initiative.combat.list.find((y) => y.id === x.id)?.conditions.includes(k), run: () => initiative.toggleCondition(x.id, k),
-      })) },
+      })),{sep:true as const},{label:'New condition',icon:'plus',run:()=>openPanel(x,'new')}] },
       { sep: true },
-      { label: 'Remove from fight', icon: 'x', danger: true, run: () => initiative.remove(x.id) },
+      ...(initiative.others.length?[{label:'Send to another fight',icon:'move-right',sub:initiative.fights.filter(f=>f.id!==c.id).map(f=>({label:f.name,run:()=>initiative.send(x.id,f.id!)}))}]:[]),
+      ...(player?[{label:'Sit out until I bring them back',icon:'moon',run:()=>initiative.sitOut(player)}]:[]),
+      { label: player?'Leave out of this fight':'Remove from fight', icon: 'x', danger: true, run: () => initiative.remove(x.id) },
     ]);
   }
 
@@ -250,6 +239,7 @@
 </script>
 
 <div class="init" class:paired>
+  {#if initiative.others.length}<FightTabs/>{/if}
   <div class="bar">
     {#if c.paused}
       <button class="btn primary launch" onclick={()=>initiative.resume()}>Resume Combat</button>
@@ -302,15 +292,6 @@
   </div>
 
   {/if}
-  {#if several}
-    <form class="group" onsubmit={applyGroup}>
-      <input class="input" bind:this={groupInput} bind:value={groupText} aria-label="Amount for everyone picked" placeholder="Damage, or +5 to heal"
-        onkeydown={e=>{if(e.key==='Escape'){e.stopPropagation();several=false}}}/>
-      <button class="btn sm primary" type="submit" disabled={!groupAmount||!marked.length}>Apply{marked.length?' to '+marked.length:''}</button>
-      <button class="btn sm ghost" type="button" onclick={()=>several=false}>Cancel</button>
-      <small>Click everyone affected. Click again for half.</small>
-    </form>
-  {/if}
   <div class="row labels" style:zoom={size}>
     <span title="Initiative"><Icon name="dices" size={13}/></span><span>Name</span>
     <span title="Temporary HP"><Icon name="heart-plus" size={13}/></span>
@@ -320,7 +301,7 @@
   <ol class="list" style:zoom={size} bind:this={list}>
     {#each c.list as x, i (x.id)}
       <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-      <li class="row {x.side}" class:turn={c.started && i === c.turn} class:down={x.max > 0 && x.hp <= 0} oncontextmenu={(e) => rowMenu(e, x)}
+      <li class="row {x.side}" class:turn={c.started && i === c.turn} class:down={x.max > 0 && x.hp <= 0} oncontextmenu={(e) => rowMenu(e, x)} ondblclick={e=>twice(x,e)}
         ondragover={e=>{if(dragged)e.preventDefault()}}
         ondrop={e=>{
           if(!dragged)return;
@@ -339,12 +320,12 @@
           onchange={(e) => initiative.update(x.id, { init: e.currentTarget.value === '' ? null : Number(e.currentTarget.value) })}
         />
         <div class="who">
-          <button class="name" draggable="true" title="Drag to reorder" ondragstart={e=>{dragged=x.id;e.dataTransfer?.setData('text/plain',x.name)}} ondragend={()=>dragged=''} onclick={(e) => several?mark(x.id):open(x, e)}>{x.name}{#if x.hidden}<Icon name="eye-off" size={11} />{/if}</button>
+          <button class="name" draggable="true" title="Double-click for hit points and conditions. Drag to reorder." ondragstart={e=>{dragged=x.id;e.dataTransfer?.setData('text/plain',x.name)}} ondragend={()=>dragged=''} onclick={(e) => nameClick(x, e)}>{x.name}{#if x.hidden}<Icon name="eye-off" size={11} />{/if}</button>
           {#if note(x)}<small class="note">{note(x)}</small>{/if}
           {#if x.conditions.length}
             <div class="conds">{#each x.conditions as k}
               {@const timer=x.timers?.[k]}
-              <button class="cond" class:owed={k==='Concentrating'&&initiative.saves[x.id]} title={(CONDITION_HELP[k]??'')+' Click to set a timer. Right-click to remove.'} onclick={()=>editCondition(x,k)}
+              <button class="cond" class:owed={k==='Concentrating'&&initiative.saves[x.id]} title={(initiative.conditionHelp(k)+' Click to set a timer. Right-click to remove.').trim()} onclick={()=>openPanel(x,k)}
                 oncontextmenu={e=>{e.preventDefault();e.stopPropagation();initiative.toggleCondition(x.id,k)}}>
                 {k}{#if timer} · {timer.rounds} {timer.ends}{/if}{#if k==='Concentrating'&&initiative.saves[x.id]} · save DC {initiative.saves[x.id]}{/if}
               </button>
@@ -352,41 +333,18 @@
           {/if}
         </div>
         <button class="temp" title="Temporary HP" onclick={()=>editing=x.id}>{x.temp?'+'+x.temp:'—'}</button>
-        {#if several}
-          <button class="hp mark" class:on={marks[x.id]} aria-label={x.name+': '+(marks[x.id]??'not affected')} onclick={()=>mark(x.id)}>{share(x.id)}</button>
-        {:else if change===x.id}
+        {#if change===x.id}
           <input class="dmg" placeholder="± HP" aria-label={'Adjust HP for '+x.name} bind:value={hpEdit[x.id]} onblur={()=>change=''}
             onkeydown={e=>{if(e.key==='Enter')applyHp(x);else if(e.key==='Escape'){e.stopPropagation();change=''}}}/>
         {:else}
-          <button class="hp" class:bloodied={app.prefs.bloodied&&x.max>0&&x.hp<=x.max/2} aria-label={'Hit points for '+x.name} title={(x.max>0&&x.hp>0&&x.hp<=x.max/2?'Bloodied. ':'')+HP_HINT} onclick={e=>editHP(x.id,e)}>
+          <button class="hp" class:bloodied={x.max>0&&x.hp<=x.max/2} aria-label={'Hit points for '+x.name} title={(x.max>0&&x.hp>0&&x.hp<=x.max/2?'Bloodied. ':'')+HP_HINT} onclick={e=>editHP(x.id,e)}>
             {x.hp}{#if x.max}/{x.max}{/if}
           </button>
         {/if}
         <button class="ac" title="Edit armour class and health" onclick={()=>editing=x.id}>{x.ac}</button>
         <button class="row-menu" title="Combatant options" aria-label={'Options for '+x.name} onclick={e=>rowMenu(e,x)}><Icon name="ellipsis" size={16}/></button>
         {#if status===x.id}
-          <form class="stats status" onsubmit={e=>{
-            e.preventDefault();
-            initiative.setCondition(x.id,condition,duration,edge);
-            status='';
-          }}>
-            <label>Condition<select class="input" bind:value={condition} onchange={e=>editCondition(x,e.currentTarget.value)}>
-              {#each CONDITIONS as k}<option>{k}</option>{/each}
-            </select></label>
-            <label>Turns<input class="input" type="number" min="0" max="999" required bind:value={duration}/></label>
-            <label>Expires<select class="input" bind:value={edge} disabled={!duration}>
-              <option value="start">At start</option><option value="end">At end</option>
-            </select></label>
-            {#if CONDITION_HELP[condition]}<p class="help">{CONDITION_HELP[condition]}</p>{/if}
-            <div class="status-actions">
-              <small>{duration?'Counts this combatant’s turns.':'Zero turns keeps it until removed.'}</small>
-              {#if x.conditions.includes(condition)}
-                <button type="button" class="btn small ghost" onclick={()=>{initiative.toggleCondition(x.id,condition);status=''}}>Remove</button>
-              {/if}
-              <button class="btn small" type="submit">Apply</button>
-              <button class="btn icon ghost" type="button" title="Cancel" onclick={()=>status=''}><Icon name="x" size={14}/></button>
-            </div>
-          </form>
+          {#key opened}<CombatantPanel {x} start={condition} close={()=>status=''}/>{/key}
         {:else if editing===x.id}
           <form class="stats" onsubmit={e=>{
             e.preventDefault();
@@ -404,9 +362,20 @@
         {/if}
       </li>
     {:else}
-      <li class="empty muted">Add your party and a few creatures, then press Start. Right-click anyone for conditions.</li>
+      <li class="empty muted">Add your party and a few creatures, then press Start. Double-click anyone for hit points and conditions.</li>
     {/each}
   </ol>
+  {#if absent.length}
+    <div class="absent" role="group" aria-label="Players not in this fight">
+      <span>Not in this fight</span>
+      {#each absent as p (p.id)}
+        {@const away=initiative.elsewhere(p)}
+        {@const there=online(p.character,wayfarer.party)}
+        <button class="btn sm" title={(away?'In '+away.name+'. Click to bring them here, as hurt as they are.':'Click to bring them in.')+(there===undefined?'':there?' Connected on Wayfarer.':' Not connected on Wayfarer.')}
+          onclick={()=>initiative.addParty(true,[p.id])}>{#if there!==undefined}<i class:there></i>{:else}<Icon name="plus" size={12}/>{/if}{p.title}{#if away}<small>{away.name}</small>{/if}</button>
+      {/each}
+    </div>
+  {/if}
   {#if changes.length}
     <details class="changes">
       <summary>HP and conditions <small>{changes.length} {changes.length===1?'change':'changes'}</small></summary>
@@ -422,13 +391,19 @@
     <button class="btn sm ghost" aria-label="Add creature" title="Add creature" aria-expanded={adding} onclick={toggleSearch}><Icon name="plus" size={15}/>{#if !c.list.length}Creature{/if}</button>
     <button class="btn sm ghost" aria-label="Players in this fight" title="Players in this fight" onclick={players}><Icon name="users" size={15}/>{#if !c.list.length}Party{/if}</button>
     <button class="btn sm" onclick={savedEncounters}>Saved Encounters</button>
-    {#if c.list.length>1}<button class="btn sm" aria-pressed={several} title="Damage or heal several at once" onclick={hitSeveral}>Hit several</button>{/if}
-    {#if !c.started}<button class="btn sm ghost end" title="Roll creatures" aria-label="Roll creatures" disabled={!c.list.length} onclick={()=>initiative.rollMissing()}><Icon name="dices" size={15}/></button>{/if}
+    <span class="end"></span>
+    {#if !c.started}<button class="btn sm ghost" title="Roll creatures" aria-label="Roll creatures" disabled={!c.list.length} onclick={()=>initiative.rollMissing()}><Icon name="dices" size={15}/></button>{/if}
+    <BasicCreatures/>
   </div>
 </div>
 
 <style>
   .trouble{align-self:flex-start;padding:2px 0;color:var(--danger);font-size:12px;font-weight:600;text-decoration:underline;text-underline-offset:3px}
+  .absent{display:flex;flex-shrink:0;flex-wrap:wrap;align-items:center;gap:5px;padding-top:6px;border-top:1px solid var(--line);font-size:12px;color:var(--ink-2)}
+  .absent .btn{gap:5px;padding:3px 8px;font-size:12px}
+  .absent small{color:var(--ink-3)}
+  .absent i{width:7px;height:7px;border:1px solid var(--ink-3);border-radius:50%}
+  .absent i.there{border-color:var(--accent);background:var(--accent)}
   .init.paired{gap:6px;min-height:255px}
   .paired .row{padding-block:3px}
   .paired .row .ini{padding-block:2px;font-size:14px}
@@ -448,19 +423,8 @@
   .paired .row.labels{margin-bottom:-5px}
   .paired .hits{max-height:min(180px,22dvh)}
   .stats{display:flex;align-items:end;grid-column:1/-1;gap:5px;font-size:11px;padding:6px 0}
-  .stats.status{display:grid;grid-template-columns:minmax(0,2fr) 56px minmax(0,1.2fr)}
-  .status select{width:100%;font-size:12px;padding:4px}
-  .help{grid-column:1/-1;margin:0;font-size:12px;line-height:1.4;color:var(--ink-2)}
-  .group{display:flex;flex-wrap:wrap;align-items:center;gap:5px;flex-shrink:0}
-  .group .input{flex:1;min-width:110px;padding:5px 8px;font-size:13px}
-  .group small{flex-basis:100%;color:var(--ink-2);font-size:12px}
-  .row .hp.mark{border:1px solid var(--line-strong);border-radius:var(--radius-sm)}
-  .row .hp.mark.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent);font-weight:650}
   .row .hp.bloodied{color:var(--danger)}
   .cond.owed{color:var(--danger);font-weight:600}
-  .bottom [aria-pressed=true]{color:var(--accent);border-color:var(--accent)}
-  .status-actions{grid-column:1/-1;display:flex;align-items:center;gap:3px}
-  .status-actions small{font-size:11px;flex:1;color:var(--ink-2)}
   .stats label{min-width:0;flex:1}
   .stats input{display:block;width:100%;min-width:0;padding:4px 2px}
   .launch{flex:1;justify-content:center}

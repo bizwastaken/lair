@@ -1,5 +1,6 @@
 <script lang="ts">
   import { updates } from './lib/updates.svelte';
+  import UpdatePrompt from './lib/components/UpdatePrompt.svelte';
   import { onMount, untrack } from 'svelte';
   import { app, type View } from './lib/store.svelte';
   import {anywhere,menu,pointMenu} from './lib/contextmenu.svelte';
@@ -21,9 +22,11 @@
   import {moduleForView} from './lib/modules/core';
   import NoteTabs from './lib/components/NoteTabs.svelte';
   import PageScreen from './lib/components/PageScreen.svelte';
+  import SidebarScreen from './lib/components/SidebarScreen.svelte';
   import QuestJournal from './lib/components/QuestJournal.svelte';
   import TypeScreen from './lib/components/TypeScreen.svelte';
   import WebsScreen from './lib/webs/WebsScreen.svelte';
+  import {floating,floats} from './lib/floating.svelte';
   import SettingsWindow from './lib/settings/SettingsWindow.svelte';
   import {hotkeys,hinted,shortcut,isMac} from './lib/shortcuts.svelte';
   import {comboLabel,comboOf} from './lib/hotkeys';
@@ -47,8 +50,12 @@
   import Drawer from './lib/tools/Drawer.svelte';
   import { applyPalette } from './lib/palettes';
   import FolderPicker from './lib/components/FolderPicker.svelte';
+  import NameDialog from './lib/components/NameDialog.svelte';
+  import {naming} from './lib/naming.svelte';
   import QuickCreate from './lib/components/QuickCreate.svelte';
   import InitiativeSetup from './lib/tools/InitiativeSetup.svelte';
+  import PlayerArrivals from './lib/tools/PlayerArrivals.svelte';
+  import { wayfarer } from './lib/tools/wayfarer.svelte';
   import { initiative } from './lib/tools/initiative.svelte';
   import Icon from './lib/components/Icon.svelte';
   import TableScreen from './modules/vtt/TableScreen.svelte';
@@ -59,19 +66,18 @@
   import MapsScreen from './lib/maps/MapsScreen.svelte';
   import MapScreen from './lib/maps/MapScreen.svelte';
 
-  let onboardGenre = $state('Fantasy');
   $effect(() => applyPalette(app.style));
   $effect(()=>{document.documentElement.classList.toggle('still',app.prefs.reduceMotion)});
   watchModules();
 
   onMount(() => {
     app.init();
-    updates.start();
+    void api.onClosing(() => app.saveAll());
+    void updates.start();
   });
 
   const needsWorld = $derived(api.backend === 'sqlite' && !app.worldPath);
   const onboarding = $derived(!needsWorld && !app.settings.onboarded);
-  const genre = $derived(onboarding ? onboardGenre : (app.settings.genre ?? 'Fantasy'));
 
   let viewport=$state(window.innerWidth);
   let focus=$state(false);
@@ -128,12 +134,13 @@
   });
   let shortcuts: HTMLDialogElement;
   function onKey(e: KeyboardEvent) {
-    if (needsWorld || onboarding || e.defaultPrevented || e.isComposing || app.playerView || app.gallery) return;
+    if (needsWorld || onboarding || e.defaultPrevented || e.isComposing || app.playerView || app.gallery || naming.open) return;
     if (shortcuts.open) return;
     const key = e.key.toLowerCase();
     const mod = e.ctrlKey || e.metaKey;
-    if(app.settingsOpen&&!detached.settings){
-      if(key==='escape'&&!menu.open){e.preventDefault();app.settingsOpen=null}
+    // After a click in a floating window, Escape closes it even if nothing in it has the focus.
+    if(floating.front&&e.target===document.body){
+      if(key==='escape'&&!menu.open){e.preventDefault();floats.get(floating.front)?.()}
       return;
     }
     const search = mod && !e.shiftKey && !e.altKey && key==='p' || comboOf(e)===hotkeys().find(k=>k.id==='app:search')?.combo;
@@ -196,7 +203,7 @@
   onkeydown={onKey}
   oncontextmenu={(e) => {
     // Places with a menu of their own have dealt with the click by now.
-    pointMenu(e, () => needsWorld || onboarding || app.playerView || app.settingsOpen || !app.ready ? [] : anywhere());
+    pointMenu(e, () => needsWorld || onboarding || app.playerView || (e.target as Element)?.closest?.('.float') || !app.ready ? [] : anywhere());
   }}
 />
 
@@ -217,37 +224,35 @@
   <button class="btn" onclick={() => shortcuts.close()}>Close</button>
 </dialog>
 {#if !needsWorld && !onboarding && !app.playerView}<LinkPreview />{/if}
-<Backdrop {genre} image={app.settings.backdrop ?? ''} dim={onboarding || needsWorld ? 0.15 : 0.32} />
+<Backdrop image={app.settings.backdrop ?? ''} dim={onboarding || needsWorld ? 0.15 : 0.32} />
 
 {#if !app.ready}
   <div class="loading display">Gamemaster</div>
 {:else if needsWorld}
   <WorldPicker />
 {:else if onboarding}
-  <Onboarding bind:genre={onboardGenre} />
+  <Onboarding />
 {:else}
-  <div class="shell" inert={!!app.settingsOpen&&!detached.settings} class:focus={!layout.left} style:--sidebar-width={layout.left+'px'} style:--dock-width={layout.right+'px'}>
+  <div class="shell" class:focus={!layout.left} style:--sidebar-width={layout.left+'px'} style:--dock-width={layout.right+'px'}>
     <div class="toolbar">
       <button class="glyph" title={hinted(!layout.left ? 'Show notes' : 'Hide notes','sidebar:left')} aria-expanded={!!layout.left} onclick={toggleIndex}>
         <Icon name="panel-left" size={17}/>
       </button>
-      {#if app.prefs.navButtons}
       <button class="glyph" title={hinted('Back','nav:back')} disabled={!app.history.length&&!panel} onclick={() => app.back()}><Icon name="arrow-left" size={16}/></button>
       <button class="glyph forward" title={hinted('Forward','nav:forward')} disabled={!app.forwardStack.length} onclick={()=>app.forward()}><Icon name="arrow-left" size={16}/></button>
-      {/if}
       {#if app.moduleOn('history')}<button class="glyph" title="Note history" onclick={()=>app.noteHistory={}}><Icon name="history" size={16}/></button>{/if}
       {#if focus}
         <button class="glyph" title={hinted('Dashboard','view:home')} onclick={() => app.go({name:'home'})}><Icon name="house" size={16}/></button>
       {/if}
       <button class="search-notes" title={hinted('Search notes','app:search')} onclick={() => app.paletteOpen=true}>
-        <Icon name="search" size={15}/><span>Search notes</span>{#if app.prefs.shortcutHints}<kbd>{shortcut('app:search').replace(' + ',' ')}</kbd>{/if}
+        <Icon name="search" size={15}/><span>Search notes</span><kbd>{shortcut('app:search').replace(' + ',' ')}</kbd>
       </button>
-      {#if updates.available}<button class="glyph" title={updates.available+' available'} onclick={()=>app.go({name:'settings'})}><Icon name="flag" size={15}/></button>{/if}
+      {#if updates.found}<button class="glyph" title="An update is ready" onclick={()=>updates.asking=true}><Icon name="arrow-down-to-line" size={15}/></button>{/if}
       {#if !panel}<ToolOptions module={moduleForView(app.view.name)} glyph/>{/if}
       <ToolsMenu/>
       <button class="glyph dock-toggle" aria-expanded={combatOpen} onclick={toggleDock}
         title={hinted((combatOpen?'Hide':'Show')+' right sidebar','sidebar:right')}><Icon name="panel-right" size={17}/></button>
-      {#if !app.playerView&&app.prefs.sidekickButton&&toolOn('Sidekick')}
+      {#if !app.playerView&&toolOn('Sidekick')}
         <button class="sidekick-launcher" title={hinted('Sidekick · Right-click to roll again','tool:Sidekick')} aria-label="Sidekick"
           aria-expanded={toolkit.sidekick} aria-controls={toolkit.sidekick?'sidekick-widget':undefined}
           onclick={()=>toggleTool(sidekick)}
@@ -261,7 +266,6 @@
         <SidekickWidget close={()=>closeTool(sidekick)}/>
       </aside>
     {/if}
-    {#if app.noteHistory}<NoteHistory pageId={app.noteHistory.page}/>{/if}
     <div class="side-wrap">
       <WindowPane id="notes" title="Notes"><Sidebar help={() => shortcuts.showModal()} /></WindowPane>
       <ResizeHandle edge="right" label="Resize notes sidebar" value={layout.left} min={minIndex} max={layout.maxLeft} change={sizeIndex} reset={()=>sizeIndex(0)}/>
@@ -314,6 +318,8 @@
         {#key app.view.id}
           <MapScreen via={app.view.via} id={app.view.id} focus={app.view.pin} place={app.view.place} />
         {/key}
+      {:else if app.view.name === 'sidebar'}
+        <SidebarScreen category={app.view.category} />
       {:else if app.view.name === 'timeline'}
         <TimelineScreen />
       {:else if app.view.name === 'table' && detached.vtt}
@@ -343,7 +349,9 @@
   {#each app.popped as note (app.worldPath+'-'+note.id)}<NoteWindow id={note.id} at={note.at}/>{/each}
   <TabGhost/>
   {#if initiative.setup==='app'}<InitiativeSetup/>{/if}
+  {#if !wayfarer.open&&!initiative.setup&&!initiative.running&&initiative.unanswered.length}<PlayerArrivals/>{/if}
   {#if app.settingsOpen}<SettingsWindow/>{/if}
+  {#if app.noteHistory}{#key app.noteHistory}<NoteHistory pageId={app.noteHistory.page}/>{/key}{/if}
   {#if app.paletteOpen}
     <CommandPalette />
   {/if}
@@ -355,8 +363,10 @@
   {:else if app.gallery}
     <FolderPicker request={app.gallery}/>
   {/if}
+  {#if naming.open&&!naming.open.pane}{#key naming.open}<NameDialog request={naming.open}/>{/key}{/if}
 {/if}
 
+{#if updates.asking&&updates.found&&(needsWorld||app.ready)&&!onboarding&&!app.playerView&&!app.gallery&&!naming.open}<UpdatePrompt/>{/if}
 <ContextMenu />
 <TvCardBar offset={layout.right}/>
 <Drawer offset={layout.right}/>
@@ -423,8 +433,8 @@
   }
   #sidekick-widget.wide{width:min(560px,calc(100vw - 24px))}
   @media(prefers-reduced-motion:no-preference){
-    #sidekick-widget{animation:unfold .15s ease-out;transform-origin:top right}
-    @keyframes unfold{from{opacity:0;transform:translateY(-5px) scale(.98)}}
+    #sidekick-widget{animation:unfold .1s ease-out;transform-origin:top right}
+    @keyframes unfold{from{opacity:.5;transform:translateY(-4px) scale(.98)}}
   }
   @container(max-width:610px){
     .toolbar .search-notes{width:32px;min-width:32px;margin:0}
@@ -444,7 +454,6 @@
   .divider {
     cursor: col-resize; padding:0; min-width:0; touch-action:none;
     background: var(--line);
-    transition: background 0.15s;
   }
   .divider:hover {
     background: var(--brass);
@@ -473,7 +482,7 @@
     padding: 10px 16px;
     background: var(--glass-strong);
     box-shadow: var(--shadow);
-    animation: fade-in 0.25s ease;
+    animation: fade-in 0.14s ease-out;
   }
   .toast.error {
     border-color: color-mix(in srgb, var(--danger) 50%, transparent);

@@ -1,13 +1,23 @@
 <script lang="ts">
   // Wayfarer sync as a pop-up over the tracker. The panel inside holds everything else.
+  import {movable} from '../floating.svelte';
   import {onMount} from 'svelte';
+  import {app} from '../store.svelte';
   import WayfarerPanel from './WayfarerPanel.svelte';
-  import type {Combat} from './initiative.svelte';
+  import {wayfarer} from './wayfarer.svelte';
+  import {initiative,type Combat} from './initiative.svelte';
   let {combat,close}:{combat:Combat;close:()=>void}=$props();
   let dialog:HTMLDialogElement;
-  onMount(()=>dialog.showModal());
+  // Settings can be a window of its own, so the module can be switched off while this is open.
+  $effect(()=>{if(!app.moduleOn('wayfarer'))dialog.close()});
+  onMount(()=>{
+    dialog.showModal();
+    wayfarer.open++;
+    // The list was on screen here, so don't ask again straight away.
+    return ()=>{wayfarer.open--;initiative.askLater()};
+  });
 </script>
-<dialog bind:this={dialog} aria-label="Wayfarer sync" onclose={close} onclick={e=>{if(e.target===dialog)dialog.close()}}>
+<dialog use:movable bind:this={dialog} aria-label="Wayfarer sync" onclose={close} onclick={e=>{if(e.target===dialog)dialog.close()}}>
   <WayfarerPanel {combat} close={()=>dialog.close()}/>
 </dialog>
 <style>

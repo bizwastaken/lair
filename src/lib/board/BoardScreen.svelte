@@ -4,6 +4,7 @@
   // the battlemap: scroll or pinch to zoom, drag to pan. Double-click to write.
   import { onMount, untrack } from 'svelte';
   import { app } from '../store.svelte';
+  import { beforeClosing } from '../unsaved';
   import { api } from '../api';
   import { render } from '../markdown';
   import { fileToDataUrl, pickImage } from '../image';
@@ -48,17 +49,19 @@
   });
 
   // ----- saving and undo -----
-  let saveTimer: ReturnType<typeof setTimeout>;
+  let saveTimer: ReturnType<typeof setTimeout> | undefined;
   function save() {
     clearTimeout(saveTimer);
     saveTimer = setTimeout(flush, 500);
   }
   async function flush() {
     clearTimeout(saveTimer);
+    saveTimer = undefined;
     if (!board) return;
     await api.saveBoard({ id: board.id, name: board.name, data: { nodes: $state.snapshot(nodes), edges: $state.snapshot(edges), view: $state.snapshot(view) } });
   }
   $effect(() => () => untrack(flush));
+  $effect(() => beforeClosing(() => { if (saveTimer) return flush(); }));
 
   let undoStack: string[] = [];
   let redoStack: string[] = [];
@@ -133,7 +136,8 @@
     | { kind: 'connect'; from: string; side: Side; to: Pt }
     | { kind: 'box'; start: Pt; to: Pt };
   let drag = $state<Drag | null>(null);
-  const snapTo = (v: number, alt: boolean) => (alt === app.prefs.boardSnap ? v : Math.round(v / app.prefs.boardGrid) * app.prefs.boardGrid);
+  const GRID = 20;
+  const snapTo = (v: number, alt: boolean) => (alt === app.prefs.boardSnap ? v : Math.round(v / GRID) * GRID);
 
   function bgDown(e: PointerEvent) {
     if (e.button !== 0 && e.button !== 1) return;

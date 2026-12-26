@@ -12,7 +12,7 @@
   let typed = $state<string[]>([]);
   const log = $derived(app.sidekick.dice);
   const saved = $derived((app.settings.savedRollsV1 as string[] | undefined) ?? []);
-  const DICE = $derived(app.prefs.diceSet.map(Number));
+  const DICE = [4, 6, 8, 10, 12, 20, 100];
 
   function go(e: string, label?: string) {
     const r = roll(e);
@@ -63,13 +63,13 @@
 </script>
 
 <div class="dice">
-  {#if DICE.length}<div class="quick">
+  <div class="quick">
     {#each DICE as n}<button title="Right-click to roll several" onclick={() => go(`1d${n}`)} oncontextmenu={(e) => several(e, n)}>d{n}</button>{/each}
-  </div>{/if}
-  {#if app.prefs.diceEdge}<div class="quick">
+  </div>
+  <div class="quick">
     <button onclick={() => go('2d20kh1')}>Advantage</button>
     <button onclick={() => go('2d20kl1')}>Disadvantage</button>
-  </div>{/if}
+  </div>
   {#if saved.length}
     <div class="quick saved" aria-label="Saved rolls">
       {#each saved as text (text)}<button title="Right-click to remove" onclick={() => go(text)} oncontextmenu={(e) => savedMenu(e, text)}>{text}</button>{/each}
@@ -79,10 +79,10 @@
   {#if wrong}<p class="wrong" role="status">Try something like 2d6+3, 4d6kh3 (keep the highest 3) or d20-1.</p>{/if}
   <ol class="log">
     {#each log as r, i}
-      <li class:latest={i === 0} class:best={app.prefs.diceNaturals && natural(r) === 20} class:worst={app.prefs.diceNaturals && natural(r) === 1}>
+      <li class:latest={i === 0} class:best={natural(r) === 20} class:worst={natural(r) === 1}>
         <button title="Click to roll again. Right-click for more." onclick={() => go(r.expr, r.label)} oncontextmenu={(e) => rollMenu(e, r)}>
           <b>{r.total}</b>
-          <span>{#if r.label}<span class="for">{r.label}</span>{/if}<span class="muted">{r.expr}{#if app.prefs.diceWorking}: {working(r)}{/if}{#if natural(r)} · natural {natural(r)}{/if}</span></span>
+          <span>{#if r.label}<span class="for">{r.label}</span>{/if}<span class="muted">{r.expr}: {working(r)}{#if natural(r)} · natural {natural(r)}{/if}</span></span>
         </button>
       </li>
     {/each}

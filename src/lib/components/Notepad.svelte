@@ -1,6 +1,7 @@
 <script lang="ts">
   import {onDestroy} from 'svelte';
   import {app} from '../store.svelte';
+  import { beforeClosing } from '../unsaved';
   import {personalGoal} from '../partyGoals';
   import {emptyParty,type PartyDesk} from '../party';
   import {cardTypeIds} from '../seed';
@@ -11,6 +12,7 @@
   import {roll} from '../tools/dice';
   import {pageMenu,showMenu} from '../contextmenu.svelte';
   import Icon from './Icon.svelte';
+  import Painting from './Painting.svelte';
   import Scratchpad from './Scratchpad.svelte';
   import NotepadGrid from './NotepadGrid.svelte';
   import NotepadWriting from './NotepadWriting.svelte';
@@ -47,10 +49,11 @@
   function persist(){
     clearTimeout(timer);timer=undefined;
     if(app.worldPath!==world)return;
-    void app.setSetting(key,$state.snapshot(pad)).catch(()=>app.notify('Could not save the notepad.','error'));
+    return app.setSetting(key,$state.snapshot(pad)).catch(()=>app.notify('Could not save the notepad.','error'));
   }
   function changed(){clearTimeout(timer);timer=setTimeout(persist,250)}
-  const leave=()=>{if(timer)persist()};
+  const leave=()=>{if(timer)return persist()};
+  onDestroy(beforeClosing(leave));
   function keep(i:number){
     writing?.add(title(i)+': '+pad.results[i].replace(/\s+/g,' ').trim());
     app.notify('Added to your writing.');
@@ -171,11 +174,13 @@
   {/if}
 {/snippet}
 
-<section class="notepad">
-  <div class="top">
-    <h1>Notepad</h1>
+<section class="notepad" class:painted={app.paintings}>
+  <div class="top" class:page-banner={app.paintings} class:lap={app.paintings}>
+    {#if app.paintings}<Painting scope="notepad" painting="empire-arcadia"/>{/if}
+    <h1 class:painted-title={app.paintings}>Notepad</h1>
     {#if !editing}<button class="custom" aria-pressed={editing} title="Choose and arrange the sections on this page" onclick={()=>editing=!editing}><Icon name="sliders-horizontal" size={15}/>Customise</button>{/if}
   </div>
+  <div class="under">
   <NotepadGrid {part} {pad} bind:editing/>
   {#if pads.length&&!editing}
     <div class="list">
@@ -185,6 +190,7 @@
       {/each}
     </div>
   {/if}
+  </div>
 </section>
 
 <style>
@@ -223,5 +229,10 @@
   .write:hover,.write:focus{border-color:var(--line);background:var(--bg-input)}
   input[type=checkbox]{accent-color:var(--accent)}
   .done input.write{text-decoration:line-through;color:var(--ink-3)}
+  .painted{--side:max(clamp(14px,2.4cqw,40px),calc(50cqw - 620px));max-width:none;padding:0 0 54px}
+  .painted .under{margin-inline:var(--side);padding:18px 22px 24px;background:var(--bg-raised);border:1px solid var(--line-strong);border-radius:var(--radius);box-shadow:var(--paper-shadow)}
+  .painted .custom{color:var(--on-art);text-shadow:0 1px 4px var(--binding)}
+  .painted .custom :global(svg){color:var(--art-accent)}
+  .painted .custom:hover{background:color-mix(in srgb,var(--on-art) 16%,transparent)}
   @container(max-width:670px){.prompts{grid-template-columns:1fr}.event strong{min-width:90px}article{min-height:75px}}
 </style>

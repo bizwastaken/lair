@@ -244,6 +244,9 @@ pub struct Graph {
     pub edges: Vec<(String, String)>,
 }
 
+/// Everything the lists show about a note, without its text. Read with `Db::summaries`.
+const SUMMARIES: &str = "SELECT id, type_id, title, subtype, parent_id, icon, banner, summary, pinned, updated, COALESCE(CAST(json_extract(props, '$.\"fc-date\"') AS TEXT), ''), COALESCE(CAST(json_extract(props, '$.\"fc-end\"') AS TEXT), ''), COALESCE(CAST(json_extract(props, '$.obsidian_path') AS TEXT), '') FROM pages";
+
 static WIKILINK: Lazy<Regex> = Lazy::new(|| Regex::new(r"\[\[([^\]\|#]+)(?:#[^\]\|]*)?(?:\|[^\]]*)?\]\]").unwrap());
 
 /// Titles linked from a page body and from any string property values.
@@ -299,7 +302,7 @@ impl Db {
         let read = || -> rusqlite::Result<HashMap<String, Value>> {
             let conn = Connection::open_with_flags(&path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
             conn.busy_timeout(std::time::Duration::from_millis(500))?;
-            let mut st = conn.prepare("SELECT key, value FROM settings WHERE key IN ('name','kind','genre','cover','coverText','banner','leather')")?;
+            let mut st = conn.prepare("SELECT key, value FROM settings WHERE key IN ('name','kind','cover','coverText','banner','leather')")?;
             let rows = st.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?;
             rows.map(|row| row.map(|(k, v)| (k, serde_json::from_str(&v).unwrap_or(Value::String(v))))).collect()
         };
@@ -319,18 +322,24 @@ impl Db {
         Ok(Db { conn, path: path.to_path_buf() })
     }
 
-    /// Copy the world file into `dir` once a day and keep the newest 14.
+    /// Copy the world at `path` into `dir` once a day and keep the newest 14.
     /// Lair passes a folder on the computer's own drive, so losing the USB never loses the world.
-    pub fn daily_backup(&self, dir: &Path) -> Result<()> {
-        std::fs::create_dir_all(&dir).map_err(e)?;
+    /// It reads a little at a time over its own connection, so the world can be used meanwhile.
+    pub fn daily_backup(path: &Path, dir: &Path) -> Result<()> {
+        std::fs::create_dir_all(dir).map_err(e)?;
         let stem = "world";
         let target = dir.join(format!("{}-{}.db", stem, chrono::Local::now().format("%Y-%m-%d")));
         if !target.exists() {
-            self.conn
-                .execute("VACUUM INTO ?1", params![target.to_string_lossy()])
-                .map_err(e)?;
+            // Named as a backup only once it is whole. A copy cut short is started again next time.
+            let part = dir.join("unfinished.db");
+            let _ = std::fs::remove_file(&part);
+            if let Err(err) = Self::copy(path, &part) {
+                let _ = std::fs::remove_file(&part);
+                return Err(err);
+            }
+            std::fs::rename(&part, &target).map_err(e)?;
         }
-        let mut files: Vec<_> = std::fs::read_dir(&dir)
+        let mut files: Vec<_> = std::fs::read_dir(dir)
             .map_err(e)?
             .filter_map(|f| f.ok())
             .filter(|f| f.file_name().to_string_lossy().starts_with(stem))
@@ -341,6 +350,26 @@ impl Db {
             let _ = std::fs::remove_file(f.path());
         }
         Ok(())
+    }
+
+    /// A copy of the world as it was just before the app replaced itself. Only the newest is kept.
+    pub fn backup_before_update(path: &Path, dir: &Path) -> Result<()> {
+        std::fs::create_dir_all(dir).map_err(e)?;
+        let part = dir.join("unfinished-update.db");
+        let _ = std::fs::remove_file(&part);
+        if let Err(err) = Self::copy(path, &part) {
+            let _ = std::fs::remove_file(&part);
+            return Err(err);
+        }
+        std::fs::rename(&part, dir.join("before-update.db")).map_err(e)
+    }
+
+    fn copy(path: &Path, to: &Path) -> Result<()> {
+        let from = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY).map_err(e)?;
+        let mut into = Connection::open(to).map_err(e)?;
+        let copy = rusqlite::backup::Backup::new(&from, &mut into).map_err(e)?;
+        // 1 MB at a time. A note saved in between restarts the copy, so it is always of one moment.
+        copy.run_to_completion(256, std::time::Duration::from_millis(5), None).map_err(e)
     }
 
     // ---------- settings ----------
@@ -422,15 +451,39 @@ impl Db {
         Ok(())
     }
 
+    /// File notes under another type. Nothing else about them changes, not even when they were edited.
+    /// Returns the notes that moved, so the move can be undone.
+    pub fn move_notes(&mut self, ids: &[String], type_id: &str) -> Result<Vec<String>> {
+        let tx = self.conn.transaction().map_err(e)?;
+        let known: i64 = tx
+            .query_row("SELECT COUNT(*) FROM types WHERE id = ?1", params![type_id], |r| r.get(0))
+            .map_err(e)?;
+        if known == 0 {
+            return Err("That category does not exist.".into());
+        }
+        let mut moved = vec![];
+        for id in ids {
+            if tx.execute("UPDATE pages SET type_id = ?2 WHERE id = ?1 AND type_id <> ?2", params![id, type_id]).map_err(e)? > 0 {
+                moved.push(id.clone());
+            }
+        }
+        tx.commit().map_err(e)?;
+        Ok(moved)
+    }
+
     // ---------- pages ----------
 
     pub fn list_pages(&self) -> Result<Vec<PageSummary>> {
+        self.summaries(&format!("{SUMMARIES} ORDER BY title COLLATE NOCASE"), [])
+    }
+
+    fn summaries(&self, sql: &str, params: impl rusqlite::Params) -> Result<Vec<PageSummary>> {
         let mut st = self
             .conn
-            .prepare("SELECT id, type_id, title, subtype, parent_id, icon, banner, summary, pinned, updated, COALESCE(CAST(json_extract(props, '$.\"fc-date\"') AS TEXT), ''), COALESCE(CAST(json_extract(props, '$.\"fc-end\"') AS TEXT), ''), COALESCE(CAST(json_extract(props, '$.obsidian_path') AS TEXT), '') FROM pages ORDER BY title COLLATE NOCASE")
+            .prepare(sql)
             .map_err(e)?;
         let rows = st
-            .query_map([], |r| {
+            .query_map(params, |r| {
                 Ok(PageSummary {
                     id: r.get(0)?,
                     type_id: r.get(1)?,
@@ -624,7 +677,8 @@ impl Db {
         }).map_err(e)?;
         let mut sources = rows.collect::<std::result::Result<HashMap<_,_>,_>>().map_err(e)?;
         if sources.is_empty() { return Ok(vec![]); }
-        Ok(self.list_pages()?.into_iter().filter_map(|mut page| {
+        let from = format!("{SUMMARIES} WHERE id IN (SELECT src FROM links WHERE dst = ?1) ORDER BY title COLLATE NOCASE");
+        Ok(self.summaries(&from, params![title])?.into_iter().filter_map(|mut page| {
             page.via = sources.remove(&page.id)?;
             Some(page)
         }).collect())
@@ -844,12 +898,16 @@ impl Db {
         Ok(map)
     }
 
-    pub fn delete_battlemap(&self, id: &str) -> Result<()> {
+    /// Returns the moving map it showed, if no other map shows it.
+    pub fn delete_battlemap(&self, id: &str) -> Result<Option<String>> {
         let tx = self.conn.unchecked_transaction().map_err(e)?;
+        let file = moving_file(&tx, "SELECT image FROM battlemaps WHERE id=?1", id)?;
         if tx.execute("DELETE FROM battlemaps WHERE id=?1",[id]).map_err(e)? > 0 {
             tx.execute("DELETE FROM settings WHERE key IN (?1,?3) OR (key='tableMap' AND value=json_quote(?2))",params![format!("battle.{id}"),id,format!("scenery.{id}")]).map_err(e)?;
         }
-        tx.commit().map_err(e)
+        let unused = unused_file(&tx, file)?;
+        tx.commit().map_err(e)?;
+        Ok(unused)
     }
 
     pub fn list_maps(&self) -> Result<Vec<MapSummary>> {
@@ -890,16 +948,61 @@ impl Db {
             .execute(
                 "INSERT INTO maps(id, name, image, data, updated) VALUES(?1, ?2, ?3, ?4, ?5)
                  ON CONFLICT(id) DO UPDATE SET name=excluded.name, image=excluded.image, data=excluded.data, updated=excluded.updated",
-                params![m.id, m.name, m.image, m.data.to_string(), m.updated],
+                params![m.id, m.name, m.image, padded(&m.data), m.updated],
             )
             .map_err(e)?;
         Ok(m)
     }
 
-    pub fn delete_map(&self, id: &str) -> Result<()> {
-        self.conn.execute("DELETE FROM maps WHERE id = ?1", params![id]).map_err(e)?;
+    /// Save a map's pins and view, and leave its picture as it is.
+    pub fn save_map_data(&self, id: &str, name: &str, data: &Value) -> Result<()> {
+        let saved = self.conn
+            .execute("UPDATE maps SET name=?2, data=?3, updated=?4 WHERE id=?1", params![id, name, padded(data), now()])
+            .map_err(e)?;
+        if saved == 0 { return Err("Map not found".into()); }
         Ok(())
     }
+
+    /// Returns the moving map it showed, if no other map shows it.
+    pub fn delete_map(&self, id: &str) -> Result<Option<String>> {
+        let file = moving_file(&self.conn, "SELECT image FROM maps WHERE id=?1", id)?;
+        self.conn.execute("DELETE FROM maps WHERE id = ?1", params![id]).map_err(e)?;
+        unused_file(&self.conn, file)
+    }
+}
+
+/// A map's data with spaces after it, up to a whole number of 4 KB blocks. JSON ignores them.
+/// SQLite writes only the blocks that changed when a row keeps its length. Otherwise it writes the whole
+/// row again, and the map's picture is in the same row: megabytes to a USB stick each time a map is moved.
+fn padded(data: &Value) -> String {
+    let mut text = data.to_string();
+    let spare = text.len().next_multiple_of(4096) - text.len();
+    text.extend(std::iter::repeat_n(' ', spare));
+    text
+}
+
+/// Swap a picture the interface already has for its mark. Keep in step with `mark` in src/lib/api/tauri.ts.
+pub fn skip_known(known: &Option<HashMap<String, String>>, id: &str, image: &mut String) {
+    let Some(had) = known.as_ref().and_then(|k| k.get(id)) else { return };
+    let n = image.len();
+    if n <= 10000 { return; }
+    let part = |at: usize| image.get(at..at + 48).unwrap_or_default();
+    let mark = ["same", &n.to_string(), part(n >> 2), part(n >> 1), part(n - 48)].join("|");
+    if *had == mark { *image = mark; }
+}
+
+/// The moving map a map shows. Its pictures live in files, unlike every other map's.
+fn moving_file(conn: &Connection, sql: &str, id: &str) -> Result<Option<String>> {
+    let image: Option<String> = conn.query_row(sql, [id], |r| r.get(0)).optional().map_err(e)?;
+    Ok(image.filter(|i| i.starts_with(crate::moving::FOLDER)))
+}
+
+fn unused_file(conn: &Connection, file: Option<String>) -> Result<Option<String>> {
+    let Some(file) = file else { return Ok(None) };
+    let used: bool = conn
+        .query_row("SELECT EXISTS(SELECT 1 FROM battlemaps WHERE image=?1) OR EXISTS(SELECT 1 FROM maps WHERE image=?1)", [&file], |r| r.get(0))
+        .map_err(e)?;
+    Ok((!used).then_some(file))
 }
 
 #[cfg(test)]
@@ -1134,6 +1237,120 @@ mod tests {
         assert!(db.get_map(&m.id).unwrap().is_none());
         db.delete_map(&m.id).unwrap();
         assert_eq!(db.list_battlemaps().unwrap().len(),2);
+        // A moving map's file goes with the last map that shows it.
+        let film=|| BattleMap{id:String::new(),name:"River".into(),image:"moving-maps/River.mp4".into()};
+        let (one,two)=(db.save_battlemap(film()).unwrap(),db.save_battlemap(film()).unwrap());
+        let world=db.save_map(WorldMap{id:String::new(),name:"River".into(),image:film().image,data:Value::Null,updated:0}).unwrap();
+        assert_eq!(db.delete_battlemap(&one.id).unwrap(),None);
+        assert_eq!(db.delete_battlemap(&two.id).unwrap(),None);
+        assert_eq!(db.delete_map(&world.id).unwrap().as_deref(),Some("moving-maps/River.mp4"));
+        assert_eq!(db.delete_battlemap(&m.id).unwrap(),None);
+    }
+
+    #[test]
+    fn moving_notes_keeps_everything_but_their_type() {
+        let mut db = temp_db();
+        let kind = |id: &str| PageType {
+            id: id.into(), name: id.into(), plural: id.into(), icon: String::new(), color: String::new(),
+            subtypes: serde_json::json!([]), fields: serde_json::json!([]), body_template: String::new(), sort: 0,
+        };
+        db.save_type(kind("ships")).unwrap();
+        db.save_type(kind("item")).unwrap();
+        let mut p = page("The Gull", "Links to [[Port]].");
+        p.type_id = "ships".into();
+        p.subtype = "Sloop".into();
+        let p = db.save_page(p).unwrap();
+        assert!(db.delete_type("ships").is_err());
+        assert!(db.move_notes(&[p.id.clone()], "gone").is_err());
+        assert_eq!(db.move_notes(&[p.id.clone(), "nobody".into()], "item").unwrap(), vec![p.id.clone()]);
+        assert!(db.move_notes(&[p.id.clone()], "item").unwrap().is_empty());
+        let after = db.get_page(&p.id).unwrap().unwrap();
+        assert_eq!((after.type_id.as_str(), after.subtype.as_str(), after.body.as_str(), after.updated), ("item", "Sloop", p.body.as_str(), p.updated));
+        db.delete_type("ships").unwrap();
+    }
+
+    #[test]
+    fn moving_a_map_does_not_write_its_picture_again() {
+        let db = temp_db();
+        let picture = format!("data:image/webp;base64,{}", "Az09".repeat(500_000));
+        let data = |x: f64| serde_json::json!({"pins":[{"id":"a","x":0.5,"y":0.5}],"view":{"x":x,"y":2,"k":1}});
+        let m = db.save_map(WorldMap { id: String::new(), name: "World".into(), image: picture.clone(), data: data(1.0), updated: 0 }).unwrap();
+        db.conn.execute_batch("PRAGMA cache_spill=OFF").unwrap();
+        // The rollback journal holds each block that is about to change.
+        let written = |x: f64| {
+            db.conn.execute_batch("BEGIN").unwrap();
+            db.save_map_data(&m.id, "World", &data(x)).unwrap();
+            let journal = std::fs::metadata(format!("{}-journal", db.path.display())).unwrap().len();
+            db.conn.execute_batch("COMMIT").unwrap();
+            journal
+        };
+        assert!(written(-1234.5678) < 100_000);
+        assert!(written(7.0) < 100_000);
+        let after = db.get_map(&m.id).unwrap().unwrap();
+        assert_eq!((after.image, &after.data), (picture, &data(7.0)));
+        assert_eq!(db.list_maps().unwrap()[0].pins, 1);
+        assert_eq!(db.map_pins().unwrap()[0]["pins"][0]["id"], "a");
+        assert!(db.save_map_data("gone", "World", &data(1.0)).is_err());
+    }
+
+    #[test]
+    fn a_picture_the_interface_has_is_not_sent_again() {
+        let picture = "0123456789".repeat(2000);
+        // What `mark` in tauri.ts makes of the same picture.
+        let mark = format!("same|20000|{0}|{0}|{1}", &picture[..48], &picture[2..50]);
+        let known = Some(HashMap::from([("m".to_string(), mark.clone())]));
+        let sent = |id: &str, image: &str| { let mut i = image.to_string(); skip_known(&known, id, &mut i); i };
+        assert_eq!(sent("m", &picture), mark);
+        assert_eq!(sent("other", &picture), picture);
+        assert_eq!(sent("m", &(picture.clone() + "x")), picture.clone() + "x");
+        assert_eq!(sent("m", ""), "");
+    }
+
+    #[test]
+    fn a_backup_is_whole_even_while_notes_are_saved() {
+        let mut db = temp_db();
+        for i in 0..40 {
+            db.save_page(page(&format!("Note {i}"), &"words ".repeat(20000))).unwrap();
+        }
+        let dir = db.path.parent().unwrap().join("backups");
+        // What an earlier copy left behind when the app was closed halfway.
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("unfinished.db"), b"half a copy").unwrap();
+        let (from, to) = (db.path.clone(), dir.clone());
+        let copying = std::thread::spawn(move || Db::daily_backup(&from, &to));
+        for i in 0..5 {
+            db.save_page(page(&format!("Later {i}"), "text")).unwrap();
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        copying.join().unwrap().unwrap();
+        let files: Vec<_> = std::fs::read_dir(&dir).unwrap().map(|f| f.unwrap().path()).collect();
+        assert_eq!(files.len(), 1);
+        let copy = Db::open(&files[0]).unwrap();
+        assert!((40..=45).contains(&copy.list_pages().unwrap().len()));
+        assert_eq!(copy.conn.query_row("PRAGMA integrity_check", [], |r| r.get::<_, String>(0)).unwrap(), "ok");
+        // Once a day: a second opening leaves the copy alone.
+        let made = std::fs::metadata(&files[0]).unwrap().modified().unwrap();
+        Db::daily_backup(&db.path, &dir).unwrap();
+        assert_eq!(std::fs::metadata(&files[0]).unwrap().modified().unwrap(), made);
+    }
+
+    /// Timings on a big made-up campaign: cargo test --release -- --ignored --nocapture
+    #[test]
+    #[ignore]
+    fn how_long_a_big_campaign_takes() {
+        let mut db = temp_db();
+        let tx = db.conn.transaction().unwrap();
+        for i in 0..1000 {
+            let banner = if i % 4 == 0 { format!("data:image/webp;base64,{}", "A".repeat(400_000)) } else { String::new() };
+            tx.execute("INSERT INTO pages(id,type_id,title,banner,body,created,updated) VALUES(?1,'npc',?1,?2,?3,1,1)",
+                params![format!("p{i}"), banner, "words ".repeat(600)]).unwrap();
+            tx.execute("INSERT INTO links VALUES(?1,?2)", params![format!("p{i}"), format!("p{}", i % 100)]).unwrap();
+        }
+        tx.commit().unwrap();
+        let time = |name: &str, f: &dyn Fn()| { let t = std::time::Instant::now(); f(); println!("{name}: {:?}", t.elapsed()); };
+        time("whole copy", &|| Db::daily_backup(&db.path, &db.path.parent().unwrap().join("backups")).unwrap());
+        time("list_pages", &|| { db.list_pages().unwrap(); });
+        time("backlinks", &|| assert_eq!(db.backlinks("p5").unwrap().len(), 9));
     }
 
     #[test]
@@ -1156,6 +1373,6 @@ mod tests {
             .unwrap();
         assert_eq!(db.list_types().unwrap().len(), 1);
         db.delete_type(&t.id).unwrap();
-        db.daily_backup(&db.path.parent().unwrap().join("backups")).unwrap();
+        Db::daily_backup(&db.path, &db.path.parent().unwrap().join("backups")).unwrap();
     }
 }

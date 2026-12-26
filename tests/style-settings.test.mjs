@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {campaignStyle,defaults,importStyle,vaultPreset} from '../src/lib/styleSettings.ts';
+import {campaignStyle,defaults,importStyle} from '../src/lib/styleSettings.ts';
 import {PALETTES,colours,contrast} from '../src/lib/palettes.ts';
 
 test('Style Settings preserves existing campaign choices',()=>{
@@ -11,7 +11,8 @@ test('Style Settings preserves existing campaign choices',()=>{
   assert.equal(campaignStyle({pageStyle:'parchment'}).theme,'light');
   assert.equal(campaignStyle({pageStyle:'codex'}).theme,'light');
   assert.equal(campaignStyle({pageStyle:'wayfarer',palette:'tavern'}).theme,'parchment');
-  assert.deepEqual(campaignStyle({styleV1:vaultPreset}),vaultPreset);
+  // Choices that were taken out are dropped, and the rest of the look stays.
+  assert.deepEqual(campaignStyle({styleV1:{...defaults,theme:'dark',palette:'dungeon',mono:true,scroll:16,tabs:'bottom'}}),{...defaults,theme:'dark',palette:'dungeon'});
 });
 
 test('Style imports whitelist settings, bound numeric controls and never load CSS',()=>{
@@ -20,7 +21,7 @@ test('Style imports whitelist settings, bound numeric controls and never load CS
     'campaign-look@@cl-infobox-width':485,'ITS@@radius-s':0,'ITS@@file-line-width':860,
     'campaign-look@@cl-banded-headings':true, 'ITS@@scrollbar-width':8,
     'ITS@@ITS-Sidebar-Styling':'sidebar-tabs-underline',unknown:'ignore'},defaults);
-  assert.deepEqual(style,{...vaultPreset,activeLine:false,hints:false,boxLeft:true,boxWidth:460,headings:'band'});
+  assert.deepEqual(style,{...defaults,theme:'dark',palette:'dungeon',width:860,corners:'square',hints:false,boxWidth:460,headings:'band'});
   const roundTrip=importStyle(JSON.parse(JSON.stringify({gamemasterStyle:1,style})),defaults);
   assert.deepEqual(roundTrip,style);
   const invalid=importStyle({gamemasterStyle:1,style:{theme:'broken',palette:'constructor',size:-10,spacing:NaN,

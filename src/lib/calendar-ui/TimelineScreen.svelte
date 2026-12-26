@@ -80,7 +80,7 @@
   const eventType = $derived(app.typeById.has('event') ? 'event' : (app.types[0]?.id ?? 'lore'));
   const newEvent = (on: GDate = selected ?? app.today) => void app.newEvent(on);
   function newPeriod(from: GDate = selected ?? app.today) {
-    app.newPage(eventType, 'New period', { subtype: 'Era', props: { 'fc-date': fmtIso(from), 'fc-end': fmtIso(addDays(cal, from, yearStart(from.year+1)-yearStart(from.year))) } });
+    void app.newPage(eventType, '', { subtype: 'Era', props: { 'fc-date': fmtIso(from), 'fc-end': fmtIso(addDays(cal, from, yearStart(from.year+1)-yearStart(from.year))) } });
   }
   /** For a year or a month: add to it, or open something in it. */
   function cardMenu(e: MouseEvent, name: string, from: GDate, found: { page: PageSummary }[]) {
@@ -93,8 +93,8 @@
   }
 </script>
 
-<div class="timeline fade-in">
-  <header class="top" class:illustrated={app.paintings}>
+<div class="timeline fade-in" class:painted={app.paintings}>
+  <header class="top" class:page-banner={app.paintings}>
     {#if app.paintings}<Painting scope="timeline" painting="twilight"/>{/if}
     <div class="heading">
       <h1 class="display">Timeline</h1>
@@ -110,7 +110,7 @@
   <div class="controls glass">
     <div class="seg">
       {#each [['chronicle','Chronicle'], ['line', 'Line'], ['years', 'Years'], ['months', 'Months'], ['days', 'Days']] as [m, label]}
-        <button class:on={mode === m} onclick={() => {mode=m as Mode;query="";if(mode!=="days")selected=null}}>{label}</button>
+        <button class:on={mode === m} onclick={() => {mode=m as Mode;void app.setPref("timelineView",mode);query="";if(mode!=="days")selected=null}}>{label}</button>
       {/each}
     </div>
     {#if mode==='chronicle'||mode==='line'}
@@ -140,7 +140,7 @@
     <div class="empty glass">
       <Icon name="calendar-days" size={28} stroke={1.3} />
       <h2 class="display">Nothing on the timeline yet</h2>
-      <p class="muted">Pages show up here when they have an in-world date. Events, sessions and quests have a date field; events can also have an end date to become a period, like a war or a reign.</p>
+      <p class="muted">Give an event, session or quest a date to show it here.</p>
       <button class="btn primary" onclick={() => newEvent()}><Icon name="plus" size={14} /> Add an event today</button>
     </div>
   {:else if !items.length && (needle || !app.yearly.length)}
@@ -372,8 +372,10 @@
   @media(max-height:820px){.timeline{padding:14px 20px 18px;gap:10px}.top{padding-bottom:8px;align-items:center}h1{font-size:26px}.heading{display:flex;align-items:baseline;gap:14px}}
   @media(max-width:1400px){.controls{gap:9px}.find{max-width:150px;min-width:110px}.nav-label{min-width:120px}}
   @media(max-width:1100px){.timeline{padding:16px}.top{align-items:center}.actions{flex-wrap:wrap}}
-  .timeline header.illustrated{position:relative;isolation:isolate;align-items:flex-end;min-height:var(--banner-height,clamp(110px,16vh,192px));padding:16px 20px;flex-wrap:wrap;flex-shrink:0}
-  header.illustrated .actions .btn{color:var(--on-art);background:color-mix(in srgb,var(--binding) 82%,transparent);border-color:color-mix(in srgb,var(--on-art) 52%,transparent)}
-  header.illustrated .actions .btn:hover{background:var(--binding)}
-  header.illustrated h1,header.illustrated .muted{color:var(--on-art);text-shadow:0 1px 5px var(--binding)}
+  /* Lower than on other pages: the timeline needs the height. */
+  .timeline.painted{--side:32px;padding:0 var(--side) 30px}
+  @media(max-width:1400px),(max-height:820px){.timeline.painted{--side:20px;padding-bottom:16px}}
+  .timeline.painted .page-banner{margin:0 calc(0px - var(--side));justify-content:space-between;min-height:var(--banner-height,clamp(124px,18vh,210px));padding-bottom:36px}
+  /* The controls sit half on the painting. */
+  .timeline.painted .controls{position:relative;z-index:1;margin-top:-40px;background:var(--bg-raised);border:1px solid var(--line-strong);box-shadow:var(--paper-shadow)}
 </style>
