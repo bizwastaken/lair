@@ -49,6 +49,7 @@ src/lib/tools/             Table tools ported from the Wayfarer Obsidian plugins
                            shared library music + Rules/*.md (read in place), audio, dice, stat blocks, reference drawer
 src/lib/tools/soundbar.svelte.ts, moods.ts, src/lib/widgets/sound/   Soundbar: folders become moods (sorting in `soundFoldersV1`, choices in
                            `soundPanelV1`); chosen folders are per device, added songs live in `<world>/music`
+src/lib/tools/tableRows.ts, TableEditor.svelte   Roll tables edited as rows, written back as the same Markdown
 src/lib/tools/loudness.ts, leveller.svelte.ts   Soundbar volume levelling (ported from the vault's soundboard); measured LUFS in setting `soundLoudness`,
                            per-track volume and loop in `soundPrefsV1`
 src/lib/board/             Boards: infinite canvases (JSON Canvas data, table `boards`)

@@ -52,7 +52,7 @@ export function sources(
   return out.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }) || a.folder.localeCompare(b.folder));
 }
 
-function cells(line: string): string[] {
+export function cells(line: string): string[] {
   // Both [[page|label]] and the escaped form [[page\|label]] occur in notes.
   const result = [''];
   let link = false;
@@ -74,8 +74,8 @@ function listTable(name: string, lines: string[]): Table {
   return { name, die: 'd' + lines.length, rows: lines.map((text, i) => ({ low: i + 1, high: i + 1, text })) };
 }
 
-const interval = /^(\d+)(?:\s*[-–—]\s*(\d+))?$/;
-const clean = (s: string) => s.replace(/[*_\x60]/g, '').trim();
+export const interval = /^(\d+)(?:\s*[-–—]\s*(\d+))?$/;
+export const clean = (s: string) => s.replace(/[*_\x60]/g, '').trim();
 
 function markdownTable(heading: string, header: string[], data: string[][]): Table {
   const first = clean(header[0]);

@@ -136,7 +136,7 @@
     if (!insertAtCursor(plain(hit.text))) app.notify('Click in an unlocked note first, then press Insert.');
   }
   function editTable(b:Button) {
-    try { toolkit.tableTarget=sourceOf(b).key; showTool('Roll Tables'); }
+    try { toolkit.tableTarget=sourceOf(b).key; toolkit.tableEdit=true; showTool('Roll Tables'); }
     catch (e) { app.notify(e instanceof Error ? e.message : String(e),'error'); }
   }
   async function lineMenu(e:MouseEvent,l:Line,from:Rolled,at:number) {
@@ -148,7 +148,7 @@
     showMenu(e,[
       ...(l.slot>=0 ? [{ label:'Change only this',icon:'rotate-ccw',run:()=>void run(b,tool.choice,{ at,slot:l.slot }) }] : []),
       { label:'Copy this',icon:'copy',run:()=>void copy(l.text) },
-      ...lists.map(s=>({ label:'Edit '+s.name,icon:'pencil',run:()=>{ toolkit.tableTarget=s.key; showTool('Roll Tables'); } })),
+      ...lists.map(s=>({ label:'Edit '+s.name,icon:'pencil',run:()=>{ toolkit.tableTarget=s.key; toolkit.tableEdit=true; showTool('Roll Tables'); } })),
     ]);
   }
   function customise(id='') { toolkit.sidekickButton=id||undefined; showTool('Customise Sidekick'); }

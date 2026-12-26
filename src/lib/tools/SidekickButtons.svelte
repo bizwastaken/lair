@@ -1,12 +1,13 @@
 <script lang="ts">
   import { app } from '../store.svelte';
-  import { showTool, toolkit } from '../toolkit.svelte';
+  import { toolkit } from '../toolkit.svelte';
   import Icon from '../components/Icon.svelte';
   import SidekickIconPicker from '../components/SidekickIconPicker.svelte';
   import SidekickGrid from '../widgets/SidekickGrid.svelte';
   import DmScreen from './DmScreen.svelte';
   import screens from './dmScreen.json';
   import { catalogFor, tableKey, type Edits } from './tableLibrary';
+  import TableEditor from './TableEditor.svelte';
   import { nameProblem, saveTable } from './saveTable';
   import { read } from './readTable';
   import { roll } from './dice';
@@ -67,6 +68,7 @@
   });
 
   const set = (change:Partial<Layout>) => app.setSetting(layoutKey,$state.snapshot({ ...layout,...change }));
+  const editing = $derived(app.sidekick.buttonTable), edited = $derived(editing ? catalog.find(s=>s.key===editing!.key) : undefined);
   function choose(id:string) { picked=id; view='button'; error=''; }
   function add(id:string) { picked=id; void set({ tiles:[...layout.tiles,{ id }] }); }
   function remove(id:string) { picked=id; void set({ tiles:layout.tiles.filter(t=>t.id!==id) }); }
@@ -93,8 +95,26 @@
     finally { busy=false; }
   }
   function editTable(b:Button) {
-    try { toolkit.tableTarget=tableFor(b,catalog).key; showTool('Roll Tables'); }
+    error='';
+    try { open(tableFor(b,catalog)); }
     catch (e) { error=e instanceof Error ? e.message : String(e); }
+  }
+  function open(s:Source) {
+    if (s.pageId) { app.sidekick.buttonTable=null; app.openPage(s.pageId); }
+    else app.sidekick.buttonTable={ key:s.key,body:s.body ?? '' };
+  }
+  async function saveEdit(next?:Source) {
+    if (busy || !editing || !edited) return;
+    const session=app.sidekick;
+    if (editing.body!==edited.body) {
+      busy=true; error='';
+      const done=await saveTable(edited.key.slice(5),editing.body);
+      busy=false;
+      if (session!==app.sidekick) return;
+      if ('error' in done) { error=done.error; return; }
+    }
+    error=''; sample=undefined;
+    if (next) open(next); else session.buttonTable=null;
   }
   async function create(e:SubmitEvent) {
     e.preventDefault();
@@ -120,14 +140,14 @@
 {/snippet}
 
 <div class="editor">
-<div class="modes" role="group" aria-label="Customise Sidekick">
+<div class="modes" inert={!!edited} role="group" aria-label="Customise Sidekick">
   <button aria-pressed={!configuring} onclick={()=>view='button'}>Roll buttons</button>
   <button aria-pressed={view==='panel'} onclick={()=>view='panel'}>Appearance</button>
   <button aria-pressed={view==='screen'} onclick={()=>view='screen'}>DM Screen</button>
 </div>
 <div class="page" class:configuring>
   {#if !configuring}
-  <aside>
+  <aside inert={!!edited}>
     <div class="search">
       <input class="input" type="search" placeholder="Find a button or table" aria-label="Find a button or table" bind:value={query}/>
       <button class="btn icon" title="New button" aria-label="New button" onclick={()=>{ view='new'; error=''; }}><Icon name="plus"/></button>
@@ -148,7 +168,12 @@
   {/if}
 
   <section class="edit">
-    {#if view==='new'}
+    {#if editing && edited}
+      <h3>{edited.name}</h3>
+      {#key editing.key}
+        <TableEditor bind:body={editing.body} source={edited} {catalog} {busy} {error} save={()=>saveEdit()} cancel={()=>{ app.sidekick.buttonTable=null; error=''; }} open={saveEdit}/>
+      {/key}
+    {:else if view==='new'}
       <form onsubmit={create}>
         <h3>New button</h3>
         <label>Name<input class="input" placeholder="Such as Harbour gossip" maxlength="40" bind:value={name}/></label>
@@ -156,7 +181,7 @@
         <div class="field">Icon{@render iconGrid(icon,id=>icon=id)}</div>
         {#if error}<p role="alert">{error}</p>{/if}
         <div class="line"><button class="btn primary" disabled={busy}>Add to Sidekick</button><button type="button" class="btn" onclick={()=>{ view='button'; error=''; }}>Cancel</button></div>
-        <small>This also makes a roll table, so you can edit the results later in Roll Tables.</small>
+        <small>This also makes a roll table, so you can edit the results later.</small>
       </form>
     {:else if view==='panel'}
       <h3>Appearance</h3>
@@ -231,7 +256,7 @@
     {/if}
   </section>
 
-  <section class="preview">
+  <section class="preview" inert={!!edited}>
     {#if view==='screen'}
       <h4>DM Screen preview</h4>
       <div class="panel">
@@ -267,6 +292,8 @@
   section { min-height:0; overflow:auto; overscroll-behavior:contain; }
   .edit { display:flex; flex-direction:column; gap:14px; padding:3px 24px 16px; }
   .edit > :global(*) { flex:none; }
+  .edit > :global(.table-editor) { flex:1 1 0; min-height:320px; }
+  [inert] { opacity:.55; }
   form { display:grid; gap:14px; }
   .search,.line,nav,.source { display:flex; align-items:center; gap:8px; }
   .search input { flex:1; min-width:0; }
@@ -313,6 +340,7 @@
     .panel { max-width:384px; }
     .panel.wide { max-width:532px; }
     .edit { grid-column:2; padding-left:20px; overflow:visible; }
+    .edit > :global(.table-editor) { flex:none; max-height:75dvh; }
   }
   @container(max-width:1020px){
     .editor{height:auto;display:block}
