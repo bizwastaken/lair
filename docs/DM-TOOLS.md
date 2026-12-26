@@ -596,7 +596,9 @@ To leave players out:
 - **This encounter:** use the cross beside them in the Encounter Builder. **Add player** brings them back.
 - **Every fight:** choose **Exclude from all fights** from either tracker menu. Adding them to an encounter in the Encounter Builder brings them back. The world remembers it. This works for any party member, with or without Wayfarer.
 
-**Party Inventory** (Alt + W, or **Tools**) lists every player's items and coins from their Wayfarer sheets, with the whole party's coins at the top. Search to see who has something, and click an item to read it. It updates when a player's sheet is saved. Change items and coins on Wayfarer.
+**Party Inventory** (Alt + W, or **Tools**) lists every player's items and coins from their Wayfarer sheets, with the whole party's coins at the top. Search to see who has something, and click an item to read it. It updates when a player's sheet is saved.
+
+In a campaign you run, click a quantity to change it or remove the item, click a player's coins to change them, and use **+** to add an item from the compendium or by name. Changes save to the player's Wayfarer sheet, also while they are online, and the player is told about an added item. These controls show once the Wayfarer website allows them.
 
 **Start Combat** opens **Roll for initiative** and asks everyone in the party who has no number to roll on Wayfarer. Their totals fill in as they arrive. Press **Start Combat** there when you're ready. Late totals still slot in, and you can always type a number yourself. If a website name doesn't match a party page, choose **Match them** and pick their note.
 

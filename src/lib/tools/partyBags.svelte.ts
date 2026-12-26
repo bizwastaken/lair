@@ -1,6 +1,6 @@
 // Fetches each character's inventory from Wayfarer while something shows it.
 import {wayfarer} from './wayfarer.svelte';
-import type {WebItem} from './partyBags';
+import type {BagChange,WebItem} from './partyBags';
 
 class PartyBags {
   /** By character, as last read. */
@@ -17,6 +17,20 @@ class PartyBags {
     for(const m of party)if(!this.loading.has(m.characterId)&&(!this.held[m.characterId]||this.held[m.characterId].saved!==(m.saved??0)))void this.read(linked,m.characterId);
   }
   again(){this.held={};this.problems={};this.refresh()}
+
+  /** Send one change. Answers with what went wrong, or nothing. */
+  async change(id:string,change:BagChange):Promise<string>{
+    const campaign=wayfarer.linked;
+    try{
+      const bag=await wayfarer.change(id,change);
+      if(campaign===wayfarer.linked)this.held={...this.held,[id]:{saved:bag.saved??0,items:bag.items??[],coins:bag.coins??{}}};
+      return '';
+    }catch(e){
+      // The list may be out of date, so show what is there now.
+      if(campaign===wayfarer.linked&&!this.loading.has(id))await this.read(campaign,id);
+      return String(e).replace(/^Error: /,'');
+    }
+  }
 
   private async read(campaign:string,id:string){
     const mine=this.loading;

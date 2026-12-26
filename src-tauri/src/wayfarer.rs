@@ -38,6 +38,20 @@ fn initiative_body(action: &str, params: &Value) -> Result<Value, String> {
     }
 }
 
+/// One change to a character's items or coins, rebuilt from the fields it is allowed to carry.
+fn change_body(change: &Value) -> Result<Value, String> {
+    let fields: &[&str] = match change["action"].as_str() {
+        Some("add") => &["action", "name", "item", "qty"],
+        Some("quantity") => &["action", "index", "item", "from", "to"],
+        Some("coins") => &["action", "coins"],
+        _ => return Err("Unsupported inventory change".into()),
+    };
+    Ok(fields.iter()
+        .filter(|key| !change[**key].is_null())
+        .map(|key| (key.to_string(), change[*key].clone()))
+        .collect::<serde_json::Map<_, _>>().into())
+}
+
 /// The numbers a new player note starts with.
 fn sheet(stats: &Value) -> Value {
     ["level", "ac", "hp", "hpMax", "initiative", "speed", "species", "classes", "passives"].iter()
@@ -62,9 +76,9 @@ fn party_view(party: &Value) -> Value {
 /// One character's items and coins. Notes and everything else on the sheet stay behind.
 fn inventory_view(reply: &Value) -> Value {
     let pc = &reply["character"];
-    let items: Vec<Value> = pc["equipment"].as_array().into_iter().flatten()
-        .filter(|i| i.is_object())
-        .map(|i| {
+    let items: Vec<Value> = pc["equipment"].as_array().into_iter().flatten().enumerate()
+        .filter(|(_, i)| i.is_object())
+        .map(|(at, i)| {
             let mut row: serde_json::Map<_, _> = ["item", "name", "qty", "equipped", "attuned", "id", "in"].iter()
                 .filter(|key| !i[**key].is_null())
                 .map(|key| (key.to_string(), i[*key].clone()))
@@ -73,10 +87,12 @@ fn inventory_view(reply: &Value) -> Value {
             if let Some(name) = i["overrides"]["name"].as_str() {
                 row.insert("name".into(), name.into());
             }
+            // Its place on the sheet, which a change has to name.
+            row.insert("at".into(), at.into());
             row.into()
         })
         .collect();
-    json!({"items":items, "coins":pc["currency"]})
+    json!({"items":items, "coins":pc["currency"], "saved":reply["revision"]})
 }
 
 /// Open the Wayfarer website, or its approval page for a pairing code.
@@ -123,6 +139,11 @@ pub async fn wayfarer(action: String, params: Value) -> Result<Value, String> {
             let character = params["character"].as_str().ok_or("Missing character")?;
             client.get(character_url(id, character)?)
         }
+        "change" => {
+            let id = params["id"].as_str().ok_or("Missing campaign")?;
+            let character = params["character"].as_str().ok_or("Missing character")?;
+            client.post(character_url(id, character)? + "/inventory").json(&change_body(&params["change"])?)
+        }
         _ => return Err("Unsupported Wayfarer operation".into()),
     };
     let request = if matches!(action.as_str(), "start" | "poll") {
@@ -135,12 +156,17 @@ pub async fn wayfarer(action: String, params: Value) -> Result<Value, String> {
         return Ok(json!({"unchanged":true}));
     }
     if !response.status().is_success() {
+        // The website says why it refused a change, such as an item that is no longer there.
+        if action == "change" && response.status().is_client_error() {
+            let reason = response.json::<Value>().await.ok().and_then(|b| b["error"].as_str().map(|e| e.chars().take(200).collect()));
+            return Err(reason.unwrap_or_else(|| "Wayfarer refused the change".into()));
+        }
         return Err(format!("Wayfarer returned {}", response.status()));
     }
     let body: Value = response.json().await.map_err(|_| "Invalid Wayfarer response")?;
     Ok(match action.as_str() {
         "party" => party_view(&body),
-        "inventory" => inventory_view(&body),
+        "inventory" | "change" => inventory_view(&body),
         _ => body,
     })
 }
@@ -181,11 +207,21 @@ fn party_keeps_only_names_summons_and_sheet_numbers() {
 
 #[test]
 fn inventory_keeps_only_items_and_coins() {
-    let view = inventory_view(&json!({"character":{"name":"Ari", "currency":{"gp":9}, "details":"secret", "equipment":[
-        {"item":"[[rope]]", "qty":2, "in":"p", "state":{"charges":1}}, {"item":"[[sword]]", "equipped":true, "overrides":{"name":"Moon Blade"}}, null
+    let view = inventory_view(&json!({"revision":4, "character":{"name":"Ari", "currency":{"gp":9}, "details":"secret", "equipment":[
+        {"item":"[[rope]]", "qty":2, "in":"p", "state":{"charges":1}}, null, {"item":"[[sword]]", "equipped":true, "overrides":{"name":"Moon Blade"}}
     ]}}));
-    assert_eq!(view, json!({"coins":{"gp":9}, "items":[{"item":"[[rope]]", "qty":2, "in":"p"}, {"item":"[[sword]]", "equipped":true, "name":"Moon Blade"}]}));
-    assert_eq!(inventory_view(&json!({})), json!({"coins":null, "items":[]}));
+    assert_eq!(view, json!({"coins":{"gp":9}, "saved":4, "items":[{"item":"[[rope]]", "qty":2, "in":"p", "at":0}, {"item":"[[sword]]", "equipped":true, "name":"Moon Blade", "at":2}]}));
+    assert_eq!(inventory_view(&json!({})), json!({"coins":null, "items":[], "saved":null}));
     assert!(character_url("game", "../x").is_err());
     assert!(character_url("game", "pc-1").unwrap().ends_with("/campaigns/game/characters/pc-1"));
+}
+
+#[test]
+fn a_change_only_carries_its_own_fields() {
+    let change = json!({"action":"coins", "coins":{"gp":-5}, "character":{"name":"x"}, "index":1});
+    assert_eq!(change_body(&change).unwrap(), json!({"action":"coins", "coins":{"gp":-5}}));
+    let change = json!({"action":"add", "name":"Rope", "qty":2, "revision":9});
+    assert_eq!(change_body(&change).unwrap(), json!({"action":"add", "name":"Rope", "qty":2}));
+    assert!(change_body(&json!({"action":"publish"})).is_err());
+    assert!(change_body(&json!(null)).is_err());
 }
