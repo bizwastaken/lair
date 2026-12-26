@@ -75,5 +75,3 @@ export function fightName(taken: (string | undefined)[], wanted = ''): string {
 /** The fight players see on Wayfarer: the one on screen, or another still running. */
 export const shownToPlayers = (current: Combat, others: Combat[]): Combat | undefined =>
   current.started ? current : others.find((f) => f.started);
-
-export const holds = (fight: Combat, id: string) => fight.list.some((c) => c.side === 'party' && playerId(c) === id);
