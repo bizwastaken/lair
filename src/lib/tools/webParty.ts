@@ -139,6 +139,14 @@ export function noteFields(m: WebMember) {
   return Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined && v !== null && v !== ''));
 }
 
+/** A party note's fields with the numbers a card shows taken from the player's sheet, where it has them. The note itself is not changed. */
+export function cardProps(props: Record<string, unknown>, m?: WebMember) {
+  if (!m) return props;
+  const { hp, hp_max, ac, init, pp } = noteFields(m);
+  const sheet = Object.fromEntries(Object.entries({ hp, hp_max, ac, init, pp }).filter(([, v]) => v !== undefined));
+  return { ...props, ...sheet };
+}
+
 /** Rows that share an initiative sit right after their owner, with the owner's number. */
 export function followOwners(list: Row[]) {
   const owners = new Set(list.filter((r) => r.side === 'party' && r.character).map((r) => r.character));

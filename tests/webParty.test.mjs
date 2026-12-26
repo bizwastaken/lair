@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { currentIds, followOwners, followSheets, playerId, playerList, sheetRow, linkParty, matchNotes, mergeSummons, noteFields } from '../src/lib/tools/webParty.ts';
+import { cardProps, currentIds, followOwners, followSheets, playerId, playerList, sheetRow, linkParty, matchNotes, mergeSummons, noteFields } from '../src/lib/tools/webParty.ts';
 import { turnOrder } from '../src/lib/tools/turnOrder.ts';
 
 const row = (name, over = {}) => ({ id: name, name, side: 'party', init: null, bonus: 0, hp: 10, max: 10, temp: 0, ac: 10, conditions: [], ...over });
@@ -124,4 +124,10 @@ test('Wayfarer players follow their sheet, and the DM’s edits stay until the p
   const late = [row('Ari', { character: 'a', hp: 3 })];
   followSheets(late, ari({ hp: 30 }), false);
   assert.equal(late[0].hp, 3);
+});
+
+test('a party card takes its numbers from the sheet and keeps the note’s where the sheet has none', () => {
+  const note = { player: 'Dana', max_hp: 30, hp: 22, ac: 14, init: 1, pp: 11 };
+  assert.equal(cardProps(note), note);
+  assert.deepEqual(cardProps(note, { characterId: 'a', name: 'Ari', player: 'D', sheet: { hp: 0, hpMax: 38, ac: 16 } }), { ...note, hp: 0, hp_max: 38, ac: 16 });
 });
