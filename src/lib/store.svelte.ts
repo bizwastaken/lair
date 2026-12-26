@@ -34,7 +34,9 @@ function newSidekick() {
     trail:[] as Rolled[], at:-1,
     /** Counts right-clicks on the icon, which roll the last button again. */
     again:0,
-    tableDraft:null as null|{key:string;name:string;body:string},
+    tableDraft:null as null|{key:string;name:string;body:string;/** Result to start on, counted through the whole table. */row?:number},
+    // The table open on the Customise Sidekick page.
+    buttonTable:null as null|{key:string;body:string},
     source:'', dice:[] as Roll[], history:[] as Draw[], mode:'Tables' as Generator | 'Tables', option:'', query:'',
     locked:{} as Record<string,string>, previous:undefined as { name:string; parts:Record<string,string> } | undefined,
   };

@@ -248,19 +248,30 @@ Sidekick never writes a story. Every result is drawn from roll tables you can re
 Choose **Customise** at the bottom to make Sidekick yours. It opens as a page, laid out like Roll Tables, with a preview of your buttons beside it.
 
 - Pick a button to rename it, choose its icon, change which table it rolls on, try a roll or take it off. Drag buttons in the preview to reorder them.
+- **Edit table** opens the button's results as rows, right there. See Editing a roll table below.
 - **Not added** lists the extra prompts, such as Fight, Puzzle and Villain, and every other roll table. Any of them can be a button.
 - **+** makes a new button from a name, an icon and one result on each line. It also makes a roll table you can edit later.
-- **Panel, icon and DM Screen** sets how many buttons sit in a row, where their icons go, the panel's width, what it opens on, Sidekick's own icon and what the DM Screen shows.
+- **Appearance** sets how many buttons sit in a row, where their icons go, the panel's width, what it opens on and Sidekick's own icon. **DM Screen** chooses its topics.
 
 These choices are saved with the campaign.
 
 In **Roll Tables**, **Add to Sidekick** gives the open table a button, and **Delete** removes a table you made.
 
-To change the icon, choose one there. The crystal ball is the default. Every icon takes its colours from your palette and accent.
+To change Sidekick's icon, choose one under **Customise → Appearance**. The crystal ball is the default. Every icon takes its colours from your palette and accent.
 
 For dice, open **Tools → Dice** or press Alt + D. Use **History** for recent or saved results. Open **Roll Tables** or press Alt + 6 for campaign tables, standalone prompts and the tables that power Sidekick. Choose a folder to narrow the list. Follow a linked table to adjust a name, detail or outcome. You can add your own tables, pin favourites and restore a bundled table to its default. Your edits apply to this campaign. Stock updates leave edited tables intact.
 
-Use a bulleted list for equal chances, or a Markdown table with a die and inclusive roll ranges. Use `table: Tavern Names` between backticks to roll another table. Check the result in Library before using it at the table. A campaign note named “Roll Table: Tavern” can also supply a roll table. Save generated results to keep them in History.
+### Editing a roll table
+
+Choose **Edit** in Roll Tables, double-click a result, or right-click a Sidekick button and choose **Edit its table**.
+
+- Type in any result. **Enter** adds one below, **×** removes one, and the handle moves it. Alt + Up or Down moves the result you are typing in.
+- Paste a list to add every line as its own result.
+- **Make some results more likely** adds a chance beside each result. The dice and ranges are worked out for you.
+- **Insert a roll on another table** puts another table's name in { }. That table is rolled whenever the result comes up. The tables it uses are listed below, so you can edit those next. Opening one saves your changes first.
+- **Undo** brings back what you last removed or replaced. **Save** or Ctrl + Enter keeps your changes, and **Cancel** drops them.
+
+**Edit as text** shows the same table as Markdown: a bulleted list for equal chances, or a table with a die and inclusive roll ranges. There, `table: Tavern Names` between backticks rolls another table. A campaign note named “Roll Table: Tavern” can also supply a roll table. Save generated results to keep them in History.
 
 ## Table tools
 
