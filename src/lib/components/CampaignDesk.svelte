@@ -215,6 +215,8 @@
   /* The party's cards sit half on the banner, as they do on Wayfarer. */
   .lap header{padding-bottom:96px}
   .lap .paper{position:relative;z-index:1;margin-top:-84px;padding-top:0}
+  /* A short list of players still clears the banner, so nothing below it sits on the banner's edge. */
+  .lap .paper>:global(.party){min-height:84px;align-content:start}
   .board-exit{position:absolute;top:12px;right:18px;background:var(--bg-raised);z-index:6}
 
   header{position:relative;isolation:isolate;min-height:104px;padding:18px var(--side) 12px;display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden;border-bottom:1px solid var(--line-strong)}
