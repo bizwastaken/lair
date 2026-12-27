@@ -41,7 +41,7 @@
     <h3>Party</h3>
     <Row label="Clear fog as the party moves"><Switch label="Clear fog as the party moves" on={scene.clears} change={clears=>set({clears})}/></Row>
     <Row label="Sight distance" hint="How far the party can see. Enter 0 for no limit."><input type="number" aria-label="Sight distance" min="0" step="5" value={scene.sight} onchange={e=>set({sight:Math.max(0,e.currentTarget.valueAsNumber||0)})}/>{scene.unit}</Row>
-    <Row label="Walls block the party marker"><Switch label="Walls block the party marker" on={scene.blocks} change={blocks=>set({blocks})}/></Row>
+    <Row label="Walls stop tokens and the party" hint="Hold Shift while dragging to go through one."><Switch label="Walls stop tokens and the party" on={scene.blocks} change={blocks=>set({blocks})}/></Row>
     <h3>Light and weather</h3>
     <Row label="Light"><select class="input" aria-label="Light" value={scene.light} onchange={e=>{setLight(scene,e.currentTarget.value as Light);save()}}>{#each Object.entries(lights) as [id,[name]]}<option value={id}>{name}</option>{/each}</select></Row>
     <Row label="Weather"><select class="input" aria-label="Weather" value={scene.weather} onchange={e=>{setWeather(scene,e.currentTarget.value as Weather);save()}}>{#each Object.entries(weathers) as [id,name]}<option value={id}>{name}</option>{/each}</select></Row>

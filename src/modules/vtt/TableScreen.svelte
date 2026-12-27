@@ -15,7 +15,7 @@
   import {ownKey} from './scenery';
   import {pickMapFiles,readMap} from '../../lib/mapFile';
   import {menu,showMenu,type MenuItem} from '../../lib/contextmenu.svelte';
-  import {groundImage,groundOf,grounds,isWide,mapName,squaresIn,tvSquares,type Ground} from './grounds';
+  import {groundImage,grounds,isWide,mapName,squaresIn,tvSquares,type Ground} from './grounds';
   import {newScene,type Scene} from './scene';
   import {readStart} from './tablePrefs';
 
@@ -79,19 +79,14 @@
     if(files.length>1&&added)app.notify(added===1?'1 battlemap added to your library.':added+' battlemaps added to your library.');
   }
   const duplicate=(map:BattleMap)=>save({id:'',name:mapName(map.name,taken()),image:map.image},{stay:true,scene:app.settings['battle.'+map.id]?$state.snapshot(app.settings['battle.'+map.id]):undefined});
-  const addGround=async(kind:Ground,folder:string)=>fileUnder(await save({id:'',name:mapName(grounds[kind][0],taken()),image:groundImage(kind)}),folder);
-  const kinds=Object.entries(grounds) as [Ground,(typeof grounds)[Ground]][];
+  const addGround=(kind:Ground)=>save({id:'',name:mapName(grounds[kind][0],taken()),image:groundImage(kind)});
   /** A menu under the button that opened it. */
   function under(e:MouseEvent,items:MenuItem[]){
     const at=(e.currentTarget as Element).getBoundingClientRect();
     showMenu(e,items);
     if(menu.open)menu.open={...menu.open,x:at.left,y:at.bottom+4};
   }
-  const adding=(folder='')=>[
-    {label:'Choose pictures or videos',icon:'image-plus',run:async()=>addPictures(await pickMapFiles(),folder)},{sep:true},
-    ...kinds.map(([kind,[label,icon]])=>({label,icon,run:()=>addGround(kind,folder)}))] satisfies MenuItem[];
-  /** A map already on one of the older 3:2 grounds stays that shape, so nothing on it moves. */
-  const groundFor=(kind:Ground,now?:string)=>groundImage(kind,!groundOf(now)||isWide(now));
+  const add=async(folder='')=>addPictures(await pickMapFiles(),folder);
   // Changing the picture keeps the last one until another map is opened, in case it was a slip.
   let before=$state.raw<BattleMap&{squares?:Pick<Scene,'grid'|'dx'|'dy'>}>();
   async function swap(image:string,squares?:Pick<Scene,'grid'|'dx'|'dy'>){
@@ -145,18 +140,10 @@
       <Row label="Name"><input class="input" aria-label="Battlemap name" value={selected.name} onchange={e=>{const name=e.currentTarget.value.trim();if(name&&selected)void save({...selected,name});else e.currentTarget.value=selected?.name??''}}/></Row>
       <Row label="Map">
         <div class="looks">
-          <button type="button" aria-pressed={!groundOf(selected.image)&&!!selected.image} disabled={busy} onclick={async()=>{const [file]=await pickMapFiles(false),p=file&&await readMap(file);if(p)await swap(p.url)}}>{#if selected.image&&!groundOf(selected.image)}<img src={mapPicture(selected.image)} alt=""/>{:else}<span><Icon name="image-plus" size={18}/></span>{/if}{groundOf(selected.image)||!selected.image?'Picture or video':'Replace'}</button>
-          {#each kinds as [kind,[label]]}<button type="button" aria-pressed={groundOf(selected.image)===kind} disabled={busy} onclick={()=>swap(groundFor(kind,selected?.image))}><img src={mapPicture(groundImage(kind))} alt=""/>{label}</button>{/each}
+          <button type="button" disabled={busy} onclick={async()=>{const [file]=await pickMapFiles(false),p=file&&await readMap(file);if(p)await swap(p.url)}}>{#if selected.image}<img src={mapPicture(selected.image)} alt=""/>{:else}<span><Icon name="image-plus" size={18}/></span>{/if}{selected.image?'Replace':'Picture or video'}</button>
         </div>
       </Row>
       {#if before&&before.id===selected.id&&before.image!==selected.image}<Row label="Changed by mistake?"><button class="btn small" disabled={busy} onclick={()=>before&&swap(before.image,before.squares)}>Restore previous map</button></Row>{/if}
-    {:else}
-      <Row label="Ground" hint="What shows when no battlemap is open. On a plain mat, players also see the walls you draw.">
-        <div class="looks">
-          {#each kinds as [kind,[label]]}<button type="button" aria-pressed={field?.ground()===kind} onclick={()=>field?.lay(kind)}><img src={mapPicture(groundImage(kind))} alt=""/>{label}</button>{/each}
-          <button type="button" aria-pressed={!field?.ground()} onclick={()=>field?.lay()}><span></span>Plain</button>
-        </div>
-      </Row>
     {/if}
   {/snippet}
   <div class="body">
@@ -167,7 +154,7 @@
     {#key selected?.id}<Battlefield bind:this={field} map={selected} bind:settings {basics}/>{/key}
   {/if}
   </div>
-  {#if library.open&&maps}<MapLibrary {maps} {id} {busy} {choose} {duplicate} {remove} {adding} add={e=>under(e,adding())} rename={(map,name)=>save({...map,name},{stay:true})}/>{/if}
+  {#if library.open&&maps}<MapLibrary {maps} {id} {busy} {choose} {duplicate} {remove} {add} {addGround} rename={(map,name)=>save({...map,name},{stay:true})}/>{/if}
   </div>
 </div>
 <style>
@@ -178,8 +165,6 @@
   .looks{display:flex;flex-wrap:wrap;gap:8px}
   .looks button{display:grid;gap:4px;font:12px var(--font-ui);color:var(--ink-2);text-align:left}
   .looks img,.looks span{width:76px;height:52px;object-fit:cover;border:1px solid var(--line-strong);border-radius:var(--radius-sm);background:var(--bg-raised);display:grid;place-items:center}
-  .looks button[aria-pressed=true]{color:var(--accent);font-weight:600}
-  .looks button[aria-pressed=true] img{outline:2px solid var(--accent);outline-offset:1px}
   .live{color:var(--accent)}
   .table{container:table/inline-size;height:100%;display:flex;flex-direction:column;background:var(--bg-note)}
   header{position:relative;z-index:2;display:flex;gap:8px;align-items:center;padding:6px 15px;border-bottom:1px solid var(--line);color:var(--accent);font-size:13px}

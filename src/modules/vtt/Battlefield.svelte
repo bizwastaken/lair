@@ -7,10 +7,11 @@
   import {detached} from '../../lib/panes.svelte';
   import Icon from '../../lib/components/Icon.svelte';
   import type {BattleMap} from '../../lib/types';
-  import {newScene,untouched,place,calibrate,distance,squareCenter,squares,pathCells,areaInks,areaStart,areaEnd,areaSize,slideArea,roomWalls,type Area,type AreaKind,type MapNote,type Scene,type Point,type Token,type Stroke,type Wall} from './scene';
+  import {newScene,freshSight,untouched,place,calibrate,distance,squareCenter,squares,pathCells,areaInks,areaStart,areaEnd,areaSize,slideArea,roomWalls,type Area,type AreaKind,type MapNote,type Scene,type Point,type Token,type Stroke,type Wall} from './scene';
   import {bendTo,nearest,opening,openWall,part,roundWall,wallAt,wallPath,type Run} from './walls';
   import {sightOutline,outlinePath,crosses,cutWalls} from './sight';
   import {circlePath,reaches,shapePath,squaresAlong,type Reach} from './fog';
+  import {bounds,free,glide as glideTo,settle,stopped,type Bounds} from './glide';
   import {camera,slideView,tvBox,zoomRange} from './tvView';
   import MapBackdrop from '../../lib/maps/MapBackdrop.svelte';
   import {onPixel} from '../../lib/screenFit';
@@ -28,7 +29,7 @@
   import {mapPicture} from './picture';
   import MovingMap from '../../lib/components/MovingMap.svelte';
   import {isMoving} from '../../lib/moving';
-  import {defaultGround,groundImage,groundOf,isWide,tvSquares,type Ground} from './grounds';
+  import {defaultGround,groundOf,isWide,tvSquares} from './grounds';
   import {barrierName,matchAll,shutters,wallStyles,type WallStyle} from './barriers';
   import {along} from './walls';
   import {showMenu,type MenuItem} from '../../lib/contextmenu.svelte';
@@ -46,9 +47,9 @@
     const kept=app.settings[key] as Scene|undefined;
     if(map)return !kept&&isWide(map.image)?{grid:tvSquares.across}:{};
     const ground=defaultGround(kept);
-    return ground!==undefined&&kept?.ground===undefined?{ground,grid:tvSquares.across,dx:0,dy:0}:{};
+    return ground!==undefined&&kept?.ground===undefined?{ground,grid:tvSquares.across,dx:0,dy:0}:{ground};
   }
-  let scene=$state<Scene>({...newScene(),...untrack(()=>app.settings[key]?{}:readStart(app.settings.vttStartV1)),...structuredClone($state.snapshot(app.settings[key] as Scene|undefined)),...untrack(startSize)});
+  let scene=$state<Scene>({...newScene(),...untrack(()=>app.settings[key]?{}:readStart(app.settings.vttStartV1)),...freshSight(structuredClone($state.snapshot(app.settings[key] as Scene|undefined))),...untrack(startSize)});
   const image=$derived(map?map.image:scene.ground);
   const picturePath=$derived(mapPicture(image));
   /** The map's video or GIF. It lies under the drawing, which then leaves its picture out. */
@@ -129,6 +130,54 @@
   }
   let shelf=$state('');
   let drag=$state.raw<{sx:number;sy:number;note?:Point;area?:Area;start:Point;origin?:Point;party?:Point;frame?:Point;pointer:number;pan:boolean}>();
+  // A token or the party being dragged: where the pointer wants its middle, and what holds it back on the way.
+  let aim=$state.raw<Point>(),held:Bounds=free,through=$state(false),loose=$state(false),stuck=$state(false);
+  let frameId=0,frameAt=0,seenFrom:Point|undefined;
+  /** The one that was just let go or stepped, so it eases into its square. */
+  let easing=$state(''),easeTimer:ReturnType<typeof setTimeout>|undefined;
+  /** The token moved last lies on top of the others. */
+  let topmost=$state('');
+  const pile=$derived(topmost?[...scene.tokens].sort((a,b)=>+(a.id===topmost)-+(b.id===topmost)):scene.tokens);
+  const mover=()=>drag?.party?scene.party:drag?.origin?selected:undefined;
+  const landingFor=(p:Point,cells=1)=>settle(p,loose?{...scene,snap:false}:scene,height,cells,held);
+  const landing=$derived(aim&&drag?.party&&scene.party?landingFor(scene.party):aim&&drag?.origin&&selected?landingFor(selected,selected.cells):undefined);
+  function ease(id:string){easing=id;clearTimeout(easeTimer);easeTimer=setTimeout(()=>easing='',180)}
+  const view=()=>board?.ownerDocument.defaultView??window;
+  function chase(){if(!frameId){frameAt=performance.now();frameId=view().requestAnimationFrame(follow)}}
+  function follow(){
+    frameId=0;
+    const it=mover();
+    if(!it||!aim)return;
+    const now=performance.now(),left=Math.hypot(aim.x-it.x,aim.y-it.y);
+    // Close behind the pointer. Coming round a corner it travels there instead of jumping.
+    const reach=left*unit<.5?Infinity:left*(1-Math.exp(-Math.max(4,Math.min(50,now-frameAt))/26));
+    const next=glideTo(it,aim,through?free:held,reach),moved=Math.hypot(next.x-it.x,next.y-it.y)*unit;
+    Object.assign(it,next);
+    stuck=!through&&Math.hypot(aim.x-next.x,aim.y-next.y)>size*.6&&stopped(next,aim,held);
+    if(drag?.party)uncover();
+    if(moved>.05)chase();
+  }
+  /** Clear the fog square by square as the party goes, not at every point along the way. */
+  function uncover(last=false){
+    if(!brush||!scene.party)return;
+    const spot=landingFor(scene.party),far=seenFrom?Math.hypot(spot.x-seenFrom.x,spot.y-seenFrom.y):size;
+    if(last?far<.01:far<size*.5)return;
+    seenFrom=spot;
+    const path=glance(spot);
+    if(path&&!brush.path.includes(path))brush.path+=' '+path;
+  }
+  /** Let go: go all the way to the pointer, then into the square there. */
+  function land(){
+    const it=mover();
+    if(!it||!aim)return;
+    Object.assign(it,glideTo(it,aim,through?free:held));
+    if(drag?.party)uncover(true);
+    ease(drag?.party?'party':selected!.id);
+    Object.assign(it,landingFor(it,drag?.party?1:selected!.cells));
+  }
+  function letGo(){aim=undefined;stuck=through=loose=false;view().cancelAnimationFrame(frameId);frameId=0}
+  function shift(e:KeyboardEvent){if(e.key==='Shift'&&aim){through=e.type==='keydown';chase()}}
+  $effect(()=>()=>{clearTimeout(easeTimer);letGo()});
   let failed=$state(false), aligning=$state(false), span=$state(5), brushSize=$state(1.4);
   let amount=$state(1);
   $effect(()=>{if(current)amount=1});
@@ -185,7 +234,7 @@
     if(!scene.party)return;
     const to=place({x:scene.party.x+x*size,y:scene.party.y+y*size},scene,height);
     if(to.x===scene.party.x&&to.y===scene.party.y||scene.blocks&&crosses(scene.party,to,scene.walls))return;
-    scene.party=to;look();save();
+    ease('party');scene.party=to;look();save();
   }
   function persist(){
     const n=++revision;
@@ -257,8 +306,9 @@
     void detached.vtt;
     const win=board?.ownerDocument.defaultView??window;
     const release=(e:Event)=>{if(e.type==='blur'||(e as KeyboardEvent).key===' ')spacebar=false};
+    win.addEventListener('keydown',shift);win.addEventListener('keyup',shift);
     win.addEventListener('keydown',keys);win.addEventListener('keyup',release);win.addEventListener('blur',release);
-    return ()=>{win.removeEventListener('keydown',keys);win.removeEventListener('keyup',release);win.removeEventListener('blur',release)};
+    return ()=>{win.removeEventListener('keydown',shift);win.removeEventListener('keyup',shift);win.removeEventListener('keydown',keys);win.removeEventListener('keyup',release);win.removeEventListener('blur',release)};
   });
   function keys(e:KeyboardEvent){
     if(e.defaultPrevented||(!detached.vtt&&(document.querySelector('aside.wide:not([hidden])')||(e.target as Element)?.closest('.combat-sidebar')))||app.paletteOpen||app.gallery||document.querySelector('dialog[open]')||
@@ -369,7 +419,7 @@
     return {x:axis(p.x,scene.dx,1200),y:axis(p.y,scene.dy,height)};
   }
   function readout(a:Point,b:Point){
-    if (tool==='Move' && selected && !scene.snap) {
+    if (tool==='Move' && selected && (!scene.snap||loose)) {
       const grid={...scene,snap:true};
       a=place(a,grid,height,selected.cells);
       b=place(b,grid,height,selected.cells);
@@ -417,6 +467,7 @@
     board.setPointerCapture(e.pointerId);
     if(party||framing){
       drag={...at,party,frame:framing,pan:false};
+      if(party){seenFrom=party;hold()}
       if(party&&covered(scene)&&scene.clears)brush=sighting(glance(party));
       return;
     }
@@ -428,6 +479,7 @@
     if(tool==='Move'&&!aligning&&e.button===0&&!spacebar){current=id;noteId='';opened=undefined;if(id)toTop()}
     const origin=!panning&&!aligning&&tool==='Move'&&selected?{x:selected.x,y:selected.y}:undefined;
     drag={...at,origin,pan:panning};
+    if(origin)hold();
     if(panning)return;
     if(aligning)line={a:p,b:p};
     else if(tool==='Measure'||tool==='Area'){
@@ -445,6 +497,14 @@
     else if(reach==='squares'){trail=[p];brush={path:squaresAlong(p,p,scene,height).join(''),radius:size*.01,reveal:showing,area:true}}
     else brush={path:'M'+p.x+' '+p.y+' l0.01 0',radius:size*brushSize,reveal:showing};
   }
+  function hold(){held=scene.blocks?bounds($state.snapshot(scene.walls),size):free}
+  /** The middle of what is dragged goes where the pointer took it, and never off the map. */
+  function steer(e:PointerEvent,from:Point,p:Point,cells=1){
+    through=e.shiftKey;loose=e.altKey;
+    if(!aim){if(!dragged(e))return;if(drag?.origin)topmost=current}
+    aim=place({x:from.x+p.x-drag!.start.x,y:from.y+p.y-drag!.start.y},{...scene,snap:false},height,cells);
+    chase();
+  }
   function move(e:PointerEvent){
     if(fogging)hover=point(e);
     else if(tool==='Note')hover=noteSpot(point(e),scene,height,e.altKey);
@@ -459,13 +519,8 @@
     if(drag.pan){
       pan=camera(zoom,{x:pan.x+drag.start.x-p.x,y:pan.y+drag.start.y-p.y},height);
     }else if(drag.party&&scene.party){
-      const to=place(p,scene,height);
       // Walls hold the marker back, so a slip never uncovers the next room.
-      if((to.x!==scene.party.x||to.y!==scene.party.y)&&!(scene.blocks&&crosses(scene.party,to,scene.walls))){
-        scene.party=to;
-        const path=brush?glance(to):'';
-        if(brush&&path&&!brush.path.includes(path))brush.path+=' '+path;
-      }
+      steer(e,drag.party,p);
     }else if(drag.note){
       if(note&&dragged(e))Object.assign(note,noteSpot({x:drag.note.x+p.x-drag.start.x,y:drag.note.y+p.y-drag.start.y},scene,height,e.altKey));
     }else if(drag.area){
@@ -495,8 +550,7 @@
       else line.b=areaEnd(kind,line.a,p,scene);
     }
     else if(drag.origin && selected){
-      const x=drag.origin.x+p.x-drag.start.x,y=drag.origin.y+p.y-drag.start.y;
-      Object.assign(selected,place({x,y},scene,height,selected.cells));
+      steer(e,drag.origin,p,selected.cells);
     }
   }
   const dragged=(e:PointerEvent)=>!!drag&&Math.hypot(e.clientX-drag.sx,e.clientY-drag.sy)>5;
@@ -511,7 +565,8 @@
   }
   function up(e:PointerEvent){
     if(!drag||drag.pointer!==e.pointerId)return;
-    if((line||box)&&!drag.pan)move(e);
+    if((line||box||aim)&&!drag.pan)move(e);
+    land();
     const clicked=!dragged(e);
     if(drag.note||drag.area){
       const moved=drag.note?note&&(note.x!==drag.note.x||note.y!==drag.note.y):scene.areas.some(a=>a.id===drag!.area!.id&&(a.a.x!==drag!.area!.a.x||a.a.y!==drag!.area!.a.y));
@@ -520,7 +575,7 @@
       return;
     }
     const {origin,party,frame:framing,pan:panning,start:drop0}=drag;
-    drag=undefined;
+    drag=undefined;letGo();
     if(panning||framing)return;
     if(fogging&&reach==='outline'){
       const drawing=brush;
@@ -593,7 +648,7 @@
     if(drag?.frame)tv.center[key]=drag.frame;
     if(drag?.note&&note)Object.assign(note,drag.note);
     if(drag?.area){const area=scene.areas.find(a=>a.id===drag!.area!.id);if(area)Object.assign(area,drag.area)}
-    drag=undefined;brush=undefined;line=undefined;box=undefined;bending=undefined;into=undefined;
+    drag=undefined;brush=undefined;line=undefined;box=undefined;bending=undefined;into=undefined;letGo();
   }
   // A door or window drawn on a curve starts where it was pressed. Straight walls keep to the grid's corners.
   function grab(p:Point){
@@ -607,13 +662,6 @@
     scene.fog=on;scene.strokes=[];look();save();
   }
   /** What can be cleared off this map, for the Clear button. Undo brings it back. */
-  /** The ground when no battlemap is open. It keeps the mat's shape, so nothing on it moves. */
-  export const ground=()=>groundOf(scene.ground);
-  export function lay(kind?:Ground){
-    const tvShape=scene.ground===''||isWide(scene.ground);
-    scene.ground=kind?groundImage(kind,tvShape):tvShape?'':undefined;
-    save();
-  }
   /** Give the grid another size, if nothing stands on it yet. Returns how it was. */
   export function regrid(to:Pick<Scene,'grid'|'dx'|'dy'>){
     if(!untouched(scene))return;
@@ -900,12 +948,16 @@
           {/each}
         </g>
       {/if}
-      {#each scene.tokens as t (t.id)}
+      {#if landing}
+        {@const wide=size*(drag?.party?1:selected?.cells??1)}
+        <rect x={landing.x-wide/2} y={landing.y-wide/2} width={wide} height={wide} rx={size*.08} pointer-events="none" fill="var(--brass)" fill-opacity=".22" stroke="var(--brass)" stroke-opacity=".8" stroke-width={size*.035}/>
+      {/if}
+      {#each pile as t (t.id)}
         {@const c=initiative.find(t.combat)}
         {@const active=!!c && initiative.isCurrent(c.id)}
         {@const portrait=t.page?app.pageById.get(t.page)?.banner:undefined}
         {@const d=size*(t.cells??1)}
-        <g transform={'translate('+t.x+','+t.y+')'} data-token={t.id}>
+        <g class:easing={easing===t.id} style:transform={`translate(${t.x}px,${t.y}px)`} data-token={t.id}>
           <title>{t.name}{c?' · HP '+c.hp+' · AC '+c.ac+' '+c.conditions.join(', '):''}</title>
           {#if active||current===t.id}<circle r={d*.51} fill="none" stroke={active?'var(--brass)':'var(--accent)'} stroke-width={size*.07}/>{/if}
           <circle r={d*.46} fill="var(--mat-dark)" stroke="var(--on-art)" stroke-width={size*.02}/>
@@ -939,7 +991,7 @@
         </g>
       {/if}
       {#if scene.party}
-        <g data-party class="grab" transform={'translate('+scene.party.x+','+scene.party.y+')'}>
+        <g data-party class="grab" class:easing={easing==='party'} style:transform={`translate(${scene.party.x}px,${scene.party.y}px)`}>
           <title>The party. Players don't see this marker.</title>
           <circle r={size*.44} fill="var(--accent)" stroke="var(--on-art)" stroke-width={size*.07}/>
           <g transform={`translate(${-size*.27} ${-size*.27}) scale(${size*.54/24})`} fill="none" stroke="var(--on-art)" stroke-width="2.4" stroke-linecap="round">
@@ -959,7 +1011,7 @@
       {#if !aligning&&!building&&(line||drag?.origin&&selected)}
         {@const a=line?.a??drag!.origin!}
         {@const b=line?.b??selected!}
-        {@const label=readout(a,b)}
+        {@const label=readout(a,line?b:landing??b)}
         {@const width=Math.max(148,13*label.length)}
         <g pointer-events="none" transform={'translate('+b.x+','+b.y+') scale('+1/zoom+')'}>
           <rect x={-width/2} y="-59" {width} height="35" rx="4" fill="var(--mat-dark)" stroke="var(--brass)" stroke-width="2"/>
@@ -980,9 +1032,10 @@
       <button title="Undo (Ctrl+Z)" aria-label="Undo" disabled={!past.length} onclick={()=>restore()}><Icon name="undo-2" size={14}/></button>
       <button title="Redo (Ctrl+Shift+Z)" aria-label="Redo" disabled={!future.length} onclick={()=>restore(true)}><Icon name="redo-2" size={14}/></button>
     </footer>
-    {#if line&&!building||drag?.origin||failed||!table.rail&&!listing}
+    {#if line&&!building||drag?.origin||stuck||failed||!table.rail&&!listing}
     <footer class="corner right">
-      {#if drag?.origin&&selected}<b>{readout(drag.origin,selected)} moved</b>
+      {#if stuck}<b>Wall in the way. Hold Shift to go through.</b>
+      {:else if drag?.origin&&selected}<b>{readout(drag.origin,landing??selected)} moved</b>
       {:else if line&&!building}<b>{readout(line.a,line.b)} </b>
       {:else if !listing&&!table.rail}<button title="Or press Q" onclick={()=>openWheel()}>Right-click for tools</button>{/if}
       {#if failed}<button onclick={persist}>Save failed · Retry</button>{/if}
@@ -1142,6 +1195,8 @@ button{font:inherit;color:inherit}
 .mat.panning{cursor:grabbing}
 .mat:not(.building) .wall{opacity:.6}
 .grab{cursor:grab}
+.easing{transition:transform .15s ease-out}
+@media (prefers-reduced-motion:reduce){.easing{transition:none}}
 .inks{display:inline-flex;gap:6px}
 .inks button{width:20px;height:20px;border-radius:50%;border:1px solid var(--line-strong)}
 .inks button[aria-pressed=true]{outline:2px solid var(--ink);outline-offset:2px}
