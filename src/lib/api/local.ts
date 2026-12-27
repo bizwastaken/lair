@@ -76,7 +76,8 @@ export const localApi: LairApi = {
     const res = await fetch(`https://api.github.com/repos/bizwastaken/lair/compare/${from}...${to}?per_page=1`,{credentials:'omit', referrerPolicy:'no-referrer', signal:AbortSignal.timeout(10000)});
     if (res.status === 404) return 'unknown';
     if (!res.ok) throw Error('GitHub unavailable');
-    return (await res.json()).status;
+    const { status, files } = await res.json();
+    return status === 'ahead' && files?.length === 0 ? 'identical' : status;
   },
   async installUpdate() { throw Error('The browser preview cannot update itself.'); },
   async openReleases() { window.open('https://github.com/bizwastaken/lair/releases','_blank','noopener'); },
