@@ -37,10 +37,10 @@
 {#if id==='soundbar'}<SongLevels/>{/if}
 {#if id==='initiative'}<Conditions/>{/if}
 {#if id==='cartography'}
-  <h3>How maps look</h3>
-  <p class="lead">For every world map. Each map can still have its own look, from the map itself.</p>
+  <Group title="How maps look" text="This applies to every world map. To change one map only, open it and choose Map style from its menu.">
   <div class="maps"><MapAppearance value={app.style.cartography} live={false} change={saveMaps}/><MapSample look={app.style.cartography}/></div>
-  <button class="btn small" onclick={()=>saveMaps(null)}>Restore map defaults</button>
+  <button class="btn small restore" onclick={()=>saveMaps(null)}>Restore map defaults</button>
+  </Group>
 {/if}
 <Group title="More">
 {#if reads}
@@ -54,4 +54,4 @@
 {#if reads&&compendium.starter}
   <p class="credit">The free rules include material from the System Reference Document 5.2.1 (“SRD 5.2.1”) by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode. Gamemaster changed its layout, not its wording.</p>
 {/if}
-<style>.credit{margin-top:14px;font-size:12px;line-height:1.5;color:var(--ink-2);overflow-wrap:anywhere}.maps{display:grid;gap:18px;margin-bottom:14px}</style>
+<style>.credit{margin-top:14px;font-size:12px;line-height:1.5;color:var(--ink-2);overflow-wrap:anywhere}.maps{display:grid;gap:18px;padding-top:8px;margin-bottom:14px}.restore{margin-bottom:14px}</style>

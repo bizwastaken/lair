@@ -364,7 +364,7 @@ In the atlas, search for a map, its parent region, a place or a pin layer. Selec
 
 In **Settings → Built-in modules → Cartography**, or the options button on a world map, set the campaign’s colours, marker shape, lettering, sizes, route lines and territory shading. The campaign style export includes these choices. **Map style** overrides individual choices on one map. **Use campaign style** clears those overrides while keeping the artwork, caption and pins.
 
-Double-click to mark a place, right-click for the wheel, or drag a note onto the map. Drop a picture from your computer on a place to make it the map inside, or on open ground for a new place with its own map. Places stay put until you choose **⋯ → Move places around**. Use the pencil on a place to give it a custom colour, shape or name visibility. Mark a capital as **Prominent** to give its name priority as you zoom out. **Avoid overlaps** puts each name below, beside or above its marker, wherever there is room, and hides the few that don’t fit until you zoom in or hover. Zoomed out, lesser places on a busy map shrink to dots, and places too close to tell apart share one marker with a count. Click the count to zoom in on them.
+Double-click to mark a place, right-click for the wheel, or drag a note onto the map. Drop a picture from your computer on a place to make it the map inside, or on open ground for a new place with its own map. Places stay put until you choose **⋯ → Move places around**. Use the pencil on a place to give it a custom colour, shape or name visibility. Turn on **Larger marker** for a capital, under **Marker**, to give its name priority as you zoom out. **Avoid overlaps** puts each name below, beside or above its marker, wherever there is room, and hides the few that don’t fit until you zoom in or hover. Zoomed out, lesser places on a busy map shrink to dots, and places too close to tell apart share one marker with a count. Click the count to zoom in on them.
 
 **Undo** and **Redo** under **⋯** (Ctrl + Z, Ctrl + Shift + Z, or Cmd on a Mac) step through the last 40 changes to pins, routes, territories, scale and style while the map is open. While you draw, Ctrl + Z removes the last point.
 
@@ -402,13 +402,13 @@ When opening an older campaign, unlinked maps with the original Battle map numbe
 
 ### VTT settings
 
-**Settings** in the VTT header opens this battlemap's settings on one page beside the map, so you see each change as you make it. Undo works on them.
+**Settings** in the VTT header opens this battlemap's name, picture and settings beside the map, in three parts: **Grid**, **Party** and **Scenery**. You see each change as you make it. Undo works on them.
 
 - **Name and map:** rename it, or change its picture.
 - **Grid:** line it up with the map, show or hide it, line colour and opacity, snapping, feet or metres, and diagonal movement.
 - **Party:** whether fog clears as the party moves, sight distance, and whether walls stop tokens and the party.
 - **Light and weather:** players see both, and weather stays under the fog. **Background** is the blurred painting around the map, which only you see.
-- **Use for new battlemaps** starts new ones with this map's style. **All battlemaps** opens the VTT page in the main Settings: the left toolbar, zoom speed, turn order, fog opacity, and weather and moving maps on your screen.
+- **Use for new battlemaps** starts new ones with this map's style. **VTT options** opens the VTT page in the main Settings: the left toolbar, zoom speed, turn order, fog darkness, and weather and moving maps on your screen.
 
 The TV has its own card: see **Player screen for a TV**.
 
@@ -628,7 +628,7 @@ Open Settings with the gear or **Ctrl/Cmd + ,**. It is a window you can work bes
 
 **Built-in modules** are the tools that come with Gamemaster. Switch one off to clear it from the sidebar, Modules panel, Tools menu, search and shortcuts for this campaign. Its data stays, and comes back when you switch it on. Templates, Roll Tables and the Statblock Builder are core: other tools rely on them, so they are always on. Wayfarer is marked **Extra**: it is off in every campaign until you switch it on. You can also do this from **Modules → Switch on or off**, which lists everything and can show only what is on or off.
 
-**Hotkeys** changes most shortcuts. A shortcut that is already taken is refused, and the arrow puts the original back.
+**Keyboard shortcuts** changes most shortcuts. A shortcut that is already taken is refused, and the arrow puts the original back.
 
 **Community modules (beta)** are tools written by other people, or by you. They are off until you allow them on each computer. Before one is switched on, Gamemaster lists what it can see. Modules can't open files or go online, and can add to notes but never change or delete what you wrote. Two examples can be added from the same page. To write one, see [MODULES.md](MODULES.md).
 

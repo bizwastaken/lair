@@ -20,7 +20,7 @@
   <div class="choices" role="group" aria-label="Marker shape">
     {#each shapes as shape}
       <button aria-pressed={value.marker===shape} onclick={()=>change({marker:shape})}>
-        <span class={shape}></span>{shape}
+        <span class={shape}></span>{shape==='seal'?'round':shape}
       </button>
     {/each}
   </div>

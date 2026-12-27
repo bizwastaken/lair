@@ -10,9 +10,9 @@ export interface Option {
   /** Any number of the choices can be on. */ many?:boolean;
 }
 export const OPTIONS:Option[]=[
-  {tab:'general',section:'Notes',key:'startView',label:'Start page',hint:'Choose what to display when you open a campaign.',choices:[['last','Last note'],['home','Dashboard']]},
-  {tab:'general',section:'Notes',key:'confirmDelete',label:'Ask before deleting a note',hint:'You can restore deleted notes from Note history.'},
+  {tab:'general',section:'Display',key:'startView',label:'Start page',hint:'Choose what to display when you open a campaign.',choices:[['last','Last note'],['home','Dashboard']]},
   {tab:'general',section:'Display',key:'reduceMotion',label:'Reduce motion',hint:'Turn off fades and slides.'},
+  {tab:'general',section:'Notes',key:'confirmDelete',label:'Ask before deleting a note',hint:'You can restore deleted notes from Note history.'},
 
   {tab:'editor',section:'While you write',key:'formatBar',label:'Formatting bar',hint:'Show formatting buttons when you select text.'},
   {tab:'editor',section:'While you write',key:'autoPair',label:'Close brackets and quotation marks',hint:'Type the first one and the second is added for you. Works for ** bold and _ italics too.'},
@@ -29,12 +29,12 @@ export const OPTIONS:Option[]=[
   {tab:'core:creatures',also:['core:statblocks','core:compendium'],section:'Stat blocks',key:'statText',label:'Text size',unit:'%'},
   {tab:'core:creatures',also:['core:statblocks','core:compendium'],section:'Stat blocks',key:'statTabs',label:'Separate actions and traits into tabs',hint:'Turn this off to see the full stat block at once.'},
 
-  {tab:'core:vtt',section:'Map',store:'table',key:'rail',label:'Show the left toolbar',hint:'You can always right-click the map or press Q to open the tool wheel.'},
-  {tab:'core:vtt',also:['core:cartography','core:boards'],section:'Zoom',store:'table',key:'zoomSpeed',label:'Mouse wheel zoom speed',hint:'Applies to battle maps, world maps, boards, webs and the timeline.',unit:'%'},
-  {tab:'core:vtt',section:'Map',store:'table',key:'turnBar',label:'Show turn order during combat'},
-  {tab:'core:vtt',section:'Fog',store:'table',key:'shade',label:'Fog opacity on your map',hint:'Higher values make hidden areas darker. Players always see solid black.',unit:'%'},
-  {tab:'core:vtt',section:'Scenery',store:'table',key:'skyHere',label:'Show weather on your map',hint:'Weather effects remain visible on the player display.'},
-  {tab:'core:vtt',also:['core:cartography'],section:'Scenery',store:'table',key:'moveHere',label:'Play moving maps on your screen',hint:'Turn this off if a video map slows your computer. It keeps playing on the player display.'},
+  {tab:'core:vtt',section:'Controls',store:'table',key:'rail',label:'Show the left toolbar',hint:'You can always right-click the map or press Q to open the tool wheel.'},
+  {tab:'core:vtt',also:['core:cartography','core:boards'],section:'Controls',store:'table',key:'zoomSpeed',label:'Mouse wheel zoom speed',hint:'Applies to battle maps, world maps, boards, webs and the timeline.',unit:'%'},
+  {tab:'core:vtt',section:'Controls',store:'table',key:'turnBar',label:'Show turn order during combat'},
+  {tab:'core:vtt',section:'Your view of the map',store:'table',key:'shade',label:'Fog darkness on your map',hint:'Players always see solid black.',unit:'%'},
+  {tab:'core:vtt',section:'Your view of the map',store:'table',key:'skyHere',label:'Show weather on your map',hint:'Weather effects remain visible on the player display.'},
+  {tab:'core:vtt',also:['core:cartography'],section:'Your view of the map',store:'table',key:'moveHere',label:'Play moving maps on your screen',hint:'Turn this off if a video map slows your computer. It keeps playing on the player display.'},
 
   {tab:'core:soundbar',section:'Playback',key:'oneBackground',label:'Play one song at a time',hint:'Starting a song fades out the previous one. Ambient sounds can still play together.'},
   {tab:'core:soundbar',section:'Playback',key:'fadeSeconds',label:'Fade between tracks',unit:' s'},

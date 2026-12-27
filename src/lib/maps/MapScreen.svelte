@@ -1667,6 +1667,7 @@
                 {/each}
               </div>
               <div class="line">Larger marker<Switch label="Larger marker" on={!!selected.major} change={on=>{selected!.major=on;touch()}}/></div>
+              <small class="under">Its name also shows first when places are close together.</small>
               <label class="line">Show the name<select class="input" aria-label="Show the name" bind:value={selected.nameMode} onchange={touch}>
                 <option value={undefined}>Same as the map</option><option value="always">Always</option><option value="hover">When pointed at</option>
               </select></label>
@@ -1990,6 +1991,7 @@
   .nested>:is(small,.input,.btn,.line){margin-top:9px}
   .place .nested>summary+small{margin-top:-2px}
   .nested>small{display:block;font:12.5px/1.45 var(--font-ui);color:var(--ink-2)}
+  .place .nested>.under{margin:-2px 0 0}
   .nested>.btn{width:100%}
   .nested>.input{width:100%;height:31px;padding:0 8px;font-size:13px}
   .nested .line{font-size:13px;min-height:31px}
@@ -2022,7 +2024,8 @@
   .marks button{display:grid;place-items:center;height:31px;color:var(--ink);border-radius:var(--radius-sm)}
   .marks .auto{grid-column:span 2;font-size:12px}
   .sw .auto{height:24px;padding:0 9px}
-  .marks button.on,.marks button:hover{color:var(--accent);background:var(--bg-input)}
+  .marks button:hover{color:var(--accent);background:var(--bg-input)}
+  .marks button.on{color:var(--accent-ink);background:var(--accent)}
   .sw{gap:6px}
   .s{width:22px;height:22px;border-radius:50%;border:1px solid var(--line-strong);display:grid;place-items:center;color:var(--ink-3)}
   .s.on{outline:2px solid var(--ink);outline-offset:2px}

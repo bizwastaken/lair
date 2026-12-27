@@ -10,5 +10,6 @@
 <Row label="Folders of songs" hint="Any folder works, and each folder inside it becomes a mood. Rename, sort or hide moods under Add music in the Soundbar.">
   <button class="btn" onclick={()=>soundbar.chooseFolder()}>Add a folder</button>
 </Row>
-<MusicFolders heading={false}/>
+<div class="folders"><MusicFolders heading={false}/></div>
 </Group>
+<style>.folders{padding-bottom:14px;font-size:13px}</style>

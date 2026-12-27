@@ -39,6 +39,8 @@
     types:'properties fields template icons colours sidebar categories hide reorder rename',calendar:'months weekdays moons eras today date',core:'built-in modules plugins tools options switch off '+CORE_MODULES.map(m=>m.name).join(' '),
     community:'plugins beta install permissions'};
   const pages=$derived(query?SETTINGS_TABS.filter(t=>(t.label+' '+(PAGES[t.id]??'')).toLowerCase().includes(query)):[]);
+  // What is set on each battlemap, so searching here still leads to it.
+  const onMap=$derived(query.length>2&&app.moduleOn('vtt')&&'battlemap settings grid lines squares feet metres diagonal snap party sight distance fog walls light night weather rain snow scenery background'.includes(query));
   function label(id:string){return SETTINGS_TABS.find(t=>t.id===id)?.label??CORE_MODULES.find(m=>'core:'+m.id===id)?.name??''}
   function open(id:string){
     search='';
@@ -64,15 +66,17 @@
     <section bind:this={pane}>
       {#if query}
         <h2>Search</h2>
-        {#each found as o (o.key)}
-          <div class="hit"><small>{label(o.tab)}</small><OptionRow option={o}/></div>
-        {/each}
-        {#if sizeFound}<div class="hit"><small>General</small><ScreenSize/></div>{/if}
-        {#if pages.length}
-          <h3>Settings pages</h3>
+        {#if found.length||sizeFound}<Group>
+          {#each found as o (o.key)}
+            <div class="hit"><small>{label(o.tab)}</small><OptionRow option={o}/></div>
+          {/each}
+          {#if sizeFound}<div class="hit"><small>General</small><ScreenSize/></div>{/if}
+        </Group>{/if}
+        {#if pages.length||onMap}<Group title="Settings pages">
           {#each pages as t (t.id)}<button class="page" onclick={()=>open(t.id)}><Icon name={t.icon} size={16}/>{t.label}<Icon name="chevron-right" size={14}/></button>{/each}
-        {/if}
-        {#if !found.length&&!pages.length&&!sizeFound}<p class="lead">No settings match “{search.trim()}”.</p>{/if}
+          {#if onMap}<button class="page" onclick={()=>{app.settingsOpen=null;app.go({name:'table'})}}><Icon name="swords" size={16}/><span>Battlemap settings<small>Open a battlemap in the VTT, then select Settings.</small></span><Icon name="chevron-right" size={14}/></button>{/if}
+        </Group>{/if}
+        {#if !found.length&&!pages.length&&!sizeFound&&!onMap}<p class="lead">No settings match “{search.trim()}”.</p>{/if}
       {:else}
         {#if tab!==listed}<button class="back" onclick={()=>open(listed)}><Icon name="arrow-left" size={14}/>{label(listed)}</button>{/if}
         {#if tab==='general'}<General/>
@@ -114,7 +118,7 @@
   section :global(h2){margin:0 0 12px;font-size:27px;color:var(--h1)}
   section :global(h3){margin:26px 0 8px;font:600 18px var(--font-display);color:var(--h2)}
   section :global(.lead){max-width:68ch;margin:0 0 16px;font-size:13.5px;line-height:1.55;color:var(--ink-2)}
-  section :global(input[type=search].input){margin-bottom:6px}
+  section :global(input[type=search].input){margin-bottom:20px}
   section :global(.field){display:block;margin-bottom:18px}
   section :global(.field>span){display:block;margin-bottom:6px;font-size:13px;font-weight:550;color:var(--ink-2)}
   .hit{padding-top:11px;border-top:1px solid var(--line)}
@@ -124,6 +128,7 @@
   .back:hover{color:var(--accent)}
   .page{display:flex;align-items:center;gap:11px;width:100%;padding:11px 0;border-top:1px solid var(--line);font-size:14px;text-align:left}
   .page :global(svg:last-child){margin-left:auto}
+  .page small{display:block;margin-top:2px;font-size:12.5px;color:var(--ink-2)}
   .page:hover{color:var(--accent)}
   @container float (max-width:760px){.settings{grid-template-columns:176px minmax(0,1fr)}section{padding:22px 18px}}
 </style>

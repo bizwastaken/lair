@@ -1,11 +1,11 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readStart,readTable,startFrom,tableDefaults} from '../src/modules/vtt/tablePrefs.ts';
-import {freshSight,newScene,areaSize} from '../src/modules/vtt/scene.ts';
+import {changeUnit,freshSight,newScene,areaSize} from '../src/modules/vtt/scene.ts';
 import {setLight,setWeather,weatherIcons,weathers} from '../src/modules/vtt/light.ts';
 import {blow,landing,lightning,paint,place,push,scatter,viewScale} from '../src/modules/vtt/weather.ts';
 import {existsSync} from 'node:fs';
-import {sceneries,sceneryPicture} from '../src/modules/vtt/scenery.ts';
+import {sceneries,sceneryPicture,sceneryThumb} from '../src/modules/vtt/scenery.ts';
 import {readSetup} from '../src/modules/vtt/tvView.ts';
 test('saved VTT settings are read safely',()=>{
   assert.deepEqual(readTable(undefined),tableDefaults);
@@ -26,6 +26,16 @@ test('scenery always has a picture, and a map keeps its own to itself',()=>{
   for(const [,file] of Object.values(sceneries))assert.ok(existsSync(new URL('../public/art/'+file+'.jpg',import.meta.url)),file);
   assert.ok(!('scenery' in startFrom({...newScene(),scenery:'own'})));
   assert.equal(startFrom({...newScene(),scenery:'lake'}).scenery,'lake');
+});
+test('every background has a small copy to choose from',()=>{
+  for(const kind of [...Object.keys(sceneries),'gone'])assert.ok(existsSync(new URL('../public'+sceneryThumb(kind),import.meta.url)),kind);
+});
+test('changing between feet and metres keeps every distance the same',()=>{
+  const feet=newScene(),metres={...feet,...changeUnit(feet,'m')};
+  assert.deepEqual([metres.unit,metres.feet,metres.sight],['m',1.5,18]);
+  assert.deepEqual(changeUnit(metres,'ft'),{unit:'ft',feet:5,sight:60});
+  assert.deepEqual(changeUnit(feet,'ft'),{});
+  assert.equal(changeUnit({unit:'ft',feet:5,sight:0},'m').sight,0);
 });
 test('an older map keeps looking and playing the same',()=>{
   const old={...newScene(),...{grid:30,feet:5}};
