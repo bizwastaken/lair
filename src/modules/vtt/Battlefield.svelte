@@ -7,10 +7,11 @@
   import {detached} from '../../lib/panes.svelte';
   import Icon from '../../lib/components/Icon.svelte';
   import type {BattleMap} from '../../lib/types';
-  import {newScene,untouched,place,calibrate,distance,squareCenter,squares,pathCells,areaInks,areaStart,areaEnd,areaSize,slideArea,roomWalls,type Area,type AreaKind,type MapNote,type Scene,type Point,type Token,type Stroke,type Wall} from './scene';
+  import {newScene,freshSight,untouched,place,calibrate,distance,squareCenter,squares,pathCells,areaInks,areaStart,areaEnd,areaSize,slideArea,roomWalls,type Area,type AreaKind,type MapNote,type Scene,type Point,type Token,type Stroke,type Wall} from './scene';
   import {bendTo,nearest,opening,openWall,part,roundWall,wallAt,wallPath,type Run} from './walls';
   import {sightOutline,outlinePath,crosses,cutWalls} from './sight';
   import {circlePath,reaches,shapePath,squaresAlong,type Reach} from './fog';
+  import {bounds,free,glide as glideTo,settle,stopped,type Bounds} from './glide';
   import {camera,slideView,tvBox,zoomRange} from './tvView';
   import MapBackdrop from '../../lib/maps/MapBackdrop.svelte';
   import {onPixel} from '../../lib/screenFit';
@@ -24,13 +25,15 @@
   import ToolRail,{type RailGroup} from './ToolRail.svelte';
   import ToolBar from './ToolBar.svelte';
   import NoteCard from './NoteCard.svelte';
+  import WallPart from './WallPart.svelte';
   import WallCard from './WallCard.svelte';
   import {mapPicture} from './picture';
   import MovingMap from '../../lib/components/MovingMap.svelte';
   import {isMoving} from '../../lib/moving';
-  import {defaultGround,groundImage,groundOf,isWide,tvSquares,type Ground} from './grounds';
+  import {defaultGround,groundOf,isWide,tvSquares} from './grounds';
   import {barrierName,matchAll,shutters,wallStyles,type WallStyle} from './barriers';
   import {along} from './walls';
+  import {changePart,freeSpan,kindAt,lasting,moveEnd,moveJoint,pieceAt,replacePart,slidePart,span as cells,stops,trace,wallKind,type Span,type WallKind} from './wallEdit';
   import {showMenu,type MenuItem} from '../../lib/contextmenu.svelte';
   import {covered,kindOf,markerSize,noteKinds,noteName,noteSpot,setKind,type NoteKind} from './notes';
   import VttSettings from './VttSettings.svelte';
@@ -46,9 +49,9 @@
     const kept=app.settings[key] as Scene|undefined;
     if(map)return !kept&&isWide(map.image)?{grid:tvSquares.across}:{};
     const ground=defaultGround(kept);
-    return ground!==undefined&&kept?.ground===undefined?{ground,grid:tvSquares.across,dx:0,dy:0}:{};
+    return ground!==undefined&&kept?.ground===undefined?{ground,grid:tvSquares.across,dx:0,dy:0}:{ground};
   }
-  let scene=$state<Scene>({...newScene(),...untrack(()=>app.settings[key]?{}:readStart(app.settings.vttStartV1)),...structuredClone($state.snapshot(app.settings[key] as Scene|undefined)),...untrack(startSize)});
+  let scene=$state<Scene>({...newScene(),...untrack(()=>app.settings[key]?{}:readStart(app.settings.vttStartV1)),...freshSight(structuredClone($state.snapshot(app.settings[key] as Scene|undefined))),...untrack(startSize)});
   const image=$derived(map?map.image:scene.ground);
   const picturePath=$derived(mapPicture(image));
   /** The map's video or GIF. It lies under the drawing, which then leaves its picture out. */
@@ -92,8 +95,8 @@
   const away=$derived(!combat&&selected?.combat?initiative.others.find(f=>f.list.some(c=>c.id===selected.combat)):undefined);
   const size=$derived(1200/scene.grid);
   const roster=$derived(app.pages.filter(p=>['character','creature'].includes(p.type_id) && p.title.toLowerCase().includes(query.trim().toLowerCase())).slice(0,12));
-  type Tool='Move'|'Party'|'Measure'|'Area'|'Wall'|'Door'|'Reveal'|'Hide'|'Note'|'Remove';
-  const hotkeys={v:'Move',p:'Party',m:'Measure',a:'Area',w:'Wall',d:'Door',r:'Reveal',h:'Hide',n:'Note',x:'Remove'} as const;
+  type Tool='Move'|'Party'|'Measure'|'Area'|'Wall'|'Door'|'Edit'|'Reveal'|'Hide'|'Note'|'Remove';
+  const hotkeys={v:'Move',p:'Party',m:'Measure',a:'Area',w:'Wall',d:'Door',e:'Edit',r:'Reveal',h:'Hide',n:'Note',x:'Remove'} as const;
   const kinds:[AreaKind,string,string][]=[['circle','Circle','circle'],['cone','Cone','triangle'],['line','Line','minus'],['square','Square','square']];
   let kind=$state<AreaKind>('circle'),ink=$state<string>(areaInks[0][1]);
   let noteId=$state(''),noteKind=$state<NoteKind>('journal');
@@ -109,14 +112,130 @@
   let opened=$state.raw<Wall>();
   const chosen=$derived(opened&&scene.walls.includes(opened)?opened:undefined);
   const alike=(w:Wall)=>scene.walls.filter(v=>!!v.door===!!w.door&&!!v.window===!!w.window).length;
-  const dropWall=(w:Wall)=>{scene.walls=scene.walls.filter(v=>v!==w);opened=undefined;save()};
+  const dropWall=(w:Wall)=>{scene.walls=scene.walls.filter(v=>v!==w);opened=undefined;picked=undefined;save()};
+  const wallReach=()=>Math.max(size*.3,10/unit);
+  /** The part of a wall under a point: a whole door or window, or one square of plain wall. */
+  function partAt(p:Point,free=false){
+    let at=-1,best=wallReach();
+    scene.walls.forEach((w,i)=>{const {away}=nearest(w,p);if(away<=best){best=away;at=i}});
+    if(at<0)return;
+    const line=trace(scene.walls,scene.walls[at]),mine=line.pieces.find(v=>v.wall===scene.walls[at])!,t=nearest(line.run,p).t;
+    const cover=(to:number,loose:boolean)=>loose||!scene.snap?freeSpan(line.run,t,to,size):cells(stops(line,scene),t,to);
+    return {at,line,t,mine,cover,where:wallKind(mine.wall)==='wall'?cover(t,free):{from:mine.from,to:mine.to}};
+  }
+  /** Take hold of what Edit was pressed on. Nothing there means the map itself is dragged. */
+  function grasp(e:PointerEvent,p:Point){
+    const before=picked,walls=scene.walls,line=pickedLine;
+    const put=(next:{walls:Wall[];at:number})=>{scene.walls=next.walls;return next.at};
+    const end=grips.findIndex(g=>Math.hypot(g.x-p.x,g.y-p.y)*unit<11);
+    const back=()=>{scene.walls=walls;picked=before};
+    if(line&&end>=0&&!e.shiftKey){
+      const inner=end>0&&end<line.pieces.length,start=grips[end],own=line.pieces[inner?(wallKind(line.pieces[end].wall)==='wall'?end-1:end):Math.max(0,end-1)].wall,at=walls.indexOf(own),marks=stops(line,scene);
+      grip={back,move:(q,free)=>{
+        if(inner){
+          const t=nearest(line.run,q).t,low=line.pieces[end-1].from,high=line.pieces[end].to;
+          const to=free||!scene.snap?t:marks.filter(v=>v>=low-1e-6&&v<=high+1e-6).reduce((a,b)=>Math.abs(b-t)<Math.abs(a-t)?b:a);
+          scene.walls=moveJoint(walls,line,end-1,to);
+        }else scene.walls=moveEnd(walls,start,corner(q,free));
+        showPart(at);
+      },done:()=>{
+        const kept=scene.walls[at];
+        scene.walls=scene.walls.filter(lasting);
+        const now=scene.walls.indexOf(kept);
+        if(now<0)picked=undefined;else showPart(now);
+        look();save();
+      }};
+      return true;
+    }
+    const hit=partAt(p,e.altKey);
+    if(!hit)return false;
+    // Pressing a pointer doesn't count clicks, so a double-click is worked out here.
+    const again=e.timeStamp-lastPress.at<450&&Math.hypot(e.clientX-lastPress.x,e.clientY-lastPress.y)<6;
+    lastPress={at:again?0:e.timeStamp,x:e.clientX,y:e.clientY};
+    if(e.shiftKey&&before&&line&&line.pieces.some(v=>v.wall===hit.mine.wall)){
+      // Shift stretches what is picked as far as here.
+      const t=nearest(line.run,p).t,to=scene.snap&&!e.altKey?cells(stops(line,scene),t,t):{from:t,to:t};
+      picked={at:before.at,from:Math.min(before.from,to.from),to:Math.max(before.to,to.to)};
+      grip={move:()=>{},back};return true;
+    }
+    const own=wallKind(hit.mine.wall)!=='wall',already=!!before&&before.at===hit.at&&Math.abs(before.from-hit.mine.from)<1e-6&&Math.abs(before.to-hit.mine.to)<1e-6;
+    if(own&&already){
+      // A picked door or window slides along its wall.
+      const marks=stops(hit.line,scene);
+      grip={back,move:(q,free)=>{
+        const want=hit.mine.from+nearest(hit.line.run,q).t-hit.t;
+        const from=free||!scene.snap?want:marks.reduce((a,b)=>Math.abs(b-want)<Math.abs(a-want)?b:a);
+        showPart(put(slidePart(walls,hit.line,hit.mine.wall,from)));
+      },done:()=>{look();save()}};
+      return true;
+    }
+    picked={at:hit.at,...again?{from:hit.mine.from,to:hit.mine.to}:hit.where};
+    grip={back,move:(q,free)=>{
+      const next=hit.cover(nearest(hit.line.run,q).t,free);
+      picked={at:hit.at,from:own?Math.min(next.from,hit.mine.from):next.from,to:own?Math.max(next.to,hit.mine.to):next.to};
+    }};
+    return true;
+  }
+  /** Pick the whole of one wall, door or window. */
+  function showPart(at:number){
+    const p=trace(scene.walls,scene.walls[at]).pieces.find(v=>v.wall===scene.walls[at])!;
+    picked={at,from:p.from,to:p.to};
+  }
+  function editPart(p:Point){const hit=partAt(p);mode('Edit');opened=undefined;if(hit)picked={at:hit.at,...hit.where}}
+  function turnInto(kind:WallKind){
+    if(!picked||!pickedLine||kindAt(pickedLine,picked)===kind)return;
+    const {from,to}=picked,middle=along(pickedLine.run,(from+to)/2),next=changePart(scene.walls,pickedLine,picked,kind);
+    scene.walls=next.walls;lastPress.at=0;
+    if(kind==='wall'){
+      // Joined to the wall beside it, but still the same part.
+      const line=trace(scene.walls,scene.walls[next.at]),t=nearest(line.run,middle).t,half=(to-from)/2;
+      picked={at:next.at,from:Math.max(0,t-half),to:Math.min(1,t+half)};
+    }else showPart(next.at);
+    look();save();
+  }
+  function removePart(){
+    if(!picked||!pickedLine)return;
+    scene.walls=replacePart(scene.walls,pickedLine,picked).walls;picked=undefined;save();
+  }
+  function curvePart(){
+    if(!picked||!pickedLine||!pickedPart)return;
+    recurve={line:pickedLine,where:picked};
+    line=bending={...pickedPart};
+  }
+  function partSettings(){
+    if(!picked||!pickedLine)return;
+    const {from,to}=picked,own=pieceAt(pickedLine,picked);
+    if(!own)return;
+    if(Math.abs(own.from-from)<1e-6&&Math.abs(own.to-to)<1e-6){openWallCard(own.wall);return}
+    // Only this part should change, so it becomes a wall of its own.
+    const next=replacePart(scene.walls,pickedLine,picked,{...own.wall,style:own.wall.style??'solid',...part(pickedLine.run,from,to)},false);
+    scene.walls=next.walls;showPart(next.at);openWallCard(scene.walls[next.at]);
+  }
   function openWallCard(w:Wall){noteId='';current='';toTop();opened=w}
   const drawn1=()=>style==='solid'?{}:{style};
   let bending=$state.raw<Run>(),into:{wall:Wall;from:number;to:number}|undefined;
   let clearing=$state(false),gridOpen=$state(false);
   let hover=$state<Point>();
   let tool=$state<Tool>('Move');
-  const building=$derived(tool==='Wall'||tool==='Door');
+  const building=$derived(tool==='Wall'||tool==='Door'||tool==='Edit');
+  // The part of a wall picked with Edit: one wall on its line, and where on that line the part starts and ends.
+  let picked=$state.raw<{at:number}&Span>();
+  const pickedLine=$derived(picked&&scene.walls[picked.at]?trace(scene.walls,scene.walls[picked.at]):undefined);
+  const pickedPart=$derived(picked&&pickedLine?part(pickedLine.run,picked.from,picked.to):undefined);
+  /** Ends that can be dragged: of the line, and of every door and window in it. */
+  const grips=$derived(pickedLine?[pickedLine.run.a,...pickedLine.pieces.map(p=>along(pickedLine.run,p.to))]:[]);
+  /** What a drag with Edit is doing. */
+  let grip=$state.raw<{move:(p:Point,free:boolean)=>void;back:()=>void;done?:()=>void}>();
+  let lastPress={at:0,x:0,y:0};
+  let recurve:{line:ReturnType<typeof trace>;where:Span}|undefined;
+  /** What a click with Edit would pick. */
+  const hovered=$derived.by(()=>{
+    if(tool!=='Edit'||!hover)return;
+    if(grips.some(g=>Math.hypot(g.x-hover!.x,g.y-hover!.y)*unit<11))return;
+    const hit=partAt(hover);
+    return hit&&part(hit.line.run,hit.where.from,hit.where.to);
+  });
+  const overGrip=$derived(tool==='Edit'&&!!hover&&grips.some(g=>Math.hypot(g.x-hover!.x,g.y-hover!.y)*unit<11));
   let line=$state<Run>(), brush=$state<Stroke>();
   let box=$state<{a:Point;b:Point}>(), reach=$state<Reach>('brush');
   // An outline is drawn in one go, or clicked corner by corner. Holding Alt swaps Reveal and Hide.
@@ -129,6 +248,54 @@
   }
   let shelf=$state('');
   let drag=$state.raw<{sx:number;sy:number;note?:Point;area?:Area;start:Point;origin?:Point;party?:Point;frame?:Point;pointer:number;pan:boolean}>();
+  // A token or the party being dragged: where the pointer wants its middle, and what holds it back on the way.
+  let aim=$state.raw<Point>(),held:Bounds=free,through=$state(false),loose=$state(false),stuck=$state(false);
+  let frameId=0,frameAt=0,seenFrom:Point|undefined;
+  /** The one that was just let go or stepped, so it eases into its square. */
+  let easing=$state(''),easeTimer:ReturnType<typeof setTimeout>|undefined;
+  /** The token moved last lies on top of the others. */
+  let topmost=$state('');
+  const pile=$derived(topmost?[...scene.tokens].sort((a,b)=>+(a.id===topmost)-+(b.id===topmost)):scene.tokens);
+  const mover=()=>drag?.party?scene.party:drag?.origin?selected:undefined;
+  const landingFor=(p:Point,cells=1)=>settle(p,loose?{...scene,snap:false}:scene,height,cells,held);
+  const landing=$derived(aim&&drag?.party&&scene.party?landingFor(scene.party):aim&&drag?.origin&&selected?landingFor(selected,selected.cells):undefined);
+  function ease(id:string){easing=id;clearTimeout(easeTimer);easeTimer=setTimeout(()=>easing='',180)}
+  const view=()=>board?.ownerDocument.defaultView??window;
+  function chase(){if(!frameId){frameAt=performance.now();frameId=view().requestAnimationFrame(follow)}}
+  function follow(){
+    frameId=0;
+    const it=mover();
+    if(!it||!aim)return;
+    const now=performance.now(),left=Math.hypot(aim.x-it.x,aim.y-it.y);
+    // Close behind the pointer. Coming round a corner it travels there instead of jumping.
+    const reach=left*unit<.5?Infinity:left*(1-Math.exp(-Math.max(4,Math.min(50,now-frameAt))/26));
+    const next=glideTo(it,aim,through?free:held,reach),moved=Math.hypot(next.x-it.x,next.y-it.y)*unit;
+    Object.assign(it,next);
+    stuck=!through&&Math.hypot(aim.x-next.x,aim.y-next.y)>size*.6&&stopped(next,aim,held);
+    if(drag?.party)uncover();
+    if(moved>.05)chase();
+  }
+  /** Clear the fog square by square as the party goes, not at every point along the way. */
+  function uncover(last=false){
+    if(!brush||!scene.party)return;
+    const spot=landingFor(scene.party),far=seenFrom?Math.hypot(spot.x-seenFrom.x,spot.y-seenFrom.y):size;
+    if(last?far<.01:far<size*.5)return;
+    seenFrom=spot;
+    const path=glance(spot);
+    if(path&&!brush.path.includes(path))brush.path+=' '+path;
+  }
+  /** Let go: go all the way to the pointer, then into the square there. */
+  function land(){
+    const it=mover();
+    if(!it||!aim)return;
+    Object.assign(it,glideTo(it,aim,through?free:held));
+    if(drag?.party)uncover(true);
+    ease(drag?.party?'party':selected!.id);
+    Object.assign(it,landingFor(it,drag?.party?1:selected!.cells));
+  }
+  function letGo(){aim=undefined;stuck=through=loose=false;view().cancelAnimationFrame(frameId);frameId=0}
+  function shift(e:KeyboardEvent){if(e.key==='Shift'&&aim){through=e.type==='keydown';chase()}}
+  $effect(()=>()=>{clearTimeout(easeTimer);letGo()});
   let failed=$state(false), aligning=$state(false), span=$state(5), brushSize=$state(1.4);
   let amount=$state(1);
   $effect(()=>{if(current)amount=1});
@@ -185,7 +352,7 @@
     if(!scene.party)return;
     const to=place({x:scene.party.x+x*size,y:scene.party.y+y*size},scene,height);
     if(to.x===scene.party.x&&to.y===scene.party.y||scene.blocks&&crosses(scene.party,to,scene.walls))return;
-    scene.party=to;look();save();
+    ease('party');scene.party=to;look();save();
   }
   function persist(){
     const n=++revision;
@@ -222,7 +389,7 @@
     else{future=[...future,saved];past=stack.slice(0,-1)}
     saved=stack[stack.length-1];
     scene=structuredClone(saved);
-    line=undefined;chain=undefined;bending=undefined;loop=[];
+    line=undefined;chain=undefined;bending=undefined;recurve=undefined;picked=undefined;loop=[];
     aligning=false;
     persist();
   }
@@ -230,11 +397,11 @@
     cancel();
     // On a small screen the list would cover the map that is about to be worked on.
     if(t!=='Move'&&board?.clientWidth<760)listing=false;
-    wheel=undefined;tool=t;aligning=false;gridOpen=false;line=undefined;chain=undefined;loop=[];clearing=false;
+    wheel=undefined;tool=t;aligning=false;gridOpen=false;line=undefined;chain=undefined;picked=undefined;loop=[];clearing=false;
     if(shelf!==homes[t])shelf='';
   }
   // Which part of the tool bar each tool belongs to.
-  const homes:Partial<Record<Tool,string>>={Area:'areas',Wall:'walls',Door:'walls',Reveal:'fog',Hide:'fog',Note:'notes'};
+  const homes:Partial<Record<Tool,string>>={Area:'areas',Wall:'walls',Door:'walls',Edit:'walls',Reveal:'fog',Hide:'fog',Note:'notes'};
   function keep(){
     if(!drawn||areaSize(drawn,scene).startsWith('0 '))return;
     scene.areas.push({...drawn,id:crypto.randomUUID()});
@@ -257,14 +424,15 @@
     void detached.vtt;
     const win=board?.ownerDocument.defaultView??window;
     const release=(e:Event)=>{if(e.type==='blur'||(e as KeyboardEvent).key===' ')spacebar=false};
+    win.addEventListener('keydown',shift);win.addEventListener('keyup',shift);
     win.addEventListener('keydown',keys);win.addEventListener('keyup',release);win.addEventListener('blur',release);
-    return ()=>{win.removeEventListener('keydown',keys);win.removeEventListener('keyup',release);win.removeEventListener('blur',release)};
+    return ()=>{win.removeEventListener('keydown',shift);win.removeEventListener('keyup',shift);win.removeEventListener('keydown',keys);win.removeEventListener('keyup',release);win.removeEventListener('blur',release)};
   });
   function keys(e:KeyboardEvent){
     if(e.defaultPrevented||(!detached.vtt&&(document.querySelector('aside.wide:not([hidden])')||(e.target as Element)?.closest('.combat-sidebar')))||app.paletteOpen||app.gallery||document.querySelector('dialog[open]')||
       (e.target as Element)?.closest('input,textarea,select,[contenteditable]'))return;
     const key=e.key.toLowerCase();
-    if(key==='escape'){if(wheel)wheel=undefined;else if(settings)settings=false;else if(loop.length)loop=[];else if(chain||bending){chain=undefined;cancel()}else if(opened)opened=undefined;else mode('Move');return}
+    if(key==='escape'){if(wheel)wheel=undefined;else if(grip)cancel();else if(settings)settings=false;else if(loop.length)loop=[];else if(chain||bending){chain=undefined;cancel()}else if(opened)opened=undefined;else if(picked)picked=undefined;else mode('Move');return}
     if(drag)return;
     if(e.ctrlKey||e.metaKey){
       if(key==='z'||key==='y'){e.preventDefault();restore(key==='y'||e.shiftKey)}
@@ -278,6 +446,7 @@
     if(key==='enter'&&loop.length){e.preventDefault();closeLoop();return}
     if(key==='enter'&&drawn&&!(e.target as Element)?.closest('button,summary,a')){keep();return}
     if(key==='delete'&&chosen){dropWall(chosen);return}
+    if(key==='delete'&&picked&&!bending){removePart();return}
     if(key==='delete'&&note&&!selected&&tool==='Move'){removeNote(note);return}
     if(key==='delete'&&selected&&tool==='Move'&&!aligning)remove(selected);
     if(key==='f')fit();
@@ -369,7 +538,7 @@
     return {x:axis(p.x,scene.dx,1200),y:axis(p.y,scene.dy,height)};
   }
   function readout(a:Point,b:Point){
-    if (tool==='Move' && selected && !scene.snap) {
+    if (tool==='Move' && selected && (!scene.snap||loose)) {
       const grid={...scene,snap:true};
       a=place(a,grid,height,selected.cells);
       b=place(b,grid,height,selected.cells);
@@ -385,10 +554,20 @@
     if(bending&&e.button===0&&!spacebar){
       e.preventDefault();
       const {a,b}=bending,bend=bendTo(a,b,p,scene.snap&&!e.altKey?size/4:0);
-      scene.walls.push({...drawn1(),...bend?{a,b,bend}:{a,b}});
+      if(recurve){
+        const {line:from,where}=recurve,{bend:_,...own}=pieceAt(from,where)?.wall??{};
+        const next=replacePart(scene.walls,from,where,{...own,a,b,...bend?{bend}:{}});
+        scene.walls=next.walls;recurve=undefined;showPart(next.at);look();
+      }else scene.walls.push({...drawn1(),...bend?{a,b,bend}:{a,b}});
       bending=line=undefined;save();return;
     }
     if(tool==='Remove'&&e.button===0&&!spacebar){thing(e.target as Element)?.remove.run?.();return}
+    if(tool==='Edit'&&e.button===0&&!spacebar&&grasp(e,p)){
+      e.preventDefault();opened=undefined;
+      board.setPointerCapture(e.pointerId);
+      drag={sx:e.clientX,sy:e.clientY,pointer:e.pointerId,start:p,pan:false};
+      return;
+    }
     const id=(e.target as Element).closest('[data-token]')?.getAttribute('data-token')??'';
     const handles=!aligning&&e.button===0&&(tool==='Move'||tool==='Party');
     const door=handles?(e.target as Element).closest('[data-door]')?.getAttribute('data-door'):undefined;
@@ -405,7 +584,7 @@
     const held=handles&&tool==='Move'&&(e.target as Element).closest('[data-area]')?.getAttribute('data-area');
     const mark=pinned?scene.notes.find(n=>n.id===pinned):undefined;
     const area=held&&!pinned&&!id&&!party&&!framing?scene.areas.find(a=>a.id===held):undefined;
-    const panning=e.button===1||spacebar||(!aligning&&tool==='Move'&&!id&&!party&&!framing&&!mark&&!area);
+    const panning=e.button===1||spacebar||tool==='Edit'||(!aligning&&tool==='Move'&&!id&&!party&&!framing&&!mark&&!area);
     const at={sx:e.clientX,sy:e.clientY,pointer:e.pointerId,start:p};
     const outlining=fogging&&reach==='outline';
     if(!panning&&!framing&&!outlining&&(p.x<0||p.x>1200||p.y<0||p.y>height))return;
@@ -417,6 +596,7 @@
     board.setPointerCapture(e.pointerId);
     if(party||framing){
       drag={...at,party,frame:framing,pan:false};
+      if(party){seenFrom=party;hold()}
       if(party&&covered(scene)&&scene.clears)brush=sighting(glance(party));
       return;
     }
@@ -428,6 +608,7 @@
     if(tool==='Move'&&!aligning&&e.button===0&&!spacebar){current=id;noteId='';opened=undefined;if(id)toTop()}
     const origin=!panning&&!aligning&&tool==='Move'&&selected?{x:selected.x,y:selected.y}:undefined;
     drag={...at,origin,pan:panning};
+    if(origin)hold();
     if(panning)return;
     if(aligning)line={a:p,b:p};
     else if(tool==='Measure'||tool==='Area'){
@@ -445,13 +626,23 @@
     else if(reach==='squares'){trail=[p];brush={path:squaresAlong(p,p,scene,height).join(''),radius:size*.01,reveal:showing,area:true}}
     else brush={path:'M'+p.x+' '+p.y+' l0.01 0',radius:size*brushSize,reveal:showing};
   }
+  function hold(){held=scene.blocks?bounds($state.snapshot(scene.walls),size):free}
+  /** The middle of what is dragged goes where the pointer took it, and never off the map. */
+  function steer(e:PointerEvent,from:Point,p:Point,cells=1){
+    through=e.shiftKey;loose=e.altKey;
+    if(!aim){if(!dragged(e))return;if(drag?.origin)topmost=current}
+    aim=place({x:from.x+p.x-drag!.start.x,y:from.y+p.y-drag!.start.y},{...scene,snap:false},height,cells);
+    chase();
+  }
   function move(e:PointerEvent){
     if(fogging)hover=point(e);
+    else if(tool==='Edit')hover=point(e);
     else if(tool==='Note')hover=noteSpot(point(e),scene,height,e.altKey);
     if(!drag&&bending)line={...bending,bend:bendTo(bending.a,bending.b,point(e),scene.snap&&!e.altKey?size/4:0)};
     else if(!drag&&chain)line={a:chain.last,b:corner(point(e),e.altKey)};
     if(!drag||drag.pointer!==e.pointerId)return;
     const p=point(e);
+    if(grip){if(moved||dragged(e)){moved=true;grip.move(p,e.altKey)}return}
     if(tool==='Wall'&&chain&&line&&!drag.pan&&dragged(e)){
       // A drag is a wall of its own, so it ends the chain.
       chain=undefined;line={a:corner(drag.start,e.altKey),b:line.b};
@@ -459,13 +650,8 @@
     if(drag.pan){
       pan=camera(zoom,{x:pan.x+drag.start.x-p.x,y:pan.y+drag.start.y-p.y},height);
     }else if(drag.party&&scene.party){
-      const to=place(p,scene,height);
       // Walls hold the marker back, so a slip never uncovers the next room.
-      if((to.x!==scene.party.x||to.y!==scene.party.y)&&!(scene.blocks&&crosses(scene.party,to,scene.walls))){
-        scene.party=to;
-        const path=brush?glance(to):'';
-        if(brush&&path&&!brush.path.includes(path))brush.path+=' '+path;
-      }
+      steer(e,drag.party,p);
     }else if(drag.note){
       if(note&&dragged(e))Object.assign(note,noteSpot({x:drag.note.x+p.x-drag.start.x,y:drag.note.y+p.y-drag.start.y},scene,height,e.altKey));
     }else if(drag.area){
@@ -495,10 +681,11 @@
       else line.b=areaEnd(kind,line.a,p,scene);
     }
     else if(drag.origin && selected){
-      const x=drag.origin.x+p.x-drag.start.x,y=drag.origin.y+p.y-drag.start.y;
-      Object.assign(selected,place({x,y},scene,height,selected.cells));
+      steer(e,drag.origin,p,selected.cells);
     }
   }
+  /** An Edit drag has started. It then follows the pointer, even back to where it was pressed. */
+  let moved=false;
   const dragged=(e:PointerEvent)=>!!drag&&Math.hypot(e.clientX-drag.sx,e.clientY-drag.sy)>5;
   // Everything in view from one spot, so a click fills a room.
   function sweep(p:Point){
@@ -511,8 +698,11 @@
   }
   function up(e:PointerEvent){
     if(!drag||drag.pointer!==e.pointerId)return;
-    if((line||box)&&!drag.pan)move(e);
+    if((line||box||aim)&&!drag.pan)move(e);
+    if(grip){const {done}=grip;if(moved)done?.();grip=undefined;moved=false;drag=undefined;return}
+    land();
     const clicked=!dragged(e);
+    if(tool==='Edit'&&clicked&&e.button===0&&!spacebar)picked=opened=undefined;
     if(drag.note||drag.area){
       const moved=drag.note?note&&(note.x!==drag.note.x||note.y!==drag.note.y):scene.areas.some(a=>a.id===drag!.area!.id&&(a.a.x!==drag!.area!.a.x||a.a.y!==drag!.area!.a.y));
       drag=undefined;
@@ -520,7 +710,7 @@
       return;
     }
     const {origin,party,frame:framing,pan:panning,start:drop0}=drag;
-    drag=undefined;
+    drag=undefined;letGo();
     if(panning||framing)return;
     if(fogging&&reach==='outline'){
       const drawing=brush;
@@ -593,7 +783,8 @@
     if(drag?.frame)tv.center[key]=drag.frame;
     if(drag?.note&&note)Object.assign(note,drag.note);
     if(drag?.area){const area=scene.areas.find(a=>a.id===drag!.area!.id);if(area)Object.assign(area,drag.area)}
-    drag=undefined;brush=undefined;line=undefined;box=undefined;bending=undefined;into=undefined;
+    grip?.back();grip=undefined;moved=false;
+    drag=undefined;brush=undefined;line=undefined;box=undefined;bending=undefined;recurve=undefined;into=undefined;letGo();
   }
   // A door or window drawn on a curve starts where it was pressed. Straight walls keep to the grid's corners.
   function grab(p:Point){
@@ -607,13 +798,6 @@
     scene.fog=on;scene.strokes=[];look();save();
   }
   /** What can be cleared off this map, for the Clear button. Undo brings it back. */
-  /** The ground when no battlemap is open. It keeps the mat's shape, so nothing on it moves. */
-  export const ground=()=>groundOf(scene.ground);
-  export function lay(kind?:Ground){
-    const tvShape=scene.ground===''||isWide(scene.ground);
-    scene.ground=kind?groundImage(kind,tvShape):tvShape?'':undefined;
-    save();
-  }
   /** Give the grid another size, if nothing stands on it yet. Returns how it was. */
   export function regrid(to:Pick<Scene,'grid'|'dx'|'dy'>){
     if(!untouched(scene))return;
@@ -630,7 +814,7 @@
     ];
     const some=parts.filter(p=>p[0]);
     if(!some.length&&!scene.fog&&!scene.strokes.length&&!scene.party&&scene.weather==='none')return [];
-    const wipe=(what:string,run:()=>void)=>()=>{noteId='';current='';opened=undefined;cancel();run();save();app.notify(what+' cleared. Press Ctrl+Z to undo.')};
+    const wipe=(what:string,run:()=>void)=>()=>{noteId='';current='';opened=undefined;cancel();picked=undefined;run();save();app.notify(what+' cleared. Press Ctrl+Z to undo.')};
     return [{label:'Everything on this map',icon:'eraser',run:wipe('Map',()=>{
       // Without fog the whole picture would show, so the TV goes black first.
       if(onTv&&scene.fog)tv.blackout();
@@ -647,7 +831,7 @@
     wheel={x,y};
   }
   /** What was clicked on the map, what can be done with it, and how to take it away. */
-  function thing(target:Element):{items:MenuItem[];remove:MenuItem}|undefined{
+  function thing(target:Element,spot?:Point):{items:MenuItem[];remove:MenuItem}|undefined{
     const id=(name:string)=>target.closest?.('[data-'+name+']')?.getAttribute('data-'+name)??undefined;
     const gone=(label:string,run:()=>void):MenuItem=>({label:'Remove '+label,icon:'trash-2',danger:true,run});
     const n=scene.notes.find(v=>v.id===id('note'));
@@ -665,6 +849,7 @@
         ...(wall.door?[{label:wall.open?'Close':'Open',icon:wall.open?'door-closed':'door-open',run:()=>swing(!wall.open)}]:[]),
         ...(wall.door&&!wall.open?[{label:wall.locked?'Unlock':'Lock',icon:wall.locked?'lock-open':'lock',run:()=>{wall.locked=!wall.locked;save()}}]:[]),
         ...(wall.window?[{label:wall.view==='shut'?'Open shutters':'Close shutters',icon:wall.view==='shut'?'door-open':'door-closed',run:()=>{shutters(wall);look();save()}}]:[]),
+        ...(spot?[{label:wall.door||wall.window?'Edit':'Edit this part',icon:'pencil',run:()=>editPart(spot)}]:[]),
         {label:barrierName(wall)+' settings',icon:'sliders-horizontal',run:()=>openWallCard(wall)},
       ],remove:gone(barrierName(wall).toLowerCase(),()=>dropWall(wall))};
     }
@@ -686,6 +871,7 @@
     {icon:'circle',label:'Round room',on:()=>tool==='Wall'&&build==='round',run:making('round')},
     {icon:'door-closed',label:'Door',on:()=>tool==='Door'&&!glass,run:cutting(false)},
     {icon:'grid-2x2',label:'Window',on:()=>tool==='Door'&&glass,run:cutting(true)},
+    {icon:'pencil',label:'Edit',on:()=>tool==='Edit',run:()=>mode('Edit')},
   ];
   const choices=$derived<Choice[]>(!wheel?[]:[
     fogWith('Reveal'),
@@ -715,7 +901,7 @@
     if(chain||bending){chain=undefined;cancel();return}
     if(loop.length){closeLoop();return}
     if(drag)return;
-    const it=thing(e.target as Element);
+    const it=thing(e.target as Element,point(e));
     if(!it){openWheel(e);return}
     wheel=undefined;cancel();
     showMenu(e,[...it.items,it.remove,{sep:true},{label:'All tools',icon:'compass',hint:'Q',run:()=>openWheel(e)}]);
@@ -739,7 +925,7 @@
         ...(scene.areas.length?[{icon:'trash-2',label:'Clear areas',under:'Kept',run:()=>{scene.areas=[];save()}}]:[]),
       ]},
       {id:'walls',icon:'brick-wall',label:'Walls',key:'W',on:building,run:()=>{if(!building)mode('Wall')},items:[
-        ...builds.map((b,i)=>({pick:true,icon:b.icon,label:b.label,on:b.on(),under:i===4?'Openings':undefined,run:b.run})),
+        ...builds.map((b,i)=>({pick:true,icon:b.icon,label:b.label,on:b.on(),under:i===4?'Openings':i===6?'Change':undefined,run:b.run})),
       ]},
       {id:'grid',icon:'grid-3x3',label:'Grid',key:'G',on:gridOpen,run:()=>{const open=!gridOpen;mode('Move');gridOpen=open}},
       {id:'notes',icon:'notebook-text',label:'Notes',key:'N',on:tool==='Note',items:[
@@ -762,6 +948,7 @@
       tool==='Area'?(drawn&&!drag?'Keep it, or drag a new one.':'Drag to draw it.'):
       bending?'Move to bend it, then click.':
       tool==='Wall'?(build==='room'?'Drag a box.':build==='round'?'Drag out from the middle.':build==='curve'?'Drag from one end to the other.':chain?'Click the next corner. Right-click to stop.':'Click each corner.'):
+      tool==='Edit'?(!scene.walls.length?'Draw a wall first.':pickedPart?'Drag a square handle to move an end. Shift-click to pick more.':'Click a wall, or drag along it to pick a part.'):
       tool==='Door'?'Click a wall, or drag along it.':
       tool==='Party'?(scene.party?'Drag it, or use the arrow keys.':'Click where they are.'):
       tool==='Note'?'Click a square, corner or line. Only you see it.':
@@ -807,7 +994,7 @@
       {#each areaInks as [label,value]}<button title={label} aria-label={label} aria-pressed={ink===value} style:background={value} onclick={()=>ink=value}></button>{/each}
     </span>
     {#if drawn&&!drag}<button class="btn small primary" title="Enter" onclick={keep}>Keep</button>{/if}
-  {:else if building}
+  {:else if building&&tool!=='Edit'}
     {#if tool==='Wall'}<select class="input" aria-label="Kind of wall" title={wallStyles[style][1]} bind:value={style}>{#each Object.entries(wallStyles) as [id,[name]]}<option value={id}>{name}</option>{/each}</select>{/if}
     {#if !scene.walls.length||chain||bending}<!-- Nothing to clear yet. -->
     {:else if clearing}<button class="btn small danger" onclick={()=>{scene.walls=[];clearing=false;save()}}>Remove all {scene.walls.length}</button><button class="btn small" onclick={()=>clearing=false}>Keep</button>
@@ -830,7 +1017,7 @@
     <!-- Moving the map only slides this finished picture. Zooming is what draws it again. -->
     <div class="glide" style:transform={glide} style:width={1200*drawnAt+'px'} style:height={height*drawnAt+'px'}><div class="lift">{#if moving}<MovingMap image={moving} playing={table.moveHere} tint={scene.light==='day'?'':lights[scene.light][1]} strength={scene.lightStrength}/>{/if}</div></div>
     <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <div class="mat" class:aim={(tool!=='Move'||aligning)&&!spacebar} class:panning={spacebar||drag?.pan} class:removing={tool==='Remove'} class:building bind:this={board}
+    <div class="mat" class:aim={(tool!=='Move'&&tool!=='Edit'||aligning)&&!spacebar} class:onwall={!!hovered&&!spacebar} class:ongrip={overGrip&&!spacebar} class:panning={spacebar||drag?.pan} class:removing={tool==='Remove'} class:building bind:this={board}
       onpointerleave={()=>hover=undefined} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={cancel} onlostpointercapture={e=>{if(drag?.pointer===e.pointerId)cancel()}}
       oncontextmenu={rightClick} ondragover={e=>e.preventDefault()} ondrop={drop}
       onwheel={e=>{e.preventDefault();if(!drag)scale(zoomFactor(e,table.zoomSpeed/100),point(e))}}>
@@ -876,6 +1063,7 @@
           {/if}
         </g>
       {/each}
+      {#if tool==='Edit'&&!grip&&!bending&&hovered}<path d={wallPath(hovered)} pointer-events="none" fill="none" stroke="var(--accent)" stroke-opacity=".45" stroke-width={Math.max(size*.3,8/unit)}/>{/if}
       <rect width="1200" {height} mask="url(#mist)" pointer-events="none" fill="url(#veil)"/>
       {#each scene.areas as area (area.id)}
         <g data-area={area.id} class="grab" pointer-events={tool==='Move'||tool==='Remove'?undefined:'none'}><title>{areaSize(area,scene)}. Drag to move, right-click to remove.</title><AreaMark {area} {scene} {height}/></g>
@@ -900,12 +1088,16 @@
           {/each}
         </g>
       {/if}
-      {#each scene.tokens as t (t.id)}
+      {#if landing}
+        {@const wide=size*(drag?.party?1:selected?.cells??1)}
+        <rect x={landing.x-wide/2} y={landing.y-wide/2} width={wide} height={wide} rx={size*.08} pointer-events="none" fill="var(--brass)" fill-opacity=".22" stroke="var(--brass)" stroke-opacity=".8" stroke-width={size*.035}/>
+      {/if}
+      {#each pile as t (t.id)}
         {@const c=initiative.find(t.combat)}
         {@const active=!!c && initiative.isCurrent(c.id)}
         {@const portrait=t.page?app.pageById.get(t.page)?.banner:undefined}
         {@const d=size*(t.cells??1)}
-        <g transform={'translate('+t.x+','+t.y+')'} data-token={t.id}>
+        <g class:easing={easing===t.id} style:transform={`translate(${t.x}px,${t.y}px)`} data-token={t.id}>
           <title>{t.name}{c?' · HP '+c.hp+' · AC '+c.ac+' '+c.conditions.join(', '):''}</title>
           {#if active||current===t.id}<circle r={d*.51} fill="none" stroke={active?'var(--brass)':'var(--accent)'} stroke-width={size*.07}/>{/if}
           <circle r={d*.46} fill="var(--mat-dark)" stroke="var(--on-art)" stroke-width={size*.02}/>
@@ -939,7 +1131,7 @@
         </g>
       {/if}
       {#if scene.party}
-        <g data-party class="grab" transform={'translate('+scene.party.x+','+scene.party.y+')'}>
+        <g data-party class="grab" class:easing={easing==='party'} style:transform={`translate(${scene.party.x}px,${scene.party.y}px)`}>
           <title>The party. Players don't see this marker.</title>
           <circle r={size*.44} fill="var(--accent)" stroke="var(--on-art)" stroke-width={size*.07}/>
           <g transform={`translate(${-size*.27} ${-size*.27}) scale(${size*.54/24})`} fill="none" stroke="var(--on-art)" stroke-width="2.4" stroke-linecap="round">
@@ -955,11 +1147,18 @@
         {#if building&&build==='round'&&tool==='Wall'}<circle cx={line.a.x} cy={line.a.y} r={Math.hypot(line.b.x-line.a.x,line.b.y-line.a.y)} fill="none" stroke="var(--accent)" stroke-width={5/zoom}/>{/if}
         <path d={wallPath(line)} fill="none" stroke={drawn?ink:'var(--accent)'} stroke-width={drawn?2/zoom:5/zoom} stroke-dasharray={drawn?6/zoom+' '+4/zoom:undefined}/>
       {/if}
+      {#if tool==='Edit'&&pickedLine&&pickedPart&&!bending}
+        <g pointer-events="none">
+          <path d={wallPath(pickedPart)} fill="none" stroke="var(--accent)" stroke-opacity=".55" stroke-width={Math.max(size*.34,9/unit)}/>
+          {#each stops(pickedLine,scene) as t}{@const c=along(pickedLine.run,t)}<circle cx={c.x} cy={c.y} r={3/unit} fill="var(--bg-note)" stroke="var(--ink)" stroke-width={1/unit}/>{/each}
+          {#each grips as g}<rect x={g.x-6/unit} y={g.y-6/unit} width={12/unit} height={12/unit} rx={2/unit} fill="var(--bg-note)" stroke="var(--accent)" stroke-width={2.5/unit}/>{/each}
+        </g>
+      {/if}
       {#if chain}<circle cx={chain.from.x} cy={chain.from.y} r={size*.17} fill="var(--brass)" stroke="var(--mat-dark)" stroke-width={size*.05} pointer-events="none"/>{/if}
       {#if !aligning&&!building&&(line||drag?.origin&&selected)}
         {@const a=line?.a??drag!.origin!}
         {@const b=line?.b??selected!}
-        {@const label=readout(a,b)}
+        {@const label=readout(a,line?b:landing??b)}
         {@const width=Math.max(148,13*label.length)}
         <g pointer-events="none" transform={'translate('+b.x+','+b.y+') scale('+1/zoom+')'}>
           <rect x={-width/2} y="-59" {width} height="35" rx="4" fill="var(--mat-dark)" stroke="var(--brass)" stroke-width="2"/>
@@ -970,6 +1169,11 @@
     </div>
     {#if table.skyHere&&scene.weather!=='none'}<div class="sky" style:clip-path={`inset(${Math.max(0,corner0.y)}px ${Math.max(0,room.w-corner0.x-1200*unit)}px ${Math.max(0,room.h-corner0.y-height*unit)}px ${Math.max(0,corner0.x)}px)`}><Weather kind={scene.weather} strength={scene.weatherStrength} wind={scene.wind}/></div>{/if}
     {#if table.rail}<ToolRail groups={rail} bind:open={shelf}/>{/if}
+    {#if tool==='Edit'&&picked&&pickedLine&&pickedPart&&!drag&&!bending&&!wheel&&!chosen}
+      {@const middle=along(pickedPart,.5)}
+      <WallPart x={corner0.x+middle.x*unit} y={corner0.y+middle.y*unit} upright={Math.abs(pickedPart.b.y-pickedPart.a.y)>Math.abs(pickedPart.b.x-pickedPart.a.x)} {room} left={table.rail?shelf?220:66:12}
+        kind={kindAt(pickedLine,picked)} turn={turnInto} curve={curvePart} settings={pieceAt(pickedLine,picked)?partSettings:undefined} remove={removePart}/>
+    {/if}
     {#if (tool!=='Move'||gridOpen)&&!wheel}
       <ToolBar icon={inHand.icon} name={inHand.name} hint={inHand.hint} picks={inHand.picks} beside={!!shelf} card={listing||!!note||!!chosen} done={()=>mode('Move')} children={hasOptions?options:undefined}/>
     {/if}
@@ -980,9 +1184,10 @@
       <button title="Undo (Ctrl+Z)" aria-label="Undo" disabled={!past.length} onclick={()=>restore()}><Icon name="undo-2" size={14}/></button>
       <button title="Redo (Ctrl+Shift+Z)" aria-label="Redo" disabled={!future.length} onclick={()=>restore(true)}><Icon name="redo-2" size={14}/></button>
     </footer>
-    {#if line&&!building||drag?.origin||failed||!table.rail&&!listing}
+    {#if line&&!building||drag?.origin||stuck||failed||!table.rail&&!listing}
     <footer class="corner right">
-      {#if drag?.origin&&selected}<b>{readout(drag.origin,selected)} moved</b>
+      {#if stuck}<b>Wall in the way. Hold Shift to go through.</b>
+      {:else if drag?.origin&&selected}<b>{readout(drag.origin,landing??selected)} moved</b>
       {:else if line&&!building}<b>{readout(line.a,line.b)} </b>
       {:else if !listing&&!table.rail}<button title="Or press Q" onclick={()=>openWheel()}>Right-click for tools</button>{/if}
       {#if failed}<button onclick={persist}>Save failed · Retry</button>{/if}
@@ -1128,6 +1333,7 @@ svg.glide{overflow:visible}
 .lift{position:absolute;inset:0;box-shadow:0 10px 40px #0006,0 2px 8px #0005}
 .mat{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;user-select:none}
 .mat.aim{cursor:crosshair}
+.mat.onwall{cursor:pointer}.mat.ongrip{cursor:move}
 button{font:inherit;color:inherit}
 .entry{padding:6px 8px;border-radius:var(--radius-sm)}
 .corner button:hover,.entry:hover,.chosen{background:color-mix(in srgb,var(--accent) 12%,transparent);color:var(--accent)}
@@ -1142,6 +1348,8 @@ button{font:inherit;color:inherit}
 .mat.panning{cursor:grabbing}
 .mat:not(.building) .wall{opacity:.6}
 .grab{cursor:grab}
+.easing{transition:transform .15s ease-out}
+@media (prefers-reduced-motion:reduce){.easing{transition:none}}
 .inks{display:inline-flex;gap:6px}
 .inks button{width:20px;height:20px;border-radius:50%;border:1px solid var(--line-strong)}
 .inks button[aria-pressed=true]{outline:2px solid var(--ink);outline-offset:2px}

@@ -388,7 +388,7 @@ Use **Measure → Set scale** to calibrate the map. The distance bar updates as 
 
 ## VTT and maps
 
-Open the VTT from the sidebar or press Alt + 7. It starts on grass. **Settings** changes that to snow, rock or a plain mat. Or open **Library** at the top right and use **Add map** to choose a picture or start on **Grass**, **Snow** or **Rock**. These grounds are 48 × 27 squares in 4K, so on a 55-inch TV they fill the screen with one-inch squares. Grounds added before this keep their 24 × 16 squares. You can also drop pictures from your computer onto the VTT, several at once if you like. Any size and shape works, and very large pictures are made smaller to keep the app quick. Squares in the file name, as in “Crypt 30x20”, set the grid when they fit the picture. **Clear** takes everything, or only the tokens, notes, walls or spell areas, off the current map; Ctrl + Z brings it back. If players can see a map with fog, clearing everything turns their screen black first. **Settings** renames it or changes its picture or ground. Cartography has a separate collection for world, regional and settlement maps. Each battlemap keeps its own tokens, walls, square grid and fog in the campaign. Initiative is shared across maps. The VTT itself is the DM’s view. Players see the separate **Player screen**.
+Open the VTT from the sidebar or press Alt + 7. It starts on a plain mat, where players also see the walls you draw. Open **Library** at the top right and use **Add map** to choose a picture, or click **Grass** or **Snow** under **Stock maps** to start a new battlemap on it. These two are 48 × 27 squares in 4K, so on a 55-inch TV they fill the screen with one-inch squares. Battlemaps already on a ground keep it. You can also drop pictures from your computer onto the VTT, several at once if you like. Any size and shape works, and very large pictures are made smaller to keep the app quick. Squares in the file name, as in “Crypt 30x20”, set the grid when they fit the picture. **Clear** takes everything, or only the tokens, notes, walls or spell areas, off the current map; Ctrl + Z brings it back. If players can see a map with fog, clearing everything turns their screen black first. **Settings** renames it or changes its picture. Cartography has a separate collection for world, regional and settlement maps. Each battlemap keeps its own tokens, walls, square grid and fog in the campaign. Initiative is shared across maps. The VTT itself is the DM’s view. Players see the separate **Player screen**.
 
 **The battlemap library** opens down the right side with the **Library** button, and stays open while you work. Click a battlemap to open it. **New folder** makes a folder such as Forest or Dungeons. Drag battlemaps into it, and drag folders into other folders. You can also drop pictures from your computer straight onto a folder. Click a folder to open or close it. Use the **…** button or right-click to rename, move, pin, duplicate or delete a battlemap, or to rename, colour, move or delete a folder. Deleting a folder keeps the battlemaps in it.
 
@@ -404,9 +404,9 @@ When opening an older campaign, unlinked maps with the original Battle map numbe
 
 **Settings** in the VTT header opens this battlemap's settings on one page beside the map, so you see each change as you make it. Undo works on them.
 
-- **Name and map:** rename it, or change its picture or ground.
+- **Name and map:** rename it, or change its picture.
 - **Grid:** line it up with the map, show or hide it, line colour and opacity, snapping, feet or metres, and diagonal movement.
-- **Party:** whether fog clears as the party moves, sight distance, and whether walls block the party marker.
+- **Party:** whether fog clears as the party moves, sight distance, and whether walls stop tokens and the party.
 - **Light and weather:** players see both, and weather stays under the fog. **Background** is the blurred painting around the map, which only you see.
 - **Use for new battlemaps** starts new ones with this map's style. **All battlemaps** opens the VTT page in the main Settings: the left toolbar, zoom speed, turn order, fog opacity, and weather and moving maps on your screen.
 
@@ -421,6 +421,8 @@ Scroll or pinch to zoom. You can zoom out well past the edges of the map. Drag t
 **Walls.** Choose **Build → Wall**. Click corner to corner to trace a wall, and right-click, press Escape or return to the first corner to stop. You can still drag a single wall. **Build → Room** drags out all four walls at once. Rooms side by side share a wall, and existing doors stay open. Hold Alt (Option on a Mac) to ignore the grid, for caves. **Build → Door** draws a closed door and makes its own gap along a wall. In Move, click a door to open or close it.
 
 **Curves and windows.** With **Curve**, drag from one end of the wall to the other, move to bend it and click. **Round room** drags out from the middle. **Door** and **Window** work on straight and curved walls alike: click a wall for an opening one square wide, or drag along it for another width. The party sees through a window but cannot walk through it.
+
+**Editing walls.** Choose **Edit** under **Walls**, or press E. Click a wall to pick one square of it, or drag along it to pick from one grid corner to another. Double-click picks the whole wall, and Shift-click picks further. Then choose **Wall**, **Door** or **Window** for that part, curve it, open its settings or remove it. The rest of the wall stays as it was. Drag a square handle to move an end, a corner or the side of a door, and drag a picked door or window to slide it along its wall. Hold Alt to ignore the grid. You can also right-click a wall and choose **Edit this part**.
 
 **Wall, door and window settings.** Right-click one for quick actions, or choose its settings:
 
@@ -445,7 +447,7 @@ Scroll or pinch to zoom. You can zoom out well past the edges of the map. Drag t
 
 **Areas.** Choose Circle, Cone, Line or Square, pick a colour and drag. The squares it covers light up here and on the TV: a square counts when its centre is inside. **Keep** (or Enter) leaves it there for a lasting spell or hazard. In Move, drag a kept area to shift it by whole squares, and right-click it to remove it. A cone is as wide at its far end as it is long.
 
-**Notes.** Take the Note tool, or right-click a spot and choose **Note**. A note sits on the nearest middle, corner or side of a square; hold Alt to put it anywhere, and drag it in Move to shift it. Choose its kind from **Journal, Trap, Loot, Fight, Person, Secret, Clue, Puzzle** and **Lock**. Each has its own marker, and some start with headings to fill in, such as Trigger and Disarm for a trap. The note holds as much as you like, with lists, tables, callouts, tick boxes and links to your other notes. The corner button makes it bigger. Tick **Sprung**, **Taken** or **Solved** to fade its marker. You can also drag any note from the sidebar onto the map. **Notes → Notes and tokens** opens a list that jumps to each one. Only you see these.
+**Notes.** Take the Note tool, or right-click a spot and choose **Note**. A note sits on the nearest middle, corner or side of a square; hold Alt to put it anywhere, and drag it in Move to shift it. Choose its kind from **Journal, Trap, Loot, Fight, Person, Secret, Clue, Puzzle** and **Lock**. Each has its own marker, and some start with headings to fill in, such as Trigger and Disarm for a trap. The note holds as much as you like, with lists, tables, callouts, tick boxes and links to your other notes. The corner button makes it bigger. Tick **Triggered**, **Taken** or **Solved** to fade its marker. You can also drag any note from the sidebar onto the map. **Notes → Notes and tokens** opens a list that jumps to each one. Only you see these.
 
 | Key | Tool | Key | Tool |
 | --- | --- | --- | --- |
@@ -454,7 +456,7 @@ Scroll or pinch to zoom. You can zoom out well past the edges of the map. Drag t
 | M | Measure | H | Hide |
 | A | Area | N | Note |
 | W | Wall | G | Grid |
-| X | Remove | | |
+| X | Remove | E | Edit walls |
 | Q | The wheel | F | Fit the map |
 | B | Hide the map from players | | |
 
@@ -481,11 +483,13 @@ If the player screen isn't open, this opens it. A small bar stays in the corner 
 
 ### Party marker
 
-Choose **Party** and click where the party stands. The first time, this covers the map except for what they can see from there. Drag the marker, or use the arrow keys, to clear more fog. Walls and closed doors block both sight and the marker. Opening a door reveals what is behind it from where the party stands. To jump past a wall, choose **Party** and click the new spot. **Sees** limits how far they see, in feet. **Hide → Hide all** forgets explored areas and keeps only what the party sees now. Undo restores the marker and the fog together.
+Choose **Party** and click where the party stands. The first time, this covers the map except for what they can see from there. Drag the marker, or use the arrow keys, to clear more fog. Walls and closed doors block both sight and the marker. Opening a door reveals what is behind it from where the party stands. To take it through a wall, hold Shift while you drag, or choose **Party** and click the new spot. They see 60 feet to begin with. **Sees** changes that, and 0 has no limit. **Hide → Hide all** forgets explored areas and keeps only what the party sees now. Undo restores the marker and the fog together.
 
 ### Run an encounter
 
 Tokens are optional and only you see them. Open **Notes → Notes and tokens → Creature tokens** to place a named token, search for a character or creature, or use + beside an existing combatant. Linked tokens use the note banner when available. Select a size from 1 × 1 to 4 × 4. Duplicate creates an independent token. Turn names and health bars on or off there too.
+
+Drag a token and it follows the pointer, then settles into the marked square when you let go. Hold Alt to leave it off the grid. Walls, closed doors and windows hold it back, and it slides along them to the next opening. To take it through on purpose, hold Shift while you drag. **Settings → Walls stop tokens and the party** turns this off for a map.
 
 Select a token and choose **Add to initiative**. Set current HP, maximum HP and AC. Enter the damage or healing amount between the two HP buttons, then click minus or plus. During a fight, a small bar on the map shows whose turn it is and **Next turn**. A gold dot marks a condition. Hover for details. Click the active combatant’s name to find its token. Alt + I opens the full tracker.
 

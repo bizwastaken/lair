@@ -2,6 +2,8 @@ import {empty,type Scene} from './scene.ts';
 // Plain grounds to fight on when there is no map picture. They come with the app and are kept by name, not copied.
 export const grounds={grass:['Grass','leaf'],snow:['Snow','snowflake'],rock:['Rock','mountain']} as const;
 export type Ground=keyof typeof grounds;
+/** The ones offered in the library. Rock is out for the time being (27 December 2026): add it here to bring it back. Maps already on it keep it. */
+export const offered:Ground[]=['grass','snow'];
 /** Squares across and down. On a 55-inch 16:9 TV that is one inch a square, edge to edge; the pictures are 4K, one pixel for each of the TV's. */
 export const tvSquares={across:48,down:27} as const;
 const WIDE='-tv';
@@ -16,10 +18,11 @@ export function groundOf(image?:string):Ground|undefined{
 /** Where the ground's picture is. The player screen is a window of its own, so the address is a full one. */
 export const groundPath=(image:string,base:string)=>new URL('/ground/'+image.slice(7)+'.webp',base).href;
 
-/** What lies on the table when no battlemap is open: grass, until another ground is chosen. A mat with something on it stays as it was. */
-export function defaultGround(kept?:Partial<Scene>):string|undefined{
-  if(!kept||kept.ground!==undefined)return kept?kept.ground:groundImage('grass');
-  return empty(kept)?groundImage('grass'):undefined;
+/** What lies on the table when no battlemap is open: a plain mat, '' in the TV's shape or undefined in the older 3:2 one.
+ *  It could be a ground before, and then the mat keeps that shape, so nothing on it moves. */
+export function defaultGround(kept?:Partial<Scene>):''|undefined{
+  if(groundOf(kept?.ground))return isWide(kept!.ground)?'':undefined;
+  return !kept||kept.ground!==undefined||empty(kept)?'':undefined;
 }
 
 /** Names for a new battlemap: what the file is called, tidied, and never twice the same. */

@@ -2,6 +2,7 @@
   // A one-button roll: long rest interruptions, weather and similar quick checks.
   import { app } from '../store.svelte';
   import Icon from '../components/Icon.svelte';
+  import Steady from '../components/Steady.svelte';
 
   let { kind, compact=false }: { kind: 'rest' | 'weather'; compact?:boolean } = $props();
 
@@ -11,6 +12,9 @@
     'Thick fog', 'Light rain', 'Steady rain', 'Heavy rain', 'Strong winds', 'Thunderstorm', 'Humid and still',
   ];
 
+  const REST = ['The night passes quietly.', 'Something happens during the rest.'];
+  const outcomes = $derived(kind === 'rest' ? REST : WEATHER);
+
   /** The lowest d100 roll that interrupts a rest. */
   const from = $derived(101 - app.prefs.restChance);
   let result = $state<string | null>(null);
@@ -19,7 +23,7 @@
   function roll() {
     if (kind === 'rest') {
       die = 1 + Math.floor(Math.random() * 100);
-      result = die >= from ? 'Something happens during the rest.' : 'The night passes quietly.';
+      result = REST[die >= from ? 1 : 0];
     } else {
       die = 1 + Math.floor(Math.random() * WEATHER.length);
       result = WEATHER[die - 1];
@@ -32,14 +36,18 @@
     {#if compact}<strong class="hint"><Icon name={kind==='rest'?'moon':'cloud-sun'} size={15}/>{kind==='rest'?'Long rest':'Weather'}</strong>{:else}<span class="hint muted">{kind === 'rest' ? 'Roll a d100. ' + (from > 100 ? 'Nothing ever happens.' : from + ' or higher, something happens.') : 'Roll for today’s weather.'}</span>{/if}
     <button title={kind==='rest'?'Roll for a long rest interruption ('+(from>100?'never':from+'+ on d100')+')':'Roll for weather'} class="btn primary sm" onclick={roll}><Icon name="dices" size={14} /> Roll</button>
   </div>
-  {#if result}
-    <div class="result fade-in" class:alert={kind === 'rest' && (die ?? 0) >= from}>
-      <span class="die">{kind === 'rest' ? `d100: ${die}` : `d${WEATHER.length}: ${die}`}</span>
-      {result}
-    </div>
-  {:else}
-    <div class="result empty muted">{kind==='rest'?(from>100?'No interruptions':from<=1?'Always interrupted':'Interrupted on '+from+'+ (d100)'):'Roll for local conditions.'}</div>
-  {/if}
+  <Steady options={outcomes}>
+    {#snippet show(text)}
+      {#if text ?? result}
+        <div class="result" class:fade-in={!text} class:alert={!text && kind === 'rest' && (die ?? 0) >= from}>
+          <span class="die">{kind === 'rest' ? 'd100' : `d${WEATHER.length}`}: {text ? 0 : die}</span>
+          {text ?? result}
+        </div>
+      {:else}
+        <div class="result empty muted">{kind==='rest'?(from>100?'No interruptions':from<=1?'Always interrupted':'Interrupted on '+from+'+ (d100)'):'Roll for local conditions.'}</div>
+      {/if}
+    {/snippet}
+  </Steady>
 </div>
 
 <style>
