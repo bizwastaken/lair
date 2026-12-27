@@ -9,7 +9,7 @@ import {readOwn,renameOn,withOwn,type OwnCondition} from './ownConditions';
 import {tickConditions,type TurnEdge,type Timers} from './conditionTimers';
 import { wayfarer } from './wayfarer.svelte';
 import { kindOf } from './matching';
-import { currentIds, followOwners, followSheets, linkParty, matchNotes, mergeSummons, playerId, playerList, sheetRow, summonKey, type Player, type SummonLink } from './webParty';
+import { currentIds, followOwners, followSheets, linkParty, linkedPortrait, matchNotes, mergeSummons, playerId, playerList, sheetRow, summonKey, type Player, type SummonLink } from './webParty';
 import { api } from '../api';
 import { app } from '../store.svelte';
 import type { Page } from '../types';
@@ -96,6 +96,7 @@ class Initiative {
   constructor() {
     wayfarer.listener = {
       party: () => this.absorb(),
+      portraits: () => this.syncPortraits(),
       rolls: (values) => this.receive(values),
       active: () => this.running,
     };
@@ -419,6 +420,36 @@ class Initiative {
     return changed;
   }
 
+  private fetching = new Set<string>();
+  private syncPortraits(){
+    const world=app.worldPath, campaign=wayfarer.linked;
+    if(!world||!campaign)return;
+    const failed=wayfarer.portraitFailures.filter(id=>{
+      const p=app.pageById.get(id);
+      return p&&linkedPortrait(p,wayfarer.party,this.remembered);
+    });
+    if(failed.length!==wayfarer.portraitFailures.length)wayfarer.portraitFailures=failed;
+    for(const note of this.partyNotes){
+      const source=linkedPortrait(note,wayfarer.party,this.remembered);
+      if(!source||this.fetching.has(note.id))continue;
+      const current=(p:Page|typeof note)=>world===app.worldPath && campaign===wayfarer.linked
+        && linkedPortrait(p,wayfarer.party,this.remembered)===source;
+      this.fetching.add(note.id);
+      void wayfarer.picture(source,world).then(async path=>{
+        const latest=app.pageById.get(note.id);
+        if(!latest||!current(latest))return;
+        if(wayfarer.portraitFailures.includes(note.id))wayfarer.portraitFailures=wayfarer.portraitFailures.filter(id=>id!==note.id);
+        if(latest.banner===path)return;
+        await app.editNote(note.id,p=>{
+          if(!current(p)||p.banner===path)return false;
+          p.banner=path;
+        });
+      }).catch(()=>{
+        if(current(note)&&!wayfarer.portraitFailures.includes(note.id))wayfarer.portraitFailures=[...wayfarer.portraitFailures,note.id];
+      }).finally(()=>this.fetching.delete(note.id));
+    }
+  }
+
   /** Which note is which website character, chosen by the DM. An empty note means none. Rows already in the fight follow. */
   async linkNotes(chosen:Record<string,string>){
     const links=Object.fromEntries(Object.entries(this.remembered).filter(([note,character])=>!(character in chosen)&&!Object.values(chosen).includes(note)));
@@ -442,7 +473,10 @@ class Initiative {
     }
     if(unseated.size)this.drop(c=>unseated.has(c.id));
     await app.setSetting('wayfarerParty',links);
+    if(world!==app.worldPath)return;
     await app.setSetting('wayfarerNoNote',noNote);
+    if(world!==app.worldPath)return;
+    this.syncPortraits();
     for(const [character,note] of Object.entries(chosen)){
       const guest=()=>this.everyone.find(c=>c.side==='party'&&!c.page&&c.character===character);
       if(!note||!guest())continue;

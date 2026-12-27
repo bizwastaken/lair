@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cardProps, currentIds, followOwners, followSheets, playerId, playerList, sheetRow, linkParty, matchNotes, mergeSummons, noteFields } from '../src/lib/tools/webParty.ts';
+import { cardProps, currentIds, followOwners, followSheets, playerId, playerList, sheetRow, linkedPortrait, linkParty, matchNotes, mergeSummons, noteFields } from '../src/lib/tools/webParty.ts';
 import { turnOrder } from '../src/lib/tools/turnOrder.ts';
 
 const row = (name, over = {}) => ({ id: name, name, side: 'party', init: null, bonus: 0, hp: 10, max: 10, temp: 0, ac: 10, conditions: [], ...over });
@@ -155,4 +155,19 @@ test('conditions are left alone when the website sends none, and come in for a f
   assert.deepEqual(list[0].conditions, ['Prone']);
   followSheets(list, [{ characterId: 'a', name: 'Ari', sheet: { hp: 9, conditions: ['poisoned'] } }], false, ['Prone', 'Poisoned']);
   assert.deepEqual(list[0].conditions, ['Prone', 'Poisoned']);
+});
+
+test('portraits follow confirmed party links only and respect pictures chosen by the DM', () => {
+  const source = 'a'.repeat(64);
+  const note = {id:'note', title:'Aria', subtype:'Party member', banner:''};
+  const members = [{characterId:'pc',name:'Aria',portrait:source}];
+  const links = {note:'pc'};
+  assert.equal(linkedPortrait(note,members,{}), undefined);
+  assert.equal(linkedPortrait(note,members,{note:'other'}), undefined);
+  assert.equal(linkedPortrait(note,members,links), source);
+  assert.equal(linkedPortrait({...note,subtype:'NPC'},members,links), undefined);
+  assert.equal(linkedPortrait({...note,banner:'pictures/my-art.png'},members,links), undefined);
+  const synced = {...note,banner:'pictures/wayfarer-'+source+'.png'};
+  assert.equal(linkedPortrait(synced,[{characterId:'pc',portrait:'b'.repeat(64)}],links),'b'.repeat(64));
+  assert.equal(linkedPortrait(synced,[{characterId:'pc'}],links), undefined);
 });

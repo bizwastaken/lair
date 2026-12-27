@@ -22,7 +22,7 @@ export interface WebSheet {
   passives?: { perception?: number; investigation?: number; insight?: number };
   temp?: number; conditions?: string[]; exhaustion?: number; concentrating?: boolean;
 }
-export interface WebMember { characterId: string; name: string; connected?: boolean; summons?: WebSummon[]; /** The person playing. */ player?: string; sheet?: WebSheet; /** Goes up each time their sheets are saved. */ saved?: number }
+export interface WebMember { characterId: string; portrait?: string; name: string; connected?: boolean; summons?: WebSummon[]; /** The person playing. */ player?: string; sheet?: WebSheet; /** Goes up each time their sheets are saved. */ saved?: number }
 export interface SummonLink {
   owner: string;
   key: string;
@@ -74,6 +74,13 @@ export function matchNotes(members: WebMember[], notes: { id: string; title: str
     const note = rows.find((r) => r.character === m.characterId)?.page ?? '';
     return [m.characterId, { note, linked: note ? remembered[note] === m.characterId : noNote.includes(m.characterId) }];
   }));
+}
+
+/** Only a confirmed match can receive art. A manually chosen picture takes priority. */
+export function linkedPortrait(note: {id:string; subtype:string; banner:string}, members:WebMember[], links:Record<string,string>) {
+  if (note.subtype !== 'Party member' || !links[note.id]) return;
+  if (note.banner && !/^pictures\/wayfarer-[a-f0-9]{64}\.(png|jpeg|webp)$/.test(note.banner)) return;
+  return members.find(m => m.characterId === links[note.id])?.portrait;
 }
 
 /** A player in the campaign: a party note, or a website character that has none. */

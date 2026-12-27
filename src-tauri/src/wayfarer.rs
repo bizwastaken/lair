@@ -60,14 +60,82 @@ fn sheet(stats: &Value) -> Value {
         .collect::<serde_json::Map<_, _>>().into()
 }
 
-/// Only what the tracker and a new player note need: no portraits, money or notes.
+// Wayfarer's character picture is separate from the player's account avatar.
+// Media IDs are the SHA-256 of the complete data URL. Older snapshots still carry that URL.
+const MAX_PORTRAIT: usize = 1_800_000;
+
+fn media_id(id: &str) -> bool {
+    id.len() == 64 && id.bytes().all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
+}
+
+fn picture_ref(member: &Value) -> Option<&str> {
+    let url = member["portrait"]["url"].as_str()?;
+    if let Some(id) = url.strip_prefix("/api/media/") {
+        return media_id(id).then_some(id);
+    }
+    (url.len() <= MAX_PORTRAIT && ["png", "jpeg", "webp"].iter()
+        .any(|ext| url.starts_with(&format!("data:image/{ext};base64,")))).then_some(url)
+}
+
+fn digest(url: &str) -> String {
+    use sha2::{Digest, Sha256};
+    Sha256::digest(url.as_bytes()).iter().map(|b| format!("{b:02x}")).collect()
+}
+
+fn picture_type(bytes: &[u8]) -> Result<&'static str, String> {
+    if bytes.starts_with(b"\x89PNG\r\n\x1a\n") { return Ok("png"); }
+    if bytes.starts_with(&[0xff, 0xd8, 0xff]) { return Ok("jpeg"); }
+    if bytes.starts_with(b"RIFF") && bytes.get(8..12) == Some(b"WEBP") { return Ok("webp"); }
+    Err("Invalid character picture".into())
+}
+
+async fn portrait(client: &reqwest::Client, params: &Value, world: &std::path::Path) -> Result<Value, String> {
+    use base64::{Engine, engine::general_purpose::STANDARD};
+    let source = params["portrait"].as_str().ok_or("Missing portrait")?;
+    let token = params["token"].as_str().ok_or("Sign in to Wayfarer")?;
+    let campaign = params["id"].as_str().ok_or("Missing campaign")?;
+    let remote = media_id(source);
+    if !remote && (!source.starts_with("data:image/") || source.len() > MAX_PORTRAIT) {
+        return Err("Invalid portrait reference".into());
+    }
+    let hash = if remote { source.to_owned() } else { digest(source) };
+    let url = campaign_url(campaign, &format!("media/{hash}"))?;
+    let stem = format!("wayfarer-{hash}");
+    for ext in ["jpeg", "png", "webp"] {
+        let path = format!("{}/{stem}.{ext}", crate::pictures::FOLDER);
+        if world.join(&path).metadata().is_ok_and(|m| m.is_file() && m.len() > 0) {
+            return Ok(json!({"picture":path}));
+        }
+    }
+    let bytes = if remote {
+        let mut response = client.get(url).bearer_auth(token).send().await.map_err(|_| "Wayfarer is unreachable")?;
+        if !response.status().is_success() { return Err("Character portrait unavailable".into()); }
+        let mut bytes = Vec::new();
+        while let Some(chunk) = response.chunk().await.map_err(|_| "Incomplete portrait")? {
+            if bytes.len() + chunk.len() > MAX_PORTRAIT * 3 / 4 { return Err("Portrait too large".into()); }
+            bytes.extend_from_slice(&chunk);
+        }
+        bytes
+    } else {
+        let (_, data) = source.split_once(";base64,").ok_or("Invalid portrait")?;
+        STANDARD.decode(data).map_err(|_| "Invalid portrait")?
+    };
+    let ext = picture_type(&bytes)?;
+    if digest(&format!("data:image/{ext};base64,{}", STANDARD.encode(&bytes))) != hash {
+        return Err("The portrait does not match the character sheet".into());
+    }
+    let path = crate::pictures::add(world, &format!("{stem}.{ext}"), &bytes)?;
+    Ok(json!({"picture":path}))
+}
+
+/// Only the tracker and player note fields. Account avatars, money and notes stay behind.
 fn party_view(party: &Value) -> Value {
     let members: Vec<Value> = party["party"].as_array().into_iter().flatten()
         .filter(|m| m["characterId"].is_string())
         .map(|m| json!({
             "characterId":m["characterId"], "name":m["name"], "connected":m["connected"],
             "summons":m["stats"]["summons"], "player":m["displayName"], "sheet":sheet(&m["stats"]),
-            "saved":m["characterRevision"]
+            "saved":m["characterRevision"], "portrait":picture_ref(m)
         }))
         .collect();
     json!({"revision":party["revision"], "party":members})
@@ -103,11 +171,18 @@ pub fn open_wayfarer(code: Option<String>) -> Result<(), String> {
 
 // Never take a URL, arbitrary HTTP verb or account operation from the webview.
 #[tauri::command]
-pub async fn wayfarer(action: String, params: Value) -> Result<Value, String> {
+pub async fn wayfarer(s: tauri::State<'_, crate::AppState>, action: String, params: Value) -> Result<Value, String> {
     let client = reqwest::Client::builder()
         .redirect(reqwest::redirect::Policy::none())
         .timeout(Duration::from_secs(12))
         .build().map_err(|_| "Could not initialise Wayfarer")?;
+    if action == "portrait" {
+        let world = crate::world_dir(&s)?;
+        if Some(world.as_path()) != params["world"].as_str().map(std::path::Path::new) {
+            return Err("Campaign changed".into());
+        }
+        return portrait(&client, &params, &world).await;
+    }
     let request = match action.as_str() {
         "start" => client.post(format!("{API}/devices/start")).json(&json!({"name":"Gamemaster"})),
         "poll" => client.post(format!("{API}/devices/poll")).json(&json!({"deviceSecret":params["deviceSecret"]})),
@@ -202,7 +277,7 @@ fn party_keeps_only_names_summons_and_what_the_tracker_shows() {
         {"characterId":"a", "characterRevision":7, "name":"Ari", "displayName":"Dana", "connected":true, "portrait":{"url":"x"}, "currency":{"gp":9}, "stats":{"hp":3, "temp":5, "conditions":["prone"], "exhaustion":1, "concentrating":true, "senses":{"darkvision":60}, "summons":[{"id":"w"}]}},
         {"characterId":null, "name":"Offline"}
     ]}));
-    assert_eq!(view, json!({"revision":"abc", "party":[{"characterId":"a", "name":"Ari", "connected":true, "summons":[{"id":"w"}], "player":"Dana", "sheet":{"hp":3, "temp":5, "conditions":["prone"], "exhaustion":1, "concentrating":true}, "saved":7}]}));
+    assert_eq!(view, json!({"revision":"abc", "party":[{"characterId":"a", "name":"Ari", "connected":true, "summons":[{"id":"w"}], "player":"Dana", "sheet":{"hp":3, "temp":5, "conditions":["prone"], "exhaustion":1, "concentrating":true}, "saved":7,"portrait":null}]}));
 }
 
 #[test]
@@ -224,4 +299,35 @@ fn a_change_only_carries_its_own_fields() {
     assert_eq!(change_body(&change).unwrap(), json!({"action":"add", "name":"Rope", "qty":2}));
     assert!(change_body(&json!({"action":"publish"})).is_err());
     assert!(change_body(&json!(null)).is_err());
+}
+
+#[test]
+fn only_character_media_is_accepted() {
+    let id = "abc12345".repeat(8);
+    let media = format!("/api/media/{id}");
+    let member = json!({"characterId":"a","portrait":{"url":media},"profileAvatar":{"url":"other"}});
+    let view = party_view(&json!({"party":[member]}));
+    assert_eq!(view["party"][0]["portrait"], id);
+    assert!(view["party"][0].get("profileAvatar").is_none());
+    for url in ["https://other.example/image", "/api/media/../other", "data:image/svg+xml;base64,YQ=="] {
+        assert_eq!(picture_ref(&json!({"portrait":{"url":url},"profileAvatar":{"url":media}})), None);
+    }
+}
+
+#[test]
+fn a_portrait_is_saved_once_and_can_be_reused_offline() {
+    let world = std::env::temp_dir().join(format!("gm-portrait-{}", uuid::Uuid::new_v4()));
+    let data = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=";
+    let id = digest(data);
+    tauri::async_runtime::block_on(async {
+        let client = reqwest::Client::new();
+        let params = |source: &str| json!({"token":"fixture","id":"test","portrait":source});
+        let saved = portrait(&client, &params(data), &world).await.unwrap();
+        assert_eq!(saved["picture"], format!("pictures/wayfarer-{id}.png"));
+        assert_eq!(portrait(&client, &params(&id), &world).await.unwrap(), saved);
+        assert!(portrait(&client, &params("data:image/png;base64,AAAA"), &world).await.is_err());
+        assert!(portrait(&client, &params("../../path"), &world).await.is_err());
+        assert_eq!(std::fs::read_dir(world.join("pictures")).unwrap().count(), 1);
+    });
+    std::fs::remove_dir_all(world).unwrap();
 }

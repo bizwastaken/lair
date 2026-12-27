@@ -7,6 +7,7 @@ import type { BagChange } from './partyBags';
 /** What the tracker does when players' news arrives. */
 export interface Listener {
   party(members: WebMember[]): void;
+  portraits(): void;
   /** Totals so far. `done` when nobody is left to roll. */
   rolls(values: Record<string, number>): { done: boolean; totals: Record<string, number> };
   active(): boolean;
@@ -134,6 +135,22 @@ class Wayfarer {
     this.listen();
   }
 
+  // Share a single download across matching notes and polls. Failed requests can retry.
+  portraitFailures = $state.raw<string[]>([]);
+  private pictures = new Map<string, Promise<string>>();
+  picture(source:string, world:string) {
+    const cache=this.pictures;
+    const existing=cache.get(source);
+    if(existing)return existing;
+    const pending=api.wayfarer('portrait', { id:this.linked, token:this.token, portrait:source, world })
+      .then(reply=>{
+        if(!reply.picture)throw Error('Missing portrait');
+        return reply.picture;
+      }).catch(error=>{cache.delete(source);throw error});
+    cache.set(source,pending);
+    return pending;
+  }
+
   /** One character's items and coins, from their saved sheet. */
   inventory(character:string) { return api.wayfarer('inventory', { id:this.linked, token:this.token, character }); }
 
@@ -192,6 +209,8 @@ class Wayfarer {
         this.party = party.party ?? [];
         this.listener?.party(this.party);
       }
+      // A failed picture can retry even when the sheet hasn't changed.
+      this.listener?.portraits();
       if (reply && requestId === this.request) {
         if (reply.closed) {
           this.asked = [];
@@ -242,6 +261,8 @@ class Wayfarer {
     this.party = [];
     this.later = [];
     this.leftOut.clear();
+    this.pictures = new Map();
+    this.portraitFailures = [];
     this.heard = false;
     this.revision = this.trouble = '';
     this.token = this.linked = this.code = this.secret = this.published = this.status = '';
