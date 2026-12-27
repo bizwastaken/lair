@@ -17,7 +17,7 @@
   import {wayfarer} from '../tools/wayfarer.svelte';
   import WayfarerDialog from '../tools/WayfarerDialog.svelte';
   import {threadFeed} from '../threadFeed.svelte';
-  import {sessionDesk,written} from '../sessionPlan';
+  import {sessionDesk,written} from '../sessions';
   import {liveSpot} from '../maps/whereabouts';
   import type {PartyDesk} from '../party';
   import Icon from './Icon.svelte';
@@ -174,7 +174,7 @@
                     {#if item}
                       {@const p=item.page}
                       <button class="entry" data-preview={p.id} onclick={e=>app.openPage(p.id,e)} oncontextmenu={e=>showMenu(e,pageMenu(p.id))}>
-                        <small>{i?'Last session':'Planned'}</small><b>{p.title}</b>
+                        <small>{i?'Last session':'Next session'}</small><b>{p.title}</b>
                       </button>
                     {/if}
                   {/each}

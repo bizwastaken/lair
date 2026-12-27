@@ -12,7 +12,7 @@ export type WallStyle=keyof typeof wallStyles;
 export const windowViews={
   clear:['Clear','Seen through from any distance.'],
   near:['Up close','Seen through only when the party is close.'],
-  fade:['Bit by bit','The closer the party is, the further they see through it.'],
+  fade:['By distance','The closer the party is, the further they see through it.'],
   shut:['Shutters closed','Not seen through at all.'],
 } as const;
 export type WindowView=keyof typeof windowViews;

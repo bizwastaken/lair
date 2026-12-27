@@ -187,7 +187,7 @@ const USED:Record<string,string>={
   creature:'The Statblock Builder saves here, and Initiative and the VTT read from it.',
   event:'The calendar and timeline add new events here.',
   quest:'Threads follows the status of these notes.',
-  session:'Session planning, Threads and Sidekick use these notes.',
+  session:'The Dashboard, Threads and Sidekick use these notes.',
   [PARTY]:'The Dashboard, Initiative and currency splitting use these notes.',
 };
 export function aboutCategory(cat:Category){

@@ -16,7 +16,7 @@ const definitions = [
   ['combat','Combat','Tactics and reinforcements'],
   ['tactics','Tactics','Opening, during combat and retreat'],
   ['loot','Loot','Coins, gear and rewards'],
-  ['handout','Handout','Show it to players on the TV'],
+  ['handout','Handout','Show it on the player screen'],
   ['spell','Spell','Casting details and effects'],
   ['lore','Lore','History or legend'],
   ['rules','Rules','Rulings and quick references'],

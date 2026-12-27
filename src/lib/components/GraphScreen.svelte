@@ -207,7 +207,7 @@
     {/if}
   </div>
   {#if list && !shown.length}
-    <div class="empty"><p class="glass">{app.pages.length && (kinds.length || looseCount) ? 'Nothing to show with these filters.' : 'Nothing to map yet. Notes appear here as you write and link them.'}
+    <div class="empty"><p class="glass">{app.pages.length && (kinds.length || looseCount) ? 'No notes match these filters.' : 'Nothing to map yet. Notes appear here as you write and link them.'}
       {#if !app.pages.length}<button class="btn primary small" onclick={()=>app.quickCreate()}><Icon name="plus" size={14}/>Create a note</button>{/if}</p></div>
   {/if}
 </div>

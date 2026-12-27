@@ -46,7 +46,14 @@ pub async fn compare_builds(from: String, to: String) -> R<String> {
     let answer = ask_github(&format!("/compare/{from}...{to}?per_page=1")).await?;
     if answer.status() == reqwest::StatusCode::NOT_FOUND { return Ok("unknown".into()); }
     let answer: Value = answer.error_for_status().map_err(|e| e.to_string())?.json().await.map_err(|e| e.to_string())?;
-    answer["status"].as_str().map(String::from).ok_or_else(|| "Invalid response".into())
+    relation(&answer).ok_or_else(|| "Invalid response".into())
+}
+
+/// Publishing adds a merge commit of its own. With no file changed, it is the build this copy already is.
+fn relation(answer: &Value) -> Option<String> {
+    let status = answer["status"].as_str()?;
+    let same = status == "ahead" && answer["files"].as_array().is_some_and(|f| f.is_empty());
+    Some(if same { "identical" } else { status }.into())
 }
 
 /// Replace this copy with the download under `tag`, then close. Closing saves as always, and the new copy opens after.
@@ -175,6 +182,15 @@ mod tests {
         assert_eq!(from(ours, Value::Null), None);
         assert_eq!(from("https://github.com/someone/else/releases/download/a.exe", json!("sha256:ab")), None);
         assert_eq!(windows_copy(&json!({ "assets": [] })), None);
+    }
+
+    #[test]
+    fn publishing_the_same_files_is_not_an_update() {
+        let from = |answer: Value| relation(&answer);
+        assert_eq!(from(json!({ "status": "ahead", "files": [] })), Some("identical".into()));
+        assert_eq!(from(json!({ "status": "ahead", "files": [{}] })), Some("ahead".into()));
+        assert_eq!(from(json!({ "status": "diverged", "files": [] })), Some("diverged".into()));
+        assert_eq!(from(json!({})), None);
     }
 
     #[test]

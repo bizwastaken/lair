@@ -1,6 +1,6 @@
 import type {PageSummary} from './types';
 import {extractLinks} from './links.ts';
-import {groups,planLine,type Kind,type Thread} from './threads.ts';
+import {groups,type Kind,type Thread} from './threads.ts';
 
 // Replies to threads. Open threads are read from the notes, so only what the DM
 // writes here is stored (setting `threadLogV1`), keyed by the thread's own key.
@@ -84,4 +84,3 @@ export function about(t:Topic,note:PageSummary){
   const name=note.title.toLowerCase();
   return [t.title,...t.posts.map(p=>p.text)].some(s=>extractLinks(s,{}).includes(name));
 }
-export const topicPlanLine=(t:Topic)=>t.source?planLine(t.source):'- '+t.title+(t.note?' — [['+t.note.title+']]':'');

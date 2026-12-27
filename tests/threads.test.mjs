@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {collectThreads,finishLine,noteThreads,planLine} from '../src/lib/threads.ts';
+import {collectThreads,finishLine,noteThreads} from '../src/lib/threads.ts';
 import {DEFAULT_CALENDAR,parseDate} from '../src/lib/calendar.ts';
 
 test('Promises and loose ends can be captured inline or in a section',()=>{
@@ -29,8 +29,6 @@ function collect(notes,party,day='1492-01-30'){
 test('Open quests include unclassified and paused quests without stale tasks from closed quests',()=>{
   const result=collect(['','On hold','Failed',' Done ','completed'].map((status,i)=>({id:String(i),type_id:'custom',status,body:'- [ ] Task'})));
   assert.deepEqual(result.map(t=>t.kind),['Quest','Task','Quest','Task']);
-  assert.equal(planLine(result[0]),'- [[0]]');
-  assert.equal(planLine(result[1]),'- Task — [[0]]');
 });
 test('Current and future events follow the campaign calendar across Midwinter',()=>{
   const notes=[['Tomorrow','1492-01-31'],['Ended','1492-01-25'],['Invalid','1492-01-32'],['Later','1492-02-01'],['Ongoing','1492-01-14','1492-02-01']];

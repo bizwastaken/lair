@@ -160,6 +160,8 @@ export interface MapPin {
   title?: string;
   /** Another map this pin opens (nested maps). */
   map?: string;
+  /** Battlemaps of this place, opened in the VTT. */
+  battles?: string[];
   /** Text shown when there's no page. */
   label?: string;
   color?: string;

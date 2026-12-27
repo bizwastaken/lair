@@ -3,10 +3,12 @@
   import {isOpen,toolkit} from '../toolkit.svelte';
   import Icon from '../components/Icon.svelte';
   import {catalogFor,tableKey,type Edits} from './tableLibrary';
+  import TableEditor from './TableEditor.svelte';
+  import {shortLinks} from './tableRows';
   import {deleteTable,nameProblem,saveTable} from './saveTable';
   import {layoutKey,readLayout,tableId,builtInId} from './sidekickLayout';
   import {builtIn} from './widgetRolls';
-  import {generate,parseTables,type Source,type Table,type Draw} from './rollTables';
+  import {generate,type Source,type Table,type Draw} from './rollTables';
   import {read} from './readTable';
   import {roll} from './dice';
 
@@ -32,11 +34,21 @@
   function focus(s:Source){
     filter='All';group=''; query='';selectedKey=s.key;
   }
+  function edit(s:Source,row?:number){
+    if(s.pageId)app.openPage(s.pageId);
+    else tool.tableDraft={key:s.key,name:s.name,body:s.body??'',row};
+  }
+  /** Go from the table being edited to one it rolls on, keeping any changes. */
+  async function follow(s:Source){
+    const was=catalog.find(t=>t.key===draft?.key);
+    if(!draft||(was?was.body!==draft.body:draft.name.trim()||draft.body.trim()!=='-')){await apply();if(tool.tableDraft)return}
+    tool.tableDraft=null;focus(s);edit(s);
+  }
   $effect(()=>{
     if (!toolkit.tableTarget) return;
-    const target = catalog.find(s=>s.key===toolkit.tableTarget);
-    toolkit.tableTarget=undefined;
-    if(target&&!draft)focus(target);
+    const target = catalog.find(s=>s.key===toolkit.tableTarget),editing=toolkit.tableEdit;
+    toolkit.tableTarget=toolkit.tableEdit=undefined;
+    if(target&&!draft){focus(target);if(editing)edit(target)}
   });
   $effect(()=>{
     const s=selected;
@@ -67,6 +79,7 @@
     const problem=selected?'':nameProblem(name,catalog);
     if(problem){error=problem;return}
     if(!restore&&!draft)return;
+    if(!restore&&selected&&draft!.body===selected.body){tool.tableDraft=null;error='';return}
     busy=true;
     const saved=await saveTable(path,restore?null:draft!.body);
     busy=false;
@@ -122,13 +135,9 @@
   <section>
     {#if draft}
       {#if draft.key}<h3>{draft.name}</h3>{:else}<input class="input" aria-label="Table name" placeholder="Table name" bind:value={draft.name}/>{/if}
-      <small>Use one bullet per result. For weighted rolls, keep the dice ranges continuous. Use <code>`table: Name`</code> to roll another table.</small>
-      <textarea aria-label="Table contents" class="input" spellcheck="false" bind:value={draft.body} disabled={busy}></textarea>
-      <div class="line">
-        <small>{parseTables(draft.body).reduce((n,t)=>n+t.rows.length,0)} rows</small>
-        <button class="btn" disabled={busy} onclick={()=>tool.tableDraft=null}>Cancel</button>
-        <button class="btn primary" disabled={busy} onclick={()=>apply()}>Apply changes</button>
-      </div>
+      {#key draft.key}
+        <TableEditor bind:body={draft.body} source={selected} row={draft.row} {catalog} {busy} {error} save={()=>apply()} cancel={()=>{tool.tableDraft=null;error=''}} open={follow}/>
+      {/key}
     {:else if selected}
       <div class="line">
         <h3>{selected.name}</h3>
@@ -143,7 +152,7 @@
           {:else if selected.edited}
             <button class="btn" onclick={()=>reset=!reset}>Delete</button>
           {/if}
-          <button class="btn" disabled={busy} onclick={()=>tool.tableDraft={key:selected!.key,name:selected!.name,body:selected!.body??''}}><Icon name="pencil" size={14}/>Edit</button>
+          <button class="btn" disabled={busy} onclick={()=>edit(selected!)}><Icon name="pencil" size={14}/>Edit</button>
         {/if}
       </div>
       {#if reset&&!selected.original}
@@ -161,18 +170,19 @@
             {/each}
           </div>
         {/if}
-        {#each tables as t}
+        {#each tables as t,ti}
           <div class="line roll"><strong>{t.name==='List'?'Results':t.name}</strong>
             <button class="btn primary small" disabled={busy||!!t.error} onclick={()=>test(t)}><Icon name="dices" size={14}/>{t.die==='d1'?'Generate':'Roll '+t.die}</button>
           </div>
           {#if t.error}<p role="alert">{t.error}</p>{/if}
-          {#each t.rows as r}
-            <div class="row"><b>{r.low}{r.low!==r.high?'–'+r.high:''}</b><span>{r.text.replace(/\x60table:\s*([^\x60]+)\x60/gi,'[$1]')}</span></div>
+          {#each t.rows as r,ri}
+            <!-- svelte-ignore a11y_no_static_element_interactions -->
+            <div class="row" title={selected.pageId?undefined:'Double-click to edit'} ondblclick={()=>edit(selected!,tables.slice(0,ti).reduce((n,x)=>n+x.rows.length,0)+ri)}><b>{r.low}{r.low!==r.high?'–'+r.high:''}</b><span>{shortLinks(r.text)}</span></div>
           {/each}
         {/each}
       </div>
     {:else}<p>Use + to create a roll table or choose a different filter.</p>{/if}
-    {#if error}<p role="alert">{error}</p>{/if}
+    {#if error&&!draft}<p role="alert">{error}</p>{/if}
   </section>
 </div>
 <style>
@@ -196,7 +206,6 @@
   .row b,.hit b{font-weight:550;color:var(--accent);font-variant-numeric:tabular-nums}
   .hit{padding:10px;border-left:3px solid var(--accent);background:var(--bg-note);max-height:120px;overflow:auto;user-select:text}
   .hit b{margin-right:8px}
-  textarea{flex:1;min-height:110px;font:14px/1.65 monospace;resize:none;white-space:pre-wrap;padding:14px}
   small{color:var(--ink-2);font-size:13px}
   p[role=alert]{color:var(--danger);margin:0}
   @container(max-width:740px){.library{grid-template-columns:1fr;grid-template-rows:minmax(152px,35%) minmax(180px,1fr)}aside{border:0;padding:0}section{padding:12px 0 0}}

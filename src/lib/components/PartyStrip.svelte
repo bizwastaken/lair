@@ -4,6 +4,9 @@
   import {app} from '../store.svelte';
   import {api} from '../api';
   import {partyStat} from '../party';
+  import {initiative} from '../tools/initiative.svelte';
+  import {wayfarer} from '../tools/wayfarer.svelte';
+  import {cardProps} from '../tools/webParty';
   import type {Page,PageSummary} from '../types';
   import {pageMenu,showMenu} from '../contextmenu.svelte';
   import Icon from './Icon.svelte';
@@ -25,10 +28,13 @@
   const each=$derived((width+GAP)/Math.max(1,members.length)-GAP);
   const short=$derived(!list&&width>0&&each<PORTRAIT);
   const snug=$derived(!list&&!short&&each<ROOMY);
-  const show=(p:Page,key:string)=>String(partyStat(p.props,key)??'–');
+  // A player linked to Wayfarer shows their sheet's numbers. Anyone else shows what their note says.
+  const characters=$derived(new Map(wayfarer.party.length?initiative.players.map(p=>[p.id,p.character]):[]));
+  const numbers=(p:Page)=>cardProps(p.props,wayfarer.party.find(m=>m.characterId===characters.get(p.id)));
+  const show=(p:Page,key:string)=>String(partyStat(numbers(p),key)??'–');
   const signed=(value:string)=>/^\d+$/.test(value)?'+'+value:value;
   function health(p:Page){
-    const max=Number(partyStat(p.props,'hp_max')),hp=Number(partyStat(p.props,'hp')??max);
+    const props=numbers(p),max=Number(partyStat(props,'hp_max')),hp=Number(partyStat(props,'hp')??max);
     return max>0&&hp>=0?{hp,max,part:Math.min(100,hp/max*100)}:null;
   }
 </script>

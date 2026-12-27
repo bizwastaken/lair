@@ -6,6 +6,8 @@
   import ContextMenu from './ContextMenu.svelte';
   import NameDialog from './NameDialog.svelte';
   import {naming} from '../naming.svelte';
+  import LinkedNote from './LinkedNote.svelte';
+  import {linking} from '../linking.svelte';
   let {children,id}:{children:Snippet;id:string}=$props();
 </script>
 {@render children()}
@@ -13,6 +15,7 @@
   <ContextMenu pane={id}/>
   <Drawer pane={id}/>
   {#if naming.open?.pane===id}{#key naming.open}<NameDialog request={naming.open}/>{/key}{/if}
+  {#if linking.open?.pane===id}{#key linking.open}<LinkedNote request={linking.open}/>{/key}{/if}
   {#if app.toast}<div role="status">{app.toast.text}</div>{/if}
 {/if}
 <style>

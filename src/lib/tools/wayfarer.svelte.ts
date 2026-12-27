@@ -2,6 +2,7 @@ import { api } from '../api';
 import type { Combat } from './initiative.svelte';
 import { turnOrder } from './turnOrder';
 import type { WebMember } from './webParty';
+import type { BagChange } from './partyBags';
 
 /** What the tracker does when players' news arrives. */
 export interface Listener {
@@ -13,7 +14,7 @@ export interface Listener {
 
 class Wayfarer {
   code = $state('');
-  campaigns = $state<{id:string; name:string}[]>([]);
+  campaigns = $state<{id:string; name:string; capabilities?:{editInventory?:boolean}}[]>([]);
   linked = $state('');
   status = $state('');
   busy = $state(false);
@@ -117,6 +118,12 @@ class Wayfarer {
   /** One character's items and coins, from their saved sheet. */
   inventory(character:string) { return api.wayfarer('inventory', { id:this.linked, token:this.token, character }); }
 
+  /** The website lets the DM change items and coins from here. */
+  get canChange() { return !!this.campaigns.find(c => c.id === this.linked)?.capabilities?.editInventory; }
+
+  /** Change one character's items or coins. Answers with the inventory as saved. */
+  change(character:string, change:BagChange) { return api.wayfarer('change', { id:this.linked, token:this.token, character, change }); }
+
   /** Close the request with the totals the fight is using. Late players can no longer roll. */
   async settle(totals:Record<string,number>) {
     const { linked:id, token, request:requestId, generation } = this;
@@ -169,7 +176,7 @@ class Wayfarer {
       if (reply && requestId === this.request) {
         if (reply.closed) {
           this.asked = [];
-          this.trouble = 'The roll request ran out. Ask again if anyone still needs to roll.';
+          this.trouble = 'The roll request expired. Send another if any rolls are missing.';
         } else {
           this.rolls = reply.values ?? {};
           const result = this.listener?.rolls(this.rolls);

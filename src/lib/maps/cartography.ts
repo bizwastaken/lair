@@ -96,13 +96,25 @@ export function distanceBar(width:number,scale?:MapScale){
   return {text:Number(length.toPrecision(3))+' '+scale.unit,pixels:128*length/max};
 }
 
-type Mark={id:string;x:number;y:number;title:string;priority:number;size:number};
+/** `dot` marks are centred on their place. The rest stand on it. `text` is its own lettering size. */
+type Mark={id:string;x:number;y:number;title:string;priority:number;size:number;dot?:boolean;text?:number};
 type Bounds={l:number;r:number;t:number;b:number};
+export type Side='below'|'above'|'right'|'left';
+/** Where a name sits beside its marker. */
+export function labelBox(m:Omit<Mark,'id'|'priority'>,textSize:number,smallcaps=false,side:Side='below'):Bounds{
+  const text=m.text??textSize,half=Math.min(96,12+m.title.length*text*(smallcaps ? .39 : .31)),tall=text*1.2+7;
+  const top=m.y-(m.dot?m.size/2:m.size),foot=m.y+(m.dot?m.size/2:0),middle=(top+foot)/2;
+  if(side==='below')return {l:m.x-half,r:m.x+half,t:foot+4,b:foot+4+tall};
+  if(side==='above')return {l:m.x-half,r:m.x+half,t:top-4-tall,b:top-4};
+  const l=side==='right'?m.x+m.size/2+4:m.x-m.size/2-4-2*half;
+  return {l,r:l+2*half,t:middle-tall/2,b:middle+tall/2};
+}
 
 // Screen-space layout independent of pan. Reserve every marker first and
 // keep the most important labels when several places share the same space.
-export function labelLayout(marks:Mark[],textSize:number,smallcaps=false){
-  const cells=new Map<string,Bounds[]>(),keep=new Set<string>();
+// Gives each name that fits the first of `sides` with room for it.
+export function labelLayout(marks:Mark[],textSize:number,smallcaps=false,sides:Side[]=['below']){
+  const cells=new Map<string,Bounds[]>(),keep=new Map<string,Side>();
   function buckets(rect:Bounds){
     const keys:string[]=[];
     if([rect.l,rect.r,rect.t,rect.b].some(v=>!Number.isFinite(v)||Math.abs(v)>1e10))return keys;
@@ -119,11 +131,12 @@ export function labelLayout(marks:Mark[],textSize:number,smallcaps=false){
     }
     return true;
   }
-  for(const m of marks)reserve({l:m.x-m.size/2,r:m.x+m.size/2,t:m.y-m.size,b:m.y+2},true);
+  for(const m of marks)reserve({l:m.x-m.size/2,r:m.x+m.size/2,t:m.y-(m.dot?m.size/2:m.size),b:m.y+(m.dot?m.size/2:2)},true);
   for(const m of [...marks].sort((a,b)=>b.priority-a.priority)){
     if(!m.title)continue;
-    const half=Math.min(96,12+m.title.length*textSize*(smallcaps ? .39 : .31));
-    if(reserve({l:m.x-half,r:m.x+half,t:m.y+4,b:m.y+textSize*1.2+11},m.priority===3))keep.add(m.id);
+    const side=sides.find(side=>reserve(labelBox(m,textSize,smallcaps,side)));
+    if(side)keep.set(m.id,side);
+    else if(m.priority===3){reserve(labelBox(m,textSize,smallcaps),true);keep.set(m.id,'below')}
   }
   return keep;
 }

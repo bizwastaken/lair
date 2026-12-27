@@ -83,12 +83,16 @@ export interface LairApi {
   removeSong(rel: string): Promise<void>;
   /** One-time import of an Obsidian vault folder into the open world. */
   importObsidian(vault: string): Promise<ImportReport>;
-  wayfarer(action:'start'|'poll'|'campaigns'|'publish'|'disconnect'|'party'|'ask'|'rolls'|'commit'|'cancel'|'inventory', params?: Record<string,unknown>): Promise<{
-    userCode?:string; deviceSecret?:string; pending?:boolean; token?:string; campaigns?:{id:string;name:string;role:string}[]; ok?:boolean;
+  wayfarer(action:'start'|'poll'|'campaigns'|'publish'|'disconnect'|'party'|'ask'|'rolls'|'commit'|'cancel'|'inventory'|'change', params?: Record<string,unknown>): Promise<{
+    userCode?:string; deviceSecret?:string; pending?:boolean; token?:string; campaigns?:{id:string;name:string;role:string;capabilities?:{editInventory?:boolean}}[]; ok?:boolean;
     revision?:string; unchanged?:boolean; party?:WebMember[]; id?:string; characters?:string[]; values?:Record<string,number>; closed?:boolean;
-    items?:WebItem[]; coins?:Record<string,unknown>
+    items?:WebItem[]; coins?:Record<string,unknown>; saved?:number
   }>;
   exportMarkdown(name: string, text: string): Promise<boolean>;
+  /** Point every link to one title at another, in notes, on boards and on maps. Ids in `skip` are left alone. Returns the notes changed. */
+  renameLinks(from: string, to: string, skip: string[]): Promise<string[]>;
+  /** Keep a picture pasted into a note with the world. Returns the path to show it by. */
+  addPicture(name: string, picture: Blob): Promise<string>;
   /** URL for an image stored as a path relative to the world folder. */
   assetUrl(worldPath: string, rel: string): string;
   /** Community modules in <world>/modules. Only their files: running them is src/lib/modules. */

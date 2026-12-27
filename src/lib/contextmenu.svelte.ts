@@ -69,7 +69,7 @@ export async function copy(text: string, clipboard = navigator.clipboard) {
 
 /** Put a picture on the players' TV. Empty while the VTT is switched off. */
 export function tvPicture(src: string, title = ''): MenuItem[] {
-  return src && app.moduleOn('vtt') ? [{ label: 'Show picture on TV', icon: 'monitor', run: () => tv.push({ kind: 'picture', src, title }) }] : [];
+  return src && app.moduleOn('vtt') ? [{ label: 'Show on player screen', icon: 'monitor', run: () => tv.push({ kind: 'picture', src, title }) }] : [];
 }
 
 async function fight(id: string) {
@@ -134,7 +134,7 @@ export function linkMenu(title: string): MenuItem[] {
   if (p) return pageMenu(p.id);
   return [
     { head: title, icon: 'link', hint: 'Not written yet' },
-    { label: 'Create this page', icon: 'plus', run: () => app.openTitle(title) },
+    { label: 'Create this note', icon: 'plus', run: () => void app.offerNote(title) },
     { label: 'Copy link', icon: 'link', run: () => copy(`[[${title}]]`) },
   ];
 }

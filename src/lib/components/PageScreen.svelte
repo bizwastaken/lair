@@ -70,7 +70,7 @@
   async function load(pid: string) {
     const p = await app.readNote(pid);
     if(pid!==id)return;
-    page = p;
+    page = p;named=p?.title??'';
     saved=!app.hasDraft(pid);revision++;
     atlas=[];linkedMaps=[];findingPins=true;
     if(p)api.mapPins().then(maps=>{
@@ -151,18 +151,18 @@
     const pid=id;
     app.editors.set(pid,async change=>{
       if(!page||page.id!==pid)throw Error('That note is still opening.');
-      change(page);
+      if(change(page)===false)return;
       touch();
       await flush();
     });
     return ()=>{app.editors.delete(pid)};
   });
 
-  $effect(() => beforeClosing(flush));
+  $effect(() => beforeClosing(async()=>{settleName();await flush()}));
 
   $effect(() => {
     load(id);
-    return () => flush();
+    return () => {settleName();void flush()};
   });
 
   // Append from the Idea pad through the open editor so pending edits survive.
@@ -192,16 +192,35 @@
     saveTimer = setTimeout(flush, 600);
   }
 
-  async function flush() {
+  /** The name links to this note use. */
+  let named='';
+  /** The title is finished once you leave it. While it is being typed, links keep the old one. */
+  function settleName(){
+    if(!page||locked)return;
+    const target=page,from=named,to=target.title.trim();
+    if(!to||to===from)return;
+    if(to!==target.title){target.title=to;touch()}
+    named=to;
+    const ready=flush().then(done=>{
+      if(!done&&page===target)named=from;
+      return done;
+    });
+    if(from)void app.followRename(target.id,from,to,ready);
+  }
+
+  /** True once everything typed is saved. */
+  async function flush():Promise<boolean> {
     clearTimeout(saveTimer);
-    if (!page || saved || !app.pageById.has(id) || app.deleting.has(id)) return;
+    if (!page || saved) return true;
+    if (!app.pageById.has(page.id) || app.deleting.has(page.id)) return false;
     const snapshot = $state.snapshot(page) as Page;
     if (!snapshot.title.trim()) snapshot.title = 'Untitled';
     const version=revision;
     try{
       await app.savePage(snapshot);
       if(version===revision)saved=true;
-    }catch{app.notify('Could not save the note. Press Ctrl + S to retry.','error')}
+      return true;
+    }catch{app.notify('Could not save the note. Press Ctrl + S to retry.','error');return false}
   }
 
   async function dropImage(e: DragEvent) {
@@ -377,6 +396,7 @@
   }
 
   function toggleLock(){
+    settleName();
     locked=!locked;
     if(locked){
       app.lockedTabs.add(id);
@@ -538,7 +558,7 @@
         <div class:illustrated={showCover}>
         {#if showCover}<Painting scope={'note.'+page.id} change={setCover} {locked} painting={galleries[page.type_id] || "empire-arcadia"} custom={cover || ""} />{/if}
         <div class="chapter"><Icon name={type?.icon ?? 'file-text'} size={14}/>{type?.name ?? 'Page'}{#if visibleSubtype}<span>◇</span>{visibleSubtype}{/if}</div>
-        <input class="title" readonly={locked} bind:value={page.title} oninput={touch} placeholder="Untitled" aria-label="Title" />
+        <input class="title" readonly={locked} bind:value={page.title} oninput={touch} onchange={settleName} placeholder="Untitled" aria-label="Title" />
         </div>
         <div class="tabs" role="tablist" aria-label="Page sections">
           <button role="tab" aria-selected={tab === 'page'} class:on={tab === 'page'} onclick={() => (tab = 'page')}>Page</button>

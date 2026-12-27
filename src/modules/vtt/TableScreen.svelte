@@ -1,4 +1,5 @@
 <script lang="ts">
+  import {untrack} from 'svelte';
   import {app} from '../../lib/store.svelte';
   import {api} from '../../lib/api';
   import Row from '../../lib/settings/Row.svelte';
@@ -36,6 +37,12 @@
     id=next;
     app.setSetting('tableMap',next).catch(()=>app.notify('Could not remember this battlemap.','error'));
   }
+  // A place in Cartography can open one of its battlemaps while the VTT is in a window of its own.
+  const asked=$derived(String(app.settings.tableMap??''));
+  $effect(()=>{
+    const next=asked;
+    untrack(()=>{if(next&&next!==id&&maps?.some(m=>m.id===next))id=next});
+  });
   /** Save a battlemap and open it, unless told to stay. `scene` is what a new one starts with. */
   async function save(map:BattleMap,{scene,stay}:{scene?:unknown;stay?:boolean}={}){
     if(world!==app.worldPath||busy||!map.name.trim())return;
@@ -127,8 +134,8 @@
     <Icon name="swords" size={19}/><h1>VTT</h1>
     <span class="title" title={selected?.name}>{maps?selected?.name??'Default map':''}</span>
     <button class="btn small ghost" title="Clear what you have put on this map" aria-haspopup="menu" disabled={!field?.clearable().length} onclick={e=>under(e,field!.clearable())}><Icon name="eraser" size={14}/><span class="word">Clear</span></button>
-    <button class="btn small ghost" class:live={tv.open&&!tv.black} aria-expanded={tv.panel} onclick={()=>panel(!tv.panel)}><Icon name="monitor" size={14}/>{!tv.open?'Player screen':tv.black&&!tv.card?'TV is black':'TV is on'}</button>
-    {#if tv.open&&(!tv.black||tv.card||tv.key===mapKey)}<button class="btn small" title={tv.black&&!tv.card?'Show this map on the TV':'Turn the TV black (B)'} onclick={()=>tv.black&&!tv.card?tv.showMap():tv.blackout()}>{tv.black&&!tv.card?'Show map':'Blackout'}</button>{/if}
+    <button class="btn small ghost" class:live={tv.open&&!tv.black} aria-expanded={tv.panel} onclick={()=>panel(!tv.panel)}><Icon name="monitor" size={14}/>{!tv.open?'Player screen':tv.black&&!tv.card?'Screen hidden':'Screen live'}</button>
+    {#if tv.open&&(!tv.black||tv.card||tv.key===mapKey)}<button class="btn small" title={tv.black&&!tv.card?'Show this map on the player screen':'Hide the map from players (B)'} onclick={()=>tv.black&&!tv.card?tv.showMap():tv.blackout()}>{tv.black&&!tv.card?'Show map':'Hide map'}</button>{/if}
     <button class="btn small ghost" title="Battlemap settings" class:live={settings} aria-expanded={settings} onclick={()=>{if(!settings)panel(false);settings=!settings}}><Icon name="settings" size={14}/><span class="word">Settings</span></button>
     <PaneButton id="vtt" label="VTT"/>
     <button class="btn small" title="Battlemap library" class:primary={library.open} aria-expanded={library.open} onclick={()=>library.open=!library.open}><Icon name="library" size={14}/><span class="word">Library</span></button>

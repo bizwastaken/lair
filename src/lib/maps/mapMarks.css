@@ -21,6 +21,13 @@
     padding:2px 9px;pointer-events:none;
   }
   .pin[data-shape=dot] .pl{top:calc(var(--size)*.5 + 4px)}
+  /* Where there is no room below a marker, its name goes to another side. */
+  .pin[data-side=above] .pl{top:auto;bottom:calc(var(--size) + 4px)}
+  .pin[data-side=above][data-shape=dot] .pl{bottom:calc(var(--size)*.5 + 4px)}
+  .pin:is([data-side=right],[data-side=left]) .pl{top:calc(var(--size)*-.5);left:calc(var(--size)*.5 + 4px);transform:translateY(-50%)}
+  .pin[data-side=left] .pl{left:auto;right:calc(var(--size)*.5 + 4px)}
+  .pin[data-shape=dot]:is([data-side=right],[data-side=left]) .pl{top:0}
+  .pin.small .pl{font-weight:500;padding:1px 7px}
   &[data-lettering=ink] .pl{background:none;-webkit-text-stroke:3px var(--chart-paper);paint-order:stroke fill}
   &[data-lettering=smallcaps] .pl{font-family:var(--font-display);font-variant:small-caps;letter-spacing:.07em}
   .pl{max-width:180px;overflow:hidden;text-overflow:ellipsis}

@@ -9,7 +9,7 @@ import {readOwn,renameOn,withOwn,type OwnCondition} from './ownConditions';
 import {tickConditions,type TurnEdge,type Timers} from './conditionTimers';
 import { wayfarer } from './wayfarer.svelte';
 import { kindOf } from './matching';
-import { currentIds, followOwners, linkParty, matchNotes, mergeSummons, playerId, playerList, sheetRow, summonKey, type Player, type SummonLink } from './webParty';
+import { currentIds, followOwners, followSheets, linkParty, matchNotes, mergeSummons, playerId, playerList, sheetRow, summonKey, type Player, type SummonLink } from './webParty';
 import { api } from '../api';
 import { app } from '../store.svelte';
 import type { Page } from '../types';
@@ -42,6 +42,8 @@ export interface Combatant {
   reveal?: Reveal;
   /** Wayfarer character behind this party member. */
   character?: string;
+  /** The numbers last received from their Wayfarer sheet, and whose sheet it was. */
+  sheet?: { of: string; level?: number; ac?: number; hp?: number; hpMax?: number; initiative?: number };
   /** Came in from Wayfarer by itself, so an encounter's own party can leave it out. */
   arrived?: boolean;
   /** Set on a creature a player summoned on Wayfarer. */
@@ -329,10 +331,15 @@ class Initiative {
     if(ids.length)wayfarer.later=[...wayfarer.later,...ids];
   }
 
-  /** Each player's level, from their note or sheet. */
+  /** Each player's level, from their Wayfarer sheet or their note. */
   async levels(people:Player[]){
-    const pages=await Promise.all(people.map(p=>p.member?null:api.getPage(p.id)));
-    return people.map((p,i)=>Math.min(20,Math.max(1,Math.trunc(Number(p.member?p.member.sheet?.level:pages[i]?.props.level))||1)));
+    const pages=await Promise.all(people.map(p=>this.sheetLevel(p)?null:api.getPage(p.id)));
+    return people.map((p,i)=>this.sheetLevel(p)??Math.min(20,Math.max(1,Math.trunc(Number(pages[i]?.props.level))||1)));
+  }
+  /** The level on a player's Wayfarer sheet, which stays up to date by itself. */
+  sheetLevel(p:Player){
+    const level=Math.trunc(Number(p.character&&wayfarer.party.find(m=>m.characterId===p.character)?.sheet?.level));
+    return level>=1?Math.min(20,level):undefined;
   }
   currentIds(ids:string[]){return currentIds(ids,this.remembered)}
 
@@ -385,13 +392,16 @@ class Initiative {
       }
     }else if(page&&!row.page)this.giveNote(row,page);
     if(p.character)row.character=p.character;
+    if(!row.sheet)followSheets([row],wayfarer.party,true);
     return row;
   }
 
   /** A row that came from a sheet takes on its note. Its place and any damage taken stay. */
   private giveNote(row:Combatant,page:Page){
     const {id,init,conditions,temp,hp,...fields}=this.fromPage(page,'party');
-    Object.assign(row,fields,this.combat.started?{}:{hp});
+    // The sheet's numbers are newer than the note's.
+    if(row.sheet)Object.assign(row,{name:page.title,page:page.id});
+    else Object.assign(row,fields,this.combat.started?{}:{hp});
   }
 
   /** Take rows out without ending anyone's turn. */
@@ -399,10 +409,11 @@ class Initiative {
 
   private merge(fight=this.combat) {
     const at=fight.turn,current=fight.started?fight.list[at]:undefined;
+    const sheets=followSheets(fight.list,wayfarer.party,!fight.started);
     const changed=mergeSummons(fight.list,wayfarer.party,{
       uid,conditions:this.conditions,removed:fight.removed??[],
       rolls:fight.started||wayfarer.requested,
-    });
+    })||sheets;
     // If the creature whose turn it was has gone, the next one is up.
     if(changed&&current&&!fight.list.some(c=>c.id===current.id))fight.turn=Math.min(at,fight.list.length-1);
     return changed;
@@ -542,7 +553,7 @@ class Initiative {
     this.save();
   }
 
-  /** Every player who isn't sitting out, with HP, AC and initiative from their note, or their Wayfarer sheet when they have none. */
+  /** Every player who isn't sitting out, with HP, AC and initiative from their Wayfarer sheet, or from their note. */
   async addParty(save=true,memberIds?:string[],levels?:number[]) {
     const world=app.worldPath;
     // Naming a player by hand brings them back.

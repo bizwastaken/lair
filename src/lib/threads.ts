@@ -114,8 +114,3 @@ export function collectThreads(sources:Source[],pages:ReadonlyMap<string,PageSum
   }
   return [...entries.values()].sort((a,b)=>(a.days??Infinity)-(b.days??Infinity)||b.note.updated-a.note.updated||a.note.title.localeCompare(b.note.title));
 }
-
-export function planLine(t:Thread){
-  const link='[['+t.note.title+']]';
-  return '- '+(t.kind==='Quest'||t.kind==='Event'?link:t.text+' — '+link);
-}

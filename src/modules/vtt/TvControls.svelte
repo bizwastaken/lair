@@ -18,33 +18,33 @@
   }
 </script>
 <div class="tvcard" role="group" aria-label="Player screen">
-  <header><strong class:live={tv.open&&(!!tv.card||here&&!tv.black)}>{!tv.open?'Player screen':tv.card?(tv.card.kind==='picture'?'Picture on the TV':'Handout on the TV'):tv.black||!tv.key?'TV is black':here?'On the TV now':'TV shows another map'}</strong>
+  <header><strong class:live={tv.open&&(!!tv.card||here&&!tv.black)}>{!tv.open?'Player screen':tv.card?(tv.card.kind==='picture'?'Showing a picture':'Showing a handout'):tv.black||!tv.key?'Map hidden':here?'Map live':'Showing another map'}</strong>
     <button class="shut" title="Close" aria-label="Close" onclick={onclose}><Icon name="x" size={15}/></button></header>
   {#if tv.open&&(tv.scene||tv.card)}
     <div class="peek" bind:clientWidth={wide} style:aspect-ratio={tv.window.width+'/'+tv.window.height} title="What the players see">
       <div style:width={tv.window.width+'px'} style:height={tv.window.height+'px'} style:transform={`scale(${wide/tv.window.width})`}><TvScreen peek/></div>
-      {#if tv.black&&!tv.card}<span>Black until you choose Show map</span>{/if}
+      {#if tv.black&&!tv.card}<span>Hidden until you select Show map</span>{/if}
     </div>
   {/if}
   {#if !tv.open}
     <button class="btn primary" onclick={()=>{tv.show();if(tv.open)tv.key=id}}>Open player screen</button>
   {:else if here}
-    <button class="btn" class:primary={tv.black} title="Press B to black it out" onclick={()=>tv.black?tv.showMap():tv.blackout()}>{tv.black?'Show map':'Blackout'}</button>
+    <button class="btn" class:primary={tv.black} title="Shortcut: B" onclick={()=>tv.black?tv.showMap():tv.blackout()}>{tv.black?'Show map':'Hide map'}</button>
   {:else}
-    <button class="btn primary" title="The screen stays black until you choose Show map" onclick={send}>Put {name} on TV</button>
-    {#if tv.key&&!tv.black}<button class="btn" onclick={()=>tv.blackout()}>Blackout</button>{/if}
+    <button class="btn primary" title="The map stays hidden until you select Show map" onclick={send}>Show {name} to players</button>
+    {#if tv.key&&!tv.black}<button class="btn" onclick={()=>tv.blackout()}>Hide map</button>{/if}
   {/if}
-  <span class="seg" role="group" aria-label="TV scale">
+  <span class="seg" role="group" aria-label="Player screen scale">
     <button aria-pressed={tv.setup.mode==='full'} title="Show the whole map" onclick={()=>tv.remember({mode:'full'})}>Whole map</button>
     <button aria-pressed={tv.setup.mode==='real'} title="One square matches a miniature’s base" onclick={()=>tv.remember({mode:'real'})}>Miniature scale</button>
   </span>
-  {#if toParty}<button class="btn" title="Moves the TV by whole squares, so minis stay lined up" onclick={toParty}>Centre on the party</button>{/if}
+  {#if toParty}<button class="btn" title="Moves the view by whole squares to keep miniatures aligned" onclick={toParty}>Centre on the party</button>{/if}
   <button class="line" aria-expanded={tv.sizing} onclick={()=>{tv.sizing=!tv.sizing;tv.ruler=false}}>Screen size <span>{tv.setup.diagonal}″</span></button>
   {#if tv.sizing}<TvSize/>{/if}
-  <div class="line">Grid lines <Switch label="Show the grid on the TV" on={tv.setup.grid} change={grid=>tv.remember({grid})}/></div>
+  <div class="line">Grid lines <Switch label="Show the grid on the player screen" on={tv.setup.grid} change={grid=>tv.remember({grid})}/></div>
   {#if tv.open}
-    <button class="line" title="Rotate the picture on the TV" onclick={()=>tv.remember({rotation:(tv.setup.rotation+90)%360})}>Rotate <span>{tv.setup.rotation}°</span></button>
-    <label class="line" title="Lower the brightness on the TV">Dim <input type="range" min="0" max=".8" step=".05" value={tv.setup.dim} oninput={e=>tv.remember({dim:+e.currentTarget.value})}/></label>
+    <button class="line" title="Rotate the player screen" onclick={()=>tv.remember({rotation:(tv.setup.rotation+90)%360})}>Rotate <span>{tv.setup.rotation}°</span></button>
+    <label class="line" title="Reduce the player screen brightness">Dim <input type="range" min="0" max=".8" step=".05" value={tv.setup.dim} oninput={e=>tv.remember({dim:+e.currentTarget.value})}/></label>
     <button class="line" title="Show a picture in place of the map" onclick={choose}>Show picture</button>
     <button class="line" title="Or double-click the player screen" onclick={()=>tv.fullscreen()}>Full screen</button>
     <button class="line" onclick={()=>tv.close()}>Close player screen</button>
