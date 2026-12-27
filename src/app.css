@@ -363,6 +363,23 @@ kbd {
 .prose li {
   margin: 0.2em 0;
 }
+/* Keep native keyboard and screen reader support for disclosure controls. */
+details > summary { list-style:none; cursor:pointer; }
+details > summary::-webkit-details-marker { display:none; }
+details > summary:not(.callout-title):not(:has(svg))::before {
+  content:"";
+  display:inline-block;
+  vertical-align:.05em;
+  width:.75em;
+  height:.75em;
+  margin-right:.55em;
+  background:linear-gradient(currentColor,currentColor) center / 100% 1.5px no-repeat,
+    linear-gradient(currentColor,currentColor) center / 1.5px 100% no-repeat;
+}
+details[open] > summary:not(.callout-title):not(:has(svg))::before {
+  background-size:100% 1.5px,0 0;
+}
+
 .prose li::marker {
   color: var(--ink-4);
 }

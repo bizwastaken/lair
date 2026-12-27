@@ -9,7 +9,7 @@ import { folderFor, natural, neighbour, readMoods, same, songsOf, type Channel, 
 
 /** Every song on that side, instead of one mood. */
 export const ALL = '*';
-interface Panel { background: string; ambience: string; side: 'calm' | 'combat'; favourites: string[] }
+interface Panel { active?:Channel; tiles?:boolean; background: string; ambience: string; side: 'calm' | 'combat'; favourites: string[] }
 const start: Panel = { background: ALL, ambience: ALL, side: 'calm', favourites: [] };
 const folders = (m: Mood | undefined, side: Side) => m?.[side] ?? [];
 const failed = () => app.notify('Could not save that change.', 'error');
@@ -26,22 +26,31 @@ class Soundbar {
 
   /** The mood chosen for a channel. Falls back to everything if it was renamed or its folder is gone. */
   chosen(channel: Channel) {
-    const m = this.mood(this.saved[channel]);
+    const m = this.shown.find(m => same(m.name, this.saved[channel]));
     return m && (channel === 'ambience' ? m.ambience.length : m.calm.length + m.combat.length) ? m.name : ALL;
   }
   /** Calm or combat, when the chosen mood has both; otherwise the one it has. */
   side = $derived.by((): 'calm' | 'combat' => {
-    const m = this.mood(this.chosen('background'));
+    const m = this.shown.find(m => same(m.name, this.chosen('background')));
     return !m || (m.calm.length && m.combat.length) ? this.saved.side : m.combat.length ? 'combat' : 'calm';
   });
   private save(change: Partial<Panel>) { void app.setSetting('soundPanelV1', { ...this.saved, ...change }).catch(failed); }
-  choose(channel: Channel, name: string, side: 'calm' | 'combat' = 'calm') { this.save({ [channel]: name, ...(channel === 'background' ? { side } : {}) }); }
+  choose(channel: Channel, name: string, side: 'calm' | 'combat' = 'calm') { this.save({ active: channel, [channel]: name, ...(channel === 'background' ? { side } : {}) }); }
+
+  active = $derived.by((): Channel => {
+    const channel = this.saved.active === 'ambience' ? 'ambience' : 'background';
+    if (this.saved.active || library.music.some(g => g.channel === channel && !g.hidden)) return channel;
+    return library.music.some(g => g.channel === 'ambience' && !g.hidden) ? 'ambience' : channel;
+  });
+  tiles = $derived(this.saved.tiles === true);
+  browse(active: Channel) { this.save({ active }); }
+  setTiles(tiles: boolean) { this.save({ tiles }); }
 
   /** Folders behind the chosen mood. */
   groups(channel: Channel): MusicGroup[] {
     const name = this.chosen(channel);
     if (name === ALL) return library.music.filter((g) => g.channel === channel && !g.hidden);
-    return folders(this.mood(name), channel === 'ambience' ? 'ambience' : this.side);
+    return folders(this.shown.find(m => same(m.name, name)), channel === 'ambience' ? 'ambience' : this.side);
   }
 
   favourites = $derived(this.saved.favourites.map((f) => this.shown.find((m) => same(m.name, f))).filter((m) => !!m && m.calm.length + m.combat.length > 0) as Mood[]);

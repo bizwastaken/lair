@@ -1,4 +1,8 @@
 <script lang="ts" module>
+  import AudioLines from '@lucide/svelte/icons/audio-lines';
+  import LayoutGrid from '@lucide/svelte/icons/layout-grid';
+  import Upload from '@lucide/svelte/icons/upload';
+  import Settings2 from '@lucide/svelte/icons/settings-2';
   import GripVertical from '@lucide/svelte/icons/grip-vertical';
   import MkFlameKindling from '@lucide/svelte/icons/flame-kindling';
   import MkLandmark from '@lucide/svelte/icons/landmark';
@@ -207,7 +211,7 @@
     'flag': IcFlag,
     'flask-conical': IcFlaskConical,
     'sprout': IcSprout,
-    'scale': IcScale,
+    'scale': IcScale, 'audio-lines':AudioLines, 'layout-grid':LayoutGrid, upload:Upload, 'settings-2':Settings2,
     'compass': IcCompass,
     'history': IcHistory,
     'panel-left':PanelLeft, 'popout':Popout, 'panel-right':PanelRight, leaf: Leaf, 'arrow-left': ArrowLeft, 'book-open': BookOpen, 'calendar-days': CalendarDays, castle: Castle, check: Check,

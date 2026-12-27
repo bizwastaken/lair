@@ -17,7 +17,7 @@
   import {wayfarer} from '../tools/wayfarer.svelte';
   import WayfarerDialog from '../tools/WayfarerDialog.svelte';
   import {threadFeed} from '../threadFeed.svelte';
-  import {sessionDesk,written} from '../sessions';
+  import {written} from '../sessions';
   import {liveSpot} from '../maps/whereabouts';
   import type {PartyDesk} from '../party';
   import Icon from './Icon.svelte';
@@ -39,9 +39,8 @@
   const feed=threadFeed(()=>app.view.name==='home'&&!app.view.board);
   const threadsOn=$derived(app.moduleOn('threads'));
 
-  const played=$derived(sessionDesk(sessions,feed.sources));
-
-  const recent=$derived([...app.pinned,...app.recent.filter(p=>!p.pinned)].slice(0,6));
+  const mapsOn=$derived(app.moduleOn('cartography'));
+  const tableOn=$derived(app.moduleOn('vtt'));
   let scroller=$state<HTMLElement>();
   $effect(()=>{void desk;if(scroller)scroller.scrollTop=0});
 
@@ -166,39 +165,28 @@
           {:else}
             <CalendarWidget dashboard/>
             {#if app.moduleOn('travel')||app.moduleOn('timer')}<DeskTools/>{/if}
-            <div class="agenda">
-              <h2>Campaign notes</h2>
-              {#if played.next||played.last}
-                <section aria-label="Sessions">
-                  {#each [played.next,played.last] as item,i}
-                    {#if item}
-                      {@const p=item.page}
-                      <button class="entry" data-preview={p.id} onclick={e=>app.openPage(p.id,e)} oncontextmenu={e=>showMenu(e,pageMenu(p.id))}>
-                        <small>{i?'Last session':'Next session'}</small><b>{p.title}</b>
+            {#if mapsOn || tableOn || threadsOn}
+              <div class="table-row" class:solo={!threadsOn || !(mapsOn || tableOn)}>
+                {#if mapsOn || tableOn}
+                  <div role="group" class="destinations" aria-label="Maps and tabletop">
+                    {#if mapsOn}
+                      <button class="world" onclick={()=>app.go({name:'maps'})}>
+                        <strong>World map</strong>
+                        <span>Explore regions, settlements and linked locations.</span>
                       </button>
                     {/if}
-                  {/each}
-                </section>
-              {/if}
-              <section aria-label="Pinned and recent notes">
-                {#each recent.filter(p=>p.id!==played.next?.page.id&&p.id!==played.last?.page.id) as p (p.id)}
-                  {@const type=app.typeById.get(p.type_id)}
-                  <button class="entry" data-preview={p.id} onclick={e=>app.openPage(p.id,e)} oncontextmenu={e=>showMenu(e,pageMenu(p.id))}>
-                    <Icon name={p.pinned?'pin':type?.icon||'file-text'} size={15}/><b>{p.title}</b><small>{p.subtype||type?.name}</small>
-                  </button>
-                {:else}
-                  {#if !played.last&&!played.next}
-                    <div class="row">
-                      <button class="btn" onclick={()=>app.openGallery(sessionId)}><Icon name="plus" size={14}/>Session note</button>
-                      <button class="btn" onclick={()=>app.chooseNote(ids.get('location')??'location')}><Icon name="plus" size={14}/>Location</button>
-                      <button class="btn" onclick={()=>app.chooseNote(ids.get('quest')??'quest')}><Icon name="plus" size={14}/>Quest</button>
-                    </div>
-                  {/if}
-                {/each}
-              </section>
-            </div>
-            {#if threadsOn}
-              <ThreadsPanel dashboard items={feed.threads} loaded={feed.loaded} failed={feed.failed} retry={feed.retry}/>
+                    {#if tableOn}
+                      <button class="battle" onclick={()=>app.go({name:'table'})}>
+                        <strong>VTT</strong>
+                        <span>Open the virtual tabletop to run an encounter.</span>
+                      </button>
+                    {/if}
+                  </div>
+                {/if}
+                {#if threadsOn}
+                  <ThreadsPanel dashboard items={feed.threads} loaded={feed.loaded} failed={feed.failed} retry={feed.retry}/>
+                {/if}
+              </div>
             {/if}
           {/if}
         </div>
@@ -261,12 +249,16 @@
   .cast h3{display:flex;align-items:center;justify-content:space-between;margin:12px 0 2px;font:600 16px/1.2 var(--font-display);color:var(--h1)}
   .cast h3:first-child{margin-top:0}
   .overview{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;gap:28px clamp(20px,3cqw,44px);margin:24px auto 0}
-  .agenda{display:grid;gap:0;grid-template-columns:minmax(0,1fr)}
-  .agenda h2{display:block;font-size:24px;margin:0 0 12px}
-  .agenda h2::after{content:"";display:block;width:120px;height:3px;margin-top:3px;background:var(--brass)}
-  .agenda small{max-width:42%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-  .agenda .entry :global(svg){color:var(--accent)}
-  @container(max-width:800px){.overview{grid-template-columns:minmax(0,1fr)}}
+  .table-row{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:clamp(360px,37cqw,490px);gap:inherit}
+  .table-row.solo{grid-template-columns:minmax(0,1fr)}
+  .destinations{display:grid;grid-auto-rows:minmax(0,1fr);min-width:0;gap:12px;padding:12px;background:var(--bg-raised);border:1px solid var(--line-strong);border-radius:var(--radius)}
+  .destinations button{display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;gap:5px;min-width:0;text-align:left;padding:clamp(14px,1.8cqw,26px);background:var(--binding) center/cover;color:var(--on-art);border-radius:var(--radius-sm);border:1px solid var(--line);box-shadow:inset 0 -115px 85px -45px color-mix(in srgb,var(--binding) 92%,black);text-shadow:0 1px 4px var(--binding)}
+  .destinations .world{background-image:url('/art/sierra.jpg');background-position:center 52%}
+  .destinations .battle{background-image:url('/art/empire-destruction.jpg');background-position:center 50%}
+  .destinations button:is(:hover,:focus-visible){border-color:var(--brass);outline:1px solid var(--brass);outline-offset:1px}
+  .destinations strong{font:600 clamp(24px,2.5cqw,32px)/1.1 var(--font-display)}
+  .destinations span{font:500 14px/1.4 var(--font-ui)}
+  @container(max-width:800px){.overview,.table-row{grid-template-columns:minmax(0,1fr)}}
   h2{display:flex;align-items:center;gap:9px;margin:0 0 9px;font:600 20px/1.2 var(--font-display);color:var(--h1)}
   .link{font:500 12.5px var(--font-ui);color:var(--link);text-align:left}
   .link:hover,.title:hover{text-decoration:underline;text-underline-offset:3px}

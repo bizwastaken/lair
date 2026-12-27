@@ -37,6 +37,8 @@
 
 <style>
   .string { position: relative; height: 20px; min-width: 0; }
+  /* Keep a visible seek rail during silence and with reduced motion. */
+  .string::before { content:''; position:absolute; inset:50% 0 auto; height:1px; background:var(--on-art); opacity:.45; }
   svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
   path { fill: none; stroke: var(--brass); vector-effect: non-scaling-stroke; transform: scaleY(0); }
   input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; appearance: none; -webkit-appearance: none; background: none; cursor: pointer; }

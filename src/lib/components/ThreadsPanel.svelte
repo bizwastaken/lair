@@ -339,7 +339,7 @@
           <Icon name={closed?'chevron-right':'chevron-down'} size={12}/>{label}<small>{list.length}</small>
         </button>
         {#if !closed}
-          {#each more[id]||query?list:list.slice(0,FEW) as t (t.key)}
+          {#each dashboard||more[id]||query?list:list.slice(0,FEW) as t (t.key)}
             {@const reply=t.posts.at(-1)}
             <button class="topic" class:on={current?.key===t.key} aria-current={current?.key===t.key} onclick={()=>pick(t)} oncontextmenu={e=>showMenu(e,topicMenu(t))}>
               <Icon name={topicGroups[t.kind][1]} size={15}/>
@@ -350,7 +350,7 @@
               </span>
             </button>
           {/each}
-          {#if !query&&list.length>FEW}
+          {#if !dashboard&&!query&&list.length>FEW}
             <button class="text rest" onclick={()=>more[id]=!more[id]}>{more[id]?'Show fewer':'Show '+(list.length-FEW)+' more'}</button>
           {/if}
         {/if}
@@ -443,13 +443,12 @@
 <style>
   .threads{display:grid;grid-template-columns:minmax(210px,34%) minmax(0,1fr);height:clamp(460px,66vh,820px);min-width:0;background:var(--bg-raised);border:1px solid var(--line-strong);border-radius:var(--radius);overflow:hidden;font:14px/1.45 var(--font-ui)}
   .full{grid-template-columns:minmax(210px,min(34%,400px)) minmax(0,1fr);height:clamp(420px,calc(100vh - 290px),1400px)}
-  .dashboard{height:auto;max-height:460px;background:none;border:0}
-  .dashboard.reading{height:420px}
+  .dashboard{height:100%;min-height:0;grid-template-rows:minmax(0,1fr);padding:14px}
   .dashboard .index{background:none}
   .dashboard .index header{padding:0;border:0;height:auto}
   .dashboard h2{font-size:24px;line-height:1.2}
   .dashboard h2::after{content:"";display:block;margin-top:3px;width:min(94px,100%);height:3px;background:var(--brass)}
-  .dashboard .list{padding:6px 0}
+  .dashboard .list{padding:6px 0;min-height:0;overscroll-behavior:contain}
   .dashboard .find{margin-inline:0}
   .threads.narrow{grid-template-columns:minmax(0,1fr)}
   .narrow .talk,.reading .index{display:none}

@@ -7,7 +7,7 @@
   $effect(()=>void library.load());
 </script>
 <Group title="Your music">
-<Row label="Folders of songs" hint="Any folder works, and each folder inside it becomes a mood. Rename, sort or hide moods under Add music in the Soundbar.">
+<Row label="Audio folders" hint="Each subfolder becomes a group of tracks. In Soundbar, select Manage audio folders to rename, categorise or hide groups.">
   <button class="btn" onclick={()=>soundbar.chooseFolder()}>Add a folder</button>
 </Row>
 <div class="folders"><MusicFolders heading={false}/></div>

@@ -158,11 +158,12 @@ Hover over a sidebar page or wiki link to preview it. Pin a page from its header
 
 ### Soundbar
 
-- **Setting it up.** Open the Soundbar and press **Choose a music folder**. Any folder with songs in it works: each folder inside becomes a mood, and nothing is moved, renamed or copied. **Pick a few songs instead**, or drop songs on the panel, copies just those into the campaign's own `music` folder so they travel with it. MP3, OGG, WAV, FLAC and M4A play.
-- **Sorting.** Moods are sorted into **Calm**, **Combat** and **Ambience** by their folder names, and the ones worth checking are listed first. **Add music** opens the list again to add songs or folders, change a mood's side, rename it or hide it. Folders with the same name become one mood, with calm and combat sides. This is saved in the campaign, not in your files. A shared assets folder with `Music Player/Background` and `Music Player/Ambience` in it still works as it did.
-- **The two dropdowns** choose the background mood and the ambience, or **All** of either. Star a mood to keep it at the top. Crossed swords mark a mood with battle songs too: choose **Calm** or **Combat** above its songs.
-- **The stage** has one track for Background and one for Ambience, each with play, back, next and stop. The background string is your place in the song. The ambience string is its volume, and each sound gets its own once there are two or more. Reduce motion keeps the strings still. Alt + M stops everything.
-- **Songs.** One background song plays at a time, and ambience layers. Each row has its own loop and volume, remembered per song. Back and Next go through the mood, and only when you press them: a song loops or stops, and only a folder played in order moves on by itself. Search looks through every song, hidden moods too.
+- **Choose a music folder** to play files in place. Use **Add audio** or drop files onto Soundbar to copy individual tracks into your campaign. You can add MP3, OGG, WAV, FLAC, M4A, Opus and WebM files.
+- **Manage audio folders** beside Add audio lets you add folders, rename groups, hide them or classify them as Calm, Combat or Ambience. Groups with the same name appear together. Your original files stay in place.
+- **Background** and **Ambience** each remember a folder. Select a channel to browse it or use the arrows between them to switch views. Playback continues when you switch. Select the down arrow to choose a folder. You can favourite background groups and switch between Calm and Combat when both are available.
+- **Search** filters the current view by track, playlist or folder. Use the page controls to browse 48 entries at a time. Choose tiles or a list above the volume controls.
+- **Play** a track by selecting its title. Select it again to pause or resume. Each track has controls to copy its name, repeat, stop, adjust volume and open settings. A playlist plays its tracks in order.
+- **Now playing** shows tracks on both channels. Use the playback controls to skip, seek, pause or stop. **Stop background** and **Stop ambience** affect one channel. **Stop all** or Alt + M stops both.
 - **Volume.** Background and Ambience each have a slider. **Level** plays every song in that list at the same loudness, whatever its source. It starts on for background music and off for ambience.
 - **Measuring.** A song is measured the first time it plays, so it may settle in the first second or two. **Settings → Built-in modules → Soundbar → Measure all** does the whole library ahead of time. Measurements are saved in the campaign and travel with it.
 - **Set lists** remember the current background song or queue, the ambience and both volumes.
@@ -182,7 +183,9 @@ Open **Quests** in the sidebar to work through your journal. Choose **Board** fo
 
 Choose **New Session** under **Session Notes** for a Campaign session, One-shot or short Session log. Campaign sessions use the light prep structure from your TheBadDM vault. One-shots add setting, levels, duration and a scene timing table. Customise the outline to skip optional sections.
 
-The campaign Dashboard has the banner across the top, with your party as portrait cards on its lower edge, then the calendar, open threads and your notes. Weather, long rest, travel and a timer sit there too; switch them off with **Travel** and **Timer** in **Settings → Built-in modules**. Choose a time on the timer, or **Custom** to type your own. A card shows the picture from the party member's note, their hit points, armour class, initiative and passive Perception. Click it to open the note. When the portraits no longer fit on one row, for a big party or a small screen, they become short cards with the picture at the side. **Add a party member** in the banner makes a note for a new player. The two buttons beside it show the players as cards or as a list with one line each. Your next session and the last one played appear as links when available.
+The campaign Dashboard shows the party, calendar, map shortcuts and Threads. **World map** opens Cartography for places and regions. **VTT** opens the virtual tabletop for encounters. Scroll inside Threads to browse longer lists or expand the panel for a full page.
+
+Use **Add a party member** to create a player note. Choose cards or a list with the buttons beside it. Select a character to open their note. Weather, long rests, travel and the timer are available when **Travel** and **Timer** are enabled under **Settings → Built-in modules**.
 
 The Dashboard, collections, Quests, Notepad, Boards and Timeline have a full-width banner with the page's cards on its lower edge. Hover over the far right of a banner on one of these pages or on a note to show its buttons. Choose **Adjust banner** to change its height and the position of the artwork, then **Done**. Choose **Change banner** to use your own artwork. Each page remembers its framing.
 
@@ -226,7 +229,7 @@ Press Ctrl + Enter in the writing, or click **Turn into a note**. Choose a new n
 
 ### Session Notes
 
-The campaign and one-shot templates start with the status Planned, today’s date and the current in-world date. The Dashboard shows a Planned session as **Next session**. Change its status to Played afterwards. Both dates can be edited. Open **Session Notes** for a chronological table of session titles, summaries and dates. Expand it in the sidebar for a single list. The short **Session log** uses **Log**, **Learned**, **Gained** and **Next Time**.
+The campaign and one-shot templates start with the status Planned, today’s date and the current in-world date. Change its status to Played afterwards. Both dates can be edited. Open **Session Notes** for a chronological table of session titles, summaries and dates. Expand it in the sidebar for a single list. The short **Session log** uses **Log**, **Learned**, **Gained** and **Next Time**.
 
 ## Note tabs
 
