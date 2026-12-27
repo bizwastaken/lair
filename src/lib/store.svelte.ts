@@ -75,8 +75,8 @@ class AppState {
   private modulesOff = $derived(readOff(this.settings.modulesOff,this.kind,this.settings.modulesOn));
   /** The settings window, and which page it shows. Null when closed. */
   settingsOpen = $state<{tab:string}|null>(null);
-  parchment = $derived(this.style.theme==='parchment');
-  paintings = $derived(this.style.artwork==='always'||(this.style.artwork==='theme'&&this.parchment));
+  /** Page banners show in Parchment, Light and Dark alike. Only hiding them in Appearance takes them away. */
+  paintings = $derived(this.style.artwork!=='never');
   types = $state<PageType[]>([]);
   /** Replace the list or a note in it, never change one in place: a big campaign is slow to watch field by field. */
   pages = $state.raw<PageSummary[]>([]);

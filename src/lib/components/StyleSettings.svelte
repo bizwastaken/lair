@@ -16,7 +16,7 @@
     corners:[['square','Square'],['soft','Soft'],['round','Round']],
     headings:[['underline','Underline'],['band','Band'],['plain','Plain']],
     body:[['sans','Inter'],['serif','Newsreader']],
-    artwork:[['theme','Follow theme'],['always','Always'],['never','Never']],
+    artwork:[['always','Show'],['never','Hide']],
     cards:[['paper','Parchment'],['theme','Match theme']]
   };
   type Row=[keyof VaultStyle,string,string?];
@@ -33,7 +33,7 @@
       ['hints','Template hints','Show prompts below section headings.'],['cards','Statblocks and item cards'],
       ['calm','Calm mode','Dim the toolbar, tabs and note header until you use them.']
     ]},
-    {title:'Artwork',icon:'image',rows:[['artwork','Built-in paintings','Custom covers take priority.']]}
+    {title:'Artwork',icon:'image',rows:[['artwork','Page banners','The same in Parchment, Light and Dark.']]}
   ];
   function numeric(key:keyof VaultStyle):key is keyof typeof limits{return key in limits}
 

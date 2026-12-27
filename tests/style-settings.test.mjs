@@ -15,6 +15,15 @@ test('Style Settings preserves existing campaign choices',()=>{
   assert.deepEqual(campaignStyle({styleV1:{...defaults,theme:'dark',palette:'dungeon',mono:true,scroll:16,tabs:'bottom'}}),{...defaults,theme:'dark',palette:'dungeon'});
 });
 
+test('Page banners stay in every appearance unless they are hidden',()=>{
+  for(const theme of ['parchment','light','dark']){
+    // "Follow theme" was the old default and showed banners only in Parchment.
+    assert.equal(campaignStyle({styleV1:{...defaults,theme,artwork:'theme'}}).artwork,'always');
+    assert.equal(campaignStyle({styleV1:{...defaults,theme,artwork:'never'}}).artwork,'never');
+  }
+  assert.equal(campaignStyle({pageStyle:'dark'}).artwork,'always');
+});
+
 test('Style imports whitelist settings, bound numeric controls and never load CSS',()=>{
   const style=importStyle({'campaign-look@@cl-palette':'cl-pal-dungeon',
     'campaign-look@@cl-hide-hints':true,'campaign-look@@cl-infobox-left':true,
