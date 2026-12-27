@@ -37,6 +37,7 @@
   import Weather from './Weather.svelte';
   import {lights,setWeather,weatherIcons,weathers,type Weather as WeatherKind} from './light';
   import {readStart,readTable,startFrom} from './tablePrefs';
+  import {relink} from '../../lib/links';
 
   let {map,settings=$bindable(false),basics}:{map?:BattleMap;settings?:boolean;basics?:Snippet}=$props();
   const key=untrack(()=>'battle.'+(map?.id??'blank'));
@@ -190,6 +191,17 @@
     const n=++revision;
     app.setSetting(key,saved).then(()=>{if(n===revision)failed=false}).catch(()=>{if(n===revision)failed=true});
   }
+  // A note renamed while this battlemap is open. Its links are in the notes on the map.
+  let heard=app.renamed;
+  $effect(()=>{
+    const now=app.renamed;
+    if(!now||now===heard)return;
+    heard=now;
+    untrack(()=>{
+      const notes=relink(scene.notes,now.from,now.to);
+      if(notes!==scene.notes){scene.notes=notes;save()}
+    });
+  });
   // Typing is saved after a pause, and before anything else changes.
   let typing:ReturnType<typeof setTimeout>|undefined;
   function typed(){clearTimeout(typing);typing=setTimeout(save,600)}

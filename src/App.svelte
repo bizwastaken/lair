@@ -52,6 +52,8 @@
   import FolderPicker from './lib/components/FolderPicker.svelte';
   import NameDialog from './lib/components/NameDialog.svelte';
   import {naming} from './lib/naming.svelte';
+  import {linking} from './lib/linking.svelte';
+  import LinkedNote from './lib/components/LinkedNote.svelte';
   import QuickCreate from './lib/components/QuickCreate.svelte';
   import InitiativeSetup from './lib/tools/InitiativeSetup.svelte';
   import PlayerArrivals from './lib/tools/PlayerArrivals.svelte';
@@ -134,7 +136,7 @@
   });
   let shortcuts: HTMLDialogElement;
   function onKey(e: KeyboardEvent) {
-    if (needsWorld || onboarding || e.defaultPrevented || e.isComposing || app.playerView || app.gallery || naming.open) return;
+    if (needsWorld || onboarding || e.defaultPrevented || e.isComposing || app.playerView || app.gallery || naming.open || linking.open) return;
     if (shortcuts.open) return;
     const key = e.key.toLowerCase();
     const mod = e.ctrlKey || e.metaKey;
@@ -364,9 +366,10 @@
     <FolderPicker request={app.gallery}/>
   {/if}
   {#if naming.open&&!naming.open.pane}{#key naming.open}<NameDialog request={naming.open}/>{/key}{/if}
+  {#if linking.open&&!linking.open.pane}{#key linking.open}<LinkedNote request={linking.open}/>{/key}{/if}
 {/if}
 
-{#if updates.asking&&updates.found&&(needsWorld||app.ready)&&!onboarding&&!app.playerView&&!app.gallery&&!naming.open}<UpdatePrompt/>{/if}
+{#if updates.asking&&updates.found&&(needsWorld||app.ready)&&!onboarding&&!app.playerView&&!app.gallery&&!naming.open&&!linking.open}<UpdatePrompt/>{/if}
 <ContextMenu />
 <TvCardBar offset={layout.right}/>
 <Drawer offset={layout.right}/>

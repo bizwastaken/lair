@@ -3,7 +3,7 @@
 
 import type { LairApi, LibraryFile, NoteVersion } from './index';
 import type { BattleMap, Board, Page, PageType, Relation, Settings, WorldMap } from '../types';
-import { extractLinks } from '../links.ts';
+import { extractLinks, relink, relinkCards, relinkPins, relinkText } from '../links.ts';
 import { summaryOf as summary } from '../pageList.ts';
 
 // Keep in step with note_facts in db.rs.
@@ -62,6 +62,8 @@ function remember(p:Page,deleted=false){
 
 let added: LibraryFile[] = [];
 const stills = new Map<string, string>();
+/** Pasted pictures. Like moving maps, they last until the page is reloaded. */
+const pictures = new Map<string, string>();
 
 export const localApi: LairApi = {
   backend: 'browser',
@@ -140,6 +142,28 @@ export const localApi: LairApi = {
     throw 'Importing needs the desktop app.';
   },
   async wayfarer() { throw new Error('Wayfarer requires the desktop app.'); },
+  async renameLinks(from, to, skip) {
+    const changed: string[] = [];
+    db.pages = db.pages.map((p) => {
+      if (skip.includes(p.id)) return p;
+      const body = relinkText(p.body, from, to), props = relink(p.props, from, to);
+      if (body === p.body && props === p.props) return p;
+      remember(p);
+      changed.push(p.id);
+      return { ...p, body, props };
+    });
+    db.boards = db.boards?.map((b) => ({ ...b, data: b.data && { ...b.data, nodes: relinkCards(b.data.nodes ?? [], from, to) } }));
+    for (const m of db.maps ?? []) if (!skip.includes(m.id)) relinkPins(m.data?.pins ?? [], from, to);
+    save();
+    return changed;
+  },
+  async addPicture(name, picture) {
+    const [, stem, ext] = /^(.*)\.(\w+)$/.exec(name.replace(/[[\]|#/\\:*?"<>]/g, '_')) ?? ['', 'Picture', 'webp'];
+    let path = `pictures/${stem}.${ext}`;
+    for (let n = 2; pictures.has(path); n++) path = `pictures/${stem} (${n}).${ext}`;
+    pictures.set(path, URL.createObjectURL(picture));
+    return path;
+  },
   async exportMarkdown(name, text) {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([text], { type: 'text/markdown' }));
@@ -148,7 +172,7 @@ export const localApi: LairApi = {
     setTimeout(() => URL.revokeObjectURL(a.href), 30000);
     return true;
   },
-  assetUrl: (_w, rel) => rel,
+  assetUrl: (_w, rel) => pictures.get(rel) ?? rel,
   async listLibrary() {
     // Browser previews can drop a library-dev.json listing into public/.
     try {

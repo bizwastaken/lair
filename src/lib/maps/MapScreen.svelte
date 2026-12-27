@@ -10,7 +10,7 @@
   import {forPlayers,playerMap} from './playerMap';
   import {readTable} from '../../modules/vtt/tablePrefs';
   import {tv} from '../../modules/vtt/tv.svelte';
-  import {categories,chosen,finishes,mapLook,labelLayout,distanceBar,gather,pinScale,inkOn,inRange,ranges,textEdge,textInk,textPale,textSizes,zoomLevel,type MapText,type Range,type TextSize} from './cartography';
+  import {categories,chosen,finishes,mapLook,labelBox,labelLayout,distanceBar,gather,pinScale,inkOn,inRange,ranges,textEdge,textInk,textPale,textSizes,zoomLevel,type MapText,type Range,type Side,type TextSize} from './cartography';
   import {cardTypeIds} from '../seed';
   import PlaceLinks from './PlaceLinks.svelte';
   import {ancestors,blockedMaps,restoreCamera,validBorder,nameSpot,landmark,inks,type MapIndex,type Territory} from './atlas';
@@ -43,7 +43,7 @@
   import type {PageSummary} from '../types';
   import {isPartyMember} from '../noteFolders';
   import {emptyParty,type Entry,type PartyDesk} from '../party';
-  import { linkTitle } from '../links';
+  import { linkTitle, relinkPins } from '../links';
   import { beforeClosing } from '../unsaved';
   import {describe,scaleFor,lengthOf,linkStops,followPins,allRough,curve,trace,nameStretch,byRoad,smooth,step as stepOn,camps,dayReach,type Waypoint,type MapScale,type MapRoute} from './routes';
   import { mapStill,pickMap,pickMapFiles,readMap } from '../mapFile';
@@ -477,10 +477,11 @@
     if(!dial||!map)return [];
     const {spot:p,pin}=dial,here=onMap(p),data=map.data;
     if(pin){
-      const page=pageOf(pin),inside=pin.map&&all.some(m=>m.id===pin.map);
+      const page=pageOf(pin),inside=pin.map&&all.some(m=>m.id===pin.map),battles=battlesOf(pin);
       return [
         ...(page?[{label:'Open',run:()=>leave(page.id)},{label:'Beside',run:()=>beside(page.id)}]:[]),
         inside?{label:'Go in',run:()=>travel(pin.map!,[...path,id])}:{label:'Add map',run:()=>createInside(pin)},
+        ...(battles.length?[{label:'Battlemap',...(battles.length>1?{sub:battles.map(b=>({label:b.name,run:()=>void openBattle(b.id)}))}:{run:()=>void openBattle(battles[0].id)})}]:[]),
         {label:'Route',run:()=>plan(undefined,pin)},
         {label:'Edit',run:()=>{ready();sel=pin.id;editing=true}},
         {label:'Players',sub:([['all','See it'],['rumour','See a “?”'],['none','See nothing']] as const).map(([v,label])=>({label,on:sightOf(pin)===v,run:()=>setSight(pin,v)}))},
@@ -524,6 +525,7 @@
       {head:nameOf(pin)||'Unnamed place',icon:'map-pin'},
       ...(page?[{label:'Open page',icon:'file-text',run:()=>leave(page.id)},{label:'Open beside map',icon:'columns-2',run:()=>beside(page.id)}]:[]),
       ...(inside?[{label:'Open its map',icon:'map',run:()=>travel(pin.map!,[...path,id])}]:[{label:'Add a map inside',icon:'image-plus',run:()=>createInside(pin)}]),
+      ...battlesOf(pin).map(b=>({label:'Open '+b.name+' in the VTT',icon:'swords',run:()=>void openBattle(b.id)})),
       {label:'Start a route here',icon:'route',run:()=>plan(undefined,pin)},
       {sep:true},
       {label:'Edit place',icon:'pencil',run:()=>{sel=pin.id;editing=true}},
@@ -550,6 +552,30 @@
     {label:'Map style',icon:'palette',run:()=>{panel='';show('style')}},
     {label:'Change picture',icon:'image-plus',run:changeImage}
   ]);
+  // A note renamed beside this map.
+  let heard=app.renamed;
+  $effect(()=>{
+    const now=app.renamed;
+    if(!now||now===heard)return;
+    heard=now;
+    untrack(()=>{if(map&&relinkPins(map.data.pins,now.from,now.to))touch()});
+  });
+  // Battlemaps come with their pictures, so they are only read once a place needs them.
+  let battlemaps=$state.raw<{id:string;name:string}[]>();
+  const wantsBattles=$derived(app.moduleOn('vtt')&&(editing||!!map?.data.pins.some(p=>p.battles?.length)));
+  $effect(()=>{
+    if(!wantsBattles||untrack(()=>battlemaps))return;
+    let active=true;
+    api.listBattlemaps().then(list=>{if(active)battlemaps=list.map(({id,name})=>({id,name}))}).catch(()=>{if(active)app.notify('Could not load battlemaps.','error')});
+    return ()=>{active=false};
+  });
+  /** The battlemaps of a place, without any that have been deleted. */
+  const battlesOf=(pin:MapPin)=>app.moduleOn('vtt')?(pin.battles??[]).flatMap(id=>battlemaps?.find(m=>m.id===id)??[]):[];
+  function setBattles(pin:MapPin,list:string[]){pin.battles=list.length?list:undefined;touch()}
+  async function openBattle(battle:string){
+    try{await save();await app.setSetting('tableMap',battle);app.go({name:'table'})}
+    catch{app.notify('Could not open that battlemap.','error')}
+  }
   async function leave(pageId:string){
     try{await save();app.openPage(pageId)}
     catch{app.notify('Could not save the map. Try again before leaving.','error')}
@@ -715,14 +741,23 @@
   }
   const markerSize=(pin:MapPin)=>minor(pin)?Math.max(8,Math.min(13,(look.markerSize+(pin.major?6:0))*pinning*.8)):(look.markerSize+(pin.major?6:0))*pinning;
   const nameSize=$derived(Math.max(11,look.textSize*(.62+.38*pinning)));
-  const readable=$derived(look.names==='smart'&&labels?labelLayout(markers.map(p=>({
-    id:p.id,x:p.x*nat.w*zoom,y:p.y*nat.h*zoom,size:markerSize(p),
-    title:p.nameMode==='hover'?'':nameOf(p),priority:p.nameMode==='always'?3:p.major?2:p.map?1:0
-  })),nameSize,look.lettering==='smallcaps'):new Set<string>());
+  // The dots of a busy map have smaller names, so more of them fit.
+  const dotName=$derived(Math.max(11,nameSize*.86));
+  const shapeOf=(p:MapPin)=>minor(p)?'dot':p.shape||look.marker;
+  function markOf(p:MapPin){
+    const small=minor(p),dot=shapeOf(p)==='dot';
+    return {x:p.x*nat.w*zoom,y:p.y*nat.h*zoom,size:markerSize(p)*(dot&&!small?.55:1),dot,text:small?dotName:nameSize,title:nameOf(p)};
+  }
+  const readable=$derived.by(()=>look.names==='smart'&&labels?labelLayout([
+    // The party's flag flies to the right of the place they are at.
+    ...(standing?[{id:'',title:'',priority:0,size:44*Math.max(.5,pinning),x:standing.x*nat.w*zoom+flagShift+20*Math.max(.5,pinning),y:standing.y*nat.h*zoom}]:[]),
+    ...markers.map(p=>({...markOf(p),id:p.id,...(p.nameMode==='hover'&&{title:''}),
+      priority:p.nameMode==='always'?3:p.major?2:p.map?1:pageOf(p)?.5:0}))
+  ],nameSize,look.lettering==='smallcaps',['below','right','left','above']):new Map<string,Side>());
   function quiet(p:MapPin){
     if(p.id===sel||p.nameMode==='always')return false;
-    if(pinning<.5&&!leading(p))return true;
-    if(minor(p)&&busy)return true;
+    // On a map the size of a playing card, names would hide the land.
+    if(pinning<.36&&!leading(p))return true;
     return p.nameMode==='hover'||look.names==='hover'||(look.names==='smart'&&!readable.has(p.id));
   }
   // Minutes are noise on a journey of days.
@@ -732,9 +767,8 @@
     if(!labels||!nat.w)return [];
     const w=nat.w*zoom,h=nat.h*zoom;
     const taken=markers.flatMap(p=>{
-      const x=p.x*w,y=p.y*h,half=markerSize(p)/2+4;
-      const title=nameOf(p),wide=Math.min(96,12+title.length*nameSize*.31);
-      return [{l:x-half,r:x+half,t:y-markerSize(p)-4,b:y+4},...(title&&!quiet(p)?[{l:x-wide,r:x+wide,t:y+2,b:y+nameSize*1.2+13}]:[])];
+      const x=p.x*w,y=p.y*h,half=markerSize(p)/2+4,mark=markOf(p);
+      return [{l:x-half,r:x+half,t:y-markerSize(p)-4,b:y+4},...(mark.title&&!quiet(p)?[labelBox(mark,nameSize,look.lettering==='smallcaps',readable.get(p.id))]:[])];
     });
     if(standing){
       const x=standing.x*w+flagShift,y=standing.y*h;
@@ -1367,11 +1401,12 @@
             {/if}
             {#each markers as pin (pin.id)}
               {@const small=minor(pin)}
-              {@const shape=small?'dot':pin.shape||look.marker}
+              {@const shape=shapeOf(pin)}
               {@const title=nameOf(pin)}
               {@const more=crowd.get(pin.id)?.length??0}
               <button
-                class="pin" class:quiet={quiet(pin)} class:major={pin.major} class:small class:secret={pin.secret} class:rumour={pin.rumour&&!pin.secret} data-shape={shape} data-pin={pin.id}
+                class="pin" class:quiet={quiet(pin)} class:major={pin.major} class:small class:secret={pin.secret} class:rumour={pin.rumour&&!pin.secret} data-shape={shape} data-side={readable.get(pin.id)} data-pin={pin.id}
+                style:--name-size={small?dotName+'px':undefined}
                 style:--size={(shape==='dot'&&!small?markerSize(pin)*.55:markerSize(pin))+'px'} aria-label={(title||'Unnamed place')+(more?', and '+more+' more close by':'')}
                 onpointerenter={()=>hoverId=pin.id} onpointerleave={()=>hoverId=''}
                 onfocus={()=>hoverId=pin.id} onblur={()=>hoverId=''}
@@ -1610,6 +1645,22 @@
             </label>
             {#if !child}<button class="btn small" disabled={creating} onclick={()=>createInside(selected!)}>Add a new map inside</button>{/if}
             </details>
+            {#if app.moduleOn('vtt')}
+              {@const linked=battlesOf(selected)}
+              {@const more=(battlemaps??[]).filter(m=>!linked.includes(m))}
+              <details class="nested battles" open={!!linked.length}>
+                <summary><Icon name="swords" size={14}/>Battlemaps<Icon name="chevron-down" size={14}/></summary>
+                {#each linked as b (b.id)}
+                  <div class="line"><span>{b.name}</span><button class="btn icon small ghost" title={'Unlink '+b.name} onclick={()=>setBattles(selected!,linked.filter(m=>m!==b).map(m=>m.id))}><Icon name="x" size={14}/></button></div>
+                {/each}
+                {#if more.length}
+                  <select class="input" aria-label="Add a battlemap" value="" onchange={e=>{setBattles(selected!,[...linked.map(m=>m.id),e.currentTarget.value]);e.currentTarget.value=''}}>
+                    <option value="" disabled>Add a battlemap…</option>
+                    {#each more as m (m.id)}<option value={m.id}>{m.name}</option>{/each}
+                  </select>
+                {:else if battlemaps&&!linked.length}<small>Battlemaps you add in the VTT can be linked here.</small>{/if}
+              </details>
+            {/if}
             <label class="line">Players see
               <select class="input" aria-label="Players see" value={sightOf(selected)} onchange={e=>setSight(selected!,e.currentTarget.value as 'all')}>
                 <option value="all">The place</option><option value="rumour">A question mark</option><option value="none">Nothing</option>
@@ -1666,6 +1717,9 @@
             {:else if selected.map}
               <small>The linked map is missing. Edit this place to choose another.</small>
             {/if}
+            {#each battlesOf(selected) as b (b.id)}
+              <button class="btn small battle" title={'Open '+b.name+' in the VTT'} onclick={()=>void openBattle(b.id)}><Icon name="swords" size={14}/><span>{b.name}</span></button>
+            {/each}
             {#if pg}
               {#key pg.id}<PlaceLinks {beside} id={pg.id} pins={new Set(placed.keys())} locate={id=>{const pin=placed.get(id);if(pin)locate(pin)}}/>{/key}
             {/if}
@@ -1911,9 +1965,14 @@
   .check input{accent-color:var(--accent)}
   .extra{border-block:1px solid var(--line);padding:8px 0;display:block}
   .extra summary{cursor:pointer;font:14px var(--font-ui);color:var(--ink-2)}
-  .extra>*+*,.nested>*+*{margin-top:9px}
+  .extra>*+*,.place .nested>*+*{margin-top:9px}
   .place .nested{padding-block:9px;border-block:1px solid var(--line)}
-  .nested .btn{width:100%}
+  .nested>.btn{width:100%}
+  .nested+.battles{border-top:0}
+  .battles>.input{width:100%;height:31px;padding:0 8px;font-size:13px}
+  .battles .line span{min-width:0;overflow-wrap:anywhere}
+  .battle{display:flex;align-items:center;gap:7px;width:100%;justify-content:flex-start;text-align:left}
+  .battle span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .place .nested summary,.place .marker summary{display:flex;align-items:center;gap:7px;cursor:pointer;font:500 13px var(--font-ui);color:var(--ink);overflow-wrap:anywhere}
   .place summary :global(svg:last-child){margin-left:auto;flex:none}
   .place [open] summary :global(svg:last-child){transform:rotate(180deg)}

@@ -89,6 +89,10 @@ export interface LairApi {
     items?:WebItem[]; coins?:Record<string,unknown>; saved?:number
   }>;
   exportMarkdown(name: string, text: string): Promise<boolean>;
+  /** Point every link to one title at another, in notes, on boards and on maps. Ids in `skip` are left alone. Returns the notes changed. */
+  renameLinks(from: string, to: string, skip: string[]): Promise<string[]>;
+  /** Keep a picture pasted into a note with the world. Returns the path to show it by. */
+  addPicture(name: string, picture: Blob): Promise<string>;
   /** URL for an image stored as a path relative to the world folder. */
   assetUrl(worldPath: string, rel: string): string;
   /** Community modules in <world>/modules. Only their files: running them is src/lib/modules. */

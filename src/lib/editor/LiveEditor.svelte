@@ -3,7 +3,7 @@
   // Type [[ to link a page, / at the start of a line for blocks.
   import { mount,unmount,onMount } from 'svelte';
   import {headingTools,reveal} from './headingTools';
-  import { Annotation, Compartment, EditorState, Prec } from '@codemirror/state';
+  import { Annotation, Compartment, EditorState, Prec, StateEffect } from '@codemirror/state';
   import { EditorView, keymap, placeholder as ph, drawSelection } from '@codemirror/view';
   import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
   import { markdown, markdownLanguage, markdownKeymap } from '@codemirror/lang-markdown';
@@ -12,6 +12,9 @@
   import { tags as t } from '@lezer/highlight';
   import { calloutBlocks } from '../callouts';
   import { app } from '../store.svelte';
+  import { api } from '../api';
+  import { extractLinks, unlinkable } from '../links';
+  import { pastedPictures, pictureLines, preparePicture } from './pastePicture';
   import {isolateHistory} from '@codemirror/commands';
   import {showTooltip,tooltips} from '@codemirror/view';
   import EditorPicker from './EditorPicker.svelte';
@@ -65,6 +68,23 @@
     }};
   });
 
+  // Pictures are kept as files with the world, so the note stays small.
+  async function addPictures(v:EditorView,files:File[]){
+    if(!files.length)return;
+    const world=app.worldPath,paths:string[]=[];
+    try{
+      for(const file of files){
+        const {name,blob}=await preparePicture(file);
+        if(world!==app.worldPath)return;
+        paths.push(await api.addPicture(name,blob));
+      }
+    }catch{app.notify('Could not add that picture.','error')}
+    if(!paths.length||v!==view||v.state.readOnly||world!==app.worldPath)return;
+    const {from,to}=v.state.selection.main,{doc}=v.state;
+    const insert=pictureLines(paths,doc.sliceString(doc.lineAt(from).from,from),doc.sliceString(to,doc.lineAt(to).to));
+    v.dispatch({changes:{from,to,insert},selection:{anchor:from+insert.length},annotations:isolateHistory.of('full'),scrollIntoView:true,userEvent:'input.paste'});
+  }
+
   function showOnTv(what:{src:string}|{callout:string}){
     if('src' in what)return tv.push({kind:'picture',src:what.src,title:''});
     const handout=handoutOf(what.callout);
@@ -99,7 +119,15 @@
         run: async () => {
           try {
             const text = await clipboard.readText();
-            v.dispatch(v.state.replaceSelection(text));
+            if (text) v.dispatch(v.state.replaceSelection(text));
+            else {
+              const files: File[] = [];
+              for (const item of await clipboard.read()) {
+                const type = item.types.find((t) => t.startsWith('image/'));
+                if (type) files.push(new File([await item.getType(type)], '', { type }));
+              }
+              await addPictures(v, files);
+            }
           } catch {
             app.notify('Press Ctrl V to paste here.');
           }
@@ -170,12 +198,23 @@
       const closes = ctx.state.sliceDoc(ctx.pos, ctx.pos + 2) === ']]';
       const opts: Completion[] = app.pages
         .filter((p) => p.title.toLowerCase().includes(q))
+        // Names that start with what was typed, then the notes worked on lately.
+        .sort((a, b) => Number(b.title.toLowerCase().startsWith(q)) - Number(a.title.toLowerCase().startsWith(q)) || b.updated - a.updated)
         .slice(0, 30)
         .map((p) => ({
           label: p.title,
           detail: app.typeById.get(p.type_id)?.name ?? '',
           apply: (v, _c, f, to) => v.dispatch({ changes: { from: f, to: closes ? to + 2 : to, insert: p.title + ']]' }, selection: { anchor: f + p.title.length + 2 } }),
         }));
+      const title = link.text.slice(2).trim();
+      if (title && !unlinkable(title) && !app.pageByTitle.has(title.toLowerCase()) && !/\.\w{3,4}$/.test(title)) opts.push({
+        label: `Create “${title}”`,
+        detail: 'New note',
+        apply: (v, _c, f, to) => {
+          v.dispatch({ changes: { from: f, to: closes ? to + 2 : to, insert: title + ']]' }, selection: { anchor: f + title.length + 2 } });
+          void app.offerNote(title).then(() => { if (v.dom.isConnected) v.focus(); });
+        },
+      });
       return { from, options: opts, filter: false };
     }
     const line=ctx.state.doc.lineAt(ctx.pos);
@@ -273,6 +312,13 @@
           }),
           EditorView.domEventHandlers({
             focus(_e, v) { rememberEditor(v); return false; },
+            paste(e, v) {
+              const files = v.state.readOnly ? [] : pastedPictures(e.clipboardData);
+              if (!files.length) return false;
+              e.preventDefault();
+              void addPictures(v, files);
+              return true;
+            },
             contextmenu(e, v) {
               return !v.state.readOnly && editorMenu(e, v);
             },
@@ -323,6 +369,14 @@
     // Text added to the end leaves the caret where it is.
     const from=v.startsWith(old)?old.length:0;
     view.dispatch({ changes: { from, to: old.length, insert: v.slice(from) }, annotations:external.of(true) });
+  });
+
+  // A link changes its look once its note is made, renamed or deleted.
+  const redraw=StateEffect.define<null>();
+  const missing=$derived(extractLinks(value,{}).filter(t=>!app.pageByTitle.has(t)).join('|'));
+  $effect(()=>{
+    void missing;
+    view?.dispatch({effects:redraw.of(null)});
   });
 
   // A toolbar action inserts after the current line without replacing selected text.

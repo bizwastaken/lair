@@ -269,6 +269,37 @@ pub fn extract_links(body: &str, props: &Value) -> Vec<String> {
     out
 }
 
+/// Text with every link to one title pointed at another. Headings and shown words are kept.
+/// Keep in step with relinkText in src/lib/links.ts.
+fn relink(text: &str, from: &str, to: &str) -> String {
+    let was = from.trim().to_lowercase();
+    WIKILINK
+        .replace_all(text, |c: &regex::Captures| {
+            let (all, title) = (c.get(0).unwrap(), c.get(1).unwrap());
+            if title.as_str().trim().to_lowercase() == was {
+                format!("[[{to}{}", &all.as_str()[title.end() - all.start()..])
+            } else {
+                all.as_str().to_string()
+            }
+        })
+        .into_owned()
+}
+
+/// The same for every string inside a JSON value. True when something changed.
+fn relink_value(value: &mut Value, from: &str, to: &str) -> bool {
+    match value {
+        Value::String(s) => {
+            let next = relink(s, from, to);
+            let changed = next != *s;
+            *s = next;
+            changed
+        }
+        Value::Array(list) => list.iter_mut().fold(false, |any, v| relink_value(v, from, to) || any),
+        Value::Object(map) => map.values_mut().fold(false, |any, v| relink_value(v, from, to) || any),
+        _ => false,
+    }
+}
+
 pub fn now() -> i64 {
     chrono::Utc::now().timestamp_millis()
 }
@@ -638,6 +669,91 @@ impl Db {
         .map_err(e)?;
         tx.commit().map_err(e)?;
         Ok(p)
+    }
+
+    /// Point every link to one title at another, in notes, on boards and on maps. Anything in `skip` is
+    /// open on screen, which changes it itself. Notes keep the date they were last edited. Returns the notes changed.
+    pub fn rename_links(&mut self, from: &str, to: &str, skip: &[String]) -> Result<Vec<String>> {
+        let was = from.trim().to_lowercase();
+        if was.is_empty() || to.trim().is_empty() || to.contains(['[', ']', '|', '#', '\n']) {
+            return Err("Links can't use that name.".into());
+        }
+        let sources: Vec<String> = self
+            .conn
+            .prepare("SELECT DISTINCT src FROM links WHERE dst = ?1")
+            .map_err(e)?
+            .query_map(params![was], |r| r.get(0))
+            .map_err(e)?
+            .collect::<std::result::Result<_, _>>()
+            .map_err(e)?;
+        let mut notes = vec![];
+        for id in sources.into_iter().filter(|id| !skip.contains(id)) {
+            let Some(old) = self.get_page(&id)? else { continue };
+            let mut next = old.clone();
+            next.body = relink(&old.body, from, to);
+            if relink_value(&mut next.props, from, to) || next.body != old.body {
+                notes.push((old, next));
+            }
+        }
+        let t = now();
+        let tx = self.conn.transaction().map_err(e)?;
+        let mut changed = vec![];
+        for (old, next) in notes {
+            Self::remember(&tx, Some(old), Some(&next), t)?;
+            tx.execute("UPDATE pages SET body = ?2, props = ?3 WHERE id = ?1", params![next.id, next.body, next.props.to_string()]).map_err(e)?;
+            tx.execute("DELETE FROM links WHERE src = ?1", params![next.id]).map_err(e)?;
+            for l in extract_links(&next.body, &next.props) {
+                tx.execute("INSERT INTO links(src, dst) VALUES(?1, ?2)", params![next.id, l]).map_err(e)?;
+            }
+            tx.execute("UPDATE pages_fts SET body = ?2 WHERE id = ?1", params![next.id, next.body]).map_err(e)?;
+            changed.push(next.id);
+        }
+        let boards: Vec<(String, String)> = {
+            let mut st = tx.prepare("SELECT id, data FROM boards").map_err(e)?;
+            let rows = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?))).map_err(e)?;
+            rows.collect::<std::result::Result<_, _>>().map_err(e)?
+        };
+        for (id, raw) in boards {
+            let Ok(mut data) = serde_json::from_str::<Value>(&raw) else { continue };
+            let mut any = relink_value(&mut data, from, to);
+            // A card on a board names its note without brackets.
+            for file in data["nodes"].as_array_mut().into_iter().flatten().filter_map(|n| n.get_mut("file")) {
+                if file.as_str().is_some_and(|f| f.to_lowercase() == was) {
+                    *file = Value::String(to.into());
+                    any = true;
+                }
+            }
+            if any {
+                tx.execute("UPDATE boards SET data = ?2 WHERE id = ?1", params![id, data.to_string()]).map_err(e)?;
+            }
+        }
+        let maps: Vec<(String, String)> = {
+            let mut st = tx.prepare("SELECT id, data FROM maps").map_err(e)?;
+            let rows = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?))).map_err(e)?;
+            rows.collect::<std::result::Result<_, _>>().map_err(e)?
+        };
+        for (id, raw) in maps.into_iter().filter(|(id, _)| !skip.contains(id)) {
+            let Ok(mut data) = serde_json::from_str::<Value>(&raw) else { continue };
+            let mut any = false;
+            // A place knows its note by id, except on older and imported maps.
+            for pin in data["pins"].as_array_mut().into_iter().flatten() {
+                if pin["pageId"].as_str().is_some_and(|id| !id.is_empty()) {
+                    continue;
+                }
+                let Some(title) = pin.get_mut("title") else { continue };
+                if title.as_str().is_some_and(|t| t.trim().to_lowercase() == was) {
+                    *title = Value::String(to.into());
+                    any = true;
+                } else {
+                    any = relink_value(title, from, to) || any;
+                }
+            }
+            if any {
+                tx.execute("UPDATE maps SET data = ?2 WHERE id = ?1", params![id, padded(&data)]).map_err(e)?;
+            }
+        }
+        tx.commit().map_err(e)?;
+        Ok(changed)
     }
 
     pub fn delete_page(&mut self, id: &str) -> Result<()> {
@@ -1082,6 +1198,37 @@ mod tests {
             (p.id.clone(), "location".into(), "[[Town]]".into()),
             (p.id.clone(), "status".into(), "Dead".into()),
         ]);
+    }
+
+    #[test]
+    fn links_follow_a_renamed_note_everywhere() {
+        let mut db = temp_db();
+        let mut p = page("Session", "[[Jenny]], [[ jenny |She]] and [[Jenny#Past|then]], not [[Jenny Wren]] or ![[Jenny]]x");
+        p.props = serde_json::json!({"cast":["[[Jenny]]","[[Bo]]"],"note":"Jenny"});
+        let p = db.save_page(p).unwrap();
+        let open = db.save_page(page("Open", "[[Jenny]]")).unwrap();
+        let other = db.save_page(page("Other", "Jenny")).unwrap();
+        let board = Board { id: String::new(), name: "Web".into(), updated: 0, data: serde_json::json!({"nodes":[{"type":"file","file":"Jenny"},{"type":"text","text":"See [[Jenny]]"},{"type":"file","file":"Bo"}]}) };
+        let board = db.save_board(board).unwrap();
+        db.conn.execute("INSERT INTO maps(id,name,data) VALUES('m','Map',?1),('n','Shown',?1)", params![serde_json::json!({"pins":[{"title":"jenny"},{"title":"Jenny","pageId":"x"},{"label":"Jenny"}]}).to_string()]).unwrap();
+
+        assert_eq!(db.rename_links("Jenny", "Jenny Vale", &[open.id.clone(), "n".into()]).unwrap(), vec![p.id.clone()]);
+        let after = db.get_page(&p.id).unwrap().unwrap();
+        assert_eq!(after.body, "[[Jenny Vale]], [[Jenny Vale|She]] and [[Jenny Vale#Past|then]], not [[Jenny Wren]] or ![[Jenny Vale]]x");
+        assert_eq!(after.props, serde_json::json!({"cast":["[[Jenny Vale]]","[[Bo]]"],"note":"Jenny"}));
+        assert_eq!(after.updated, p.updated);
+        assert_eq!(db.get_page(&open.id).unwrap().unwrap().body, "[[Jenny]]");
+        assert_eq!(db.get_page(&other.id).unwrap().unwrap().body, "Jenny");
+        let nodes = db.get_board(&board.id).unwrap().unwrap().data;
+        assert_eq!(nodes, serde_json::json!({"nodes":[{"type":"file","file":"Jenny Vale"},{"type":"text","text":"See [[Jenny Vale]]"},{"type":"file","file":"Bo"}]}));
+        let pins = |id: &str| -> Value { serde_json::from_str(&db.conn.query_row::<String, _, _>("SELECT data FROM maps WHERE id=?1", params![id], |r| r.get(0)).unwrap()).unwrap() };
+        assert_eq!(pins("m"), serde_json::json!({"pins":[{"title":"Jenny Vale"},{"title":"Jenny","pageId":"x"},{"label":"Jenny"}]}));
+        assert_eq!(pins("n")["pins"][0]["title"], "jenny");
+        // Links and search know the new name, and doing it again changes nothing.
+        let renamed = db.save_page(page("Jenny Vale", "")).unwrap();
+        assert!(db.backlinks(&renamed.id).unwrap().iter().any(|b| b.id == p.id));
+        assert!(db.rename_links("Jenny", "Jenny Vale", &[open.id.clone()]).unwrap().is_empty());
+        for bad in ["", "A|B", "A#B", "[A]"] { assert!(db.rename_links("Jenny", bad, &[]).is_err()); }
     }
 
     #[test]

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {original,mapLook,distanceBar,labelLayout} from '../src/lib/maps/cartography.ts';
+import {original,mapLook,distanceBar,labelBox,labelLayout} from '../src/lib/maps/cartography.ts';
 import {defaults,importStyle} from '../src/lib/styleSettings.ts';
 
 test('an old map inherits the campaign, with only explicit map overrides taking priority',()=>{
@@ -25,7 +25,7 @@ test('the scale bar follows a calibrated image width and its unit through zoom',
 test('smart names favour prominent places, reserve marker space and reappear on zoom',()=>{
   const a={id:'a',title:'Lighthouse',x:80,y:120,size:28,priority:0};
   const b={...a,id:'b',x:140,priority:2};
-  assert.deepEqual([...labelLayout([a,b],14)],['b']);
+  assert.deepEqual([...labelLayout([a,b],14)],[['b','below']]);
   assert.equal(labelLayout([a,{...b,x:280}],14).size,2);
   assert.equal(labelLayout([a,{...b,x:90,y:146}],14).has('a'),false);
   assert.equal(labelLayout([a,{...b,title:''}],14).has('a'),true);

@@ -2,6 +2,7 @@ mod updates;
 mod worker;
 mod modules;
 mod moving;
+mod pictures;
 mod sounds;
 mod db;
 mod wayfarer;
@@ -402,6 +403,19 @@ fn move_notes(s: State<AppState>, ids: Vec<String>, type_id: String) -> R<Vec<St
     with_db(&s, |db| db.move_notes(&ids, &type_id))
 }
 
+#[tauri::command(async)]
+fn rename_links(s: State<AppState>, from: String, to: String, skip: Vec<String>) -> R<Vec<String>> {
+    with_db(&s, |db| db.rename_links(&from, &to, &skip))
+}
+
+/// Keep a picture pasted into a note. The bytes are the request's body.
+#[tauri::command(async)]
+fn add_picture(s: State<AppState>, request: tauri::ipc::Request) -> R<String> {
+    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else { return Err("The picture did not arrive in one piece.".into()) };
+    let name = request.headers().get("name").and_then(|v| v.to_str().ok()).map(sounds::decode).unwrap_or_default();
+    pictures::add(&world_dir(&s)?, &name, bytes)
+}
+
 #[tauri::command]
 fn list_pages(s: State<AppState>) -> R<Vec<PageSummary>> {
     with_db(&s, |db| db.list_pages())
@@ -722,6 +736,8 @@ pub fn run() {
             save_type,
             delete_type,
             move_notes,
+            rename_links,
+            add_picture,
             list_pages,
             thread_sources,
             note_facts,

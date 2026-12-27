@@ -8,7 +8,7 @@
   }=$props();
   const icons:Record<string,string>={
     Place:'map-pin',Draw:'pencil',Measure:'ruler',Party:'flag',Roll:'dices',Mist:'cloud-fog',TV:'monitor',Map:'map',
-    Open:'file-text',Beside:'columns-2','Go in':'door-open','Add map':'image-plus',Route:'route',Edit:'pencil',Players:'eye',Remove:'trash-2',
+    Open:'file-text',Beside:'columns-2','Go in':'door-open','Add map':'image-plus',Route:'route',Edit:'pencil',Battlemap:'swords',Players:'eye',Remove:'trash-2',
     Reveal:'eye',Hide:'eye-off',Area:'flame',Build:'brick-wall',Note:'notebook-text'
   };
   const captions:Record<string,string>={Place:'Add pin',TV:'Display',Mist:'Fog',Map:'Map',Beside:'Split', 'Go in':'Enter'};

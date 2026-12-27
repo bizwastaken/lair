@@ -46,6 +46,12 @@ Hover over a Markdown heading and drag the dotted handle onto another heading at
 
 Type / at the start of a line. Try /scene, /todo, /secret, /link or /roll table. Choose a suggestion with Enter or Tab. In the infobox, click the pencil beside a property label to edit its value in place. The linked name still opens the note.
 
+Type [[ and part of a name to link a note. If there is no such note, choose **Create** at the end of the list, or click the link later. Pick what it is, such as a character or a location, and its kind. **Create** makes the note and leaves you where you are. **Create and open** goes to it.
+
+When you rename a note, links to it change with it as soon as you leave the title: in other notes, on boards and maps, and in the notes on battlemaps. The words shown for a link stay as you wrote them. Links are left alone if another note already has the new name.
+
+Paste a picture into the text with Ctrl + V, or right-click and choose **Paste**. It gets a line of its own and is kept in the campaign’s `pictures` folder. Dropping a picture on a note still changes the infobox picture.
+
 The toolbar clock opens **Note history**. Browse recent edits, revisit notes from this session or search **Recovery** by title. Use Alt + ← and Alt + → outside the editor to go back and forward.
 
 For a single note, open **More → Version history**. Preview the saved Markdown and properties, then choose **Recover a copy**. The new note has its own ID. Existing notes, incoming links and relationship records are left alone. Recovered copies do not recreate map pins or relationships. Earlier edits omit embedded portraits and banners to save space.
@@ -358,7 +364,7 @@ In the atlas, search for a map, its parent region, a place or a pin layer. Selec
 
 In **Settings → Built-in modules → Cartography**, or the options button on a world map, set the campaign’s colours, marker shape, lettering, sizes, route lines and territory shading. The campaign style export includes these choices. **Map style** overrides individual choices on one map. **Use campaign style** clears those overrides while keeping the artwork, caption and pins.
 
-Double-click to mark a place, right-click for the wheel, or drag a note onto the map. Drop a picture from your computer on a place to make it the map inside, or on open ground for a new place with its own map. Places stay put until you choose **⋯ → Move places around**. Use the pencil on a place to give it a custom colour, shape or name visibility. Mark a capital as **Prominent** to give its name priority as you zoom out. **Avoid overlaps** hides crowded names until you zoom in or hover. Zoomed out, lesser places on a busy map shrink to dots, and places too close to tell apart share one marker with a count. Click the count to zoom in on them.
+Double-click to mark a place, right-click for the wheel, or drag a note onto the map. Drop a picture from your computer on a place to make it the map inside, or on open ground for a new place with its own map. Places stay put until you choose **⋯ → Move places around**. Use the pencil on a place to give it a custom colour, shape or name visibility. Mark a capital as **Prominent** to give its name priority as you zoom out. **Avoid overlaps** puts each name below, beside or above its marker, wherever there is room, and hides the few that don’t fit until you zoom in or hover. Zoomed out, lesser places on a busy map shrink to dots, and places too close to tell apart share one marker with a count. Click the count to zoom in on them.
 
 **Undo** and **Redo** under **⋯** (Ctrl + Z, Ctrl + Shift + Z, or Cmd on a Mac) step through the last 40 changes to pins, routes, territories, scale and style while the map is open. While you draw, Ctrl + Z removes the last point.
 
@@ -375,6 +381,8 @@ Type a layer name such as Trade or Ruins on a pin. Reuse that name on other pins
 **Show players** puts a picture of the map on the TV with its places, routes, territories and the party. It leaves out hidden layers and anything marked **Keep from players**, which you can set on a place, route or territory. The map stays up to date while it is on the TV, so moving the party moves their flag there too. Names already painted on the artwork are always visible.
 
 Under **Contents → Over the map** you can lay a hex or square grid over the picture, and draw rings around the party for one, two and three days' walk. The rings need a map scale.
+
+To keep a place’s battlemaps with it, use the pencil on the place and open **Battlemaps**. Its card, right-click wheel and menu then open them in the VTT.
 
 Use **Measure → Set scale** to calibrate the map. The distance bar updates as you zoom. You can hide the compass rose on artwork that already has one. Pins, names and routes get smaller as you zoom out. **Map artwork** can show the picture as aged paper or sepia ink. The original image is never changed.
 

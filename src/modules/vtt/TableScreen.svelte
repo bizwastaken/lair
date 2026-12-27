@@ -1,4 +1,5 @@
 <script lang="ts">
+  import {untrack} from 'svelte';
   import {app} from '../../lib/store.svelte';
   import {api} from '../../lib/api';
   import Row from '../../lib/settings/Row.svelte';
@@ -36,6 +37,12 @@
     id=next;
     app.setSetting('tableMap',next).catch(()=>app.notify('Could not remember this battlemap.','error'));
   }
+  // A place in Cartography can open one of its battlemaps while the VTT is in a window of its own.
+  const asked=$derived(String(app.settings.tableMap??''));
+  $effect(()=>{
+    const next=asked;
+    untrack(()=>{if(next&&next!==id&&maps?.some(m=>m.id===next))id=next});
+  });
   /** Save a battlemap and open it, unless told to stay. `scene` is what a new one starts with. */
   async function save(map:BattleMap,{scene,stay}:{scene?:unknown;stay?:boolean}={}){
     if(world!==app.worldPath||busy||!map.name.trim())return;

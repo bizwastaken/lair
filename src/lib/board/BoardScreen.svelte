@@ -14,7 +14,7 @@
   import {readTable} from '../../modules/vtt/tablePrefs';
   import { linkMenu, showMenu, type MenuItem } from '../contextmenu.svelte';
   import LinkInput from '../components/LinkInput.svelte';
-  import { linkTitle } from '../links';
+  import { linkTitle, relinkCards } from '../links';
   import { PRESETS, bounds, colorOf, curve, anchor, edgeGeometry, facing, hit, inside, isImage, nid, type Pt, type Side } from './geometry';
 
   let { id }: { id: string } = $props();
@@ -46,6 +46,15 @@
     edges = b.data?.edges ?? [];
     if (b.data?.view) view = b.data.view;
     else requestAnimationFrame(fit);
+  });
+
+  // A note renamed in a window of its own while this board is open.
+  let heard = app.renamed;
+  $effect(() => {
+    const now = app.renamed;
+    if (!now || now === heard) return;
+    heard = now;
+    untrack(() => (nodes = relinkCards(nodes, now.from, now.to)));
   });
 
   // ----- saving and undo -----

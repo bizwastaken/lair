@@ -18,7 +18,7 @@ export const OPTIONS:Option[]=[
   {tab:'editor',key:'autoPair',label:'Automatically close brackets and quotation marks',hint:'Also adds a matching symbol when you type ** for bold or _ for italics.'},
   {tab:'editor',key:'spellcheck',label:'Check spelling',hint:'Uses the languages set up on this computer.'},
   {tab:'editor',key:'openLocked',label:'Open existing notes in read-only mode',hint:'Unlock a note to edit it. New notes always open for editing.'},
-  {tab:'editor',key:'newNoteType',label:'Default note type for new links',hint:'Applies when you follow a link to a note that does not exist yet.'},
+  {tab:'editor',key:'newNoteType',label:'Default note type for new links',hint:'Chosen first when you make a note from a link.'},
 
   {tab:'core:initiative',section:'Tracker',key:'fightRows',label:'Initiative list size',choices:[['small','Small'],['normal','Normal'],['large','Large']]},
   {tab:'core:initiative',section:'Tracker',key:'fightBudget',label:'Show encounter difficulty',hint:'Display the difficulty and total experience points (XP) above the initiative list.'},

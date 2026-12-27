@@ -66,6 +66,8 @@ src/lib/modules/           core.ts = built-in tools that can be switched off (se
                            the rest runs community modules in a sandbox (see docs/MODULES.md)
 src-tauri/src/modules.rs   Stores community modules in <world>/modules
 src/lib/naming.svelte.ts, components/NameDialog.svelte   askName asks what something new is called before it is saved. app.newPage calls it when it gets no title; null means cancelled
+src/lib/linking.svelte.ts, components/LinkedNote.svelte   askLinked asks what a link to a missing note should become. Use app.offerNote, which saves it without leaving the page
+src/lib/editor/pastePicture.ts   Pictures pasted into the text, kept as files in <world>/pictures (src-tauri/src/pictures.rs)
 src/lib/contextmenu.svelte.ts, menu.ts, components/ContextMenu.svelte   Right-click menus: showMenu(e, items), pageMenu, pointMenu (whatever is under the pointer)
 src/lib/autolink.ts        Unlinked mentions
 src/lib/components/        Screens and shared components
@@ -87,7 +89,7 @@ src-tauri/src/import.rs, updates.rs, wayfarer.rs                                
 
 - **Add data features in three places:** the Rust function in `db.rs` (with a test), the command in `lib.rs`, and the matching method in `LairApi` plus both implementations (`tauri.ts`, `local.ts`). Keep `local.ts` behaviour in step with Rust.
 - **Don't break saved worlds.** Schema changes must be additive (`CREATE TABLE IF NOT EXISTS`, `ALTER TABLE ... ADD COLUMN` guarded by a check). Never drop or rename columns that real worlds use.
-- **Page links are by title.** `[[Title]]` links resolve case-insensitively against page titles. Both `extract_links` (Rust) and `extractLinks` (TS) must agree.
+- **Page links are by title.** `[[Title]]` links resolve case-insensitively against page titles. Both `extract_links` (Rust) and `extractLinks` (TS) must agree. Renaming a note goes through `app.followRename`, which changes notes, boards, maps and settings; `relink` in db.rs and links.ts must agree too. A screen that holds its own copy of linked text listens to `app.renamed`.
 - **Secrets:** `> [!secret]` callouts are DM-only. Anything shown to players (the VTT player view, handouts) must render with `showSecrets: false`.
 - **Styling:** use the CSS variables and primitives in `src/app.css` (`.chip`, `.btn`, `.input`, `.label`, `--bg-*`, `--ink-*`, `--accent`, `--radius`, `--font-display`). Never hard-code colours: palettes swap the variables. Headings use the serif. Keep motion subtle, and never make anyone wait for it: hover and selected colours change at once, and what opens is readable and clickable from the first frame.
 - **Trim colours:** use `--brass`, `--binding` and `--art-accent` for trim, leather and lettering on pictures. They follow the chosen look (`trim` in palettes.ts), so never hard-code gold or blue.

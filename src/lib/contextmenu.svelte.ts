@@ -134,7 +134,7 @@ export function linkMenu(title: string): MenuItem[] {
   if (p) return pageMenu(p.id);
   return [
     { head: title, icon: 'link', hint: 'Not written yet' },
-    { label: 'Create this page', icon: 'plus', run: () => app.openTitle(title) },
+    { label: 'Create this note', icon: 'plus', run: () => void app.offerNote(title) },
     { label: 'Copy link', icon: 'link', run: () => copy(`[[${title}]]`) },
   ];
 }

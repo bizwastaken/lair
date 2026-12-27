@@ -6,6 +6,8 @@ import {campaignStyle} from './styleSettings';
 import {kindOf,type Kind} from './books';
 import {focusPane,noteKey} from './panes.svelte';
 import {askName} from './naming.svelte';
+import {askLinked} from './linking.svelte';
+import {relink, relinkText, unlinkable} from './links';
 import {sessionTitle} from './sessions';
 import {leavePreparation, showTool, toolkit} from './toolkit.svelte';
 import {emptyTabs, restoreTabs, selectTab, closeTab, mergeTabs, takeTab, type Pane} from './noteTabs';
@@ -104,14 +106,53 @@ class AppState {
   noteType = $derived(this.types.find(t=>t.id===this.prefs.newNoteType)?.id??this.types[0]?.id??'lore');
   logRoll(r:Roll){this.sidekick.dice=[r,...this.sidekick.dice].slice(0,30)}
   /** Open editors, so a change made from elsewhere joins what is being typed instead of racing it. */
-  readonly editors=new Map<string,(change:(page:Page)=>void)=>Promise<void>>();
-  async editNote(id:string,change:(page:Page)=>void){
+  readonly editors=new Map<string,(change:(page:Page)=>void|boolean)=>Promise<void>>();
+  /** `change` can return false when there was nothing to change. */
+  async editNote(id:string,change:(page:Page)=>void|boolean){
     const open=this.editors.get(id);
     if(open)return open(change);
     const p=await this.readNote(id);
     if(!p)throw Error('That note does not exist.');
-    change(p);
+    if(change(p)===false)return;
     await this.savePage(p);
+  }
+  /** The last note renamed, for boards and maps that are open while it happens. */
+  renamed=$state.raw<{from:string;to:string}|null>(null);
+  private renames:Promise<void>=Promise.resolve();
+  /** Keep links to a note working after its name changed. `ready` says whether the new name was saved. */
+  followRename(id:string,from:string,to:string,ready:Promise<boolean>){
+    const world=this.worldPath;
+    return this.renames=this.renames.then(async()=>{
+      if(await ready&&world===this.worldPath)await this.moveLinks(id,from,to);
+    }).catch(()=>this.notify(`Some links to “${from}” could not be updated.`,'error'));
+  }
+  private async moveLinks(id:string,from:string,to:string){
+    // Capital letters make no difference to a link.
+    if(from.toLowerCase()===to.toLowerCase())return;
+    const other=(title:string)=>this.pages.find(p=>p.id!==id&&p.title.trim().toLowerCase()===title.toLowerCase());
+    const namesake=other(from);
+    if(namesake){
+      if((await api.backlinks(namesake.id)).length)this.notify(`Links to “${from}” now open your other note with that name.`);
+      return;
+    }
+    if(other(to))return this.notify(`Another note is already called “${to}”, so any links to “${from}” were left as they are.`);
+    if(unlinkable(to))return this.notify(`Links can't use [ ] | or #, so any links to “${from}” were left as they are.`);
+    await Promise.allSettled(this.writes.values());
+    // Notes being written change in their editor, so a later save can't put the old name back.
+    const own=[...new Set([...this.editors.keys(),...this.drafts.keys()])];
+    let count=0;
+    for(const note of own)await this.editNote(note,p=>{
+      const body=relinkText(p.body,from,to),props=relink(p.props,from,to);
+      if(body===p.body&&props===p.props)return false;
+      p.body=body;p.props=props;count++;
+    });
+    const changed=await api.renameLinks(from,to,own);
+    this.renamed={from,to};
+    for(const [key,value] of Object.entries(this.settings))
+      if(relink(value,from,to)!==value)await this.setSetting(key,relink($state.snapshot(value),from,to));
+    if(changed.length)await this.refresh();
+    count+=changed.length;
+    if(count)this.notify(`Links in ${count} ${count===1?'note':'notes'} now say “${to}”.`);
   }
   appendToNote(id:string,text:string){
     return this.editNote(id,p=>{p.body+=(p.body?'\n\n':'')+text});
@@ -120,10 +161,12 @@ class AppState {
   /** Before the app closes: save what was still waiting, and let saves already under way end. */
   async saveAll(){
     await saveWaiting();
+    await this.renames;
     await Promise.allSettled(this.writes.values());
   }
   private async finishWrites(){
     await saveWaiting();
+    await this.renames;
     await Promise.all(this.writes.values());
     if(this.drafts.size)throw Error('Save your unsaved notes before switching campaigns.');
   }
@@ -550,7 +593,27 @@ class AppState {
   openTitle(title: string) {
     const p = this.pageByTitle.get(title.trim().toLowerCase());
     if (p) this.go({ name: 'page', id: p.id });
-    else this.newPage(this.noteType, title.trim());
+    else void this.offerNote(title.trim());
+  }
+
+  /** Ask what a link to nowhere should become, and make it. The page you are on stays open unless you choose to go. */
+  async offerNote(title: string): Promise<Page | null> {
+    const world = this.worldPath;
+    const answer = await askLinked(title);
+    if (!answer || world !== this.worldPath) return null;
+    try {
+      const { typeId, kind } = answer;
+      const type = this.typeById.get(typeId), session = cardTypeIds(this.types).get('session') === typeId;
+      const t = kind ? this.templatesFor(typeId).find((t) => !t.custom && (session ? t.name === kind : t.subtype?.toLowerCase() === kind.toLowerCase())) : undefined;
+      const p = await this.savePage({ type_id: typeId, title, subtype: session ? t?.subtype ?? '' : kind,
+        body: t?.body ?? starterBody(type, session), props: t ? { ...sessionDefaults(t, fmtIso(this.today)), ...templateProps(t) } : {} });
+      if (answer.open) this.go({ name: 'page', id: p.id, edit: true });
+      else this.notify(`Created “${title}”.`);
+      return p;
+    } catch {
+      this.notify('Could not create the note.', 'error');
+      return null;
+    }
   }
 
   /** Without a title, ask for one first. Null means it was cancelled and nothing was made. */
