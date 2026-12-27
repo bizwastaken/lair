@@ -550,7 +550,7 @@ Right-click anywhere and choose **Roll → Encounter** or **Roll → Find**. **M
 
 **Contents → Mist over unexplored land** covers the map. The party clears it as they move. You see through it, but on the TV it is solid and hides the places under it. **Paint** clears or covers it by hand.
 
-A place can show players a question mark instead of its name, for rumours. Set **Players see** on the place. Moves made by dragging the flag leave no footprints unless you enable **Track moves**. Use **Trail** at the bottom of the map to hide or clear existing footprints. **Light** turns the map to dusk or night, with a lantern around the party. The TV shows both.
+A place can show players a question mark instead of its name, for rumours. Edit the place and choose **Only a “?”** under **Players see**, where small pictures show each choice. Moves made by dragging the flag leave no footprints unless you enable **Track moves**. Use **Trail** at the bottom of the map to hide or clear existing footprints. **Light** turns the map to dusk or night, with a lantern around the party. The TV shows both.
 
 ## Calendar
 

@@ -485,7 +485,7 @@
         ...(battles.length?[{label:'Battlemap',...(battles.length>1?{sub:battles.map(b=>({label:b.name,run:()=>void openBattle(b.id)}))}:{run:()=>void openBattle(battles[0].id)})}]:[]),
         {label:'Route',run:()=>plan(undefined,pin)},
         {label:'Edit',run:()=>{ready();sel=pin.id;editing=true}},
-        {label:'Players',sub:([['all','See it'],['rumour','See a “?”'],['none','See nothing']] as const).map(([v,label])=>({label,on:sightOf(pin)===v,run:()=>setSight(pin,v)}))},
+        {label:'Players see',sub:([['all','The place'],['rumour','Only a “?”'],['none','Nothing']] as const).map(([v,label])=>({label,on:sightOf(pin)===v,run:()=>setSight(pin,v)}))},
         {label:'Remove',sub:[{label:'Yes, remove',run:()=>removePin(pin.id)}]},
       ];
     }
@@ -530,7 +530,7 @@
       {label:'Start a route here',icon:'route',run:()=>plan(undefined,pin)},
       {sep:true},
       {label:'Edit place',icon:'pencil',run:()=>{sel=pin.id;editing=true}},
-      ...(['all','rumour','none'] as const).filter(v=>v!==sightOf(pin)).map(v=>({label:v==='all'?'Let players see it':v==='rumour'?'Show players a question mark':'Keep from players',icon:v==='all'?'lock-open':v==='rumour'?'message-circle-question':'lock',run:()=>setSight(pin,v)})),
+      ...(['all','rumour','none'] as const).filter(v=>v!==sightOf(pin)).map(v=>({label:v==='all'?'Show to players':v==='rumour'?'Show players a “?”':'Hide from players',icon:v==='all'?'eye':v==='rumour'?'message-circle-question':'eye-off',run:()=>setSight(pin,v)})),
       {label:'Remove from map',icon:'trash-2',danger:true,confirm:true,run:()=>removePin(pin.id)}
     ]);
   }
@@ -723,8 +723,8 @@
   // Zoomed out on a busy map, lesser places shrink to dots and crowded ones stand behind a neighbour.
   // Everything is out in the open while drawing or moving, so nothing is hard to reach.
   const busy=$derived(present.length>14&&zoom<whole*2.2);
-  const leading=(p:MapPin)=>p.id===sel||p.major||p.nameMode==='always'||p.id===standing?.pin?.id;
-  const minor=(p:MapPin)=>(busy&&!leading(p)&&!p.map)||(look.markerSize+(p.major?6:0))*pinning<15;
+  const leading=(p:MapPin)=>p.id===sel||p.nameMode==='always'||p.id===standing?.pin?.id;
+  const minor=(p:MapPin)=>(busy&&!leading(p)&&!p.map)||look.markerSize*pinning<15;
   const crowd=$derived(drawing||unlocked||adding||placing||posting||carry?.moved||zoom>whole*6?new Map<string,string[]>():gather(present.map(p=>({
     id:p.id,x:p.x*nat.w*zoom,y:p.y*nat.h*zoom,priority:leading(p)?2:p.map?1:0
   })),Math.max(9,(busy?17:look.markerSize*.72)*pinning)));
@@ -740,7 +740,7 @@
     view={k,x:size.w/2-x*nat.w*k,y:size.h/2-y*nat.h*k};
     touch();
   }
-  const markerSize=(pin:MapPin)=>minor(pin)?Math.max(8,Math.min(13,(look.markerSize+(pin.major?6:0))*pinning*.8)):(look.markerSize+(pin.major?6:0))*pinning;
+  const markerSize=(pin:MapPin)=>minor(pin)?Math.max(8,Math.min(13,look.markerSize*pinning*.8)):look.markerSize*pinning;
   const nameSize=$derived(Math.max(11,look.textSize*(.62+.38*pinning)));
   // The dots of a busy map have smaller names, so more of them fit.
   const dotName=$derived(Math.max(11,nameSize*.86));
@@ -753,7 +753,7 @@
     // The party's flag flies to the right of the place they are at.
     ...(standing?[{id:'',title:'',priority:0,size:44*Math.max(.5,pinning),x:standing.x*nat.w*zoom+flagShift+20*Math.max(.5,pinning),y:standing.y*nat.h*zoom}]:[]),
     ...markers.map(p=>({...markOf(p),id:p.id,...(p.nameMode==='hover'&&{title:''}),
-      priority:p.nameMode==='always'?3:p.major?2:p.map?1:pageOf(p)?.5:0}))
+      priority:p.nameMode==='always'?3:p.map?1:pageOf(p)?.5:0}))
   ],nameSize,look.lettering==='smallcaps',['below','right','left','above']):new Map<string,Side>());
   function quiet(p:MapPin){
     if(p.id===sel||p.nameMode==='always')return false;
@@ -1026,6 +1026,13 @@
     touch();
   }
 
+  /** The land around the selected place, for the small pictures of what players see. */
+  const peek=$derived.by(()=>{
+    if(!selected||!map?.image||!nat.w)return;
+    const wide=640,tall=wide*aspect,box=[92,62];
+    const from=(at:number,all:number,part:number)=>Math.round(-Math.max(0,Math.min(all-part,at*all-part/2)))+'px';
+    return {url:mapStill(map.image),size:wide+'px '+Math.round(tall)+'px',at:from(selected.x,wide,box[0])+' '+from(selected.y,tall,box[1])};
+  });
   const sightOf=(pin:MapPin)=>pin.secret?'none':pin.rumour?'rumour':'all';
   function setSight(pin:MapPin,v:'all'|'rumour'|'none'){
     pin.secret=v==='none'||undefined;pin.rumour=v==='rumour'||undefined;touch();
@@ -1406,7 +1413,7 @@
               {@const title=nameOf(pin)}
               {@const more=crowd.get(pin.id)?.length??0}
               <button
-                class="pin" class:quiet={quiet(pin)} class:major={pin.major} class:small class:secret={pin.secret} class:rumour={pin.rumour&&!pin.secret} data-shape={shape} data-side={readable.get(pin.id)} data-pin={pin.id}
+                class="pin" class:quiet={quiet(pin)} class:small class:secret={pin.secret} class:rumour={pin.rumour&&!pin.secret} data-shape={shape} data-side={readable.get(pin.id)} data-pin={pin.id}
                 style:--name-size={small?dotName+'px':undefined}
                 style:--size={(shape==='dot'&&!small?markerSize(pin)*.55:markerSize(pin))+'px'} aria-label={(title||'Unnamed place')+(more?', and '+more+' more close by':'')}
                 onpointerenter={()=>hoverId=pin.id} onpointerleave={()=>hoverId=''}
@@ -1638,11 +1645,17 @@
             {/key}
             <div class="sight">
               <span class="cap">Players see</span>
-              <div class="trio" role="group" aria-label="Players see">
-                {#each [['all','eye','The place'],['rumour','message-circle-question','A “?” only'],['none','eye-off','Nothing']] as [key,icon,name]}
-                  <button type="button" aria-pressed={sightOf(selected)===key} onclick={()=>setSight(selected!,key as 'all')}><Icon name={icon} size={15}/>{name}</button>
+              <div class="views" role="group" aria-label="Players see" style:--shot={peek&&'url("'+peek.url+'")'} style:--shot-size={peek?.size} style:--shot-at={peek?.at}>
+                {#each [['all','The place'],['rumour','Only a “?”'],['none','Nothing']] as [key,name]}
+                  <button type="button" aria-pressed={sightOf(selected)===key} onclick={()=>setSight(selected!,key as 'all')}>
+                    <span class="view" aria-hidden="true">
+                      {#if key==='all'}<i style:background={colorOf(selected)}></i><b>{nameOf(selected)||'Name'}</b>
+                      {:else if key==='rumour'}<b class="unknown">?</b>{/if}
+                    </span>{name}
+                  </button>
                 {/each}
               </div>
+              <small>{sightOf(selected)==='none'?'Only you see this place.':sightOf(selected)==='rumour'?'Players know something is here, but not what it is.':'Players see the marker and its name.'}</small>
             </div>
             <details class="nested marker"><summary><span class="mini" style:background={colorOf(selected)} data-ink={inkOn(colorOf(selected))}><Icon name={symbolOf(selected)} size={13}/></span>Marker<em>Icon, colour and shape</em><Icon name="chevron-down" size={14}/></summary>
               <span class="cap">Icon</span>
@@ -1666,8 +1679,6 @@
                   <button type="button" aria-pressed={selected.shape===key} title={key?undefined:'The same as the rest of the map'} onclick={()=>{selected!.shape=key as MapPin['shape'];touch()}}>{#if key}<i class={key}></i>{/if}{name}</button>
                 {/each}
               </div>
-              <div class="line">Larger marker<Switch label="Larger marker" on={!!selected.major} change={on=>{selected!.major=on;touch()}}/></div>
-              <small class="under">Its name also shows first when places are close together.</small>
               <label class="line">Show the name<select class="input" aria-label="Show the name" bind:value={selected.nameMode} onchange={touch}>
                 <option value={undefined}>Same as the map</option><option value="always">Always</option><option value="hover">When pointed at</option>
               </select></label>
@@ -1708,7 +1719,7 @@
               <button class="btn small ghost danger" onclick={() => removePin(selected.id)}><Icon name="trash-2" size={13}/>Remove from map</button>
             </div>
           {:else}
-            <div class="card-head"><PlaceHead kind={(pg?.subtype||t?.name||'Place')+(selected.secret?' · DM only':selected.rumour?' · rumour':'')} title={nameOf(selected)||'Unnamed place'} icon={symbolOf(selected)}
+            <div class="card-head"><PlaceHead kind={(pg?.subtype||t?.name||'Place')+(selected.secret?' · Hidden from players':selected.rumour?' · Players see “?”':'')} title={nameOf(selected)||'Unnamed place'} icon={symbolOf(selected)}
               colour={colorOf(selected)} picture={pg?.banner?app.asset(pg.banner):''}/></div>
             {#if pg?.summary}<p class="sum">{pg.summary}</p>{/if}
             {#if facts.length}
@@ -1880,14 +1891,12 @@
   .editing .pin{cursor:crosshair}
   .unlocked .pin{cursor:move}
   .unlocked .pin .seal{outline:2px dashed var(--on-art);outline-offset:2px}
-  .pin.major .seal{box-shadow:0 0 0 2px var(--chart-ink),0 3px 8px #0008}
   .pin:is(:hover,:focus-visible,.sel) .seal{outline:3px solid var(--accent);outline-offset:1px}
   /* A place you can go into has a second ring. */
   .pin.nested .seal{box-shadow:0 0 0 2px var(--pc),0 0 0 4px var(--on-art),0 3px 8px #0009}
   .pin.secret .seal{border-style:dashed;opacity:.86}
   .pin.rumour::after{content:'?';position:absolute;left:calc(var(--size)*.28);bottom:calc(var(--size)*.72);width:15px;font:700 11px/15px var(--font-ui);text-align:center;border-radius:50%;background:var(--chart-paper);color:var(--chart-ink)}
   .pin.small .seal{border-width:1.5px}
-  .pin.small.major .seal{box-shadow:0 0 0 1px var(--chart-ink)}
   /* A small marker still gives the pointer something to hit. */
   .pin.small::before{content:'';position:absolute;left:-11px;top:-11px;width:22px;height:22px}
   .pin.quiet:not(:hover,:focus-visible) .pl,.pin:has(.peek) .pl{visibility:hidden}
@@ -1978,11 +1987,15 @@
   .check input{accent-color:var(--accent)}
   .cap{display:block;margin-bottom:6px;font:600 12.5px var(--font-ui);color:var(--ink-2)}
   .sight{padding:2px 0 6px}
-  .trio{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--line-strong);border-radius:var(--radius-sm);overflow:hidden}
-  .trio button{display:grid;justify-items:center;gap:3px;padding:7px 4px;font:500 12.5px var(--font-ui);color:var(--ink-2)}
-  .trio button+button{border-left:1px solid var(--line)}
-  .trio button:hover,.forms button:hover,.auto:hover{background:var(--accent-soft)}
-  .trio button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink)}
+  .sight small{display:block;margin-top:7px}
+  .views{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  .views button{display:grid;gap:6px;padding:4px 4px 7px;border:1px solid var(--line-strong);border-radius:var(--radius-sm);font:500 12px var(--font-ui);text-align:center;color:var(--ink-2)}
+  .views button[aria-pressed=true]{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent);background:var(--accent-soft);color:var(--ink);font-weight:600}
+  .view{height:62px;overflow:hidden;display:grid;align-content:center;justify-items:center;gap:3px;border-radius:calc(var(--radius-sm)*.6);background:var(--shot,none) var(--shot-at,0 0)/var(--shot-size,cover) no-repeat var(--chart-paper)}
+  .view i{width:11px;height:11px;border-radius:50%;border:2px solid var(--on-art)}
+  .view b{max-width:92%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:1px 7px;border-radius:99px;font:600 10.5px/1.4 var(--font-display);background:var(--chart-paper);color:var(--chart-ink)}
+  .view .unknown{padding:0;width:22px;font-size:14px;line-height:22px}
+  .views button:hover,.forms button:hover,.auto:hover{background:var(--accent-soft)}
   .place .nested{padding:0;border-top:1px solid var(--line)}
   .place .nested+.nested{margin-top:-8px}
   .place .nested[open]{padding-bottom:13px}
@@ -1991,7 +2004,6 @@
   .nested>:is(small,.input,.btn,.line){margin-top:9px}
   .place .nested>summary+small{margin-top:-2px}
   .nested>small{display:block;font:12.5px/1.45 var(--font-ui);color:var(--ink-2)}
-  .place .nested>.under{margin:-2px 0 0}
   .nested>.btn{width:100%}
   .nested>.input{width:100%;height:31px;padding:0 8px;font-size:13px}
   .nested .line{font-size:13px;min-height:31px}

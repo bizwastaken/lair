@@ -66,7 +66,7 @@
     <ul class:off={off.has(layer)}>
       {#each pins as pin (pin.id)}
         <li><button class="row" class:on={pin.id===selected} onclick={()=>locate(pin)} oncontextmenu={e=>pinMenu(e,pin)}>
-          <i style:background={colourOf(pin)}></i><span>{nameOf(pin)||'Unnamed place'}</span><small>{pin.secret?'DM only':pin.rumour?'Rumour':kindOf(pin)}</small>
+          <i style:background={colourOf(pin)}></i><span>{nameOf(pin)||'Unnamed place'}</span><small>{pin.secret?'DM only':pin.rumour?'Players see “?”':kindOf(pin)}</small>
         </button></li>
       {/each}
     </ul>

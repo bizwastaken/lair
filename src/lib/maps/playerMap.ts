@@ -116,7 +116,7 @@ export async function playerMap(src:string,moves:boolean,data:WorldMap['data'],p
     pen.globalAlpha=1;pen.fillStyle=ink(look.finish.ink);pen.fillText(text,cx,y+px*.05);
   };
   for(const pin of pins){
-    const x=pin.x*w,y=pin.y*h,r=(pin.major?11:8)*u;
+    const x=pin.x*w,y=pin.y*h,r=8*u;
     if(pin.rumour){plate('?',x,y,22*u);continue}
     pen.beginPath();pen.arc(x,y,r,0,Math.PI*2);
     pen.fillStyle=ink(colour(pin));pen.fill();
@@ -133,8 +133,8 @@ export async function playerMap(src:string,moves:boolean,data:WorldMap['data'],p
     }
   }
   // Where names would cover each other, the more important place keeps its own.
-  const room=labelLayout(pins.map(p=>({id:p.id,x:p.x*w/u,y:p.y*h/u+9,size:18,title:p.rumour?'':name(p),priority:p.major?2:p.map?1:0})),18);
-  if(look.names)for(const pin of pins)if(!pin.rumour&&name(pin)&&room.has(pin.id))plate(name(pin),pin.x*w,pin.y*h+(pin.major?29:25)*u,(pin.major?19:16)*u);
+  const room=labelLayout(pins.map(p=>({id:p.id,x:p.x*w/u,y:p.y*h/u+9,size:18,title:p.rumour?'':name(p),priority:p.map?1:0})),18);
+  if(look.names)for(const pin of pins)if(!pin.rumour&&name(pin)&&room.has(pin.id))plate(name(pin),pin.x*w,pin.y*h+25*u,16*u);
   if(party){
     const x=party.x*w+10*u,y=party.y*h;
     pen.strokeStyle='#fff';pen.lineWidth=7*u;pen.beginPath();pen.moveTo(x,y);pen.lineTo(x,y-48*u);pen.stroke();

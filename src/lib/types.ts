@@ -148,7 +148,6 @@ export interface BoardSummary {
 /** A pin on a map. x and y are fractions of the image (0..1). */
 export interface MapPin {
   layer?:string;
-  major?:boolean;
   nameMode?:'always'|'hover';
   shape?:import('./maps/cartography').MapLook['marker'];
   pageId?: string;
