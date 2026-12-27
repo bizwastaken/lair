@@ -3,6 +3,7 @@
   import {comboLabel,comboOf,comboProblem} from '../hotkeys';
   import {hotkeys,isMac} from '../shortcuts.svelte';
   import Icon from '../components/Icon.svelte';
+  import Group from './Group.svelte';
   let {query=''}:{query?:string}=$props();
   let filter=$state('');
   let recording=$state('');
@@ -28,11 +29,11 @@
     if(!problem)save(id,combo);
   }
 </script>
-<h2>Hotkeys</h2>
-<p class="lead">Choose a shortcut, then press the new keys. {isMac?'Alt is the Option (⌥) key.':''}</p>
+<h2>Keyboard shortcuts</h2>
+<p class="lead">To change a shortcut, select it and press the new keys. {isMac?'Alt is the Option (⌥) key.':''}</p>
 {#if !query}<input class="input" type="search" placeholder="Filter by action or keys…" aria-label="Filter hotkeys" bind:value={filter}/>{/if}
 {#each groups as group}
-  <h3>{group}</h3>
+  <Group title={group}>
   {#each shown.filter(k=>k.group===group) as k (k.id)}
     <div class="row">
       <span class="name">{k.label}</span>
@@ -47,6 +48,7 @@
       <button class="btn small ghost icon" title="Remove shortcut" aria-label={'Remove shortcut for '+k.label} disabled={!k.combo} onclick={()=>save(k.id,'')}><Icon name="x" size={13}/></button>
     </div>
   {/each}
+  </Group>
 {:else}<p class="lead">No matching actions.</p>{/each}
 <style>
   .row{display:flex;align-items:center;gap:6px;min-height:43px;border-top:1px solid var(--line);font-size:14px}

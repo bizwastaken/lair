@@ -5,6 +5,7 @@
   import {CONDITIONS,initiative} from '../tools/initiative.svelte';
   import {CONDITION_HELP} from '../tools/damage';
   import {NAME_LENGTH,nameProblem} from '../tools/ownConditions';
+  import Group from './Group.svelte';
   import Row from './Row.svelte';
   initiative.sync();
   /** The one being written: its name, '' for a new one. */
@@ -26,15 +27,15 @@
     <div><button class="btn small primary" type="submit">Save</button><button class="btn small" type="button" onclick={()=>writing=undefined}>Cancel</button></div>
   </form>
 {/snippet}
-<h3>Conditions</h3>
-<p class="lead">Use the eye to leave a condition out of the lists. Your choices are saved with this campaign.</p>
+<Group title="Conditions" text="Select the eye to hide a condition you don’t use. This applies to this campaign only.">
 {#each CONDITIONS as k}
   {@const off=initiative.hidden.includes(k)}
   <div class:off><Row label={k} hint={CONDITION_HELP[k]}>
     <button class="btn icon ghost" title={off?'Show':'Hide'} aria-label={(off?'Show ':'Hide ')+k} onclick={()=>initiative.hideCondition(k,!off)}><Icon name={off?'eye-off':'eye'} size={16}/></button>
   </Row></div>
 {/each}
-<h3>Your own conditions</h3>
+</Group>
+<Group title="Your own conditions">
 {#each initiative.own as c (c.name)}
   {#if writing===c.name}{@render form()}
   {:else}
@@ -46,9 +47,10 @@
 {/each}
 {#if writing===''}{@render form()}
 {:else}<Row label="New condition" hint="Spells and effects you track often, such as Hex or Bless."><button class="btn small" onclick={()=>write()}>Add condition</button></Row>{/if}
+</Group>
 <style>
   .off{opacity:.55}
-  form{display:grid;gap:7px;padding:10px 0;border-bottom:1px solid var(--line)}
+  form{display:grid;gap:7px;padding:12px 0;border-top:1px solid var(--line)}
   form .input{width:100%;margin:0;resize:vertical}
   form div{display:flex;gap:6px}
 </style>

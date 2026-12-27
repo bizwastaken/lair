@@ -6,6 +6,7 @@
   import {mapLook,type MapLook} from '../maps/cartography';
   import MapAppearance from '../maps/MapAppearance.svelte';
   import MapSample from '../maps/MapSample.svelte';
+  import Group from './Group.svelte';
   import Row from './Row.svelte';
   import Conditions from './Conditions.svelte';
   import SongFolders from './SongFolders.svelte';
@@ -41,14 +42,15 @@
   <div class="maps"><MapAppearance value={app.style.cartography} live={false} change={saveMaps}/><MapSample look={app.style.cartography}/></div>
   <button class="btn small" onclick={()=>saveMaps(null)}>Restore map defaults</button>
 {/if}
-<h3>More</h3>
+<Group title="More">
 {#if reads}
   <Row label="Your library" hint={compendium.starter?'You are using the free D&D rules. Choose the folder with your own compendium.json.gz or Rules folder to use those instead.':app.device.library??'Choose the folder with your compendium.json.gz.'}><button class="btn small" disabled={!canChoose()} onclick={chooseLibrary}>Choose folder</button></Row>
 {/if}
-{#if id==='vtt'}<Row label="Settings for one battlemap" hint="The grid, fog, light, weather and player screen are under Settings in the VTT."><button class="btn small" onclick={()=>{app.settingsOpen=null;app.go({name:'table'})}}>Open the VTT</button></Row>{/if}
+{#if id==='vtt'}<Row label="Settings for one battlemap" hint="Open the map in the VTT, then select Settings to change its grid, party and scenery."><button class="btn small" onclick={()=>{app.settingsOpen=null;app.go({name:'table'})}}>Open the VTT</button></Row>{/if}
 {#if id==='travel'}<Row label="Calendar" hint="Months, weekdays, moons and ages."><button class="btn small" onclick={()=>go('calendar')}>Calendar settings</button></Row>{/if}
 {#if tool}<Row label="Keyboard shortcut" hint={keys?'Opens '+module!.name+' with '+keys+'.':'None set.'}><button class="btn small" onclick={()=>go('hotkeys')}>Change</button></Row>{/if}
-<Row label="Reset these options" hint="Restores this page’s default settings."><button class="btn small" disabled={!options.some(changed)} onclick={()=>saveOptions(options.filter(changed).map(o=>[o,usualOf(o)]))}>Reset</button></Row>
+<Row label="Restore defaults" hint="Puts every option on this page back to how it started."><button class="btn small" disabled={!options.some(changed)} onclick={()=>saveOptions(options.filter(changed).map(o=>[o,usualOf(o)]))}>Restore</button></Row>
+</Group>
 {#if reads&&compendium.starter}
   <p class="credit">The free rules include material from the System Reference Document 5.2.1 (“SRD 5.2.1”) by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode. Gamemaster changed its layout, not its wording.</p>
 {/if}

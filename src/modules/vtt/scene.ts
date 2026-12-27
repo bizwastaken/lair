@@ -31,6 +31,12 @@ export interface Scene {
 export function freshSight<T extends Partial<Scene>|undefined>(kept:T):T{
   return kept&&!kept.rev&&!kept.sight?{...kept,sight:kept.unit==='m'?18:60}:kept;
 }
+/** Five feet are 1.5 metres on every D&D map, so a square and what the party sees stay as large as they were. */
+export function changeUnit(scene:Pick<Scene,'unit'|'feet'|'sight'>,unit:Scene['unit']):Partial<Scene>{
+  if(unit===scene.unit)return {};
+  const turn=(n:number)=>+(unit==='m'?n*.3:n/.3).toFixed(2);
+  return {unit,feet:turn(scene.feet),sight:turn(scene.sight)};
+}
 export function newScene():Scene {
   return {diagonal:'single',grid:24,dx:0,dy:0,show:true,snap:true,feet:5,opacity:44,labels:false,areas:[],notes:[],walls:[],tokens:[],fog:false,strokes:[],sight:60,rev:1,
     unit:'ft',gridInk:'',gridWidth:100,bars:true,clears:true,blocks:true,light:'day',lightStrength:70,weather:'none',weatherStrength:70,wind:20,scenery:'valley'};

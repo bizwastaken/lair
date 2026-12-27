@@ -1208,7 +1208,7 @@
     </div>
   </div>
   {#if settings}
-    <VttSettings bind:scene own={!!app.settings[ownScenery]} {save} {basics} onclose={()=>settings=false}
+    <VttSettings bind:scene own={typeof app.settings[ownScenery]==='string'?app.settings[ownScenery] as string:''} {save} {basics} onclose={()=>settings=false}
       align={()=>{mode('Move');settings=false;gridOpen=aligning=true}}
       start={()=>app.setSetting('vttStartV1',startFrom($state.snapshot(scene))).then(()=>app.notify('New battlemaps will use these settings.')).catch(()=>app.notify('Could not save that.','error'))}/>
   {/if}

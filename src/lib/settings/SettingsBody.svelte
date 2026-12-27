@@ -9,6 +9,7 @@
   import CommunityModules from './CommunityModules.svelte';
   import CoreModules from './CoreModules.svelte';
   import General from './General.svelte';
+  import Group from './Group.svelte';
   import Hotkeys from './Hotkeys.svelte';
   import ModuleOptions from './ModuleOptions.svelte';
   import NoteTypes from './NoteTypes.svelte';
@@ -34,8 +35,8 @@
   const sizeFound=$derived(query.length>2&&'size on this computer zoom scale laptop screen bigger smaller larger interface'.includes(query));
   const found=$derived(query?OPTIONS.filter(o=>[o.tab,...o.also??[]].some(t=>!t.startsWith('core:')||app.moduleOn(t.slice(5)))&&[o.label,o.hint,o.section,label(o.tab)].join(' ').toLowerCase().includes(query)):[]);
   const PAGES:Record<string,string>={general:'version update startup github',campaign:'world name kind secrets folder switch assets library',
-    look:'appearance style theme palette colour accent font text size spacing width heading infobox hints calm banner backdrop artwork corners',hotkeys:'keyboard shortcuts keys',
-    types:'properties fields template icons colours sidebar categories hide reorder rename',calendar:'months weekdays moons eras today date',core:'plugins tools switch off '+CORE_MODULES.map(m=>m.name).join(' '),
+    look:'appearance style theme palette colour accent font text size spacing width heading infobox hints calm banner backdrop artwork corners',hotkeys:'hotkeys keyboard shortcuts keys',
+    types:'properties fields template icons colours sidebar categories hide reorder rename',calendar:'months weekdays moons eras today date',core:'built-in modules plugins tools options switch off '+CORE_MODULES.map(m=>m.name).join(' '),
     community:'plugins beta install permissions'};
   const pages=$derived(query?SETTINGS_TABS.filter(t=>(t.label+' '+(PAGES[t.id]??'')).toLowerCase().includes(query)):[]);
   function label(id:string){return SETTINGS_TABS.find(t=>t.id===id)?.label??CORE_MODULES.find(m=>'core:'+m.id===id)?.name??''}
@@ -68,7 +69,7 @@
         {/each}
         {#if sizeFound}<div class="hit"><small>General</small><ScreenSize/></div>{/if}
         {#if pages.length}
-          <h3>Pages</h3>
+          <h3>Settings pages</h3>
           {#each pages as t (t.id)}<button class="page" onclick={()=>open(t.id)}><Icon name={t.icon} size={16}/>{t.label}<Icon name="chevron-right" size={14}/></button>{/each}
         {/if}
         {#if !found.length&&!pages.length&&!sizeFound}<p class="lead">No settings match “{search.trim()}”.</p>{/if}
@@ -86,10 +87,11 @@
           {#each communityTabs.filter(m=>'community:'+m.id===tab) as m (m.id)}<ModuleOptions manifest={m}/>{/each}
         {:else if tab.startsWith('core:')}{#key tab}<ToolPage id={tab.slice(5)}/>{/key}
         {:else}<h2>{label(tab)}</h2>{/if}
-        {#if tab==='general'}<ScreenSize/>{/if}
         {#if !tab.startsWith('core:')}{#each sections as section}
-          {#if section}<h3>{section}</h3>{/if}
-          {#each options.filter(o=>o.section===section) as o (o.key)}<OptionRow option={o}/>{/each}
+          <Group title={section}>
+            {#if tab==='general'&&section==='Display'}<ScreenSize/>{/if}
+            {#each options.filter(o=>o.section===section) as o (o.key)}<OptionRow option={o}/>{/each}
+          </Group>
         {/each}{/if}
       {/if}
     </section>

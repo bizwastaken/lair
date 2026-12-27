@@ -20,6 +20,7 @@
   import { api } from '../api';
   import type { MapPin, MapSummary, WorldMap } from '../types';
   import Icon from '../components/Icon.svelte';
+  import Switch from '../settings/Switch.svelte';
   import Wheel from '../components/Wheel.svelte';
   import {zoomFactor,type Choice} from '../wheel';
   import MapMist from './MapMist.svelte';
@@ -1161,11 +1162,11 @@
   });
   // The card opens beside its place and stays there while the map moves.
   let cardHeight=$state(0);
-  const beside320=$derived.by(()=>{
+  const cardSpot=$derived.by(()=>{
     if(!selected||size.w<650)return;
     const x=view.x+selected.x*nat.w*view.k,y=view.y+selected.y*nat.h*view.k,gap=markerSize(selected)/2+14;
-    const right=size.w-16-(panel?348:0),left=x+gap+320<=right?x+gap:x-gap-320;
-    return {left:Math.max(16,Math.min(right-320,left)),top:Math.max(barHeight+28,Math.min(size.h-cardHeight-76,y-markerSize(selected)-34))};
+    const right=size.w-16-(panel?348:0),left=x+gap+340<=right?x+gap:x-gap-340;
+    return {left:Math.max(16,Math.min(right-340,left)),top:Math.max(barHeight+28,Math.min(size.h-cardHeight-76,y-markerSize(selected)-34))};
   });
 
   // What players may see, drawn as a picture for the TV. It is redrawn while it stays up there.
@@ -1624,32 +1625,71 @@
       {#if selected&&!drawing}
         {@const pg = pageOf(selected)}
         {@const t = pg ? app.typeById.get(pg.type_id) : undefined}
-        <div class="card float place" class:docked={!beside320} bind:offsetHeight={cardHeight} style:left={beside320&&beside320.left+'px'} style:top={beside320&&beside320.top+'px'}>
+        <div class="card float place" class:docked={!cardSpot} bind:offsetHeight={cardHeight} style:left={cardSpot&&cardSpot.left+'px'} style:top={cardSpot&&cardSpot.top+'px'}>
           <div class="corner">
             {#if !editing}<button title="Edit place" onclick={()=>editing=true}><Icon name="pencil" size={14}/></button>{/if}
             <button title="Close place" onclick={()=>{sel=null;editing=false}}><Icon name="x" size={15}/></button>
           </div>
           {#if editing}
-            <h3 class="display">{pg?'Edit place':'Place'}</h3>
+            <h3 class="display">Place details</h3>
             {#key selected.id}
               {@const target=selected}
               <PinLink pin={target} page={pg} finish={()=>editing=false} rename={value=>{target.label=value;touch()}} attach={p=>attach(target,p)}/>
             {/key}
-            <details class="nested" open={!!child}>
-              <summary><Icon name="map" size={14}/>{child?.name||'Map inside'}<Icon name="chevron-down" size={14}/></summary>
-              <label class="line">Map inside
+            <div class="sight">
+              <span class="cap">Players see</span>
+              <div class="trio" role="group" aria-label="Players see">
+                {#each [['all','eye','The place'],['rumour','message-circle-question','A “?” only'],['none','eye-off','Nothing']] as [key,icon,name]}
+                  <button type="button" aria-pressed={sightOf(selected)===key} onclick={()=>setSight(selected!,key as 'all')}><Icon name={icon} size={15}/>{name}</button>
+                {/each}
+              </div>
+            </div>
+            <details class="nested marker"><summary><span class="mini" style:background={colorOf(selected)} data-ink={inkOn(colorOf(selected))}><Icon name={symbolOf(selected)} size={13}/></span>Marker<em>Icon, colour and shape</em><Icon name="chevron-down" size={14}/></summary>
+              <span class="cap">Icon</span>
+              <div class="marks">
+                <button class="auto" class:on={!selected.symbol} title="Choose the icon from the note" onclick={()=>{selected!.symbol=undefined;touch()}}>Auto</button>
+                {#each marks as symbol}
+                  <button class:on={symbol===selected.symbol} title={symbol.replaceAll('-',' ')} onclick={()=>{selected.symbol=symbol;touch()}}><Icon name={symbol} size={16}/></button>
+                {/each}
+              </div>
+              <span class="cap">Colour</span>
+              <div class="sw">
+                <button class="auto" class:on={!selected.color} title="Choose the colour from the note" onclick={()=>{selected!.color=undefined;touch()}}>Auto</button>
+                {#each SWATCHES.slice(1) as c}
+                  <button class="s" class:on={selected.color===c} style:background={c} title={inks.find(i=>i[1]===c)?.[0]??'Ink'} onclick={() => ((selected.color = c), touch())}></button>
+                {/each}
+                <input type="color" aria-label="Another colour" title="Another colour" value={colorOf(selected).startsWith('#')?colorOf(selected):inks[0][1]} onchange={e=>{selected!.color=e.currentTarget.value;touch()}}/>
+              </div>
+              <span class="cap">Shape</span>
+              <div class="forms" role="group" aria-label="Shape">
+                {#each [[undefined,'Auto'],['seal','Round'],['drop','Drop'],['shield','Shield'],['dot','Dot']] as [key,name]}
+                  <button type="button" aria-pressed={selected.shape===key} title={key?undefined:'The same as the rest of the map'} onclick={()=>{selected!.shape=key as MapPin['shape'];touch()}}>{#if key}<i class={key}></i>{/if}{name}</button>
+                {/each}
+              </div>
+              <div class="line">Larger marker<Switch label="Larger marker" on={!!selected.major} change={on=>{selected!.major=on;touch()}}/></div>
+              <label class="line">Show the name<select class="input" aria-label="Show the name" bind:value={selected.nameMode} onchange={touch}>
+                <option value={undefined}>Same as the map</option><option value="always">Always</option><option value="hover">When pointed at</option>
+              </select></label>
+              <label class="line">Show the marker<select class="input" aria-label="Show the marker" bind:value={selected.range} onchange={touch}><option value={undefined}>At every zoom</option>{#each Object.entries(ranges) as [key,name]}<option value={key}>{name}</option>{/each}</select></label>
+              <label class="line">Group<input class="input" list="pin-layers" maxlength="64" placeholder="For example, Trade" bind:value={selected.layer} oninput={touch}/></label>
+              <datalist id="pin-layers">{#each layers as [key]}<option value={key}></option>{/each}</datalist>
+              <small>Show or hide a whole group under Contents.</small>
+            </details>
+            <details class="nested">
+              <summary><Icon name="map" size={15}/>Map inside<em>{child?.name||'None'}</em><Icon name="chevron-down" size={14}/></summary>
+              <small>Another map that opens from this place, such as the streets of a town.</small>
               <select class="input" aria-label="Map inside" bind:value={selected.map} onchange={touch}>
                 <option value={undefined}>None</option>
                 {#each all.filter(m=>!blocked.has(m.id)||m.id===selected?.map) as m (m.id)}<option value={m.id}>{m.name}</option>{/each}
               </select>
-            </label>
-            {#if !child}<button class="btn small" disabled={creating} onclick={()=>createInside(selected!)}>Add a new map inside</button>{/if}
+              {#if !child}<button class="btn small" disabled={creating} onclick={()=>createInside(selected!)}><Icon name="image-plus" size={14}/>Add a new map</button>{/if}
             </details>
             {#if app.moduleOn('vtt')}
               {@const linked=battlesOf(selected)}
               {@const more=(battlemaps??[]).filter(m=>!linked.includes(m))}
-              <details class="nested battles" open={!!linked.length}>
-                <summary><Icon name="swords" size={14}/>Battlemaps<Icon name="chevron-down" size={14}/></summary>
+              <details class="nested battles">
+                <summary><Icon name="swords" size={15}/>Battlemaps<em>{linked.length>1?linked.length+' linked':linked[0]?.name??'None'}</em><Icon name="chevron-down" size={14}/></summary>
+                <small>Maps for fights here. They open in the VTT.</small>
                 {#each linked as b (b.id)}
                   <div class="line"><span>{b.name}</span><button class="btn icon small ghost" title={'Unlink '+b.name} onclick={()=>setBattles(selected!,linked.filter(m=>m!==b).map(m=>m.id))}><Icon name="x" size={14}/></button></div>
                 {/each}
@@ -1658,41 +1698,13 @@
                     <option value="" disabled>Add a battlemap…</option>
                     {#each more as m (m.id)}<option value={m.id}>{m.name}</option>{/each}
                   </select>
-                {:else if battlemaps&&!linked.length}<small>Battlemaps you add in the VTT can be linked here.</small>{/if}
+                {:else if battlemaps&&!linked.length}<small>You have no battlemaps yet. Add one in the VTT first.</small>{/if}
               </details>
             {/if}
-            <label class="line">Players see
-              <select class="input" aria-label="Players see" value={sightOf(selected)} onchange={e=>setSight(selected!,e.currentTarget.value as 'all')}>
-                <option value="all">The place</option><option value="rumour">A question mark</option><option value="none">Nothing</option>
-              </select>
-            </label>
-            <details class="extra marker"><summary><Icon name="map-pin" size={14}/>Marker settings<Icon name="chevron-down" size={14}/></summary>
-              <label class="check"><input type="checkbox" bind:checked={selected.major} onchange={touch}/>Prominent</label>
-              <div class="marks">
-                <button class:on={!selected.symbol} onclick={()=>{selected!.symbol=undefined;touch()}}>Auto</button>
-                {#each marks as symbol}
-                  <button class:on={symbol===selected.symbol} title={symbol} onclick={()=>{selected.symbol=symbol;touch()}}><Icon name={symbol} size={15}/></button>
-                {/each}
-              </div>
-              <div class="sw">
-                {#each SWATCHES as c}
-                  <button class="s" class:on={(selected.color ?? '') === c} style:background={c || 'transparent'} title={c ? c : 'Match the page type'} onclick={() => ((selected.color = c || undefined), touch())}>{#if !c}<Icon name="x" size={11} />{/if}</button>
-                {/each}
-                <input type="color" aria-label="Custom colour" title="Custom colour" value={colorOf(selected).startsWith('#')?colorOf(selected):inks[0][1]} onchange={e=>{selected!.color=e.currentTarget.value;touch()}}/>
-              </div>
-              <label class="line">Layer<input class="input" list="pin-layers" maxlength="64" placeholder="e.g. Trade" bind:value={selected.layer} oninput={touch}/></label>
-              <datalist id="pin-layers">{#each layers as [key]}<option value={key}></option>{/each}</datalist>
-              <label class="line">Shape<select class="input" aria-label="Shape" bind:value={selected.shape} onchange={touch}>
-                <option value={undefined}>Map default</option><option value="drop">Drop</option><option value="seal">Round</option><option value="shield">Shield</option><option value="dot">Dot</option>
-              </select></label>
-              <label class="line">Show it<select class="input" aria-label="Show it" bind:value={selected.range} onchange={touch}><option value={undefined}>At every zoom</option>{#each Object.entries(ranges) as [key,name]}<option value={key}>{name}</option>{/each}</select></label>
-              <label class="line">Name<select class="input" aria-label="Show name" bind:value={selected.nameMode} onchange={touch}>
-                <option value={undefined}>Map default</option><option value="always">Always</option><option value="hover">On hover</option>
-              </select></label>
-            </details>
+
             <div class="row actions">
               <button class="btn small primary" onclick={() => editing=false}>Done</button>
-              <button class="btn small ghost danger" onclick={() => removePin(selected.id)}>Remove from map</button>
+              <button class="btn small ghost danger" onclick={() => removePin(selected.id)}><Icon name="trash-2" size={13}/>Remove from map</button>
             </div>
           {:else}
             <div class="card-head"><PlaceHead kind={(pg?.subtype||t?.name||'Place')+(selected.secret?' · DM only':selected.rumour?' · rumour':'')} title={nameOf(selected)||'Unnamed place'} icon={symbolOf(selected)}
@@ -1946,7 +1958,7 @@
   .card{--heading-margin:-14px -16px 5px;position:absolute;z-index:6;width:min(320px,calc(100% - 28px));max-height:calc(100% - var(--bar-height) - 68px);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:14px 16px;display:flex;flex-direction:column;gap:8px}
   .card>*{flex-shrink:0}
   .card.side{top:var(--bar-height);right:14px}
-  .card.place{z-index:7;background:color-mix(in srgb,var(--bg-raised) 96%,transparent)}
+  .card.place{z-index:7;width:min(340px,calc(100% - 28px));background:color-mix(in srgb,var(--bg-raised) 96%,transparent)}
   .card.docked{top:auto;bottom:64px;left:14px;max-height:55%}
   .card h3{margin:0;font-size:21px;padding-right:52px;overflow-wrap:anywhere}
   .card .label{margin:0}
@@ -1963,23 +1975,53 @@
   .line .input{width:62%;height:31px;padding:0 8px;font-size:13px}
   .check{cursor:pointer}
   .check input{accent-color:var(--accent)}
-  .extra{border-block:1px solid var(--line);padding:8px 0;display:block}
-  .extra summary{cursor:pointer;font:14px var(--font-ui);color:var(--ink-2)}
-  .extra>*+*,.place .nested>*+*{margin-top:9px}
-  .place .nested{padding-block:9px;border-block:1px solid var(--line)}
+  .cap{display:block;margin-bottom:6px;font:600 12.5px var(--font-ui);color:var(--ink-2)}
+  .sight{padding:2px 0 6px}
+  .trio{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--line-strong);border-radius:var(--radius-sm);overflow:hidden}
+  .trio button{display:grid;justify-items:center;gap:3px;padding:7px 4px;font:500 12.5px var(--font-ui);color:var(--ink-2)}
+  .trio button+button{border-left:1px solid var(--line)}
+  .trio button:hover,.forms button:hover,.auto:hover{background:var(--accent-soft)}
+  .trio button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink)}
+  .place .nested{padding:0;border-top:1px solid var(--line)}
+  .place .nested+.nested{margin-top:-8px}
+  .place .nested[open]{padding-bottom:13px}
+  .nested>.cap{margin-top:12px}
+  .nested>summary+.cap{margin-top:3px}
+  .nested>:is(small,.input,.btn,.line){margin-top:9px}
+  .place .nested>summary+small{margin-top:-2px}
+  .nested>small{display:block;font:12.5px/1.45 var(--font-ui);color:var(--ink-2)}
   .nested>.btn{width:100%}
-  .nested+.battles{border-top:0}
-  .battles>.input{width:100%;height:31px;padding:0 8px;font-size:13px}
+  .nested>.input{width:100%;height:31px;padding:0 8px;font-size:13px}
+  .nested .line{font-size:13px;min-height:31px}
+  .nested .line .input{width:56%}
+  .mini{flex:none;width:24px;height:24px;display:grid;place-items:center;border-radius:50%;color:var(--on-art)}
+  .mini[data-ink=dark]{color:var(--binding)}
+  .forms{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
+  .forms button,.auto{border:1px solid var(--line-strong);border-radius:var(--radius-sm);font:500 12px var(--font-ui);color:var(--ink-2)}
+  .forms button{display:grid;place-items:center;align-content:center;gap:5px;height:46px}
+  .forms i{width:14px;height:14px;border:2px solid currentColor;border-radius:50%}
+  .forms .drop{border-bottom-left-radius:0;transform:rotate(-45deg)}
+  .forms .shield{border-radius:2px 2px 8px 8px}
+  .forms .dot{background:currentColor;transform:scale(.56)}
+  .forms [aria-pressed=true],.place .auto.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
   .battles .line span{min-width:0;overflow-wrap:anywhere}
   .battle{display:flex;align-items:center;gap:7px;width:100%;justify-content:flex-start;text-align:left}
   .battle span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .place .nested summary,.place .marker summary{display:flex;align-items:center;gap:7px;cursor:pointer;font:500 13px var(--font-ui);color:var(--ink);overflow-wrap:anywhere}
-  .place summary :global(svg:last-child){margin-left:auto;flex:none}
-  .place [open] summary :global(svg:last-child){transform:rotate(180deg)}
+  .place .nested summary{display:flex;align-items:center;gap:9px;min-height:42px;cursor:pointer;list-style:none;font:550 13.5px var(--font-ui);color:var(--ink)}
+  .place summary:hover{color:var(--accent)}
+  .place summary>:global(svg){flex:none}
+  .place summary>:global(svg:first-child){width:24px;color:var(--accent)}
+  .place summary em{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right;font:400 12.5px var(--font-ui);color:var(--ink-2)}
+  .place [open]>summary>:global(svg:last-child){transform:rotate(180deg)}
+  .place [open]>summary em{visibility:hidden}
   .actions{justify-content:space-between}
+  /* Always in reach, however much is open above it. */
+  .place .actions{position:sticky;z-index:1;bottom:-14px;margin:-8px -16px -14px;padding:10px 16px 12px;border-top:1px solid var(--line);background:var(--bg-raised)}
   .actions .primary{min-width:74px}
-  .marks{display:flex;flex-wrap:wrap;gap:2px}
-  .marks button{padding:5px;color:var(--ink);border-radius:5px;font-size:13px}
+  .marks{display:grid;grid-template-columns:repeat(9,1fr);gap:2px}
+  .marks button{display:grid;place-items:center;height:31px;color:var(--ink);border-radius:var(--radius-sm)}
+  .marks .auto{grid-column:span 2;font-size:12px}
+  .sw .auto{height:24px;padding:0 9px}
   .marks button.on,.marks button:hover{color:var(--accent);background:var(--bg-input)}
   .sw{gap:6px}
   .s{width:22px;height:22px;border-radius:50%;border:1px solid var(--line-strong);display:grid;place-items:center;color:var(--ink-3)}

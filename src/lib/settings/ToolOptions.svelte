@@ -58,7 +58,9 @@
   .options:popover-open{display:flex;flex-direction:column}
   h2{flex:none;margin:0;padding:14px 16px 10px;font:600 19px/1.1 var(--font-display);color:var(--h1)}
   .rows{flex:1;min-height:0;overflow-y:auto;padding:0 16px}
-  .rows :global(h3){margin:14px 0 4px;font:600 15px var(--font-display);color:var(--h2)}
+  .rows :global(.group){margin-bottom:14px}
+  .rows :global(.group>h3){margin:0 0 6px;font:600 15px var(--font-display);color:var(--h2)}
+  .rows :global(.plate){padding:0 12px}
   .rows :global(.row){padding:9px 0;font-size:13px;gap:6px 14px}
   .rows :global(.row .name){flex:1 1 150px}
   .rows :global(.row .name small){font-size:12px}

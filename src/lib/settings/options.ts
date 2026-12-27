@@ -10,15 +10,15 @@ export interface Option {
   /** Any number of the choices can be on. */ many?:boolean;
 }
 export const OPTIONS:Option[]=[
-  {tab:'general',key:'startView',label:'Start page',hint:'Choose what to display when you open a campaign.',choices:[['last','Last note'],['home','Dashboard']]},
-  {tab:'general',key:'confirmDelete',label:'Ask before deleting a note',hint:'You can restore deleted notes from Note history.'},
-  {tab:'general',key:'reduceMotion',label:'Reduce motion',hint:'Turn off fades and slides.'},
+  {tab:'general',section:'Notes',key:'startView',label:'Start page',hint:'Choose what to display when you open a campaign.',choices:[['last','Last note'],['home','Dashboard']]},
+  {tab:'general',section:'Notes',key:'confirmDelete',label:'Ask before deleting a note',hint:'You can restore deleted notes from Note history.'},
+  {tab:'general',section:'Display',key:'reduceMotion',label:'Reduce motion',hint:'Turn off fades and slides.'},
 
-  {tab:'editor',key:'formatBar',label:'Formatting bar',hint:'Show formatting buttons when you select text.'},
-  {tab:'editor',key:'autoPair',label:'Automatically close brackets and quotation marks',hint:'Also adds a matching symbol when you type ** for bold or _ for italics.'},
-  {tab:'editor',key:'spellcheck',label:'Check spelling',hint:'Uses the languages set up on this computer.'},
-  {tab:'editor',key:'openLocked',label:'Open existing notes in read-only mode',hint:'Unlock a note to edit it. New notes always open for editing.'},
-  {tab:'editor',key:'newNoteType',label:'Default note type for new links',hint:'Chosen first when you make a note from a link.'},
+  {tab:'editor',section:'While you write',key:'formatBar',label:'Formatting bar',hint:'Show formatting buttons when you select text.'},
+  {tab:'editor',section:'While you write',key:'autoPair',label:'Close brackets and quotation marks',hint:'Type the first one and the second is added for you. Works for ** bold and _ italics too.'},
+  {tab:'editor',section:'While you write',key:'spellcheck',label:'Check spelling',hint:'Uses the languages set up on this computer.'},
+  {tab:'editor',section:'Opening and creating',key:'openLocked',label:'Open existing notes locked',hint:'Prevents accidental changes. Unlock a note to edit it. New notes always open for editing.'},
+  {tab:'editor',section:'Opening and creating',key:'newNoteType',label:'Default note type for new links',hint:'Chosen first when you make a note from a link.'},
 
   {tab:'core:initiative',section:'Tracker',key:'fightRows',label:'Initiative list size',choices:[['small','Small'],['normal','Normal'],['large','Large']]},
   {tab:'core:initiative',section:'Tracker',key:'fightBudget',label:'Show encounter difficulty',hint:'Display the difficulty and total experience points (XP) above the initiative list.'},

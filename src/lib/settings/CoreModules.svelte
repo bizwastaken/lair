@@ -3,6 +3,7 @@
   import {CORE_MODULES} from '../modules/core';
   import {switchModule} from '../modules/switch';
   import Icon from '../components/Icon.svelte';
+  import Group from './Group.svelte';
   import Switch from './Switch.svelte';
   let {open,query=''}:{open:(tab:string)=>void;query?:string}=$props();
   let filter=$state('');
@@ -10,21 +11,22 @@
   const shown=$derived(CORE_MODULES.filter(m=>(m.name+' '+m.text+' '+m.group).toLowerCase().includes(wanted)));
 </script>
 <h2>Built-in modules</h2>
-<p class="lead">These tools come with Gamemaster. Switch off the ones this campaign doesn't use to clear them from menus, search and shortcuts. Nothing you made with them is deleted. The ones marked “Extra” are off until you want them. The ones marked “Always on” are core: other tools rely on them.</p>
-{#if !query}<input class="input" type="search" placeholder="Filter modules…" aria-label="Filter built-in modules" bind:value={filter}/>{/if}
+<p class="lead">These are the tools that come with Gamemaster. Switch off any this campaign doesn’t use, and they disappear from menus and search. Nothing you made with them is deleted.</p>
+{#if !query}<input class="input" type="search" placeholder="Find a module…" aria-label="Find a module" bind:value={filter}/>{/if}
 {#each ['Table','Preparation','World','Reference'] as group}
   {@const list=shown.filter(m=>m.group===group)}
   {#if list.length}
-    <h3>{group==='Table'?'At the table':group}</h3>
+    <Group title={group==='Table'?'At the table':group}>
     {#each list as m (m.id)}
       <div class="module" class:off={!app.moduleOn(m.id)}>
         <span class="icon"><Icon name={m.icon} size={17}/></span>
         <div class="name">{m.name}{#if m.extra}<i>Extra</i>{/if}<small>{m.text}</small></div>
-        {#if m.options&&app.moduleOn(m.id)}<button class="btn small ghost icon" title={m.name+' options'} aria-label={m.name+' options'} onclick={()=>open('core:'+m.id)}><Icon name="settings" size={15}/></button>{/if}
+        {#if m.options&&app.moduleOn(m.id)}<button class="btn small" aria-label={m.name+' options'} onclick={()=>open('core:'+m.id)}><Icon name="settings" size={13}/>Options</button>{/if}
         {#if m.core}<span class="core" title={m.core}><Icon name="lock" size={12}/>Always on</span>
         {:else}<Switch on={app.moduleOn(m.id)} label={m.name} change={on=>switchModule(m,on)}/>{/if}
       </div>
     {/each}
+    </Group>
   {/if}
 {/each}
 <style>
