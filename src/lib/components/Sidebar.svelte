@@ -78,6 +78,8 @@
     }).filter(g=>filter?g.pages.length:!isHidden(g,app.kind,g.pages.length));
   });
   const hiddenCount=$derived(filter?0:app.categories.reduce((n,g)=>n+g.cats.length,0)-groups.length);
+  // The button sits on the first heading of the list it changes.
+  const firstShown=$derived(app.categories.find(c=>groups.some(g=>g.section===c.id))?.id);
   const customise=(category?:string)=>app.go({name:'sidebar',category});
   function create(g:typeof groups[number],kind:string|undefined=g.party?'Party member':undefined){
     if(g.key==='session'&&!kind)return app.openGallery(g.type.id);
@@ -181,14 +183,17 @@
       {@const heading='group/'+id}
       {@const section=groups.filter(g=>g.section===id)}
       {#if section.length}
-        <button class="division label" aria-expanded={!!filter||!collapsed[heading]} onclick={()=>collapsed[heading]=!collapsed[heading]}
-          oncontextmenu={e=>showMenu(e,[
-            {label:'New note',icon:'plus',run:()=>app.quickCreate()},{sep:true},
-            {label:'Open every folder',icon:'chevron-down',run:()=>fold(section,false)},
-            {label:'Close every folder',icon:'chevron-right',run:()=>fold(section,true)},{sep:true},
-            {label:'Customise sidebar',icon:'pencil',run:()=>customise()}])}>
-          <Icon name={collapsed[heading]&&!filter?'chevron-right':'chevron-down'} size={13}/><span class="t">{title}</span>
-        </button>
+        <div class="heading">
+          <button class="division label" aria-expanded={!!filter||!collapsed[heading]} onclick={()=>collapsed[heading]=!collapsed[heading]}
+            oncontextmenu={e=>showMenu(e,[
+              {label:'New note',icon:'plus',run:()=>app.quickCreate()},{sep:true},
+              {label:'Open every folder',icon:'chevron-down',run:()=>fold(section,false)},
+              {label:'Close every folder',icon:'chevron-right',run:()=>fold(section,true)},{sep:true},
+              {label:'Customise sidebar',icon:'pencil',run:()=>customise()}])}>
+            <Icon name={collapsed[heading]&&!filter?'chevron-right':'chevron-down'} size={13}/><span class="t">{title}</span>
+          </button>
+          {#if id===firstShown&&!filter}<button class="customise" title={'Customise sidebar'+(hiddenCount?` (${hiddenCount} hidden)`:'')} aria-label="Customise sidebar" onclick={()=>customise()}><Icon name="sliders-horizontal" size={14}/></button>{/if}
+        </div>
       {/if}
       {#each filter||!collapsed[heading]?section:[] as g (g.id)}
       {@const open = filter ? true : collapsed[g.id]===false}
@@ -263,7 +268,7 @@
       {/each}
     {/each}
     {#if !filter}
-      <button class="customise" onclick={()=>customise()}><Icon name="sliders-horizontal" size={13}/>Customise sidebar{hiddenCount?` (${hiddenCount} hidden)`:''}</button>
+      {#if !groups.length}<button class="empty-folder" onclick={()=>customise()}>Customise sidebar</button>{/if}
       {#each resources.filter(([,items])=>items.some(listed)) as [heading,items]}
         <button class="division label" aria-expanded={!collapsed[heading]} onclick={()=>collapsed[heading]=!collapsed[heading]}>
           <Icon name={collapsed[heading]?'chevron-right':'chevron-down'} size={13}/>{heading}
@@ -347,8 +352,11 @@
     font:600 10px/1.6 var(--font-ui); letter-spacing:.15em; text-transform:uppercase; color:var(--ink-2);
   }
   .division{display:flex;font-family:var(--font-ui);font-style:normal;text-transform:uppercase;align-items:center;gap:6px;color:var(--nav-accent);width:100%;padding:11px 2px 6px;letter-spacing:.12em;font-size:10px;font-weight:600}
-  .customise{display:flex;align-items:center;gap:8px;width:100%;padding:7px 4px;margin-top:4px;font-size:12px;text-align:left;color:var(--ink-3)}
-  .customise:hover{color:var(--ink)}
+  .heading{display:flex;align-items:center}
+  .heading .division{flex:1;min-width:0}
+  .heading:not(:first-child){border-top:1px solid var(--line);margin-top:8px}
+  .customise{flex:none;display:grid;place-items:center;width:26px;height:26px;margin:3px 2px 0 0;border-radius:var(--radius-sm);color:var(--ink-3)}
+  .customise:hover{color:var(--ink);background:color-mix(in srgb,var(--nav-ink) 10%,transparent)}
   .division:not(:first-child){border-top:1px solid var(--line);margin-top:8px}
   .tree {
     flex: 1;
@@ -356,7 +364,7 @@
     margin: 0 -4px;
     padding: 0 4px 6px;
   }
-  @media(max-height:940px){.tree .division{padding-block:7px 4px}.tree .division:not(:first-child){margin-top:4px}.tree .group-head{height:25px}}
+  @media(max-height:940px){.tree .division{padding-block:7px 4px}.tree .division:not(:first-child),.tree .heading:not(:first-child){margin-top:4px}.tree .group-head{height:25px}}
   .group-head {
     display: flex;
     align-items: center;
