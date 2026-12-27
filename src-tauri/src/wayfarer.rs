@@ -1,7 +1,56 @@
 use serde_json::{json, Value};
+use std::io::Write;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
+use tauri::{AppHandle, Manager};
 
 const API: &str = "https://wayfarerclient.party/api/v2";
+/// The interface looks for this text to return to its first step.
+const DISCONNECTED: &str = "Wayfarer disconnected this computer. Connect it again.";
+
+/// Each computer keeps its own connection in the app's config folder, never on the USB.
+fn token_path(app: &AppHandle) -> Result<PathBuf, String> {
+    Ok(app.path().app_config_dir().map_err(|e| e.to_string())?.join("wayfarer.json"))
+}
+
+fn read_token(path: &Path) -> Option<String> {
+    let saved: Value = serde_json::from_str(&std::fs::read_to_string(path).ok()?).ok()?;
+    saved["token"].as_str().filter(|t| !t.is_empty()).map(String::from)
+}
+
+fn save_token(path: &Path, token: &str) -> Result<(), String> {
+    let write = || -> std::io::Result<()> {
+        if let Some(dir) = path.parent() {
+            std::fs::create_dir_all(dir)?;
+        }
+        // Start from a new file, so its permissions are ours from the first byte.
+        forget_token(path)?;
+        let mut options = std::fs::OpenOptions::new();
+        options.write(true).create_new(true);
+        #[cfg(unix)]
+        std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+        options.open(path)?.write_all(json!({"token":token}).to_string().as_bytes())
+    };
+    write().map_err(|e| format!("Could not save the Wayfarer connection: {e}"))
+}
+
+fn forget_token(path: &Path) -> std::io::Result<()> {
+    match std::fs::remove_file(path) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e),
+        _ => Ok(()),
+    }
+}
+
+/// The name shown on the website's Account page.
+fn device_name() -> &'static str {
+    if cfg!(target_os = "macos") {
+        "Gamemaster on Mac"
+    } else if cfg!(windows) {
+        "Gamemaster on Windows"
+    } else {
+        "Gamemaster"
+    }
+}
 
 fn campaign_url(id: &str, part: &str) -> Result<String, String> {
     if id.is_empty() || id.len() > 200 || !id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_') {
@@ -102,14 +151,27 @@ pub fn open_wayfarer(code: Option<String>) -> Result<(), String> {
 }
 
 // Never take a URL, arbitrary HTTP verb or account operation from the webview.
+// The token stays here too: the webview only learns whether this computer is connected.
 #[tauri::command]
-pub async fn wayfarer(action: String, params: Value) -> Result<Value, String> {
+pub async fn wayfarer(app: AppHandle, action: String, params: Value) -> Result<Value, String> {
+    perform(&token_path(&app)?, &action, &params).await
+}
+
+async fn perform(path: &Path, action: &str, params: &Value) -> Result<Value, String> {
+    let saved = read_token(path);
+    if action == "saved" {
+        return Ok(json!({"connected":saved.is_some()}));
+    }
+    if action == "disconnect" {
+        // Forget it here even when the website can't be reached.
+        forget_token(path).map_err(|e| format!("Could not remove the Wayfarer connection: {e}"))?;
+    }
     let client = reqwest::Client::builder()
         .redirect(reqwest::redirect::Policy::none())
         .timeout(Duration::from_secs(12))
         .build().map_err(|_| "Could not initialise Wayfarer")?;
-    let request = match action.as_str() {
-        "start" => client.post(format!("{API}/devices/start")).json(&json!({"name":"Gamemaster"})),
+    let request = match action {
+        "start" => client.post(format!("{API}/devices/start")).json(&json!({"name":device_name()})),
         "poll" => client.post(format!("{API}/devices/poll")).json(&json!({"deviceSecret":params["deviceSecret"]})),
         "campaigns" => client.get(format!("{API}/me/campaigns")),
         "disconnect" => client.post(format!("{API}/devices/disconnect")).json(&json!({})),
@@ -123,7 +185,7 @@ pub async fn wayfarer(action: String, params: Value) -> Result<Value, String> {
         }
         "ask" | "rolls" | "commit" | "cancel" => {
             let id = params["id"].as_str().ok_or("Missing campaign")?;
-            client.post(campaign_url(id, "initiative")?).json(&initiative_body(&action, &params)?)
+            client.post(campaign_url(id, "initiative")?).json(&initiative_body(action, params)?)
         }
         "party" => {
             let id = params["id"].as_str().ok_or("Missing campaign")?;
@@ -146,14 +208,24 @@ pub async fn wayfarer(action: String, params: Value) -> Result<Value, String> {
         }
         _ => return Err("Unsupported Wayfarer operation".into()),
     };
-    let request = if matches!(action.as_str(), "start" | "poll") {
+    let request = if matches!(action, "start" | "poll") {
         request
     } else {
-        request.bearer_auth(params["token"].as_str().ok_or("Sign in to Wayfarer")?)
+        request.bearer_auth(saved.as_deref().ok_or(DISCONNECTED)?)
     };
     let response = request.send().await.map_err(|_| "Wayfarer is unreachable")?;
     if action == "party" && response.status().as_u16() == 304 {
         return Ok(json!({"unchanged":true}));
+    }
+    if response.status().as_u16() == 401 && !matches!(action, "start" | "poll") {
+        // Leave a newer connection alone if one was made while this request was away.
+        if read_token(path) == saved {
+            let _ = forget_token(path);
+        }
+        return Err(DISCONNECTED.into());
+    }
+    if action == "poll" && response.status().as_u16() == 410 {
+        return Ok(json!({"expired":true}));
     }
     if !response.status().is_success() {
         // The website says why it refused a change, such as an item that is no longer there.
@@ -164,11 +236,39 @@ pub async fn wayfarer(action: String, params: Value) -> Result<Value, String> {
         return Err(format!("Wayfarer returned {}", response.status()));
     }
     let body: Value = response.json().await.map_err(|_| "Invalid Wayfarer response")?;
-    Ok(match action.as_str() {
+    Ok(match action {
         "party" => party_view(&body),
         "inventory" | "change" => inventory_view(&body),
+        "poll" => match body["token"].as_str() {
+            Some(token) => {
+                save_token(path, token)?;
+                json!({"connected":true})
+            }
+            None => json!({"pending":true}),
+        },
         _ => body,
     })
+}
+
+#[test]
+fn a_connection_is_kept_until_it_is_forgotten() {
+    let dir = std::env::temp_dir().join(format!("gamemaster-{}", uuid::Uuid::new_v4()));
+    let path = dir.join("config").join("wayfarer.json");
+    assert_eq!(read_token(&path), None);
+    save_token(&path, "first").unwrap();
+    save_token(&path, "second").unwrap();
+    assert_eq!(read_token(&path).as_deref(), Some("second"));
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        assert_eq!(std::fs::metadata(&path).unwrap().permissions().mode() & 0o777, 0o600);
+    }
+    forget_token(&path).unwrap();
+    forget_token(&path).unwrap();
+    assert_eq!(read_token(&path), None);
+    std::fs::write(&path, "not json").unwrap();
+    assert_eq!(read_token(&path), None);
+    std::fs::remove_dir_all(dir).unwrap();
 }
 
 #[test]
