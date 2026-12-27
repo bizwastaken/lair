@@ -1031,7 +1031,7 @@
     if(!selected||!map?.image||!nat.w)return;
     const wide=640,tall=wide*aspect,box=[92,62];
     const from=(at:number,all:number,part:number)=>Math.round(-Math.max(0,Math.min(all-part,at*all-part/2)))+'px';
-    return {url:mapStill(map.image),size:wide+'px '+Math.round(tall)+'px',at:from(selected.x,wide,box[0])+' '+from(selected.y,tall,box[1])};
+    return {src:mapStill(map.image),width:wide+'px',height:Math.round(tall)+'px',left:from(selected.x,wide,box[0]),top:from(selected.y,tall,box[1])};
   });
   const sightOf=(pin:MapPin)=>pin.secret?'none':pin.rumour?'rumour':'all';
   function setSight(pin:MapPin,v:'all'|'rumour'|'none'){
@@ -1645,10 +1645,11 @@
             {/key}
             <div class="sight">
               <span class="cap">Players see</span>
-              <div class="views" role="group" aria-label="Players see" style:--shot={peek&&'url("'+peek.url+'")'} style:--shot-size={peek?.size} style:--shot-at={peek?.at}>
+              <div class="views" role="group" aria-label="Players see">
                 {#each [['all','The place'],['rumour','Only a “?”'],['none','Nothing']] as [key,name]}
                   <button type="button" aria-pressed={sightOf(selected)===key} onclick={()=>setSight(selected!,key as 'all')}>
                     <span class="view" aria-hidden="true">
+                      {#if peek}<img src={peek.src} alt="" draggable="false" style:width={peek.width} style:height={peek.height} style:left={peek.left} style:top={peek.top}/>{/if}
                       {#if key==='all'}<i style:background={colorOf(selected)}></i><b>{nameOf(selected)||'Name'}</b>
                       {:else if key==='rumour'}<b class="unknown">?</b>{/if}
                     </span>{name}
@@ -1991,9 +1992,10 @@
   .views{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
   .views button{display:grid;gap:6px;padding:4px 4px 7px;border:1px solid var(--line-strong);border-radius:var(--radius-sm);font:500 12px var(--font-ui);text-align:center;color:var(--ink-2)}
   .views button[aria-pressed=true]{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent);background:var(--accent-soft);color:var(--ink);font-weight:600}
-  .view{height:62px;overflow:hidden;display:grid;align-content:center;justify-items:center;gap:3px;border-radius:calc(var(--radius-sm)*.6);background:var(--shot,none) var(--shot-at,0 0)/var(--shot-size,cover) no-repeat var(--chart-paper)}
-  .view i{width:11px;height:11px;border-radius:50%;border:2px solid var(--on-art)}
-  .view b{max-width:92%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:1px 7px;border-radius:99px;font:600 10.5px/1.4 var(--font-display);background:var(--chart-paper);color:var(--chart-ink)}
+  .view{position:relative;height:62px;overflow:hidden;display:grid;align-content:center;justify-items:center;gap:3px;border-radius:calc(var(--radius-sm)*.6);background:var(--bg-input)}
+  .view img{position:absolute;max-width:none}
+  .view i{position:relative;width:11px;height:11px;border-radius:50%;border:2px solid var(--on-art)}
+  .view b{position:relative;max-width:92%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:1px 7px;border-radius:99px;font:600 10.5px/1.4 var(--font-display);background:var(--chart-paper);color:var(--chart-ink)}
   .view .unknown{padding:0;width:22px;font-size:14px;line-height:22px}
   .views button:hover,.forms button:hover,.auto:hover{background:var(--accent-soft)}
   .place .nested{padding:0;border-top:1px solid var(--line)}
