@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readStart,readTable,startFrom,tableDefaults} from '../src/modules/vtt/tablePrefs.ts';
-import {newScene,areaSize} from '../src/modules/vtt/scene.ts';
+import {freshSight,newScene,areaSize} from '../src/modules/vtt/scene.ts';
 import {setLight,setWeather,weatherIcons,weathers} from '../src/modules/vtt/light.ts';
 import {blow,landing,lightning,paint,place,push,scatter,viewScale} from '../src/modules/vtt/weather.ts';
 import {existsSync} from 'node:fs';
@@ -79,4 +79,10 @@ test('choosing a light or weather again brings back its usual look',()=>{
   const s={...newScene(),light:'night',lightStrength:100,weather:'rain',wind:-80};
   setLight(s,'dusk');setWeather(s,'snow');
   assert.deepEqual([s.light,s.lightStrength,s.weather,s.wind],['dusk',70,'snow',20]);
+});
+test('the party sees 60 feet to begin with, unless the DM chose otherwise',()=>{
+  assert.equal(newScene().sight,60);
+  assert.equal(freshSight({...newScene(),rev:undefined,sight:0}).sight,60);assert.equal(freshSight({sight:0,unit:'m'}).sight,18);
+  assert.equal(freshSight({sight:30}).sight,30);assert.equal(freshSight({...newScene(),sight:0}).sight,0);assert.equal(freshSight(undefined),undefined);
+  assert.equal(readStart({sight:0}).sight,60);assert.equal(readStart(startFrom({...newScene(),sight:0})).sight,0);
 });

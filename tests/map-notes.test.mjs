@@ -24,6 +24,11 @@ test('changing the kind only swaps headings nobody has written under',()=>{
   setKind(n,'loot');assert.equal(n.text,noteKinds.loot.start);
   n.text+='Silver ring';setKind(n,'trap');assert.match(n.text,/Silver ring/);assert.equal(n.kind,'trap');
 });
+test('loot left empty before it had an Items heading still counts as empty',()=>{
+  const n={id:'a',x:0,y:0,kind:'loot',text:'**Coins:** \n- [ ] '};
+  assert.ok(untouched(n));assert.equal(noteName(n),'Loot');
+  setKind(n,'lock');assert.equal(n.text,noteKinds.lock.start);
+});
 test('notes are named by their title, then their first line',()=>{
   assert.equal(noteName({text:'x',title:' Vault '}),'Vault');
   assert.equal(noteName({text:'\n## **Guard** [[Bo|the guard]]\nmore'}),'Guard the guard');
