@@ -1,5 +1,5 @@
 // How the VTT behaves on every battlemap (setting `vttV1`). What belongs to one map lives in its Scene.
-import {newScene,type Scene} from './scene.ts';
+import {freshSight,newScene,type Scene} from './scene.ts';
 
 export interface TablePrefs {
   /** The tool bar down the left side. */ rail:boolean;
@@ -25,7 +25,7 @@ export function readTable(saved:unknown):TablePrefs{
 }
 
 // What a new battlemap can take over from another one. Its grid's size and position belong to the picture.
-const shared=['diagonal','show','snap','feet','unit','opacity','gridInk','gridWidth','labels','bars','sight','clears','blocks','light','lightStrength','weather','weatherStrength','wind','scenery'] as const;
+const shared=['diagonal','show','snap','feet','unit','opacity','gridInk','gridWidth','labels','bars','sight','rev','clears','blocks','light','lightStrength','weather','weatherStrength','wind','scenery'] as const;
 export type SceneStart=Partial<Pick<Scene,typeof shared[number]>>;
 export function startFrom(scene:Scene):SceneStart{
   // Its own picture stays with it.
@@ -34,5 +34,6 @@ export function startFrom(scene:Scene):SceneStart{
 export function readStart(saved:unknown):SceneStart{
   if(!saved||typeof saved!=='object')return {};
   const usual=newScene();
+  if('sight' in saved)saved=freshSight(saved as Partial<Scene>);
   return Object.fromEntries(shared.filter(key=>typeof (saved as Scene)[key]===typeof usual[key]).map(key=>[key,(saved as Scene)[key]])) as SceneStart;
 }

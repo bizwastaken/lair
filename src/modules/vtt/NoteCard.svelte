@@ -43,7 +43,7 @@
     <LiveEditor bind:this={editor} bind:value={()=>note.text,text=>change(n=>n.text=text,true)} {renderBlock} onopen={open} placeholder="Write as much as you like. Type / for lists, tables and boxes, or [[ to link a note."/>
   </div>
   <footer>
-    <label><input type="checkbox" checked={!!note.done} onchange={e=>{const done=e.currentTarget.checked;change(n=>n.done=done)}}/>{kind.done}</label>
+    <label title="Fades its marker on the map"><input class="cm-check" type="checkbox" checked={!!note.done} onchange={e=>{const done=e.currentTarget.checked;change(n=>n.done=done)}}/>{kind.done}</label>
     {#if page}<button onclick={()=>app.openSplit(page.id)}><Icon name="columns-2" size={14}/>Open beside</button>{/if}
     <button class="remove" onclick={remove}><Icon name="trash-2" size={14}/>Remove</button>
   </footer>
@@ -52,20 +52,26 @@
 .note{display:flex;flex-direction:column;min-height:0;max-height:100%;font:13px var(--font-ui);color:var(--ink)}
 button{font:inherit;color:var(--ink-2);display:flex;align-items:center;gap:6px;padding:6px;border-radius:var(--radius-sm)}
 button:hover{color:var(--ink);background:color-mix(in srgb,var(--ink) 7%,transparent)}
-header{display:flex;align-items:center;gap:4px;padding:12px 10px 8px 14px}
+header{display:flex;align-items:center;gap:4px;padding:14px 10px 10px 16px}
 .mark{flex:none;display:grid;place-items:center;width:34px;height:34px;margin-right:6px;border:2px solid;border-radius:6px;color:color-mix(in srgb,var(--kind) 82%,var(--ink))}
 h3,input:not([type]){flex:1;min-width:0;margin:0;font:600 20px var(--font-display);color:var(--ink)}
 input:not([type]){padding:3px 0;background:none;border:0;border-bottom:1px solid transparent;outline:0}
 input:not([type]):focus{border-color:var(--line-strong)}
 input::placeholder{color:var(--ink-3)}
-.kinds{display:flex;flex-wrap:wrap;gap:2px;padding:0 10px 9px;border-bottom:1px solid var(--line)}
-.kinds button{padding:4px 7px;font-size:12px}
+.kinds{display:grid;grid-template-columns:repeat(auto-fit,minmax(74px,1fr));gap:4px 2px;padding:0 10px 12px;border-bottom:1px solid var(--line)}
+.kinds button{gap:5px;padding:5px 6px;font-size:12px}
 .kinds button[aria-pressed=true]{color:color-mix(in srgb,var(--kind) 82%,var(--ink));background:color-mix(in srgb,var(--kind) 16%,transparent);font-weight:600}
-.writing{flex:1;min-height:0;overflow:auto;padding:12px 16px;--note-size:14.5px;--text-width:none}
+.writing{flex:1;min-height:0;overflow:auto;padding:14px 16px;--note-size:14.5px;--text-width:none}
 .writing :global(.live){min-height:190px;padding-bottom:12px}
+/* Each line is its own short fact here, so lines sit further apart than the words wrapped inside one. */
+.writing :global(.live .cm-line:not(.cm-blank,.cm-h,.cm-callout,.cm-fence)){padding-block:2.5px}
+/* A long list item lines up under its own words, not under its bullet. */
+.writing :global(.live .cm-line:has(> .cm-bullet)){padding-left:1.25em;text-indent:-1.25em}
+.writing :global(.live .cm-line:has(> .cm-check)){padding-left:23px;text-indent:-23px}
+.writing :global(.live .cm-bullet){text-indent:0}
 p{margin:0 0 10px;color:var(--ink-2);line-height:1.45}
-footer{display:flex;align-items:center;gap:6px;padding:7px 10px 7px 16px;border-top:1px solid var(--line)}
-label{display:flex;align-items:center;gap:7px;margin-right:auto;cursor:pointer}
-label input{accent-color:var(--accent)}
+footer{display:flex;align-items:center;gap:6px;padding:8px 10px 8px 16px;border-top:1px solid var(--line)}
+label{display:flex;align-items:center;gap:8px;margin-right:auto;cursor:pointer}
+label input{margin:0}
 .remove:hover{color:var(--danger)}
 </style>

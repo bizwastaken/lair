@@ -11,14 +11,13 @@
   import type {BattleMap} from '../../lib/types';
   import {thumb} from './picture';
   import type {Scene} from './scene';
-  import {defaultGround} from './grounds';
+  import {groundImage,grounds,offered,type Ground} from './grounds';
   import {SHELF,addFolder,arrange,change,dropFolder,forget,paths,pin,putFolder,putMap,readShelf,within,type Branch,type Folder,type Shelf} from './shelf';
-  let {maps,id,busy,choose,rename,duplicate,remove,add,adding}:{
+  let {maps,id,busy,choose,rename,duplicate,remove,add,addGround}:{
     maps:BattleMap[];id:string;busy:boolean;choose:(id:string)=>void;rename:(map:BattleMap,name:string)=>void;
     duplicate:(map:BattleMap)=>Promise<BattleMap|undefined>;/** True once it is gone. */ remove:(map:BattleMap)=>Promise<boolean>;
-    /** Open the menu that adds a map. */ add:(e:MouseEvent)=>void;/** The same choices, for adding into a folder. */ adding:(folder:string)=>MenuItem[];
+    /** Choose pictures or videos, for a folder or none. */ add:(folder?:string)=>void;/** Make a battlemap of a picture that comes with the app. */ addGround:(kind:Ground)=>void;
   }=$props();
-  const ground=$derived(defaultGround(app.settings['battle.blank'] as Partial<Scene>|undefined));
   const shelf=$derived(readShelf(app.settings[SHELF]));
   const current=$derived(maps.find(m=>m.id===id));
   let find=$state(''),list:HTMLDivElement;
@@ -66,7 +65,7 @@
   }
   function folderMenu(e:MouseEvent,f:Folder){
     showMenu(e,[{head:f.name,icon:'folder'},
-      {label:'Add map here',icon:'plus',sub:adding(f.id)},
+      {label:'Add map here',icon:'plus',run:()=>add(f.id)},
       {label:'New folder inside',icon:'folder-plus',run:()=>newFolder(f.id)},
       {label:'Rename',icon:'pencil',run:()=>{edit={id:f.id,value:f.name}}},
       ...(shelf.folders.length>1?[{label:'Move to',icon:'folder',sub:places(f.parent,p=>void store(putFolder(shelf,f.id,p)),f.id)}]:[]),
@@ -163,7 +162,7 @@
 <aside aria-label="Battlemap library">
   <div class="top"><h2>Library</h2><button class="btn icon ghost" title="Close library" aria-label="Close library" onclick={()=>library.open=false}><Icon name="x" size={16}/></button></div>
   <div class="do">
-    <button class="btn small primary" title="Add a battlemap" aria-haspopup="menu" disabled={busy} onclick={add}><Icon name="plus" size={14}/>Add map</button>
+    <button class="btn small primary" title="Choose pictures or videos" disabled={busy} onclick={()=>add()}><Icon name="plus" size={14}/>Add map</button>
     <button class="btn small" onclick={()=>newFolder()}><Icon name="folder-plus" size={14}/>New folder</button>
   </div>
   <div class="look">
@@ -175,8 +174,13 @@
     {#each shown.folders as b (b.folder.id)}{@render branch(b)}{/each}
     {#each shown.maps as m (m.id)}{@render mapRow(m)}{/each}
     {#if !find.trim()}
-      <div class="map" class:current={!current}><button class="row" aria-label="Default map" aria-current={!current?'true':undefined} disabled={busy} onclick={()=>choose('')}><span class="pic mat">{#if ground}{#await thumb({id:'blank',image:ground})}<i></i>{:then src}<img {src} alt="" draggable="false"/>{/await}{/if}</span><span class="about"><b>Default map</b></span></button></div>
+      <div class="map" class:current={!current}><button class="row" aria-label="Default map" aria-current={!current?'true':undefined} disabled={busy} onclick={()=>choose('')}><span class="pic mat"></span><span class="about"><b>Default map</b></span></button></div>
       {#if !maps.length}<p>Add your first battlemap with <strong>Add map</strong>, or drop pictures and videos here.</p>{/if}
+      <h3>Stock maps</h3>
+      {#each offered as kind}
+        {@const [label]=grounds[kind]}
+        <div class="map"><button class="row" title={'Add a new battlemap on '+label.toLowerCase()} aria-label={'Add '+label} disabled={busy} onclick={()=>addGround(kind)}><span class="pic">{#await thumb({id:'stock',image:groundImage(kind)})}<i></i>{:then src}<img {src} alt="" draggable="false"/>{/await}</span><span class="about"><b>{label}</b></span><span class="pinned"><Icon name="plus" size={14}/></span></button></div>
+      {/each}
     {:else if !shown.folders.length&&!shown.maps.length}<p>No matches.</p>{/if}
   </div>
 </aside>
@@ -185,6 +189,7 @@
   @container table (max-width:760px){aside{position:absolute;z-index:15;inset:0 0 0 auto;max-width:100%;box-shadow:-10px 0 34px #0005}}
   .top{display:flex;align-items:center;justify-content:space-between;padding:10px 8px 6px 14px}
   h2{margin:0;font:650 20px/1 var(--font-display)}
+  h3{margin:14px 0 4px;padding:10px 6px 0;border-top:1px solid var(--line);font:600 15px var(--font-display);color:var(--ink-2)}
   .do{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:2px 12px 8px}
   .do .btn{justify-content:center}
   .look{display:flex;align-items:center;gap:4px;padding:0 12px 8px}

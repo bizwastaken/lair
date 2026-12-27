@@ -12,23 +12,27 @@ export type AreaKind='circle'|'cone'|'line'|'square';
 /** A spell or hazard drawn on the map. Players see it. */
 export type Area={kind:AreaKind;a:Point;b:Point;ink:string;id?:string};
 /** A private note on the map. Only the DM sees it. */
-export type MapNote=Point & {id:string;text:string;page?:string;title?:string;/** Trap, loot and so on; see notes.ts. */ kind?:string;/** Sprung, taken, solved. */ done?:boolean};
+export type MapNote=Point & {id:string;text:string;page?:string;title?:string;/** Trap, loot and so on; see notes.ts. */ kind?:string;/** Triggered, taken, solved. */ done?:boolean};
 export interface Scene {
   areas:Area[];notes:MapNote[];
   diagonal:'single'|'alternating';grid:number;dx:number;dy:number;show:boolean;snap:boolean;feet:number;opacity:number;labels:boolean;
   walls:Wall[];tokens:Token[];fog:boolean;strokes:Stroke[];
   /** Where the party stands. Only the DM sees it. */ party?:Point;
-  /** How far the party sees, in feet. 0 has no limit. */ sight:number;
+  /** How far the party sees, in feet. 0 has no limit. */ sight:number;/** 1 once the 60-foot start was known, so a 0 here was chosen. */ rev?:number;
   /** What a square's distance is counted in. */ unit:'ft'|'m';
   /** Grid line colour, or '' to suit the map. */ gridInk:string;/** Percent. */ gridWidth:number;
   /** Health bars on tokens. */ bars:boolean;
-  /** The party clears fog as it moves. */ clears:boolean;/** Walls hold the party marker back. */ blocks:boolean;
+  /** The party clears fog as it moves. */ clears:boolean;/** Walls hold tokens and the party marker back. */ blocks:boolean;
   light:Light;lightStrength:number;weather:Weather;weatherStrength:number;/** -100 blows left, 100 blows right. */ wind:number;
   /** What lies behind the map, on the DM's screen. */ scenery:Scenery;
   /** The ground when no battlemap is open, '' for a plain mat. Mats drawn on before this have none and stay plain and 3:2. */ ground?:string;
 }
+/** Maps saved before sight started at 60 feet all say 0, which was the start then. */
+export function freshSight<T extends Partial<Scene>|undefined>(kept:T):T{
+  return kept&&!kept.rev&&!kept.sight?{...kept,sight:kept.unit==='m'?18:60}:kept;
+}
 export function newScene():Scene {
-  return {diagonal:'single',grid:24,dx:0,dy:0,show:true,snap:true,feet:5,opacity:44,labels:false,areas:[],notes:[],walls:[],tokens:[],fog:false,strokes:[],sight:0,
+  return {diagonal:'single',grid:24,dx:0,dy:0,show:true,snap:true,feet:5,opacity:44,labels:false,areas:[],notes:[],walls:[],tokens:[],fog:false,strokes:[],sight:60,rev:1,
     unit:'ft',gridInk:'',gridWidth:100,bars:true,clears:true,blocks:true,light:'day',lightStrength:70,weather:'none',weatherStrength:70,wind:20,scenery:'valley'};
 }
 

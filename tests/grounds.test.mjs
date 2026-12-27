@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {newScene} from '../src/modules/vtt/scene.ts';
 import {defaultSetup,squaresShown,tvBox} from '../src/modules/vtt/tvView.ts';
-import {defaultGround,groundImage,isWide,tvSquares,groundOf,groundPath,grounds,mapName,squaresIn} from '../src/modules/vtt/grounds.ts';
+import {defaultGround,groundImage,isWide,tvSquares,groundOf,groundPath,grounds,mapName,offered,squaresIn} from '../src/modules/vtt/grounds.ts';
 
 test('every ground has a picture in the app',()=>{
   for(const kind of Object.keys(grounds))for(const wide of [true,false]){
@@ -32,13 +32,19 @@ test('a new ground fills a 55-inch TV with one-inch squares',()=>{
     assert.ok(Math.abs(box.width-1200)/1200*48<.1&&Math.abs(box.height-height)/height*27<.1);
   }
 });
-test('with no battlemap open there is grass, unless something is on the mat',()=>{
-  assert.equal(defaultGround(),'ground:grass-tv');assert.equal(defaultGround(newScene()),'ground:grass-tv');
+test('rock is not offered, but maps on it keep their picture',()=>{
+  assert.deepEqual(offered,['grass','snow']);assert.equal(groundOf('ground:rock-tv'),'rock');assert.equal(groundOf('ground:rock'),'rock');
+});
+test('with no battlemap open there is a plain mat, which keeps its shape once something is on it',()=>{
+  assert.equal(defaultGround(),'');assert.equal(defaultGround(newScene()),'');
   assert.equal(defaultGround({...newScene(),walls:[{a:{x:0,y:0},b:{x:9,y:0}}]}),undefined);
-  // An empty mat gets grass even if its squares were changed or the fog brush was once tried on it.
+  // An empty mat gets the TV's shape even if its squares were changed or the fog brush was once tried on it.
   const marks=[{path:'M0 0',radius:6,reveal:true}];
-  assert.equal(defaultGround({...newScene(),grid:32,dx:-.7,strokes:marks}),'ground:grass-tv');
+  assert.equal(defaultGround({...newScene(),grid:32,dx:-.7,strokes:marks}),'');
   assert.equal(defaultGround({...newScene(),fog:true,strokes:marks}),undefined);
   assert.equal(defaultGround({...newScene(),ground:''}),'');
-  assert.equal(defaultGround({...newScene(),ground:'ground:snow-tv',grid:48}),'ground:snow-tv');
+  for(const kind of Object.keys(grounds)){
+    assert.equal(defaultGround({...newScene(),ground:'ground:'+kind+'-tv',grid:48}),'');
+    assert.equal(defaultGround({...newScene(),ground:'ground:'+kind}),undefined);
+  }
 });

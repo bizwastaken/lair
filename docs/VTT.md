@@ -35,6 +35,7 @@ The virtual tabletop is built as a self-contained module. Read [AGENTS.md](../AG
 - `AreaMark.svelte` draws one spell area for both screens. Kept areas are in `scene.areas`; the maths is in `scene.ts` and tested in `tests/areas.test.mjs`. On the player screen they sit under the fog.
 - `scene.notes` are the DM's numbered room notes. They never go to the player screen. Dropping any note from the sidebar on the map makes one.
 - `sight.ts` works out what the party sees and is tested in `tests/tv.test.mjs`. Explored areas are saved as filled strokes in `scene.strokes`.
+- `wallEdit.ts` is the Edit tool: it follows touching walls as one line, picks a part between grid corners and changes, moves or removes it. Tested in `tests/wall-edit.test.mjs`. `WallPart.svelte` is the small bar beside the picked part.
 - `tvView.ts` turns the TV's size into true-size squares.
 - `grounds.ts` names the built-in grounds. `ground:grass-tv` is 48 × 27 squares at 3840 × 2160, one inch a square on a 55-inch TV; `ground:grass` is the older 24 × 16 picture. Keep both: maps are saved by these names. Draw them again with `make(kind)` in `scripts/make-grounds.html`.
 - `tv_fullscreen` in `lib.rs` moves the window to a display the DM isn't using. In the browser preview the page uses its own full screen.
