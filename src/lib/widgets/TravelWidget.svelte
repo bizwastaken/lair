@@ -1,10 +1,11 @@
 <script lang="ts">
   // 5e travel pace (PHB): speeds, daily distance, and time for a given distance.
   import {app} from '../store.svelte';
+  import Steady from '../components/Steady.svelte';
   const PACES = {
     Slow: { mph: 2, day: 18, note: 'Able to use stealth.' },
-    Normal: { mph: 3, day: 24, note: '' },
-    Fast: { mph: 4, day: 30, note: '−5 penalty to passive Wisdom (Perception) scores.' },
+    Normal: { mph: 3, day: 24, note: 'No bonus or penalty.' },
+    Fast: { mph: 4, day: 30, note: '−5 to passive Perception.' },
   } as const;
   type Pace = keyof typeof PACES;
 
@@ -17,10 +18,13 @@
   const unit = $derived(km ? 'km' : 'miles');
   // The book's distances are for an 8 hour day. Kilometres round to the half, so they stay easy to say.
   const inUnit = (miles: number) => (km ? Math.round(miles * 3.218) / 2 : Math.round(miles * 100) / 100);
+  const NOTES = Object.values(PACES).map((x) => x.note);
   const mph = $derived(inUnit(difficult ? p.mph / 2 : p.mph));
   const perDay = $derived(inUnit(difficult ? p.day / 2 : p.day));
+  const hint = $derived(`Enter ${unit} to see the travel time.`);
+  const LONG = '99 days and 7.5 h at 8 h a day (799.5 h total)';
   const result = $derived.by(() => {
-    if (!miles || miles <= 0) return `Enter ${unit} to see the travel time.`;
+    if (!miles || miles <= 0) return hint;
     const hours = miles / mph;
     const days = Math.floor(miles / perDay);
     const rem = (miles - days * perDay) / mph;
@@ -36,14 +40,18 @@
     {/each}
   </div>
   <div class="line">
-    <span><b>{mph}</b> {km ? 'km/h' : 'mph'}</span>
-    <span><b>{perDay}</b> {unit} a day</span>
+    <span class="speed"><b>{mph}</b> {km ? 'km/h' : 'mph'}</span>
+    <span class="daily"><b>{perDay}</b> {unit} a day</span>
     <label class="chk"><input type="checkbox" bind:checked={difficult} /> Difficult terrain</label>
   </div>
-  {#if p.note}<div class="note">{p.note}</div>{/if}
+  <div class="note">
+    <Steady options={NOTES}>{#snippet show(text)}{text ?? p.note}{/snippet}</Steady>
+  </div>
   <div class="calc">
     <input class="input" type="number" min="0" placeholder={km ? 'Km' : 'Miles'} aria-label={'Distance in ' + unit} bind:value={miles} />
-    <span class="muted">{result}</span>
+    <div class="time muted">
+      <Steady options={[hint, LONG]}>{#snippet show(text)}{text ?? result}{/snippet}</Steady>
+    </div>
   </div>
 </div>
 
@@ -78,6 +86,18 @@
   }
   b {
     font-size: 15px;
+    font-variant-numeric: tabular-nums;
+  }
+  /* Room for 4.5 and 19.5, so the line breaks in the same place at every pace. */
+  .speed {
+    min-width: 62px;
+  }
+  .daily {
+    min-width: 100px;
+  }
+  .time {
+    flex: 1;
+    min-width: 0;
   }
   .chk {
     display: flex;
