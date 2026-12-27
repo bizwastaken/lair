@@ -39,7 +39,7 @@
       {/each}
     </div>
   {:else if step==='approve'}
-    <p>Approve this code on the Wayfarer website, then come back here.</p>
+    <p>Approve this code on the Wayfarer website. Gamemaster connects by itself a few seconds later.</p>
     <output class="code" aria-label="Pairing code">{wayfarer.code}</output>
     <p role="status">{wayfarer.status}</p>
   {:else}

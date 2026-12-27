@@ -1,7 +1,7 @@
 <script lang="ts">
   // Set everyone's initiative before a fight: typed totals, dice, or players' own rolls from Wayfarer.
   import {movable} from '../floating.svelte';
-  import {onMount} from 'svelte';
+  import {onMount,untrack} from 'svelte';
   import {api} from '../api';
   import {app} from '../store.svelte';
   import Icon from '../components/Icon.svelte';
@@ -30,9 +30,15 @@
   const alike=$derived(groupRows(others.map(x=>({...x,init:null})),true).some(g=>g.length>1));
   const waiting=$derived(players.filter(x=>x.init==null));
   const missing=$derived(rows.filter(x=>x.init==null));
+  /** Start Combat was pressed, and the fight begins once every player on Wayfarer has rolled. */
+  let holding=$state(false);
+  /** Asked again since anyone was last due, so an answer that never comes can't ask forever. */
+  let renewed=false;
   const names=new Intl.ListFormat('en',{type:'conjunction'});
 
   const rolling=(x:Combatant)=>x.init==null&&!!x.character&&wayfarer.waiting.includes(x.character);
+  const due=$derived(players.filter(rolling));
+  const away=(x:Combatant)=>wayfarer.party.some(m=>m.characterId===x.character&&m.connected===false);
   const loose=$derived(wayfarer.party.some(m=>!c.list.some(x=>x.character===m.characterId))&&players.some(x=>!x.character));
   /** Asked for this fight. Others may still be rolling for another one. */
   const asked=$derived(wayfarer.asked.filter(id=>players.some(x=>x.character===id)));
@@ -51,7 +57,7 @@
   function detail(g:Combatant[]){
     const x=g[0],roll=dice[x.id];
     if(roll&&roll.total===x.init)return 'Rolled '+roll.die+' '+signed(x.bonus);
-    if(rolling(x))return 'Rolling on Wayfarer…';
+    if(rolling(x))return away(x)?'Asked, but not on Wayfarer right now':'Rolling on Wayfarer…';
     if(x.character&&x.init!=null&&wayfarer.rolls[x.character]===x.init)return 'Sent from Wayfarer';
     const owner=x.summon&&c.list.find(o=>o.side==='party'&&o.character===x.summon!.owner)?.name;
     return (owner?owner+'’s summon, ':'')+'modifier '+signed(x.bonus);
@@ -82,8 +88,21 @@
   }
   function start(e:SubmitEvent){
     e.preventDefault();
-    initiative.start(together);
+    if(asking||due.length||wayfarer.linked&&!issue&&initiative.askable.length)holding=true;
+    else initiative.start(together);
   }
+  $effect(()=>{
+    if(due.length)renewed=false;
+    if(!holding||asking||due.length)return;
+    untrack(()=>{
+      // A request lasts ten minutes. Anyone still to roll is asked again.
+      if(issue){holding=false;return}
+      if(wayfarer.linked&&!renewed&&initiative.askable.length){renewed=true;return void ask()}
+      // Keep a total the DM is halfway through typing.
+      (dialog.ownerDocument.activeElement as HTMLElement|null)?.blur();
+      initiative.start(together);
+    });
+  });
   function cancel(){
     if(initiative.combat.started)return;
     initiative.stopAsking();
@@ -182,7 +201,9 @@
         </fieldset>
       {/if}
       <p class="state" role="status">
-        {#if !missing.length}Everyone has a total.
+        {#if holding}Combat starts when {names.format((due.length?due:waiting).map(x=>x.name))} {(due.length||waiting.length)===1?'has':'have'} rolled. You can also type a total for anyone.
+        {:else if !missing.length}Everyone has a total.
+        {:else if due.length}Start Combat waits for {names.format(due.map(x=>x.name))} to roll on Wayfarer.
         {:else if waiting.length}Waiting for {names.format(waiting.map(x=>x.name))}. {waiting.length===1?'This player acts':'These players act'} last until a total is entered.
         {:else}Creatures without a total roll when you start.{/if}
       </p>
@@ -190,7 +211,8 @@
         <button type="button" class="btn" disabled={!missing.length} onclick={()=>initiative.rollMissing(true,true,together)}><Icon name="dices" size={15}/>Roll remaining</button>
         <span></span>
         <button type="button" class="btn ghost" onclick={()=>dialog.close()}>Cancel</button>
-        <button type="submit" class="btn primary">Start Combat</button>
+        {#if holding}<button type="button" class="btn" title="Players who haven’t rolled act last until their total arrives" onclick={()=>initiative.start(together)}>Start Now</button>{/if}
+        <button type="submit" class="btn primary" disabled={holding}>{holding?'Waiting…':'Start Combat'}</button>
       </div>
     </footer>
   </form>
@@ -242,6 +264,6 @@
   fieldset button:hover{color:var(--ink);background:var(--accent-soft)}
   fieldset button[aria-pressed=true]{color:var(--accent-ink);background:var(--accent);border-color:var(--accent)}
   .state{margin:0;font-size:12.5px;color:var(--ink-2)}
-  .actions{display:flex;gap:8px}
+  .actions{display:flex;gap:8px;white-space:nowrap}
   .actions span{flex:1}
 </style>
