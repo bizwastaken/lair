@@ -12,7 +12,7 @@ export type AreaKind='circle'|'cone'|'line'|'square';
 /** A spell or hazard drawn on the map. Players see it. */
 export type Area={kind:AreaKind;a:Point;b:Point;ink:string;id?:string};
 /** A private note on the map. Only the DM sees it. */
-export type MapNote=Point & {id:string;text:string;page?:string;title?:string;/** Trap, loot and so on; see notes.ts. */ kind?:string;/** Sprung, taken, solved. */ done?:boolean};
+export type MapNote=Point & {id:string;text:string;page?:string;title?:string;/** Trap, loot and so on; see notes.ts. */ kind?:string;/** Triggered, taken, solved. */ done?:boolean};
 export interface Scene {
   areas:Area[];notes:MapNote[];
   diagonal:'single'|'alternating';grid:number;dx:number;dy:number;show:boolean;snap:boolean;feet:number;opacity:number;labels:boolean;

@@ -583,6 +583,11 @@
   .live :global(.cm-line.cm-blank:not(.cm-fence)) {
     line-height: 0.55;
   }
+  /* Unless it holds the hint, or is the last line and about to be written on. */
+  .live :global(.cm-line.cm-blank:has(.cm-placeholder)),
+  .live :global(.cm-line.cm-blank.cm-writing:last-child) {
+    line-height: inherit;
+  }
   .live:not(.locked) :global(.cm-hint){cursor:text}
   .live:not(.locked) :global(.cm-hint:hover){background:var(--accent-soft)}
   .live :global(.cm-prompt) {
