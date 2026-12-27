@@ -80,7 +80,7 @@
       <h3>Background</h3>
       <p>Blurred around the map. Only you see it.</p>
       <div class="tiles" role="group" aria-label="Background">
-        {#each backgrounds as [id,name,picture]}<button type="button" aria-pressed={scene.scenery===id} onclick={()=>set({scenery:id as Scenery})}><i class:plain={!picture} style:background-image={picture?`url("${picture}")`:undefined}></i>{name}</button>{/each}
+        {#each backgrounds as [id,name,picture]}<button type="button" aria-pressed={scene.scenery===id} onclick={()=>set({scenery:id as Scenery})}><i class:plain={!picture}>{#if picture}<img src={picture} alt=""/>{/if}</i>{name}</button>{/each}
       </div>
     {/if}
   </div>
@@ -120,6 +120,7 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .tiles button:hover{border-color:var(--accent)}
 .tiles button[aria-pressed=true]{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent);background:var(--accent-soft);color:var(--accent);font-weight:600}
 .tiles i{position:relative;display:block;height:38px;overflow:hidden;border-radius:max(2px,calc(var(--radius-sm) - 2px));background:center/cover}
+.tiles img{display:block;width:100%;height:100%;object-fit:cover}
 .tiles i.plain{background:var(--bg-input);border:1px solid var(--line)}
 .tiles b{position:absolute;inset:0;opacity:.7;mix-blend-mode:multiply}
 .tiles.words{gap:6px}
