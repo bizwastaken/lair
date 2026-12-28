@@ -393,7 +393,7 @@ class AppState {
   async openWorld(folder: string, create = false) {
     await this.finishWrites();
     this.settings = await api.openWorld(folder, create);
-    wayfarer.reset();
+    wayfarer.reset(false);
     this.lockedTabs.clear();
     this.tabs=emptyTabs();this.popped=[];
     this.sidekick = newSidekick();
@@ -402,6 +402,7 @@ class AppState {
     this.history = [];
     this.forwardStack=[];this.noteHistory=null;
     await this.refresh();
+    void wayfarer.reconnect();
     try { this.tabs=restoreTabs(localStorage.getItem(this.tabKey),this.pageById); }
     catch { this.tabs=emptyTabs(); }
     if(this.tabs.active&&this.prefs.startView==='home')this.tabs.active=null;
@@ -414,7 +415,7 @@ class AppState {
     catch { return this.notify('Save your unsaved notes before switching campaigns.','error'); }
     await api.closeWorld();
     this.settingsOpen=null;
-    wayfarer.reset();
+    wayfarer.reset(false);
     this.history = [];
     this.forwardStack=[];this.noteHistory=null;
     this.sidekick = newSidekick();

@@ -1,3 +1,5 @@
+import { app } from '../store.svelte';
+import { beforeClosing } from '../unsaved';
 import { api } from '../api';
 import type { Combat } from './initiative.svelte';
 import { turnOrder } from './turnOrder';
@@ -11,6 +13,7 @@ export interface Listener {
   /** Totals so far. `done` when nobody is left to roll. */
   rolls(values: Record<string, number>): { done: boolean; totals: Record<string, number> };
   active(): boolean;
+  current(): Combat;
 }
 
 class Wayfarer {
@@ -47,7 +50,67 @@ class Wayfarer {
   private generation = 0;
   private queue = Promise.resolve();
 
+  private restoring = '';
+  private retryDelay = 5000;
+  private latest = '';
+  private credentials = Promise.resolve();
+
+  constructor() {
+    beforeClosing(() => this.credentials);
+  }
+
+  private credential(action:'remember'|'forget', id = '') {
+    const world = app.worldPath;
+    if (!world || api.backend !== 'sqlite') return;
+    const key = app.settings.wayfarerLoginKey;
+    if (action === 'forget' && !key) return;
+    const token = this.token, generation = this.generation;
+    const lookup = key || crypto.randomUUID();
+    const ready = key ? Promise.resolve() : app.setSetting('wayfarerLoginKey', lookup);
+    this.credentials = this.credentials.then(async () => {
+      await ready;
+      await api.wayfarer(action, { world, key:lookup, ...(id && { id, token }) });
+    }).catch(() => {
+      if (world !== app.worldPath) return;
+      if (action === 'forget') {
+        void app.setSetting('wayfarerLoginKey', null).catch(() => app.notify('Could not forget this login. Revoke it in Wayfarer.', 'error'));
+      } else if (generation === this.generation) {
+        app.notify('Connected for this session. The device could not remember your Wayfarer login.', 'error');
+      }
+    });
+  }
+
+  async reconnect() {
+    const world = app.worldPath, key = app.settings.wayfarerLoginKey;
+    if (!world || !key || api.backend !== 'sqlite' || !app.moduleOn('wayfarer') || this.busy || this.linked || this.token || this.secret) return;
+    const generation = this.generation;
+    this.busy = true;
+    this.status = 'Checking the saved Wayfarer login…';
+    try {
+      await this.credentials;
+      if (generation !== this.generation) return;
+      const login = await api.wayfarer('recall', {world, key});
+      if (generation !== this.generation || world !== app.worldPath) return;
+      if (!login.id || !login.token) { this.status = ''; return; }
+      this.token = login.token;
+      this.restoring = login.id;
+      await this.connect();
+    } catch {
+      if (generation === this.generation) this.status = 'Could not read the saved login. Connect again to approve this device.';
+    } finally {
+      if (generation === this.generation) this.busy = false;
+    }
+  }
+
+  private denied(error:unknown) {
+    if (!/Wayfarer returned (401|403)\b/.test(String(error))) return false;
+    this.reset();
+    this.status = 'Wayfarer access has expired or was revoked. Connect again to approve this device.';
+    return true;
+  }
+
   async connect() {
+    clearTimeout(this.approval);
     const generation = this.generation;
     this.busy = true;
     try {
@@ -64,7 +127,7 @@ class Wayfarer {
       if (!this.token) {
         const reply = await api.wayfarer('poll', { deviceSecret:this.secret });
         if (generation !== this.generation) return;
-        if (reply.pending) return;
+        if (reply.pending) { this.watch(); return; }
         if (!reply.token) throw Error('Approval failed');
         this.token = reply.token;
         this.code = this.secret = '';
@@ -72,14 +135,29 @@ class Wayfarer {
       const result = await api.wayfarer('campaigns', { token:this.token });
       if (generation !== this.generation) return;
       this.campaigns = (result.campaigns ?? []).filter(c => ['owner','dm'].includes(c.role));
+      this.retryDelay = 5000;
+      if (this.restoring) {
+        if (this.campaigns.some(c => c.id === this.restoring) && this.listener) {
+          this.link(this.restoring, this.listener.current());
+        } else {
+          this.reset();
+          this.status = 'The previous campaign is no longer available. Connect again to choose a campaign.';
+        }
+        return;
+      }
       this.status = this.campaigns.length ? 'Choose your campaign.' : 'No DM campaigns available.';
     } catch (e) {
       if (generation !== this.generation) return;
+      if (this.denied(e)) return;
       this.status = String(e);
       // Wayfarer no longer knows this code, so the next try needs a new one.
       if (this.secret && this.status.includes('410')) {
         this.code = this.secret = '';
         this.status = 'The code expired. Connect again for a new one.';
+      } else if (this.token || this.secret) {
+        this.status = 'Wayfarer is unavailable. Retrying automatically…';
+        this.watch();
+        this.retryDelay = Math.min(this.retryDelay * 2, 60000);
       }
     } finally { if (generation === this.generation) this.busy = false; }
   }
@@ -89,14 +167,14 @@ class Wayfarer {
     clearTimeout(this.approval);
     const generation = this.generation;
     this.approval = setTimeout(async () => {
-      if (generation !== this.generation || !this.code) return;
-      if (!this.busy) await this.connect();
-      if (generation === this.generation && this.code) this.watch();
-    }, 5000);
+      if (generation === this.generation && !this.linked && !this.busy) await this.connect();
+    }, this.retryDelay);
   }
 
   link(id:string, combat:Combat) {
     if (!this.campaigns.some(c => c.id === id)) return;
+    if (!this.restoring) this.credential('remember', id);
+    this.restoring = '';
     this.linked = id;
     this.status = 'Connected';
     if (combat.started) this.update(combat);
@@ -203,6 +281,7 @@ class Wayfarer {
       if (generation !== this.generation) return false;
       this.trouble = '';
       this.heard = true;
+      if (this.status.startsWith('Sync failed') && this.listener) this.update(this.listener.current());
       if (epoch !== this.epoch) return true;
       if (!party.unchanged) {
         this.revision = party.revision ?? '';
@@ -223,7 +302,7 @@ class Wayfarer {
       }
       return true;
     } catch (e) {
-      if (generation === this.generation) this.trouble = 'Can’t hear from players. Trying again. ' + String(e);
+      if (generation === this.generation && !this.denied(e)) this.trouble = 'Can’t hear from players. Trying again. ' + String(e);
       return false;
     }
   }
@@ -234,8 +313,9 @@ class Wayfarer {
     const order = turnOrder(combat);
     const generation = this.generation;
     const key = JSON.stringify(order);
+    this.latest = key;
     this.queue = this.queue.then(async () => {
-      if (generation !== this.generation || key === this.published) return;
+      if (generation !== this.generation || key !== this.latest || key === this.published) return;
       this.status = 'Updating…';
       try {
         const reply = await api.wayfarer('publish', { id, token:this.token, order });
@@ -244,16 +324,19 @@ class Wayfarer {
         this.published = key;
         this.status = order.running ? 'Turn order synced' : 'Turn order cleared';
       } catch (e) {
-        if (generation === this.generation) {
+        if (generation === this.generation && !this.denied(e)) {
           this.published = '';
-          this.status = 'Sync failed. ' + String(e);
+          this.status = 'Sync failed. Retrying automatically…';
         }
       }
     });
   }
 
-  reset() {
+  reset(forget = true) {
     const token = this.token;
+    if (forget) this.credential('forget');
+    this.restoring = this.latest = '';
+    this.retryDelay = 5000;
     this.close();
     clearTimeout(this.timer);
     clearTimeout(this.approval);
@@ -268,7 +351,7 @@ class Wayfarer {
     this.token = this.linked = this.code = this.secret = this.published = this.status = '';
     this.campaigns = [];
     this.busy = false;
-    if (token) void api.wayfarer('disconnect', { token }).catch(() => {});
+    if (forget && token) void api.wayfarer('disconnect', { token }).catch(() => {});
   }
 }
 export const wayfarer = new Wayfarer();

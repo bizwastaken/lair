@@ -10,6 +10,7 @@ export interface Naming {
   suggestion?:string;
   /** It exists already and is getting another name. */
   rename?:boolean;
+  save?:boolean;
   /** Notes are linked by name, so the dialog says when a name is taken. */
   note?:boolean;
 }

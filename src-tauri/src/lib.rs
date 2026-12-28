@@ -6,6 +6,7 @@ mod pictures;
 mod sounds;
 mod db;
 mod wayfarer;
+mod wayfarer_login;
 mod import;
 
 use db::{BattleMap, Board, BoardSummary, Db, Graph, MapSummary, WorldMap, Page, PageSummary, PageType, Relation, SearchHit};

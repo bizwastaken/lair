@@ -172,6 +172,16 @@ pub fn open_wayfarer(code: Option<String>) -> Result<(), String> {
 // Never take a URL, arbitrary HTTP verb or account operation from the webview.
 #[tauri::command]
 pub async fn wayfarer(s: tauri::State<'_, crate::AppState>, action: String, params: Value) -> Result<Value, String> {
+    if matches!(action.as_str(), "remember" | "recall" | "forget") {
+        let world = crate::world_dir(&s)?;
+        if Some(world.as_path()) != params["world"].as_str().map(std::path::Path::new) {
+            return Err("Campaign changed".into());
+        }
+        let key = params["key"].as_str().ok_or("Missing login key")?;
+        let key = uuid::Uuid::parse_str(key).map_err(|_| "Invalid login key")?;
+        let scope = digest(&format!("{}:{key}", world.display()));
+        return crate::wayfarer_login::access(&format!("Gamemaster.Wayfarer.{scope}"), &action, &params);
+    }
     let client = reqwest::Client::builder()
         .redirect(reqwest::redirect::Policy::none())
         .timeout(Duration::from_secs(12))

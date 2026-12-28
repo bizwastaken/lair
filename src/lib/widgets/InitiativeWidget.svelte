@@ -12,7 +12,7 @@
   import { initiative, type Combatant } from '../tools/initiative.svelte';
   import { signed } from '../tools/dice';
   import {readAmount} from '../tools/damage';
-  import FightTabs from './FightTabs.svelte';
+  import FightSwitcher from './FightSwitcher.svelte';
   import CombatantPanel from './CombatantPanel.svelte';
 
   import {showTool} from '../toolkit.svelte';
@@ -112,7 +112,6 @@
       {label:'Reroll creatures',hint:'One roll per type',icon:'dices',disabled:!c.list.some(x=>x.side!=='party'&&!x.summon),run:()=>initiative.rollCreatures(true)},
       {label:'Roll for missing players',icon:'users',disabled:!unrolled.length,run:()=>initiative.rollMissing(true)},
       ...(wayfarer.linked?[{label:'Ask players to roll',icon:'users',disabled:!initiative.askable.length||wayfarer.waiting.length>0,run:askPlayers}]:[]),
-      {label:'Run a second fight',icon:'swords',disabled:!c.list.length&&!initiative.others.length,run:()=>initiative.add()},
       {label:'Copy encounter',icon:'copy',disabled:!c.list.length,run:async()=>{
         try{
           await navigator.clipboard.writeText(c.list.map(x=>[x.init??'—',x.name,x.hp+'/'+x.max+' HP','AC '+x.ac,...x.conditions].join(' · ')).join('\n'));
@@ -236,7 +235,7 @@
 </script>
 
 <div class="init" class:paired>
-  {#if initiative.others.length}<FightTabs/>{/if}
+  <FightSwitcher/>
   <div class="bar">
     {#if c.paused}
       <button class="btn primary launch" onclick={()=>initiative.resume()}>Resume Combat</button>

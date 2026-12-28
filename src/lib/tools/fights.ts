@@ -2,6 +2,22 @@
 import type { Combat, Combatant } from './initiative.svelte';
 import { playerId } from './webParty.ts';
 
+export interface Fights { combat: Combat; others: Combat[] }
+
+/** Read the single turn-order snapshot, falling back to older split-party campaigns. */
+export function readFights(saved: Combat & {otherFights?:Combat[]}, legacy?:Combat[]):Fights {
+  const {otherFights = legacy,...combat} = saved;
+  const others = Array.isArray(otherFights) ? otherFights.filter(f=>f?.id && Array.isArray(f.list)) : [];
+  return {combat, others};
+}
+
+/** Take a fresh copy every time. Playing a restored fight must never alter its save. */
+export function resumeFights(saved:Fights):Fights {
+  const {combat,others} = structuredClone(saved);
+  for (const fight of [combat,...others]) if (fight.started) fight.paused = true;
+  return {combat,others};
+}
+
 type Match = (c: Combatant) => boolean;
 
 /** Take rows out without ending anyone's turn. When it was theirs, the next in line is up. */

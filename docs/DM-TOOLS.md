@@ -171,7 +171,7 @@ Hover over a sidebar page or wiki link to preview it. Pin a page from its header
 
 - **Choose a music folder** to play files in place. Use **Add audio** or drop files onto Soundbar to copy individual tracks into your campaign. You can add MP3, OGG, WAV, FLAC, M4A, Opus and WebM files.
 - **Manage audio folders** beside Add audio lets you add folders, rename groups, hide them or classify them as Calm, Combat or Ambience. Groups with the same name appear together. Your original files stay in place.
-- **Background** and **Ambience** each remember a folder. Select a channel to browse it or use the arrows between them to switch views. Playback continues when you switch. Select the down arrow to choose a folder. You can favourite background groups and switch between Calm and Combat when both are available.
+- **Background** and **Ambience** each remember a folder. Select a channel to browse it or use the arrows between them to switch views. Playback continues when you switch. Open the folder selector to search by name or expand a group. Each folder shows its track count. Star a favourite or use the swords to switch between calm and combat tracks where both are available.
 - **Search** filters the current view by track, playlist or folder. Use the page controls to browse 48 entries at a time. Choose tiles or a list above the volume controls.
 - **Play** a track by selecting its title. Select it again to pause or resume. Each track has controls to copy its name, repeat, stop, adjust volume and open settings. A playlist plays its tracks in order.
 - **Now playing** shows tracks on both channels. Use the playback controls to skip, seek, pause or stop. **Stop background** and **Stop ambience** affect one channel. **Stop all** or Alt + M stops both.
@@ -311,6 +311,8 @@ Use the sidebar icon beside **Tools** or **Alt + J** to show or hide the right s
 
 Drag either sidebar’s inner edge or the divider between the top and bottom panes. Double-click to restore the default size. You can also focus a divider and use the arrow keys or Enter. Gamemaster remembers all three sizes on this device. On smaller screens the notes index makes room for combat. Use **Alt + F** to return to the index.
 
+Click an underlined spell in a creature’s stat block to open its Spell Search card. Close the card to return to the same creature. Spell links use your available compendium.
+
 Creature Pane follows the current turn and shows the next creature during a party member’s turn. Select a monster in the tracker or search results to pin its card. Choose **Follow turns** to resume. Switch between traits and actions, or click an underlined roll. During combat, use **+ Creature** in Initiative to add several copies or a custom combatant.
 
 | Tool | Shortcut | At the table |
@@ -338,10 +340,14 @@ In a stat block, right-click an attack for advantage or disadvantage, or damage 
 
 ### Several fights at once
 
-When the party splits, run each fight on its own. In Initiative choose **Run a second fight** from the options menu, or press **Start a second fight** in the Encounter Builder while one is under way and choose who goes. Each fight gets a tab at the top of Initiative with its round and whose turn it is. Click a tab to go to that fight. Its turns, HP and conditions stay as you left them.
+At the top of Initiative, open the fight dropdown and choose **New fight**. Switch between fights there, or choose **Start a second fight** in the Encounter Builder. Each keeps its own turn, round, hit points and conditions when you switch or reopen the campaign.
+
+**Save fight** creates a named copy you can return to after combat ends. **Save all** captures all open fights together when the party splits. Open the folder beside Save, select the saved copy and choose **Restore**. If the tracker already has combatants, confirm **Replace open fights**. Running fights reopen paused. Select **Resume Combat** when ready. **Undo** reverses a restore. **Delete saved copy** removes only that copy.
+
+**Saved Encounters** at the bottom of Initiative holds prepared groups of opponents for a new encounter.
 
 - A player is in one fight at a time. **Players** under the tracker shows who is in another fight. Click one to bring them over, as hurt as they are, with their summons. **Send to another fight** in someone's menu does the opposite.
-- Right-click a tab to rename or close the fight, or to bring everyone in it into the one on screen. Undo takes any of this back.
+- Use **Fight options** next to the dropdown to rename or close a fight, or merge another fight into the current one.
 - On Wayfarer, players see the order of the fight on your screen. If that one hasn't started, they see one that has.
 
 In **Session Notes**, use **Link encounter** to attach a saved encounter. **Start Combat** adds the party and foes to the current roster. **Add to combat** adds only the foes, keeping the current turn during a fight. The tracker and VTT share the same combat. Characters without a recorded level default to level 1. Use **Edit combat stats** in the row menu to correct them without changing the character note.
@@ -374,21 +380,21 @@ Choose the shared assets folder in **Settings → Campaign**. Keep one `compendi
 
 ## Cartography
 
-Press **Alt + 3** to open Cartography. It opens on your world map: the only map that isn't inside another, or the one you picked. Choose **All maps** at the top left for the whole atlas, and right-click a map there to choose **Open Cartography here**.
+Press **Alt + 3** to open Cartography. It opens on your world map: the only map that isn't inside another, or the one you picked. Choose **Library → All maps** for the whole atlas, and right-click a map there to choose **Open Cartography here**.
 
 **The wheel.** Right-click the map, or press Q, to see the tools. Hover over an icon for its name. Click a dotted segment for a list of actions. **Place** marks the spot you clicked. **Draw** starts a route, territory or text, **Party** finds the group and holds their trail, **Roll** gives an encounter or something to find there, and **Mist**, **TV** and **Map** hold the rest. Right-click a place for its own wheel: open its note or map, start a route, choose what players see or remove it.
 
 **Link note** on the map toolbar connects the whole map to an existing note. Search by title and select the note. Click the title on the map to open it, or click the map name in the note’s infobox to return. Use the link icon to change or remove this connection. It is independent of pins.
 
-**Add** marks a place, route or territory, or writes text. **Measure** reads a distance. **Show players** puts the map on the TV. **Contents** lists everything on the map. **⋯** holds undo, moving places, the map's style and its picture.
+Choose **Place** on the left to add a pin. **Draw** lets you add a route, territory or text, or move existing places. **Measure** reads a distance. **Show players** puts the map on the player screen. **Contents** lists everything on the map. The controls at the bottom let you zoom, fit the map, undo and redo.
 
-In the atlas, search for a map, its parent region, a place or a pin layer. Select a place in the results to centre its pin. Choose **⋯ → Map style** on an open map to give it a category such as Realm or Settlement, or enter your own. A caption appears on its atlas card.
+In the atlas, search for a map, its parent region, a place or a pin layer. Select a place in the results to centre its pin. Choose **Settings** on an open map to give it a category such as Realm or Settlement, or enter your own. A caption appears on its atlas card.
 
 In **Settings → Built-in modules → Cartography**, or the options button on a world map, set the campaign’s colours, marker shape, lettering, sizes, route lines and territory shading. The campaign style export includes these choices. **Map style** overrides individual choices on one map. **Use campaign style** clears those overrides while keeping the artwork, caption and pins.
 
-Double-click to mark a place, right-click for the wheel, or drag a note onto the map. Drop a picture from your computer on a place to make it the map inside, or on open ground for a new place with its own map. Places stay put until you choose **⋯ → Move places around**. Use the pencil on a place to give it a custom colour, shape or name visibility. Turn on **Larger marker** for a capital, under **Marker**, to give its name priority as you zoom out. **Avoid overlaps** puts each name below, beside or above its marker, wherever there is room, and hides the few that don’t fit until you zoom in or hover. Zoomed out, lesser places on a busy map shrink to dots, and places too close to tell apart share one marker with a count. Click the count to zoom in on them.
+Double-click to mark a place, right-click for the wheel, or drag a note onto the map. Drop a picture from your computer on a place to make it the map inside, or on open ground for a new place with its own map. Places stay put until you choose **Draw → Move places**. Use the pencil on a place to give it a custom colour, shape or name visibility. Turn on **Larger marker** for a capital, under **Marker**, to give its name priority as you zoom out. **Avoid overlaps** puts each name below, beside or above its marker, wherever there is room, and hides the few that don’t fit until you zoom in or hover. Zoomed out, lesser places on a busy map shrink to dots, and places too close to tell apart share one marker with a count. Click the count to zoom in on them.
 
-**Undo** and **Redo** under **⋯** (Ctrl + Z, Ctrl + Shift + Z, or Cmd on a Mac) step through the last 40 changes to pins, routes, territories, scale and style while the map is open. While you draw, Ctrl + Z removes the last point.
+**Undo** and **Redo** beside the zoom controls (Ctrl + Z, Ctrl + Shift + Z, or Cmd on a Mac) step through the last 40 changes to pins, routes, territories, scale and style while the map is open. While you draw, Ctrl + Z removes the last point.
 
 The party's flag marks where they are, and the plate at the bottom of the map says it in words. Drag the flag to move them. Let go near a place and Gamemaster asks if the party travelled there, with the distance and walking time if the map has a scale. **Yes** moves them, **No** puts the flag back, and **Day by day** starts a journey with weather and encounters. Let go on open ground to leave them there. Hold Alt while dragging to ignore nearby places. If the party isn't on this map yet, drag the flag up from the plate. **Undo** on the plate puts them back.
 
@@ -527,11 +533,11 @@ Select a linked location to see its details. The **Residents**, **Factions** and
 
 ### Territories
 
-Choose **Add → Territory**. Click at least three corners around the boundary. Drag a corner to move it or click it to remove it. Name the territory, choose a colour and optionally select a faction under **Controlled by**. Tick **Disputed border** to draw a dashed line. Choose **Save territory**. In **Contents**, use the menu on a territory to hide or delete it, or **Hide** to hide all borders.
+Choose **Draw → Territory**. Click at least three corners around the boundary. Drag a corner to move it or click it to remove it. Name the territory, choose a colour and optionally select a faction under **Controlled by**. Tick **Disputed border** to draw a dashed line. Choose **Save territory**. In **Contents**, use the menu on a territory to hide or delete it, or **Hide** to hide all borders.
 
 ### Text and zoom
 
-**Add → Text**, or right-click and choose **Draw → Text**, puts writing straight on the map, for a sea, a range of hills or a kingdom. It grows and shrinks with the picture. Choose a size, tilt and colour, and drag it to move it. Click it again to change it.
+**Draw → Text** puts writing straight on the map, for a sea, a range of hills or a kingdom. It grows and shrinks with the picture. Choose a size, tilt and colour, and drag it to move it. Click it again to change it.
 
 **Show it** on text, places, routes and territories sets when they appear: at every zoom, only zoomed out, zoomed in, or zoomed in close. Kingdoms can show from afar and villages up close. For a place, it is under **Marker, colour and layer**. The TV shows the whole map at once, so things set to show zoomed in stay off it.
 
@@ -543,7 +549,7 @@ Open a settlement note and use **Place on map**. Choose a map and click the spot
 
 Choose **Measure** and drag a line or click two points. A new map shows image pixels. With the line in place, select **Set scale** or **Adjust scale**, enter the known distance and unit, and save. Drag an endpoint to refine the line. Done clears the temporary ruler and keeps the scale.
 
-For a journey with several stops, use **Add → Route**, or right-click where it starts and choose **Draw → Route**. If you still need to calibrate, open **Contents → Set scale** and click two places a known distance apart. Enter the distance in miles, kilometres, feet or metres. Save the scale, then start the route. Click the map or existing pins for each stop. Drag a point to refine its position, click it to remove it or use Backspace for the last point. Name the route and choose **Save route**. Escape discards the draft. Click a saved route in **Contents** to edit it, or use its menu to hide or delete it. Numbered marks along a route show where each day's travel ends. A stop placed on a pin moves with it. Drag the stop to take it off the pin. If the pin is removed, the stop stays where it was. Changing the atlas scale recalculates all journeys on that map and leaves the combat grid alone.
+For a journey with several stops, use **Draw → Route**, or right-click where it starts and choose **Draw → Route**. If you still need to calibrate, open **Contents → Set scale** and click two places a known distance apart. Enter the distance in miles, kilometres, feet or metres. Save the scale, then start the route. Click the map or existing pins for each stop. Drag a point to refine its position, click it to remove it or use Backspace for the last point. Name the route and choose **Save route**. Escape discards the draft. Click a saved route in **Contents** to edit it, or use its menu to hide or delete it. Numbered marks along a route show where each day's travel ends. A stop placed on a pin moves with it. Drag the stop to take it off the pin. If the pin is removed, the stop stays where it was. Changing the atlas scale recalculates all journeys on that map and leaves the combat grid alone.
 
 Set the map scale to see a travel time. Adjust speed in miles or kilometres per hour and enter the number of hours the party travels each day. **Difficult terrain** halves speed. Set it for the whole route, or tick single stretches on a route with several stops. Rough stretches are highlighted on the map. A day in the estimate means a full day of travel at those settings. For example, 30 miles at 3 mph with eight hours of travel per day takes one day and two hours.
 
@@ -612,7 +618,7 @@ Settings → General checks the public bizwastaken/lair GitHub releases. On desk
 
 Wayfarer is an extra module, so it is off until you want it. Choose **Modules → Switch on or off** and switch on **Wayfarer**. Each campaign has its own switch. While it is off, nothing about the website shows and Gamemaster never contacts it. Switching it off disconnects, and keeps the notes you matched to players for next time.
 
-The light at the far right of the Dashboard’s row is green while Wayfarer is connected, and red when it isn’t or when syncing fails. Click it, or choose **Wayfarer sync** from Initiative’s options menu, to open the Wayfarer pop-up, and select **Connect Wayfarer**. Initiative only mentions Wayfarer when there is a problem. **Open approval page** takes you to the website in your browser. Approve the code there, then choose **Check approval**. **Website** opens Wayfarer at any time. Choose a campaign where you are an owner or DM. Selecting a campaign while combat is active publishes that order immediately.
+The light at the far right of the Dashboard’s row is green while Wayfarer is connected, and red when it isn’t or when syncing fails. Click it, or choose **Wayfarer sync** from Initiative’s options menu, to open the Wayfarer pop-up, and select **Connect Wayfarer**. Initiative only mentions Wayfarer when there is a problem. **Open approval page** takes you to the website in your browser. Approve the code there. Gamemaster checks for approval automatically. **Website** opens Wayfarer at any time. Choose a campaign where you are an owner or DM. Selecting a campaign while combat is active publishes that order immediately.
 
 Once a campaign is connected, **Player notes** lists its players. For each one, choose **Create new note** or one of your party notes, then **Save**. A note with a matching name is already chosen. **No note** is remembered too. If someone new comes across later, Gamemaster asks about them by itself, or after the fight if one is running. **Not now** asks again the next time you connect. New notes start with the player's name, class, level, AC, HP and other numbers from their sheet. Linked notes use the character’s portrait on the note, in the Party roster and on the Dashboard. Gamemaster keeps the picture when you disconnect and updates it when the player changes it. A picture you choose on the note takes priority. Existing text and other fields stay as you left them. Gamemaster remembers your choices. To change one, open the Wayfarer pop-up again.
 
@@ -636,7 +642,9 @@ Creatures that players summon join by themselves. Those that share a turn follow
 
 To roll yourself, right-click anyone and choose **Roll initiative**. The options menu can reroll every creature, use one roll per type, or roll for missing players.
 
-Players see the round, active turn, party names, their summons and initiative. Other rows are anonymous and hidden combatants are omitted. End the fight before disconnecting to clear the published order. Closing the app discards session credentials. A failed update can be retried without interrupting local combat.
+Players see the round, active turn, party names, their summons and initiative. Other rows are anonymous and hidden combatants are omitted. End the fight before disconnecting to clear the published order. Gamemaster retries interrupted connections and sends the latest turn order when the connection returns.
+
+After you approve a campaign, Gamemaster reconnects when you reopen it on this device. Windows Credential Manager or macOS Keychain holds the login. Approve each computer separately. Moving the campaign folder or losing access may require approval again. Choose **Disconnect** or switch off Wayfarer to stop automatic reconnection on this device.
 
 ## Settings and modules
 

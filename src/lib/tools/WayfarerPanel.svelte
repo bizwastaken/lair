@@ -32,7 +32,7 @@
     {#if wayfarer.trouble}<p role="status" class="failed">{wayfarer.trouble}</p>{/if}
     <PlayerNotes/>
   {:else if step==='choose'}
-    <p>Choose your campaign.</p>
+    <p>Choose a campaign. Gamemaster will reconnect on this device until you disconnect.</p>
     <div class="choices">
       {#each wayfarer.campaigns as c (c.id)}
         <button onclick={()=>wayfarer.link(c.id,combat)}>{c.name}<Icon name="chevron-right" size={14}/></button>

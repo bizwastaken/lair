@@ -1,9 +1,28 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {fightName,joinFights,moveRow,shownToPlayers,takeOut} from '../src/lib/tools/fights.ts';
+import {readFights,resumeFights,fightName,joinFights,moveRow,shownToPlayers,takeOut} from '../src/lib/tools/fights.ts';
 
 const row=(id,extra={})=>({id,name:id,side:'foe',init:10,bonus:0,hp:5,max:5,temp:0,ac:10,conditions:[],...extra});
 const fight=(ids,turn=0,extra={})=>({list:ids.map(i=>typeof i==='string'?row(i):i),turn,round:1,started:true,...extra});
+
+test('the current fight and other fights load together, even after closing the last extra fight', ()=>{
+  const main=fight(['a']), legacy=fight(['b'],0,{id:'old'}), extra=fight(['c'],0,{id:'new'});
+  assert.deepEqual(readFights(main,[legacy]),{combat:main,others:[legacy]});
+  assert.deepEqual(readFights({...main,otherFights:[extra]},[legacy]),{combat:main,others:[extra]});
+  assert.deepEqual(readFights({...main,otherFights:[]},[legacy]),{combat:main,others:[]});
+});
+
+test('named fight saves reopen paused at the right turn without changing the saved copy',()=>{
+  const entry={combat:fight(['a',row('b',{hp:3,conditions:['Prone']})],1,{round:6}),others:[fight(['c']),fight([],0,{started:false})]};
+  const restored=resumeFights(entry);
+  assert.equal(restored.combat.turn,1);
+  assert.equal(restored.combat.round,6);
+  assert.ok(restored.combat.paused && restored.others[0].paused && !restored.others[1].paused);
+  restored.combat.list[1].conditions.pop();
+  restored.combat.list[1].hp=0;
+  assert.equal(entry.combat.paused,undefined);
+  assert.deepEqual(resumeFights(entry).combat.list[1],row('b',{hp:3,conditions:['Prone']}));
+});
 
 test('taking someone out keeps the turn where it is',()=>{
   const f=fight(['a','b','c'],2);

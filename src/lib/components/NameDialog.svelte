@@ -26,14 +26,14 @@
   <form onsubmit={e=>{e.preventDefault();if(name.trim())answer(name)}}>
     <header>
       {#if icon}<Icon name={icon} size={20}/>{/if}
-      <h2 id="name-title">{rename?'Rename':'New'} {kind}</h2>
+      <h2 id="name-title">{request.save?'Save':rename?'Rename':'New'} {kind}</h2>
     </header>
     <label for="new-name">Name</label>
     <input id="new-name" class="input" bind:this={input} bind:value={name} autocomplete="off" aria-describedby={taken?'name-taken':undefined}/>
     {#if taken}<p id="name-taken" role="status">You already have a note called {taken.title}. Links to that name can only open one of them.</p>{/if}
     <footer>
       <button type="button" class="btn" onclick={()=>answer(null)}>Cancel</button>
-      <button class="btn primary" disabled={!name.trim()}>{rename?'Save':'Create'}</button>
+      <button class="btn primary" disabled={!name.trim()}>{rename||request.save?'Save':'Create'}</button>
     </footer>
   </form>
 </dialog>

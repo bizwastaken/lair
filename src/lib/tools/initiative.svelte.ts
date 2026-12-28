@@ -1,6 +1,6 @@
 // Initiative tracker state, shared by the Home widget and (later) the VTT module.
 // Saved in the world's `initiative` setting so a paused fight survives a restart.
-import {belongsTo,fightName,joinFights,moveRow,shownToPlayers,takeOut} from './fights.ts';
+import {readFights,resumeFights,type Fights,belongsTo,fightName,joinFights,moveRow,shownToPlayers,takeOut} from './fights.ts';
 import {changesBetween,reverseChange,type Change} from './combatLog';
 import {applyAmount,type Amount} from './damage';
 import {firstTurn,stepTurn} from './turns';
@@ -10,6 +10,7 @@ import {tickConditions,type TurnEdge,type Timers} from './conditionTimers';
 import { wayfarer } from './wayfarer.svelte';
 import { kindOf } from './matching';
 import { currentIds, followOwners, followSheets, linkParty, linkedPortrait, matchNotes, mergeSummons, playerId, playerList, sheetRow, summonKey, type Player, type SummonLink } from './webParty';
+import { beforeClosing } from '../unsaved';
 import { api } from '../api';
 import { app } from '../store.svelte';
 import type { Page } from '../types';
@@ -63,8 +64,7 @@ export interface Combat {
   /** Newest first. Cleared when the fight ends. */
   log?: Change[];
 }
-/** Every fight at one moment, for Undo. */
-interface Fights { combat: Combat; others: Combat[] }
+interface FightSave extends Fights { name:string; id:string; date:number }
 
 export const CONDITIONS = ['Blinded', 'Charmed', 'Concentrating', 'Deafened', 'Exhaustion', 'Frightened', 'Grappled', 'Incapacitated', 'Invisible', 'Paralyzed', 'Petrified', 'Poisoned', 'Prone', 'Restrained', 'Stunned', 'Unconscious'];
 
@@ -86,7 +86,7 @@ const prop = (p: Page, keys: string[]) => {
 class Initiative {
   /** The fight on screen. Everything here works on this one unless it says otherwise. */
   combat = $state<Combat>(blank());
-  /** Fights going on elsewhere, such as when the party splits (setting `otherFights`). */
+  /** Fights going on elsewhere, such as when the party splits (saved together with the active fight). */
   others = $state<Combat[]>([]);
   /** Where the initiative pop-up is open: a tracker's own id, 'app' for the main window, or '' for closed. */
   setup = $state('');
@@ -94,11 +94,13 @@ class Initiative {
   saves = $state<Record<string,number>>({});
 
   constructor() {
+    beforeClosing(() => Promise.all([this.writes, this.saving]));
     wayfarer.listener = {
       party: () => this.absorb(),
       portraits: () => this.syncPortraits(),
       rolls: (values) => this.receive(values),
       active: () => this.running,
+      current: () => { this.sync(); return shownToPlayers(this.combat,this.others) ?? this.combat; },
     };
   }
   /** The DM took every player out, so starting doesn't bring the party back. */
@@ -119,10 +121,55 @@ class Initiative {
   elsewhere(p:Player){return this.others.find(f=>f.list.some(c=>this.isRow(c,p)))}
 
   private snap():Fights{return {combat:$state.snapshot(this.combat),others:$state.snapshot(this.others)}}
-  /** Two settings, so an older Gamemaster still opens the fight on screen. */
+  private writes = Promise.resolve();
+  private saving = Promise.resolve();
   private store(){
-    void app.setSetting('initiative',this.last.combat);
-    if(this.last.others.length||(app.settings.otherFights as unknown[]|undefined)?.length)void app.setSetting('otherFights',this.last.others);
+    // Write a split party atomically, in turn order, including the selected fight.
+    const snapshot = {...this.last.combat, otherFights:this.last.others};
+    this.writes = this.writes.then(() => app.setSetting('initiative',snapshot))
+      .catch(() => app.notify('Could not save the latest initiative changes.', 'error'));
+  }
+
+  get savedFights():FightSave[]{
+    const entries = app.settings.savedFightsV1;
+    return Array.isArray(entries) ? entries.filter(s => s?.combat?.list && Array.isArray(s.others)) : [];
+  }
+
+  private changeSaves(change:(entries:FightSave[])=>FightSave[], message:string){
+    this.saving = this.saving.then(async () => {
+      const previous = this.savedFights;
+      try {
+        await app.setSetting('savedFightsV1',change(previous));
+        app.notify(message);
+      } catch {
+        app.settings.savedFightsV1 = previous;
+        app.notify('Could not update saved fights. Check the campaign folder.', 'error');
+      }
+    });
+    return this.saving;
+  }
+
+  checkpoint(name:string){
+    const entry = {...this.snap(),name,id:uid(),date:Date.now()};
+    return this.changeSaves(entries => [entry,...entries], 'Saved “'+name+'”.');
+  }
+
+  deleteCheckpoint(id:string){
+    return this.changeSaves(entries => entries.filter(s=>s.id!==id), 'Saved fight removed.');
+  }
+
+  restore(id:string){
+    const entry = this.savedFights.find(s=>s.id===id);
+    if(!entry || this.setup)return;
+    const active = this.running;
+    wayfarer.close();
+    const restored = resumeFights($state.snapshot(entry));
+    this.combat = restored.combat;
+    this.others = restored.others;
+    this.foesOnly=!this.combat.list.some(c=>c.side==='party');
+    this.saves={};
+    this.save(false);
+    if(active&&!this.running)this.publish(true);
   }
   /** Players see one order on Wayfarer. */
   private publish(ended=false){
@@ -163,7 +210,7 @@ class Initiative {
     this.foesOnly=!next.list.some(c=>c.side==='party');
     this.keep();
   }
-  rename(id:string,name:string){
+  rename(id:string|undefined,name:string){
     const fight=[this.combat,...this.others].find(f=>f.id===id);
     if(!fight||!name.trim())return;
     fight.name=name.trim();
@@ -246,10 +293,10 @@ class Initiative {
     this.loadedFor = key;
     this.foesOnly=false;
     this.setup = '';
-    const saved = app.settings.initiative as Combat | undefined;
-    this.combat = saved?.list ? $state.snapshot(saved) : blank();
-    const others=app.settings.otherFights as Combat[]|undefined;
-    this.others=Array.isArray(others)?$state.snapshot(others).filter(f=>f?.id&&f.list):[];
+    const saved = app.settings.initiative as (Combat & {otherFights?:Combat[]}) | undefined;
+    const current = readFights(saved?.list ? saved : blank(),app.settings.otherFights as Combat[]|undefined);
+    this.combat = $state.snapshot(current.combat);
+    this.others = $state.snapshot(current.others);
     if(this.others.length)this.named(this.combat);
     this.last=this.snap();
     this.saves={};
