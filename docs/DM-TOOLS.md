@@ -8,7 +8,7 @@ The cover picture fills the whole front of the book. Without its own picture, th
 
 Use **+** beside Atlas, Factions or another collection to choose the kind of note. Each choice shows its destination folder. Search for a kind or filter by folder. For example, City goes into Settlements and Guild goes into Guilds. The **+** beside a specific folder offers only its own kinds and goes straight to the name if there is just one. Gamemaster then asks for the name, and creates the note once you give it. Press Escape or **Cancel** to go back without creating anything. Boards and maps ask for their name first too. Sessions suggest the next number, which you can type over.
 
-The sidebar starts with VTT and Cartography, followed by Dashboard, Notepad and the note index. Use the upper toolbar for search and tools while reading or writing. VTT, Timeline, Boards and Webs sit on the Dashboard.
+Dashboard and Notepad sit above the note index. VTT and Cartography stay at the bottom of the left sidebar, below the campaign name. Use the upper toolbar for search and tools while reading or writing. VTT, Timeline, Boards and Webs sit on the Dashboard.
 
 ## Make a tool work your way
 
