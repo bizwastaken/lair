@@ -27,6 +27,14 @@
   const picking = $derived(view === 'background' || view === 'ambience' ? view : undefined);
   const show = (next: typeof view) => { view = view === next ? 'lists' : next; if (next === 'ambience' || next === 'background') q = ''; adding = []; };
 
+  function selectChannel(channel: Channel, active: boolean) {
+    if (picking && !active) {
+      soundbar.browse(channel);
+      show(channel);
+    } else if (active && view === 'lists') show(channel);
+    else browse(channel);
+  }
+
   function browse(channel: Channel) {
     soundbar.browse(channel);
     q = '';
@@ -87,7 +95,7 @@
         {@const active = soundbar.active === channel}
         <div class="pick" class:active>
           <button class="choice" aria-pressed={active} title={active ? 'Choose a folder' : 'Show ' + NAMES[channel]}
-            onclick={() => active && view === 'lists' ? show(channel) : browse(channel)}>
+            onclick={() => selectChannel(channel,active)}>
             {name === ALL ? 'All ' + NAMES[channel] : name}
           </button>
           <button class="arrow" aria-label={'Choose ' + NAMES[channel] + ' folder'} aria-expanded={view === channel}
@@ -98,7 +106,7 @@
       {/each}
     </div>
     {#if picking}
-      <MoodPicker channel={picking} close={() => (view = 'lists')} />
+      {#key picking}<MoodPicker channel={picking} close={() => (view = 'lists')} />{/key}
     {:else if view === 'setup'}
       <MusicSetup mode="later" bind:adding folder={() => folder()} songs={() => picker.click()} done={finish} />
     {:else}
@@ -158,6 +166,7 @@
   .pick { display:flex; min-width:0; background:var(--bg-input); border:1px solid var(--line-strong); border-radius:var(--radius-sm); }
   .pick.active { border-color:var(--accent); box-shadow:inset 0 0 0 1px var(--accent); }
   .choice { display:block; text-align:left; padding:0 0 0 9px; color:var(--ink); min-width:0; height:30px; flex:1; white-space:nowrap; text-overflow:ellipsis; overflow:hidden; font-size:13px; }
+  .arrow[aria-expanded=true] :global(svg){transform:rotate(180deg)}
   .arrow, .manage { width:26px; flex:none; }
   .layout { display:flex; gap:2px; padding:2px; border:1px solid var(--line); border-radius:var(--radius-sm); }
   .layout button { width:28px; min-height:22px; }

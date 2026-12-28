@@ -73,6 +73,12 @@
   }
   function click(e:MouseEvent){
     const el=e.target as HTMLElement;
+    const spell=el.closest<HTMLButtonElement>('button[data-spell]')?.dataset.spell;
+    if(spell){
+      const hit=compendium.bySlug(decodeURIComponent(spell));
+      if(hit?.kind==='spell'){e.stopPropagation();drawer.showEntry(hit)}
+      return;
+    }
     const button=el.closest<HTMLElement>('[data-roll]');
     if(button?.dataset.roll){throwDice(button,button.dataset.roll);return}
     const link=el.closest<HTMLAnchorElement>('a.wikilink');

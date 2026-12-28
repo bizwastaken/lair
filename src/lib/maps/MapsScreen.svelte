@@ -3,12 +3,12 @@
   import {linkTitle} from '../links';
   import { app } from '../store.svelte';
   import { api } from '../api';
-  import { askName } from '../naming.svelte';
+  import {createMap} from './createMap';
   import type { MapSummary } from '../types';
   import Icon from '../components/Icon.svelte';
   import {ancestors,homeMap,type MapIndex} from './atlas';
   import {showMenu} from '../contextmenu.svelte';
-  import { mapStill,pickMapFiles,readMap } from '../mapFile';
+  import { mapStill } from '../mapFile';
   import {liveSpot} from './whereabouts';
   import type {PartyDesk} from '../party';
 
@@ -56,18 +56,6 @@
   }).catch(()=>{ready=true;app.notify('Could not load your maps. Check the campaign folder.','error')});
   const setHome=(id:string)=>app.setSetting('homeMap',id).catch(()=>app.notify('Could not save that choice.','error'));
 
-  async function create() {
-    const world = app.worldPath, [file] = await pickMapFiles(false);
-    // Named before it is read, since reading copies a moving map into the campaign.
-    const name = file && await askName({ kind: 'Map', icon: 'map' });
-    if (!name || world !== app.worldPath) return;
-    const image = (await readMap(file))?.url;
-    if (!image || world !== app.worldPath) return;
-    try {
-    const m = await api.saveMap({ name, image });
-    app.go({ name: 'map', id: m.id,place });
-    } catch {app.notify('Could not save the map. Check available storage.','error')}
-  }
   async function del(id: string) {
     await api.deleteMap(id);
     confirm = null;
@@ -88,7 +76,7 @@
     {#if maps.length}
       <label class="find"><Icon name="search" size={16}/><input type="search" aria-label="Search maps" placeholder="Search maps and places" bind:value={filter}/></label>
       <select class="input" aria-label="Sort maps" bind:value={sort}><option value="recent">Recently updated</option><option value="name">Name</option></select>
-      <button class="btn primary" onclick={create} title="Choose a map picture or video">Add<Icon name="plus" size={15}/></button>
+      <button class="btn primary" onclick={()=>createMap(place)} title="Choose a map picture or video">Add<Icon name="plus" size={15}/></button>
     {/if}
     {#if facets.length>1}
       <div class="facets">
@@ -102,7 +90,7 @@
       <p class="none">No matching maps. <button class="btn small" onclick={()=>{filter='';category=''}}>Clear search</button></p>
     {/if}
   {:else}
-    <button class="new" onclick={create}>
+    <button class="new" onclick={()=>createMap(place)}>
       <Icon name="image-plus" size={30} stroke={1.3}/>
       <strong>Add a map</strong>
       <span>Choose a picture or video of your world, a region or a town. You can then mark places on it and link them to notes.</span>

@@ -1,4 +1,5 @@
 // Reuse the shared pack across campaigns, with a fallback for older worlds.
+import {spellIndex} from './creatureSpells';
 import { award } from './tableMath';
 import { crOf } from './compendiumFilter';
 import basics from './basicCreatures.json';
@@ -36,6 +37,7 @@ async function readPack(url:string):Promise<Pack|null>{
 
 class Compendium {
   private pack = $state.raw<Entry[]>([]);
+  readonly spellNames=$derived(spellIndex(this.pack));
   get custom():Entry[]{return (app.settings.customCreatures as Entry[]|undefined)??[]}
   get entries(){return this.custom.length?[...this.custom,...this.pack]:this.pack}
   status = $state<'idle' | 'loading' | 'ready' | 'missing'>('idle');

@@ -37,7 +37,12 @@
   import PartyFlag from './PartyFlag.svelte';
   import PlaceHead from './PlaceHead.svelte';
   import {homePin,liveSpot,moveTo,nearest,snapPlace,partyOn,type Stop} from './whereabouts';
-  import {showMenu,type MenuItem} from '../contextmenu.svelte';
+  import MapControls from './MapControls.svelte';
+  import WorldMapLibrary from './WorldMapLibrary.svelte';
+  import {createMap} from './createMap';
+  import ToolBar from '../../modules/vtt/ToolBar.svelte';
+  import ToolRail,{type RailGroup} from '../../modules/vtt/ToolRail.svelte';
+  import {showMenu} from '../contextmenu.svelte';
   import PinLink from './PinLink.svelte';
   import {allFields,hasValue} from '../props/fields';
   import {referenceRows} from '../props/reference';
@@ -157,7 +162,7 @@
   let adjusting=$state(false);
 
   /** Put everything else down before drawing. */
-  function ready(){if(wordId)closeWord();begin();sel=null;editing=false;adding=false;posting=arriving=false;asking=undefined;brush='';found=undefined;writing=false}
+  function ready(){shelf='';unlocked=false;ghost=undefined;if(wordId)closeWord();begin();sel=null;editing=false;adding=false;posting=arriving=false;asking=undefined;brush='';found=undefined;writing=false}
   function toggleMeasure(){
     const active=measuring;
     ready();
@@ -342,7 +347,7 @@
   function fit() {
     if (!nat.w || !size.w) return;
     const k = whole;
-    view = { k, x: (size.w - nat.w * k) / 2, y: (size.h - nat.h * k + barHeight-40) / 2 };
+    view = { k, x: (size.w - nat.w*k + 54) / 2, y: (size.h - nat.h*k - 46) / 2 };
   }
   function onImg(e: Event) {
     const img = e.currentTarget as HTMLImageElement;
@@ -357,21 +362,20 @@
     else if(focus==='place-party')posting=arriving=true;
   }
 
-  function wheel(e: WheelEvent, speed = readTable(app.settings.vttV1).zoomSpeed / 100) {
+  function wheel(e: WheelEvent) {
     e.preventDefault();
     if(drag)return;
     const r = el!.getBoundingClientRect();
     const px = e.clientX - r.left;
     const py = e.clientY - r.top;
-    const k = Math.min(8, Math.max(0.05, view.k * zoomFactor(e,speed)));
-    view = { k, x: px - ((px - view.x) / view.k) * k, y: py - ((py - view.y) / view.k) * k };
+    zoomAt(zoomFactor(e,readTable(app.settings.vttV1).zoomSpeed/100),px,py);
+  }
+  function zoomAt(factor:number,px:number,py:number){
+    const k=Math.min(Math.max(8,whole),Math.max(Math.min(.05,whole*.5),view.k*factor));
+    view={k,x:px-(px-view.x)*k/view.k,y:py-(py-view.y)*k/view.k};
     touch();
   }
-  /** Zoom around the middle of the window. */
-  function step(by:number){
-    const r=el!.getBoundingClientRect();
-    wheel(new WheelEvent('wheel',{deltaY:by,clientX:r.left+size.w/2,clientY:r.top+size.h/2}),1);
-  }
+  function step(factor:number){zoomAt(factor,size.w/2,size.h/2)}
   function toMap(e: { clientX: number; clientY: number }) {
     const r = el!.getBoundingClientRect();
     return { x: (e.clientX - r.left - view.x) / view.k / nat.w, y: (e.clientY - r.top - view.y) / view.k / nat.h };
@@ -510,7 +514,7 @@
         {label:'Cover all',run:()=>wholeMap(true)},
         {label:'Turn off',run:()=>setMist(false)},
       ]:[{label:'Turn on',run:()=>setMist(true)}]},
-      ...(app.moduleOn('vtt')?[{label:'TV',on:onTv,sub:[onTv?{label:'Stop showing',run:()=>tv.take()}:{label:'Show map',run:()=>void showPlayers()}]}]:[]),
+      ...(app.moduleOn('vtt')?[{label:'TV',on:onTv,sub:[onTv?{label:'Stop showing',run:()=>tv.blackout()}:{label:'Show map',run:()=>void showPlayers()}]}]:[]),
       {label:'Map',on:unlocked,sub:[
         {label:'Contents',on:panel==='contents',run:()=>{panel='';show('contents')}},
         {label:'Style',on:panel==='style',run:()=>{panel='';show('style')}},
@@ -534,25 +538,50 @@
       {label:'Remove from map',icon:'trash-2',danger:true,confirm:true,run:()=>removePin(pin.id)}
     ]);
   }
-  /** Open a menu under the button that was pressed. */
-  function drawer(e:MouseEvent,items:MenuItem[]){
-    const r=(e.currentTarget as Element).getBoundingClientRect();
-    showMenu({target:e.target,clientX:r.left,clientY:r.bottom+5,preventDefault:()=>e.preventDefault(),stopPropagation:()=>e.stopPropagation()} as MouseEvent,items);
+  let library=$state(false),shelf=$state('');
+  const drafting=$derived(!!drawing&&!measuring);
+  function moveMode(){
+    ready();panel='';dial=undefined;
   }
-  const addMenu=(e:MouseEvent)=>drawer(e,[
-    {label:'Place',icon:'map-pin',hint:'Double-click',run:()=>{ready();adding=true}},
-    {label:'Route',icon:'route',run:()=>plan()},
-    {label:'Territory',icon:'layers',run:()=>outline()},
-    {label:'Text',icon:'pencil',run:()=>{ready();writing=true}}
+  function fitMap(){fit();touch()}
+  function useFog(tool:'reveal'|'cover'){
+    if(!map?.data.mist?.on){moveMode();shelf='fog';return}
+    paintMist(tool);
+  }
+  const rail=$derived.by<RailGroup[]>(()=>[
+    {id:'move',label:'Move',icon:'hand',key:'V',on:!busyTool&&!unlocked&&!drawing&&!panel,run:moveMode},
+    {id:'party',label:'Party',icon:'users',key:'P',on:posting,run:()=>{moveMode();posting=true}},
+    {id:'measure',label:'Measure',icon:'ruler',key:'M',on:measuring,run:()=>{if(!measuring){moveMode();toggleMeasure()}}},
+    {id:'fog',label:'Fog',icon:'cloud-fog',key:'R',on:!!brush,run:()=>{if(!brush)moveMode()},items:map?.data.mist?.on?[
+      {label:'Reveal',icon:'eye',on:brush==='reveal',run:()=>useFog('reveal')},
+      {label:'Hide',icon:'eye-off',on:brush==='cover',run:()=>useFog('cover')},
+      {label:'Reveal all',icon:'sun',under:'Everything',run:()=>wholeMap(false)},
+      {label:'Hide all',icon:'cloud-fog',run:()=>wholeMap(true)},
+      {label:'Turn off fog',icon:'x',run:()=>{setMist(false);shelf=''}}
+    ]:[{label:'Enable fog',icon:'cloud-fog',run:()=>{setMist(true);paintMist('reveal')}}]},
+    {id:'place',label:'Place',icon:'map-pin',on:adding,run:()=>{moveMode();adding=true}},
+    {id:'draw',label:'Draw',icon:'pencil',on:writing||drafting,run:()=>{if(!writing)moveMode()},items:[
+      {label:'Route',icon:'route',run:()=>{moveMode();plan()}},
+      {label:'Territory',icon:'layers',run:()=>{moveMode();outline()}},
+      {label:'Text',icon:'pencil',run:()=>{moveMode();writing=true}},
+      {label:'Move places',icon:'lock-open',on:unlocked,under:'Edit',run:()=>{moveMode();unlocked=true}}
+    ]},
+    {id:'contents',label:'Contents',icon:'list',on:panel==='contents',run:()=>show('contents')},
   ]);
-  const moreMenu=(e:MouseEvent)=>drawer(e,[
-    {label:'Undo',icon:'undo-2',hint:'Ctrl Z',disabled:!past.length||!!drawing,run:()=>restore()},
-    {label:'Redo',icon:'redo-2',hint:'Ctrl Shift Z',disabled:!future.length||!!drawing,run:()=>restore(true)},
-    {sep:true},
-    {label:unlocked?'Lock places':'Move places around',icon:unlocked?'lock':'lock-open',run:()=>{ready();unlocked=!unlocked}},
-    {label:'Map style',icon:'palette',run:()=>{panel='';show('style')}},
-    {label:'Change picture',icon:'image-plus',run:changeImage}
-  ]);
+  const activeTool=$derived.by(()=>posting?['users','Party','Click a place or a point on the map.']:
+    adding?['map-pin','Place','Click to mark a place. Hold Shift to add more.']:
+    writing?['pencil','Text','Click where the label should go.']:
+    unlocked?['lock-open','Move places','Drag a place to reposition it.']:null);
+  function openLibrary(){
+    if(library){library=false;return}
+    moveMode();
+    library=true;
+  }
+  async function browseMaps(add=false){
+    try{await save()}catch{app.notify('Save the current map before leaving.','error');return}
+    if(add)await createMap();
+    else app.go({name:'maps',list:true});
+  }
   // A note renamed beside this map.
   let heard=app.renamed;
   $effect(()=>{
@@ -700,13 +729,13 @@
   let dragged=$state.raw<{x:number;y:number}[]>([]);
   /** Where the right-click wheel is open, on screen and on the map, and the place it is about. */
   let dial=$state.raw<{x:number;y:number;spot:Waypoint;pin?:MapPin;extra?:Choice}>();
-  let hoverId=$state(''),barHeight=$state(46);
+  let hoverId=$state('');
   const look=$derived(mapLook(app.style.cartography,map?.data.look));
   const finish=$derived(finishes[look.finish]);
   // Markers belong to the map, so they get smaller with it when you zoom out.
   const pinning=$derived(pinScale(nat.w*zoom));
   const fine=$derived(Math.min(1,pinning+.2)/zoom);
-  const whole=$derived<number>(nat.w&&size.w?Math.max(.01,Math.min((size.w-48)/nat.w,(size.h-barHeight-112)/nat.h)):1);
+  const whole=$derived<number>(nat.w&&size.w?Math.max(.01,Math.min((size.w-86)/nat.w,(size.h-78)/nat.h)):1);
   // Things can wait until you are close enough, or give way once you are.
   const level=$derived(zoomLevel(zoom/whole));
   const scaleBar=$derived(distanceBar(nat.w*zoom,map?.data.scale));
@@ -897,8 +926,8 @@
   const askTrip=$derived(askWay&&map?.data.scale?tripAlong(askWay.points):undefined);
   const askAt=$derived.by(()=>{
     if(!asking)return;
-    const x=view.x+asking.x*nat.w*view.k,y=view.y+asking.y*nat.h*view.k,under=y<barHeight+230;
-    return {x:Math.max(160,Math.min(size.w-160,x)),y:Math.max(barHeight+10,Math.min(size.h-70,y+(under?26:-62))),under};
+    const x=view.x+asking.x*nat.w*view.k,y=view.y+asking.y*nat.h*view.k,under=y<230;
+    return {x:Math.max(160,Math.min(size.w-160,x)),y:Math.max(10,Math.min(size.h-70,y+(under?26:-62))),under};
   });
   function clearTrail(){
     if(!map)return;
@@ -930,7 +959,7 @@
     if(!standing)return;
     const x=standing.x*nat.w*view.k+view.x,y=standing.y*nat.h*view.k+view.y;
     // Leave the map alone when they are already in plain sight.
-    if(x>60&&x<size.w-60&&y>barHeight+80&&y<size.h-120)return;
+    if(x>60&&x<size.w-60&&y>80&&y<size.h-120)return;
     view={...view,x:size.w*.5-standing.x*nat.w*view.k,y:size.h*.5-standing.y*nat.h*view.k};
     touch();
   }
@@ -1172,12 +1201,12 @@
   const cardSpot=$derived.by(()=>{
     if(!selected||size.w<650)return;
     const x=view.x+selected.x*nat.w*view.k,y=view.y+selected.y*nat.h*view.k,gap=markerSize(selected)/2+14;
-    const right=size.w-16-(panel?348:0),left=x+gap+340<=right?x+gap:x-gap-340;
-    return {left:Math.max(16,Math.min(right-340,left)),top:Math.max(barHeight+28,Math.min(size.h-cardHeight-76,y-markerSize(selected)-34))};
+    const right=size.w-16-(panel&&size.w>=780?348:0),left=x+gap+340<=right?x+gap:x-gap-340;
+    return {left:Math.max(72,Math.min(right-340,left)),top:Math.max(12,Math.min(size.h-cardHeight-76,y-markerSize(selected)-34))};
   });
 
   // What players may see, drawn as a picture for the TV. It is redrawn while it stays up there.
-  let cast=$state(''),castLight='',shown='',casting=false;
+  let cast=$state(''),castLight='',shown='',casting=$state(false);
   const onTv=$derived(!!cast&&tv.card?.kind==='picture'&&tv.card.src===cast);
   const sight=$derived(onTv?JSON.stringify([forPlayers(map!.data),standing&&[standing.x,standing.y],labels,look,map!.image]):'');
   async function showPlayers(){
@@ -1205,17 +1234,29 @@
   });
   function keys(e: KeyboardEvent) {
     if(linking){if(e.key==='Escape')linking=false;return}
-    if ((e.target as HTMLElement).closest('.split-pane,input, textarea, select, [contenteditable]')||app.paletteOpen||app.gallery||document.querySelector('dialog[open]')) return;
+    if (e.defaultPrevented||(e.target as HTMLElement).closest('.split-pane,.combat-sidebar,input, textarea, select, [contenteditable]')||app.paletteOpen||app.gallery||document.querySelector('dialog[open]')) return;
     if((e.ctrlKey||e.metaKey)&&!e.altKey&&/^[zy]$/i.test(e.key)){
       e.preventDefault();
       if(drawing)draft.pop();
       else restore(e.key.toLowerCase()==='y'||e.shiftKey);
       return;
     }
+    if(!e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.repeat&&!drag&&!dial&&!carry&&!painting&&nat.w){
+      const key=e.key.toLowerCase();
+      if(key==='f'){fitMap();return}
+      if(key==='b'&&onTv){tv.blackout();return}
+      if(!placing&&!drafting&&!arriving&&!library){
+        if(key==='r'||key==='h'){useFog(key==='r'?'reveal':'cover');return}
+        const tool=rail.find(g=>g.key?.toLowerCase()===key);
+        if(tool?.run){tool.run();return}
+      }
+    }
     if ((e.key === 'Delete' || e.key === 'Backspace') && editing && sel) removePin(sel);
     if(e.key.toLowerCase()==='q'&&!e.altKey&&!e.repeat){if(dial)dial=undefined;else openDial();return}
     if (e.key === 'Escape'){
       if(dial){dial=undefined;return}
+      if(library){library=false;return}
+      if(shelf){shelf='';if(brush)brush='';return}
       if(carry){carry=undefined;return}
       if(asking){asking=undefined;return}
       if(posting){posting=arriving=false;ghost=undefined;return}
@@ -1245,22 +1286,20 @@
   {@const away=spot&&spot.map!==id?spot:undefined}
   {#if away}<button class="where" title="Open the map they are on" onclick={()=>travel(away.map,standing?.pin?.map===away.map?[...path,id]:[],'party')}>{nameNow(desk.location)}{#if away.name}<i>›</i>{nameNow(away)}{/if}</button>
   {:else if standing}<button class="where" title="Find the party on this map" onclick={()=>{findParty();if(standing?.pin)sel=standing.pin.id}}>{nameNow(desk.location)}{#if spot?.name}<i>›</i>{nameNow(spot)}{/if}</button>
-  {:else}<span class="where">{homeHere?'In '+nameNow(desk.location)+'. ':''}Drag the flag to where the party is.</span>{/if}
+  {:else}<button class="where" onclick={()=>{moveMode();posting=true}}>{homeHere?'In '+nameNow(desk.location)+'. ':''}Place party</button>{/if}
 {/snippet}
 
 <div class="map-screen chart-marks" style:--chart-paper={finish.paper} style:--chart-ink={finish.ink}
   style:--chart-edge={finish.edge} style:--route-ink={look.routeInk||finish.route}
-  style:--bar-height={barHeight+28+'px'} style:--name-size={nameSize+'px'} data-lettering={look.lettering}>
+  style:--name-size={nameSize+'px'} data-lettering={look.lettering}>
   {#if map}
-    <MapBackdrop {picture} x={view.x} y={view.y}/>
-    <div class="bar float" bind:offsetHeight={barHeight}>
+    <header class="bar">
+      <Icon name="map" size={19}/><h1>Cartography</h1>
       <div class="trail">
-        <button class="crumb" title="All maps" onclick={() => app.go({ name: 'maps',list:true })}>All maps</button>
         {#each parents as p,i (p.id)}
-          <span class="sep">›</span><button class="crumb" title={p.name} onclick={()=>travel(p.id,path.slice(0,i))}>{p.name}</button>
+          <button class="crumb" title={p.name} onclick={()=>travel(p.id,path.slice(0,i))}>{p.name}</button><span class="sep">›</span>
         {/each}
-        <span class="sep">›</span>
-        <input class="name display" bind:value={map.name} oninput={touch} aria-label="Map name" />
+        <input class="name display" bind:value={map.name} title={map.name} oninput={touch} aria-label="Map name" />
       </div>
       <div class="tools">
         {#if failed}<button class="btn small danger" onclick={()=>save().catch(()=>app.notify('Could not save the map.','error'))}>Retry save</button>{/if}
@@ -1269,9 +1308,9 @@
           <button class="btn small" onclick={()=>app.view={name:'map',id}}>Cancel</button>
         {:else}
           {#if linkedNote}
-            <button class="tool related" title={'Open '+linkedNote.title} onclick={()=>leave(linkedNote!.id)}><Icon name="book-open" size={14}/><span>{linkedNote.title}</span></button>
+            <button class="btn small ghost related" title={'Open '+linkedNote.title} onclick={()=>leave(linkedNote!.id)}><Icon name="book-open" size={14}/><span class="caption">{linkedNote.title}</span></button>
           {/if}
-          <button class="tool link-note" aria-label={linkedNote?'Change linked note':'Link note'} title={linkedNote?'Change linked note':'Link map to a note'} aria-expanded={linking} onclick={()=>{linking=!linking;noteQuery=''}}><Icon name="link" size={14}/>{#if !linkedNote}Link note{/if}</button>
+          <button class="btn small ghost link-note" aria-label={linkedNote?'Change linked note':'Link note'} title={linkedNote?'Change linked note':'Link map to a note'} aria-expanded={linking} onclick={()=>{linking=!linking;noteQuery=''}}><Icon name="link" size={14}/>{#if !linkedNote}<span class="caption">Link note</span>{/if}</button>
           {#if linking}
             <div class="note-picker float" role="dialog" aria-label="Link map to note" tabindex="-1" onkeydown={e=>{if(e.key==='Escape'){linking=false;e.stopPropagation()}}}>
               <div><strong>Map note</strong><button class="tool" aria-label="Close" onclick={()=>linking=false}><Icon name="x"/></button></div>
@@ -1283,15 +1322,17 @@
               {:else}<small>No matching notes</small>{/each}
             </div>
           {/if}
-          <button class="tool" class:on={adding||writing||drawing==='route'||drawing==='territory'} disabled={!nat.w||!!drawing} onclick={addMenu}>Add<Icon name="chevron-down" size={13}/></button>
-          <button class="tool" class:on={measuring} aria-pressed={measuring} disabled={!nat.w||!!drawing&&!measuring} onclick={toggleMeasure}>Measure</button>
-          {#if app.moduleOn('vtt')}<button class="tool" class:on={onTv} disabled={!nat.w} title={onTv?'Players can see this map. Click to hide it.':'Show this map on the player screen, without anything marked DM only'} onclick={()=>onTv?tv.take():showPlayers()}>{onTv?'On player screen':'Show players'}</button>{/if}
-          <button class="tool" class:on={panel==='contents'} aria-pressed={panel==='contents'} disabled={!!drawing} onclick={()=>show('contents')}>Contents</button>
-          <button class="tool more" title="More" aria-label="More" onclick={moreMenu}>⋯</button>
+          {#if app.moduleOn('vtt')}
+            <button class="btn small ghost" class:live={onTv} disabled={!nat.w||casting} aria-pressed={onTv} title={onTv?'Hide this map from players':'Show this map on the player screen'} onclick={()=>onTv?tv.blackout():showPlayers()}><Icon name="monitor" size={14}/><span class="caption">{onTv?'Hide map':'Show players'}</span></button>
+          {/if}
+          <button class="btn small ghost" class:live={panel==='style'} title="Map settings" aria-expanded={panel==='style'} disabled={drafting||!map.image} onclick={()=>{library=false;show('style')}}><Icon name="settings" size={14}/><span class="caption">Settings</span></button>
+          <button class="btn small" class:primary={library} title="Cartography library" aria-expanded={library} disabled={drafting} onclick={openLibrary}><Icon name="library" size={14}/><span class="caption">Library</span></button>
         {/if}
       </div>
-    </div>
-
+    </header>
+    <div class="map-body">
+    <div class="workspace">
+    <MapBackdrop {picture} x={view.x} y={view.y}/>
     {#if !map.image}
       <div class="empty">
         <h2 class="display">Choose a map picture</h2>
@@ -1601,10 +1642,11 @@
           </div>
         </section>
       {:else if panel==='style'}
-        <section class="card float side settings" aria-label="Map style">
-          <div class="section-head"><h3 class="display">Map style</h3>
-            <button class="btn icon small ghost" title="Close map style" onclick={()=>panel=''}><Icon name="x" size={16}/></button>
+        <section class="card float side settings" aria-label="Map settings">
+          <div class="section-head"><h3 class="display">Map settings</h3>
+            <button class="btn icon small ghost" title="Close map settings" onclick={()=>panel=''}><Icon name="x" size={16}/></button>
           </div>
+          <button class="btn small" onclick={changeImage}><Icon name="image-plus" size={14}/>Change picture</button>
           <label>Category<input class="input" aria-label="Map category" placeholder="Choose or type a category" list="map-categories" bind:value={map.data.category} oninput={touch}/></label>
           <datalist id="map-categories">{#each categories as c}<option value={c}></option>{/each}</datalist>
           <label>Caption<input class="input" placeholder="A short description for the atlas" maxlength="160" bind:value={map.data.caption} oninput={touch}/></label>
@@ -1778,23 +1820,31 @@
 
       {#if door}<button class="door float" onclick={door.go}>{door.label}</button>{/if}
 
+      {#if nat.w}
+        {#if !placing&&!drafting&&!arriving}
+          <ToolRail groups={rail} bind:open={shelf}/>
+        {/if}
+        <MapControls zoom={step} fit={fitMap} percent={Math.round(view.k/whole*100)}
+          canUndo={drawing?!!draft.length:!!past.length} canRedo={!drawing&&!!future.length}
+          undo={()=>drawing?draft.pop():restore()} redo={()=>restore(true)}/>
+        {#if !dial&&!arriving}
+          {#if measuring}
+            <ToolBar icon="ruler" name="Measure" hint={measured||'Drag a line or click two points.'} beside={!!shelf} card={false} done={moveMode}>
+              <button class="btn small" onclick={adjust}>{map.data.scale?'Adjust scale':'Set scale'}</button>
+              {#if draft.length}<button class="btn small ghost" onclick={()=>draft=[]}>Clear</button>{/if}
+            </ToolBar>
+          {:else if brush}
+            <ToolBar icon="cloud-fog" name={brush==='reveal'?'Reveal':'Hide'} hint="Drag to paint fog." beside={!!shelf} card={false} done={moveMode}
+              picks={rail.find(g=>g.id==='fog')?.items?.slice(0,2)}>
+              <label>Brush<input type="range" min=".015" max=".16" step=".005" aria-label="Brush size" bind:value={brushSize}/></label>
+            </ToolBar>
+          {:else if activeTool&&!drafting}
+            <ToolBar icon={activeTool[0]} name={activeTool[1]} hint={activeTool[2]} beside={!!shelf} card={!!selected} done={moveMode}/>
+          {/if}
+        {/if}
+      {/if}
       <div class="foot">
-        {#if measuring}
-          <div class="float strip">
-            <strong>{measured||'Drag a line or click two points'}</strong>
-            <button class="btn small" onclick={adjust}>{map.data.scale?'Adjust scale':'Set scale'}</button>
-            {#if draft.length}<button class="btn small ghost" onclick={()=>draft=[]}>Clear</button>{/if}
-            <button class="btn small ghost" onclick={toggleMeasure}>Done</button>
-          </div>
-        {:else if brush}
-          <div class="float strip">
-            <div class="pair"><button class:on={brush==='reveal'} onclick={()=>brush='reveal'}>Clear mist</button><button class:on={brush==='cover'} onclick={()=>brush='cover'}>Cover</button></div>
-            <label class="size">Brush<input type="range" min=".015" max=".16" step=".005" aria-label="Brush size" bind:value={brushSize}/></label>
-            <button class="btn small ghost" onclick={()=>wholeMap(true)}>Cover all</button>
-            <button class="btn small ghost" onclick={()=>wholeMap(false)}>Clear all</button>
-            <button class="btn small" onclick={()=>brush=''}>Done</button>
-          </div>
-        {:else if found}
+        {#if found}
           <div class="float finding" role="status">
             <small>{found.kind==='find'?'Something to find':'Encounter'}{found.where?' in '+found.where:''}</small>
             {#if found.name}<strong>{found.name}</strong>{/if}
@@ -1803,26 +1853,20 @@
               <button class="btn small" title="Players won't see it until you let them" onclick={keepFind}>Mark on the map</button>
               <button class="btn small ghost" onclick={()=>found=undefined}>Close</button></div>
           </div>
-        {:else if placing||drawing||adding||writing||posting&&!arriving||unlocked}
-          <div class="float strip">
-            <span>{placing?'Click a spot to mark this place.':posting?'Click where the party is.':drawing?'Click the map or a place. Backspace takes back a point.':writing?'Click the map where the text goes.':adding?'Click the map to mark a place. Hold Shift to keep adding.':'Drag places to move them.'}</span>
-            {#if unlocked&&!drawing}<button class="btn small" onclick={()=>unlocked=false}>Lock places</button>
-            {:else if !drawing&&!placing}<button class="btn small ghost" onclick={()=>{adding=false;writing=false;posting=false;ghost=undefined}}>Cancel</button>{/if}
-          </div>
-        {:else if !arriving}
+        {:else if !arriving&&!placing&&!busyTool&&!drawing&&!unlocked&&!shelf&&!panel&&!selected&&!word}
           <div class="float strip party" aria-label="Party location">
             <button class="flag" aria-label={standing?'Find the party':'Place the party'} title="Drag onto the map to move the party" onpointerdown={e=>lift(e,true)} onpointermove={haul} onpointerup={settle} onpointercancel={settle} onlostpointercapture={settle}
               onclick={()=>{if(carried){carried=false;return}if(standing)findParty();else{ready();posting=true}}}><PartyFlag size={30}/></button>
             {@render partyPlace()}
             {#if map.data.trail?.length}<button class="btn small ghost" onclick={partyMenu}><Icon name="footprints" size={14}/>Trail</button>{/if}
-            {#if trek&&panel!=='journey'}<button class="btn small" title={trek.name} onclick={()=>show('journey')}>{trek.days.length?'Day '+trek.days.length:'Journey'}</button>{/if}
+            {#if trek}<button class="btn small" title={trek.name} onclick={()=>show('journey')}>{trek.days.length?'Day '+trek.days.length:'Journey'}</button>{/if}
             {#if ended&&!trek}<button class="btn small ghost" onclick={restoreJourney}>Put journey back</button>{/if}
             {#if moved}<button class="btn small ghost" title="Put the party back where they were" onclick={undoMove}>Undo</button>{/if}
           </div>
         {/if}
       </div>
       {#if arriving}
-        <div class="float ask under" role="status" style:left="50%" style:top={barHeight+24+'px'}>
+        <div class="float ask under" role="status" style:left="50%" style:top={14+'px'}>
           <strong>Where in {nameNow(home)||map.name} is the party now?</strong>
           <div class="row"><small>Click a place or any spot on the map.</small><button class="btn small ghost" onclick={()=>{posting=arriving=false;ghost=undefined}}>Skip</button></div>
         </div>
@@ -1835,32 +1879,51 @@
             {#if standing&&map.data.scale&&!trek&&!home}<button class="btn small ghost" title="Travel there one day at a time, with weather and encounters" onclick={()=>{const pin=asking!,way=askWay;asking=undefined;travelTo(pin,way)}}>Day by day</button>{/if}</div>
         </div>
       {/if}
-      <div class="dock float" class:aired={tv.open&&!!tv.card}>
+      {#if look.compass||scaleBar}
+      <div class="dock float" class:noCompass={!look.compass} class:aired={tv.open&&!!tv.card}>
         {#if look.compass}<Rose size={40}/>{/if}
         {#if scaleBar}<div class="scale" style:width={scaleBar.pixels+'px'}>{scaleBar.text}<span></span></div>{/if}
-        <button title="Zoom out" aria-label="Zoom out" onclick={() => step(200)}><Icon name="minus" size={14} /></button>
-        <button class="zoom" title="Fit the whole map" onclick={() => (fit(), touch())}>{Math.round(view.k/whole*100)}%</button>
-        <button title="Zoom in" aria-label="Zoom in" onclick={() => step(-200)}><Icon name="plus" size={14} /></button>
       </div>
+      {/if}
       {#if dial}<Wheel at={dial} room={size} choices={dialChoices} title={dial.pin?nameOf(dial.pin)||'Unnamed place':undefined} extra={dial.extra}
         hub={{label:busyTool?'Done':'Close',run:()=>{if(busyTool)ready()}}} onclose={()=>dial=undefined}
         onagain={e=>{e.preventDefault();e.stopPropagation();openDial(e)}}/>{/if}
     {/if}
+    </div>
+    {#if library}
+      <WorldMapLibrary maps={all} current={map} close={()=>library=false} choose={mid=>travel(mid,[])} add={()=>browseMaps(true)} browse={()=>browseMaps()}/>
+    {/if}
+    </div>
   {/if}
 </div>
 
 <style>
-  .map-screen{position:relative;height:100%;overflow:hidden;background:var(--bg-app);container-type:inline-size;--bar-height:76px}
+  .map-screen{position:relative;height:100%;overflow:hidden;background:var(--bg-app);display:flex;flex-direction:column;container:cartography/inline-size;--bar-height:12px}
   /* Every panel over the map is the same sheet of frosted glass, so the map stays the loudest thing here. */
   .float{background:color-mix(in srgb,var(--bg-raised) 88%,transparent);backdrop-filter:blur(16px) saturate(1.3);
     border:1px solid color-mix(in srgb,var(--ink) 16%,transparent);border-radius:max(8px,var(--radius));box-shadow:0 4px 18px #0003;color:var(--ink)}
-  .bar{position:absolute;z-index:5;top:14px;left:14px;right:14px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;padding:5px 6px 5px 10px}
-  .trail,.tools{display:flex;align-items:center;gap:2px;min-width:0;white-space:nowrap}
-  .trail{flex:1 1 260px;overflow-x:auto;scrollbar-width:none}
-  .crumb{flex:none;max-width:150px;overflow:hidden;text-overflow:ellipsis;font-size:14px;color:var(--ink-2);padding:4px 6px;border-radius:6px}
+  .bar{position:relative;z-index:12;display:flex;align-items:center;gap:8px;padding:6px 15px;border-bottom:1px solid var(--line);color:var(--accent);font-size:13px;background:var(--bg-note)}
+  .bar h1{font:600 24px var(--font-display);margin:4px 4px 0 0;color:var(--ink)}
+  .trail,.tools{display:flex;align-items:center;gap:6px;min-width:0;white-space:nowrap}
+  .tools{flex:none}
+  .bar .live{color:var(--accent)}
+  .trail{flex:1;overflow-x:auto;scrollbar-width:none;border-left:1px solid var(--line-strong);padding-left:8px}
+  .crumb{min-width:0;max-width:130px;overflow:hidden;text-overflow:ellipsis;font-size:13px;color:var(--ink-2);padding:4px;border-radius:6px}
   .crumb:hover{color:var(--ink);background:color-mix(in srgb,var(--ink) 7%,transparent)}
   .sep{color:var(--ink-3)}
-  .name{background:none;border:none;color:var(--ink);font-size:19px;min-width:110px;flex:1;width:12%;height:32px;line-height:24px;padding:6px 6px 2px;border-radius:6px;text-overflow:ellipsis}
+  .name{background:none;border:none;color:var(--ink-2);font:600 15px var(--font-display);min-width:min(90px,100%);flex:1;width:12%;height:26px;padding:4px 4px 0;border-radius:6px;text-overflow:ellipsis}
+  .map-body{position:relative;flex:1;min-height:0;display:flex}
+  .workspace{container:stage/inline-size;position:relative;flex:1;min-width:0;overflow:hidden}
+  @container cartography (max-width:825px){
+    .bar,.tools{gap:3px}
+    .bar{padding-inline:8px}
+    .caption{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;white-space:nowrap}
+  }
+  @container cartography (max-width:530px){
+    .bar h1{display:none}
+    .bar .btn{padding-inline:7px}
+    .bar .tools{min-width:0}
+  }
   .note-picker{position:absolute;top:calc(100% + 6px);right:0;display:grid;gap:4px;padding:10px;width:min(320px,100%);max-height:55cqh;overflow:auto;background:var(--bg-raised);color:var(--ink)}
   .note-picker div,.note-picker .tool{display:flex;align-items:center;justify-content:space-between;gap:6px}
   .note-picker .tool{text-align:left;white-space:normal;overflow-wrap:anywhere}
@@ -1869,10 +1932,6 @@
   .name:focus{outline:1px solid var(--line-strong)}
   .tool{display:flex;align-items:center;gap:5px;font:500 14px var(--font-ui);color:var(--ink);padding:6px 11px;border-radius:6px}
   .tool:hover:not(:disabled){background:color-mix(in srgb,var(--ink) 9%,transparent)}
-  .tool.on{background:var(--accent);color:var(--accent-ink)}
-  .tool.on:hover:not(:disabled){background:var(--accent)}
-  .tool:disabled{opacity:.45}
-  .tool.more{padding-inline:9px;font-size:17px;line-height:1.2}
   .placement{overflow:hidden;text-overflow:ellipsis;color:var(--accent);margin-right:8px}
 
   .stage{position:absolute;inset:0;cursor:grab;touch-action:none;overflow:hidden}
@@ -1970,7 +2029,7 @@
   .card>*{flex-shrink:0}
   .card.side{top:var(--bar-height);right:14px}
   .card.place{z-index:7;width:min(340px,calc(100% - 28px));background:color-mix(in srgb,var(--bg-raised) 96%,transparent)}
-  .card.docked{top:auto;bottom:64px;left:14px;max-height:55%}
+  .card.docked{top:auto;bottom:64px;left:auto;right:12px;max-width:calc(100% - 84px);max-height:70%}
   .card h3{margin:0;font-size:21px;padding-right:52px;overflow-wrap:anywhere}
   .card .label{margin:0}
   .card-head{margin:-14px -16px 0}
@@ -2071,25 +2130,18 @@
 
   .door{position:absolute;z-index:5;left:50%;top:calc(var(--bar-height) + 4px);transform:translateX(-50%);padding:8px 16px;font:600 14px var(--font-ui)}
   .door:hover{background:var(--accent);color:var(--accent-ink)}
-  .foot{position:absolute;z-index:4;bottom:14px;left:14px;max-width:calc(100% - 300px - var(--pet-clearance,14px))}
+  .foot{position:absolute;z-index:4;bottom:12px;left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 430px);pointer-events:none}
+  .foot>*{pointer-events:auto}
   .strip{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:6px 8px 6px 13px;min-height:40px;font:14px var(--font-ui)}
   .finding{width:min(380px,100%);padding:12px 16px;display:grid;gap:4px}
   .finding small{color:var(--ink-2);font:13px var(--font-ui)}
   .finding strong{font:600 21px/1.2 var(--font-display)}
   .finding p{margin:0;font:15px/1.45 var(--font-ui)}
-  .pair{display:flex;border:1px solid var(--line-strong);border-radius:6px;overflow:hidden}
-  .pair button{padding:5px 10px;font:13.5px var(--font-ui);color:var(--ink)}
-  .pair button.on{background:var(--accent);color:var(--accent-ink)}
-  .size{display:flex;align-items:center;gap:8px}
-  .size input{width:96px;accent-color:var(--accent)}
   .where{min-width:0;font:600 14.5px var(--font-ui);color:inherit;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-right:6px}
   button.where:hover{text-decoration:underline}
   .where i{font-style:normal;margin:0 6px;opacity:.6}
   .dock{position:absolute;z-index:5;bottom:14px;right:var(--pet-clearance,14px);display:flex;align-items:center;gap:2px;padding:4px 6px;min-height:40px}
   .dock.aired{bottom:84px}
-  .dock button{padding:7px;border-radius:6px;color:var(--ink)}
-  .dock button:hover{background:color-mix(in srgb,var(--ink) 9%,transparent)}
-  .dock .zoom{font-size:13px;min-width:50px;font-variant-numeric:tabular-nums}
   .dock{--rose-ground:var(--bg-raised)}
   .scale{font:500 12.5px/1.2 var(--font-ui);text-align:center;white-space:nowrap;margin:0 10px 0 8px}
   .scale span{display:block;height:5px;border:solid currentColor;border-width:0 1.5px 1.5px;margin-top:1px}
@@ -2098,12 +2150,13 @@
   .empty h2{margin:0}
   .empty p{margin:0 0 8px;color:var(--ink-2)}
 
-  @container (max-width:760px){
-    .tools{flex-wrap:wrap;justify-content:flex-end}
+  @container stage (max-width:950px){.foot{left:72px;bottom:64px;transform:none;max-width:calc(100% - 90px)}}
+  @container stage (max-width:760px){
       .tool{padding-inline:8px;font-size:13px}
-    .foot{bottom:62px;max-width:calc(100% - 28px)}
+    .foot{bottom:62px;max-width:calc(100% - 86px)}
     .card{max-height:calc(100% - var(--bar-height) - 120px)}
-    .card.docked{bottom:114px}
+    .card.docked{bottom:64px}
     .dock .scale{display:none}
+    .dock.noCompass{display:none}
   }
 </style>

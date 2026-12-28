@@ -23,6 +23,7 @@
   import {zoomFactor,type Choice} from '../../lib/wheel';
   import AreaMark from './AreaMark.svelte';
   import ToolRail,{type RailGroup} from './ToolRail.svelte';
+  import MapControls from '../../lib/maps/MapControls.svelte';
   import ToolBar from './ToolBar.svelte';
   import NoteCard from './NoteCard.svelte';
   import WallPart from './WallPart.svelte';
@@ -1187,13 +1188,7 @@
     {#if (tool!=='Move'||gridOpen)&&!wheel}
       <ToolBar icon={inHand.icon} name={inHand.name} hint={inHand.hint} picks={inHand.picks} beside={!!shelf} card={listing||!!note||!!chosen} done={()=>mode('Move')} children={hasOptions?options:undefined}/>
     {/if}
-    <footer class="corner">
-      <button title="Zoom out" onclick={()=>scale(.8)}>−</button>
-      <button onclick={fit}>Fit</button>
-      <button title="Zoom in" onclick={()=>scale(1.25)}>+</button>
-      <button title="Undo (Ctrl+Z)" aria-label="Undo" disabled={!past.length} onclick={()=>restore()}><Icon name="undo-2" size={14}/></button>
-      <button title="Redo (Ctrl+Shift+Z)" aria-label="Redo" disabled={!future.length} onclick={()=>restore(true)}><Icon name="redo-2" size={14}/></button>
-    </footer>
+    <MapControls zoom={scale} {fit} undo={()=>restore()} redo={()=>restore(true)} canUndo={!!past.length} canRedo={!!future.length}/>
     {#if line&&!building||drag?.origin||stuck||failed||!table.rail&&!listing}
     <footer class="corner right">
       {#if stuck}<b>Wall in the way. Hold Shift to go through.</b>
