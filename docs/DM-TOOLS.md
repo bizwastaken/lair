@@ -340,14 +340,14 @@ In a stat block, right-click an attack for advantage or disadvantage, or damage 
 
 ### Several fights at once
 
-At the top of Initiative, open the fight dropdown and choose **New fight**. Switch between fights there, or choose **Start a second fight** in the Encounter Builder. Each keeps its own turn, round, hit points and conditions when you switch or reopen the campaign.
+At the top of Initiative, select **+** beside the fight dropdown to start a new fight. Use the dropdown to switch between open fights. You can also choose **Start a second fight** in the Encounter Builder. Each keeps its own turn, round, hit points and conditions when you switch or reopen the campaign.
 
 **Save fight** creates a named copy you can return to after combat ends. **Save all** captures all open fights together when the party splits. Open the folder beside Save, select the saved copy and choose **Restore**. If the tracker already has combatants, confirm **Replace open fights**. Running fights reopen paused. Select **Resume Combat** when ready. **Undo** reverses a restore. **Delete saved copy** removes only that copy.
 
 **Saved Encounters** at the bottom of Initiative holds prepared groups of opponents for a new encounter.
 
 - A player is in one fight at a time. **Players** under the tracker shows who is in another fight. Click one to bring them over, as hurt as they are, with their summons. **Send to another fight** in someone's menu does the opposite.
-- Choose **Remove current fight** in the dropdown to close a fight. Empty fights close immediately. For the last fight, **Clear current fight** leaves an empty tracker. **Undo** brings the fight back. Use **Fight options** to rename or merge fights.
+- Select **−** beside the dropdown to remove the current fight. Confirm the removal if the fight has combatants. Empty fights close immediately. For the last fight, **Clear current fight** leaves an empty tracker. **Undo** brings the fight back. Use **Fight options** to rename or merge fights.
 - On Wayfarer, players see the order of the fight on your screen. If that one hasn't started, they see one that has.
 
 In **Session Notes**, use **Link encounter** to attach a saved encounter. **Start Combat** adds the party and foes to the current roster. **Add to combat** adds only the foes, keeping the current turn during a fight. The tracker and VTT share the same combat. Characters without a recorded level default to level 1. Use **Edit combat stats** in the row menu to correct them without changing the character note.
