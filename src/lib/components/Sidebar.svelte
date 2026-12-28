@@ -151,11 +151,11 @@
   <div class="masthead"><button class="brand" onclick={() => app.go({name:'home'})}>
     <img src="/wayfarer-logo.png" width="34" height="34" alt=""/>Gamemaster
   </button><PaneButton id="notes" label="notes sidebar"/></div>
-  <nav class="shortcuts" aria-label="Workspace">
-    {#if viewOn('table')}<button class="map-link" class:chosen={!toolkit.current&&app.view.name==='table'} title={hinted('VTT','view:table')} aria-label="VTT" onclick={()=>app.go({name:'table'})}>
+  <nav class="shortcuts" class:illustrated={app.paintings} aria-label="Workspace">
+    {#if viewOn('table')}<button class="map-link battle" class:chosen={!toolkit.current&&app.view.name==='table'} title={hinted('VTT','view:table')} aria-label="VTT" onclick={()=>app.go({name:'table'})}>
       <Icon name="swords" size={18}/><span><b>VTT</b><small>{atTable}</small></span>
     </button>{/if}
-    {#if viewOn('maps')}<button class="map-link" aria-label="Cartography" class:chosen={!toolkit.current&&(app.view.name==='maps'||app.view.name==='map')} title={hinted('Cartography','view:maps')} onclick={()=>app.go({name:'maps'})}>
+    {#if viewOn('maps')}<button class="map-link world" aria-label="Cartography" class:chosen={!toolkit.current&&(app.view.name==='maps'||app.view.name==='map')} title={hinted('Cartography','view:maps')} onclick={()=>app.go({name:'maps'})}>
       <Icon name="map" size={18}/><span><b>Cartography</b><small>World and settlement maps</small></span>
     </button>{/if}
     <button class:chosen={!toolkit.current&&app.view.name==='home'} onclick={() => app.go({name:'home'})}><Icon name="layout-dashboard" size={16}/>Dashboard</button>
@@ -323,12 +323,32 @@
   .masthead :global(.btn){color:var(--nav-accent)}
   @container(max-width:221px){.masthead .brand{font-size:18px;gap:4px}.brand img{width:27px;height:27px}}
   .brand { display:flex; align-items:center; gap:8px; padding:13px 4px 11px; font:650 clamp(20px,1.75vw,25px)/1 var(--font-display); letter-spacing:-.025em; }
-  .shortcuts { padding-bottom:9px; }
+  .shortcuts { padding-bottom:9px; container-type:inline-size; }
   .shortcuts button { display:flex; align-items:center; gap:9px; width:100%; padding:8px 9px; font-size:13.5px; font-weight:500; color:var(--ink-2); border-radius:var(--radius-sm); }
   .shortcuts .map-link + button{margin-top:6px}
-  .shortcuts .map-link{padding:8px 9px;--grid:color-mix(in srgb,var(--nav-ink) 6%,transparent);text-align:left;border:1px solid color-mix(in srgb,var(--nav-accent) 42%,transparent);
-    background:repeating-linear-gradient(0deg,var(--grid) 0 1px,transparent 1px 14px),repeating-linear-gradient(90deg,var(--grid) 0 1px,transparent 1px 14px),color-mix(in srgb,var(--nav-ink) 6%,transparent)}
-  .shortcuts .map-link:hover,.shortcuts .map-link.chosen{border-color:var(--nav-accent);background-color:color-mix(in srgb,var(--nav-ink) 15%,transparent)}
+  .shortcuts .map-link{
+    --surface:color-mix(in srgb,var(--nav-ink) 6%,var(--nav-bg));
+    position:relative;isolation:isolate;overflow:hidden;text-align:left;
+    border:1px solid color-mix(in srgb,var(--nav-accent) 42%,transparent);
+    background:var(--surface);
+  }
+  .shortcuts .map-link:is(:hover,.chosen){
+    --surface:color-mix(in srgb,var(--nav-ink) 13%,var(--nav-bg));
+    border-color:var(--nav-accent);
+  }
+  .illustrated .map-link::before{
+    content:"";position:absolute;inset:0 0 0 auto;z-index:-1;pointer-events:none;
+    width:min(62%,190px);background-size:cover;opacity:.85;
+    box-shadow:inset 78px 0 44px -22px var(--surface);
+  }
+  @container(max-width:290px){
+    .illustrated .map-link::before{
+      box-shadow:inset 78px 0 44px -22px var(--surface),inset 0 -28px 16px -9px var(--surface);
+    }
+    .illustrated .map-link span{text-shadow:0 1px 2px var(--surface),0 0 4px var(--surface)}
+  }
+  .illustrated .battle::before{background-image:url('/art/small/empire-destruction.webp');background-position:right 49%}
+  .illustrated .world::before{background-image:url('/art/small/sierra.webp');background-position:center 54%}
   .map-link :global(svg){flex:none}
   .map-link span{min-width:0;display:grid;gap:1px}
   .map-link b{font:600 16px/1.1 var(--font-display);color:var(--nav-ink)}
