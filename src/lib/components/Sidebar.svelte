@@ -151,7 +151,13 @@
   <div class="masthead"><button class="brand" onclick={() => app.go({name:'home'})}>
     <img src="/wayfarer-logo.png" width="34" height="34" alt=""/>Gamemaster
   </button><PaneButton id="notes" label="notes sidebar"/></div>
-  <nav class="shortcuts" aria-label="Workspace">
+  <nav class="shortcuts" class:illustrated={app.paintings} aria-label="Workspace">
+    {#if viewOn('table')}<button class="map-link battle" class:chosen={!toolkit.current&&app.view.name==='table'} title={hinted('VTT','view:table')} aria-label="VTT" onclick={()=>app.go({name:'table'})}>
+      <Icon name="swords" size={18}/><span><b>VTT</b><small>{atTable}</small></span>
+    </button>{/if}
+    {#if viewOn('maps')}<button class="map-link world" aria-label="Cartography" class:chosen={!toolkit.current&&(app.view.name==='maps'||app.view.name==='map')} title={hinted('Cartography','view:maps')} onclick={()=>app.go({name:'maps'})}>
+      <Icon name="map" size={18}/><span><b>Cartography</b><small>World and settlement maps</small></span>
+    </button>{/if}
     <button class:chosen={!toolkit.current&&app.view.name==='home'} onclick={() => app.go({name:'home'})}><Icon name="layout-dashboard" size={16}/>Dashboard</button>
     {#if viewOn('notepad')}<button class:chosen={!toolkit.current&&app.view.name==='notepad'} onclick={()=>app.go({name:'notepad'})}><Icon name="feather" size={16}/>Notepad</button>{/if}
   </nav>
@@ -303,16 +309,6 @@
     <button class="help" title={hinted('Keyboard shortcuts','app:shortcuts')} onclick={help}>?</button>
     <button title={hinted('Settings','app:settings')} onclick={() => app.go({ name:'settings' })}><Icon name="settings" size={16}/></button>
   </footer>
-  {#if viewOn('table') || viewOn('maps')}
-    <nav class="shortcuts" class:illustrated={app.paintings} aria-label="Maps and tabletop">
-      {#if viewOn('table')}<button class="map-link battle" class:chosen={!toolkit.current&&app.view.name==='table'} title={hinted('VTT','view:table')} aria-label="VTT" onclick={()=>app.go({name:'table'})}>
-        <Icon name="swords" size={18}/><span><b>VTT</b><small>{atTable}</small></span>
-      </button>{/if}
-      {#if viewOn('maps')}<button class="map-link world" aria-label="Cartography" class:chosen={!toolkit.current&&(app.view.name==='maps'||app.view.name==='map')} title={hinted('Cartography','view:maps')} onclick={()=>app.go({name:'maps'})}>
-        <Icon name="map" size={18}/><span><b>Cartography</b><small>World and settlement maps</small></span>
-      </button>{/if}
-    </nav>
-  {/if}
 </aside>
 
 <style>
@@ -329,7 +325,7 @@
   .brand { display:flex; align-items:center; gap:8px; padding:13px 4px 11px; font:650 clamp(20px,1.75vw,25px)/1 var(--font-display); letter-spacing:-.025em; }
   .shortcuts { padding-bottom:9px; container-type:inline-size; }
   .shortcuts button { display:flex; align-items:center; gap:9px; width:100%; padding:8px 9px; font-size:13.5px; font-weight:500; color:var(--ink-2); border-radius:var(--radius-sm); }
-  .map-link + .map-link{margin-top:6px}
+  .shortcuts .map-link + button{margin-top:6px}
   .shortcuts .map-link{
     --surface:color-mix(in srgb,var(--nav-ink) 6%,var(--nav-bg));
     position:relative;isolation:isolate;overflow:hidden;text-align:left;

@@ -8,7 +8,7 @@ The cover picture fills the whole front of the book. Without its own picture, th
 
 Use **+** beside Atlas, Factions or another collection to choose the kind of note. Each choice shows its destination folder. Search for a kind or filter by folder. For example, City goes into Settlements and Guild goes into Guilds. The **+** beside a specific folder offers only its own kinds and goes straight to the name if there is just one. Gamemaster then asks for the name, and creates the note once you give it. Press Escape or **Cancel** to go back without creating anything. Boards and maps ask for their name first too. Sessions suggest the next number, which you can type over.
 
-Dashboard and Notepad sit above the note index. VTT and Cartography stay at the bottom of the left sidebar, below the campaign name. Use the upper toolbar for search and tools while reading or writing. VTT, Timeline, Boards and Webs sit on the Dashboard.
+The sidebar starts with VTT and Cartography, followed by Dashboard, Notepad and the note index. Use the upper toolbar for search and tools while reading or writing. VTT, Timeline, Boards and Webs sit on the Dashboard.
 
 ## Make a tool work your way
 
@@ -347,7 +347,7 @@ At the top of Initiative, open the fight dropdown and choose **New fight**. Swit
 **Saved Encounters** at the bottom of Initiative holds prepared groups of opponents for a new encounter.
 
 - A player is in one fight at a time. **Players** under the tracker shows who is in another fight. Click one to bring them over, as hurt as they are, with their summons. **Send to another fight** in someone's menu does the opposite.
-- Use **Fight options** next to the dropdown to rename or close a fight, or merge another fight into the current one.
+- Choose **Remove current fight** in the dropdown to close a fight. Empty fights close immediately. For the last fight, **Clear current fight** leaves an empty tracker. **Undo** brings the fight back. Use **Fight options** to rename or merge fights.
 - On Wayfarer, players see the order of the fight on your screen. If that one hasn't started, they see one that has.
 
 In **Session Notes**, use **Link encounter** to attach a saved encounter. **Start Combat** adds the party and foes to the current roster. **Add to combat** adds only the foes, keeping the current turn during a fight. The tracker and VTT share the same combat. Characters without a recorded level default to level 1. Use **Edit combat stats** in the row menu to correct them without changing the character note.
