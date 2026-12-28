@@ -7,7 +7,7 @@ import { extractLinks, relink, relinkCards, relinkPins, relinkText } from '../li
 import { summaryOf as summary } from '../pageList.ts';
 
 // Keep in step with note_facts in db.rs.
-const FACT_KEYS=['role','status','attitude','ancestry','aliases','faction','factions','location','home','residence','settlement','region','residents','inhabitants','locals','leaders','leader','ruler','owner','giver','habitat'];
+const FACT_KEYS=['role','status','attitude','ancestry','aliases','faction','factions','location','home','residence','settlement','region','residents','inhabitants','locals','leaders','leader','ruler','owner','giver','habitat','influence','base','headquarters','territory'];
 
 interface Store {
   settings: Settings;

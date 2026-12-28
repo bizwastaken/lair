@@ -554,7 +554,7 @@ impl Db {
             "SELECT p.id, lower(j.key), j.type, CAST(j.value AS TEXT) FROM pages p, json_each(p.props) j
              WHERE lower(j.key) IN ('role','status','attitude','ancestry','aliases','faction','factions',
              'location','home','residence','settlement','region',
-             'residents','inhabitants','locals','leaders','leader','ruler','owner','giver','habitat') AND j.type IN ('text','array','integer','real')"
+             'residents','inhabitants','locals','leaders','leader','ruler','owner','giver','habitat','influence','base','headquarters','territory') AND j.type IN ('text','array','integer','real')"
         ).map_err(e)?;
         let rows = st.query_map([], |r| {
             let (kind, text): (String, String) = (r.get(2)?, r.get(3)?);
@@ -1189,12 +1189,14 @@ mod tests {
     fn note_facts_leave_large_and_empty_properties_behind() {
         let mut db = temp_db();
         let mut p = page("Someone", "");
-        p.props = serde_json::json!({"Location":"[[Town]]","faction":["[[Guild]]","Watch"],"banner":"omit","role":null,"status":"Dead"});
+        p.props = serde_json::json!({"Location":"[[Town]]","faction":["[[Guild]]","Watch"],"banner":"omit","role":null,"status":"Dead","Influence":"Strong","base":"[[Town]]"});
         let p = db.save_page(p).unwrap();
         let mut facts = db.note_facts().unwrap();
         facts.sort_by(|a, b| a.1.cmp(&b.1));
         assert_eq!(facts, vec![
+            (p.id.clone(), "base".into(), "[[Town]]".into()),
             (p.id.clone(), "faction".into(), serde_json::json!(["[[Guild]]","Watch"])),
+            (p.id.clone(), "influence".into(), "Strong".into()),
             (p.id.clone(), "location".into(), "[[Town]]".into()),
             (p.id.clone(), "status".into(), "Dead".into()),
         ]);

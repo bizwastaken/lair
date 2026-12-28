@@ -8,7 +8,7 @@ export interface NoteLink {
 }
 
 const buildings=/^(shop|tavern|temple|fortress|inn|building)$/i;
-const settlements=/^(town|city|village|hamlet|settlement|outpost|port)$/i;
+export const settlements=/^(town|city|village|hamlet|settlement|outpost|port)$/i;
 
 // Keep the stored edge in one direction regardless of which note the DM starts on.
 const pairs = [

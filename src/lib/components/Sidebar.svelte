@@ -28,7 +28,7 @@
   const atTable=$derived([
     ...(initiative.others.length?[initiative.fights.length+' fights']:initiative.combat.started?['Round '+initiative.combat.round]:[]),
     ...(tv.open?[tv.black&&!tv.card?'Screen hidden':'Screen live']:[]),
-  ].join(' · ')||'Battle maps and player screen');
+  ].join(' · ')||'Battlemaps and player view');
   let filter = $state('');
   let collapsed = $state<Record<string, boolean>>({});
 
@@ -152,12 +152,14 @@
     <img src="/wayfarer-logo.png" width="34" height="34" alt=""/>Gamemaster
   </button><PaneButton id="notes" label="notes sidebar"/></div>
   <nav class="shortcuts" aria-label="Workspace">
-    <button class:chosen={!toolkit.current&&app.view.name==='home'} onclick={() => app.go({name:'home'})}><Icon name="layout-dashboard" size={16}/>Dashboard</button>
-    {#if viewOn('maps')}<button class:chosen={!toolkit.current&&(app.view.name==='maps'||app.view.name==='map')} title={hinted('Cartography','view:maps')} onclick={()=>app.go({name:'maps'})}><Icon name="map" size={16}/>Cartography</button>{/if}
-    {#if viewOn('notepad')}<button class:chosen={!toolkit.current&&app.view.name==='notepad'} onclick={()=>app.go({name:'notepad'})}><Icon name="feather" size={16}/>Notepad</button>{/if}
-    {#if viewOn('table')}<button class="mat" class:chosen={!toolkit.current&&app.view.name==='table'} title={hinted('VTT','view:table')} aria-label="VTT" onclick={()=>app.go({name:'table'})}>
+    {#if viewOn('table')}<button class="map-link" class:chosen={!toolkit.current&&app.view.name==='table'} title={hinted('VTT','view:table')} aria-label="VTT" onclick={()=>app.go({name:'table'})}>
       <Icon name="swords" size={18}/><span><b>VTT</b><small>{atTable}</small></span>
     </button>{/if}
+    {#if viewOn('maps')}<button class="map-link" aria-label="Cartography" class:chosen={!toolkit.current&&(app.view.name==='maps'||app.view.name==='map')} title={hinted('Cartography','view:maps')} onclick={()=>app.go({name:'maps'})}>
+      <Icon name="map" size={18}/><span><b>Cartography</b><small>World and settlement maps</small></span>
+    </button>{/if}
+    <button class:chosen={!toolkit.current&&app.view.name==='home'} onclick={() => app.go({name:'home'})}><Icon name="layout-dashboard" size={16}/>Dashboard</button>
+    {#if viewOn('notepad')}<button class:chosen={!toolkit.current&&app.view.name==='notepad'} onclick={()=>app.go({name:'notepad'})}><Icon name="feather" size={16}/>Notepad</button>{/if}
   </nav>
   <div class="find">
     <div class="filter">
@@ -323,13 +325,14 @@
   .brand { display:flex; align-items:center; gap:8px; padding:13px 4px 11px; font:650 clamp(20px,1.75vw,25px)/1 var(--font-display); letter-spacing:-.025em; }
   .shortcuts { padding-bottom:9px; }
   .shortcuts button { display:flex; align-items:center; gap:9px; width:100%; padding:8px 9px; font-size:13.5px; font-weight:500; color:var(--ink-2); border-radius:var(--radius-sm); }
-  /* The table itself: a small battle mat rather than one more line of text. */
-  .shortcuts .mat{gap:11px;margin-top:6px;padding:8px 11px;text-align:left;border:1px solid color-mix(in srgb,var(--nav-accent) 42%,transparent);
-    background:repeating-linear-gradient(0deg,var(--line) 0 1px,transparent 1px 14px),repeating-linear-gradient(90deg,var(--line) 0 1px,transparent 1px 14px),color-mix(in srgb,var(--nav-ink) 6%,transparent)}
-  .shortcuts .mat:hover,.shortcuts .mat.chosen{border-color:var(--nav-accent);background-color:color-mix(in srgb,var(--nav-ink) 15%,transparent)}
-  .mat span{min-width:0;display:grid;gap:1px}
-  .mat b{font:600 16px/1.1 var(--font-display);color:var(--nav-ink)}
-  .mat small{font-size:11.5px;font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .shortcuts .map-link + button{margin-top:6px}
+  .shortcuts .map-link{padding:8px 9px;--grid:color-mix(in srgb,var(--nav-ink) 6%,transparent);text-align:left;border:1px solid color-mix(in srgb,var(--nav-accent) 42%,transparent);
+    background:repeating-linear-gradient(0deg,var(--grid) 0 1px,transparent 1px 14px),repeating-linear-gradient(90deg,var(--grid) 0 1px,transparent 1px 14px),color-mix(in srgb,var(--nav-ink) 6%,transparent)}
+  .shortcuts .map-link:hover,.shortcuts .map-link.chosen{border-color:var(--nav-accent);background-color:color-mix(in srgb,var(--nav-ink) 15%,transparent)}
+  .map-link :global(svg){flex:none}
+  .map-link span{min-width:0;display:grid;gap:1px}
+  .map-link b{font:600 16px/1.1 var(--font-display);color:var(--nav-ink)}
+  .map-link small{font-size:11.5px;font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .shortcuts button :global(svg), footer button :global(svg) { color:var(--nav-accent); }
   .sidebar .chosen, .shortcuts button:hover { background:color-mix(in srgb,var(--nav-ink) 10%, transparent); color:var(--nav-ink); }
   .sidebar .chosen { box-shadow:inset 2px 0 var(--nav-accent); }

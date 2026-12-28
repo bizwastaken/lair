@@ -1,5 +1,7 @@
 <script lang="ts">
   import {app} from '../store.svelte';
+  import LivingLocation from './LivingLocation.svelte';
+  import type {LocalContext} from '../livingLocation';
   import LocationDirectory from './LocationDirectory.svelte';
   import {needsDirectory,directoryCounts,type NoteLink} from '../connections';
   import {showMenu,pageMenu} from '../contextmenu.svelte';
@@ -8,7 +10,9 @@
   import {fmtLong,absDay,parseDate,validDate} from '../calendar';
   import Icon from './Icon.svelte';
 
-  let {locked=false,pageId,relations,links,compact=false,kind,create,secondary,browse,initial}:{
+  let {locked=false,pageId,relations,links,compact=false,kind,create,secondary,browse,initial,local,jump}:{
+    local?:LocalContext;
+    jump?:(offset:number)=>void; // Open a rumour at its source line.
     browse?:(section:string)=>void;
     initial?:string;
     pageId:string;
@@ -76,14 +80,16 @@
 </script>
 
 <!-- With nothing connected, the note starts with your writing. Adding one is on the Connections tab. -->
-{#if visible.length||linking||!compact&&!locked&&actions[kind]}
+{#if local||visible.length||linking||!compact&&!locked&&actions[kind]}
   <section class:compact aria-label="Connected notes">
     <header>
-      <h3><Icon name="network" size={16}/>{directory?'Local directory':'Connected notes'}{#if !directory&&visible.length}<small>{visible.length}</small>{/if}</h3>
+      <h3><Icon name="network" size={16}/>{local||directory?'Local directory':'Connected notes'}{#if !local&&!directory&&visible.length}<small>{visible.length}</small>{/if}</h3>
       {#if !locked&&actions[kind]}<button class="add" onclick={menu}><Icon name="plus" size={14}/>Add linked note</button>{/if}
     </header>
     {#if linking&&!locked}<RelationForm {pageId} {relations} close={()=>linking=false}/>{/if}
-    {#if directory && compact}
+    {#if local&&jump}
+      {#key pageId}<LivingLocation context={local} {links} {open} {jump} />{/key}
+    {:else if directory && compact}
       <div class="shortcuts">
         {#each shortcuts as s}
           <button onclick={()=>browse?.(s.key)}>

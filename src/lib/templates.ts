@@ -444,6 +444,7 @@ export const BUILTIN_TEMPLATES: Template[] = [
       ['Who Runs It', 'Who is in charge, and who really holds the power?'],
       ['Points of Interest', 'Which places will the party visit? A line each, linked.'],
       ['Trouble', 'What problem is brewing here right now?'],
+      ['Rumours', 'Write one rumour per line. Check it off or strike it through when resolved.'],
     ]),
   },
   {

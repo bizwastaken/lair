@@ -87,6 +87,7 @@
   import IcHistory from '@lucide/svelte/icons/history';
   import Leaf from '@lucide/svelte/icons/leaf';
   import IcMusic from '@lucide/svelte/icons/music';
+  import Clapperboard from '@lucide/svelte/icons/clapperboard';
   import IcPlay from '@lucide/svelte/icons/play';
   import IcPause from '@lucide/svelte/icons/pause';
   import IcSkipForward from '@lucide/svelte/icons/skip-forward';
@@ -223,7 +224,7 @@
     'flame-kindling': MkFlameKindling, 'landmark': MkLandmark, 'pyramid': MkPyramid, 'ghost': MkGhost, 'key-round': MkKeyRound, 'wand-sparkles': MkWandSparkles, 'moon-star': MkMoonStar, 'snowflake': MkSnowflake, 'tree-palm': MkTreePalm, 'anvil': MkAnvil,
     shield: Shield, sparkles: Sparkles, swords: Swords, users: Users, 'git-fork': GitFork, 'trash-2': Trash2, 'user-plus': UserPlus, 'user-round': UserRound, x: X,
     'music': IcMusic,
-    'play': IcPlay,
+    'clapperboard':Clapperboard, 'play': IcPlay,
     'pause': IcPause,
     'skip-forward': IcSkipForward,
     'skip-back': IcSkipBack,

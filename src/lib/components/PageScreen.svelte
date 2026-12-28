@@ -3,6 +3,7 @@
   import type {Purse} from '../tools/currency';
   import NoteReference from '../tools/NoteReference.svelte';
   import ShopReference from '../tools/ShopReference.svelte';
+  import SessionScenes from '../tools/SessionScenes.svelte';
   import SessionEncounters from '../tools/SessionEncounters.svelte';
   import { tick, untrack } from 'svelte';
   import { fmtStored } from '../calendar';
@@ -14,7 +15,7 @@
   import { asLink, extractLinks, linkTitle } from '../links';
   import {cardTypeIds} from '../seed';
   import {templateProps} from '../templates';
-  import {collectLinks} from '../connections';
+  import {collectLinks,settlements} from '../connections';
   import ConnectedNotes from './ConnectedNotes.svelte';
   import { fileToDataUrl, pickImage } from '../image';
   import { linkMenu, pageMenu, pointMenu, showMenu, tvPicture } from '../contextmenu.svelte';
@@ -99,6 +100,7 @@
   const kinds=$derived(new Map([...ids].map(([key,v])=>[v,key])));
   const kind=$derived(kinds.get(page?.type_id??'')??page?.type_id??'');
   const currencies=$derived(kind==='location'?(app.settings.purseV1 as Purse|undefined)?.currencies?.filter(c=>c.nations.includes(id))??[]:[]);
+  const settlement=$derived(kind==='location'&&settlements.test(page?.subtype??''));
   const stock=$derived((app.settings.shopsV1 as {id:string;page?:string}[]|undefined)?.find(s=>s.page===page?.id));
   const visibleSubtype=$derived(kind==='session' && sessionCategory(page?.subtype??'') ? '' : page?.subtype);
   const partyNote=$derived(kind==='character' && isPartyMember(page?.subtype??''));
@@ -581,6 +583,7 @@
             <ShopReference id={stock.id}/>
           {/if}
           {#if kind==='session'&&!app.playerView&&tab==='page'}
+            {#if app.moduleOn('scenes')}{#key page.id}<SessionScenes pageId={page.id} {locked}/>{/key}{/if}
             <SessionEncounters pageId={page.id} reading={locked}/>
           {/if}
           {#if showProps && !locked}
@@ -617,7 +620,7 @@
           {/if}
 
           <div hidden={tab!=='page'}>
-            {#if tab==='page'}<ConnectedNotes {locked} compact {browse} {kind} pageId={page.id} {relations} links={connected} create={addLinked} {secondary}/>{/if}
+            {#if tab==='page'}<ConnectedNotes jump={jumpToText} local={settlement&&!app.playerView?{page,maps:app.moduleOn('cartography')?[...linkedMaps,...atlas]:[]}:undefined} {locked} compact {browse} {kind} pageId={page.id} {relations} links={connected} create={addLinked} {secondary}/>{/if}
             {#key page.id}
               {#key secrets}<LiveEditor {locked} bind:this={editor} bind:value={page.body} oninput={touch} {renderBlock} onopen={openTitle} />{/key}
             {/key}
@@ -657,15 +660,15 @@
               {#each currencies as c}
                 <button class="on-map" title="Open currency converter" onclick={()=>{toolkit.currencyTarget=c.id;showTool('Currency')}}><Icon name="coins" size={15}/><span>{c.name}</span><Icon name="chevron-right" size={14}/></button>
               {/each}
-            {#if app.moduleOn('cartography')}
+            {#if app.moduleOn('cartography')&&(!settlement||tab!=='page')}
               {#each linkedMaps as m}
                 <button class="on-map" title="Open linked map" onclick={()=>app.go({name:'map',id:m.id})}><Icon name="map" size={15}/><span>{m.name}</span><Icon name="chevron-right" size={14}/></button>
               {/each}
-            {/if}
             {#each atlas as m,i}
               <button class="on-map" onclick={()=>app.go({name:'map',id:m.id,pin:m.pin})}><Icon name="map-pin" size={15}/><span>{m.name}{#if atlas.some((v,j)=>j!==i&&v.id===m.id)} · {atlas.slice(0,i+1).filter(v=>v.id===m.id).length}{/if}</span><Icon name="chevron-right" size={14}/></button>
             {/each}
-            {#if !locked&&!findingPins&&(page.type_id==='location'||type?.name.toLowerCase()==='location')}
+            {/if}
+            {#if app.moduleOn('cartography')&&!locked&&!findingPins&&(page.type_id==='location'||type?.name.toLowerCase()==='location')}
               <button class="on-map" onclick={async()=>{const place=page!.id;await flush();if(saved)app.go({name:'maps',place})}}>
                 <Icon name="map" size={15}/><span>{atlas.length?'Pin on another map':'Place on map'}</span><Icon name="plus" size={14}/>
               </button>

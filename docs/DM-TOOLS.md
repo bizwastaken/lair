@@ -8,7 +8,7 @@ The cover picture fills the whole front of the book. Without its own picture, th
 
 Use **+** beside Atlas, Factions or another collection to choose the kind of note. Each choice shows its destination folder. Search for a kind or filter by folder. For example, City goes into Settlements and Guild goes into Guilds. The **+** beside a specific folder offers only its own kinds and goes straight to the name if there is just one. Gamemaster then asks for the name, and creates the note once you give it. Press Escape or **Cancel** to go back without creating anything. Boards and maps ask for their name first too. Sessions suggest the next number, which you can type over.
 
-The sidebar holds the Dashboard, Cartography and note index. Use the upper toolbar for search and tools while reading or writing. VTT, Timeline, Boards and Webs sit on the Dashboard.
+The sidebar starts with VTT and Cartography, followed by Dashboard, Notepad and the note index. Use the upper toolbar for search and tools while reading or writing. VTT, Timeline, Boards and Webs sit on the Dashboard.
 
 ## Make a tool work your way
 
@@ -62,7 +62,7 @@ From this update onwards, each campaign database keeps up to 24 snapshots per no
 
 ## Find a note
 
-World Encyclopedia holds the Atlas, Bestiary and other reference collections. Adventure Log groups Quests, Session Notes and Party. Notepad sits below Cartography. Open **Party** under Adventure Log to add or browse party members. Characters holds NPCs, merchants and patrons. Older Hero, Villain and Mage notes keep their original labels under NPCs. To move a character into Party, change Kind to Party member on the note.
+World Encyclopedia holds the Atlas, Bestiary and other reference collections. Adventure Log groups Quests, Session Notes and Party. Notepad sits below Dashboard. Open **Party** under Adventure Log to add or browse party members. Characters holds NPCs, merchants and patrons. Older Hero, Villain and Mage notes keep their original labels under NPCs. To move a character into Party, change Kind to Party member on the note.
 
 Open **Atlas** and choose **Folders** for a list of folders. Select one to browse it. The number at its end counts the notes inside. Use **Cards** or **Table** to browse all locations. Your maps and pins stay in **Cartography**.
 
@@ -75,6 +75,17 @@ Open **Adventure Log → Party → Overview**. Choose a name to open the charact
 - **Shared inventory** tracks quantities of supplies, treasure and property. Adding the same entry again increases its quantity.
 
 Type a name or select a matching note for a location, objective or asset. A unique exact match links to that note. Other entries stay as text. Use **Undo** immediately after removing an entry.
+
+### Living locations
+
+Open a settlement in Atlas to see its **Local directory**. Choose a category to open or collapse it. Larger groups have search and **Show more**. The **Connections** tab keeps the full list, including past quests and mentions.
+
+- **People** follows the Where property, local buildings and residents. Characters recorded as dead or missing are excluded.
+- **Factions** shows control, headquarters, territory or local presence, plus any recorded influence and attitude.
+- **Shops** includes linked shops, inns and taverns. Choose **Open shop** for a linked inventory.
+- **Quests** shows open work. **Events** lists current and past events by campaign date, newest first.
+- **Rumours** includes linked rumour notes and lines under a Rumours heading. Select a line to jump to it. Check it off or strike it through to remove it from the directory.
+- **Maps** opens the connected Cartography maps and pins. Other local landmarks and buildings appear under **Places**.
 
 ### Characters
 
@@ -223,13 +234,21 @@ Open **Settings → Appearance** or search for **Appearance** with Ctrl + K. Cha
 
 **Artwork** controls the page banners, the campaign banner and the backdrop. Banners show in Parchment, Light and Dark unless you choose **Hide**. Each note keeps its own banner and infobox picture. Use More to change or hide a note banner, or restore the painting. Dropping a picture on a note changes the infobox picture. Reset keeps your custom images.
 
-Open **Notepad** below Cartography. Three quick rolls stay at the top, with a page to write on below. Choose **Customise** to add To-Do, Timeframes, Players’ Personal Goals, Random Events or more writing, and to move, rename or resize them. Removing a section keeps its contents.
+Open **Notepad** below Dashboard. Three quick rolls stay at the top, with a page to write on below. Choose **Customise** to add To-Do, Timeframes, Players’ Personal Goals, Random Events or more writing, and to move, rename or resize them. Removing a section keeps its contents.
 
 Press Ctrl + Enter in the writing, or click **Turn into a note**. Choose a new notepad and folder or append the text to an existing notepad. Saving clears the draft after the note is saved. Saved notes are listed under the page. Each of the three quick rolls has a table selector, and **Add to my writing** puts a result on the page.
 
 ### Session Notes
 
 The campaign and one-shot templates start with the status Planned, today’s date and the current in-world date. Change its status to Played afterwards. Both dates can be edited. Open **Session Notes** for a chronological table of session titles, summaries and dates. Expand it in the sidebar for a single list. The short **Session log** uses **Log**, **Learned**, **Gained** and **Next Time**.
+
+### Scenes
+
+In a session note, select **Add scene**. Give the scene a name and choose any combination of a VTT battlemap, weather, a saved encounter, a Soundbar set list and player artwork. Select **Save scene**. The menu beside a saved scene lets you edit, reorder or remove it.
+
+**Start scene** applies the selected options. Weather affects the chosen battlemap, or the current VTT map if you leave the map unchanged. Initiative loads the creatures and waits for you to start combat. If an encounter is already in progress, you can leave it in place and start the other parts of the scene. Artwork is previewed before you choose to display it on the player screen.
+
+Use **Modules → Switch on or off → Scenes** to hide or restore the scene controls. Turning off the module keeps your prepared scenes.
 
 ## Note tabs
 

@@ -2,12 +2,11 @@
   // Set lists: what is playing now, saved under a name and brought back in one click.
   import { app } from '../../store.svelte';
   import { sound } from '../../tools/audio.svelte';
-  import { library } from '../../tools/library.svelte';
-  import { same, songsOf, splitTitle } from '../../tools/moods';
+  import { prepareMix,type Mix } from '../../tools/soundMix';
+  import { same, splitTitle } from '../../tools/moods';
   import { showMenu } from '../../contextmenu.svelte';
   import Icon from '../../components/Icon.svelte';
 
-  type Mix = { name: string; music: string[]; ambience: string[]; musicVol: number; ambienceVol: number };
   let name = $state('');
   const mixes = $derived((app.settings.soundMixes as Mix[] | undefined) ?? []);
   const store = (next: Mix[]) => void app.setSetting('soundMixes', next).catch(() => app.notify('Could not save your set lists.', 'error'));
@@ -26,17 +25,8 @@
     name = '';
   }
   function recall(mix: Mix) {
-    const tracks = new Map(library.music.flatMap(songsOf).map((t) => [t.rel, t]));
-    if ([...mix.music, ...mix.ambience].some((rel) => !tracks.has(rel))) return app.notify('A song in this set list is missing. Check your music folders.', 'error');
-    const music = mix.music.map((rel) => tracks.get(rel)!);
-    // Anything already playing that belongs here carries on.
-    const keep = new Set([...mix.ambience, ...(music.length === 1 ? mix.music : [])]);
-    for (const p of sound.playing) if (!keep.has(p.key)) sound.stop(p.key);
-    sound.setVolume('background', mix.musicVol);
-    sound.setVolume('ambience', mix.ambienceVol);
-    if (music.length === 1) { if (!sound.isOn(music[0].rel)) sound.toggleTrack(music[0], 'background'); }
-    else sound.toggleList('mix/' + mix.name, mix.name, music, 'background');
-    for (const rel of mix.ambience) if (!sound.isOn(rel)) sound.toggleTrack(tracks.get(rel)!, 'ambience');
+    try { prepareMix(mix)(); }
+    catch(e) { app.notify(e instanceof Error?e.message:String(e),'error'); }
   }
   function menu(e: MouseEvent, mix: Mix) {
     showMenu(e, [

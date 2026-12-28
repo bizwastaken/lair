@@ -38,6 +38,7 @@
   import {covered,kindOf,markerSize,noteKinds,noteName,noteSpot,setKind,type NoteKind} from './notes';
   import VttSettings from './VttSettings.svelte';
   import Weather from './Weather.svelte';
+  import {sceneWeather} from '../../lib/tools/sceneWeather.svelte';
   import {lights,setWeather,weatherIcons,weathers,type Weather as WeatherKind} from './light';
   import {readStart,readTable,startFrom} from './tablePrefs';
   import {relink} from '../../lib/links';
@@ -381,6 +382,15 @@
     saved=$state.snapshot(scene);
     persist();
   }
+  $effect(()=>{
+    const cue=sceneWeather.next;
+    if(!cue||cue.world!==app.worldPath||cue.key!==key)return;
+    untrack(()=>{
+      sceneWeather.next=undefined;
+      setWeather(scene,cue.weather);
+      save();
+    });
+  });
   function restore(redo=false){
     if(typing)save();
     const stack=redo?future:past;
