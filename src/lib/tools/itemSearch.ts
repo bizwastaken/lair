@@ -1,8 +1,8 @@
 // Item Search: every item once. The same item in two books shares a card, and one enchantment
 // on many weapons or suits of armour ("Flame Tongue Dart", "Flame Tongue Spear") shares one too.
 import type {Entry} from './compendium.svelte';
-import {newest} from './compendiumFilter.ts';
-import {cap,words} from './referenceFormat.ts';
+import {isWeapon,newest} from './compendiumFilter.ts';
+import {cap,sourceName,words} from './referenceFormat.ts';
 import {normal,plain,rankRule} from './ruleSearch.ts';
 
 export interface Item {
@@ -21,9 +21,10 @@ const KINDS:Record<string,string>={
 export const RARITIES=['common','uncommon','rare','very rare','legendary','artifact'];
 const rarityOf=(e:Entry)=>{const r=words(e.data.rarity).toLowerCase();return RARITIES.includes(r)?r:''};
 function kindOf(e:Entry){
+  if(isWeapon(e.kind,e.data.type))return 'Weapon';
   if(/^(?:ammunition|arrow of)\b/i.test(e.name))return 'Ammunition';
   if(/^(?:enspelled )?staff\b/i.test(e.name))return 'Staff';
-  if(e.kind==='weapon'||e.kind==='armor')return cap(e.kind);
+  if(e.kind==='armor')return cap(e.kind);
   const known=KINDS[words(e.data.type).toLowerCase()];
   return known??(rarityOf(e)?'Wondrous item':'Adventuring gear');
 }
@@ -68,15 +69,18 @@ function read(entry:Entry,also:string[]=[]):Item{
   const d=entry.data,kind=kindOf(entry),rarity=rarityOf(entry),attunement=!!d.attunement;
   const text=plain(words(d.description));
   const cost=d.cost!=null&&Number(d.cost)>0?Number(d.cost).toLocaleString(undefined,{maximumFractionDigits:2})+' gp':'';
-  const meta=[...also,kind,rarity,rarity&&'magic',attunement&&'attunement',words(d.damage?.type),words(d.properties),words(d.mastery),words(d.category)].filter(Boolean).join(' ');
+  const meta=[...also,kind,entry.source,sourceName(entry),rarity,rarity&&'magic',attunement&&'attunement',words(d.damage?.type),words(d.properties),words(d.mastery),words(d.category)].filter(Boolean).join(' ');
   return {entry,name:entry.name,also,kind,rarity,attunement,cost,text,meta,search:normal(text),versions:[],on:''};
 }
 const worth=(e:Entry)=>(e.data.edition==='2024'?2:0)+(e.source.startsWith('SRD')?0:1);
 
 /** "+1 Rod" goes under R. */
 const byName=(a:Item,b:Item)=>a.name.replace(/^\+\d /,'').localeCompare(b.name.replace(/^\+\d /,''),undefined,{numeric:true})||a.name.localeCompare(b.name);
-export function itemsIn(entries:Entry[]):Item[]{
-  const all=newest(entries.filter(e=>['item','weapon','armor'].includes(e.kind)&&!e.data.unidentified&&!/^unidentified /i.test(e.name)));
+/** Use exact slugs for source-specific lookups and sending equipment to Wayfarer. */
+export function itemsIn(entries:Entry[],everyVersion=false):Item[]{
+  const gear=entries.filter(e=>['item','weapon','armor'].includes(e.kind));
+  if(everyVersion)return gear.map(e=>read(e)).sort(byName);
+  const all=newest(gear.filter(e=>!e.data.unidentified&&!/^unidentified /i.test(e.name)));
   const families=new Map<string,{rest:string;kind:string;made:Map<string,Entry[]>}>(),plainOnes:Entry[]=[];
   for(const e of all){
     const kind=kindOf(e),base=words(e.data.base_item),found=base&&(kind==='Weapon'||kind==='Armor')?enchantment(e.name,baseOf(e)):'',rest=FULL[found.toLowerCase()]??found;

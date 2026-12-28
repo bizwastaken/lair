@@ -12,7 +12,7 @@ const categories:Record<string,string>={
 };
 export const cap=(s:string)=>s? s[0].toUpperCase()+s.slice(1):'';
 export function sourceName(e:Entry){
-  return books[e.source] ? books[e.source]+(e.data.edition?' · '+e.data.edition:'') : e.source;
+  return books[e.source] ? books[e.source]+(e.data.edition?' · '+e.data.edition:'') : e.book || e.source;
 }
 export function words(x:unknown):string{
   if(x==null||typeof x==='boolean')return '';

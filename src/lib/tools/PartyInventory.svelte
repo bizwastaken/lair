@@ -11,6 +11,7 @@
   import {initiative} from './initiative.svelte';
   import {partyBags} from './partyBags.svelte';
   import {COINS,addCoins,coinChange,readBag,type Bag,type BagChange,type BagItem,type Coin} from './partyBags';
+  import {sourceName} from './referenceFormat';
   import {findItems,itemsIn} from './itemSearch';
   import {drawer} from './reference.svelte';
   import {wayfarer} from './wayfarer.svelte';
@@ -19,10 +20,10 @@
   $effect(()=>{void wayfarer.linked;void wayfarer.party;untrack(()=>partyBags.refresh())});
   // One thing open for changing at a time.
   let edit=$state<{id:string;what:'add'|'coins'|'item';at?:number}>(),busy=$state(false),wrong=$state('');
-  let qty=$state<number|null>(1),name=$state(''),picked=$state<{name:string;slug:string}>();
+  let qty=$state<number|null>(1),name=$state(''),picked=$state<{name:string;slug:string;source:string}>();
   let purseEdit=$state<Record<Coin,number|null>>({pp:0,gp:0,ep:0,sp:0,cp:0});
-  const catalogue=$derived(edit?.what==='add'?itemsIn(compendium.entries).flatMap(i=>i.versions.length?i.versions:[i]):[]);
-  const offers=$derived(edit?.what==='add'&&name.trim().length>1&&picked?.name!==name?findItems(catalogue,name).slice(0,6):[]);
+  const catalogue=$derived(edit?.what==='add'?itemsIn(compendium.entries,true):[]);
+  const offers=$derived(edit?.what==='add'&&name.trim().length>1&&picked?.name!==name?findItems(catalogue,name).slice(0,40):[]);
   const whole=(n:number|null,low:number)=>n!==null&&Number.isSafeInteger(n)&&n>=low;
   const isOpen=(id:string,what:string,at?:number)=>edit?.id===id&&edit.what===what&&edit.at===at;
   function open(id:string,what:'add'|'coins'|'item',bag:Bag,item?:BagItem){
@@ -91,8 +92,9 @@
           {:else if isOpen(b.id,'add')}
             <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
             <form onsubmit={e=>{e.preventDefault();saveNew()}} onkeydown={escape}>
-              <div class="row"><input class="input" aria-label="Item" placeholder="Item name" maxlength="150" bind:value={name} use:focus/><input class="input qty" type="number" min="1" step="1" aria-label="Quantity" bind:value={qty}/></div>
-              {#if offers.length}<div class="offers">{#each offers as o (o.entry.slug)}<button type="button" onclick={()=>{name=o.entry.name;picked={name:o.entry.name,slug:o.entry.slug}}}>{o.entry.name}<small>{o.kind}</small></button>{/each}</div>{/if}
+              <div class="row"><input class="input" aria-label="Item" placeholder="Item name" maxlength="150" bind:value={name} oninput={()=>picked=undefined} use:focus/><input class="input qty" type="number" min="1" step="1" aria-label="Quantity" bind:value={qty}/></div>
+              {#if picked?.name===name}<small>{picked.source}</small>{/if}
+              {#if offers.length}<div class="offers">{#each offers as o (o.entry.slug)}<button type="button" onclick={()=>{name=o.entry.name;picked={name:o.entry.name,slug:o.entry.slug,source:sourceName(o.entry)}}}>{o.entry.name}<small>{sourceName(o.entry)||o.kind}</small></button>{/each}</div>{/if}
               <div class="row"><button class="btn small primary" disabled={busy||!name.trim()||/\[\[|\]\]/.test(name)||!whole(qty,1)}>Add</button><button type="button" class="btn small ghost" onclick={()=>edit=undefined}>Cancel</button></div>
               {#if wrong}<p class="issue" role="alert">{wrong}</p>{/if}
             </form>
@@ -161,8 +163,8 @@
   .coins{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
   .coins label{display:flex;flex-direction:column;align-items:center;gap:4px}
   .coins .input{width:100%}
-  .offers{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:var(--radius-sm)}
-  .offers button{display:flex;justify-content:space-between;gap:8px;padding:5px 8px;text-align:left;color:var(--ink);font-size:12.5px}
+  .offers{max-height:12rem;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;border:1px solid var(--line);border-radius:var(--radius-sm)}
+  .offers button{flex:none;display:flex;justify-content:space-between;gap:8px;padding:5px 8px;text-align:left;color:var(--ink);font-size:12.5px}
   .offers button:hover,.offers button:focus-visible{background:var(--accent-soft)}
   .none{color:var(--ink-3)}
   .issue{color:var(--danger)}

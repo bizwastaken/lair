@@ -21,6 +21,13 @@ export function typesOf(e:Entry):string[]{
 const placesOf=(e:Entry)=>list(e.data.environment).map(x=>String(x).replace(/^planar, /,'').toLowerCase()).filter(x=>x!=='any');
 // Imported packs list subclasses beside classes; only the plain class names are useful here.
 export const classesOf=(e:Entry)=>list(e.data.classes).map(String).filter(c=>/^[a-z]+$/i.test(c)).map(c=>c.toLowerCase());
+/** Wayfarer catalogues many enchanted weapons as items. */
+export const isWeapon=(kind:string,type:unknown)=>kind==='weapon'||(kind==='item'&&words(type).toLowerCase()==='weapon');
+
+export function includeEntry(kind:string,data?:Entry['data'] | null){
+  return !/obojima|yatamon/i.test(data?.source??'') || isWeapon(kind,data?.type);
+}
+
 const itemKind=(e:Entry)=>{
   if(e.kind!=='item')return e.kind;
   const t=words(e.data.type).toLowerCase();
@@ -73,7 +80,7 @@ function about(e:Entry){
   const d=e.data;
   return (e.kind==='monster'?[...typesOf(e),...list(d.type?.tags).map(words),words(d.subtype),...placesOf(e),crOf(e)&&'cr '+crOf(e)]
     :e.kind==='spell'?[words(d.school),...classesOf(e),d.level?'level '+d.level:'cantrip',d.ritual?'ritual':'',d.concentration?'concentration':'']
-    :[itemKind(e),words(d.type),words(d.category).replace(/-/g,' '),words(d.rarity)]).join(' ').toLowerCase();
+    :[itemKind(e),sourceName(e),e.source,words(d.type),words(d.category).replace(/-/g,' '),words(d.rarity)]).join(' ').toLowerCase();
 }
 
 export function find(kind:string,entries:Entry[],query:string,picks:Picks={},sort:'name'|'cr'='name'):Entry[]{

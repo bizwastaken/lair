@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {gunzipSync} from 'node:zlib';
 import {enchantment,findItems,itemsIn,sameName} from '../src/lib/tools/itemSearch.ts';
+import {includeEntry,find,EVERY} from '../src/lib/tools/compendiumFilter.ts';
 import {itemIcon} from '../src/lib/tools/itemIcons.ts';
 
 const starter=JSON.parse(gunzipSync(fs.readFileSync(new URL('../public/starter/srd.json.gz',import.meta.url)))).entities
@@ -40,6 +41,24 @@ test('Kind, rarity and attunement narrow the list',()=>{
   assert.deepEqual(names(findItems(items,'',{kind:'Ring',attunement:true})),['Ring of A']);
   assert.equal(items[2].cost,'1 gp');
 });
+test('Weapon search keeps each Wayfarer source and enchanted variant available',()=>{
+  const entries=[item('Pistol','Iron Coast',{},'weapon'),item('Pistol','Shattered Peaks',{},'weapon'),
+    on('Flame Tongue Dart','Dart'),on('Flame Tongue Spear','Spear'),item('Staff of Dawn','Other',{type:'weapon'})];
+  const gear=itemsIn(entries,true);
+  assert.equal(itemsIn(entries).filter(i=>i.name==='Pistol').length,1);
+  assert.deepEqual(findItems(gear,'Pistol').map(i=>i.entry.slug),['Iron CoastPistol','Shattered PeaksPistol']);
+  assert.deepEqual(findItems(gear,'Pistol Shattered Peaks').map(i=>i.entry.slug),['Shattered PeaksPistol']);
+  assert.equal(findItems(gear,'',{kind:'Weapon'}).length,entries.length);
+  assert.equal(find('Items',entries,'',{kind:'weapon',book:EVERY}).length,entries.length);
+});
+
+test('Setting-specific weapons are available without importing unrelated material',()=>{
+  assert.ok(includeEntry('weapon',{source:'Yatamon Homebrew'}));
+  assert.ok(includeEntry('item',{type:'Weapon',source:'ObojimaTallGrass'}));
+  assert.ok(!includeEntry('monster',{source:'ObojimaTallGrass'}));
+  assert.ok(!includeEntry('item',{type:'potion',source:'ObojimaTallGrass'}));
+});
+
 test('Every item in the free rules has a picture and one card',()=>{
   const items=itemsIn(starter),seen=names(items).map(n=>n.toLowerCase());
   assert.ok(items.length>200);

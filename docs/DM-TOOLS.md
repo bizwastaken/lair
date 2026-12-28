@@ -326,7 +326,7 @@ Creature Pane follows the current turn and shows the next creature during a part
 | Statblock Builder | Alt + K | Start blank or use Randomise to pick a creature by type and CR. Edit the copy with a live preview. Save to Bestiary creates a linked note. |
 | Compendium | Alt + L | Search creatures, spells, equipment and conditions. Click an entry to read its details. |
 | Spell Search | Alt + P | Type a spell’s name or what it does, such as `level 3 fire`. Pick a level or class, or open Filters for school, casting time, damage, saving throw, concentration and ritual. Click a card to read the spell. Each spell is listed once, in its newest version. |
-| Item Search | Alt + X | Type an item’s name or what it does, such as `rare ring`. Pick a kind or rarity, or show only items that need attunement. Click a card to read the item. An enchantment that comes on many weapons or suits of armour has one card; click it, then choose the weapon or armour. |
+| Item Search | Alt + X | Type an item’s name or what it does, such as `rare ring`. Pick a kind or rarity, or show only items that need attunement. Click a card to read the item. Select **Every version** to see each source and weapon variant separately. Otherwise, select an enchantment to choose the weapon or armour it applies to. |
 
 Compendium and Creature Pane search by what a thing is as well as its name: try `cr 3 undead`, `level 3 fire` or `rare ring`. The lists below the box narrow by challenge, type, place, level, class, school, kind or rarity. **Pick one** opens a random match. Each name is listed once in its newest version; choose **Every version** or a book to see the others. Right-click a creature to add up to eight to initiative.
 
@@ -630,7 +630,7 @@ To leave players out:
 - **This encounter:** use the cross beside them in the Encounter Builder. **Add player** brings them back.
 - **Every fight:** choose **Exclude from all fights** from either tracker menu. Adding them to an encounter in the Encounter Builder brings them back. The world remembers it. This works for any party member, with or without Wayfarer.
 
-**Party Inventory** (Alt + W, or **Tools**) lists every player's items and coins from their Wayfarer sheets, with the whole party's coins at the top. Search to see who has something, and click an item to read it. It updates when a player's sheet is saved.
+**Party Inventory** (Alt + W, or **Tools**) lists every player's items and coins from their Wayfarer sheets, with the whole party's coins at the top. Search to see who has something, and click an item to read it. It updates when a player's sheet is saved. When adding equipment, check the source beside the name to select the right version.
 
 In a campaign you run, click a quantity to change it or remove the item, click a player's coins to change them, and use **+** to add an item from the compendium or by name. Changes save to the player's Wayfarer sheet, also while they are online, and the player is told about an added item. These controls show once the Wayfarer website allows them.
 
