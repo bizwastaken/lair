@@ -40,18 +40,23 @@ export interface MenuItem {
 }
 
 class MenuState {
-  open = $state.raw<{ pane?: string; x: number; y: number; items: MenuItem[] } | null>(null);
+  open = $state.raw<{ pane?: string; toggle?: string; x: number; y: number; items: MenuItem[] } | null>(null);
 }
 export const menu = new MenuState();
 
 export function showMenu(e: MouseEvent, items: MenuItem[]) {
   e.preventDefault();
   e.stopPropagation();
+  showMenuAt(e.target as Node, e, items);
+}
+
+/** Keyboard and pointer menus use the same viewport coordinates, including in a detached pane. */
+export function showMenuAt(anchor: Node, at: {clientX:number; clientY:number}, items: MenuItem[], toggle?: string) {
   if (!items.length) return;
   // Some places add their own items above a page's menu. Its heading still comes first.
   const head = items.findIndex((it) => it.head);
   if (head > 0) items = [items[head], ...items.filter((_, i) => i !== head)];
-  menu.open = { pane:(e.target as Node)?.ownerDocument?.body.dataset.pane, x: e.clientX, y: e.clientY, items };
+  menu.open = { pane:anchor?.ownerDocument?.body.dataset.pane, x: at.clientX, y: at.clientY, items, toggle };
 }
 
 export function closeMenu() {

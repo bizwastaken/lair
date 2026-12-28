@@ -112,7 +112,7 @@ export function byRoad(from:string,to:string,routes:MapRoute[],aspect:number):Wa
     }
   }
 }
-/** Add a step to the way a flag is dragged. Going back over it takes back the part in between. */
+/** Add a step to the way the party pin is dragged. Going back over it takes back the part in between. */
 export function step(way:Dot[],at:Dot,aspect:number,gap:number):Dot[]{
   const far=(p:Dot)=>Math.hypot(p.x-at.x,(p.y-at.y)*aspect);
   const last=way.at(-1);

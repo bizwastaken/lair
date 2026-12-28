@@ -19,10 +19,9 @@
   import {ownKey,sceneryPicture} from './scenery';
   import {tv} from './tv.svelte';
   import Mist from './Mist.svelte';
-  import Wheel from '../../lib/components/Wheel.svelte';
-  import {zoomFactor,type Choice} from '../../lib/wheel';
+  import {zoomFactor} from '../../lib/wheel';
   import AreaMark from './AreaMark.svelte';
-  import ToolRail,{type RailGroup} from './ToolRail.svelte';
+  import ToolRail,{toolActions,type RailGroup} from './ToolRail.svelte';
   import MapControls from '../../lib/maps/MapControls.svelte';
   import ToolBar from './ToolBar.svelte';
   import NoteCard from './NoteCard.svelte';
@@ -35,7 +34,7 @@
   import {barrierName,matchAll,shutters,wallStyles,type WallStyle} from './barriers';
   import {along} from './walls';
   import {changePart,freeSpan,kindAt,lasting,moveEnd,moveJoint,pieceAt,replacePart,slidePart,span as cells,stops,trace,wallKind,type Span,type WallKind} from './wallEdit';
-  import {showMenu,type MenuItem} from '../../lib/contextmenu.svelte';
+  import {showMenu,showMenuAt,type MenuItem} from '../../lib/contextmenu.svelte';
   import {covered,kindOf,markerSize,noteKinds,noteName,noteSpot,setKind,type NoteKind} from './notes';
   import VttSettings from './VttSettings.svelte';
   import Weather from './Weather.svelte';
@@ -88,9 +87,6 @@
     listing=open;if(open)toTop();
     try{localStorage.setItem('gamemaster-vtt-list',open?'1':'')}catch{/* Only this time then. */}
   }
-  /** Where the right-click wheel is open, on screen and on the map. */
-  let wheel=$state.raw<{x:number;y:number}>();
-  let wheelSpot:Point|undefined;
   let current=$state(''), name=$state(''), foe=$state(true), query=$state('');
   const selected=$derived(scene.tokens.find(t=>t.id===current));
   const combat=$derived(initiative.combat.list.find(c=>c.id===selected?.combat));
@@ -408,7 +404,7 @@
     cancel();
     // On a small screen the list would cover the map that is about to be worked on.
     if(t!=='Move'&&board?.clientWidth<760)listing=false;
-    wheel=undefined;tool=t;aligning=false;gridOpen=false;line=undefined;chain=undefined;picked=undefined;loop=[];clearing=false;
+    tool=t;aligning=false;gridOpen=false;line=undefined;chain=undefined;picked=undefined;loop=[];clearing=false;
     if(shelf!==homes[t])shelf='';
   }
   // Which part of the tool bar each tool belongs to.
@@ -443,7 +439,7 @@
     if(e.defaultPrevented||(!detached.vtt&&(document.querySelector('aside.wide:not([hidden])')||(e.target as Element)?.closest('.combat-sidebar')))||app.paletteOpen||app.gallery||document.querySelector('dialog[open]')||
       (e.target as Element)?.closest('input,textarea,select,[contenteditable]'))return;
     const key=e.key.toLowerCase();
-    if(key==='escape'){if(wheel)wheel=undefined;else if(grip)cancel();else if(settings)settings=false;else if(loop.length)loop=[];else if(chain||bending){chain=undefined;cancel()}else if(opened)opened=undefined;else if(picked)picked=undefined;else mode('Move');return}
+    if(key==='escape'){if(grip)cancel();else if(settings)settings=false;else if(loop.length)loop=[];else if(chain||bending){chain=undefined;cancel()}else if(opened)opened=undefined;else if(picked)picked=undefined;else mode('Move');return}
     if(drag)return;
     if(e.ctrlKey||e.metaKey){
       if(key==='z'||key==='y'){e.preventDefault();restore(key==='y'||e.shiftKey)}
@@ -463,7 +459,7 @@
     if(key==='f')fit();
     // Only ever hides: showing the map again takes a click, so a slip gives nothing away.
     if(key==='b'&&tv.open)tv.blackout();
-    if(key==='q'){if(wheel)wheel=undefined;else openWheel()}
+    if(key==='q'){openTools()}
     const arrow={arrowleft:[-1,0],arrowright:[1,0],arrowup:[0,-1],arrowdown:[0,1]}[key];
     if(arrow&&tool==='Party'&&scene.party){e.preventDefault();step(arrow[0],arrow[1])}
   }
@@ -833,13 +829,12 @@
       scene.fog=false;scene.strokes=[];scene.party=undefined;scene.weather='none';
     })},...(some.length?[{sep:true} as MenuItem]:[]),...some.map(([count,label,icon,what,run])=>({label,icon,hint:String(count),run:wipe(what,run)}))];
   }
-  function openWheel(e?:MouseEvent){
+  function openTools(e?:MouseEvent){
     const g=board.getBoundingClientRect();
-    const [x,y]=e?[e.clientX-g.left,e.clientY-g.top]:[g.width/2,g.height/2];
+    const at=e??{clientX:g.left+g.width/2,clientY:g.top+g.height/2};
     const spot=e?point(e):{x:pan.x+600/zoom,y:pan.y+height/2/zoom};
     cancel();
-    wheelSpot=spot;
-    wheel={x,y};
+    showMenuAt(board,at,toolMenu(spot),'Q');
   }
   /** What was clicked on the map, what can be done with it, and how to take it away. */
   function thing(target:Element,spot?:Point):{items:MenuItem[];remove:MenuItem}|undefined{
@@ -868,12 +863,6 @@
     if(a)return {items:[],remove:gone(areaSize(a,scene),()=>erase(a.id))};
   }
   const onMap=(p:Point)=>p.x>=0&&p.x<=1200&&p.y>=0&&p.y<=height;
-  const fogWith=(t:'Reveal'|'Hide'):Choice=>({label:t,on:tool===t,sub:[
-    ...reaches.map(([value,label])=>({label,on:tool===t&&reach===value,run:()=>{reach=value;mode(t)}})),
-    {label:t==='Reveal'?'Reveal all':'Hide all',run:()=>fog(t==='Hide')},
-  ]});
-  const live=$derived(onTv&&!tv.black);
-  function noteHere(kind:NoteKind){noteKind=kind;const at=wheelSpot;if(at&&onMap(at))addNote(at,undefined,kind);else mode('Note')}
   const making=(b:typeof build)=>()=>{build=b;mode('Wall')},cutting=(g:boolean)=>()=>{glass=g;mode('Door')};
   const builds=[
     {icon:'minus',label:'Wall',on:()=>tool==='Wall'&&build==='wall',run:making('wall')},
@@ -884,40 +873,46 @@
     {icon:'grid-2x2',label:'Window',on:()=>tool==='Door'&&glass,run:cutting(true)},
     {icon:'pencil',label:'Edit',on:()=>tool==='Edit',run:()=>mode('Edit')},
   ];
-  const choices=$derived<Choice[]>(!wheel?[]:[
-    fogWith('Reveal'),
-    {label:'Party',on:tool==='Party',run:()=>mode('Party')},
-    {label:'Measure',on:tool==='Measure',run:()=>mode('Measure')},
-    {label:'Area',on:tool==='Area',sub:kinds.map(([value,label])=>({label,on:tool==='Area'&&kind===value,run:()=>{kind=value;mode('Area')}}))},
-    fogWith('Hide'),
-    {label:'Build',on:building||gridOpen,sub:[
-      ...builds.map(b=>({label:b.label,on:b.on(),run:b.run})),
-      {label:'Grid',on:gridOpen,run:()=>{mode('Move');gridOpen=true}},
-    ]},
-    {label:'Note',on:tool==='Note',sub:(Object.keys(noteKinds) as NoteKind[]).map(k=>({label:noteKinds[k].label,run:()=>noteHere(k)}))},
-    {label:'TV',on:live,sub:[
-      ...(!tv.open?[{label:'Open',run:()=>{tv.show();if(tv.open)tv.key=key;tv.panel=true}}]:
-        !onTv?[{label:'This map',run:()=>{tv.clear();tv.key=key;tv.panel=true}}]:
-        [tv.black?{label:'Show map',run:()=>tv.showMap()}:{label:'Hide map',run:()=>tv.blackout()}]),
-      {label:'Whole map',on:tv.setup.mode==='full',run:()=>tv.remember({mode:'full'})},
-      {label:'Miniature scale',on:tv.setup.mode==='real',run:()=>tv.remember({mode:'real'})},
-      ...(onTv&&tv.setup.mode==='real'?[{label:'Centre here',run:()=>{if(wheelSpot)lookAt(wheelSpot)}}]:[]),
-      {label:'Settings',run:()=>tv.panel=true},
-    ]},
-  ]);
-  // Right-click finishes what is being drawn. On something that was put
-  // there it offers what to do with that. Anywhere else it opens the wheel.
+  function toolMenu(spot:Point):MenuItem[]{
+    const tools=toolActions(rail);
+    const here=onMap(spot);
+    const notes=tools.find(tool=>tool.id==='notes')!;
+    if(here){
+      notes.label='Add note here';
+      notes.sub=[
+        ...(Object.keys(noteKinds) as NoteKind[]).map(k=>({
+          icon:noteKinds[k].icon,label:noteKinds[k].label,run:()=>{noteKind=k;addNote(spot,undefined,k)}
+        })),
+        {sep:true},{icon:'list',label:'Notes and tokens',on:listing,run:()=>list(!listing)}
+      ];
+    }
+    return [
+      ...tools,
+      {sep:true},
+      {label:'Fit map',icon:'scan',hint:'F',run:fit},
+      {label:'Player screen',icon:'monitor',on:onTv&&!tv.black,sub:[
+        ...(!tv.open?[{label:'Open player screen',run:()=>{tv.show();if(tv.open)tv.key=key;tv.panel=true}}]:
+          !onTv?[{label:'Show this map',run:()=>{tv.clear();tv.key=key;tv.panel=true}}]:
+          [tv.black?{label:'Show map',run:()=>tv.showMap()}:{label:'Hide map',run:()=>tv.blackout()}]),
+        {sep:true},
+        {label:'Whole map',on:tv.setup.mode==='full',run:()=>tv.remember({mode:'full'})},
+        {label:'Miniature scale',on:tv.setup.mode==='real',run:()=>tv.remember({mode:'real'})},
+        ...(here&&onTv&&tv.setup.mode==='real'?[{label:'Centre here',run:()=>lookAt(spot)}]:[]),
+        {label:'Settings',icon:'settings',run:()=>{tv.panel=true}},
+      ]},
+    ];
+  }
+  // Finish a drawing first, then prefer actions for the object under the pointer.
   function rightClick(e:MouseEvent){
     e.preventDefault();e.stopPropagation();
     if(chain||bending){chain=undefined;cancel();return}
     if(loop.length){closeLoop();return}
     if(drag)return;
     const it=thing(e.target as Element,point(e));
-    if(!it){openWheel(e);return}
-    wheel=undefined;cancel();
-    showMenu(e,[...it.items,it.remove,{sep:true},{label:'All tools',icon:'compass',hint:'Q',run:()=>openWheel(e)}]);
+    if(!it){openTools(e);return}
+    cancel();
+    showMenu(e,[...it.items,it.remove,{sep:true},{label:'All tools',icon:'compass',hint:'Q',run:()=>openTools(e)}]);
   }
-  // The same tools as the wheel, down the left side for those who like them in sight.
   const rail=$derived.by<RailGroup[]>(()=>{
     const how=tool==='Hide'?'Hide':'Reveal',fogIcons:Record<Reach,string>={brush:'brush',squares:'grid-3x3',box:'square-dashed',circle:'circle',outline:'lasso',room:'scan'};
     return [
@@ -1180,12 +1175,12 @@
     </div>
     {#if table.skyHere&&scene.weather!=='none'}<div class="sky" style:clip-path={`inset(${Math.max(0,corner0.y)}px ${Math.max(0,room.w-corner0.x-1200*unit)}px ${Math.max(0,room.h-corner0.y-height*unit)}px ${Math.max(0,corner0.x)}px)`}><Weather kind={scene.weather} strength={scene.weatherStrength} wind={scene.wind}/></div>{/if}
     {#if table.rail}<ToolRail groups={rail} bind:open={shelf}/>{/if}
-    {#if tool==='Edit'&&picked&&pickedLine&&pickedPart&&!drag&&!bending&&!wheel&&!chosen}
+    {#if tool==='Edit'&&picked&&pickedLine&&pickedPart&&!drag&&!bending&&!chosen}
       {@const middle=along(pickedPart,.5)}
       <WallPart x={corner0.x+middle.x*unit} y={corner0.y+middle.y*unit} upright={Math.abs(pickedPart.b.y-pickedPart.a.y)>Math.abs(pickedPart.b.x-pickedPart.a.x)} {room} left={table.rail?shelf?220:66:12}
         kind={kindAt(pickedLine,picked)} turn={turnInto} curve={curvePart} settings={pieceAt(pickedLine,picked)?partSettings:undefined} remove={removePart}/>
     {/if}
-    {#if (tool!=='Move'||gridOpen)&&!wheel}
+    {#if (tool!=='Move'||gridOpen)}
       <ToolBar icon={inHand.icon} name={inHand.name} hint={inHand.hint} picks={inHand.picks} beside={!!shelf} card={listing||!!note||!!chosen} done={()=>mode('Move')} children={hasOptions?options:undefined}/>
     {/if}
     <MapControls zoom={scale} {fit} undo={()=>restore()} redo={()=>restore(true)} canUndo={!!past.length} canRedo={!!future.length}/>
@@ -1194,7 +1189,7 @@
       {#if stuck}<b>Wall in the way. Hold Shift to go through.</b>
       {:else if drag?.origin&&selected}<b>{readout(drag.origin,landing??selected)} moved</b>
       {:else if line&&!building}<b>{readout(line.a,line.b)} </b>
-      {:else if !listing&&!table.rail}<button title="Or press Q" onclick={()=>openWheel()}>Right-click for tools</button>{/if}
+      {:else if !listing&&!table.rail}<button title="Or press Q" onclick={()=>openTools()}>Right-click for tools</button>{/if}
       {#if failed}<button onclick={persist}>Save failed · Retry</button>{/if}
       {#if !listing&&!table.rail}<button onclick={()=>list(true)}>Notes and tokens</button>{/if}
     </footer>
@@ -1208,8 +1203,6 @@
         <button class="next" onclick={()=>initiative.next()}>{initiative.combat.paused?'Resume':'Next turn'}</button>
       </div>
     {/if}
-    {#if wheel}<Wheel at={wheel} {room} {choices} hub={{label:tool==='Move'&&!gridOpen?'Close':'Done',run:()=>{if(tool!=='Move'||gridOpen)mode('Move')}}} onclose={()=>wheel=undefined}
-      onagain={e=>{e.preventDefault();e.stopPropagation();openWheel(e)}}/>{/if}
     </div>
   </div>
   {#if settings}

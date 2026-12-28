@@ -56,7 +56,7 @@ The toolbar clock opens **Note history**. Browse recent edits, revisit notes fro
 
 For a single note, open **More → Version history**. Preview the saved Markdown and properties, then choose **Recover a copy**. The new note has its own ID. Existing notes, incoming links and relationship records are left alone. Recovered copies do not recreate map pins or relationships. Earlier edits omit embedded portraits and banners to save space.
 
-Right-click almost anything for what you can do with it: notes, links, tabs, folders, tools, cards and arrows on a board, cards on a web, calendar days, songs and creatures in a fight. An empty spot offers Back, Search and New note. Point at an item with an arrow to open more beside it. The arrow keys, Enter, Esc and the first letter of an item work too. The VTT and Cartography open their wheel instead.
+Right-click almost anything for what you can do with it: notes, links, tabs, folders, tools, cards and arrows on a board, cards on a web, calendar days, songs and creatures in a fight. An empty spot offers Back, Search and New note. Point at an item with an arrow to open more beside it. The arrow keys, Enter, Esc and the first letter of an item work too. In the VTT and Cartography, right-click the map or press Q for map tools.
 
 From this update onwards, each campaign database keeps up to 24 snapshots per note, including a snapshot before deletion. Within each five-minute interval, the first and most recent pre-edit states are kept. Deleted content can therefore remain in the local campaign file. The desktop app also keeps the last 14 daily database backups on this device, taken shortly after opening the campaign. Keep a separate copy of the full campaign folder for media and protection against drive failure.
 
@@ -70,7 +70,7 @@ Open **Atlas** and choose **Folders** for a list of folders. Select one to brows
 
 Open **Adventure Log → Party → Overview**. Choose a name to open the character, or use the split icon to keep the roster in view. Choose **Objectives** or **Background** to open a character’s journal. Switch between goals and relationships without moving the roster. Press Escape to return.
 
-- **Set party location** records the group's current position separately from each character’s Where field. A linked location opens its note. Map names and the precise flag position stay in Cartography.
+- **Set party location** records the group's current position separately from each character’s Where field. A linked location opens its note. Map names and the precise pin position stay in Cartography.
 - **Add objective** creates a personal goal. Choose **Track** beside a linked personal quest to add it to your list. Check off the first open goal directly on the roster, or reopen a completed goal in the journal. The original quest and character notes stay intact.
 - **Shared inventory** tracks quantities of supplies, treasure and property. Adding the same entry again increases its quantity.
 
@@ -382,35 +382,35 @@ Choose the shared assets folder in **Settings → Campaign**. Keep one `compendi
 
 Press **Alt + 3** to open Cartography. It opens on your world map: the only map that isn't inside another, or the one you picked. Choose **Library → All maps** for the whole atlas, and right-click a map there to choose **Open Cartography here**.
 
-**The wheel.** Right-click the map, or press Q, to see the tools. Hover over an icon for its name. Click a dotted segment for a list of actions. **Place** marks the spot you clicked. **Draw** starts a route, territory or text, **Party** finds the group and holds their trail, **Roll** gives an encounter or something to find there, and **Mist**, **TV** and **Map** hold the rest. Right-click a place for its own wheel: open its note or map, start a route, choose what players see or remove it.
+**Map tools.** Right-click a point to add a place or move the party there. **Draw** starts a route, outlines a territory or adds text. **Party and travel** includes the party’s location, trail and current journey. **Roll** offers an encounter or discovery at that point. Right-click a place to open its note or map, start a route, change what players see or remove the place. Press Q for the tools at the centre of the view.
 
 **Link note** on the map toolbar connects the whole map to an existing note. Search by title and select the note. Click the title on the map to open it, or click the map name in the note’s infobox to return. Use the link icon to change or remove this connection. It is independent of pins.
 
-Choose **Place** on the left to add a pin. **Draw** lets you add a route, territory or text, or move existing places. **Measure** reads a distance. **Show players** puts the map on the player screen. **Contents** lists everything on the map. The controls at the bottom let you zoom, fit the map, undo and redo.
+Choose **Place** on the left to add a pin. **Draw** lets you add a route, territory or text, or move existing places. **Measure** reads a distance. **Player screen** puts the map on the player screen. **Contents** lists everything on the map. The controls at the bottom let you zoom, fit the map, undo and redo.
 
 In the atlas, search for a map, its parent region, a place or a pin layer. Select a place in the results to centre its pin. Choose **Settings** on an open map to give it a category such as Realm or Settlement, or enter your own. A caption appears on its atlas card.
 
 In **Settings → Built-in modules → Cartography**, or the options button on a world map, set the campaign’s colours, marker shape, lettering, sizes, route lines and territory shading. The campaign style export includes these choices. **Map style** overrides individual choices on one map. **Use campaign style** clears those overrides while keeping the artwork, caption and pins.
 
-Double-click to mark a place, right-click for the wheel, or drag a note onto the map. Drop a picture from your computer on a place to make it the map inside, or on open ground for a new place with its own map. Places stay put until you choose **Draw → Move places**. Use the pencil on a place to give it a custom colour, shape or name visibility. Turn on **Larger marker** for a capital, under **Marker**, to give its name priority as you zoom out. **Avoid overlaps** puts each name below, beside or above its marker, wherever there is room, and hides the few that don’t fit until you zoom in or hover. Zoomed out, lesser places on a busy map shrink to dots, and places too close to tell apart share one marker with a count. Click the count to zoom in on them.
+Double-click to mark a place, right-click for map tools, or drag a note onto the map. Drop a picture from your computer on a place to make it the map inside, or on open ground for a new place with its own map. Places stay put until you choose **Draw → Move places**. Use the pencil on a place to give it a custom colour, shape or name visibility. Turn on **Larger marker** for a capital, under **Marker**, to give its name priority as you zoom out. **Avoid overlaps** puts each name below, beside or above its marker, wherever there is room, and hides the few that don’t fit until you zoom in or hover. Zoomed out, lesser places on a busy map shrink to dots, and places too close to tell apart share one marker with a count. Click the count to zoom in on them.
 
 **Undo** and **Redo** beside the zoom controls (Ctrl + Z, Ctrl + Shift + Z, or Cmd on a Mac) step through the last 40 changes to pins, routes, territories, scale and style while the map is open. While you draw, Ctrl + Z removes the last point.
 
-The party's flag marks where they are, and the plate at the bottom of the map says it in words. Drag the flag to move them. Let go near a place and Gamemaster asks if the party travelled there, with the distance and walking time if the map has a scale. **Yes** moves them, **No** puts the flag back, and **Day by day** starts a journey with weather and encounters. Let go on open ground to leave them there. Hold Alt while dragging to ignore nearby places. If the party isn't on this map yet, drag the flag up from the plate. **Undo** on the plate puts them back.
+The party's pin marks where they are, and the plate at the bottom of the map says it in words. Drag the pin to move them. Let go near a place and Gamemaster asks if the party travelled there, with the distance and walking time if the map has a scale. **Yes** moves them, **No** puts the pin back, and **Day by day** starts a journey with weather and encounters. Let go on open ground to leave them there. Hold Alt while dragging to ignore nearby places. If the party isn't on this map yet, drag the pin up from the plate. **Undo** on the plate puts them back.
 
-When the party travels to a place with its own map, that map opens and asks where they are now. Click the spot, or choose **Skip**. The settlement stays as their location while you track them from the inn to the gate, and the plate reads, for example, Mill Village › The Millstone. On the wider map the flag stays on the settlement, and clicking the party's place on the plate opens the inner map. Party → Overview shows the linked location. Changing the location there clears the exact spot. Maps in the World, Continent, Realm, Region or Plane category count as country rather than a settlement, so each stop on them is a location of its own.
+When the party travels to a place with its own map, that map opens and asks where they are now. Click the spot, or choose **Skip**. The settlement stays as their location while you track them from the inn to the gate, and the plate reads, for example, Mill Village › The Millstone. On the wider map the pin stays on the settlement, and clicking the party's place on the plate opens the inner map. Party → Overview shows the linked location. Changing the location there clears the exact spot. Maps in the World, Continent, Realm, Region or Plane category count as country rather than a settlement, so each stop on them is a location of its own.
 
-The dotted line shows the way they go. Between two places joined by routes on the map it follows the road. Anywhere else it follows the path you drag the flag along, so take it round the mountains or up the river. Drag back over the line to take a bend out. The distance, footprints, mist and **Day by day** all use that way.
+The dotted line shows the way they go. Between two places joined by routes on the map it follows the road. Anywhere else it follows the path you drag the pin along, so take it round the mountains or up the river. Drag back over the line to take a bend out. The distance, footprints, mist and **Day by day** all use that way.
 
 With a scale set, pointing at or selecting another place shows the time and distance from the party, as the crow flies and along your saved routes. Routes join up where they share a pin. Times are on foot at 8 hours a day, and difficult terrain counts double.
 
 Type a layer name such as Trade or Ruins on a pin. Reuse that name on other pins and open **Contents** to show or hide the whole layer. Moving places reveals all layers. Finding a hidden place in Contents shows its pin while it is selected.
 
-**Show players** puts a picture of the map on the TV with its places, routes, territories and the party. It leaves out hidden layers and anything marked **Keep from players**, which you can set on a place, route or territory. The map stays up to date while it is on the TV, so moving the party moves their flag there too. Names already painted on the artwork are always visible.
+**Player screen** puts a picture of the map on the TV with its places, routes, territories and the party. It leaves out hidden layers and anything marked **Keep from players**, which you can set on a place, route or territory. The map stays up to date while it is on the TV, so moving the party moves their pin there too. Names already painted on the artwork are always visible.
 
 Under **Contents → Over the map** you can lay a hex or square grid over the picture, and draw rings around the party for one, two and three days' walk. The rings need a map scale.
 
-To keep a place’s battlemaps with it, use the pencil on the place and open **Battlemaps**. Its card, right-click wheel and menu then open them in the VTT.
+To keep a place’s battlemaps with it, use the pencil on the place and open **Battlemaps**. Open a linked battlemap in the VTT from the place card or its right-click menu.
 
 Use **Measure → Set scale** to calibrate the map. The distance bar updates as you zoom. You can hide the compass rose on artwork that already has one. Pins, names and routes get smaller as you zoom out. **Map artwork** can show the picture as aged paper or sepia ink. The original image is never changed.
 
@@ -422,7 +422,7 @@ Open the VTT from the sidebar or press Alt + 7. It starts on a plain mat, where 
 
 **The tool bar.** The icons down the left side hold every tool. Point at one for its name and key. A small notch in the corner means it opens more choices beside it, which stay open while you work. Click the icon again to fold them away. **Notes → Notes and tokens** opens the list for this map.
 
-**The wheel.** Right-click anywhere on the map, or press Q, for the same tools where your pointer is. Hover to see each name. Click Reveal, Hide, Area, Build, Note or TV for a list of choices. Choose a note kind to place it where you clicked. The bar at the bottom names the tool in use, says how to use it and holds its choices; **Done** or Escape puts it away.
+**Map tools.** Right-click the map or press Q to open the tools menu. Choose **Add note here** and a note type to place one at the point you clicked. Right-click an existing object for its own actions. **All tools** opens the full menu there. The bottom bar shows the active tool and its options. Choose **Done** or press Escape to return to Move.
 
 **Removing things.** Right-click a note, token, door, area or the party marker for a short menu with **Remove** in it. To clear several, take the **Remove** tool (X) and click them, walls and windows included. Undo or Ctrl + Z brings anything back.
 
@@ -442,7 +442,7 @@ The TV has its own card: see **Player screen for a TV**.
 
 ### Set up the battle map
 
-Choose **Grid** on the tool bar, or **Build → Grid** on the wheel. Choose **Match the map** and set how many squares you will trace. Start on a printed grid corner and drag straight along one row or column for that many squares. A longer span improves accuracy. Use **Left, right** and **Up, down** for fine adjustments. **More** opens the rest: feet per square, line opacity, and whether the lines show, which you can turn off for a map that already has some. Calibration assumes an upright square grid. It leaves existing walls where you put them.
+Choose **Grid** from the toolbar or right-click menu. Choose **Match the map** and set how many squares you will trace. Start on a printed grid corner and drag straight along one row or column for that many squares. A longer span improves accuracy. Use **Left, right** and **Up, down** for fine adjustments. **More** opens the rest: feet per square, line opacity, and whether the lines show, which you can turn off for a map that already has some. Calibration assumes an upright square grid. It leaves existing walls where you put them.
 
 Scroll or pinch to zoom. You can zoom out well past the edges of the map. Drag the background in Move, hold Space and drag with any tool, or use the middle mouse button to pan. F fits the map. Measure highlights the squares along your path, excluding your starting square. Set how many feet a square is, and how diagonal steps count, in **Settings**. By default each diagonal costs one square. Alternating counts successive diagonals as one, two, one, two. Escape stops a wall you are tracing, cancels a drag or returns to Move.
 
@@ -485,16 +485,16 @@ Scroll or pinch to zoom. You can zoom out well past the edges of the map. Drag t
 | A | Area | N | Note |
 | W | Wall | G | Grid |
 | X | Remove | E | Edit walls |
-| Q | The wheel | F | Fit the map |
+| Q | Map tools | F | Fit the map |
 | B | Hide the map from players | | |
 
 ### Player screen for a TV
 
-Choose **Player screen** in the VTT header, then **Open player screen**, or **TV → Open** on the wheel. Drag the new window onto the TV and double-click it, or choose **Full screen**. The screen starts black. Press **Show map** when you are ready, and **Hide map** to hide it again. The VTT header has the same button while the TV is on, and B on the map turns the TV black at any time. It never shows the map again by itself. On the player screen itself, F toggles full screen and B shows or hides the map.
+Choose **Player screen** in the VTT header, then **Open player screen**, or right-click the map and choose **Player screen → Open player screen**. Drag the new window onto the TV and double-click it, or choose **Full screen**. The screen starts black. Press **Show map** when you are ready, and **Hide map** to hide it again. The VTT header has the same button while the TV is on, and B on the map turns the TV black at any time. It never shows the map again by itself. On the player screen itself, F toggles full screen and B shows or hides the map.
 
 The small picture in the player screen card is exactly what the players see. While the TV is black it shows what **Show map** will bring up, so you can check the fog first. Weather and moving maps hold still in it.
 
-Players see the map, solid fog, the grid, your Measure line and spell areas. Kept areas stay under the fog. They never see the party marker, your notes, creature tokens, names, or walls drawn over map art. The TV keeps its map while you read notes or prepare another battlemap. Use **Show … to players** to switch. The same button in the header holds the TV controls, and the wheel has the quick ones.
+Players see the map, solid fog, the grid, your Measure line and spell areas. Kept areas stay under the fog. They never see the party marker, your notes, creature tokens, names, or walls drawn over map art. The TV keeps its map while you read notes or prepare another battlemap. Use **Show … to players** to switch. The same button in the header holds the TV controls, and the right-click menu includes common controls.
 
 **Whole map** fits everything on the screen. **Miniature scale** makes one square match a miniature’s base. Choose **Screen size** in the TV settings and pick your TV, or type its size from corner to corner. It starts at 55 inches. A soft grey area on the map shows what will fit. For an exact match, open the player screen and choose **Show test bar**. If the bar doesn’t measure 152 mm, type what you measured and choose **Correct**. In Mini scale, the grey area on your map shows what fits on the TV. Drag its edge to move it, right-click a spot and choose **TV → Centre here**, or use **Centre on the party**. It moves by whole squares, so minis on the glass stay lined up with the grid. **Grid lines** turns the grid off for players only. **Rotate** turns the picture and **Dim** cuts glare. These settings stay on this computer.
 
@@ -543,7 +543,7 @@ Choose **Draw → Territory**. Click at least three corners around the boundary.
 
 ### Travel in the atlas
 
-Double-click the map, or right-click it and choose **Place**. Search for an existing note and select it, or enter a new name, choose a location kind and use **Create here**. Settlement is the default. You can also drag a sidebar note onto the map. Use the pencil to change a symbol, unlink a note or attach a map. A pin can have both a note and a map.
+Double-click the map, or right-click it and choose **Add place here**. Search for an existing note and select it, or enter a new name, choose a location kind and use **Create here**. Settlement is the default. You can also drag a sidebar note onto the map. Use the pencil to change a symbol, unlink a note or attach a map. A pin can have both a note and a map.
 
 Open a settlement note and use **Place on map**. Choose a map and click the spot. Click the map name in the infobox to return to the pin. Newly linked pins follow a renamed note. Search **Contents** for a kind such as village to narrow the list.
 
@@ -555,11 +555,11 @@ Set the map scale to see a travel time. Adjust speed in miles or kilometres per 
 
 ### Journeys
 
-Set the map scale, then right-click a route in **Contents** and choose **Travel this route**, or drag the party's flag to a place and choose **Day by day**. The party sets out from where they stand. If they are nearer the far end, the route turns round.
+Set the map scale, then right-click a route in **Contents** and choose **Travel this route**, or drag the party's pin to a place and choose **Day by day**. The party sets out from where they stand. If they are nearer the far end, the route turns round.
 
 **Travel for a day** moves the party along the way, turns the calendar when they make camp, and rolls the weather plus one encounter check on the road and one at night. Pick **Slow**, **Normal** or **Fast** for each day. Each hexagon is the d20 roll: on 18 or higher something happens, rolled from your Encounter tables. Use **Roll again**, or **Roll one** when you want trouble anyway. Click the weather to roll it again. A campfire marks each camp, red when something happened. **Take back a day** undoes the day, the calendar included. **Copy log** copies the journey for a session note.
 
-The journey shows as a wide see-through line. Click it to open the journey, or right-click it and choose **Remove this journey**. **Contents** has **Remove journey** too. Moving the party by its flag ends the journey too. **Put journey back** at the foot of the map brings it back until you leave the map.
+The journey shows as a wide see-through line. Click it to open the journey, or right-click it and choose **Remove this journey**. **Contents** has **Remove journey** too. Moving the party by its pin ends the journey too. **Put journey back** at the foot of the map brings it back until you leave the map.
 
 Tick **Track food and getting lost** for harder travel. It works like this:
 
@@ -572,13 +572,13 @@ Type who has each job and their bonus. Point at a result to see the roll. **Take
 
 Give a territory a **Danger**, its own encounter table and its own weather when you draw or edit it. The smallest territory under the party counts, so a haunted wood can sit inside a safe kingdom. Tables you made yourself are in the list too.
 
-Right-click anywhere and choose **Roll → Encounter** or **Roll → Find**. **Mark on the map** keeps the result as a place only you can see.
+Right-click a point on the map and choose **Roll → Encounter** or **Roll → Discovery**. **Mark on the map** keeps the result as a place only you can see.
 
 ### Exploration
 
 **Contents → Mist over unexplored land** covers the map. The party clears it as they move. You see through it, but on the TV it is solid and hides the places under it. **Paint** clears or covers it by hand.
 
-A place can show players a question mark instead of its name, for rumours. Edit the place and choose **Only a “?”** under **Players see**, where small pictures show each choice. Moves made by dragging the flag leave no footprints unless you enable **Track moves**. Use **Trail** at the bottom of the map to hide or clear existing footprints. **Light** turns the map to dusk or night, with a lantern around the party. The TV shows both.
+A place can show players a question mark instead of its name, for rumours. Edit the place and choose **Only a “?”** under **Players see**, where small pictures show each choice. Moves made by dragging the pin leave no footprints unless you enable **Track moves**. Use **Trail** at the bottom of the map to hide or clear existing footprints. **Light** turns the map to dusk or night, with a lantern around the party. The TV shows both.
 
 ## Calendar
 

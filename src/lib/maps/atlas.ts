@@ -9,7 +9,20 @@ export type Territory={id:string;name:string;points:Waypoint[];color:string;owne
 export type MapIndex={id:string;name:string;noteId?:string|null;pins:MapPin[]}[];
 export type Camera={x:number;y:number;k:number;w?:number;h?:number};
 
-export function restoreCamera(v:Camera,w:number,h:number){
+type Dimensions={w:number;h:number};
+export function fitCamera(image:Dimensions,room:Dimensions){
+  const k=.94*Math.min(room.w/image.w,room.h/image.h);
+  return {k,x:(room.w-image.w*k)/2,y:(room.h-image.h*k)/2};
+}
+
+export function restoreCamera(v:Camera,w:number,h:number,image?:Dimensions){
+  // Follow the viewport when fitted. Keep the same focal point for a hand-framed map.
+  if(image&&v.w&&v.h){
+    const fitted=fitCamera(image,{w:v.w,h:v.h});
+    const oldScale=Math.max(.01,Math.min((v.w-86)/image.w,(v.h-78)/image.h));
+    const oldFit=v.k===oldScale&&Math.abs(v.x-(v.w-image.w*v.k+54)/2)<1&&Math.abs(v.y-(v.h-image.h*v.k-46)/2)<1;
+    if(oldFit||(v.k===fitted.k&&Math.abs(v.x-fitted.x)<1&&Math.abs(v.y-fitted.y)<1))return fitCamera(image,{w,h});
+  }
   return {k:v.k,x:v.x+(w-(v.w||w))/2,y:v.y+(h-(v.h||h))/2};
 }
 

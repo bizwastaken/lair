@@ -4,6 +4,8 @@
   import MapAppearance from './MapAppearance.svelte';
   import Rose from './Rose.svelte';
   import MapBackdrop from './MapBackdrop.svelte';
+  import SceneryBackdrop from '../../modules/vtt/SceneryBackdrop.svelte';
+  import {sceneryPicture} from '../../modules/vtt/scenery';
   import {onPixel} from '../screenFit';
   import MapContents from './MapContents.svelte';
   import MapGrid from './MapGrid.svelte';
@@ -13,7 +15,7 @@
   import {categories,chosen,finishes,mapLook,labelBox,labelLayout,distanceBar,gather,pinScale,inkOn,inRange,ranges,textEdge,textInk,textPale,textSizes,zoomLevel,type MapText,type Range,type Side,type TextSize} from './cartography';
   import {cardTypeIds} from '../seed';
   import PlaceLinks from './PlaceLinks.svelte';
-  import {ancestors,blockedMaps,restoreCamera,validBorder,nameSpot,landmark,inks,type MapIndex,type Territory} from './atlas';
+  import {ancestors,blockedMaps,fitCamera,restoreCamera,validBorder,nameSpot,landmark,inks,type MapIndex,type Territory} from './atlas';
   import {journey,walking,validPace,type Pace} from './routes';
   import { onMount,untrack } from 'svelte';
   import { app } from '../store.svelte';
@@ -21,8 +23,7 @@
   import type { MapPin, MapSummary, WorldMap } from '../types';
   import Icon from '../components/Icon.svelte';
   import Switch from '../settings/Switch.svelte';
-  import Wheel from '../components/Wheel.svelte';
-  import {zoomFactor,type Choice} from '../wheel';
+  import {zoomFactor} from '../wheel';
   import MapMist from './MapMist.svelte';
   import MapJourney from './MapJourney.svelte';
   import {eat,findWay,larder,outfit,watch,type Outfit} from './survival';
@@ -34,15 +35,15 @@
   import {d,roll} from '../tools/dice';
   import {addDays,fmtIso,parseDate,sameDay} from '../calendar';
   import MapPreview from './MapPreview.svelte';
-  import PartyFlag from './PartyFlag.svelte';
+  import PartyPin from './PartyPin.svelte';
   import PlaceHead from './PlaceHead.svelte';
   import {homePin,liveSpot,moveTo,nearest,snapPlace,partyOn,type Stop} from './whereabouts';
   import MapControls from './MapControls.svelte';
   import WorldMapLibrary from './WorldMapLibrary.svelte';
   import {createMap} from './createMap';
   import ToolBar from '../../modules/vtt/ToolBar.svelte';
-  import ToolRail,{type RailGroup} from '../../modules/vtt/ToolRail.svelte';
-  import {showMenu} from '../contextmenu.svelte';
+  import ToolRail,{toolActions,type RailGroup} from '../../modules/vtt/ToolRail.svelte';
+  import {showMenu,showMenuAt,type MenuItem} from '../contextmenu.svelte';
   import PinLink from './PinLink.svelte';
   import {allFields,hasValue} from '../props/fields';
   import {referenceRows} from '../props/reference';
@@ -277,7 +278,7 @@
     const {w,h}=size;
     if(!nat.w||!w||!h)return;
     if(viewport&&(w!==viewport.w||h!==viewport.h)){
-      view=untrack(()=>restoreCamera({...view,...viewport},w,h));
+      view=untrack(()=>restoreCamera({...view,...viewport},w,h,nat));
     }
     viewport={w,h};
   });
@@ -285,7 +286,7 @@
   let el = $state<HTMLDivElement>();
 
   async function load(mid: string) {
-    linking=false;noteQuery='';posting=arriving=false;asking=ghost=undefined;drag=undefined;dial=undefined;begin();panel='';editing=false;index=[];failed=false;
+    linking=false;noteQuery='';posting=arriving=false;asking=ghost=undefined;drag=undefined;begin();panel='';editing=false;index=[];failed=false;
     map = null;
     sel = null;
     nat = { w: 0, h: 0 };
@@ -345,15 +346,14 @@
   }
 
   function fit() {
-    if (!nat.w || !size.w) return;
-    const k = whole;
-    view = { k, x: (size.w - nat.w*k + 54) / 2, y: (size.h - nat.h*k - 46) / 2 };
+    if (!nat.w || !size.w || !size.h) return;
+    view = fitCamera(nat,size);
   }
   function onImg(e: Event) {
     const img = e.currentTarget as HTMLImageElement;
     viewport=undefined;picture=img;tone=toneOf(img);
     nat = { w: img.naturalWidth, h: img.naturalHeight };
-    const v = map?.data.view&&restoreCamera(map.data.view,size.w,size.h);
+    const v = map?.data.view&&restoreCamera(map.data.view,size.w,size.h,nat);
     if (v && v.k && v.x<size.w && v.y<size.h && v.x+nat.w*v.k>0 && v.y+nat.h*v.k>0) view = { ...v };
     else fit();
     const target=map?.data.pins.find(p=>p.id===focus);
@@ -461,79 +461,82 @@
     if(!nat.w)return;
     e.preventDefault();e.stopPropagation();
     if(placing){const p=toMap(e);if(onMap(p))addPin(p,placing.title);return}
-    openDial(e);
-  }
-  /** Right-click opens the wheel, about the place under the pointer if there is one. A half-drawn route or border is left alone. */
-  function openDial(e?:MouseEvent){
-    if(!nat.w||placing||drag||painting||carry||drawing&&!measuring)return;
-    const r=el!.getBoundingClientRect();
-    const at={clientX:e?.clientX??r.left+size.w/2,clientY:e?.clientY??r.top+size.h/2};
-    const under=e?document.elementsFromPoint(at.clientX,at.clientY):[];
-    const top=under.find(n=>n.closest('[data-pin],[data-word],.party-mark'));
-    const id=top?.closest('[data-pin]')?.getAttribute('data-pin'),text=top?.closest('[data-word]')?.getAttribute('data-word');
-    const pin=top?.closest('.party-mark')?standing?.pin:map?.data.pins.find(p=>p.id===id);
-    hoverId='';
-    dial={x:at.clientX-r.left,y:at.clientY-r.top,spot:toMap(at),pin,
-      extra:!text&&trek&&!pin&&under.some(n=>n.matches('.trek-hit'))?{label:'Remove this journey',run:endJourney}:text?{label:'Remove this text',run:()=>{map!.data.words=map!.data.words?.filter(t=>t.id!==text);if(wordId===text)wordId='';touch()}}:undefined};
+    openMapMenu(e);
   }
   const busyTool=$derived.by(()=>measuring||adding||writing||posting||!!brush);
   const paintMist=(how:'reveal'|'cover')=>{ready();panel='';brush=how};
-  const dialChoices=$derived.by<Choice[]>(()=>{
-    if(!dial||!map)return [];
-    const {spot:p,pin}=dial,here=onMap(p),data=map.data;
-    if(pin){
-      const page=pageOf(pin),inside=pin.map&&all.some(m=>m.id===pin.map),battles=battlesOf(pin);
-      return [
-        ...(page?[{label:'Open',run:()=>leave(page.id)},{label:'Beside',run:()=>beside(page.id)}]:[]),
-        inside?{label:'Go in',run:()=>travel(pin.map!,[...path,id])}:{label:'Add map',run:()=>createInside(pin)},
-        ...(battles.length?[{label:'Battlemap',...(battles.length>1?{sub:battles.map(b=>({label:b.name,run:()=>void openBattle(b.id)}))}:{run:()=>void openBattle(battles[0].id)})}]:[]),
-        {label:'Route',run:()=>plan(undefined,pin)},
-        {label:'Edit',run:()=>{ready();sel=pin.id;editing=true}},
-        {label:'Players see',sub:([['all','The place'],['rumour','Only a “?”'],['none','Nothing']] as const).map(([v,label])=>({label,on:sightOf(pin)===v,run:()=>setSight(pin,v)}))},
-        {label:'Remove',sub:[{label:'Yes, remove',run:()=>removePin(pin.id)}]},
-      ];
+  function openMapMenu(e?:MouseEvent){
+    if(!el||!map||!nat.w||placing||drag||painting||carry||drafting)return;
+    const r=el.getBoundingClientRect();
+    const at=e??{clientX:r.left+r.width/2,clientY:r.top+r.height/2};
+    const p=toMap(at),here=onMap(p);
+    const under=e?el.ownerDocument.elementsFromPoint(at.clientX,at.clientY):[];
+    const top=under.find(n=>n.closest('[data-pin],[data-word]'));
+    const pinId=top?.closest('[data-pin]')?.getAttribute('data-pin');
+    const pin=map.data.pins.find(item=>item.id===pinId);
+    const text=top?.closest('[data-word]')?.getAttribute('data-word');
+    hoverId='';
+    if(e&&pin){pinMenu(e,pin);return}
+    const items:MenuItem[]=[];
+    if(text)items.push({label:'Remove this text',icon:'trash-2',danger:true,confirm:true,run:()=>{
+      map!.data.words=map!.data.words?.filter(t=>t.id!==text);
+      if(wordId===text)wordId='';
+      touch();
+    }},{sep:true});
+    else if(trek&&under.some(n=>n.matches('.trek-hit')))items.push(
+      {label:'Remove this journey',icon:'trash-2',danger:true,confirm:true,run:endJourney},{sep:true});
+    if(here)items.push(
+      {label:'Add place here',icon:'map-pin',run:()=>{moveMode();addPin(p)}},
+      {label:standing?'Move party here':'Place party here',icon:'users',run:()=>{moveMode();bring(snap(p)??p)}},
+      {sep:true});
+    for(const tool of toolActions(rail)){
+      if(here&&tool.id==='place')continue;
+      if(tool.id==='draw'){
+        tool.sub=[
+          {label:here?'Start route here':'Start route',icon:'route',run:()=>plan(undefined,here?p:undefined)},
+          {label:'Outline territory',icon:'layers',run:()=>outline()},
+          {label:here?'Add text here':'Add text',icon:'pencil',on:writing,run:()=>{if(here)write(p);else{moveMode();writing=true}}},
+          {sep:true},
+          {label:unlocked?'Lock places':'Move places',icon:unlocked?'lock':'lock-open',on:unlocked,run:()=>{const was=unlocked;moveMode();unlocked=!was}},
+        ];
+      }
+      if(tool.id==='party'){
+        tool.label='Party and travel';
+        tool.sub=[
+          {label:'Place party',icon:'users',hint:'P',on:posting,run:tool.run},
+          ...(standing?[{label:'Find party',icon:'map-pin',run:findParty}]:[]),
+          {sep:true},...trailChoices(),
+          ...(trek?[{label:'View journey',icon:'route',on:panel==='journey',run:()=>{panel='';show('journey')}},
+            {label:'Remove journey',icon:'trash-2',danger:true,confirm:true,run:endJourney}]:[]),
+        ];
+        tool.run=undefined;tool.hint=undefined;
+      }
+      if(tool.id==='contents'){
+        if(here)items.push({label:'Roll',icon:'dices',sub:[
+          {label:'Encounter',icon:'swords',run:()=>rollAt('encounter',p)},
+          {label:'Discovery',icon:'compass',run:()=>rollAt('find',p)}
+        ]});
+        items.push({sep:true});
+      }
+      items.push(tool);
     }
-    return [
-      {label:'Place',on:adding,run:()=>{ready();if(here)addPin(p);else adding=true}},
-      {label:'Draw',on:writing,sub:[
-        {label:'Route',run:()=>plan(undefined,here?p:undefined)},
-        {label:'Territory',run:()=>outline()},
-        {label:'Text',on:writing,run:()=>{if(here)write(p);else{ready();writing=true}}},
-      ]},
-      {label:'Measure',on:measuring,run:()=>{if(!measuring)toggleMeasure()}},
-      {label:'Party',sub:[
-        ...(standing?[{label:'Find party',run:findParty}]:[]),
-        ...trailChoices(),
-        ...(trek?[{label:'Journey',on:panel==='journey',run:()=>{panel='';show('journey')}},{label:'Remove journey',run:endJourney}]:[]),
-      ]},
-      ...(here?[{label:'Roll',sub:[{label:'Encounter',run:()=>rollAt('encounter',p)},{label:'Find',run:()=>rollAt('find',p)}]}]:[]),
-      {label:'Mist',on:!!brush,sub:data.mist?.on?[
-        {label:'Clear',on:brush==='reveal',run:()=>paintMist('reveal')},
-        {label:'Cover',on:brush==='cover',run:()=>paintMist('cover')},
-        {label:'Clear all',run:()=>wholeMap(false)},
-        {label:'Cover all',run:()=>wholeMap(true)},
-        {label:'Turn off',run:()=>setMist(false)},
-      ]:[{label:'Turn on',run:()=>setMist(true)}]},
-      ...(app.moduleOn('vtt')?[{label:'TV',on:onTv,sub:[onTv?{label:'Stop showing',run:()=>tv.blackout()}:{label:'Show map',run:()=>void showPlayers()}]}]:[]),
-      {label:'Map',on:unlocked,sub:[
-        {label:'Contents',on:panel==='contents',run:()=>{panel='';show('contents')}},
-        {label:'Style',on:panel==='style',run:()=>{panel='';show('style')}},
-        {label:unlocked?'Lock places':'Move places',on:unlocked,run:()=>{const was=unlocked;ready();unlocked=!was}},
-        {label:'Whole map',run:()=>{fit();touch()}},
-      ]},
-    ];
-  });
+    items.push({label:'Fit map',icon:'scan',hint:'F',run:fitMap},
+      {label:'Map settings',icon:'settings',on:panel==='style',run:()=>show('style')});
+    if(app.moduleOn('vtt'))items.push({label:onTv?'Hide from players':'Show on player screen',icon:'monitor',disabled:casting,run:()=>onTv?tv.blackout():void showPlayers()});
+    showMenuAt(el,at,items,'Q');
+  }
   function pinMenu(e:MouseEvent,pin:MapPin){
-    if(drawing||placing||brush)return;
+    if(drafting||placing)return;
     const page=pageOf(pin),inside=pin.map&&all.some(m=>m.id===pin.map);
     showMenu(e,[
       {head:nameOf(pin)||'Unnamed place',icon:'map-pin'},
       ...(page?[{label:'Open page',icon:'file-text',run:()=>leave(page.id)},{label:'Open beside map',icon:'columns-2',run:()=>beside(page.id)}]:[]),
       ...(inside?[{label:'Open its map',icon:'map',run:()=>travel(pin.map!,[...path,id])}]:[{label:'Add a map inside',icon:'image-plus',run:()=>createInside(pin)}]),
       ...battlesOf(pin).map(b=>({label:'Open '+b.name+' in the VTT',icon:'swords',run:()=>void openBattle(b.id)})),
+      {label:'Move party here',icon:'users',run:()=>{moveMode();bring(pin)}},
       {label:'Start a route here',icon:'route',run:()=>plan(undefined,pin)},
       {sep:true},
-      {label:'Edit place',icon:'pencil',run:()=>{sel=pin.id;editing=true}},
+      {label:'Edit place',icon:'pencil',run:()=>{moveMode();sel=pin.id;editing=true}},
       ...(['all','rumour','none'] as const).filter(v=>v!==sightOf(pin)).map(v=>({label:v==='all'?'Show to players':v==='rumour'?'Show players a “?”':'Hide from players',icon:v==='all'?'eye':v==='rumour'?'message-circle-question':'eye-off',run:()=>setSight(pin,v)})),
       {label:'Remove from map',icon:'trash-2',danger:true,confirm:true,run:()=>removePin(pin.id)}
     ]);
@@ -541,7 +544,7 @@
   let library=$state(false),shelf=$state('');
   const drafting=$derived(!!drawing&&!measuring);
   function moveMode(){
-    ready();panel='';dial=undefined;
+    ready();panel='';
   }
   function fitMap(){fit();touch()}
   function useFog(tool:'reveal'|'cover'){
@@ -719,23 +722,21 @@
   let posting=$state(false);
   /** The party has just reached the place this map shows, and the DM is asked where in it they are. */
   let arriving=$state(false);
-  /** The flag follows the pointer until it is put down. */
+  /** The party pin follows the pointer until it is put down. */
   let ghost=$state<{x:number;y:number}>();
-  /** `loose` is the flag taken from the plate at the bottom, which goes wherever the pointer is. */
+  /** `loose` is the party pin taken from the plate at the bottom, which goes wherever the pointer is. */
   let carry=$state<{x:number;y:number;pin?:MapPin;pointer:number;sx:number;sy:number;dx:number;dy:number;way:{x:number;y:number}[];moved:boolean;loose?:boolean}>();
-  /** The place the flag was let go on, waiting for a yes. */
+  /** The place the party pin was let go on, waiting for a yes. */
   let asking=$state.raw<MapPin>();
-  /** The path the flag was dragged along to get there. */
+  /** The path the party pin was dragged along to get there. */
   let dragged=$state.raw<{x:number;y:number}[]>([]);
-  /** Where the right-click wheel is open, on screen and on the map, and the place it is about. */
-  let dial=$state.raw<{x:number;y:number;spot:Waypoint;pin?:MapPin;extra?:Choice}>();
   let hoverId=$state('');
   const look=$derived(mapLook(app.style.cartography,map?.data.look));
   const finish=$derived(finishes[look.finish]);
   // Markers belong to the map, so they get smaller with it when you zoom out.
   const pinning=$derived(pinScale(nat.w*zoom));
   const fine=$derived(Math.min(1,pinning+.2)/zoom);
-  const whole=$derived<number>(nat.w&&size.w?Math.max(.01,Math.min((size.w-86)/nat.w,(size.h-78)/nat.h)):1);
+  const whole=$derived(nat.w&&size.w&&size.h?fitCamera(nat,size).k:1);
   // Things can wait until you are close enough, or give way once you are.
   const level=$derived(zoomLevel(zoom/whole));
   const scaleBar=$derived(distanceBar(nat.w*zoom,map?.data.scale));
@@ -779,8 +780,8 @@
     return {x:p.x*nat.w*zoom,y:p.y*nat.h*zoom,size:markerSize(p)*(dot&&!small?.55:1),dot,text:small?dotName:nameSize,title:nameOf(p)};
   }
   const readable=$derived.by(()=>look.names==='smart'&&labels?labelLayout([
-    // The party's flag flies to the right of the place they are at.
-    ...(standing?[{id:'',title:'',priority:0,size:44*Math.max(.5,pinning),x:standing.x*nat.w*zoom+flagShift+20*Math.max(.5,pinning),y:standing.y*nat.h*zoom}]:[]),
+    // Leave space above the place for the party pin.
+    ...(standing?[{id:'',title:'',priority:0,size:partySize,x:standing.x*nat.w*zoom,y:standing.y*nat.h*zoom-partyLift}]:[]),
     ...markers.map(p=>({...markOf(p),id:p.id,...(p.nameMode==='hover'&&{title:''}),
       priority:p.nameMode==='always'?3:p.map?1:pageOf(p)?.5:0}))
   ],nameSize,look.lettering==='smallcaps',['below','right','left','above']):new Map<string,Side>());
@@ -801,8 +802,8 @@
       return [{l:x-half,r:x+half,t:y-markerSize(p)-4,b:y+4},...(mark.title&&!quiet(p)?[labelBox(mark,nameSize,look.lettering==='smallcaps',readable.get(p.id))]:[])];
     });
     if(standing){
-      const x=standing.x*w+flagShift,y=standing.y*h;
-      taken.push({l:x-8,r:x+44,t:y-48,b:y});
+      const x=standing.x*w,y=standing.y*h-partyLift;
+      taken.push({l:x-partySize/2,r:x+partySize/2,t:y-partySize,b:y});
     }
     for(const route of drawn)for(const p of trace(route.points.map(p=>({x:p.x*w,y:p.y*h}))))taken.push({l:p.x-9,r:p.x+9,t:p.y-9,b:p.y+9});
     return regions.flatMap(region=>{
@@ -838,7 +839,8 @@
     return at&&(at.map===id||all.some(m=>m.id===at.map))?at:undefined;
   });
   const standing=$derived(partyOn(id,map?.data.pins??[],index,spot,isParty));
-  const flagShift=$derived(standing?.pin?markerSize(standing.pin)*.5:0);
+  const partySize=$derived(Math.max(28,46*pinning));
+  const partyLift=$derived(standing?.pin?markerSize(standing.pin)+3:0);
   const entryOf=(pin:MapPin):Entry=>{const page=pageOf(pin);return {name:nameOf(pin),...(page&&{note:page.id})}};
   const nameNow=(entry:{name?:string;note?:string}|undefined)=>entry&&(app.pageById.get(entry.note??'')?.title??entry.name)||'';
   // The settlement or building this map belongs to, if it is not a wide region.
@@ -886,7 +888,7 @@
     return snapPlace(present.filter(p=>nameOf(p)&&(!reach||p.id!==standing?.pin?.id)),at,nat.w*view.k,nat.h*view.k,
       p=>reach||minor(p)||(p.shape||look.marker)==='dot'?0:markerSize(p)*.55,reach);
   }
-  /** Put the flag down: on open ground at once, on a place after asking. */
+  /** Put the party pin down: on open ground at once, on a place after asking. */
   function bring(at:MapPin|Waypoint,path:{x:number;y:number}[]=[]){
     const answered=arriving,pin='id' in at?at as MapPin:undefined;
     posting=arriving=false;ghost=undefined;
@@ -912,7 +914,7 @@
     const note=pageOf(pin)?.id;
     return note?index.find(m=>m.noteId===note&&!blocked.has(m.id)&&all.some(v=>v.id===m.id))?.id:undefined;
   }
-  /** How they get there: along the roads on this map, or else the way the flag was dragged. */
+  /** How they get there: along the roads on this map, or else the way the party pin was dragged. */
   function wayTo(to:Waypoint,pin?:MapPin,path:{x:number;y:number}[]=[]):{points:Waypoint[];road:boolean}{
     if(!standing)return {points:[],road:false};
     const road=pin&&standing.pin&&byRoad(standing.pin.id,pin.id,visible,aspect);
@@ -936,13 +938,13 @@
     for(const day of map.data.journey?.days??[])day.trail=0;
     touch();
   }
-  function trailChoices():Choice[]{
+  function trailChoices():MenuItem[]{
     const data=map!.data;
     return [
-      {label:data.recordMoves?'Stop tracking':'Track moves',run:()=>{data.recordMoves=!data.recordMoves;if(data.recordMoves)data.hideTrail=false;touch()}},
+      {label:data.recordMoves?'Stop tracking':'Track moves',icon:'footprints',run:()=>{data.recordMoves=!data.recordMoves;if(data.recordMoves)data.hideTrail=false;touch()}},
       ...(data.trail?.length?[
-        {label:data.hideTrail?'Show trail':'Hide trail',run:()=>{data.hideTrail=!data.hideTrail;touch()}},
-        {label:'Clear trail',run:clearTrail}
+        {label:data.hideTrail?'Show trail':'Hide trail',icon:data.hideTrail?'eye':'eye-off',run:()=>{data.hideTrail=!data.hideTrail;touch()}},
+        {label:'Clear trail',icon:'trash-2',danger:true,confirm:true,run:clearTrail}
       ]:[])
     ];
   }
@@ -952,7 +954,7 @@
     showMenu(e,[
       ...(pin?[{label:'View place',icon:'map-pin',run:()=>{ready();sel=pin.id}}]:[]),
       ...(pin?.map&&all.some(m=>m.id===pin.map)?[{label:'Open its map',icon:'map',run:()=>travel(pin.map!,[...path,id],spot?.map===pin.map?'party':undefined)}]:[]),
-      ...trailChoices().map(c=>({label:c.label,icon:'footprints',run:c.run!}))
+      ...trailChoices()
     ]);
   }
   function findParty(){
@@ -971,18 +973,18 @@
     carried=false;asking=undefined;
     (e.currentTarget as Element).setPointerCapture(e.pointerId);
     const at=toMap(e);
-    carry={way:[],dx:standing?(at.x-standing.x)*nat.w*view.k-flagShift:0,dy:standing?(at.y-standing.y)*nat.h*view.k:0,x:standing?.x??0,y:standing?.y??0,loose,pointer:e.pointerId,sx:e.clientX,sy:e.clientY,moved:false};
+    carry={way:[],dx:standing?(at.x-standing.x)*nat.w*view.k:0,dy:standing?(at.y-standing.y)*nat.h*view.k+partyLift:0,x:standing?.x??0,y:standing?.y??0,loose,pointer:e.pointerId,sx:e.clientX,sy:e.clientY,moved:false};
   }
   function haul(e:PointerEvent){
     if(!carry||carry.pointer!==e.pointerId)return;
     e.stopPropagation();
     const dx=e.clientX-carry.sx,dy=e.clientY-carry.sy;
     if(!carry.moved&&Math.hypot(dx,dy)<=4)return;
-    // Measured from where the flag was gripped, so zooming in the middle of a drag keeps it under the hand.
+    // Measured from where the party pin was gripped, so zooming in the middle of a drag keeps it under the hand.
     const p=toMap(e),to=carry.loose||!standing?p:{x:p.x-carry.dx/view.k/nat.w,y:p.y-carry.dy/view.k/nat.h};
     const x=Math.max(0,Math.min(1,to.x)),y=Math.max(0,Math.min(1,to.y));
     const pin=e.altKey?undefined:snap(p)??snap({x,y})??(home?undefined:snap({x,y},84));
-    // From the plate at the bottom the flag comes from off the map, so its path there means nothing.
+    // From the plate at the bottom the party pin comes from off the map, so its path there means nothing.
     const way=carry.loose?[]:stepOn(carry.way,{x,y},aspect,8/(nat.w*view.k));
     carry={...carry,moved:true,x:pin?.x??x,y:pin?.y??y,pin,way};
   }
@@ -1241,7 +1243,7 @@
       else restore(e.key.toLowerCase()==='y'||e.shiftKey);
       return;
     }
-    if(!e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.repeat&&!drag&&!dial&&!carry&&!painting&&nat.w){
+    if(!e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.repeat&&!drag&&!carry&&!painting&&nat.w){
       const key=e.key.toLowerCase();
       if(key==='f'){fitMap();return}
       if(key==='b'&&onTv){tv.blackout();return}
@@ -1252,9 +1254,8 @@
       }
     }
     if ((e.key === 'Delete' || e.key === 'Backspace') && editing && sel) removePin(sel);
-    if(e.key.toLowerCase()==='q'&&!e.altKey&&!e.repeat){if(dial)dial=undefined;else openDial();return}
+    if(e.key.toLowerCase()==='q'&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.repeat){openMapMenu();return}
     if (e.key === 'Escape'){
-      if(dial){dial=undefined;return}
       if(library){library=false;return}
       if(shelf){shelf='';if(brush)brush='';return}
       if(carry){carry=undefined;return}
@@ -1323,7 +1324,7 @@
             </div>
           {/if}
           {#if app.moduleOn('vtt')}
-            <button class="btn small ghost" class:live={onTv} disabled={!nat.w||casting} aria-pressed={onTv} title={onTv?'Hide this map from players':'Show this map on the player screen'} onclick={()=>onTv?tv.blackout():showPlayers()}><Icon name="monitor" size={14}/><span class="caption">{onTv?'Hide map':'Show players'}</span></button>
+            <button class="btn small ghost" class:live={onTv} disabled={!nat.w||casting} aria-pressed={onTv} title={onTv?'Hide this map from players':'Show this map on the player screen'} onclick={()=>onTv?tv.blackout():showPlayers()}><Icon name="monitor" size={14}/><span class="caption">{onTv?'Hide map':'Player screen'}</span></button>
           {/if}
           <button class="btn small ghost" class:live={panel==='style'} title="Map settings" aria-expanded={panel==='style'} disabled={drafting||!map.image} onclick={()=>{library=false;show('style')}}><Icon name="settings" size={14}/><span class="caption">Settings</span></button>
           <button class="btn small" class:primary={library} title="Cartography library" aria-expanded={library} disabled={drafting} onclick={openLibrary}><Icon name="library" size={14}/><span class="caption">Library</span></button>
@@ -1332,7 +1333,8 @@
     </header>
     <div class="map-body">
     <div class="workspace">
-    <MapBackdrop {picture} x={view.x} y={view.y}/>
+    {#if app.paintings&&map.image}<SceneryBackdrop picture={sceneryPicture('valley')} x={view.x} y={view.y}/>
+    {:else}<MapBackdrop {picture} x={view.x} y={view.y}/>{/if}
     {#if !map.image}
       <div class="empty">
         <h2 class="display">Choose a map picture</h2>
@@ -1492,7 +1494,7 @@
                 {/if}
               </button>
             {/each}
-            {#if posting&&ghost}<span class="party-mark ghost" style:left={ghost.x*nat.w+'px'} style:top={ghost.y*nat.h+'px'} style:--flag={Math.max(.5,pinning)} style:transform={`scale(${1/zoom})`}><PartyFlag size={46*Math.max(.5,pinning)}/></span>{/if}
+            {#if posting&&ghost}<span class="party-mark ghost" style:left={ghost.x*nat.w+'px'} style:top={ghost.y*nat.h+'px'} style:transform={`scale(${1/zoom})`}><PartyPin size={partySize}/></span>{/if}
             {#if (standing||carry?.moved||asking)&&!drawing}
               {@const lifted=carry?.moved?carry:asking}
               {@const at=lifted??standing!}
@@ -1501,12 +1503,12 @@
                 <svg class="regions" width={nat.w} height={nat.h} aria-hidden="true"><path class="trek" d={curve(way.map(p=>({x:p.x*nat.w,y:p.y*nat.h})))} stroke-width={5/zoom} stroke-dasharray={'0 '+10/zoom}/></svg>
               {/if}
               <button class="party-mark" class:lifted={carry?.moved} aria-label={'The party'+(standing?.pin?' at '+nameOf(standing.pin):'')} title={carry||asking?undefined:'Drag to move the party. Hold Alt to ignore nearby places.'}
-                style:left={at.x*nat.w+'px'} style:top={at.y*nat.h+'px'} style:--flag={Math.max(.5,pinning)}
-                style:transform={`scale(${1/zoom}) translate(${lifted?0:flagShift}px, ${standing?.pin&&!lifted?-4:0}px)`}
+                style:left={at.x*nat.w+'px'} style:top={at.y*nat.h+'px'}
+                style:transform={`scale(${1/zoom}) translateY(${lifted?0:-partyLift}px)`}
                 onpointerdown={e=>lift(e)} onpointermove={haul} onpointerup={settle} onpointercancel={settle} onlostpointercapture={settle}
                 onclick={e=>{e.stopPropagation();if(carried){carried=false;return}partyMenu(e)}}
                 oncontextmenu={partyMenu}>
-                <PartyFlag size={46*Math.max(.5,pinning)}/>
+                <PartyPin size={partySize}/>
                 {#if carry?.moved}<span class="haul">{carry.pin?nameOf(carry.pin):carriedFar?.far??'Here'}{#if carriedFar}<small>{carry.pin?carriedFar.far+' · ':''}{carriedFar.time}</small>{/if}</span>{/if}
               </button>
             {/if}
@@ -1769,7 +1771,7 @@
               <dl class="ledger">{#each facts as f}<div><dt>{f.label}</dt><dd>{f.value}</dd></div>{/each}</dl>
             {/if}
             {#if standing?.pin?.id===selected.id}
-              <p class="party-here"><PartyFlag size={24}/><span>The party is here{#if !standing.exact&&spot?.name}<small>{nameNow(spot)}</small>{/if}</span></p>
+              <p class="party-here"><PartyPin size={24}/><span>The party is here{#if !standing.exact&&spot?.name}<small>{nameNow(spot)}</small>{/if}</span></p>
             {:else if trips.length}
               <div class="trips">
                 {#each trips as t}<div><span>{t.label}</span><strong>{t.time}</strong><small>{t.far}</small></div>{/each}
@@ -1827,7 +1829,7 @@
         <MapControls zoom={step} fit={fitMap} percent={Math.round(view.k/whole*100)}
           canUndo={drawing?!!draft.length:!!past.length} canRedo={!drawing&&!!future.length}
           undo={()=>drawing?draft.pop():restore()} redo={()=>restore(true)}/>
-        {#if !dial&&!arriving}
+        {#if !arriving}
           {#if measuring}
             <ToolBar icon="ruler" name="Measure" hint={measured||'Drag a line or click two points.'} beside={!!shelf} card={false} done={moveMode}>
               <button class="btn small" onclick={adjust}>{map.data.scale?'Adjust scale':'Set scale'}</button>
@@ -1855,8 +1857,8 @@
           </div>
         {:else if !arriving&&!placing&&!busyTool&&!drawing&&!unlocked&&!shelf&&!panel&&!selected&&!word}
           <div class="float strip party" aria-label="Party location">
-            <button class="flag" aria-label={standing?'Find the party':'Place the party'} title="Drag onto the map to move the party" onpointerdown={e=>lift(e,true)} onpointermove={haul} onpointerup={settle} onpointercancel={settle} onlostpointercapture={settle}
-              onclick={()=>{if(carried){carried=false;return}if(standing)findParty();else{ready();posting=true}}}><PartyFlag size={30}/></button>
+            <button class="party-handle" aria-label={standing?'Find the party':'Place the party'} title="Drag onto the map to move the party" onpointerdown={e=>lift(e,true)} onpointermove={haul} onpointerup={settle} onpointercancel={settle} onlostpointercapture={settle}
+              onclick={()=>{if(carried){carried=false;return}if(standing)findParty();else{ready();posting=true}}}><PartyPin size={30}/></button>
             {@render partyPlace()}
             {#if map.data.trail?.length}<button class="btn small ghost" onclick={partyMenu}><Icon name="footprints" size={14}/>Trail</button>{/if}
             {#if trek}<button class="btn small" title={trek.name} onclick={()=>show('journey')}>{trek.days.length?'Day '+trek.days.length:'Journey'}</button>{/if}
@@ -1885,9 +1887,6 @@
         {#if scaleBar}<div class="scale" style:width={scaleBar.pixels+'px'}>{scaleBar.text}<span></span></div>{/if}
       </div>
       {/if}
-      {#if dial}<Wheel at={dial} room={size} choices={dialChoices} title={dial.pin?nameOf(dial.pin)||'Unnamed place':undefined} extra={dial.extra}
-        hub={{label:busyTool?'Done':'Close',run:()=>{if(busyTool)ready()}}} onclose={()=>dial=undefined}
-        onagain={e=>{e.preventDefault();e.stopPropagation();openDial(e)}}/>{/if}
     {/if}
     </div>
     {#if library}
@@ -1907,11 +1906,12 @@
   .trail,.tools{display:flex;align-items:center;gap:6px;min-width:0;white-space:nowrap}
   .tools{flex:none}
   .bar .live{color:var(--accent)}
-  .trail{flex:1;overflow-x:auto;scrollbar-width:none;border-left:1px solid var(--line-strong);padding-left:8px}
+  .trail{position:relative;flex:1;overflow-x:auto;scrollbar-width:none;padding-left:9px}
+  .trail::before{content:'';position:absolute;left:0;top:50%;transform:translateY(-50%);height:15px;border-left:1px solid var(--line-strong)}
   .crumb{min-width:0;max-width:130px;overflow:hidden;text-overflow:ellipsis;font-size:13px;color:var(--ink-2);padding:4px;border-radius:6px}
   .crumb:hover{color:var(--ink);background:color-mix(in srgb,var(--ink) 7%,transparent)}
   .sep{color:var(--ink-3)}
-  .name{background:none;border:none;color:var(--ink-2);font:600 15px var(--font-display);min-width:min(90px,100%);flex:1;width:12%;height:26px;padding:4px 4px 0;border-radius:6px;text-overflow:ellipsis}
+  .name{background:none;border:none;color:var(--ink-2);font:600 15px var(--font-display);min-width:min(90px,100%);flex:1;width:12%;height:26px;padding:1px 4px 0;border-radius:6px;text-overflow:ellipsis}
   .map-body{position:relative;flex:1;min-height:0;display:flex}
   .workspace{container:stage/inline-size;position:relative;flex:1;min-width:0;overflow:hidden}
   @container cartography (max-width:825px){
@@ -2007,14 +2007,14 @@
   .pin.targeted{z-index:3}
   .pin.targeted .seal{outline:3px solid var(--accent);outline-offset:3px}
   .party-mark{position:absolute;z-index:2;width:0;height:0;transform-origin:0 0;cursor:grab;touch-action:none}
-  .party-mark :global(.party-standard){position:absolute;left:calc(-6px*var(--flag));bottom:calc(-3px*var(--flag));filter:drop-shadow(0 2px 3px #0007)}
+  .party-mark :global(.party-pin){position:absolute;left:0;bottom:0;transform:translate(-50%,2%);filter:drop-shadow(0 2px 3px #0007)}
   .party-mark:focus-visible{outline:none}
-  .party-mark:is(:hover,:focus-visible) :global(.party-standard path:nth-of-type(1)){stroke:var(--brass)}
+  .party-mark:is(:hover,:focus-visible) :global(.party-pin path:nth-of-type(1)){stroke:var(--brass)}
   .party-mark.lifted{cursor:grabbing;z-index:4}.party-mark.lifted .haul{pointer-events:none}
   .party-mark.ghost{pointer-events:none;opacity:.75;z-index:4}
-  .flag{display:flex;margin:-4px 0 -4px -5px;padding:2px;cursor:grab;touch-action:none;border-radius:var(--radius-sm)}
-  .flag:hover{background:color-mix(in srgb,var(--accent) 16%,transparent)}
-  .flag:active{cursor:grabbing}
+  .party-handle{display:flex;margin:-4px 0 -4px -5px;padding:2px;cursor:grab;touch-action:none;border-radius:var(--radius-sm)}
+  .party-handle:hover{background:color-mix(in srgb,var(--accent) 16%,transparent)}
+  .party-handle:active{cursor:grabbing}
   .ask{position:absolute;z-index:8;width:max-content;max-width:min(360px,calc(100% - 28px));translate:-50% -100%;display:grid;gap:7px;padding:12px 14px;font:13px var(--font-ui)}
   .ask.under{translate:-50% 0}
   .ask strong{font:600 17px/1.25 var(--font-display);overflow-wrap:anywhere}

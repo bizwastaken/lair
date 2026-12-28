@@ -164,7 +164,7 @@
   .trigger:hover .turn{translate:2px 0}
   .open .turn{translate:4px 0}
 
-  /* The same frosted glass as the right-click wheel, in the sidebar's colours, so it reads as the sidebar sliding out. */
+  /* The same frosted glass as the right-click menu, in the sidebar's colours, so it reads as the sidebar sliding out. */
   .panel{
     position:fixed;inset:auto auto 8px 8px;margin:0;padding:0;width:760px;max-height:min(780px,calc(100dvh - 72px));overflow:hidden;color:var(--ink);
     background:color-mix(in srgb,var(--nav-bg) 84%,transparent);backdrop-filter:blur(9px) saturate(1.3);

@@ -29,7 +29,7 @@ export const OPTIONS:Option[]=[
   {tab:'core:creatures',also:['core:statblocks','core:compendium'],section:'Stat blocks',key:'statText',label:'Text size',unit:'%'},
   {tab:'core:creatures',also:['core:statblocks','core:compendium'],section:'Stat blocks',key:'statTabs',label:'Separate actions and traits into tabs',hint:'Turn this off to see the full stat block at once.'},
 
-  {tab:'core:vtt',section:'Controls',store:'table',key:'rail',label:'Show the left toolbar',hint:'You can always right-click the map or press Q to open the tool wheel.'},
+  {tab:'core:vtt',section:'Controls',store:'table',key:'rail',label:'Show the left toolbar',hint:'You can always right-click the map or press Q to open the tools menu.'},
   {tab:'core:vtt',also:['core:cartography','core:boards'],section:'Controls',store:'table',key:'zoomSpeed',label:'Mouse wheel zoom speed',hint:'Applies to battle maps, world maps, boards, webs and the timeline.',unit:'%'},
   {tab:'core:vtt',section:'Controls',store:'table',key:'turnBar',label:'Show turn order during combat'},
   {tab:'core:vtt',section:'Your view of the map',store:'table',key:'shade',label:'Fog darkness on your map',hint:'Players always see solid black.',unit:'%'},

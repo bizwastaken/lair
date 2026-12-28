@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PartyPin from './PartyPin.svelte';
   import Painting from '../components/Painting.svelte';
   import {linkTitle} from '../links';
   import { app } from '../store.svelte';
@@ -114,7 +115,7 @@
             <strong class="display">{m.name}</strong>
             {#if m.caption}<span class="caption">{m.caption}</span>{/if}
             <span class="muted"><Icon name="map-pin" size={13}/> {m.pins === 1 ? '1 place' : `${m.pins} places`}{#if m.children} · {m.children} nested {m.children===1?'map':'maps'}{/if}{#if home===m.id&&maps.length>1} · Opens first{/if}</span>
-            {#if partyMaps.has(m.id)}<span class="party"><Icon name="flag" size={13}/> The party is here: {partyName}</span>{/if}
+            {#if partyMaps.has(m.id)}<span class="party"><PartyPin size={18}/> The party is here: {partyName}</span>{/if}
           </div>
         </button>
         {#if !note&&m.hits.length}

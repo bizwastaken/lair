@@ -1,3 +1,4 @@
+import {pinOutline,partySymbol} from './partyPin.ts';
 // A picture of a map for the players: what they may know, and nothing marked as DM only.
 import type {MapPin,WorldMap} from '../types';
 import {curve} from './routes.ts';
@@ -136,11 +137,18 @@ export async function playerMap(src:string,moves:boolean,data:WorldMap['data'],p
   const room=labelLayout(pins.map(p=>({id:p.id,x:p.x*w/u,y:p.y*h/u+9,size:18,title:p.rumour?'':name(p),priority:p.map?1:0})),18);
   if(look.names)for(const pin of pins)if(!pin.rumour&&name(pin)&&room.has(pin.id))plate(name(pin),pin.x*w,pin.y*h+25*u,16*u);
   if(party){
-    const x=party.x*w+10*u,y=party.y*h;
-    pen.strokeStyle='#fff';pen.lineWidth=7*u;pen.beginPath();pen.moveTo(x,y);pen.lineTo(x,y-48*u);pen.stroke();
-    pen.strokeStyle='#2a1c12';pen.lineWidth=4*u;pen.stroke();
-    pen.beginPath();pen.moveTo(x,y-48*u);pen.lineTo(x+38*u,y-48*u);pen.lineTo(x+30*u,y-37*u);pen.lineTo(x+38*u,y-26*u);pen.lineTo(x,y-26*u);pen.closePath();
-    pen.fillStyle=ink('var(--accent)');pen.fill();pen.strokeStyle='#fff';pen.lineWidth=2*u;pen.stroke();
+    const x=party.x*w,y=party.y*h;
+    const above=y>=46*u;
+    pen.save();
+    pen.translate(x,y);
+    pen.scale(u,above?u:-u);
+    pen.translate(-23,-45);
+    const outline=new Path2D(pinOutline);
+    pen.fillStyle=ink('var(--accent)');pen.fill(outline);
+    pen.lineJoin='round';pen.strokeStyle='#fff';pen.lineWidth=2;pen.stroke(outline);
+    if(!above){pen.translate(0,38);pen.scale(1,-1)}
+    pen.fillStyle=ink('var(--accent-ink)');pen.fill(new Path2D(partySymbol));
+    pen.restore();
   }
   return {url:await address(canvas),light:shade&&await address(shade),width:w,height:h};
 }
