@@ -557,13 +557,16 @@
       {/if}
     </header>
 
-    <div class="wiki">
-      <header class="art-head">
-        <div class:illustrated={showCover}>
-        {#if showCover}<Painting scope={'note.'+page.id} change={setCover} {locked} painting={galleries[page.type_id] || "empire-arcadia"} custom={cover || ""} />{/if}
+    <header class="note-heading" class:illustrated={showCover}>
+      {#if showCover}<Painting scope={'note.'+page.id} change={setCover} {locked} painting={galleries[page.type_id] || "empire-arcadia"} custom={cover || ""} />{/if}
+      <div class="note-width">
         <div class="chapter"><Icon name={type?.icon ?? 'file-text'} size={14}/>{type?.name ?? 'Page'}{#if visibleSubtype}<span>◇</span>{visibleSubtype}{/if}</div>
         <input class="title" readonly={locked} bind:value={page.title} oninput={touch} onchange={settleName} placeholder="Untitled" aria-label="Title" />
-        </div>
+      </div>
+    </header>
+
+    <div class="wiki note-width">
+      <div class="art-head">
         <div class="tabs" role="tablist" aria-label="Page sections">
           <button role="tab" aria-selected={tab === 'page'} class:on={tab === 'page'} onclick={() => (tab = 'page')}>Page</button>
           <button role="tab" aria-selected={tab === 'links'} class:on={tab === 'links'} onclick={() => browse()}>Connections{#if connections}<span class="n">{connections}</span>{/if}</button>
@@ -574,7 +577,7 @@
           {#if parent}<span class="from">In {parent.title}</span>{/if}
         </div>
         <textarea class="summary" readonly={locked} rows="1" use:grow bind:value={page.summary} oninput={touch} placeholder="Add a one-line summary" aria-label="Summary"></textarea>
-      </header>
+      </div>
 
       <div class="art-body">
         <article class="doc">
@@ -880,12 +883,25 @@
     gap: 6px;
     align-items: center;
   }
-  .wiki {
+  /* The painting fills its pane. The title and body share the reading column. */
+  .note-width {
+    width: 100%;
     max-width: calc(var(--text-width) + var(--box-width) + 120px);
     margin: 0 auto;
-    padding: 4px 40px 72px;
+    padding-inline: 40px;
   }
-  .illustrated { position:relative; isolation:isolate; padding:14px 26px; min-height:clamp(88px,9cqw,116px); display:flex; flex-direction:column; justify-content:flex-end; margin-bottom:8px; }
+  .wiki { padding-bottom:72px }
+  .note-heading:not(.illustrated) { padding-top:4px }
+  .illustrated {
+    position:relative;
+    isolation:isolate;
+    display:flex;
+    flex-direction:column;
+    justify-content:flex-end;
+    min-height:var(--banner-height,clamp(128px,15cqw,240px));
+    padding-block:14px 17px;
+    margin-bottom:8px;
+  }
   .illustrated .chapter { color:var(--art-accent)!important; }
   .illustrated .title, .illustrated .title::placeholder { color:var(--on-art); text-shadow:0 1px 5px #21130b9e; }
   .art-head {
@@ -1137,9 +1153,8 @@
     color: var(--ink);
   }
   @container (min-width: 761px) and (max-width: 980px) {
-    .wiki { padding-inline:24px; }
+    .note-width { padding-inline:24px; }
     .art-body { --box-column:min(var(--box-width),36%); gap:20px; }
-    .illustrated .title { font-size:34px; }
   }
   .reveal{display:none}
   .many-values summary{cursor:pointer;color:var(--accent)}
@@ -1151,8 +1166,10 @@
   @container(max-width:650px){
     .paired .crumbs .here,.paired .crumbs .crumb ~ .crumb,.paired .crumbs .sep{display:none}
   }
-  .paired .wiki{padding:20px clamp(16px,3cqw,36px) 64px}
-  .paired .illustrated{min-height:128px;padding:18px 22px;margin-bottom:10px}
+  .paired .note-width{padding-inline:clamp(16px,3cqw,36px)}
+  .paired .wiki{padding-bottom:64px}
+  .paired .note-heading:not(.illustrated){padding-top:20px}
+  .paired .illustrated{margin-bottom:10px}
   .paired .title{font-size:clamp(26px,4cqw,38px)}
   .paired .art-head{margin-bottom:12px}
   .paired .art-body{gap:20px}
@@ -1173,7 +1190,7 @@
   @container (max-width:519px){
     .paired .tabs{gap:10px}
     .paired .tabs button{font-size:12px}
-    .paired .illustrated{padding:14px;min-height:108px}
+    .paired .illustrated{padding-block:14px;min-height:var(--banner-height,108px)}
     .paired .chapter{letter-spacing:.05em;gap:4px}
     .paired .crumbs{gap:2px;padding-inline:8px}
     .paired .crumbs .crumb{min-width:0;overflow:hidden;white-space:nowrap}
@@ -1193,9 +1210,9 @@
     }
   }
   @container (max-width: 640px) {
-    .wiki {
-      padding: 20px 18px 60px;
-    }
+    .note-width { padding-inline:18px }
+    .wiki { padding-bottom:60px }
+    .note-heading:not(.illustrated) { padding-top:20px }
     .title {
       font-size: 32px;
     }
@@ -1213,6 +1230,5 @@
     .crumbs{gap:2px;padding-inline:8px}
     .switch-view{padding:6px}
   }
-  .art-head .illustrated{min-height:var(--banner-height,clamp(100px,11cqw,136px));padding-bottom:17px}
-  .art-head .illustrated .title{font-size:clamp(26px,3.4cqw,38px)}
+  .illustrated .title{font-size:clamp(26px,3.4cqw,38px)}
 </style>
