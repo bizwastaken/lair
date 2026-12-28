@@ -98,7 +98,6 @@ export function pageMenu(id: string, locked = false): MenuItem[] {
     { label: 'Open in its own window', icon: 'popout', run: () => app.popNote(id) },
     ...(app.moduleOn('webs') ? [{ label: 'Show connections', icon: 'network', run: () => app.go({ name: 'graph', tab: 'all', focus: id }) }] : []),
     { sep: true },
-    { label: 'Show to players', icon: 'eye', run: () => void (app.playerView = id) },
     ...tvPicture(app.asset(p.banner), p.title),
     ...(fighter && app.moduleOn('initiative') && !initiative.combat.list.some((x) => x.page === id)
       ? [{ label: 'Add to initiative', icon: 'swords', run: () => fight(id) }] : []),

@@ -4,7 +4,7 @@ import {campaignStyle} from './styleSettings';
 // the actions below; all persistence goes through `api`.
 
 import {kindOf,type Kind} from './books';
-import {focusPane,noteKey} from './panes.svelte';
+import {detached,focusPane,noteKey} from './panes.svelte';
 import {askName} from './naming.svelte';
 import {askLinked} from './linking.svelte';
 import {relink, relinkText, unlinkable} from './links';
@@ -59,6 +59,8 @@ export type View =
   | { name: 'map'; id: string; via?:string[]; beside?:boolean; pin?:string; place?:string }
   | { name: 'table' }
   | { name: 'settings'; tab?: string };
+
+type MapView=Extract<View,{name:'map'|'maps'}>;
 
 class AppState {
   ready = $state(false);
@@ -171,6 +173,24 @@ class AppState {
     if(this.drafts.size)throw Error('Save your unsaved notes before switching campaigns.');
   }
   view = $state<View>({ name: 'home' });
+  // One live atlas. Detached navigation stays independent of the main window's history.
+  private mapWindow = $state<MapView>({name:'maps'});
+  cartography = $derived(detached.cartography ? this.mapWindow :
+    this.view.name==='maps'||this.view.name==='map' ? this.view : null);
+  popCartography(){
+    if(this.view.name!=='map'&&this.view.name!=='maps')return;
+    this.mapWindow=this.view;
+    this.navigate({name:'home'});
+  }
+  dockCartography(){
+    if(this.view.name!=='map'&&this.view.name!=='maps')this.rememberView();
+    this.navigate(this.mapWindow);
+    this.mapWindow={name:'maps'};
+  }
+  replaceMap(view:MapView){
+    if(detached.cartography)this.mapWindow=view;
+    else this.view=view;
+  }
   history = $state<View[]>([]);
   forwardStack = $state<View[]>([]);
   noteHistory = $state<{page?:string}|null>(null);
@@ -517,6 +537,8 @@ class AppState {
   }
 
   async setSetting(key: string, value: unknown) {
+    // Older books have no stored kind and retain their campaign default.
+    if (key === 'kind' && this.settings.onboarded) return;
     this.settings = { ...this.settings, [key]: value };
     await api.setSetting(key, value);
   }
@@ -553,6 +575,12 @@ class AppState {
     const core=moduleForView(v.name);
     if(core&&!this.moduleOn(core.id)){this.paletteOpen=false;return this.moduleIsOff(core.name)}
     if(v.name==='page' && (!this.pageById.has(v.id)||this.deleting.has(v.id)||this.showPopped(v.id)))return;
+    if((v.name==='map'||v.name==='maps')&&detached.cartography){
+      if(v.name==='map'||v.place||v.list)this.replaceMap(v);
+      this.paletteOpen=false;
+      focusPane('cartography');
+      return;
+    }
     if(v.name!=='page'||this.tabs.active!==v.id)this.rememberView();
     this.navigate(v);
   }

@@ -294,6 +294,17 @@
           <TableScreen/>
         </WindowPane>
       {/if}
+      {#if app.cartography}
+        <WindowPane id="cartography" title="Cartography" wide onpop={()=>app.popCartography()} onreturn={()=>app.dockCartography()}>
+          {#if app.cartography?.name==='map'}
+            {#key app.cartography.id}
+              <MapScreen via={app.cartography.via} id={app.cartography.id} focus={app.cartography.pin} place={app.cartography.place}/>
+            {/key}
+          {:else if app.cartography?.name==='maps'}
+            <div class="atlas-library"><MapsScreen place={app.cartography.place} list={app.cartography.list}/></div>
+          {/if}
+        </WindowPane>
+      {/if}
       {#if app.view.name === 'home'}
         <CampaignDesk />
       {:else if app.view.name === 'page'}
@@ -314,21 +325,17 @@
         <Notepad/>
       {:else if app.view.name === 'quests'}
         <QuestJournal/>
-      {:else if app.view.name === 'maps'}
-        <MapsScreen place={app.view.place} list={app.view.list} />
-      {:else if app.view.name === 'map'}
-        {#key app.view.id}
-          <MapScreen via={app.view.via} id={app.view.id} focus={app.view.pin} place={app.view.place} />
-        {/key}
       {:else if app.view.name === 'sidebar'}
         <SidebarScreen category={app.view.category} />
       {:else if app.view.name === 'timeline'}
         <TimelineScreen />
-      {:else if app.view.name === 'table' && detached.vtt}
+      {:else if app.view.name==='table'&&detached.vtt || (app.view.name==='maps'||app.view.name==='map')&&detached.cartography}
+        {@const table=app.view.name==='table'}
+        {@const pane=table?'vtt':'cartography'}
         <div class="vtt-away">
-          <Icon name="swords" size={26}/><h2>VTT is open in another window</h2>
-          <button class="btn primary" onclick={()=>panes.get('vtt')?.focus()}>Show window</button>
-          <button class="btn" onclick={()=>panes.get('vtt')?.toggle()}>Dock here</button>
+          <Icon name={table?'swords':'map'} size={26}/><h2>{table?'VTT':'Cartography'} is open in another window</h2>
+          <button class="btn primary" onclick={()=>panes.get(pane)?.focus()}>Show window</button>
+          <button class="btn" onclick={()=>panes.get(pane)?.toggle()}>Dock here</button>
         </div>
       {/if}
     </main>
@@ -407,6 +414,7 @@
   .side-wrap { position:relative; grid-area:1/1/3/2; min-height:0; min-width:0; display:flex; }
   .combat-sidebar{grid-area:2/3;min-width:0;min-height:0;position:relative;background:var(--bg-raised);border-left:1px solid var(--line-strong)}
   .dock-toggle[aria-expanded=true]{color:var(--accent);background:var(--accent-soft)}
+  .atlas-library{height:100%;overflow:auto;background:var(--bg-note)}
   .vtt-away{display:grid;justify-items:center;gap:14px;align-content:center;height:100%}
   .work{grid-area:2/2}
   .toolbar{grid-area:1/2/2/4}

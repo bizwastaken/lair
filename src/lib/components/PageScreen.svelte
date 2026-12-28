@@ -519,15 +519,16 @@
       {:else if secondary}
         <button class="ib" title="Open here in the main view" onclick={() => app.moveTab(page!.id,'main')}><Icon name="arrow-left" size={15} /></button>
         <button class="ib" title="Close split view" onclick={() => app.joinPanes()}><Icon name="x" size={15} /></button>
-      {:else}
-        <button class="ib" title="Open another page beside this one" onclick={openBeside}><Icon name="columns-2" size={15} /></button>
       {/if}
-      <button class="ib" title="Show players: full screen, secrets hidden" onclick={() => (app.playerView = page!.id)}><Icon name="eye" size={15} /></button>
       <button class="ib" disabled={locked} class:on={page.pinned} title={page.pinned ? 'Unpin' : 'Pin to sidebar'} onclick={togglePin}><Icon name="pin" size={15} /></button>
-      {#if !locked}<div class="more">
-        <button class="ib" title="More" onclick={() => (menu = !menu)}><Icon name="ellipsis" size={15} /></button>
+      {#if !locked||(!popped&&!secondary)}<div class="more">
+        <button class="ib" title="More" aria-expanded={menu} onclick={() => (menu = !menu)}><Icon name="ellipsis" size={15} /></button>
         {#if menu}
           <div class="menu">
+            {#if !popped&&!secondary}
+              <button onclick={()=>{menu=false;openBeside()}}><Icon name="columns-2" size={14}/>{app.split?'Close split view':'Split view'}</button>
+            {/if}
+            {#if !locked}
             <button onclick={async()=>{menu=false;await flush();if(saved)app.noteHistory={page:id}}}><Icon name="history" size={14}/>Version history</button>
             <button onclick={exportPage}><Icon name="file-text" size={14} />Export Markdown</button>
             <button onclick={chooseCover}><Icon name="image" size={14} />{showCover ? "Change banner" : "Add banner"}</button>
@@ -548,6 +549,7 @@
               <button class="danger" onclick={remove}><Icon name="trash-2" size={14} />Confirm deletion of "{page.title}"</button>
             {:else}
               <button class="danger" onclick={() => {if(app.prefs.confirmDelete)confirmDelete=true;else void remove()}}><Icon name="trash-2" size={14} />Delete page</button>
+            {/if}
             {/if}
           </div>
         {/if}

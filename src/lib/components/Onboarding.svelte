@@ -73,7 +73,7 @@
           </button>
         {/each}
       </div>
-      <p>You can change this later in Settings.</p>
+      <p>You can’t change the length after you create the book.</p>
     {:else}
       <h1>What is it called?</h1>
       <input bind:this={nameInput} class="input" aria-label="Name" bind:value={name} maxlength="60" spellcheck="false" />

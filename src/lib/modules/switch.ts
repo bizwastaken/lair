@@ -12,7 +12,7 @@ export async function switchModule(m:CoreModule,on:boolean){
   if(on)return;
   // Put away anything it has open. Its data stays in the campaign.
   for(const name of m.tools??[])if(isOpen(name)||dock.tabs.some(t=>t.name===name)||detached[name])if(findTool(name))dismiss(name);
-  if(m.id==='vtt'&&detached.vtt)panes.get('vtt')?.reset();
+  if((m.id==='vtt'||m.id==='cartography')&&detached[m.id])panes.get(m.id)?.reset();
   if(m.id==='soundbar')sound.stopAll();
   if(m.id==='wayfarer')wayfarer.reset();
   if(moduleForView(app.view.name)?.id===m.id)app.go({name:'home'});

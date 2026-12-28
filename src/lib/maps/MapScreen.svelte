@@ -3,6 +3,8 @@
   import './mapMarks.css';
   import MapAppearance from './MapAppearance.svelte';
   import Rose from './Rose.svelte';
+  import PaneButton from '../components/PaneButton.svelte';
+  import {detached} from '../panes.svelte';
   import MapBackdrop from './MapBackdrop.svelte';
   import SceneryBackdrop from '../../modules/vtt/SceneryBackdrop.svelte';
   import {sceneryPicture} from '../../modules/vtt/scenery';
@@ -88,7 +90,7 @@
   async function travel(target:string,via:string[],pin?:string){
     try{
       await save();
-      if(app.view.name==='map'&&app.view.id===id)app.go({name:'map',id:target,via,pin});
+      if(app.cartography?.name==='map'&&app.cartography.id===id)app.go({name:'map',id:target,via,pin});
     }catch{app.notify('Save this map before travelling.','error')}
   }
   async function createInside(pin:MapPin,file?:File){
@@ -101,9 +103,9 @@
       const name=picked&&(nameOf(pin)||await askName({kind:'Map',icon:'map'}));
       if(!name||world!==app.worldPath)return;
       const image=(await readMap(picked))?.url;
-      if(!image||world!==app.worldPath||app.view.name!=='map'||app.view.id!==id)return;
+      if(!image||world!==app.worldPath||app.cartography?.name!=='map'||app.cartography.id!==id)return;
       const next=await api.saveMap({name,image});
-      if(world!==app.worldPath||app.view.name!=='map'||app.view.id!==id)return;
+      if(world!==app.worldPath||app.cartography?.name!=='map'||app.cartography.id!==id)return;
       all=[...all,{...next,pins:0}];
       pin.map=next.id;
       touch();
@@ -284,6 +286,20 @@
   });
   let sel = $state<string | null>(null);
   let el = $state<HTMLDivElement>();
+  // Resize observers belong to a window. Rebind when the live map moves between screens.
+  $effect(()=>{
+    void detached.cartography;
+    const stage=el,win=stage?.ownerDocument.defaultView;
+    if(!stage||!win)return;
+    function measure(){
+      const w=stage!.clientWidth,h=stage!.clientHeight;
+      if(w&&h){size.w=w;size.h=h}
+    }
+    const observer=new (win as typeof globalThis).ResizeObserver(measure);
+    observer.observe(stage);
+    measure();
+    return ()=>observer.disconnect();
+  });
 
   async function load(mid: string) {
     linking=false;noteQuery='';posting=arriving=false;asking=ghost=undefined;drag=undefined;begin();panel='';editing=false;index=[];failed=false;
@@ -292,7 +308,10 @@
     nat = { w: 0, h: 0 };
     const m = await api.getMap(mid);
     if(mid!==id)return;
-    if (!m) return app.go({ name: 'maps' });
+    if (!m) {
+      if(app.cartography?.name==='map'&&app.cartography.id===mid)app.replaceMap({name:'maps',list:true});
+      return;
+    }
     m.data = { ...(m.data ?? {}), pins: m.data?.pins ?? [] };
     m.data.words=m.data.words?.filter(t=>t.text.trim());
     linkStops(m.data.routes??[],m.data.pins);
@@ -356,11 +375,22 @@
     const v = map?.data.view&&restoreCamera(map.data.view,size.w,size.h,nat);
     if (v && v.k && v.x<size.w && v.y<size.h && v.x+nat.w*v.k>0 && v.y+nat.h*v.k>0) view = { ...v };
     else fit();
+    focusOnMap();
+  }
+  function focusOnMap(){
     const target=map?.data.pins.find(p=>p.id===focus);
     if(target)locate(target);
     else if(focus==='party')findParty();
     else if(focus==='place-party')posting=arriving=true;
   }
+
+  // A note in the main window can target another pin on the already open map.
+  $effect(()=>{
+    const current=app.cartography;
+    if(current?.name==='map'&&current.id===id&&current.pin){
+      untrack(()=>{if(nat.w)focusOnMap()});
+    }
+  });
 
   function wheel(e: WheelEvent) {
     e.preventDefault();
@@ -447,7 +477,7 @@
       else if(writing&&nat.w)write(toMap(e));
       else if(wordId)closeWord();
       else if(adding&&nat.w){addPin(toMap(e));if(!e.shiftKey)adding=false}
-      else if(trek&&panel!=='journey'&&document.elementsFromPoint(e.clientX,e.clientY).some(n=>n.matches('.trek-hit')))show('journey');
+      else if(trek&&panel!=='journey'&&el!.ownerDocument.elementsFromPoint(e.clientX,e.clientY).some(n=>n.matches('.trek-hit')))show('journey');
       else{sel=null;editing=false}
     }
   }
@@ -620,7 +650,7 @@
     const pin: MapPin = { id: Math.random().toString(36).slice(2, 10), x: at.x, y: at.y,title,pageId:title?app.pageByTitle.get(title.toLowerCase())?.id:undefined };
     if(placing){
       pin.pageId=placing.id;pin.title=placing.title;
-      app.view={name:'map',id,pin:pin.id};
+      app.replaceMap({name:'map',id,pin:pin.id});
       editing=false;
     }
     map.data.pins.push(pin);
@@ -997,7 +1027,7 @@
     if(!went||e.type!=='pointerup')return;
     carried=true;
     // Let go back on the plate, or off the map: nothing happened.
-    if(loose&&(!onMap(toMap(e))||document.elementFromPoint(e.clientX,e.clientY)?.closest('.strip')))return;
+    if(loose&&(!onMap(toMap(e))||el!.ownerDocument.elementFromPoint(e.clientX,e.clientY)?.closest('.strip')))return;
     if(!pin||pin.id!==standing?.pin?.id)bring(pin??{x,y},way);
   }
   const carriedWay=$derived(carry?.moved&&standing?wayTo({x:carry.x,y:carry.y},carry.pin,carry.way):undefined);
@@ -1236,7 +1266,7 @@
   });
   function keys(e: KeyboardEvent) {
     if(linking){if(e.key==='Escape')linking=false;return}
-    if (e.defaultPrevented||(e.target as HTMLElement).closest('.split-pane,.combat-sidebar,input, textarea, select, [contenteditable]')||app.paletteOpen||app.gallery||document.querySelector('dialog[open]')) return;
+    if (e.defaultPrevented||(e.target as HTMLElement).closest('.split-pane,.combat-sidebar,input, textarea, select, [contenteditable]')||(!detached.cartography&&(app.paletteOpen||app.gallery))||root.ownerDocument.querySelector('dialog[open]')) return;
     if((e.ctrlKey||e.metaKey)&&!e.altKey&&/^[zy]$/i.test(e.key)){
       e.preventDefault();
       if(drawing)draft.pop();
@@ -1265,7 +1295,7 @@
       if(writing){writing=false;return}
       if(wordId){closeWord();return}
       if(found){found=undefined;return}
-      if(placing){app.view={name:'map',id};return}
+      if(placing){app.replaceMap({name:'map',id});return}
       if(adjusting)finishScale();
       else if(drawing)begin();
       else if(adding)adding=false;
@@ -1277,11 +1307,23 @@
     if(drawing&&e.key==='Backspace'){e.preventDefault();draft.pop()}
     if(drawing&&e.key==='Enter'&&!(e.target as HTMLElement).closest('button'))commit();
   }
-</script>
 
-<svelte:window onkeydown={keys} onpointerdown={e=>{
-  if(linking&&e.target instanceof Element&&!e.target.closest('.note-picker,.link-note'))linking=false;
-}} />
+  let root:HTMLDivElement;
+  $effect(()=>{
+    // Only the window hosting the map should act on its shortcuts.
+    void detached.cartography;
+    const win=root.ownerDocument.defaultView!;
+    function outside(e:PointerEvent){
+      if(linking&&!(e.target as Element)?.closest?.('.note-picker,.link-note'))linking=false;
+    }
+    win.addEventListener('keydown',keys);
+    win.addEventListener('pointerdown',outside);
+    return ()=>{
+      win.removeEventListener('keydown',keys);
+      win.removeEventListener('pointerdown',outside);
+    };
+  });
+</script>
 
 {#snippet partyPlace()}
   {@const away=spot&&spot.map!==id?spot:undefined}
@@ -1290,7 +1332,7 @@
   {:else}<button class="where" onclick={()=>{moveMode();posting=true}}>{homeHere?'In '+nameNow(desk.location)+'. ':''}Place party</button>{/if}
 {/snippet}
 
-<div class="map-screen chart-marks" style:--chart-paper={finish.paper} style:--chart-ink={finish.ink}
+<div bind:this={root} class="map-screen chart-marks" style:--chart-paper={finish.paper} style:--chart-ink={finish.ink}
   style:--chart-edge={finish.edge} style:--route-ink={look.routeInk||finish.route}
   style:--name-size={nameSize+'px'} data-lettering={look.lettering}>
   {#if map}
@@ -1306,7 +1348,8 @@
         {#if failed}<button class="btn small danger" onclick={()=>save().catch(()=>app.notify('Could not save the map.','error'))}>Retry save</button>{/if}
         {#if placing}
           <strong class="placement">Click to place {placing.title}</strong>
-          <button class="btn small" onclick={()=>app.view={name:'map',id}}>Cancel</button>
+          <PaneButton id="cartography" label="Cartography"/>
+          <button class="btn small" onclick={()=>app.replaceMap({name:'map',id})}>Cancel</button>
         {:else}
           {#if linkedNote}
             <button class="btn small ghost related" title={'Open '+linkedNote.title} onclick={()=>leave(linkedNote!.id)}><Icon name="book-open" size={14}/><span class="caption">{linkedNote.title}</span></button>
@@ -1327,6 +1370,7 @@
             <button class="btn small ghost" class:live={onTv} disabled={!nat.w||casting} aria-pressed={onTv} title={onTv?'Hide this map from players':'Show this map on the player screen'} onclick={()=>onTv?tv.blackout():showPlayers()}><Icon name="monitor" size={14}/><span class="caption">{onTv?'Hide map':'Player screen'}</span></button>
           {/if}
           <button class="btn small ghost" class:live={panel==='style'} title="Map settings" aria-expanded={panel==='style'} disabled={drafting||!map.image} onclick={()=>{library=false;show('style')}}><Icon name="settings" size={14}/><span class="caption">Settings</span></button>
+          <PaneButton id="cartography" label="Cartography"/>
           <button class="btn small" class:primary={library} title="Cartography library" aria-expanded={library} disabled={drafting} onclick={openLibrary}><Icon name="library" size={14}/><span class="caption">Library</span></button>
         {/if}
       </div>
@@ -1344,7 +1388,7 @@
     {:else}
       <!-- svelte-ignore a11y_no_static_element_interactions -->
       <div class="stage" class:arriving={!!via?.length}
-        oncontextmenu={quickPin} ondragover={e=>e.preventDefault()} ondrop={drop} class:editing={adding||!!drawing||!!placing||posting||!!brush||writing} onpointerleave={()=>brushAt=undefined} class:unlocked bind:this={el} bind:clientWidth={size.w} bind:clientHeight={size.h} onwheel={e=>wheel(e)} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} onlostpointercapture={up} ondblclick={dbl}>
+        oncontextmenu={quickPin} ondragover={e=>e.preventDefault()} ondrop={drop} class:editing={adding||!!drawing||!!placing||posting||!!brush||writing} onpointerleave={()=>brushAt=undefined} class:unlocked bind:this={el} onwheel={e=>wheel(e)} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} onlostpointercapture={up} ondblclick={dbl}>
         <!-- Moving the map only slides this finished picture. Zooming is what draws it again. -->
         <div class="glide" style:transform={`translate(${onPixel(view.x)}px, ${onPixel(view.y)}px)`}>
         <div class="layer" data-wash={look.wash} style:--unit={1/zoom+'px'} style:transform={`scale(${zoom})`}>
@@ -1664,7 +1708,7 @@
           <MapContents {clearTrail} {endJourney} bind:data={map.data} bind:names={labels} {aspect} selected={sel} {nameOf} colourOf={colorOf} {pinMenu} {locate} {touch}
             kindOf={pin=>pageOf(pin)?.subtype||(pin.map?'Map':'')} ownerOf={t=>app.pageById.get(t.owner??'')?.title??''}
             word={locateWord} travel={r=>startJourney(r.name,r.points,r.pace)} mist={setMist} paint={()=>{ready();panel='';brush='reveal'}}
-            route={plan} territory={outline} scale={()=>{ready();begin('scale')}} close={()=>panel=''}/>
+            place={()=>{moveMode();adding=true}} route={plan} territory={outline} scale={()=>{ready();begin('scale')}} close={()=>panel=''}/>
         </div>
       {:else if panel==='journey'&&trek&&!word}
         <div class="card float side">

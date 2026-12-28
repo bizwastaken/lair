@@ -2,7 +2,7 @@
   import {app} from '../store.svelte';
   import {api} from '../api';
   import {chooseLibrary} from './sharedLibrary';
-  import {KINDS} from '../books';
+  import {kindName} from '../books';
   import CoverEditor from './CoverEditor.svelte';
   import Icon from '../components/Icon.svelte';
   import Group from './Group.svelte';
@@ -14,10 +14,8 @@
       <h2>Campaign</h2>
       <Group>
         <Row label="Name"><input class="input name" aria-label="Campaign name" value={app.settings.name ?? ''} onchange={(e) => app.setSetting('name', e.currentTarget.value)} /></Row>
-        <Row label="Length" hint={KINDS.find(k=>k.id===app.kind)?.text+' Your notes stay the same if you change this.'}>
-          <div class="chips">
-            {#each KINDS as k}<button class="chip" class:on={app.kind===k.id} aria-pressed={app.kind===k.id} onclick={()=>app.setSetting('kind',k.id)}>{k.name}</button>{/each}
-          </div>
+        <Row label="Length">
+          <span class="length"><Icon name="lock" size={14}/>{kindName(app.kind)}</span>
         </Row>
         <Row label="Show DM secrets on pages" hint="Turn this off before you share your screen, and lock the note. Editing a hidden secret reveals its text.">
           <Switch on={app.settings.showSecrets !== false} label="Show DM secrets on pages" change={on=>app.setSetting('showSecrets',on)}/>
@@ -36,7 +34,7 @@
       </Group>
 
 <style>
-  .chips{display:flex;flex-wrap:wrap;gap:6px}
+  .length{display:inline-flex;align-items:center;gap:7px;color:var(--ink-2)}
   .name{width:min(320px,60cqw)}
   .cover{padding:18px 0}
   .path {

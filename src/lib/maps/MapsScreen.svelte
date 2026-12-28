@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PaneButton from '../components/PaneButton.svelte';
   import PartyPin from './PartyPin.svelte';
   import Painting from '../components/Painting.svelte';
   import {linkTitle} from '../links';
@@ -53,7 +54,7 @@
   // Cartography opens on the world itself. The list of maps is one step back.
   const home=$derived(homeMap(maps,directory,app.settings.homeMap));
   load().then(()=>{
-    if(!list&&!place&&home&&app.view.name==='maps')app.view={name:'map',id:home};
+    if(!list&&!place&&home&&app.cartography?.name==='maps')app.replaceMap({name:'map',id:home});
   }).catch(()=>{ready=true;app.notify('Could not load your maps. Check the campaign folder.','error')});
   const setHome=(id:string)=>app.setSetting('homeMap',id).catch(()=>app.notify('Could not save that choice.','error'));
 
@@ -79,6 +80,7 @@
       <select class="input" aria-label="Sort maps" bind:value={sort}><option value="recent">Recently updated</option><option value="name">Name</option></select>
       <button class="btn primary" onclick={()=>createMap(place)} title="Choose a map picture or video">Add<Icon name="plus" size={15}/></button>
     {/if}
+    <PaneButton id="cartography" label="Cartography"/>
     {#if facets.length>1}
       <div class="facets">
         {#each ['',...facets] as cat}<button class="chip" class:on={category===cat} aria-pressed={category===cat} onclick={()=>category=cat}>{cat||'All maps'}</button>{/each}

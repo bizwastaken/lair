@@ -2,7 +2,7 @@
 
 Every campaign, mini adventure and one-shot is a book on the **Bookshelf**. Click a book to open it. **New book** asks for the book’s kind and name, then makes a folder for it beside your other books. **Open folder** adds a folder that already contains world.lair. Right-click a book to change its cover or take it off the shelf, which never deletes its files. A book whose drive is unplugged stays on the shelf, marked Not connected. Get back to the shelf with the books button at the bottom of the sidebar, or search for Bookshelf with Ctrl + K.
 
-Notes, links and Idea pad drafts live in its world.lair SQLite database. Keep the whole folder together when copying or backing up a campaign, including media. Close Gamemaster before copying. Click the name at the bottom of the sidebar to check the location, or to change the book’s kind and cover.
+Notes, links and Idea pad drafts live in its world.lair SQLite database. Keep the whole folder together when copying or backing up a campaign, including media. Close Gamemaster before copying. Click the name at the bottom of the sidebar to check the location or change the cover. The length you choose when creating a book is fixed.
 
 The cover picture fills the whole front of the book. Without its own picture, the cover uses the campaign banner, then a painting. In **Settings → Campaign → Book cover**, type a title, pick a style, and choose the picture and the book’s colour. Drag the title or the picture on the cover to move it, or select the title and use the arrow keys. The slider changes the size of the title. A cover you made before these settings were simplified keeps its look, shown as **Yours** beside the styles.
 
@@ -26,13 +26,13 @@ Webs, Boards and the Line view of the Timeline have the VTT's blurred scenery an
 
 Choose a category on the left to browse its templates, or search across all categories. Every template and kind of note says what it is and when to use it, and search reads those lines too, so typing “rumours” finds Tavern. For a template of your own, fill in **What it’s for** in its preview. Use Blank to start with the usual properties for that category. Event → Quest records a dated milestone. Quest log tracks the objective itself. Ecology groups Flora and Fauna. Existing plant and animal notes keep their original types.
 
-The **Party member** template follows the full player note from your TheBadDM vault. Fill in only the parts you need, or use Customise to leave sections out. Its hooks are in a secret callout, hidden in player view. A birthday places the character on the Timeline.
+The **Party member** template follows the full player note from your TheBadDM vault. Fill in only the parts you need, or use Customise to leave sections out. Its hooks are in a secret callout. A birthday places the character on the Timeline.
 
 ## Browsing a note
 
 Click text to edit it in place. A filled callout renders once you leave it. Click its body to edit it again, or its title bar to fold it. Each kind has its own colour and icon, and headings inside it are ruled off. Read aloud is always parchment, whichever theme you use. Use **Contents** to jump to a heading.
 
-Choose **Lock** or press **Ctrl + E** (**Cmd + E** on Mac) to prevent accidental edits in this tab. **Unlock** or the same shortcut restores editing. The lock lasts until you close the tab or leave the campaign. Links still open other notes. DM secrets stay visible. Use the eye button for the separate player view with secrets hidden.
+Choose **Lock** or press **Ctrl + E** (**Cmd + E** on Mac) to prevent accidental edits in this tab. **Unlock** or the same shortcut restores editing. The lock lasts until you close the tab or leave the campaign. Links still open other notes. DM secrets stay visible. Choose **More → Split view** to open another note alongside this one. Choose **More → Close split view** to return to a single pane.
 
 ## Writing and recovery
 
@@ -204,7 +204,7 @@ Choose **Week**, **Month** or **Year** on the calendar. The arrows browse dates 
 
 The shortcuts on the banner open VTT, Timeline, Boards and Webs. Use **Modules** in the notes sidebar for Encounters, Shops, Statblocks, Templates and Roll Tables. **Tools** opens Initiative, Creatures, Rules, Compendium, Dice and Soundbar in the right sidebar.
 
-A mini adventure shows the party, sessions and a list of its people, places, creatures, items and quests. A one-shot shows the adventure itself, read from its One-shot session note with unused headings left out, beside the same list. Both have a shorter sidebar, where other kinds of note appear once you write one, and both start without Timeline, Webs, Boards and Threads. A one-shot also starts without Travel and Shops. Switch any of them on in **Settings → Built-in modules**, or change the kind in **Settings → Campaign**. Only the layout changes, never your notes.
+A mini adventure shows the party, sessions and a list of its people, places, creatures, items and quests. A one-shot shows the adventure itself, read from its One-shot session note with unused headings left out, beside the same list. Both have a shorter sidebar, where other kinds of note appear once you write one, and both start without Timeline, Webs, Boards and Threads. A one-shot also starts without Travel and Shops. Switch any of them on in **Settings → Built-in modules**.
 
 Open **Tools** and select **Initiative**, **Soundbar** or **Travel** without leaving the current note or map. Travel includes pace, weather, long rests and the campaign calendar. Use the VTT for encounters on a grid. Search for “Free board” with Ctrl or Cmd + P to use the original canvas, then choose Dashboard to return.
 
@@ -380,7 +380,7 @@ Choose the shared assets folder in **Settings → Campaign**. Keep one `compendi
 
 ## Cartography
 
-Press **Alt + 3** to open Cartography. It opens on your world map: the only map that isn't inside another, or the one you picked. Choose **Library → All maps** for the whole atlas, and right-click a map there to choose **Open Cartography here**.
+Press **Alt + 3** to open Cartography. Use **Pop out Cartography** beside **Library** to move the map to a second monitor. Choose **Dock Cartography** or close the window to bring it back. It opens on your world map: the only map that isn't inside another, or the one you picked. Choose **Library → All maps** for the whole atlas, and right-click a map there to choose **Open Cartography here**.
 
 **Map tools.** Right-click a point to add a place or move the party there. **Draw** starts a route, outlines a territory or adds text. **Party and travel** includes the party’s location, trail and current journey. **Roll** offers an encounter or discovery at that point. Right-click a place to open its note or map, start a route, change what players see or remove the place. Press Q for the tools at the centre of the view.
 
@@ -408,7 +408,7 @@ Type a layer name such as Trade or Ruins on a pin. Reuse that name on other pins
 
 **Player screen** puts a picture of the map on the TV with its places, routes, territories and the party. It leaves out hidden layers and anything marked **Keep from players**, which you can set on a place, route or territory. The map stays up to date while it is on the TV, so moving the party moves their pin there too. Names already painted on the artwork are always visible.
 
-Under **Contents → Over the map** you can lay a hex or square grid over the picture, and draw rings around the party for one, two and three days' walk. The rings need a map scale.
+Under **Contents → Display**, choose a hex or square grid. Set the map scale to enable **Travel rings** under **Party**. The rings show how far the party can walk in one, two and three days.
 
 To keep a place’s battlemaps with it, use the pencil on the place and open **Battlemaps**. Open a linked battlemap in the VTT from the place card or its right-click menu.
 
@@ -576,7 +576,7 @@ Right-click a point on the map and choose **Roll → Encounter** or **Roll → D
 
 ### Exploration
 
-**Contents → Mist over unexplored land** covers the map. The party clears it as they move. You see through it, but on the TV it is solid and hides the places under it. **Paint** clears or covers it by hand.
+**Contents → Display → Fog of war** covers the map. The party clears it as they move. You see through it, but on the TV it is solid and hides the places under it. **Paint** clears or covers it by hand.
 
 A place can show players a question mark instead of its name, for rumours. Edit the place and choose **Only a “?”** under **Players see**, where small pictures show each choice. Moves made by dragging the pin leave no footprints unless you enable **Track moves**. Use **Trail** at the bottom of the map to hide or clear existing footprints. **Light** turns the map to dusk or night, with a lantern around the party. The TV shows both.
 
@@ -662,4 +662,4 @@ Open Settings with the gear or **Ctrl/Cmd + ,**. It is a window you can work bes
 
 **Community modules (beta)** are tools written by other people, or by you. They are off until you allow them on each computer. Before one is switched on, Gamemaster lists what it can see. Modules can't open files or go online, and can add to notes but never change or delete what you wrote. Two examples can be added from the same page. To write one, see [MODULES.md](MODULES.md).
 
-**Campaign → Show DM secrets on pages** hides secret callouts on notes. **Show to players** always hides them.
+**Campaign → Show DM secrets on pages** hides secret callouts on notes.
