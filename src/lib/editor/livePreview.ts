@@ -1,4 +1,4 @@
-import {calloutKind,noteCallouts} from '../callouts';
+import {calloutHint,calloutKind,noteCallouts} from '../callouts';
 // Obsidian-style live preview for CodeMirror 6: the page is always editable Markdown,
 // but headings, emphasis, links, lists, callouts, prompts and images look finished
 // except on the line you are typing on, where the raw Markdown shows.
@@ -111,7 +111,7 @@ class HtmlWidget extends WidgetType {
 
 // A callout is one visual block until its Markdown intersects the selection.
 class CalloutWidget extends WidgetType {
-  constructor(readonly html:string, readonly from:number, readonly to:number, readonly onTv?:()=>void){super()}
+  constructor(readonly html:string, readonly from:number, readonly to:number, readonly onTv?:()=>void, /** Shown while nothing is written in it. */ readonly hint=''){super()}
   eq(other:CalloutWidget){
     return other.from===this.from && other.to===this.to && other.html===this.html;
   }
@@ -122,6 +122,13 @@ class CalloutWidget extends WidgetType {
     block.dataset.start=String(this.from);
     block.dataset.end=String(this.to);
     block.innerHTML=this.html;
+    if(this.hint){
+      const words=doc.createElement('p');
+      words.className='callout-hint';
+      words.textContent=this.hint;
+      block.querySelector('.callout-body')?.replaceChildren(words);
+      block.querySelector('details')?.setAttribute('open','');
+    }
     if(this.onTv)block.append(tvButton(this.onTv));
     block.onmousedown=e=>{
       const target=e.target as Element;
@@ -149,8 +156,10 @@ class CalloutWidget extends WidgetType {
           at=index+text.length;
         }
       }
-      view.dispatch({selection:{anchor}});
+      // Focus is noticed a moment later, and until then typing would land outside the callout.
+      const bare=this.hint&&!source.includes('\n');
       view.focus();
+      view.dispatch({effects:setFocus.of(true),selection:{anchor:bare?this.to+3:anchor},changes:bare?{from:this.to,insert:'\n> '}:undefined});
     };
     return block;
   }
@@ -324,7 +333,7 @@ function build(state: EditorState, opts: LiveOptions, cache: Map<string,string>)
     decos.push(rep(Decoration.replace({ widget: new HtmlWidget(opts.renderBlock(doc.sliceString(a, b))), block: true })).range(a, b));
   }
 
-  const previews=noteCallouts(doc.toString()).filter(c=>!rangeActive(c.start,c.start+c.body.length));
+  const previews=noteCallouts(doc.toString(),true).filter(c=>!rangeActive(c.start,c.start+c.body.length));
   const retained=new Set<string>();
   for(const {start,body,kind} of previews){
     const end=start+body.length;
@@ -335,7 +344,8 @@ function build(state: EditorState, opts: LiveOptions, cache: Map<string,string>)
       cache.set(body,html);
       retained.add(body);
     }
-    const widget=new CalloutWidget(html,start,end,kind==='handout'&&opts.onTv?()=>opts.onTv?.({callout:body}):undefined);
+    const blank=!body.split('\n').slice(1).some(l=>l.slice(1).trim());
+    const widget=new CalloutWidget(html,start,end,!blank&&kind==='handout'&&opts.onTv?()=>opts.onTv?.({callout:body}):undefined,blank?calloutHint(kind):'');
     decos.push(Decoration.replace({widget,block:true}).range(start,end));
   }
 

@@ -31,6 +31,7 @@
     box.hidePopover();
   }
 </script>
+<svelte:window onresize={()=>box?.hidePopover()}/>
 
 <button class="btn sm ghost" bind:this={button} popovertarget={id} title="Add basic creature" aria-label="Add basic creature" aria-expanded={open} onkeydown={escape}><Icon name="user-plus" size={15}/></button>
 <div class="basics" {id} popover="auto" bind:this={box} ontoggle={place} onkeydown={escape} tabindex="-1" role="dialog" aria-label="Add basic creature">

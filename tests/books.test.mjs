@@ -17,7 +17,10 @@ test('Shorter books start with less, and the DM has the last word',()=>{
   assert.deepEqual(readOff(['dice'],'oneshot'),['dice','wayfarer']);
   for(const kind of ['adventure','oneshot'])for(const id of modulesWithout(kind))assert.ok(CORE_MODULES.some(m=>m.id===id),id);
   assert.ok(!listsGroup('oneshot','lore',0));
-  assert.ok(listsGroup('oneshot','lore',1));
+  for(const key of ['location','character','item','creature','lore'])assert.ok(!listsGroup('oneshot',key,3),key+' stays out of a one-shot');
+  assert.ok(listsGroup('oneshot','session',0));
+  assert.ok(listsGroup('oneshot','quest',1));
+  assert.ok(listsGroup('adventure','lore',1)&&listsGroup('adventure','location',0));
 });
 test('Covers fall back to a painting that stays the same',()=>{
   const asset=p=>'asset://'+p;

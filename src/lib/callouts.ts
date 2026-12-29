@@ -44,6 +44,11 @@ const aliases=new Map(Object.entries({
 }));
 export function calloutKind(id:string){const key=id.toLowerCase();return aliases.get(key)??key}
 
+/** What an empty callout asks for until something is written in it. */
+export function calloutHint(kind:string){
+  return kind==='secret'?'What do only you know?':kind==='read-aloud'?'What do the players see and hear?':definitions.find(([id])=>id===kind)?.[2]??'Write something here';
+}
+
 export const calloutBlocks = definitions.map(([id, label, detail]) => ({
   label, detail, hint: detail, text: '> [!' + id + '] ' + label + '\n> ',
 }));
@@ -51,10 +56,12 @@ export const calloutBlocks = definitions.map(([id, label, detail]) => ({
 // GM reference only. Player view always uses the full Markdown renderer with secrets off.
 export interface NoteCallout { kind:string; label:string; body:string; start:number }
 
-export function noteCallouts(markdown:string):NoteCallout[] {
+/** Callouts with something in them. `empty` adds the ones still to be written, for the editor to draw. */
+export function noteCallouts(markdown:string,empty=false):NoteCallout[] {
   if (!markdown.includes('[!')) return [];
   // Keep offsets aligned with CodeMirror even across multiline GM comments.
   const lines=markdown.replaceAll('\r\n','\n').replace(/%%[\s\S]*?%%/g,comment=>comment.replace(/[^\n]/g,' ')).split('\n');
+  const raw=empty?markdown.replaceAll('\r\n','\n').split('\n'):[];
   const out:NoteCallout[]=[];
   let fence='',offset=0;
   for(let i=0;i<lines.length;i++){
@@ -70,7 +77,8 @@ export function noteCallouts(markdown:string):NoteCallout[] {
     if(!marker)continue;
     const first=i;
     while(lines[i+1]?.startsWith('>')&&!/^> ?\[!/.test(lines[i+1]))offset+=lines[++i].length+1;
-    if(!lines.slice(first+1,i+1).some(s=>s.slice(1).trim()))continue;
+    const written=(from:string[])=>from.slice(first+1,i+1).some(s=>s.slice(1).trim());
+    if(!written(lines)&&(!empty||written(raw)))continue;
     const kind=calloutKind(marker[1]);
     const label=definitions.find(([key])=>key===kind)?.[1]??kind;
     out.push({start,kind,label,body:lines.slice(first,i+1).join('\n')});

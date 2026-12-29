@@ -34,7 +34,7 @@ The **Party member** template follows the full player note from your TheBadDM va
 
 ## Browsing a note
 
-Click text to edit it in place. A filled callout renders once you leave it. Click its body to edit it again, or its title bar to fold it. Each kind has its own colour and icon, and headings inside it are ruled off. Read aloud is always parchment, whichever theme you use. Use **Contents** to jump to a heading.
+Click text to edit it in place. A callout shows a short prompt until you write in it. Click its body to edit it again, or its title bar to fold it. Each kind has its own colour and icon, and headings inside it are ruled off. Read aloud is always parchment, whichever theme you use. **Settings → Appearance → Callouts** has three looks: Soft tint, Banner and Ruled. Use **Contents** to jump to a heading.
 
 Choose **Lock** or press **Ctrl + E** (**Cmd + E** on Mac) to prevent accidental edits in this tab. **Unlock** or the same shortcut restores editing. The lock lasts until you close the tab or leave the campaign. Links still open other notes. DM secrets stay visible. Choose **More → Split view** to open another note alongside this one. Choose **More → Close split view** to return to a single pane.
 
@@ -111,7 +111,7 @@ Expand a collection to browse its starter folders. Open Atlas → Settlements an
 
 ### Your own sidebar
 
-Click the sliders button beside the first heading in the sidebar to open **Customise sidebar**, or right-click any category. Rename a category, change its icon, drag it to another place, hide it, or add your own. Groups such as World Encyclopedia can be renamed, moved, added and removed too. **Start from** applies a ready-made set: Everything, Essentials, One-shot or Science fiction.
+Click the sliders button beside the first heading in the sidebar to open **Customise sidebar**, or right-click any category. Rename a category, change its icon, drag it to another place, hide it, or add your own. Groups such as World Encyclopedia can be renamed, moved, added and removed too. **Hide group** hides everything in a group, and **Show group** brings it back. **Start from** applies a ready-made set: Everything, Essentials, One-shot or Science fiction.
 
 Hidden categories stay in search, links and tools, and the sidebar filter still finds their notes. Built-in categories can be hidden but not removed, because tools save notes to them. When you remove a category of your own, its notes move to the category you choose first. **Undo** takes back each change until you close the world.
 
@@ -198,19 +198,27 @@ Open **Quests** in the sidebar to work through your journal. Choose **Board** fo
 
 ## Dashboard
 
-Choose **New Session** under **Session Notes** for a Campaign session, One-shot or short Session log. Campaign sessions use the light prep structure from your TheBadDM vault. One-shots add setting, levels, duration and a scene timing table. Customise the outline to skip optional sections.
+Choose **New Session** under **Session Notes** for a Campaign session, One-shot or short Session log. Campaign sessions use the light prep structure from your TheBadDM vault. One-shots are written scene by scene; see **One-shots** below. Customise the outline to skip optional sections.
 
 The campaign Dashboard shows the party, calendar, map shortcuts and Threads. **World map** opens Cartography for places and regions. **VTT** opens the virtual tabletop for encounters. Scroll inside Threads to browse longer lists or expand the panel for a full page.
 
 Use **Add a party member** to create a player note. Choose cards or a list with the buttons beside it. Select a character to open their note. Weather, long rests, travel and the timer are available when **Travel** and **Timer** are enabled under **Settings → Built-in modules**.
 
-The Dashboard, collections, Quests, Notepad, Boards and Timeline have a full-width banner with the page's cards on its lower edge. Hover over the far right of a banner on one of these pages or on a note to show its buttons. Choose **Adjust banner** to change its height and the position of the artwork, then **Done**. Choose **Change banner** to use your own artwork. Each page remembers its framing.
+The Dashboard, collections, Quests, Notepad, Boards, Cartography and Timeline have a full-width banner with the page's cards on its lower edge. Hover over the far right of a banner on one of these pages or on a note to show its buttons. Choose **Adjust banner** to change its height and the position of the artwork, then **Done**. Choose **Change banner** to use your own artwork. The height is shared, so these pages always match. Timeline is lower in a short window, to leave room for the timeline. Each page keeps its own artwork position, and each note keeps its own height.
 
 Choose **Week**, **Month** or **Year** on the calendar. The arrows browse dates without changing the campaign date. **Today** returns to the current in-world date. Select a day to see its notes.
 
 The banner shortcuts open Timeline, Boards and Webs. Open VTT from the sidebar or the dashboard card. Use **Modules** in the notes sidebar for Encounters, Shops, Statblocks, Templates and Roll Tables. **Tools** opens Initiative, Creatures, Rules, Compendium, Dice and Soundbar in the right sidebar.
 
-A mini adventure shows the party, sessions and a list of its people, places, creatures, items and quests. A one-shot shows the adventure itself, read from its One-shot session note with unused headings left out, beside the same list. Both have a shorter sidebar, where other kinds of note appear once you write one, and both start without Timeline, Webs, Boards and Threads. A one-shot also starts without Travel and Shops. Switch any of them on in **Settings → Built-in modules**.
+A mini adventure shows the party, sessions and a list of its people, places, creatures, items and quests. A one-shot’s Dashboard shows the party, weather, long rest, the timer and the VTT, with buttons for the one-shot and the Notepad. Both have a shorter sidebar, where other kinds of note appear once you write one. A one-shot leaves out the World Encyclopedia (Atlas, Characters, Items and Bestiary) even then: search and links still open those notes, and **Show group** in Customise sidebar brings it back. Both start without Timeline, Webs, Boards and Threads. A one-shot also starts without Shops, and with its sidebar hidden. Switch any of them on in **Settings → Built-in modules**.
+
+### One-shots
+
+**Write the one-shot** on the Dashboard makes one note, shown a scene at a time. You write straight onto the page, as in any other note. **Opening** comes first, then the numbered scenes. The box on the right holds the short facts: Setting, Levels and Duration for the one-shot, and Where and How long for a scene. Secrets, people and what happens if nobody steps in stay below it. Arrows beside each scene’s name go to the one before and the one after.
+
+Click a scene’s name to rename it. Tick a secret when the players find it, and click a linked person to see their details without leaving the scene. **Lock** stops edits while you run it. Everything on the right stays, and secrets can still be ticked. **Add scene** puts a scene before the final one. **Another way through this part** adds a scene the players might choose instead, numbered 2a and 2b beside the first. By default every scene leads to the next part. Once there is a choice, **Leads to** picks which later scenes a scene can go to. The ⋯ beside a scene’s name moves or removes it.
+
+**Add a battlemap, fight or music** sets what **Start scene** opens. **Show as one note** in the ⋯ menu shows the same text as an ordinary note, where another way through is a heading that starts with “Or:”. Notes from the night can go in the **Notepad**, which has a button on the Dashboard.
 
 Open **Tools** and select **Initiative**, **Soundbar** or **Travel** without leaving the current note or map. Travel includes pace, weather, long rests and the campaign calendar. Use the VTT for encounters on a grid. Search for “Free board” with Ctrl or Cmd + P to use the original canvas, then choose Dashboard to return.
 

@@ -122,6 +122,7 @@
   import SquareDashed from '@lucide/svelte/icons/square-dashed';
   import Palette from '@lucide/svelte/icons/palette';
   import MoveRight from '@lucide/svelte/icons/move-right';
+  import ArrowRight from '@lucide/svelte/icons/arrow-right';
   import ArrowRightLeft from '@lucide/svelte/icons/arrow-right-left';
   import Minus from '@lucide/svelte/icons/minus';
   import ChevronLeft from '@lucide/svelte/icons/chevron-left';
@@ -216,7 +217,7 @@
     'compass': IcCompass,
     'history': IcHistory,
     'panel-left':PanelLeft, 'popout':Popout, 'panel-right':PanelRight, leaf: Leaf, 'arrow-left': ArrowLeft, 'book-open': BookOpen, 'calendar-days': CalendarDays, castle: Castle, check: Check,
-    'shapes': Shapes, 'sticky-note': StickyNote, 'image-plus': ImagePlus, 'maximize': Maximize, 'undo-2': Undo2, 'redo-2': Redo2, 'globe': Globe, 'square-dashed': SquareDashed, 'palette': Palette, 'move-right': MoveRight, 'arrow-right-left': ArrowRightLeft, 'minus': Minus,
+    'shapes': Shapes, 'sticky-note': StickyNote, 'image-plus': ImagePlus, 'maximize': Maximize, 'undo-2': Undo2, 'redo-2': Redo2, 'globe': Globe, 'square-dashed': SquareDashed, 'palette': Palette, 'move-right': MoveRight, 'arrow-right': ArrowRight, 'arrow-right-left': ArrowRightLeft, 'minus': Minus,
     'chevron-down': ChevronDown, 'chevron-left': ChevronLeft, 'chart-gantt': ChartGantt, moon: Moon, 'columns-2': Columns2, 'chevron-right': ChevronRight, dices: Dices, eye: Eye, 'eye-off': EyeOff,
     feather: Feather, 'file-text': FileText, folder: Folder, 'folder-open': FolderOpen, 'folder-plus': FolderPlus, 'chevrons-down-up': ChevronsDownUp, 'chevrons-up-down': ChevronsUpDown, gem: Gem, hourglass: Hourglass, flame: Flame, house: House, image: ImageIcon,
     layers: Layers, move: IcMove, 'scissors': IcScissors, 'copy': IcCopy, 'clipboard-paste': IcClipboardPaste, 'bold': IcBold, 'italic': IcItalic, 'heading-2': IcHeading2, 'eye-closed': IcEyeClosed, 'rotate-ccw': IcRotateCcw, repeat: IcRepeat, ellipsis: Ellipsis, 'corner-left-up': CornerLeftUp, 'layout-dashboard': LayoutDashboard, link: Link, map: MapIcon, 'map-pin': MapPin, network: Network, 'paw-print': PawPrint,

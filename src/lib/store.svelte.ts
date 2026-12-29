@@ -322,7 +322,8 @@ class AppState {
       const id=ids.get(t.typeId)??t.typeId;
       const subtype=this.typeById.get(id)?.subtypes.find(s=>s.toLowerCase()===t.subtype?.toLowerCase())??t.subtype;
       return {...t,typeId:id,subtype,fields:t.fields?.map(f=>f.ref?{...f,ref:ids.get(f.ref)??f.ref}:f)};
-    }).filter(t=>!typeId||t.typeId===typeId);
+      // A one-shot is a single evening, so it has no session outlines beside the one-shot itself.
+    }).filter(t=>(!typeId||t.typeId===typeId)&&(includeRemoved||t.custom||this.kind!=='oneshot'||t.typeId!==ids.get('session')||t.id==='one-shot'));
   }
 
   quickCreate(){
@@ -476,6 +477,12 @@ class AppState {
         }
         await this.setSetting('atlasKindsV2',true);
       }
+    }
+    // One-shots used to start without the timer, weather and long rest their Dashboard now shows.
+    if(this.settings.onboarded&&this.kind==='oneshot'&&!this.settings.oneShotDeskV1){
+      const off=this.settings.modulesOff;
+      if(Array.isArray(off))await this.setSetting('modulesOff',off.filter(id=>id!=='travel'&&id!=='timer'));
+      await this.setSetting('oneShotDeskV1',true);
     }
     if(this.settings.onboarded&&!this.settings.creatureKindsV1){
       const creature=types.find(t=>t.id===cardTypeIds(types).get('creature'));
@@ -634,7 +641,7 @@ class AppState {
   /** Sessions are usually numbered, so their name starts filled in. */
   private nextSession(typeId: string, subtype = '') {
     if (typeId !== cardTypeIds(this.types).get('session') || /^(scene|one-shot)$/i.test(subtype)) return '';
-    return sessionTitle(this.pages.filter((p) => p.type_id === typeId && p.subtype !== 'Scene').length, this.pageByTitle);
+    return sessionTitle(this.pages.filter((p) => p.type_id === typeId && p.subtype !== 'Scene' && !(this.kind === 'oneshot' && p.subtype === 'One-shot')).length, this.pageByTitle);
   }
 
   openTitle(title: string) {

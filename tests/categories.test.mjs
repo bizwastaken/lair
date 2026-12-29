@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {applySet,isHidden,layoutOf,missingTypes,nameFixed,PARTY,placeCategory,readLayout,removeGroup,SETS,setFor,sidebarGroups,stepCategory,stepGroup,wearsSet,withLook} from '../src/lib/categories.ts';
+import {applySet,hideGroup,isHidden,layoutOf,missingTypes,nameFixed,PARTY,placeCategory,readLayout,removeGroup,SETS,setFor,sidebarGroups,stepCategory,stepGroup,wearsSet,withLook} from '../src/lib/categories.ts';
 import {STARTER_TYPES} from '../src/lib/seed.ts';
 
 const types=()=>structuredClone(STARTER_TYPES);
@@ -38,7 +38,8 @@ test('new types join a group, even when the usual groups are gone',()=>{
 test('an explicit choice wins over the kind of book',()=>{
   const lore=sidebarGroups(types(),undefined)[0].cats.find(c=>c.key==='lore');
   assert.equal(isHidden(lore,'oneshot',0),true);
-  assert.equal(isHidden(lore,'oneshot',2),false);
+  assert.equal(isHidden(lore,'oneshot',2),true);
+  assert.equal(isHidden(lore,'adventure',2),false);
   assert.equal(isHidden({...lore,hidden:false},'oneshot',0),false);
   assert.equal(isHidden({...lore,hidden:true},'campaign',5),true);
 });
@@ -95,4 +96,13 @@ test('a lost built-in type can be brought back',()=>{
   assert.deepEqual(missingTypes(types()),[]);
   assert.deepEqual(missingTypes(types().filter(t=>t.id!=='item')).map(t=>t.id),['item']);
   assert.equal(withLook(readLayout(undefined),'item',{hidden:true}).cats.item.hidden,true);
+});
+test('A one-shot leaves out the World Encyclopedia until its group is shown',()=>{
+  const none=()=>0,cats=raw=>sidebarGroups(STARTER_TYPES,raw).map(g=>g.cats.filter(c=>!isHidden(c,'oneshot',3)).length);
+  assert.equal(cats(undefined)[0],0);
+  assert.ok(cats(undefined)[1]>0,'the Party and session notes stay');
+  assert.ok(wearsSet(SETS.find(s=>s.id===setFor('oneshot')),STARTER_TYPES,undefined,'oneshot',none));
+  const groups=sidebarGroups(STARTER_TYPES),shown=hideGroup(layoutOf(groups),groups[0],false);
+  assert.equal(cats(shown)[0],groups[0].cats.length);
+  assert.equal(cats(hideGroup(shown,groups[0],true))[0],0);
 });

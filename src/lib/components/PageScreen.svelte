@@ -39,6 +39,7 @@
   import { isWorldFact,referenceRows } from '../props/reference';
   import type { Field } from '../types';
 
+  import OneShot from './OneShot.svelte';
   import PaneButton from './PaneButton.svelte';
   import {noteKey} from '../panes.svelte';
   let { id, secondary = false, popped = false }: { id: string; edit?: boolean; secondary?: boolean; popped?: boolean } = $props();
@@ -72,9 +73,19 @@
     referenceOpen=hideProperties;
     void app.setSetting(propertiesKey,!hideProperties).catch(()=>app.notify('Could not save the properties display preference.','error'));
   }
+  // A one-shot is shown a scene at a time, unless you ask for it as one ordinary note.
+  const asOneShot=(p:Page)=>app.kind==='oneshot'&&p.subtype==='One-shot'&&!app.playerView;
+  const plainKey=$derived('plainNote.'+id);
+  const plain=$derived(app.settings[plainKey]===true);
+  async function togglePlain(){
+    menu=false;
+    await flush();
+    void app.setSetting(plainKey,!plain).catch(()=>app.notify('Could not save how this note is shown.','error'));
+  }
   let overImage=$state(false);
   let menu = $state(false);
 
+  const scenic=$derived(!!page&&asOneShot(page)&&!plain);
   const type = $derived(page ? app.typeById.get(page.type_id) : undefined);
 
   async function load(pid: string) {
@@ -508,22 +519,8 @@
 
 <svelte:window onkeydown={popped?undefined:onKey} />
 
-{#if page}
-  <div class="pg" bind:this={root} class:paired={secondary||!!app.split&&app.view.name==='page'&&app.view.id!==app.split} role="region" aria-label="Page" {@attach popped&&ownKeys} oncontextmenucapture={pictureMenu} oncontextmenu={e=>pointMenu(e,noteMenu)} ondragover={(e) => { if (e.dataTransfer?.types.includes('Files')) e.preventDefault(); }} ondrop={e=>locked?e.preventDefault():dropImage(e)}>
-    <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <header class="crumbs" >
-      <button class="crumb" onclick={() => app.go({ name: 'type', id: page!.type_id, subtype: partyNote ? 'Party member' : undefined })}>
-        <span style:color="var(--accent)"><Icon name={partyNote ? app.categoryById.get('_party')?.icon ?? 'users' : type?.icon ?? 'file-text'} size={13} /></span>{partyNote ? app.categoryName('', true) : type?.plural ?? 'Pages'}
-      </button>
-      {#if parent}<span class="sep">/</span><button class="crumb" onclick={()=>{
-        app.go({name:'page',id:parent.id});
-      }}>{parent.title}</button>{/if}
-      <span class="sep">/</span><span class="here">{page.title || 'Untitled'}</span>
-      <span class="grow"></span>
-      <NoteFinder bind:this={finder} body={page.body} {outline} go={jumpToText}/>
-      <button class="switch-view" class:on={locked} aria-pressed={locked} aria-keyshortcuts="Control+E Meta+E" title={(locked?'Unlock note':'Lock note')+' ('+shortcut+')'} onclick={toggleLock}>
-        <Icon name={locked?'lock':'lock-open'} size={15}/>{locked?'Unlock':'Lock'}
-      </button>
+{#snippet actions()}
+  {#if page}
       {#if popped}<PaneButton id={noteKey(id)} label="note"/>
       {:else if secondary}
         <button class="ib" title="Open here in the main view" onclick={() => app.moveTab(page!.id,'main')}><Icon name="arrow-left" size={15} /></button>
@@ -534,7 +531,8 @@
         <button class="ib" title="More" aria-expanded={menu} onclick={() => (menu = !menu)}><Icon name="ellipsis" size={15} /></button>
         {#if menu}
           <div class="menu">
-            <button onclick={toggleProperties}><Icon name="panel-right" size={14}/>{hideProperties?'View properties':'Hide properties'}</button>
+            {#if asOneShot(page!)}<button onclick={togglePlain}><Icon name="file-text" size={14}/>{plain?'Show scene by scene':'Show as one note'}</button>{/if}
+            {#if !scenic}<button onclick={toggleProperties}><Icon name="panel-right" size={14}/>{hideProperties?'View properties':'Hide properties'}</button>{/if}
             {#if !popped&&!secondary}
               <button onclick={()=>{menu=false;openBeside()}}><Icon name="columns-2" size={14}/>{app.split?'Close split view':'Split view'}</button>
             {/if}
@@ -564,6 +562,29 @@
           </div>
         {/if}
       </div>
+  {/if}
+{/snippet}
+
+{#if page}
+  <div class="pg" bind:this={root} class:paired={secondary||!!app.split&&app.view.name==='page'&&app.view.id!==app.split} role="region" aria-label="Page" {@attach popped&&ownKeys} oncontextmenucapture={pictureMenu} oncontextmenu={e=>pointMenu(e,noteMenu)} ondragover={(e) => { if (e.dataTransfer?.types.includes('Files')) e.preventDefault(); }} ondrop={e=>locked?e.preventDefault():dropImage(e)}>
+    {#if scenic}
+      {#key page.id}<OneShot bind:page {locked} {touch} {settleName} toggle={toggleLock} {renderBlock} {openTitle} {setCover} {cover} facts={fields.filter(f=>['setting','levels','length'].includes(f.key))} more={actions}/>{/key}
+    {:else}
+    <!-- svelte-ignore a11y_no_static_element_interactions -->
+    <header class="crumbs" >
+      <button class="crumb" onclick={() => app.go({ name: 'type', id: page!.type_id, subtype: partyNote ? 'Party member' : undefined })}>
+        <span style:color="var(--accent)"><Icon name={partyNote ? app.categoryById.get('_party')?.icon ?? 'users' : type?.icon ?? 'file-text'} size={13} /></span>{partyNote ? app.categoryName('', true) : type?.plural ?? 'Pages'}
+      </button>
+      {#if parent}<span class="sep">/</span><button class="crumb" onclick={()=>{
+        app.go({name:'page',id:parent.id});
+      }}>{parent.title}</button>{/if}
+      <span class="sep">/</span><span class="here">{page.title || 'Untitled'}</span>
+      <span class="grow"></span>
+      <NoteFinder bind:this={finder} body={page.body} {outline} go={jumpToText}/>
+      <button class="switch-view" class:on={locked} aria-pressed={locked} aria-keyshortcuts="Control+E Meta+E" title={(locked?'Unlock note':'Lock note')+' ('+shortcut+')'} onclick={toggleLock}>
+        <Icon name={locked?'lock':'lock-open'} size={15}/>{locked?'Unlock':'Lock'}
+      </button>
+      {@render actions()}
     </header>
 
     <header class="note-heading" class:illustrated={showCover}>
@@ -793,6 +814,7 @@
         </aside>
       </div>
     </div>
+    {/if}
   </div>
 {/if}
 

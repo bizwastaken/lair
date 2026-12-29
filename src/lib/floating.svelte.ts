@@ -63,14 +63,23 @@ export function movable(dialog:HTMLDialogElement){
     const fromX=x,fromY=y,box=dialog.getBoundingClientRect();
     follow(e,{
       move:(dx,dy)=>put(
-        fromX+Math.max(110-box.right,Math.min(dx,innerWidth-110-box.left)),
-        fromY+Math.max(-box.top,Math.min(dy,innerHeight-40-box.top))),
+        fromX+Math.max(-box.left,Math.min(dx,innerWidth-box.right)),
+        fromY+Math.max(-box.top,Math.min(dy,innerHeight-box.bottom))),
       cancel:()=>put(fromX,fromY)
     });
   };
   const home=()=>put(0,0);
+  /** Moved near an edge, it comes back inside when the app shrinks or the dialog grows. */
+  const settle=()=>{
+    if(!dialog.open||!x&&!y)return;
+    const box=dialog.getBoundingClientRect();
+    put(x+Math.max(-box.left,Math.min(0,innerWidth-box.right)),y+Math.max(-box.top,Math.min(0,innerHeight-box.bottom)));
+  };
+  const grown=new ResizeObserver(settle);
+  grown.observe(dialog);
+  addEventListener('resize',settle);
   dialog.dataset.movable='';
   dialog.addEventListener('pointerdown',down);
   dialog.addEventListener('close',home);
-  return {destroy(){dialog.removeEventListener('pointerdown',down);dialog.removeEventListener('close',home)}};
+  return {destroy(){grown.disconnect();removeEventListener('resize',settle);dialog.removeEventListener('pointerdown',down);dialog.removeEventListener('close',home)}};
 }

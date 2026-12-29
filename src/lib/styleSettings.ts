@@ -11,6 +11,7 @@ export interface VaultStyle {
   accent:string;
   corners:'square'|'soft'|'round';
   headings:'underline'|'band'|'plain';
+  callouts:'tint'|'banner'|'ruled';
   sans:boolean;
   body:'sans'|'serif';
   size:number;
@@ -25,7 +26,7 @@ export interface VaultStyle {
 export const defaults:VaultStyle={
   cartography:mapLook(),
   theme:'parchment',palette:'quiet',ink:'manuscript',cards:'paper',accent:'',corners:'soft',
-  headings:'underline',sans:false,body:'sans',size:16,spacing:1.65,
+  headings:'underline',callouts:'tint',sans:false,body:'sans',size:16,spacing:1.65,
   width:700,boxWidth:300,hints:true,calm:false,artwork:'always'
 };
 
@@ -46,7 +47,7 @@ function validStyle(values:Record<string,unknown>, fallback:VaultStyle):VaultSty
     }
   }
   const choices={ink:['manuscript','forest','indigo','sepia'],cards:['paper','theme'],theme:['parchment','light','dark'],corners:['square','soft','round'],
-    headings:['underline','band','plain'],body:['sans','serif'],artwork:['always','never']};
+    headings:['underline','band','plain'],callouts:['tint','banner','ruled'],body:['sans','serif'],artwork:['always','never']};
   for(const [key,choicesForKey] of Object.entries(choices)){
     const value=values[key];
     if(typeof value==='string'&&choicesForKey.includes(value))Object.assign(output,{[key]:value});
