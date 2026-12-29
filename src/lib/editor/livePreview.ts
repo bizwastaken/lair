@@ -156,8 +156,10 @@ class CalloutWidget extends WidgetType {
           at=index+text.length;
         }
       }
-      view.dispatch({selection:{anchor}});
+      // Focus is noticed a moment later, and until then typing would land outside the callout.
+      const bare=this.hint&&!source.includes('\n');
       view.focus();
+      view.dispatch({effects:setFocus.of(true),selection:{anchor:bare?this.to+3:anchor},changes:bare?{from:this.to,insert:'\n> '}:undefined});
     };
     return block;
   }
