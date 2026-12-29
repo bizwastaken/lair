@@ -1,4 +1,5 @@
 <script lang="ts">
+  import {newestFirst} from '../sessions';
   import { untrack } from 'svelte';
   import { app } from '../store.svelte';
   import { api } from '../api';
@@ -56,6 +57,7 @@
     const open=pages.find(p=>p.id===activeId);
     return open&&!recent.includes(open)?[open,...recent]:recent;
   }
+  // Sessions list the newest first. The notes inside one keep their usual order.
   const titleOrder=new Intl.Collator(undefined,{numeric:true,sensitivity:'base'});
   const groups=$derived.by(()=>{
     const result=app.categories.flatMap(section=>section.cats.map(c=>({...c,label:c.name,section:section.id})));
@@ -67,9 +69,9 @@
       const pages=g.key==='character'&&!g.party&&filter.trim()?findPeople(feed.people,filter).map(p=>p.page):app.pages.filter(p=>p.type_id===g.type.id&&
         (g.key!=='character'||!splitParty||g.party===isPartyMember(p.subtype))&&
         p.title.toLowerCase().includes(filter.toLowerCase()));
-      if(g.key==='session')pages.sort((a,b)=>titleOrder.compare(a.title,b.title));
+      if(g.key==='session')pages.sort(filter?newestFirst:(a,b)=>titleOrder.compare(a.title,b.title));
       const ids=g.key==='session'?new Set(pages.map(p=>p.id)):null;
-      const roots=ids?pages.filter(p=>!p.parent_id||!ids.has(p.parent_id)):pages;
+      const roots=ids?pages.filter(p=>!p.parent_id||!ids.has(p.parent_id)).sort(newestFirst):pages;
       return {...g,pages,roots,folders:foldersFor(g.key,g.type,pages,g.party)};
     }).filter(g=>filter?g.pages.length:!isHidden(g,app.kind,g.pages.length));
   });

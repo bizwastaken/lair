@@ -9,6 +9,7 @@
   import Icon from './Icon.svelte';
 
   import {cardTypeIds} from '../seed';
+  import {newestFirst} from '../sessions';
   import {foldersFor,characterGroup,isPartyMember,noteKinds} from '../noteFolders';
   import AtlasFolders from './AtlasFolders.svelte';
   import {untrack} from 'svelte';
@@ -51,7 +52,8 @@
   let was=untrack(()=>folder);
   $effect(()=>{if(folder!==was){was=folder;if(atlas)sub=''}});
   const preset = $derived(sub ? app.templatesFor(id).find((t) => t.subtype?.toLowerCase() === sub.toLowerCase() && !t.custom) : undefined);
-  const pages = $derived(entries.filter(p => party || sessions || !sub || group(p.subtype).toLowerCase() === sub.toLowerCase()).filter(p => !opened || inKinds(opened.kinds, p.subtype)));
+  const order = $derived(sessions ? [...entries].sort(newestFirst) : entries);
+  const pages = $derived(order.filter(p => party || sessions || !sub || group(p.subtype).toLowerCase() === sub.toLowerCase()).filter(p => !opened || inKinds(opened.kinds, p.subtype)));
 </script>
 
 {#if type}
