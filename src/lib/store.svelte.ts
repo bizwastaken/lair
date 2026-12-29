@@ -25,6 +25,7 @@ import { withPage } from './pageList';
 import { kindHelp } from './kindHelp';
 import { missingTypes, PARTY, sidebarGroups } from './categories';
 import { starterBody, missingAtlasKinds,missingCharacterKinds, missingFactionKinds, missingCreatureKinds, cardTypeAdditions, cardTypeIds, PARTY_FIELDS, STARTER_TYPES } from './seed';
+import { fewerDetails } from './props/retired';
 import { joinSections, splitSections, sessionDefaults, templateProps, templatesFor, type Template } from './templates';
 import { resolveCalendar, fmtIso, parseDate, parseYearly, yearlyIn, type Calendar, type GDate } from './calendar';
 
@@ -543,6 +544,12 @@ class AppState {
         types=await api.listTypes();
       }
       await this.setSetting('notepadV1',true);
+    }
+    if(this.settings.onboarded&&!this.settings.fewerDetailsV1){
+      const changed=fewerDetails(types,cardTypeIds(types));
+      for(const t of changed)await api.saveType(t);
+      if(changed.length)types=await api.listTypes();
+      await this.setSetting('fewerDetailsV1',true);
     }
     // Worlds made before party cards existed get the party fields added once.
     const ch = types.find((t) => t.id === 'character');

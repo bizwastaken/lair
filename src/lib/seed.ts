@@ -77,7 +77,6 @@ export const STARTER_TYPES: PageType[] = [
         { key: 'pronouns', label: 'Pronouns', kind: 'text' },
         { key: 'age', label: 'Age', kind: 'text' },
         { key: 'languages', label: 'Languages', kind: 'list' },
-        { key: 'deity', label: 'Deity', kind: 'link' },
         { key: 'aliases', label: 'Aliases', kind: 'list' },
         ...PARTY_FIELDS,
       ],
@@ -96,7 +95,6 @@ export const STARTER_TYPES: PageType[] = [
       fields: [
         { key: 'region', label: 'Region', kind: 'link', ref: 'location' },
         { key: 'faction', label: 'Controlled by', kind: 'link', ref: 'faction' },
-        { key: 'status', label: 'Status', kind: 'select', options: ['Unvisited', 'Visited', 'Destroyed'] },
       ],
       body_template: '## At a Glance\n\n- \n\n## Points of Interest\n\n- \n\n## People\n\n- \n',
     },
@@ -231,7 +229,6 @@ export const STARTER_TYPES: PageType[] = [
     subtypes: [],
     fields: [
       { key:'homeland', label:'Homelands', kind:'links', ref:'location' },
-      { key:'lifespan', label:'Lifespan', kind:'text' },
       { key:'languages', label:'Languages', kind:'list' },
       { key:'members', label:'Known members', kind:'links', ref:'character' },
     ],

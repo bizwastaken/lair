@@ -3,6 +3,7 @@
 // shown with a kind guessed from their value.
 
 import { parseYearly } from '../calendar.ts';
+import { retired } from './retired.ts';
 import type { Field, FieldKind, Page, PageType } from '../types';
 
 /** Keys Lair keeps for itself and never shows as properties. */
@@ -51,7 +52,7 @@ export function allFields(page: Page, type: PageType | undefined): (Field & { or
     if (f.subtypes?.length && !f.subtypes.includes(page.subtype) && !hasValue(page.props[f.key])) continue;
     out.push({ ...f, origin: 'type' });
   }
-  for (const f of pageFields(page)) if (!seen.has(f.key)) (out.push({ ...f, origin: 'page' }), seen.add(f.key));
+  for (const f of pageFields(page)) if (!seen.has(f.key) && (!retired(f) || hasValue(page.props[f.key]))) (out.push({ ...f, origin: 'page' }), seen.add(f.key));
   for (const [k, v] of Object.entries(page.props)) {
     if (seen.has(k) || HIDDEN.has(k) || k.startsWith('_') || v == null || v === '' || (Array.isArray(v) && !v.length)) continue;
     if (typeof v === 'object' && !Array.isArray(v)) continue;

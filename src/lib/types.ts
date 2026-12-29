@@ -11,6 +11,8 @@ export interface Field {
   ref?: string;
   /** Only shown on pages with one of these subtypes (or when it has a value). */
   subtypes?: string[];
+  /** The DM added it to this note by hand. */
+  own?: boolean;
 }
 
 export interface PageType {

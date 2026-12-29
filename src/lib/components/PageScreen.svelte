@@ -371,7 +371,7 @@
       await api.saveType({ ...$state.snapshot(type), fields: [...type.fields, f] });
       await app.refresh();
     } else {
-      page.props._fields = [...pageFields(page), f];
+      page.props._fields = [...pageFields(page).filter((old) => old.key !== f.key), { ...f, own: true }];
     }
     if (page.props[f.key] === undefined) page.props[f.key] = f.kind === 'links' || f.kind === 'list' ? [] : f.kind === 'checkbox' ? false : '';
     showProps = true;

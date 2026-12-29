@@ -135,13 +135,13 @@
               {/if}
             {/each}
           </section>
-          <section>
+          {#if current.fields?.length}<section>
             <h3>Infobox</h3>
             <p class="muted">The page type keeps its usual properties.</p>
             {#each current.fields ?? [] as f}
               <label><input type="checkbox" value={f.key} bind:group={fields} />{f.label}</label>
             {/each}
-          </section>
+          </section>{/if}
           <section>
             <h3>Extra callouts</h3>
             {#each calloutBlocks as b}
