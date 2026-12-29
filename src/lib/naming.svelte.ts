@@ -13,6 +13,8 @@ export interface Naming {
   save?:boolean;
   /** Notes are linked by name, so the dialog says when a name is taken. */
   note?:boolean;
+  /** The note being renamed. Its own name does not count as taken. */
+  self?:string;
 }
 export const naming=$state<{open:(Naming & {pane?:string;answer:(name:string|null)=>void})|null}>({open:null});
 

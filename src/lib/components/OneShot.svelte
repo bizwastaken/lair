@@ -200,7 +200,7 @@
 <div class="one" onclick={follow}>
   <header>
     <Painting scope={'note.'+page.id} change={setCover} {locked} painting={galleries[page.type_id]||'return'} custom={cover||''}/>
-    <input class="title" readonly={locked} bind:value={page.title} oninput={touch} onchange={settleName} placeholder="Untitled" aria-label="Title"/>
+    <input class="title" readonly={locked} bind:value={page.title} oninput={touch} onchange={()=>settleName()} placeholder="Untitled" aria-label="Title"/>
     {#if !locked||page.summary}<input class="summary" readonly={locked} bind:value={page.summary} oninput={touch} placeholder="Add a one-line summary" aria-label="Summary"/>{/if}
   </header>
 

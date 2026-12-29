@@ -128,6 +128,24 @@ class AppState {
       if(await ready&&world===this.worldPath)await this.moveLinks(id,from,to);
     }).catch(()=>this.notify(`Some links to “${from}” could not be updated.`,'error'));
   }
+  /** Ask for another name for a note, wherever it is shown. Links to it follow. */
+  async renameNote(id:string){
+    const world=this.worldPath,note=this.pageById.get(id);
+    if(!note)return;
+    const type=this.typeById.get(note.type_id);
+    const to=await askName({kind:note.subtype||type?.name||'note',icon:type?.icon,note:true,rename:true,suggestion:note.title,self:id});
+    if(!to||world!==this.worldPath)return;
+    // An open note moves its own links, because its title may be half typed.
+    const open=this.editors.has(id);
+    let from='';
+    try{
+      await this.editNote(id,p=>{
+        if(p.title===to)return false;
+        from=p.title.trim();p.title=to;
+      });
+    }catch{return this.notify('Could not rename the note.','error')}
+    if(from&&!open)await this.followRename(id,from,to,Promise.resolve(true));
+  }
   private async moveLinks(id:string,from:string,to:string){
     // Capital letters make no difference to a link.
     if(from.toLowerCase()===to.toLowerCase())return;

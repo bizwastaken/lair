@@ -174,9 +174,11 @@
     const pid=id;
     app.editors.set(pid,async change=>{
       if(!page||page.id!==pid)throw Error('That note is still opening.');
+      const before=page.title;
       if(change(page)===false)return;
       touch();
       await flush();
+      if(page?.id===pid&&page.title!==before)settleName(true);
     });
     return ()=>{app.editors.delete(pid)};
   });
@@ -218,8 +220,8 @@
   /** The name links to this note use. */
   let named='';
   /** The title is finished once you leave it. While it is being typed, links keep the old one. */
-  function settleName(){
-    if(!page||locked)return;
+  function settleName(renamed=false){
+    if(!page||locked&&!renamed)return;
     const target=page,from=named,to=target.title.trim();
     if(!to||to===from)return;
     if(to!==target.title){target.title=to;touch()}
@@ -592,7 +594,7 @@
       {#if showCover}<Painting scope={'note.'+page.id} change={setCover} {locked} painting={galleries[page.type_id] || "empire-arcadia"} custom={cover || ""} />{/if}
       <div class="note-width">
         <div class="chapter"><Icon name={type?.icon ?? 'file-text'} size={14}/>{type?.name ?? 'Page'}{#if visibleSubtype}<span>◇</span>{visibleSubtype}{/if}</div>
-        <input class="title" readonly={locked} bind:value={page.title} oninput={touch} onchange={settleName} placeholder="Untitled" aria-label="Title" />
+        <input class="title" readonly={locked} bind:value={page.title} oninput={touch} onchange={()=>settleName()} placeholder="Untitled" aria-label="Title" />
       </div>
     </header>
 

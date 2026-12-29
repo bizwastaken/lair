@@ -103,7 +103,7 @@ export function pageMenu(id: string, locked = false): MenuItem[] {
       ? [{ label: 'Add to initiative', icon: 'swords', run: () => fight(id) }] : []),
     { sep: true },
     { label: `New ${type?.name.toLowerCase() ?? 'page'} inside`, icon: 'plus', run: () => void app.newPage(p.type_id, '', { parent_id: id }) },
-    ...(locked ? [] : [{
+    ...(locked ? [] : [{ label: 'Rename', icon: 'pencil', run: () => app.renameNote(id) }, {
       label: p.pinned ? 'Unpin from sidebar' : 'Pin to sidebar',
       icon: 'pin',
       run: async () => {

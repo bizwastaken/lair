@@ -7,11 +7,11 @@
 
   let {request}:{request:NonNullable<typeof naming.open>}=$props();
   // The answer outlives the question on screen.
-  const {kind,icon,rename,suggestion='',note,answer}=untrack(()=>request);
+  const {kind,icon,rename,suggestion='',note,self,answer}=untrack(()=>request);
   let dialog:HTMLDialogElement;
   let input:HTMLInputElement;
   let name=$state(suggestion);
-  const taken=$derived(note?app.pageByTitle.get(name.trim().toLowerCase()):undefined);
+  const taken=$derived(note?app.pages.find(p=>p.id!==self&&p.title.trim().toLowerCase()===name.trim().toLowerCase()):undefined);
   onMount(()=>{
     dialog.showModal();
     input.focus();

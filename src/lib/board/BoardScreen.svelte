@@ -396,7 +396,7 @@
         : { head: pg?.title ?? (n.type === 'file' && !picture ? n.file : n.type === 'group' ? n.label || 'Group' : picture ? 'Picture' : n.type === 'link' ? 'Link' : 'Note'), icon: pg ? app.typeById.get(pg.type_id)?.icon : picture ? 'image' : n.type === 'group' ? 'square-dashed' : 'sticky-note' },
       ...(many ? [{ label: 'Group these', icon: 'square-dashed', run: groupChosen }]
         : writes ? [{ label: n.type === 'group' ? 'Rename' : 'Edit', icon: 'pencil', hint: 'Enter', run: () => { checkpoint(); editing = n.id; } }]
-        : pg ? [{ label: 'Open', icon: 'file-text', run: () => app.go({ name: 'page', id: pg.id }) }, { label: 'Open beside', icon: 'columns-2', run: () => app.openSplit(pg.id) }]
+        : pg ? [{ label: 'Open', icon: 'file-text', run: () => app.go({ name: 'page', id: pg.id }) }, { label: 'Open beside', icon: 'columns-2', run: () => app.openSplit(pg.id) }, { label: 'Rename', icon: 'pencil', run: () => app.renameNote(pg.id) }]
         : picture ? [] : [{ label: n.type === 'link' ? 'Open link' : 'Create this page', icon: n.type === 'link' ? 'globe' : 'plus', run: () => openNode(n, e) }]),
       colours(many ? undefined : n.color),
       { sep: true },
