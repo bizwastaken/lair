@@ -5,7 +5,7 @@
   import { api } from '../api';
   import { wayfarer } from '../tools/wayfarer.svelte';
   import Icon from '../components/Icon.svelte';
-  import { showMenu } from '../contextmenu.svelte';
+  import { showMenu, type MenuItem } from '../contextmenu.svelte';
   import { app } from '../store.svelte';
   import { compendium, xpOf, crOf, type Entry } from '../tools/compendium.svelte';
   import { drawer } from '../tools/reference.svelte';
@@ -105,13 +105,16 @@
       })
     ]);
   }
-  function options(e:MouseEvent){
-    showMenu(e,[
-      {label:'Roll creatures',icon:'dices',disabled:!c.list.some(x=>x.side!=='party'&&x.init==null),run:()=>initiative.rollMissing()},
-      {label:'Reroll creatures',icon:'dices',disabled:!c.list.some(x=>x.side!=='party'&&!x.summon),run:()=>initiative.rollCreatures()},
-      {label:'Reroll creatures',hint:'One roll per type',icon:'dices',disabled:!c.list.some(x=>x.side!=='party'&&!x.summon),run:()=>initiative.rollCreatures(true)},
-      {label:'Roll for missing players',icon:'users',disabled:!unrolled.length,run:()=>initiative.rollMissing(true)},
-      ...(wayfarer.linked?[{label:'Ask players to roll',icon:'users',disabled:!initiative.askable.length||wayfarer.waiting.length>0,run:askPlayers}]:[]),
+  function options():MenuItem[]{
+    return [
+      {label:'Encounter Builder',icon:'swords',run:()=>showTool('Encounter Builder')},
+      {label:'Roll initiative',icon:'dices',sub:[
+        {label:'Roll creatures',icon:'dices',disabled:!c.list.some(x=>x.side!=='party'&&x.init==null),run:()=>initiative.rollMissing()},
+        {label:'Reroll creatures',icon:'dices',disabled:!c.list.some(x=>x.side!=='party'&&!x.summon),run:()=>initiative.rollCreatures()},
+        {label:'Reroll by creature type',icon:'dices',disabled:!c.list.some(x=>x.side!=='party'&&!x.summon),run:()=>initiative.rollCreatures(true)},
+        {label:'Roll for missing players',icon:'users',disabled:!unrolled.length,run:()=>initiative.rollMissing(true)},
+        ...(wayfarer.linked?[{label:'Ask players to roll',icon:'users',disabled:!initiative.askable.length||wayfarer.waiting.length>0,run:askPlayers}]:[]),
+      ]},
       {label:'Copy encounter',icon:'copy',disabled:!c.list.length,run:async()=>{
         try{
           await navigator.clipboard.writeText(c.list.map(x=>[x.init??'—',x.name,x.hp+'/'+x.max+' HP','AC '+x.ac,...x.conditions].join(' · ')).join('\n'));
@@ -123,7 +126,7 @@
       {label:'End combat',icon:'flag',disabled:!c.started,confirm:true,run:()=>initiative.end()},
       {label:'New encounter',hint:'Keep party',confirm:true,run:()=>initiative.end(true)},
       {label:'Clear tracker',confirm:true,danger:true,run:()=>initiative.clear()}
-    ]);
+    ];
   }
   function move(id:string,delta:number){
     const target=c.list[c.list.findIndex(x=>x.id===id)+delta];
@@ -235,21 +238,19 @@
 </script>
 
 <div class="init" class:paired>
-  <FightSwitcher/>
+  <FightSwitcher encounter={options}/>
   <div class="bar">
     {#if c.paused}
       <button class="btn primary launch" onclick={()=>initiative.resume()}>Resume Combat</button>
     {:else if c.started}
       <span class="round">Round {c.round}</span>
-      <button class="btn sm ghost" title="Save and pause" onclick={()=>initiative.pause()}>Pause</button>
-      <button class="btn sm" title="Previous turn" onclick={() => initiative.next(-1)}><Icon name="skip-back" size={13} /></button>
+      <button class="btn icon ghost" title="Previous turn" aria-label="Previous turn" onclick={() => initiative.next(-1)}><Icon name="skip-back" size={13} /></button>
       <button class="btn primary sm launch" onclick={() => initiative.next(1)}>Next turn <Icon name="skip-forward" size={13} /></button>
+      <button class="btn icon ghost" title="Save and pause" aria-label="Pause" onclick={()=>initiative.pause()}><Icon name="pause" size={15}/></button>
     {:else}
       <button class="btn primary launch" onclick={start} disabled={starting||(!c.list.length&&!party.length)}>Start Combat</button>
     {/if}
     <button class="btn icon ghost" title="Undo last change" aria-label="Undo last change" disabled={!initiative.previous} onclick={()=>initiative.undo()}><Icon name="rotate-ccw" size={15}/></button>
-    {#if !c.started}<button class="btn icon ghost" title="Encounter Builder" onclick={()=>showTool('Encounter Builder')}><Icon name="swords" size={15}/></button>{/if}
-    <button class="btn icon ghost" title="Encounter options" onclick={options}><Icon name="ellipsis" size={16}/></button>
   </div>
   {#if c.paused}<div class="paused" role="status">Paused · Round {c.round} · {initiative.current?.name}’s turn</div>{/if}
   {#if app.prefs.fightBudget}<Budget levels={c.list.filter(x=>x.side==='party').map(x=>x.level||1)} xp={c.list.reduce((n,x)=>n+(x.side==='foe'?xp(x):0),0)}/>{/if}
@@ -373,8 +374,8 @@
     </details>
   {/if}
   <div class="bar bottom">
-    <button class="btn sm ghost" aria-label="Add creature" title="Add creature" aria-expanded={adding} onclick={toggleSearch}><Icon name="plus" size={15}/>{#if !c.list.length}Creature{/if}</button>
-    <button class="btn sm ghost" aria-label="Players in this fight" title="Players in this fight" onclick={players}><Icon name="users" size={15}/>Players</button>
+    <button class="btn sm ghost" aria-label="Add creature" title="Add creature" aria-expanded={adding} onclick={toggleSearch}><Icon name="plus" size={15}/>{#if !c.list.length}<span>Creature</span>{/if}</button>
+    <button class="btn sm ghost" aria-label="Players in this fight" title="Players in this fight" onclick={players}><Icon name="users" size={15}/><span>Players</span></button>
     <button class="btn sm" onclick={savedEncounters}>Saved Encounters</button>
     <span class="end"></span>
     {#if !c.started}<button class="btn sm ghost" title="Roll creatures" aria-label="Roll creatures" disabled={!c.list.length} onclick={()=>initiative.rollMissing()}><Icon name="dices" size={15}/></button>{/if}
@@ -407,7 +408,16 @@
   .cond.owed{color:var(--danger);font-weight:600}
   .stats label{min-width:0;flex:1}
   .stats input{display:block;width:100%;min-width:0;padding:4px 2px}
-  .launch{flex:1;justify-content:center}
+  .launch{flex:1;justify-content:center;white-space:nowrap}
+  .bar{container:tracker-bar / inline-size}
+  @container tracker-bar (max-width:330px){
+    .bar .btn.icon{width:26px;padding-inline:2px}
+    .bar .launch{font-size:12px;padding-inline:5px}
+    .bar .round{font-size:15px;margin:0}
+    .bar .launch :global(svg){display:none}
+    .bottom .btn{font-size:12px;padding-inline:4px}
+    .bottom .end,.bottom .btn span{display:none}
+  }
   .bottom{flex-wrap:wrap}
   .bottom .btn{padding:6px 8px;font-size:12px}
   .row.labels{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-2);margin-bottom:-10px}
@@ -443,6 +453,7 @@
     font-family: var(--font-display);
     font-size: 17px;
     color: var(--accent);
+    white-space: nowrap;
     margin-right: 4px;
   }
   .add {

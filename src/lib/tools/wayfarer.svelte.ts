@@ -262,9 +262,9 @@ class Wayfarer {
     clearTimeout(this.timer);
     if (!this.linked) return;
     const generation = this.generation;
-    this.timer = setTimeout(async () => {
+    const timer = this.timer = setTimeout(async () => {
       const heard = await this.hear();
-      if (generation !== this.generation) return;
+      if (generation !== this.generation||timer!==this.timer) return;
       const wait = !heard ? 10000 : this.asked.length ? 2000 : this.listener?.active() ? 4000 : 15000;
       clearTimeout(this.timer);
       this.timer = setTimeout(() => this.listen(), wait);
@@ -273,16 +273,28 @@ class Wayfarer {
 
   private async hear() {
     const { linked:id, token, generation, epoch, request:requestId } = this;
+    // Apply submitted totals immediately, independently of the larger sheet download.
+    const readRolls=async()=>{
+      if(!this.asked.length)return;
+      const reply=await api.wayfarer('rolls',{id,token,requestId});
+      if(generation!==this.generation||epoch!==this.epoch||requestId!==this.request||!this.asked.length)return;
+      if(reply.closed){
+        this.asked=[];
+        return 'The roll request expired. Send another if any rolls are missing.';
+      }
+      this.rolls=reply.values??{};
+      const result=this.listener?.rolls(this.rolls);
+      if(result?.done)await this.settle(result.totals);
+    };
     try {
-      const [party, reply] = await Promise.all([
+      const [party, message] = await Promise.all([
         api.wayfarer('party', { id, token, revision:this.revision }),
-        this.asked.length ? api.wayfarer('rolls', { id, token, requestId }) : null,
+        readRolls(),
       ]);
-      if (generation !== this.generation) return false;
-      this.trouble = '';
+      if (generation !== this.generation || epoch !== this.epoch) return false;
+      this.trouble = message??'';
       this.heard = true;
       if (this.status.startsWith('Sync failed') && this.listener) this.update(this.listener.current());
-      if (epoch !== this.epoch) return true;
       if (!party.unchanged) {
         this.revision = party.revision ?? '';
         this.party = party.party ?? [];
@@ -290,16 +302,6 @@ class Wayfarer {
       }
       // A failed picture can retry even when the sheet hasn't changed.
       this.listener?.portraits();
-      if (reply && requestId === this.request) {
-        if (reply.closed) {
-          this.asked = [];
-          this.trouble = 'The roll request expired. Send another if any rolls are missing.';
-        } else {
-          this.rolls = reply.values ?? {};
-          const result = this.listener?.rolls(this.rolls);
-          if (result?.done) await this.settle(result.totals);
-        }
-      }
       return true;
     } catch (e) {
       if (generation === this.generation && !this.denied(e)) this.trouble = 'Can’t hear from players. Trying again. ' + String(e);

@@ -19,16 +19,10 @@
   import {peopleFeed} from '../peopleFeed.svelte';
   import {findPeople,describePerson} from '../people';
   import {initiative} from '../tools/initiative.svelte';
-  import {tv} from '../../modules/vtt/tv.svelte';
   let { help }:{help:()=>void} = $props();
   const canSwitch=api.backend==='sqlite';
   const viewOn=(view:string)=>app.moduleOn(moduleForView(view)?.id??'');
   initiative.sync();
-  // What is happening at the table, so the VTT's place in the sidebar says more than its name.
-  const atTable=$derived([
-    ...(initiative.others.length?[initiative.fights.length+' fights']:initiative.combat.started?['Round '+initiative.combat.round]:[]),
-    ...(tv.open?[tv.black&&!tv.card?'Screen hidden':'Screen live']:[]),
-  ].join(' · ')||'Battlemaps and player view');
   let filter = $state('');
   let collapsed = $state<Record<string, boolean>>({});
 
@@ -153,7 +147,7 @@
   </button><PaneButton id="notes" label="notes sidebar"/></div>
   <nav class="shortcuts" class:illustrated={app.paintings} aria-label="Workspace">
     {#if viewOn('table')}<button class="map-link battle" class:chosen={!toolkit.current&&app.view.name==='table'} title={hinted('VTT','view:table')} aria-label="VTT" onclick={()=>app.go({name:'table'})}>
-      <Icon name="swords" size={18}/><span><b>VTT</b><small>{atTable}</small></span>
+      <Icon name="swords" size={18}/><span><b>VTT</b><small>Battlemaps and player view</small></span>
     </button>{/if}
     {#if viewOn('maps')}<button class="map-link world" aria-label="Cartography" class:chosen={!toolkit.current&&(app.view.name==='maps'||app.view.name==='map')} title={hinted('Cartography','view:maps')} onclick={()=>app.go({name:'maps'})}>
       <Icon name="map" size={18}/><span><b>Cartography</b><small>World and settlement maps</small></span>

@@ -208,7 +208,7 @@ The Dashboard, collections, Quests, Notepad, Boards and Timeline have a full-wid
 
 Choose **Week**, **Month** or **Year** on the calendar. The arrows browse dates without changing the campaign date. **Today** returns to the current in-world date. Select a day to see its notes.
 
-The shortcuts on the banner open VTT, Timeline, Boards and Webs. Use **Modules** in the notes sidebar for Encounters, Shops, Statblocks, Templates and Roll Tables. **Tools** opens Initiative, Creatures, Rules, Compendium, Dice and Soundbar in the right sidebar.
+The banner shortcuts open Timeline, Boards and Webs. Open VTT from the sidebar or the dashboard card. Use **Modules** in the notes sidebar for Encounters, Shops, Statblocks, Templates and Roll Tables. **Tools** opens Initiative, Creatures, Rules, Compendium, Dice and Soundbar in the right sidebar.
 
 A mini adventure shows the party, sessions and a list of its people, places, creatures, items and quests. A one-shot shows the adventure itself, read from its One-shot session note with unused headings left out, beside the same list. Both have a shorter sidebar, where other kinds of note appear once you write one, and both start without Timeline, Webs, Boards and Threads. A one-shot also starts without Travel and Shops. Switch any of them on in **Settings → Built-in modules**.
 
@@ -348,12 +348,12 @@ In a stat block, right-click an attack for advantage or disadvantage, or damage 
 
 At the top of Initiative, select **+** beside the fight dropdown to start a new fight. Use the dropdown to switch between open fights. You can also choose **Start a second fight** in the Encounter Builder. Each keeps its own turn, round, hit points and conditions when you switch or reopen the campaign.
 
-**Save fight** creates a named copy you can return to after combat ends. **Save all** captures all open fights together when the party splits. Open the folder beside Save, select the saved copy and choose **Restore**. If the tracker already has combatants, confirm **Replace open fights**. Running fights reopen paused. Select **Resume Combat** when ready. **Undo** reverses a restore. **Delete saved copy** removes only that copy.
+In the three-dot **Combat options** menu, **Save fight** creates a named copy you can return to after combat ends. **Save all fights** captures all open fights together when the party splits. Open **Saved fights** in the same menu, select the saved copy and choose **Restore**. If the tracker already has combatants, confirm **Replace open fights**. Running fights reopen paused. Select **Resume Combat** when ready. **Undo** reverses a restore. **Delete saved copy** removes only that copy.
 
 **Saved Encounters** at the bottom of Initiative holds prepared groups of opponents for a new encounter.
 
 - A player is in one fight at a time. **Players** under the tracker shows who is in another fight. Click one to bring them over, as hurt as they are, with their summons. **Send to another fight** in someone's menu does the opposite.
-- Use the trash button and confirm removal. The last combat clears to an empty tracker. Automatic names renumber from Combat 1, and custom names stay as written. **Undo** brings the fight back. Use **Fight options** to rename or merge fights.
+- Use the trash button and confirm removal. The last combat clears to an empty tracker. Automatic names renumber from Combat 1, and custom names stay as written. **Undo** brings the fight back. Use **Combat options** to rename or merge fights.
 - On Wayfarer, players see the order of the fight on your screen. If that one hasn't started, they see one that has.
 
 In **Session Notes**, use **Link encounter** to attach a saved encounter. **Start Combat** adds the party and foes to the current roster. **Add to combat** adds only the foes, keeping the current turn during a fight. The tracker and VTT share the same combat. Characters without a recorded level default to level 1. Use **Edit combat stats** in the row menu to correct them without changing the character note.
@@ -392,11 +392,11 @@ Press **Alt + 3** to open Cartography. Use **Pop out Cartography** beside **Libr
 
 **Link note** on the map toolbar connects the whole map to an existing note. Search by title and select the note. Click the title on the map to open it, or click the map name in the note’s infobox to return. Use the link icon to change or remove this connection. It is independent of pins.
 
-Choose **Place** on the left to add a pin. **Draw** lets you add a route, territory or text, or move existing places. **Measure** reads a distance. **Player screen** puts the map on the player screen. **Contents** lists everything on the map. The controls at the bottom let you zoom, fit the map, undo and redo.
+Choose **Place** on the left to add a pin. **Draw** lets you add a route, territory or text, or move existing places. **Measure** reads a distance. **Player screen** puts the map on the player screen. **Contents** lists places, routes, territories and text. Choose **Add** to create one. Change place names, lighting, scale and grid in **Settings**. The controls at the bottom let you zoom, fit the map, undo and redo.
 
 In the atlas, search for a map, its parent region, a place or a pin layer. Select a place in the results to centre its pin. Choose **Settings** on an open map to give it a category such as Realm or Settlement, or enter your own. A caption appears on its atlas card.
 
-In **Settings → Built-in modules → Cartography**, or the options button on a world map, set the campaign’s colours, marker shape, lettering, sizes, route lines and territory shading. The campaign style export includes these choices. **Map style** overrides individual choices on one map. **Use campaign style** clears those overrides while keeping the artwork, caption and pins.
+In **Settings → Built-in modules → Cartography**, or the options button on a world map, set the marker shape, lettering, sizes, route lines and territory shading. The campaign style export includes these choices. **Map style** overrides individual choices on one map. **Use campaign style** clears those overrides while keeping the artwork, caption and pins.
 
 Double-click to mark a place, right-click for map tools, or drag a note onto the map. Drop a picture from your computer on a place to make it the map inside, or on open ground for a new place with its own map. Places stay put until you choose **Draw → Move places**. Use the pencil on a place to give it a custom colour, shape or name visibility. Turn on **Larger marker** for a capital, under **Marker**, to give its name priority as you zoom out. **Avoid overlaps** puts each name below, beside or above its marker, wherever there is room, and hides the few that don’t fit until you zoom in or hover. Zoomed out, lesser places on a busy map shrink to dots, and places too close to tell apart share one marker with a count. Click the count to zoom in on them.
 
@@ -418,7 +418,7 @@ Type a layer name such as Trade or Ruins on a pin. Reuse that name on other pins
 
 **Player screen** puts a picture of the map on the TV with its places, routes, territories and the party. It leaves out hidden layers and anything marked **Keep from players**, which you can set on a place, route or territory. The map stays up to date while it is on the TV, so moving the party moves their pin there too. Names already painted on the artwork are always visible.
 
-In Cartography, open **Settings → Grid** or **Contents → Grid**. Choose **None**, **Square** or **Hex**. Cell width and opacity apply to this map and its player view. Set the map scale to enable **Travel rings** under **Party**. The rings show how far the party can walk in one, two and three days.
+In Cartography, open **Settings → Grid**. Choose **None**, **Square** or **Hex**. Cell width and opacity apply to this map and its player view. Set the map scale to enable **Travel rings** by right-clicking the party pin or using **Party and travel** in the map menu. The rings show how far the party can walk in one, two and three days.
 
 To keep a place’s battlemaps with it, use the pencil on the place and open **Battlemaps**. Open a linked battlemap in the VTT from the place card or its right-click menu.
 
@@ -559,7 +559,7 @@ Open a settlement note and use **Place on map**. Choose a map and click the spot
 
 Choose **Measure** and drag a line or click two points. A new map shows image pixels. With the line in place, select **Set scale** or **Adjust scale**, enter the known distance and unit, and save. Drag an endpoint to refine the line. Done clears the temporary ruler and keeps the scale.
 
-For a journey with several stops, use **Draw → Route**, or right-click where it starts and choose **Draw → Route**. If you still need to calibrate, open **Contents → Set scale** and click two places a known distance apart. Enter the distance in miles, kilometres, feet or metres. Save the scale, then start the route. Click the map or existing pins for each stop. Drag a point to refine its position, click it to remove it or use Backspace for the last point. Name the route and choose **Save route**. Escape discards the draft. Click a saved route in **Contents** to edit it, or use its menu to hide or delete it. Numbered marks along a route show where each day's travel ends. A stop placed on a pin moves with it. Drag the stop to take it off the pin. If the pin is removed, the stop stays where it was. Changing the atlas scale recalculates all journeys on that map and leaves the combat grid alone.
+For a journey with several stops, use **Draw → Route**, or right-click where it starts and choose **Draw → Route**. If you still need to calibrate, open **Settings → Set scale** and click two places a known distance apart. Enter the distance in miles, kilometres, feet or metres. Save the scale, then start the route. Click the map or existing pins for each stop. Drag a point to refine its position, click it to remove it or use Backspace for the last point. Name the route and choose **Save route**. Escape discards the draft. Click a saved route in **Contents** to edit it, or use its menu to hide or delete it. Numbered marks along a route show where each day's travel ends. A stop placed on a pin moves with it. Drag the stop to take it off the pin. If the pin is removed, the stop stays where it was. Changing the atlas scale recalculates all journeys on that map and leaves the combat grid alone.
 
 Set the map scale to see a travel time. Adjust speed in miles or kilometres per hour and enter the number of hours the party travels each day. **Difficult terrain** halves speed. Set it for the whole route, or tick single stretches on a route with several stops. Rough stretches are highlighted on the map. A day in the estimate means a full day of travel at those settings. For example, 30 miles at 3 mph with eight hours of travel per day takes one day and two hours.
 
@@ -569,7 +569,11 @@ Set the map scale, then right-click a route in **Contents** and choose **Travel 
 
 **Travel for a day** moves the party along the way, turns the calendar when they make camp, and rolls the weather plus one encounter check on the road and one at night. Pick **Slow**, **Normal** or **Fast** for each day. Each hexagon is the d20 roll: on 18 or higher something happens, rolled from your Encounter tables. Use **Roll again**, or **Roll one** when you want trouble anyway. Click the weather to roll it again. A campfire marks each camp, red when something happened. **Take back a day** undoes the day, the calendar included. **Copy log** copies the journey for a session note.
 
-The journey shows as a wide see-through line. Click it to open the journey, or right-click it and choose **Remove this journey**. **Contents** has **Remove journey** too. Moving the party by its pin ends the journey too. **Put journey back** at the foot of the map brings it back until you leave the map.
+When you drag the party onto a place, the pin snaps above the marker before you confirm travel. **Find party** pans to the party without changing zoom if it is out of view. Drag or zoom to interrupt the movement.
+
+Right-click the dotted party trail and choose **Hide trail** or **Clear trail**. Clearing removes all footprints on this map and the line for a completed journey. The log, party position, calendar and saved routes stay intact.
+
+An active journey shows as a wide see-through line. Click it to open the journey, or right-click it and choose **Remove this journey**. Moving the party by its pin ends the journey too. **Put journey back** at the foot of the map brings it back until you leave the map.
 
 Tick **Track food and getting lost** for harder travel. It works like this:
 
@@ -586,7 +590,7 @@ Right-click a point on the map and choose **Roll → Encounter** or **Roll → D
 
 ### Exploration
 
-**Contents → Display → Fog of war** covers the map. The party clears it as they move. You see through it, but on the TV it is solid and hides the places under it. **Paint** clears or covers it by hand.
+**Fog → Enable fog** covers the map. The party clears it as they move. You see through it, but on the TV it is solid and hides the places under it. Use **Reveal** or **Hide** to adjust it by hand. Diagonal lines show you which areas players cannot see.
 
 A place can show players a question mark instead of its name, for rumours. Edit the place and choose **Only a “?”** under **Players see**, where small pictures show each choice. Moves made by dragging the pin leave no footprints unless you enable **Track moves**. Use **Trail** at the bottom of the map to hide or clear existing footprints. **Light** turns the map to dusk or night, with a lantern around the party. The TV shows both.
 
@@ -644,7 +648,7 @@ To leave players out:
 
 In a campaign you run, click a quantity to change it or remove the item, click a player's coins to change them, and use **+** to add an item from the compendium or by name. Changes save to the player's Wayfarer sheet, also while they are online, and the player is told about an added item. These controls show once the Wayfarer website allows them.
 
-**Start Combat** opens **Set encounter initiative** and asks everyone in the party who has no number to roll on Wayfarer. Their totals fill in as they arrive. Press **Start encounter** there when you're ready. Late totals still slot in, and you can always type a number yourself. If a website name doesn't match a party page, choose **Match them** and pick their note.
+**Start Combat** opens **Set encounter initiative** and asks everyone in the party who has no number to roll on Wayfarer. Their totals fill in as they arrive, even if Wayfarer connects after the window opens. **Roll missing totals** skips players who are still rolling on Wayfarer. Press **Start encounter** there when you're ready. Late totals still slot in, and you can always type a number yourself. If a website name doesn't match a party page, choose **Match them** and pick their note.
 
 **Players see** sets what the website shows about creatures: no names, names, or names with HP and AC. The eye beside a creature changes only that one. During a fight, use its right-click menu. Creatures added later start with no name.
 

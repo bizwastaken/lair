@@ -557,6 +557,8 @@ class Initiative {
   /** Ask players for their initiative. Resolves false when there is nobody to ask. */
   async ask(){
     this.absorb();
+    // Opening setup must not replace an outstanding request and lose submitted rolls.
+    if(!this.askable.length||this.askable.every(c=>wayfarer.asked.includes(c.character!)))return false;
     // One request at a time, so it also carries anyone still rolling for another fight.
     const characters=[...this.askable,...this.others.flatMap(f=>f.list.filter(c=>c.init==null&&!!c.character&&wayfarer.waiting.includes(c.character)&&c.side==='party'))].map(c=>c.character!);
     if(!wayfarer.linked||!characters.length)return false;
@@ -570,7 +572,7 @@ class Initiative {
     const changed=new Set<Combat>();
     for(const fight of [this.combat,...this.others])for(const row of fight.list){
       const total=row.character?values[row.character]:undefined;
-      if(row.side!=='party'||total===undefined||row.init!=null)continue;
+      if(row.side!=='party'||total===undefined||row.init!=null||!Number.isSafeInteger(total))continue;
       row.init=total;
       delete row.order;
       changed.add(fight);
@@ -738,10 +740,11 @@ class Initiative {
   }
 
   /** Roll for everyone without a number. Party members keep what their players said. */
-  rollMissing(includeParty = false,save=true,together=false) {
+  rollMissing(includeParty = false,save=true,together=false,skipWaiting=false) {
     const shared=new Map<string,number>();
     if(together)for(const c of this.combat.list)if(c.init!=null)shared.set(kindOf(c),c.init-c.bonus);
     for (const c of this.combat.list) if (c.init == null && (includeParty || c.side !== 'party')) {
+      if(skipWaiting&&c.side==='party'&&c.character&&wayfarer.waiting.includes(c.character))continue;
       const kind=kindOf(c);
       if(!together||!shared.has(kind))shared.set(kind,d(20));
       this.rollRow(c,shared.get(kind));

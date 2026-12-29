@@ -324,10 +324,11 @@
     const observer=new (win as typeof globalThis).ResizeObserver(measure);
     observer.observe(stage);
     measure();
-    return ()=>observer.disconnect();
+    return ()=>{observer.disconnect();cancelPan?.()};
   });
 
   async function load(mid: string) {
+    cancelPan?.();
     linking=false;noteQuery='';posting=arriving=false;asking=ghost=undefined;drag=undefined;begin();panel='';editing=false;index=[];failed=false;
     map = null;
     sel = null;
@@ -540,8 +541,12 @@
       if(wordId===text)wordId='';
       touch();
     }},{sep:true});
-    else if(trek&&under.some(n=>n.matches('.trek-hit')))items.push(
-      {label:'Remove this journey',icon:'trash-2',danger:true,confirm:true,run:endJourney},{sep:true});
+    const onJourney=trek&&under.some(n=>n.matches('.trek-hit'));
+    if(!text&&(onJourney||under.some(n=>n.matches('.trail-hit')))){
+      items.push(...trailActions());
+      if(onJourney)items.push({label:'Remove this journey',icon:'trash-2',danger:true,confirm:true,run:endJourney});
+      items.push({sep:true});
+    }
     if(here)items.push(
       {label:'Add place here',icon:'map-pin',run:()=>{moveMode();addPin(p)}},
       {label:standing?'Move party here':'Place party here',icon:'users',run:()=>{moveMode();bring(snap(p)??p)}},
@@ -780,7 +785,7 @@
   /** The party has just reached the place this map shows, and the DM is asked where in it they are. */
   let arriving=$state(false);
   /** The party pin follows the pointer until it is put down. */
-  let ghost=$state<{x:number;y:number}>();
+  let ghost=$state<MapPin|{x:number;y:number}>();
   /** `loose` is the party pin taken from the plate at the bottom, which goes wherever the pointer is. */
   let carry=$state<{x:number;y:number;pin?:MapPin;pointer:number;sx:number;sy:number;dx:number;dy:number;way:{x:number;y:number}[];moved:boolean;loose?:boolean}>();
   /** The place the party pin was let go on, waiting for a yes. */
@@ -810,7 +815,9 @@
   // Zoomed out on a busy map, lesser places shrink to dots and crowded ones stand behind a neighbour.
   // Everything is out in the open while drawing or moving, so nothing is hard to reach.
   const busy=$derived(present.length>14&&zoom<whole*2.2);
-  const leading=(p:MapPin)=>p.id===sel||p.nameMode==='always'||p.id===standing?.pin?.id;
+  // Promote the destination as soon as it snaps, including dots on crowded maps.
+  const snapped=$derived(carry?.moved?carry.pin:asking??(ghost&&'id' in ghost?ghost:undefined));
+  const leading=(p:MapPin)=>p.id===snapped?.id||p.id===sel||p.nameMode==='always'||p.id===standing?.pin?.id;
   const minor=(p:MapPin)=>(busy&&!leading(p)&&!p.map)||look.markerSize*pinning<15;
   const crowd=$derived(drawing||unlocked||adding||placing||posting||carry?.moved||zoom>whole*6?new Map<string,string[]>():gather(present.map(p=>({
     id:p.id,x:p.x*nat.w*zoom,y:p.y*nat.h*zoom,priority:leading(p)?2:p.map?1:0
@@ -897,7 +904,9 @@
   });
   const standing=$derived(partyOn(id,map?.data.pins??[],index,spot,isParty));
   const partySize=$derived(Math.max(28,46*pinning));
-  const partyLift=$derived(standing?.pin?markerSize(standing.pin)+3:0);
+  const liftAbove=(pin?:MapPin)=>pin?markerSize(pin)+3:0;
+  const partyLift=$derived(liftAbove(standing?.pin));
+  const previewLift=$derived(liftAbove(snapped));
   const entryOf=(pin:MapPin):Entry=>{const page=pageOf(pin);return {name:nameOf(pin),...(page&&{note:page.id})}};
   const nameNow=(entry:{name?:string;note?:string}|undefined)=>entry&&(app.pageById.get(entry.note??'')?.title??entry.name)||'';
   // The settlement or building this map belongs to, if it is not a wide region.
@@ -985,8 +994,9 @@
   const askTrip=$derived(askWay&&map?.data.scale?tripAlong(askWay.points):undefined);
   const askAt=$derived.by(()=>{
     if(!asking)return;
-    const x=view.x+asking.x*nat.w*view.k,y=view.y+asking.y*nat.h*view.k,under=y<230;
-    return {x:Math.max(160,Math.min(size.w-160,x)),y:Math.max(10,Math.min(size.h-70,y+(under?26:-62))),under};
+    const x=view.x+asking.x*nat.w*view.k,y=view.y+asking.y*nat.h*view.k;
+    const above=y-previewLift-partySize-14,under=above<164;
+    return {x:Math.max(160,Math.min(size.w-160,x)),y:Math.max(10,Math.min(size.h-70,under?y+26:above)),under};
   });
   function clearTrail(){
     if(!map)return;
@@ -995,14 +1005,20 @@
     for(const day of map.data.journey?.days??[])day.trail=0;
     touch();
   }
+  function trailActions():MenuItem[]{
+    const data=map!.data;
+    if(!data.trail?.length)return [];
+    return [
+      {label:data.hideTrail?'Show trail':'Hide trail',icon:data.hideTrail?'eye':'eye-off',run:()=>{data.hideTrail=!data.hideTrail;touch()}},
+      {label:'Clear trail',icon:'trash-2',danger:true,confirm:true,disabled:travelling,run:clearTrail}
+    ];
+  }
   function trailChoices():MenuItem[]{
     const data=map!.data;
     return [
+      {label:'Travel rings',hint:data.scale?'1, 2 and 3 days':'Set map scale first',disabled:!data.scale,on:!!data.reach,run:()=>{data.reach=!data.reach;touch()}},
       {label:data.recordMoves?'Stop tracking':'Track moves',icon:'footprints',run:()=>{data.recordMoves=!data.recordMoves;if(data.recordMoves)data.hideTrail=false;touch()}},
-      ...(data.trail?.length?[
-        {label:data.hideTrail?'Show trail':'Hide trail',icon:data.hideTrail?'eye':'eye-off',run:()=>{data.hideTrail=!data.hideTrail;touch()}},
-        {label:'Clear trail',icon:'trash-2',danger:true,confirm:true,run:clearTrail}
-      ]:[])
+      ...trailActions()
     ];
   }
   function partyMenu(e:MouseEvent){
@@ -1014,13 +1030,32 @@
       ...trailChoices()
     ]);
   }
+  let cancelPan:(()=>void)|undefined;
   function findParty(){
     if(!standing)return;
+    cancelPan?.();
     const x=standing.x*nat.w*view.k+view.x,y=standing.y*nat.h*view.k+view.y;
     // Leave the map alone when they are already in plain sight.
     if(x>60&&x<size.w-60&&y>80&&y<size.h-120)return;
-    view={...view,x:size.w*.5-standing.x*nat.w*view.k,y:size.h*.5-standing.y*nat.h*view.k};
-    touch();
+    const win=el?.ownerDocument.defaultView;
+    const camera=view,fromX=camera.x,fromY=camera.y;
+    const dx=size.w*.5-x,dy=size.h*.5-y;
+    if(!win||win.matchMedia('(prefers-reduced-motion: reduce)').matches){
+      camera.x+=dx;camera.y+=dy;touch();return;
+    }
+    // Keep map coordinates in sync so a new drag starts exactly where the glide stops.
+    const start=win.performance.now(),duration=Math.min(680,300+Math.hypot(dx,dy)*.18);
+    let frame=win.requestAnimationFrame(pan);
+    cancelPan=()=>{win.cancelAnimationFrame(frame);cancelPan=undefined};
+    function pan(now:number){
+      if(view!==camera){cancelPan=undefined;return}
+      const t=Math.min(1,Math.max(0,(now-start)/duration)),progress=t*t*(3-2*t);
+      camera.x=fromX+dx*progress;
+      camera.y=fromY+dy*progress;
+      if(t<1)frame=win!.requestAnimationFrame(pan);
+      else cancelPan=undefined;
+      touch();
+    }
   }
   // Drag the standard to move the party. Letting go on a pin asks if they travelled there.
   let carried=false;
@@ -1150,6 +1185,8 @@
 
   // A journey goes one day at a time: the party walks, the calendar turns and the dice say what they meet.
   const trek=$derived(map?.data.journey);
+  // A completed trip still has a log, but clearing its trail should leave no line behind.
+  const showJourneyLine=$derived(!!trek&&(trek.gone<effort(trek,aspect)-1e-9||!!footprints&&!map?.data.hideTrail));
   /** The journey just taken off the map, so it can be put back. */
   let ended=$state.raw<WorldMap['data']['journey']>();
   function endJourney(){
@@ -1418,7 +1455,7 @@
     {:else}
       <!-- svelte-ignore a11y_no_static_element_interactions -->
       <div class="stage" class:arriving={!!via?.length}
-        oncontextmenu={quickPin} ondragover={e=>e.preventDefault()} ondrop={drop} class:editing={adding||!!drawing||!!placing||posting||!!brush||writing} onpointerleave={()=>brushAt=undefined} class:unlocked bind:this={el} onwheel={e=>wheel(e)} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} onlostpointercapture={up} ondblclick={dbl}>
+        onpointerdowncapture={()=>cancelPan?.()} oncontextmenu={quickPin} ondragover={e=>e.preventDefault()} ondrop={drop} class:editing={adding||!!drawing||!!placing||posting||!!brush||writing} onpointerleave={()=>brushAt=undefined} class:unlocked bind:this={el} onwheel={e=>wheel(e)} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} onlostpointercapture={up} ondblclick={dbl}>
         <!-- Moving the map only slides this finished picture. Zooming is what draws it again. -->
         <div class="glide" style:transform={`translate(${onPixel(view.x)}px, ${onPixel(view.y)}px)`}>
         <div class="layer" data-wash={look.wash} style:--unit={1/zoom+'px'} style:transform={`scale(${zoom})`}>
@@ -1441,7 +1478,10 @@
                 <polygon points={draft.map(p=>p.x*nat.w+','+p.y*nat.h).join(' ')} fill={territory.color} fill-opacity={look.tint/100} stroke={territory.color}
                   stroke-width={3/zoom} stroke-dasharray={territory.dashed?8/zoom+' '+4/zoom:undefined} stroke-linejoin="round"/>
               {/if}
-              {#if trek&&!drawing}
+              {#if footprints&&!map.data.hideTrail&&!drawing}
+                <path class="trail-hit" d={footprints} stroke-width={22/zoom}/>
+              {/if}
+              {#if trek&&showJourneyLine&&!drawing}
                 <!-- Only for the pointer: the line itself is drawn above, with the routes. -->
                 <path class="trek-hit" d={curve(trek.points.map(p=>({x:p.x*nat.w,y:p.y*nat.h})))} stroke-width={Math.max(9*fine,14/zoom)}/>
               {/if}
@@ -1494,11 +1534,14 @@
                 <path d={footprints} fill="none" stroke="var(--chart-paper)" stroke-opacity=".7" stroke-width={6*fine} stroke-linecap="round" stroke-dasharray={'0 '+9*fine}/>
                 <path d={footprints} fill="none" stroke="var(--chart-ink)" stroke-width={3.4*fine} stroke-linecap="round" stroke-dasharray={'0 '+9*fine}/>
               {/if}
-              {#if trek&&!drawing}
+              {#if trek&&showJourneyLine&&!drawing}
                 {@const way=curve(trek.points.map(p=>({x:p.x*nat.w,y:p.y*nat.h})))}
                 <path d={way} fill="none" stroke="var(--route-ink)" stroke-opacity=".45" stroke-width={9*fine} stroke-linecap="round" stroke-linejoin="round"/>
               {/if}
-              {#if brush&&brushAt}<circle class="brush" class:cover={brush==='cover'} cx={brushAt.x*nat.w} cy={brushAt.y*nat.h} r={brushSize*nat.w} stroke-width={2/zoom}/>{/if}
+              {#if brush&&brushAt}
+                <circle fill="none" stroke="var(--binding)" stroke-opacity=".75" cx={brushAt.x*nat.w} cy={brushAt.y*nat.h} r={brushSize*nat.w} stroke-width={4/zoom}/>
+                <circle class="brush" vector-effect="non-scaling-stroke" class:cover={brush==='cover'} cx={brushAt.x*nat.w} cy={brushAt.y*nat.h} r={brushSize*nat.w} stroke-width="2"/>
+              {/if}
               {#if labels&&!drawing}
                 {#each roads as road (road.id)}
                   {#if road.text}
@@ -1558,7 +1601,7 @@
                 {/if}
               </button>
             {/each}
-            {#if posting&&ghost}<span class="party-mark ghost" style:left={ghost.x*nat.w+'px'} style:top={ghost.y*nat.h+'px'} style:transform={`scale(${1/zoom})`}><PartyPin size={partySize}/></span>{/if}
+            {#if posting&&ghost}<span class="party-mark ghost" style:left={ghost.x*nat.w+'px'} style:top={ghost.y*nat.h+'px'} style:transform={`scale(${1/zoom}) translateY(${-previewLift}px)`}><PartyPin size={partySize}/></span>{/if}
             {#if (standing||carry?.moved||asking)&&!drawing}
               {@const lifted=carry?.moved?carry:asking}
               {@const at=lifted??standing!}
@@ -1568,7 +1611,7 @@
               {/if}
               <button class="party-mark" class:lifted={carry?.moved} aria-label={'The party'+(standing?.pin?' at '+nameOf(standing.pin):'')} title={carry||asking?undefined:'Drag to move the party. Hold Alt to ignore nearby places.'}
                 style:left={at.x*nat.w+'px'} style:top={at.y*nat.h+'px'}
-                style:transform={`scale(${1/zoom}) translateY(${lifted?0:-partyLift}px)`}
+                style:transform={`scale(${1/zoom}) translateY(${lifted?-previewLift:-partyLift}px)`}
                 onpointerdown={e=>lift(e)} onpointermove={haul} onpointerup={settle} onpointercancel={settle} onlostpointercapture={settle}
                 onclick={e=>{e.stopPropagation();if(carried){carried=false;return}partyMenu(e)}}
                 oncontextmenu={partyMenu}>
@@ -1719,6 +1762,15 @@
           <div class="section-head"><h3 class="display">Map settings</h3>
             <button class="btn icon small ghost" title="Close map settings" onclick={()=>panel=''}><Icon name="x" size={16}/></button>
           </div>
+          <div class="section-head">Place names<Switch label="Place names" on={labels} change={on=>{labels=on;touch()}}/></div>
+          <div class="section-head">Light
+            <select class="input" aria-label="Light" value={map.data.light??''} onchange={e=>{map!.data.light=e.currentTarget.value==='dusk'?'dusk':e.currentTarget.value==='night'?'night':undefined;touch()}}>
+              <option value="">Day</option><option value="dusk">Dusk</option><option value="night">Night</option>
+            </select>
+          </div>
+          <div class="section-head">Map scale
+            <button class="btn small ghost" title="Set map scale" onclick={()=>{ready();panel='';begin('scale')}}>{map.data.scale?Number(map.data.scale.perWidth.toPrecision(4))+' '+map.data.scale.unit+' wide':'Set scale'} <Icon name="pencil" size={13}/></button>
+          </div>
           <span class="label">Grid</span>
           <MapGridOptions bind:data={map.data} {touch}/>
           <span class="label">Map details</span>
@@ -1730,15 +1782,14 @@
             <span class="label">Appearance</span>
             <button class="btn small ghost" disabled={!Object.keys(chosen(map.data.look,true)).some(k=>k!=='v')} onclick={()=>{map!.data.look=undefined;touch()}}>Use campaign style</button>
           </div>
-          <small>Unchanged settings follow the campaign style.</small>
           <MapAppearance value={look} change={patch=>{map!.data.look={...chosen(map!.data.look,true),...patch,v:2};touch()}}/>
         </section>
       {:else if panel==='contents'&&!word}
         <div class="card float side">
-          <MapContents {clearTrail} {endJourney} bind:data={map.data} bind:names={labels} {aspect} selected={sel} {nameOf} colourOf={colorOf} {pinMenu} {locate} {touch}
+          <MapContents bind:data={map.data} {aspect} selected={sel} {nameOf} colourOf={colorOf} {pinMenu} {locate} {touch}
             kindOf={pin=>pageOf(pin)?.subtype||(pin.map?'Map':'')} ownerOf={t=>app.pageById.get(t.owner??'')?.title??''}
-            word={locateWord} travel={r=>startJourney(r.name,r.points,r.pace)} mist={setMist} paint={()=>{ready();panel='';brush='reveal'}}
-            place={()=>{moveMode();adding=true}} route={plan} territory={outline} scale={()=>{ready();begin('scale')}} close={()=>panel=''}/>
+            word={locateWord} travel={r=>startJourney(r.name,r.points,r.pace)} addText={()=>{moveMode();writing=true}}
+            place={()=>{moveMode();adding=true}} route={plan} territory={outline} close={()=>panel=''}/>
         </div>
       {:else if panel==='journey'&&trek&&!word}
         <div class="card float side">
@@ -2062,7 +2113,7 @@
   .line input[type=range]{accent-color:var(--accent)}
   .found-spot{position:absolute;z-index:2;width:26px;height:26px;border:3px solid var(--accent);border-radius:50%;box-shadow:0 0 0 2px var(--on-art),inset 0 0 0 2px var(--on-art);pointer-events:none}
   .brush{fill:color-mix(in srgb,var(--on-art) 16%,transparent);stroke:var(--on-art)}
-  .brush.cover{fill:#0003;stroke-dasharray:none}
+  .brush.cover{fill:#0003;stroke-dasharray:6 4}
   .area-name .danger[data-danger=safe]{color:#d6efc8}
   .area-name .danger[data-danger=risky]{color:#ffd98a}
   .area-name .danger[data-danger=deadly]{color:#ffb3a1}
@@ -2088,7 +2139,8 @@
   .ask small{color:var(--ink-2);font-size:13px}
   .haul{position:absolute;left:14px;top:8px;white-space:nowrap;border-radius:8px;background:var(--chart-paper);color:var(--chart-ink);padding:5px 11px;font:600 14.5px/1.3 var(--font-ui);text-align:left}
   .haul small{display:block;font:13px var(--font-ui)}
-  .trek-hit{fill:none;stroke:transparent;stroke-linecap:round;pointer-events:stroke;cursor:pointer}
+  .trek-hit,.trail-hit{fill:none;stroke:transparent;stroke-linecap:round;stroke-linejoin:round;pointer-events:stroke}
+  .trek-hit{cursor:pointer}
   .trek{fill:none;stroke:var(--route-ink);stroke-linecap:round}
 
   .card{--heading-margin:-14px -16px 5px;position:absolute;z-index:6;width:min(320px,calc(100% - 28px));max-height:calc(100% - var(--bar-height) - 68px);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:14px 16px;display:flex;flex-direction:column;gap:8px}
@@ -2103,6 +2155,8 @@
   .corner button{color:var(--ink);background:var(--bg-raised);border-radius:50%;width:27px;height:27px;display:grid;place-items:center}
   .corner button:hover{background:var(--bg-input);color:var(--accent)}
   .section-head,.row,.sw,.line,.check{display:flex;align-items:center;gap:8px}
+  .settings .section-head{justify-content:space-between}
+  .settings .section-head select{width:52%}
   .section-head h3{flex:1;padding:0}
   .hide-tools{margin-left:auto}
   .row{flex-wrap:wrap;gap:6px;margin-top:4px}
@@ -2169,7 +2223,7 @@
   .s{width:22px;height:22px;border-radius:50%;border:1px solid var(--line-strong);display:grid;place-items:center;color:var(--ink-3)}
   .s.on{outline:2px solid var(--ink);outline-offset:2px}
   .sw input[type=color]{width:30px;height:22px;padding:0;border:1px solid var(--line-strong);background:none}
-  .settings label,.settings small,.territories label,.pace label{font:13px var(--font-ui);color:var(--ink-2)}
+  .settings label,.territories label,.pace label{font:13px var(--font-ui);color:var(--ink-2)}
   .settings label .input,.settings>label input,.territories .input,.pace .input{width:100%;margin-block:4px}
   .card p{font:14px/1.45 var(--font-ui);margin:0;color:var(--ink-2)}
   .routes strong{font:600 20px var(--font-display);color:var(--accent)}

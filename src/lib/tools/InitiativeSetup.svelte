@@ -8,7 +8,7 @@
   import WayfarerDialog from './WayfarerDialog.svelte';
   import {signed} from './dice';
   import {initiative,type Combatant,type Reveal} from './initiative.svelte';
-  import {groupName,groupRows} from './matching';
+  import {groupName,groupRows,kindOf} from './matching';
   import {wayfarer} from './wayfarer.svelte';
 
   let dialog:HTMLDialogElement;
@@ -27,6 +27,7 @@
   const players=$derived(rows.filter(x=>x.side==='party').sort((a,b)=>a.name.localeCompare(b.name)));
   const others=$derived(rows.filter(x=>x.side!=='party'));
   const creatures=$derived(groupRows(others,together));
+  const duplicates=$derived(new Set(others.map(kindOf)).size<others.length);
   const waiting=$derived(players.filter(x=>x.init==null));
   const missing=$derived(rows.filter(x=>x.init==null));
   /** Start Combat was pressed, and the fight begins once every player on Wayfarer has rolled. */
@@ -50,13 +51,13 @@
     const all=new Set(secret.map(x=>x.reveal??'none'));
     return all.size===1?[...all][0]:'mixed';
   });
-  const choices:{key:'none'|Reveal;label:string}[]=[{key:'none',label:'Hide names'},{key:'name',label:'Names'},{key:'stats',label:'Names, HP and AC'}];
+  const choices:{key:'none'|Reveal;label:string}[]=[{key:'none',label:'Anonymous enemies'},{key:'name',label:'Names only'},{key:'stats',label:'Names, HP and AC'}];
 
   const face=(x:Combatant)=>app.pages.find(p=>p.id===x.page)?.banner;
   function detail(g:Combatant[]){
     const x=g[0],roll=dice[x.id];
     if(roll&&roll.total===x.init)return 'Rolled '+roll.die+' '+signed(x.bonus);
-    if(rolling(x))return away(x)?'Asked, but not on Wayfarer right now':'Rolling on Wayfarer…';
+    if(rolling(x))return away(x)?'Wayfarer · Offline':'Waiting for Wayfarer…';
     if(x.character&&x.init!=null&&wayfarer.rolls[x.character]===x.init)return 'Sent from Wayfarer';
     const owner=x.summon&&c.list.find(o=>o.side==='party'&&o.character===x.summon!.owner)?.name;
     return (owner?owner+'’s summon, ':'')+'modifier '+signed(x.bonus);
@@ -78,8 +79,18 @@
       if(known&&others.some(x=>ids.includes(x.id)&&x.init!==known.init))initiative.setInit(ids,known.init);
     }
   }
+  // A connection or character match can arrive after the dialog opens.
+  // Wayfarer supports one request at a time. Let pending players finish first.
+  let invited=new Set<string>();
+  let connection='';
+  $effect(()=>{
+    if(connection!==wayfarer.linked){connection=wayfarer.linked;invited.clear()}
+    if(!connection||asking||holding||due.length)return;
+    if(initiative.askable.some(x=>!invited.has(x.character!)))untrack(()=>void ask());
+  });
   async function ask(){
     if(asking)return;
+    for(const x of initiative.askable)invited.add(x.character!);
     asking=true;issue='';
     try{await initiative.ask()}
     catch(e){issue='Wayfarer could not ask your players. '+String(e).replace(/^Error: /,'')}
@@ -110,7 +121,6 @@
   onMount(()=>{
     dialog.showModal();
     ([...dialog.querySelectorAll<HTMLInputElement>('.total')].find(i=>!i.value)??dialog.querySelector<HTMLElement>('[type=submit]'))?.focus();
-    if(wayfarer.linked)void ask();
   });
 </script>
 
@@ -143,7 +153,7 @@
     <header>
       <div>
         <h2 id="setup-title">Set encounter initiative</h2>
-        <p>Enter initiative totals including modifiers, or use the dice. Players roll individually.</p>
+        <p>Enter totals including modifiers, or use the dice to roll.</p>
       </div>
       <button type="button" class="btn icon ghost" title="Close" aria-label="Close" onclick={()=>dialog.close()}><Icon name="x" size={16}/></button>
     </header>
@@ -154,7 +164,7 @@
           <div class="head">
             <h3>Players</h3>
             {#if asked.length}
-              <span class="count" role="status">{sent} of {asked.length} sent from Wayfarer</span>
+              <span class="count" role="status">Wayfarer · {sent} of {asked.length} received</span>
             {:else if wayfarer.linked&&initiative.askable.length}
               <button type="button" class="btn small" disabled={asking} onclick={ask}>{asking?'Asking…':'Ask players to roll'}</button>
             {/if}
@@ -181,7 +191,7 @@
         <section>
           <div class="head">
             <h3>Creatures</h3>
-            {#if others.length}
+            {#if duplicates}
               <label class="share"><input type="checkbox" checked={together} onchange={e=>share(e.currentTarget.checked)}/>Matching creatures share initiative</label>
             {/if}
           </div>
@@ -191,24 +201,24 @@
     </div>
 
     <footer>
-      {#if secret.length}
-        <fieldset>
-          <legend>Player reveal</legend>
-          {#each choices as o (o.key)}
-            <button type="button" aria-pressed={shown===o.key} onclick={()=>initiative.show(secret.map(x=>x.id),o.key==='none'?undefined:o.key)}>{o.label}</button>
-          {/each}
-        </fieldset>
-      {/if}
-      <p class="state" role="status">
-        {#if holding}Combat starts when {names.format((due.length?due:waiting).map(x=>x.name))} {(due.length||waiting.length)===1?'has':'have'} rolled. You can also type a total for anyone.
-        {:else if !missing.length}Everyone has a total.
-        {:else if due.length}Starting the encounter waits for {names.format(due.map(x=>x.name))} to roll on Wayfarer.
-        {:else if waiting.length}Waiting for {names.format(waiting.map(x=>x.name))}. {waiting.length===1?'This player acts':'These players act'} last until a total is entered.
-        {:else}Creatures without a total roll when you start.{/if}
-      </p>
+      <div class="controls">
+        {#if secret.length}
+          <label>Players see
+            <select class="input" value={shown} onchange={e=>initiative.show(secret.map(x=>x.id),e.currentTarget.value==='none'?undefined:e.currentTarget.value as Reveal)}>
+              {#if shown==='mixed'}<option value="mixed" disabled>Custom</option>{/if}
+              {#each choices as o (o.key)}<option value={o.key}>{o.label}</option>{/each}
+            </select>
+          </label>
+        {/if}
+        <button type="button" class="btn small" disabled={asking||!missing.some(x=>!rolling(x))} onclick={()=>initiative.rollMissing(true,true,together,true)}><Icon name="dices" size={15}/>Roll missing totals</button>
+      </div>
       <div class="actions">
-        <button type="button" class="btn" disabled={!missing.length} onclick={()=>initiative.rollMissing(true,true,together)}><Icon name="dices" size={15}/>Roll missing totals</button>
-        <span></span>
+        <p class="state" role="status">
+          {#if holding}Waiting for {names.format((due.length?due:waiting).map(x=>x.name))}.
+          {:else if due.length}Players can enter their own totals.
+          {:else if waiting.length}Players without a total act last.
+          {:else if missing.length}Unrolled creatures roll at the start.{/if}
+        </p>
         <button type="button" class="btn ghost" onclick={()=>dialog.close()}>Cancel</button>
         {#if holding}<button type="button" class="btn" title="Players who haven’t rolled act last until their total arrives" onclick={()=>initiative.start(together)}>Start Now</button>{/if}
         <button type="submit" class="btn primary" disabled={holding||!rows.length}>{holding?'Waiting…':'Start encounter'}</button>
@@ -219,12 +229,12 @@
 </dialog>
 
 <style>
-  dialog{width:min(600px,94vw);max-height:none;margin:auto;padding:0;overflow:hidden;color:var(--ink);background:var(--bg-note);border:1px solid var(--line-strong);border-top:3px solid var(--accent);border-radius:var(--radius);box-shadow:var(--shadow);font:14px/1.45 var(--font-ui)}
+  dialog{width:min(580px,94vw);max-height:none;margin:auto;padding:0;overflow:hidden;color:var(--ink);background:var(--bg-note);border:1px solid var(--line-strong);border-top:3px solid var(--accent);border-radius:var(--radius);box-shadow:var(--shadow);font:14px/1.45 var(--font-ui)}
   dialog::backdrop{background:rgb(20 12 7 / .48)}
   form{display:flex;flex-direction:column;max-height:min(760px,90dvh)}
   header{display:flex;align-items:start;justify-content:space-between;gap:12px;padding:18px 22px 12px}
-  h2{margin:0;font:600 27px/1.1 var(--font-display);color:var(--h1)}
-  header p{margin:5px 0 0;color:var(--ink-2)}
+  h2{margin:0;font:600 24px/1.1 var(--font-display);color:var(--h1)}
+  header p{margin:6px 0 0;font-size:13px;color:var(--ink-2)}
   .body{flex:1;min-height:0;overflow:auto;padding:0 22px 16px;display:grid;gap:18px;align-content:start}
   .head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 12px;min-height:30px;padding-bottom:5px;border-bottom:1px solid var(--line-strong)}
   h3{margin:0;font:600 18px/1.2 var(--font-display);color:var(--h2)}
@@ -232,9 +242,10 @@
   .meter{height:3px;margin-top:-2px;background:var(--bg-input)}
   .meter span{display:block;height:100%;background:var(--accent);transition:width .25s ease}
   ol{list-style:none;margin:0;padding:0}
-  li{display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}
-  .face{width:34px;height:34px;flex:none;display:grid;place-items:center;color:var(--ink-3);background:var(--bg-input) center 20%/cover;border:1px solid var(--line-strong);border-radius:var(--radius-sm)}
-  .party .face{border-color:var(--accent)}
+  li{display:flex;align-items:center;gap:8px;padding:9px 0}
+  li+li{border-top:1px solid var(--line)}
+  .face{width:30px;height:30px;flex:none;display:grid;place-items:center;color:var(--ink-3);background:transparent center 20%/cover;border-radius:50%}
+  .party .face{color:var(--accent)}
   .foe .face{color:var(--danger)}
   .ally .face{color:var(--ally)}
   .who{flex:1;min-width:0;display:grid;gap:1px}
@@ -245,9 +256,9 @@
   .live{color:var(--accent);font-weight:600}
   .tool{display:grid;place-items:center;width:34px;height:34px;flex:none;color:var(--ink-2);border-radius:var(--radius-sm)}
   .tool:hover,.tool[aria-pressed=true]{color:var(--accent);background:var(--accent-soft)}
-  .total{order:-1;width:68px;height:34px;flex:none;padding:0;text-align:center;font:600 22px/1 var(--font-display);font-variant-numeric:tabular-nums;color:var(--ink);background:var(--bg-input);border:1px dashed var(--line-strong);border-radius:var(--radius-sm);appearance:textfield}
+  .total{order:-1;width:58px;height:36px;flex:none;padding:0;text-align:center;font:600 22px/1 var(--font-display);font-variant-numeric:tabular-nums;color:var(--ink);background:var(--bg-input);border:1px solid var(--line-strong);border-radius:var(--radius-sm);appearance:textfield}
   .total::-webkit-inner-spin-button{appearance:none}
-  .set .total{border-style:solid;background:var(--bg-raised)}
+  .set .total{color:var(--accent);background:var(--bg-raised)}
   .total:focus{outline:2px solid var(--accent);outline-offset:-1px}
   .total:invalid{border-color:var(--danger);color:var(--danger)}
   .share{display:flex;align-items:center;gap:7px;font-size:12.5px;color:var(--ink-2);cursor:pointer}
@@ -257,13 +268,11 @@
   .issue{color:var(--danger)}
   .text{color:var(--link);font-weight:600;text-decoration:underline;text-underline-offset:3px}
   footer{display:grid;gap:10px;padding:13px 22px 17px;border-top:1px solid var(--line-strong);background:var(--bg-raised)}
-  fieldset{display:flex;align-items:center;flex-wrap:wrap;margin:0;padding:0;border:0}
-  legend{float:left;margin-right:10px;padding:0;font-size:12.5px;font-weight:600;color:var(--ink-2)}
-  fieldset button{height:28px;padding:0 11px;font-size:12.5px;color:var(--ink-2);border:1px solid var(--line-strong);margin-left:-1px}
-  fieldset button:hover{color:var(--ink);background:var(--accent-soft)}
-  fieldset button[aria-pressed=true]{color:var(--accent-ink);background:var(--accent);border-color:var(--accent)}
-  .state{margin:0;font-size:12.5px;color:var(--ink-2)}
-  .actions{display:flex;flex-wrap:wrap;gap:8px;white-space:nowrap}
-  .actions span{flex:1}
-  @media(max-width:500px){.face{display:none}li{gap:5px}.total{width:54px}.body,footer,header{padding-inline:12px}b{font-size:15px}}
+  .controls,.actions,.controls label{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .controls{justify-content:space-between}
+  .controls label,.state{font-size:12.5px;color:var(--ink-2)}
+  .controls .input{width:auto;height:30px;padding:3px 6px;font-size:13px}
+  .state{flex:1;margin:0;max-height:4.5em;overflow:auto;overflow-wrap:anywhere}
+  .actions{justify-content:flex-end}
+  @media(max-width:500px){.face{display:none}.state:not(:empty){flex-basis:100%}li{gap:5px}.total{width:54px}.body,footer,header{padding-inline:12px}b{font-size:15px}}
 </style>
