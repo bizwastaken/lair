@@ -12,7 +12,7 @@ The sidebar starts with VTT and Cartography, followed by Dashboard, Notepad and 
 
 ## Make a tool work your way
 
-Tools with something worth changing have an options button (the sliders) in their top bar, or right-click the tool and choose **Options**. The options open beside the tool, so you can see each change as you make it. **Reset** puts that tool back to how it came. The same options are in **Settings → Built-in modules**, behind the gear beside each tool, and the settings search finds them by name. There are only a few on purpose. The rest remember what you last chose in the tool itself, such as how creatures are sorted and the view the Timeline and Webs open on. Sidekick has its own page instead.
+Tools with something worth changing have an options button (the sliders) in their top bar, or right-click the tool and choose **Options**. The options open beside the tool, so you can see each change as you make it. **Reset** puts that tool back to how it came. Select an enabled tool under **Settings → Tool settings** to open its full page. You can also search for a tool or option by name. There are only a few on purpose. The rest remember what you last chose in the tool itself, such as how creatures are sorted and the view the Timeline and Webs open on. Sidekick has its own page instead.
 
 ## The free rules
 
@@ -35,6 +35,8 @@ Click text to edit it in place. A filled callout renders once you leave it. Clic
 Choose **Lock** or press **Ctrl + E** (**Cmd + E** on Mac) to prevent accidental edits in this tab. **Unlock** or the same shortcut restores editing. The lock lasts until you close the tab or leave the campaign. Links still open other notes. DM secrets stay visible. Choose **More → Split view** to open another note alongside this one. Choose **More → Close split view** to return to a single pane.
 
 ## Writing and recovery
+
+In a note, open the three-dot menu and select **Hide properties** to expand the writing area. Select **View properties** to restore the panel. Gamemaster remembers your choice for each note, including locked notes.
 
 Select text in an unlocked note to open the formatting bar. Bold and italic toggle on and off. Use **Page link** to choose an existing note or name a future one. The selected words stay visible even when they differ from the destination title. **Checklist** and **Callout** apply to whole lines. Search the callout list for Read aloud, Secret, Clue or another type. Use Ctrl / Cmd + Z to undo a change in one step.
 
@@ -408,7 +410,7 @@ Type a layer name such as Trade or Ruins on a pin. Reuse that name on other pins
 
 **Player screen** puts a picture of the map on the TV with its places, routes, territories and the party. It leaves out hidden layers and anything marked **Keep from players**, which you can set on a place, route or territory. The map stays up to date while it is on the TV, so moving the party moves their pin there too. Names already painted on the artwork are always visible.
 
-Under **Contents → Display**, choose a hex or square grid. Set the map scale to enable **Travel rings** under **Party**. The rings show how far the party can walk in one, two and three days.
+In Cartography, open **Settings → Grid** or **Contents → Grid**. Choose **None**, **Square** or **Hex**. Cell width and opacity apply to this map and its player view. Set the map scale to enable **Travel rings** under **Party**. The rings show how far the party can walk in one, two and three days.
 
 To keep a place’s battlemaps with it, use the pencil on the place and open **Battlemaps**. Open a linked battlemap in the VTT from the place card or its right-click menu.
 
@@ -433,7 +435,7 @@ When opening an older campaign, unlinked maps with the original Battle map numbe
 **Settings** in the VTT header opens this battlemap's name, picture and settings beside the map, in three parts: **Grid**, **Party** and **Scenery**. You see each change as you make it. Undo works on them.
 
 - **Name and map:** rename it, or change its picture.
-- **Grid:** line it up with the map, show or hide it, line colour and opacity, snapping, feet or metres, and diagonal movement.
+- **Grid** lets you choose **Square** or **Hex**, adjust alignment and line visibility, and set snapping and distance units. Hexes count one step for each neighbouring cell. Diagonal rules apply only to squares.
 - **Party:** whether fog clears as the party moves, sight distance, and whether walls stop tokens and the party.
 - **Light and weather:** players see both, and weather stays under the fog. **Background** is the blurred painting around the map, which only you see.
 - **Use for new battlemaps** starts new ones with this map's style. **VTT options** opens the VTT page in the main Settings: the left toolbar, zoom speed, turn order, fog darkness, and weather and moving maps on your screen.
@@ -442,7 +444,7 @@ The TV has its own card: see **Player screen for a TV**.
 
 ### Set up the battle map
 
-Choose **Grid** from the toolbar or right-click menu. Choose **Match the map** and set how many squares you will trace. Start on a printed grid corner and drag straight along one row or column for that many squares. A longer span improves accuracy. Use **Left, right** and **Up, down** for fine adjustments. **More** opens the rest: feet per square, line opacity, and whether the lines show, which you can turn off for a map that already has some. Calibration assumes an upright square grid. It leaves existing walls where you put them.
+Choose **Grid** from the toolbar or right-click menu. For a hex grid, set **Hexes across** and use the two position sliders to align the grid. For a square grid, choose **Match the map** and set how many squares you will trace. Start on a printed grid corner and drag straight along one row or column for that many squares. A longer span improves accuracy. Use **Left, right** and **Up, down** for fine adjustments. **More** opens the rest: feet per square, line opacity, and whether the lines show, which you can turn off for a map that already has some. Calibration assumes an upright square grid. It leaves existing walls where you put them.
 
 Scroll or pinch to zoom. You can zoom out well past the edges of the map. Drag the background in Move, hold Space and drag with any tool, or use the middle mouse button to pan. F fits the map. Measure highlights the squares along your path, excluding your starting square. Set how many feet a square is, and how diagonal steps count, in **Settings**. By default each diagonal costs one square. Alternating counts successive diagonals as one, two, one, two. Escape stops a wall you are tracing, cancels a drag or returns to Move.
 
@@ -463,7 +465,7 @@ Scroll or pinch to zoom. You can zoom out well past the edges of the map. Drag t
 **Fog.** **Hide → Hide all** covers the map in fog, which you see as a striped shade so it stands out from dark artwork. Reveal and Hide work in six ways, and holding Alt (Option on a Mac) does the opposite:
 
 - **Brush** paints freely. Set its radius.
-- **Squares** paints whole grid squares as you drag.
+- **Squares** or **Hexes** paints whole cells as you drag.
 - **Box** takes a drag from corner to corner.
 - **Circle** drags out from the middle, for a torch or a round room.
 - **Outline** follows any shape. Draw round it in one go, or click its corners and press Enter, right-click or return to the first corner.

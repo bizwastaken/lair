@@ -1,3 +1,4 @@
+import {hexCenter,hexDelta,hexPath,hexCells} from './hex.ts';
 import type {Light,Weather} from './light.ts';
 import type {WallStyle,WindowView} from './barriers.ts';
 import type {Scenery} from './scenery.ts';
@@ -15,6 +16,7 @@ export type Area={kind:AreaKind;a:Point;b:Point;ink:string;id?:string};
 export type MapNote=Point & {id:string;text:string;page?:string;title?:string;/** Trap, loot and so on; see notes.ts. */ kind?:string;/** Triggered, taken, solved. */ done?:boolean};
 export interface Scene {
   areas:Area[];notes:MapNote[];
+  gridKind:'square'|'hex';
   diagonal:'single'|'alternating';grid:number;dx:number;dy:number;show:boolean;snap:boolean;feet:number;opacity:number;labels:boolean;
   walls:Wall[];tokens:Token[];fog:boolean;strokes:Stroke[];
   /** Where the party stands. Only the DM sees it. */ party?:Point;
@@ -38,7 +40,7 @@ export function changeUnit(scene:Pick<Scene,'unit'|'feet'|'sight'>,unit:Scene['u
   return {unit,feet:turn(scene.feet),sight:turn(scene.sight)};
 }
 export function newScene():Scene {
-  return {diagonal:'single',grid:24,dx:0,dy:0,show:true,snap:true,feet:5,opacity:44,labels:false,areas:[],notes:[],walls:[],tokens:[],fog:false,strokes:[],sight:60,rev:1,
+  return {gridKind:'square',diagonal:'single',grid:24,dx:0,dy:0,show:true,snap:true,feet:5,opacity:44,labels:false,areas:[],notes:[],walls:[],tokens:[],fog:false,strokes:[],sight:60,rev:1,
     unit:'ft',gridInk:'',gridWidth:100,bars:true,clears:true,blocks:true,light:'day',lightStrength:70,weather:'none',weatherStrength:70,wind:20,scenery:'valley'};
 }
 
@@ -57,6 +59,7 @@ export function calibrate(a:Point,b:Point,cells:number){
 
 // The ruler follows the printed grid even when token snapping is disabled.
 export function squareCenter(p:Point,scene:Scene,height:number){
+  if(scene.gridKind==='hex')return hexCenter(p,scene,height);
   const size=1200/scene.grid;
   function center(value:number,offset:number,limit:number){
     const start=offset/100;
@@ -73,6 +76,7 @@ function steps(a:Point,b:Point,scene:Scene){
 }
 
 export function squares(a:Point,b:Point,scene:Scene){
+  if(scene.gridKind==='hex')return hexDelta(a,b,1200/scene.grid).count;
   const {count,diagonals}=steps(a,b,scene);
   return count+(scene.diagonal==='alternating'?Math.floor(diagonals/2):0);
 }
@@ -82,6 +86,7 @@ export function distance(a:Point,b:Point,scene:Scene){
 
 // One highlight per step along a shortest path, excluding the starting cell.
 export function pathCells(a:Point,b:Point,scene:Scene){
+  if(scene.gridKind==='hex')return hexPath(a,b,1200/scene.grid);
   const {x,y,count}=steps(a,b,scene);
   const size=1200/scene.grid;
   return Array.from({length:count},(_,i)=>({
@@ -100,6 +105,7 @@ export function templateEnd(a:Point,b:Point,scene:Scene){
 
 export function place(p:Point,scene:Scene,height:number,cells=1){
   const size=1200/scene.grid;
+  if(scene.snap&&scene.gridKind==='hex'&&cells*size<=Math.min(height,1200))return hexCenter(p,scene,height,cells);
   function axis(value:number,offset:number,limit:number){
     const half=cells*size/2;
     if(2*half>=limit)return limit/2;
@@ -116,7 +122,7 @@ export const areaInks=[['Fire','#cf5a2e'],['Cold','#4b8fb5'],['Poison','#7d9a3c'
 
 /** Circles can start on a corner, an edge or a square's centre. Cones and lines leave the caster's square. */
 export function areaStart(kind:AreaKind,p:Point,scene:Scene,height:number):Point{
-  if(kind==='cone'||kind==='line')return squareCenter(p,scene,height);
+  if(scene.gridKind==='hex'||kind==='cone'||kind==='line')return squareCenter(p,scene,height);
   const step=1200/scene.grid/(kind==='circle'?2:1);
   const axis=(value:number,offset:number,limit:number)=>{
     const o=offset/100*1200/scene.grid;
@@ -158,6 +164,8 @@ export function areaCells(area:Area,scene:Scene,height:number):Point[]{
     }
     return true;
   };
+  if(scene.gridKind==='hex')return hexCells(scene,height,xs,ys).filter(p=>
+    !((kind==='cone'||kind==='line')&&Math.hypot(p.x-a.x,p.y-a.y)<size*.1)&&inside(p));
   const cells:Point[]=[];
   const first=squareCenter({x:Math.min(...xs),y:Math.min(...ys)},scene,height);
   for(let y=first.y;y<Math.min(height,Math.max(...ys)+size);y+=size)
@@ -175,7 +183,8 @@ export function areaSize({kind,a,b}:Area,scene:Scene){
 }
 /** Slide an area by whole squares so it stays lined up with the grid. */
 export function slideArea(area:Area,by:Point,scene:Scene):Area{
-  const size=1200/scene.grid,x=Math.round(by.x/size)*size,y=Math.round(by.y/size)*size;
+  const size=1200/scene.grid;
+  const {x,y}=scene.gridKind==='hex'?hexDelta({x:0,y:0},by,size):{x:Math.round(by.x/size)*size,y:Math.round(by.y/size)*size};
   return {...area,a:{x:area.a.x+x,y:area.a.y+y},b:{x:area.b.x+x,y:area.b.y+y}};
 }
 /** Four walls of a room, leaving out any stretch an existing wall or door already covers. */

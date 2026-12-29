@@ -1,4 +1,5 @@
 <script lang="ts">
+  import GridPattern from './GridPattern.svelte';
   import {untrack,type Snippet} from 'svelte';
   import {app} from '../../lib/store.svelte';
   import {api} from '../../lib/api';
@@ -7,6 +8,7 @@
   import {detached} from '../../lib/panes.svelte';
   import Icon from '../../lib/components/Icon.svelte';
   import type {BattleMap} from '../../lib/types';
+  import {hexVertex,hexCorners} from './hex';
   import {newScene,freshSight,untouched,place,calibrate,distance,squareCenter,squares,pathCells,areaInks,areaStart,areaEnd,areaSize,slideArea,roomWalls,type Area,type AreaKind,type MapNote,type Scene,type Point,type Token,type Stroke,type Wall} from './scene';
   import {bendTo,nearest,opening,openWall,part,roundWall,wallAt,wallPath,type Run} from './walls';
   import {sightOutline,outlinePath,crosses,cutWalls} from './sight';
@@ -92,6 +94,8 @@
   const combat=$derived(initiative.combat.list.find(c=>c.id===selected?.combat));
   const away=$derived(!combat&&selected?.combat?initiative.others.find(f=>f.list.some(c=>c.id===selected.combat)):undefined);
   const size=$derived(1200/scene.grid);
+  const hex=$derived(scene.gridKind==='hex');
+  const fogTools=$derived(reaches.map(([id,label,hint])=>id==='squares'&&hex?[id,'Hexes','Drag across the hexes.'] as const:[id,label,hint] as const));
   const roster=$derived(app.pages.filter(p=>['character','creature'].includes(p.type_id) && p.title.toLowerCase().includes(query.trim().toLowerCase())).slice(0,12));
   type Tool='Move'|'Party'|'Measure'|'Area'|'Wall'|'Door'|'Edit'|'Reveal'|'Hide'|'Note'|'Remove';
   const hotkeys={v:'Move',p:'Party',m:'Measure',a:'Area',w:'Wall',d:'Door',e:'Edit',r:'Reveal',h:'Hide',n:'Note',x:'Remove'} as const;
@@ -538,6 +542,7 @@
     attach(t,c);
   }
   function corner(p:Point,free=false){
+    if(hex&&scene.snap&&!free)return hexVertex(p,scene,height);
     function axis(n:number,offset:number,max:number){
       const o=offset/100;
       return Math.min(max,Math.max(0,scene.snap&&!free?(Math.round(n/size-o)+o)*size:n));
@@ -551,7 +556,7 @@
       b=place(b,grid,height,selected.cells);
     }
     if(tool==='Area')return areaSize({kind,a,b,ink},scene);
-    return squares(a,b,scene)+' sq · '+distance(a,b,scene)+' '+scene.unit;
+    return squares(a,b,scene)+(hex?' hex · ':' sq · ')+distance(a,b,scene)+' '+scene.unit;
   }
   function down(e:PointerEvent){
     if(drag || (e.button!==0&&e.button!==1))return;
@@ -922,7 +927,7 @@
       {id:'fog',icon:'cloud-fog',label:'Fog',key:'R',on:fogging,run:()=>{if(!fogging)mode('Reveal')},items:[
         {pick:true,icon:'eye',label:'Reveal',on:tool==='Reveal',run:()=>mode('Reveal')},
         {pick:true,icon:'eye-off',label:'Hide',on:tool==='Hide',run:()=>mode('Hide')},
-        ...reaches.map(([value,label],i)=>({pick:true,icon:fogIcons[value],label,on:fogging&&reach===value,under:i?undefined:'With',run:()=>{reach=value;mode(how)}})),
+        ...fogTools.map(([value,label],i)=>({pick:true,icon:fogIcons[value],label,on:fogging&&reach===value,under:i?undefined:'With',run:()=>{reach=value;mode(how)}})),
         {icon:'sun',label:'Reveal all',under:'Everything',run:()=>fog(false)},
         {icon:'cloud-fog',label:'Hide all',run:()=>fog(true)},
       ]},
@@ -950,17 +955,17 @@
     const group=rail.find(g=>g.id===(gridOpen?'grid':homes[tool]??tool.toLowerCase()));
     const hint=aligning?'Drag along '+span+' printed squares.':gridOpen?'Line it up with your map.':
       loop.length?'Click the next corner. Enter to finish.':
-      fogging?(tool==='Reveal'&&!covered(scene)?'No hidden areas.':reaches.find(r=>r[0]===reach)![2]):
+      fogging?(tool==='Reveal'&&!covered(scene)?'No hidden areas.':fogTools.find(r=>r[0]===reach)![2]):
       tool==='Area'?(drawn&&!drag?'Keep it, or drag a new one.':'Drag to draw it.'):
       bending?'Move to bend it, then click.':
       tool==='Wall'?(build==='room'?'Drag a box.':build==='round'?'Drag out from the middle.':build==='curve'?'Drag from one end to the other.':chain?'Click the next corner. Right-click to stop.':'Click each corner.'):
       tool==='Edit'?(!scene.walls.length?'Draw a wall first.':pickedPart?'Drag a square handle to move an end. Shift-click to pick more.':'Click a wall, or drag along it to pick a part.'):
       tool==='Door'?'Click a wall, or drag along it.':
       tool==='Party'?(scene.party?'Drag it, or use the arrow keys.':'Click where they are.'):
-      tool==='Note'?'Click a square, corner or line. Only you see it.':
+      tool==='Note'?'Click the map to add a private note.':
       tool==='Remove'?'Click anything to remove it. Ctrl+Z brings it back.':'Drag to measure.';
     return {icon:tool==='Note'?noteKinds[noteKind].icon:tool==='Hide'?'eye-off':tool==='Reveal'?'eye':group?.icon??'hand',hint,
-      name:gridOpen?'Grid':fogging?tool+' · '+reaches.find(r=>r[0]===reach)![1]:tool==='Area'?kinds.find(k=>k[0]===kind)![1]:building?builds.find(b=>b.on())!.label:tool==='Note'?noteKinds[noteKind].label:tool,
+      name:gridOpen?'Grid':fogging?tool+' · '+fogTools.find(r=>r[0]===reach)![1]:tool==='Area'?kinds.find(k=>k[0]===kind)![1]:building?builds.find(b=>b.on())!.label:tool==='Note'?noteKinds[noteKind].label:tool,
       picks:gridOpen||shelf&&shelf===group?.id?[]:group?.items?.filter(i=>i.pick)??[]};
   });
   const hasOptions=$derived(gridOpen||['Area','Party'].includes(tool)||fogging&&(reach==='brush'||tool==='Reveal'&&!covered(scene))||tool==='Wall'||tool==='Door'&&!!scene.walls.length);
@@ -985,10 +990,11 @@
       <label>Squares <input type="number" min="1" max="200" bind:value={span}/></label>
       <button class="btn small" onclick={()=>aligning=false}>Cancel</button>
     {:else}
-      <label>Squares across <input type="number" min="2" max="200" step="any" value={+scene.grid.toFixed(2)} onchange={e=>{const n=+e.currentTarget.value;if(n>=2&&n<=200){scene.grid=n;save()}else e.currentTarget.value=String(+scene.grid.toFixed(2))}}/></label>
+      <label>Grid type <select aria-label="Grid type" value={scene.gridKind} onchange={e=>{scene.gridKind=e.currentTarget.value==='hex'?'hex':'square';scene.show=true;save()}}><option value="square">Square</option><option value="hex">Hex</option></select></label>
+      <label>{hex?'Hexes':'Squares'} across <input type="number" min="2" max="200" step="any" value={+scene.grid.toFixed(2)} onchange={e=>{const n=+e.currentTarget.value;if(n>=2&&n<=200){scene.grid=n;save()}else e.currentTarget.value=String(+scene.grid.toFixed(2))}}/></label>
       <label>Left, right <input type="range" min="-50" max="50" step="any" bind:value={scene.dx} onchange={save}/></label>
       <label>Up, down <input type="range" min="-50" max="50" step="any" bind:value={scene.dy} onchange={save}/></label>
-      <button class="btn small primary" title="Drag along a few squares printed on the map" onclick={()=>{if(!(span>=1&&span<=200))span=5;aligning=true}}>Match the map</button>
+      {#if !hex}<button class="btn small primary" title="Drag along a few squares printed on the map" onclick={()=>{if(!(span>=1&&span<=200))span=5;aligning=true}}>Match the map</button>{/if}
       <button class="btn small" onclick={openSettings}>More</button>
     {/if}
   {:else if fogging&&tool==='Reveal'&&!covered(scene)}
@@ -1029,9 +1035,7 @@
       onwheel={e=>{e.preventDefault();if(!drag)scale(zoomFactor(e,table.zoomSpeed/100),point(e))}}>
       <svg class="glide" viewBox="0 0 1200 {height}" width={1200*drawnAt} height={height*drawnAt} style:transform={glide}>
       <defs>
-        <pattern id="squares" patternUnits="userSpaceOnUse" width={size} height={size} x={scene.dx*size/100} y={scene.dy*size/100}>
-          <path d={'M0 '+size+' V0 H'+size} fill="none" stroke={scene.gridInk||(image?'var(--on-art)':'var(--ink)')} stroke-width={size*.046*scene.gridWidth/100} opacity={scene.opacity/100}/>
-        </pattern>
+        <GridPattern id="squares" {scene} ink={(image?'var(--on-art)':'var(--ink)')}/>
         <pattern id="veil" patternUnits="userSpaceOnUse" width={size*.4} height={size*.4} patternTransform="rotate(45)">
           <rect width={size*.4} height={size*.4} fill="var(--mat-dark)" fill-opacity={table.shade/100}/>
           <line x1="0" y1="0" x2="0" y2={size*.4} stroke="var(--brass)" stroke-opacity=".3" stroke-width={size*.07}/>
@@ -1090,13 +1094,13 @@
         <g class="measured" pointer-events="none" stroke="var(--accent)" stroke-width={size*.04}>
           <circle cx={line.a.x} cy={line.a.y} r={size*.13} fill="var(--bg-note)"/>
           {#each pathCells(line.a,line.b,scene) as p}
-            <rect x={p.x-size/2} y={p.y-size/2} width={size} height={size} fill="var(--brass)" fill-opacity=".5"/>
+            {#if hex}<path d={shapePath(hexCorners(p,size))} fill="var(--brass)" fill-opacity=".5"/>{:else}<rect x={p.x-size/2} y={p.y-size/2} width={size} height={size} fill="var(--brass)" fill-opacity=".5"/>{/if}
           {/each}
         </g>
       {/if}
       {#if landing}
         {@const wide=size*(drag?.party?1:selected?.cells??1)}
-        <rect x={landing.x-wide/2} y={landing.y-wide/2} width={wide} height={wide} rx={size*.08} pointer-events="none" fill="var(--brass)" fill-opacity=".22" stroke="var(--brass)" stroke-opacity=".8" stroke-width={size*.035}/>
+        {#if hex}<path d={shapePath(hexCorners(landing,wide))} pointer-events="none" fill="var(--brass)" fill-opacity=".22" stroke="var(--brass)" stroke-opacity=".8" stroke-width={size*.035}/>{:else}<rect x={landing.x-wide/2} y={landing.y-wide/2} width={wide} height={wide} rx={size*.08} pointer-events="none" fill="var(--brass)" fill-opacity=".22" stroke="var(--brass)" stroke-opacity=".8" stroke-width={size*.035}/>{/if}
       {/if}
       {#each pile as t (t.id)}
         {@const c=initiative.find(t.combat)}
@@ -1207,7 +1211,7 @@
   </div>
   {#if settings}
     <VttSettings bind:scene own={typeof app.settings[ownScenery]==='string'?app.settings[ownScenery] as string:''} {save} {basics} onclose={()=>settings=false}
-      align={()=>{mode('Move');settings=false;gridOpen=aligning=true}}
+      align={()=>{mode('Move');settings=false;gridOpen=true;aligning=!hex}}
       start={()=>app.setSetting('vttStartV1',startFrom($state.snapshot(scene))).then(()=>app.notify('New battlemaps will use these settings.')).catch(()=>app.notify('Could not save that.','error'))}/>
   {/if}
   {#if (listing||selected||note||chosen)&&!tv.panel&&!settings}

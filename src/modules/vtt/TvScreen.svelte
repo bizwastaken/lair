@@ -1,4 +1,5 @@
 <script lang="ts">
+  import GridPattern from './GridPattern.svelte';
   // Everything here is seen by the players. Never add tokens, names, the DM's notes, the party marker or
   // wall lines over map art: they give away what the fog is hiding.
   import {tv} from './tv.svelte';
@@ -33,9 +34,7 @@
     {/if}
     <svg viewBox={view}>
       <defs>
-        <pattern id="tv-squares" patternUnits="userSpaceOnUse" width={size} height={size} x={scene.dx*size/100} y={scene.dy*size/100}>
-          <path d={'M0 '+size+' V0 H'+size} fill="none" stroke={scene.gridInk||(tv.image?'#fff4da':'#33251a')} stroke-width={size*.046*scene.gridWidth/100} opacity={scene.opacity/100}/>
-        </pattern>
+        <GridPattern id="tv-squares" {scene} ink={(tv.image?'#fff4da':'#33251a')}/>
         <clipPath id="tv-edge"><rect width="1200" height={tv.height}/></clipPath>
       </defs>
       <g transform={turn}>

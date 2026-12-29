@@ -15,6 +15,7 @@
   .group>h3{margin:0 0 8px}
   h3 :global(svg){color:var(--accent)}
   p{max-width:68ch;margin:-3px 0 9px;font:13px/1.5 var(--font-ui);color:var(--ink-2)}
-  .plate{padding:0 16px;border:1px solid var(--line);border-radius:max(6px,var(--radius));background:color-mix(in srgb,var(--bg-raised) 62%,transparent)}
+  .plate{padding:0 16px;border:1px solid var(--line);border-radius:var(--radius);background:color-mix(in srgb,var(--bg-raised) 62%,transparent)}
+  @container(max-width:520px){.plate{padding-inline:12px}}
   .plate>:global(:first-child),.plate>:global(:first-child>.row:first-child){border-top:0}
 </style>

@@ -11,7 +11,7 @@
   const shown=$derived(CORE_MODULES.filter(m=>(m.name+' '+m.text+' '+m.group).toLowerCase().includes(wanted)));
 </script>
 <h2>Built-in modules</h2>
-<p class="lead">These are the tools that come with Gamemaster. Switch off any this campaign doesn’t use, and they disappear from menus and search. Nothing you made with them is deleted.</p>
+<p class="lead">Choose which tools appear in this campaign. Turning off a tool keeps its data and settings.</p>
 {#if !query}<input class="input" type="search" placeholder="Find a module…" aria-label="Find a module" bind:value={filter}/>{/if}
 {#each ['Table','Preparation','World','Reference'] as group}
   {@const list=shown.filter(m=>m.group===group)}
@@ -29,8 +29,15 @@
     </Group>
   {/if}
 {/each}
+{#if !shown.length}<p class="lead">No modules match your search.</p>{/if}
 <style>
   .module{display:flex;align-items:center;gap:13px;padding:11px 0;border-top:1px solid var(--line);font-size:14px}
+  @container(max-width:530px){
+    .module{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:8px}
+    .module .name{grid-column:2}
+    .module .btn{grid-row:2;grid-column:2;justify-self:start}
+    .module :global([role=switch]),.module .core{grid-column:3;grid-row:1}
+  }
   .icon{color:var(--accent)}
   .core{display:flex;align-items:center;gap:5px;font-size:12px;color:var(--ink-3)}
   .off .icon,.off .name{color:var(--ink-3)}

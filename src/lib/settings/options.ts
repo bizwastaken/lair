@@ -15,15 +15,15 @@ export const OPTIONS:Option[]=[
   {tab:'general',section:'Notes',key:'confirmDelete',label:'Ask before deleting a note',hint:'You can restore deleted notes from Note history.'},
 
   {tab:'editor',section:'While you write',key:'formatBar',label:'Formatting bar',hint:'Show formatting buttons when you select text.'},
-  {tab:'editor',section:'While you write',key:'autoPair',label:'Close brackets and quotation marks',hint:'Type the first one and the second is added for you. Works for ** bold and _ italics too.'},
+  {tab:'editor',section:'While you write',key:'autoPair',label:'Close brackets and quotation marks',hint:'Automatically add the closing character when you type a bracket, quotation mark or formatting pair.'},
   {tab:'editor',section:'While you write',key:'spellcheck',label:'Check spelling',hint:'Uses the languages set up on this computer.'},
   {tab:'editor',section:'Opening and creating',key:'openLocked',label:'Open existing notes locked',hint:'Prevents accidental changes. Unlock a note to edit it. New notes always open for editing.'},
-  {tab:'editor',section:'Opening and creating',key:'newNoteType',label:'Default note type for new links',hint:'Chosen first when you make a note from a link.'},
+  {tab:'editor',section:'Opening and creating',key:'newNoteType',label:'Default note type for new links',hint:'Select the note type suggested when you follow a link to a new note.'},
 
   {tab:'core:initiative',section:'Tracker',key:'fightRows',label:'Initiative list size',choices:[['small','Small'],['normal','Normal'],['large','Large']]},
   {tab:'core:initiative',section:'Tracker',key:'fightBudget',label:'Show encounter difficulty',hint:'Display the difficulty and total experience points (XP) above the initiative list.'},
   {tab:'core:initiative',section:'Turns',key:'skipFallen',label:'Skip creatures with no hit points',hint:'Creatures with 0 hit points lose their turn. Player characters still take theirs.'},
-  {tab:'core:initiative',section:'Turns',store:'world',key:'initiativeTogether',label:'Share initiative for identical creatures',hint:'Roll once for all creatures of the same kind. For example, four wolves would act on the same turn number.'},
+  {tab:'core:initiative',section:'Turns',store:'world',key:'initiativeTogether',label:'Share initiative for identical creatures',hint:'Roll once for all creatures of the same kind. Identical creatures act on the same initiative count.'},
 
   {tab:'core:creatures',key:'creatureFollow',label:'Follow initiative turns',hint:'Show the current creature’s stat block. During a player’s turn, show the next creature.'},
   {tab:'core:creatures',also:['core:statblocks','core:compendium'],section:'Stat blocks',key:'statText',label:'Text size',unit:'%'},

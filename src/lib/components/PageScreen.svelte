@@ -63,6 +63,15 @@
   }
   let showProps = $state(false);
   let referenceOpen=$state(false);
+  const propertiesKey=$derived('hideProperties.'+id);
+  const hideProperties=$derived(app.settings[propertiesKey]===true);
+  function toggleProperties(){
+    menu=false;
+    showProps=false;
+    editingFact='';
+    referenceOpen=hideProperties;
+    void app.setSetting(propertiesKey,!hideProperties).catch(()=>app.notify('Could not save the properties display preference.','error'));
+  }
   let overImage=$state(false);
   let menu = $state(false);
 
@@ -521,10 +530,11 @@
         <button class="ib" title="Close split view" onclick={() => app.joinPanes()}><Icon name="x" size={15} /></button>
       {/if}
       <button class="ib" disabled={locked} class:on={page.pinned} title={page.pinned ? 'Unpin' : 'Pin to sidebar'} onclick={togglePin}><Icon name="pin" size={15} /></button>
-      {#if !locked||(!popped&&!secondary)}<div class="more">
+      <div class="more">
         <button class="ib" title="More" aria-expanded={menu} onclick={() => (menu = !menu)}><Icon name="ellipsis" size={15} /></button>
         {#if menu}
           <div class="menu">
+            <button onclick={toggleProperties}><Icon name="panel-right" size={14}/>{hideProperties?'View properties':'Hide properties'}</button>
             {#if !popped&&!secondary}
               <button onclick={()=>{menu=false;openBeside()}}><Icon name="columns-2" size={14}/>{app.split?'Close split view':'Split view'}</button>
             {/if}
@@ -554,7 +564,6 @@
           </div>
         {/if}
       </div>
-      {/if}
     </header>
 
     <header class="note-heading" class:illustrated={showCover}>
@@ -579,7 +588,7 @@
         <textarea class="summary" readonly={locked} rows="1" use:grow bind:value={page.summary} oninput={touch} placeholder="Add a one-line summary" aria-label="Summary"></textarea>
       </div>
 
-      <div class="art-body">
+      <div class="art-body" class:writing={hideProperties}>
         <article class="doc">
           {#if ['creature','item'].includes(kind)&&!app.playerView&&tab==='page'}
             {#key page.id}<NoteReference id={page.id} title={page.title} {kind} choose={!locked}/>{/key}
@@ -591,7 +600,7 @@
             {#if app.moduleOn('scenes')}{#key page.id}<SessionScenes pageId={page.id} {locked}/>{/key}{/if}
             <SessionEncounters pageId={page.id} reading={locked}/>
           {/if}
-          {#if showProps && !locked}
+          {#if !hideProperties && showProps && !locked}
             <section class="props">
               <div class="props-head">
                 <span>Properties</span>
@@ -644,6 +653,7 @@
         </article>
 
         <aside class="side">
+          {#if !hideProperties}
           <!-- The infobox: picture and facts at a glance, like a wiki article. -->
           <button class="reveal" aria-expanded={referenceOpen} onclick={()=>referenceOpen=!referenceOpen}><Icon name={type?.icon??'book-open'} size={15}/>{visibleSubtype||type?.name} · {referenceOpen?'Hide':'Show'} infobox<Icon name={referenceOpen?'chevron-down':'chevron-right'} size={15}/></button>
           <section class="infobox" class:referenceOpen aria-label="Infobox">
@@ -764,13 +774,21 @@
             </div>
           </section>
 
-          {#if outline.length > 0 && tab === 'page' && !secondary}
-            <nav class="outline" aria-label="Contents">
-              <span class="ol-head">Contents</span>
+          {/if}
+          {#if outline.length && tab === 'page' && !secondary}
+            {#snippet links()}
+              <nav class="outline" aria-label="Contents">
+              {#if !hideProperties}<span class="ol-head">Contents</span>{/if}
               {#each outline as h,i}
                 <button class:sub={h.level > 2} onclick={() => editor?.jump(h.start)}><small>{String(i+1).padStart(2,'0')}</small>{h.text}</button>
               {/each}
             </nav>
+            {/snippet}
+            {#if hideProperties}
+              <details class="inline-contents"><summary>Contents</summary>{@render links()}</details>
+            {:else}
+              {@render links()}
+            {/if}
           {/if}
         </aside>
       </div>
@@ -845,6 +863,8 @@
     top: 34px;
     z-index: 20;
     min-width: 230px;
+    max-height: min(70cqh, 640px);
+    overflow-y: auto;
     padding: 6px;
     background: var(--bg-raised);
     border: 1px solid var(--line-strong);
@@ -947,6 +967,12 @@
     gap: 40px;
     align-items: start;
   }
+  .art-body.writing { grid-template-columns:minmax(0,1fr); gap:0 }
+  .writing .doc { --text-width:100%; max-width:none }
+  .writing .side { grid-row:1 }
+  .inline-contents { margin-bottom:12px;font-size:13px;color:var(--ink-2) }
+  .inline-contents summary { cursor:pointer }
+  .inline-contents .outline { display:flex;margin-top:8px }
   .doc {
     min-width: 0;
     max-width: var(--text-width);

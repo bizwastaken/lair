@@ -10,6 +10,7 @@
   import {sceneryPicture} from '../../modules/vtt/scenery';
   import {onPixel} from '../screenFit';
   import MapContents from './MapContents.svelte';
+  import MapGridOptions from './MapGridOptions.svelte';
   import MapGrid from './MapGrid.svelte';
   import {forPlayers,playerMap} from './playerMap';
   import {readTable} from '../../modules/vtt/tablePrefs';
@@ -1692,6 +1693,9 @@
           <div class="section-head"><h3 class="display">Map settings</h3>
             <button class="btn icon small ghost" title="Close map settings" onclick={()=>panel=''}><Icon name="x" size={16}/></button>
           </div>
+          <span class="label">Grid</span>
+          <MapGridOptions bind:data={map.data} {touch}/>
+          <span class="label">Map details</span>
           <button class="btn small" onclick={changeImage}><Icon name="image-plus" size={14}/>Change picture</button>
           <label>Category<input class="input" aria-label="Map category" placeholder="Choose or type a category" list="map-categories" bind:value={map.data.category} oninput={touch}/></label>
           <datalist id="map-categories">{#each categories as c}<option value={c}></option>{/each}</datalist>

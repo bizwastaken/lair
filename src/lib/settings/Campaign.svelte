@@ -17,7 +17,7 @@
         <Row label="Length">
           <span class="length"><Icon name="lock" size={14}/>{kindName(app.kind)}</span>
         </Row>
-        <Row label="Show DM secrets on pages" hint="Turn this off before you share your screen, and lock the note. Editing a hidden secret reveals its text.">
+        <Row label="Show DM secrets on pages" hint="To hide secrets while sharing your screen, turn this off and lock the note. Editing a secret reveals its text.">
           <Switch on={app.settings.showSecrets !== false} label="Show DM secrets on pages" change={on=>app.setSetting('showSecrets',on)}/>
         </Row>
       </Group>

@@ -39,14 +39,15 @@
 </Row>
 <style>
   select{width:auto;min-width:170px}
-  .segments{display:flex;border:1px solid var(--line-strong);border-radius:var(--radius-sm);overflow:hidden}
-  .segments button{padding:7px 13px;font:500 13px var(--font-ui);color:var(--ink-2);white-space:nowrap}
+  .segments{display:flex;flex-wrap:wrap;border:1px solid var(--line-strong);border-radius:var(--radius-sm);overflow:hidden}
+  .segments button{flex:auto;padding:7px 11px;font:500 13px var(--font-ui);color:var(--ink-2);white-space:nowrap}
   .segments button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink)}
   .segments button[aria-pressed=false]:hover{background:var(--accent-soft)}
   .many{display:flex;flex-wrap:wrap;gap:6px}
   .many button{display:flex;align-items:center;gap:5px;padding:5px 11px;border:1px solid var(--line-strong);border-radius:20px;font:500 12.5px var(--font-ui);color:var(--ink-2)}
   .many button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
   .many button[aria-pressed=false]:hover{background:var(--accent-soft)}
+  @container(max-width:460px){.segments button{padding:6px 9px;font-size:12px}}
   output{min-width:52px;text-align:right;font-size:13px;font-variant-numeric:tabular-nums;color:var(--ink-2)}
   input[type=range]{width:150px}
 </style>

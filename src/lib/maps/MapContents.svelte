@@ -1,6 +1,7 @@
 <script lang="ts">
   // Everything on a map in one list: places, routes, territories and what is laid over the picture.
   import type {MapPin,WorldMap} from '../types';
+  import MapGridOptions from './MapGridOptions.svelte';
   import Switch from '../settings/Switch.svelte';
   import Icon from '../components/Icon.svelte';
   import {showMenu,type MenuItem} from '../contextmenu.svelte';
@@ -54,11 +55,6 @@
       {label:'Delete',icon:'trash-2',danger:true,confirm:true,run:()=>{remove();touch()}}
     ];
     showMenu(e,items);
-  }
-  const unit=$derived(data.scale?.unit);
-  function grid(kind:string){
-    data.grid=kind?{size:data.scale?Number((data.scale.perWidth/24).toPrecision(1)):4,opacity:35,...data.grid,kind:kind as 'square'|'hex'}:undefined;
-    touch();
   }
 </script>
 
@@ -164,24 +160,14 @@
     <label><span>Fog of war</span><Switch label="Fog of war" on={!!data.mist?.on} change={mist}/></label>
     {#if data.mist?.on}<button class="link" onclick={paint}>Paint</button>{/if}
   </div>
-  <div class="pair">
-    <label>Light
-      <select class="input" aria-label="Light" value={data.light??''} onchange={e=>{data.light=e.currentTarget.value==='dusk'?'dusk':e.currentTarget.value==='night'?'night':undefined;touch()}}><option value="">Day</option><option value="dusk">Dusk</option><option value="night">Night</option></select>
-    </label>
-    <label>Grid
-      <select class="input" aria-label="Grid" value={data.grid?.kind??''} onchange={e=>grid(e.currentTarget.value)}><option value="">None</option><option value="hex">Hexes</option><option value="square">Squares</option></select>
-    </label>
-  </div>
-  {#if data.grid}
-    <div class="pair">
-      <label>Cell width ({unit??'%'})<input class="input" type="number" min=".001" step="any" value={data.grid.size}
-        onchange={e=>{const v=e.currentTarget.valueAsNumber;if(v>0&&Number.isFinite(v)){data.grid!.size=v;touch()}else e.currentTarget.value=String(data.grid!.size)}}/></label>
-      <label>Grid opacity<input type="range" min="10" max="90" bind:value={data.grid.opacity} oninput={touch}/></label>
-    </div>
-  {/if}
+  <label class="setting">Light
+    <select class="input" aria-label="Light" value={data.light??''} onchange={e=>{data.light=e.currentTarget.value==='dusk'?'dusk':e.currentTarget.value==='night'?'night':undefined;touch()}}><option value="">Day</option><option value="dusk">Dusk</option><option value="night">Night</option></select>
+  </label>
+  <h4>Grid</h4>
+  <MapGridOptions bind:data {touch}/>
   <div class="setting scale">
     <span>Map scale</span>
-    <button class="link" title="Set map scale" onclick={scale}>{data.scale?Number(data.scale.perWidth.toPrecision(4))+' '+unit+' wide':'Set scale'} <Icon name="pencil" size={13}/></button>
+    <button class="link" title="Set map scale" onclick={scale}>{data.scale?Number(data.scale.perWidth.toPrecision(4))+' '+data.scale.unit+' wide':'Set scale'} <Icon name="pencil" size={13}/></button>
   </div>
 
   <h4>Party</h4>
@@ -239,8 +225,4 @@
   .setting:has(:disabled){cursor:default;color:var(--ink-2)}
   .link{flex:none;gap:7px;color:var(--accent);padding:4px 0;font-weight:550}
   .link:hover{text-decoration:underline}
-  .pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:6px 0}
-  .pair label{display:grid;gap:5px;align-content:end;min-width:0}
-  .pair input,.pair select{width:100%;min-width:0;height:31px;padding:0 8px;font-size:13px;margin:0}
-  .pair input[type=range]{padding:0}
 </style>

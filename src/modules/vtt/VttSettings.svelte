@@ -24,6 +24,7 @@
   const open=(id:typeof last)=>{part=last=id};
   const set=(next:Partial<Scene>)=>{Object.assign(scene,next);save()};
   const inks:[string,string][]=[['Automatic',''],['White','#ffffff'],['Black','#15110d'],['Red','#a3342a'],['Blue','#2f5f94'],['Gold','#d9a441']];
+  const hex=$derived(scene.gridKind==='hex');
   const far=$derived(scene.unit==='m'?18:60);
   const backgrounds=$derived<[string,string,string][]>([...Object.entries(sceneries).map(([id,[name]])=>[id,name,sceneryThumb(id)] as [string,string,string]),
     ...(own?[['own','Your picture',own] as [string,string,string]]:[]),['map','Parchment','']]);
@@ -50,16 +51,17 @@
   </div>
   <div class="page" role="tabpanel" id={uid+'page'} aria-labelledby={uid+part}>
     {#if part==='grid'}
-      <Row label="Match the grid to the map" hint="If the picture already has squares, drag along a few of them to line the grid up."><button class="btn small primary" onclick={align}>Match grid</button></Row>
+      <Row label="Grid type">{@render pick('Grid type',scene.gridKind,[['square','Square'],['hex','Hex']],v=>set({gridKind:v as Scene['gridKind'],show:true}))}</Row>
+      <Row label="Grid alignment" hint={hex?'Adjust the number of hexes across the map and shift the grid to align it.':'Trace a row of printed squares to match the grid to the map.'}><button class="btn small" onclick={align}>{hex?'Adjust grid':'Match grid'}</button></Row>
       <Row label="Show grid lines"><Switch label="Show grid lines" on={scene.show} change={show=>set({show})}/></Row>
       {#if scene.show}
         <Row label="Line colour"><span class="inks">{#each inks as [name,ink]}<button type="button" title={name} aria-label={name} aria-pressed={scene.gridInk===ink} class:auto={!ink} style:background={ink||undefined} onclick={()=>set({gridInk:ink})}></button>{/each}</span></Row>
         <Row label="Line strength">{@render slide('Line strength',scene.opacity,[5,100,5],['Faint','Solid'],n=>scene.opacity=n)}</Row>
       {/if}
-      <Row label="Snap to squares" hint="Tokens and the party stop in the middle of a square. Hold Alt while dragging to place them freely."><Switch label="Snap to squares" on={scene.snap} change={snap=>set({snap})}/></Row>
-      <Row label="One square is"><input type="number" aria-label="Size of one square" min=".1" step="any" value={scene.feet} onchange={e=>{const n=e.currentTarget.valueAsNumber;if(n>=.1)set({feet:n});else e.currentTarget.value=String(scene.feet)}}/>
+      <Row label="Snap to grid" hint="Centre tokens on the grid. Hold Alt while dragging to place them freely."><Switch label="Snap to grid" on={scene.snap} change={snap=>set({snap})}/></Row>
+      <Row label={hex?"Distance per hex":"Distance per square"}><input type="number" aria-label={hex?"Size of one hex":"Size of one square"} min=".1" step="any" value={scene.feet} onchange={e=>{const n=e.currentTarget.valueAsNumber;if(n>=.1)set({feet:n});else e.currentTarget.value=String(scene.feet)}}/>
         {@render pick('Units',scene.unit,[['ft','Feet'],['m','Metres']],v=>set(changeUnit(scene,v as Scene['unit'])))}</Row>
-      <Row label="Moving diagonally" hint={scene.diagonal==='single'?'Every diagonal square costs the same as a straight one.':'Every second diagonal square costs double.'}>{@render pick('Moving diagonally',scene.diagonal,[['single',scene.feet+' '+scene.unit],['alternating',`${scene.feet}, then ${+(scene.feet*2).toFixed(2)} ${scene.unit}`]],v=>set({diagonal:v as Scene['diagonal']}))}</Row>
+      {#if !hex}<Row label="Moving diagonally" hint={scene.diagonal==='single'?'Every diagonal square costs the same as a straight one.':'Every second diagonal square costs double.'}>{@render pick('Moving diagonally',scene.diagonal,[['single',scene.feet+' '+scene.unit],['alternating',`${scene.feet}, then ${+(scene.feet*2).toFixed(2)} ${scene.unit}`]],v=>set({diagonal:v as Scene['diagonal']}))}</Row>{/if}
     {:else if part==='party'}
       <Row label="How far the party sees" hint="Fog clears up to this distance.">
         {#if scene.sight}<input type="number" aria-label="How far the party sees" min="1" step={scene.unit==='m'?1.5:5} value={scene.sight} onchange={e=>{const n=e.currentTarget.valueAsNumber;if(n>0)set({sight:n});else e.currentTarget.value=String(scene.sight)}}/><span class="unit">{scene.unit}</span>{/if}

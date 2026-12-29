@@ -4,7 +4,7 @@ import type {MapPin,WorldMap} from '../types';
 import {curve} from './routes.ts';
 import {labelPoint} from './atlas.ts';
 import {drawMist,explored,toneOf} from './mist.ts';
-import {inRange,labelLayout,textEdge,textInk,textSizes,type finishes} from './cartography.ts';
+import {gridTile,inRange,labelLayout,textEdge,textInk,textSizes,type finishes} from './cartography.ts';
 
 /** The parts of a map the players may see. */
 export function forPlayers(data:WorldMap['data']){
@@ -41,6 +41,17 @@ export async function playerMap(src:string,moves:boolean,data:WorldMap['data'],p
   canvas.width=w;canvas.height=h;
   const pen=canvas.getContext('2d')!;
   if(!moves)pen.drawImage(picture,0,0,w,h);
+  if(data.grid){
+    const cell=data.grid.size/(data.scale?.perWidth??100)*w;
+    if(cell>=7&&Number.isFinite(cell)){
+      const tile=gridTile(data.grid.kind,cell),path=new Path2D(tile.d),lines=new Path2D();
+      for(let y=0;y<h;y+=tile.h)for(let x=0;x<w;x+=tile.w)lines.addPath(path,new DOMMatrix().translate(x,y));
+      pen.save();
+      pen.globalAlpha=data.grid.opacity/100;
+      pen.stroke(lines);
+      pen.restore();
+    }
+  }
   const tone=toneOf(picture);
   picture.close();
   const u=Math.max(w,h)/1600,css=getComputedStyle(document.documentElement);
