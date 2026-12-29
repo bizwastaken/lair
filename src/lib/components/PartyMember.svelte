@@ -3,7 +3,7 @@
   import {app} from '../store.svelte';
   import {api} from '../api';
   import {linkTitle,extractLinks} from '../links';
-  import {personalGoal} from '../partyGoals';
+  import {personalGoals} from '../partyGoals';
   import {describeRelation} from '../connections';
   import {sameEntry,type Entry,type Thread} from '../party';
   import type {Page,PageSummary,Relation} from '../types';
@@ -39,12 +39,19 @@
   const fields=$derived(note?.props??{});
   const fact=(key:string)=>linkTitle(String(fields[key]??'').trim());
   const identity=$derived([fact('ancestry'),fact('role')||fact('calling')||fact('class')].filter(Boolean).join(' · '));
+  // The same facts for everyone, never the note's own description: that can be about anything.
+  const details=$derived([
+    fact('level')&&'Level '+fact('level'),
+    fact('age')&&'Age '+fact('age'),
+    fact('pronouns'),
+    (fact('played_by')||fact('player'))&&'Played by '+(fact('played_by')||fact('player')),
+  ].filter(Boolean).join(' · '));
   const where=$derived(fact('location'));
   const place=$derived(app.pageByTitle.get(where.toLowerCase()));
   const initials=$derived(member.title.trim().split(/\s+/).slice(0,2).map(word=>word[0]).join('').toUpperCase());
   const name=(entry:Entry)=>(entry.note&&app.pageById.get(entry.note)?.title)||entry.name;
   const open=$derived(goals.filter(g=>!g.done));
-  const story=$derived(personalGoal(note));
+  const story=$derived(personalGoals(note));
   const ties=$derived.by(()=>{
     const result=new Map<string,string>();
     for(const r of relations){
@@ -148,17 +155,23 @@
           {/if}
         </div>
       {/if}
-      {#if member.summary}<p>{member.summary}</p>{/if}
+      {#if details}<p>{details}</p>{/if}
       {#if active!==-1}
         <div class="goal">
           {@render mark(active)}
           <button title={name(goals[active])} onclick={()=>show('objectives')}><span>{name(goals[active])}</span></button>
           {#if open.length>1}<button class="more" onclick={()=>show('objectives')}>+{open.length-1}</button>{/if}
         </div>
-      {:else if story||personal.length}
-        <button class="source" onclick={()=>show(story?'story':'objectives')}>
-          <Icon name={story?'feather':'scroll-text'} size={14}/><span>{story||personal[0].title}</span>
-        </button>
+      {:else if story.length||personal.length}
+        {@const view=story.length?'story':'objectives'}
+        {@const first=story[0]??personal[0].title}
+        {@const more=(story.length||personal.length)-1}
+        <div class="goal hint">
+          <button class="source" title={first} onclick={()=>show(view)}>
+            <Icon name={story.length?'feather':'scroll-text'} size={14}/><span>{first}</span>
+          </button>
+          {#if more}<button class="more" aria-label={more+' more for '+member.title} onclick={()=>show(view)}>+{more}</button>{/if}
+        </div>
       {/if}
       {#if failed}<button onclick={()=>retry++}>Couldn’t load details. Retry</button>{/if}
       <div class="actions">
@@ -225,9 +238,9 @@
         </section>
       {:else}
         <section>
-          {#if story}
-            <h3>Unfinished business</h3>
-            <p class="excerpt">{story}</p>
+          {#if story.length}
+            <h3>Goals</h3>
+            {#each story as goal}<p class="excerpt">{goal}</p>{/each}
           {:else if member.summary}
             <p class="excerpt">{member.summary}</p>
           {/if}
@@ -268,6 +281,8 @@
   .source,.goal button:not(.mark,.more){font:italic 16px/1.3 var(--font-display);color:var(--ink-2);min-width:0}
   .source :global(svg),.task :global(svg),.reference :global(svg){flex:none;color:var(--accent)}
   .source span,.goal button:not(.mark) span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .hint{margin-left:0}
+  .more{flex:none;white-space:nowrap}
   .actions{padding-top:4px;margin-top:auto}
   .actions button{font-size:12px;padding:2px 0}
   .mark{padding:4px}
@@ -293,7 +308,8 @@
   h3{font-size:21px;margin-right:auto}
   h4{font:600 11px var(--font-ui);color:var(--ink-2);letter-spacing:.095em;text-transform:uppercase;margin:24px 0 3px}
   dialog p{display:block;margin:10px 0 0;color:var(--ink-2)}
-  .excerpt{font:italic 18px/1.5 var(--font-display);margin:8px 0 22px}
+  .excerpt{font:italic 18px/1.5 var(--font-display);margin:8px 0 0}
+  .excerpt+h3{margin-top:22px}
   .task,.reference{border-bottom:1px solid var(--line);padding:8px 0;gap:5px;min-height:46px}
   .task:last-child,.reference:last-child{border:0}
   .task .tool :global(svg){color:inherit}

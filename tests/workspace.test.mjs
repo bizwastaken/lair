@@ -142,11 +142,16 @@ test('deleting a note clears both panes, stale selections, pins and reopen histo
   assert.equal(t.active,null);
 });
 
-import { personalGoal } from '../src/lib/partyGoals.ts';
+import { personalGoal, personalGoals } from '../src/lib/partyGoals.ts';
 test('party goals surface active lines and aliases from a character note',()=>{
   const body='## Goals\n- [x] Done\n- [ ] Find [[Aster|the guide]]\n## Notes\nStay here';
   assert.equal(personalGoal({props:{},body}),'Find the guide');
   assert.equal(personalGoal({props:{objective:'Keep watch'},body}),'Keep watch');
+});
+test('each goal on a character note stays separate, and wrapped writing stays whole',()=>{
+  const goals=body=>personalGoals({props:{},body});
+  assert.deepEqual(goals('## Goals\n**Short-term**\n\n- [ ] Find his sister\n- [ ] Get revenge\n\n**Long-term**\n\n- [x] Leave home\n- [ ] Buy a farm'),['Find his sister','Get revenge','Buy a farm']);
+  assert.deepEqual(goals('## Goals\nWants to go home\nbefore winter.\n\nMisses the sea.'),['Wants to go home before winter.','Misses the sea.']);
 });
 
 import {BUILTIN_TEMPLATES} from '../src/lib/templates.ts';
