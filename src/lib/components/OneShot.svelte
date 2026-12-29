@@ -26,8 +26,7 @@
   import LinkInput from './LinkInput.svelte';
   import OneShotText from './OneShotText.svelte';
 
-  let {page=$bindable(),locked,touch,settleName,toggle,renderBlock,openTitle,setCover,cover,facts,more,showMap}:{
-    showMap?:()=>void;
+  let {page=$bindable(),locked,touch,settleName,toggle,renderBlock,openTitle,setCover,cover,facts,more}:{
     page:Page;locked:boolean;touch:()=>void;settleName:()=>void;toggle:()=>void;
     renderBlock:(md:string)=>string;openTitle:(title:string,e:MouseEvent)=>void;
     setCover:(url:string|null)=>void;cover?:string;facts:Field[];more:Snippet;
@@ -207,7 +206,6 @@
 
   <nav aria-label="Scenes" bind:this={bar}>
     <div class="steps">
-      {#if showMap}<button class="plus" onclick={showMap}><Icon name="clapperboard" size={15}/>Scene map</button>{/if}
       <div class="step"><button class:on={at==='opening'} aria-current={at==='opening'?'step':undefined} onclick={()=>show('opening')}>Opening</button></div>
       {#each steps as ways,i (i)}
         <div class="step">

@@ -212,21 +212,9 @@ The banner shortcuts open Timeline, Boards and Webs. Use **Modules** in the note
 
 A mini adventure shows the party, sessions and a list of its people, places, creatures, items and quests. A one-shot’s Dashboard shows the party, weather, long rest, the timer and the VTT, with buttons for the one-shot and the Notepad. Both have a shorter sidebar, where other kinds of note appear once you write one. A one-shot leaves out the World Encyclopedia (Atlas, Characters, Items and Bestiary) even then: search and links still open those notes, and **Show group** in Customise sidebar brings it back. Both start without Timeline, Webs, Boards and Threads. A one-shot also starts without Shops, and with its sidebar hidden. Switch any of them on in **Settings → Built-in modules**.
 
-### Scene maps
-
-Open **Scene map** in a session note, including a session in a mini adventure. Choose **Add scene** to create the first note. The map adds **Last session** and **This session** for recaps. When you create the map, it copies the previous mapped session’s closing recap into the opening note. Editing that copy leaves the previous session intact. A one-shot starts with a blank recap.
-
-Select any box to open its note. The arrows move between notes and offer a choice where paths branch. **Scene map** returns to the board. **Session note** opens the original note. A session without scenes opens as an ordinary note.
-
-- Scenes connect in order. Drag the small arrow on a box to a later box to add a shortcut. You can also select the arrow, then select a highlighted box. Select the cross on a shortcut to remove it.
-- Open a scene’s **⋯** menu to insert a scene, add a parallel choice or move a whole step. Removing a box keeps the note. **Restore scene** puts it at the end, before the recap.
-- **Encounter** and **Treasure** hold notes for that scene. A sword or gem on the map shows which scenes have them. Linked encounters and encounters in scene tools also show a sword.
-- Drag empty space to pan across a long map. Use **Fit** to see the full route.
-- **Use existing scenes** copies the outline into separate notes once. Parallel scenes share a step. Forward shortcuts supplement the automatic path. Edits to the new notes stay separate from the original outline.
-
 ### One-shots
 
-**Write the one-shot** on the Dashboard opens the scene map for the new outline. Choose **Use existing scenes** or **Add scene**. To keep working on the single-page outline before building a map, choose **Session note**. You write straight onto the page, as in any other note. **Opening** comes first, then the numbered scenes. The box on the right holds the short facts: Setting, Levels and Duration for the one-shot, and Where and How long for a scene. Secrets, people and what happens if nobody steps in stay below it. Arrows beside each scene’s name go to the one before and the one after.
+**Write the one-shot** on the Dashboard makes one note, shown a scene at a time. You write straight onto the page, as in any other note. **Opening** comes first, then the numbered scenes. The box on the right holds the short facts: Setting, Levels and Duration for the one-shot, and Where and How long for a scene. Secrets, people and what happens if nobody steps in stay below it. Arrows beside each scene’s name go to the one before and the one after.
 
 Click a scene’s name to rename it. Tick a secret when the players find it, and click a linked person to see their details without leaving the scene. **Lock** stops edits while you run it. Everything on the right stays, and secrets can still be ticked. **Add scene** puts a scene before the final one. **Another way through this part** adds a scene the players might choose instead, numbered 2a and 2b beside the first. By default every scene leads to the next part. Once there is a choice, **Leads to** picks which later scenes a scene can go to. The ⋯ beside a scene’s name moves or removes it.
 
@@ -270,7 +258,7 @@ The campaign and one-shot templates start with the status Planned, today’s dat
 
 ### Scenes
 
-Open a scene note and select **Set up scene tools**. Choose any combination of a VTT battlemap, weather, a saved encounter, a Soundbar set list and player artwork. Select **Save tools**. The menu beside a saved scene lets you edit, reorder or remove it.
+In a session note, select **Add scene**. Give the scene a name and choose any combination of a VTT battlemap, weather, a saved encounter, a Soundbar set list and player artwork. Select **Save scene**. The menu beside a saved scene lets you edit, reorder or remove it.
 
 **Start scene** applies the selected options. Weather affects the chosen battlemap, or the current VTT map if you leave the map unchanged. Initiative loads the creatures and waits for you to start combat. If an encounter is already in progress, you can leave it in place and start the other parts of the scene. Artwork is previewed before you choose to display it on the player screen.
 
