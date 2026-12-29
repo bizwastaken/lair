@@ -8,6 +8,7 @@
   let shell:HTMLDialogElement,input:HTMLInputElement;
   let mode=$state<'link'|'callout'>('link'),query=$state(''),label=$state(''),index=$state(0);
   let choose:(action:Action)=>void;
+  let beside:DOMRect;
   const options=$derived.by(()=>{
     const q=query.trim().toLowerCase();
     if(mode==='callout')return calloutBlocks.filter(b=>[b.label,b.detail,b.text].join(' ').toLowerCase().includes(q))
@@ -24,15 +25,21 @@
   });
   export async function open(kind:typeof mode,selected:string,anchor:DOMRect,apply:typeof choose){
     choose=apply;mode=kind;label=selected.trim();query=kind==='link'?label:'';index=0;
-    const win=shell.ownerDocument.defaultView!;
+    beside=anchor;
     await tick();
     shell.showModal();
+    place();
+    input.focus({preventScroll:true});input.select();
+    shell.querySelector('.choices')!.scrollTop=0;
+  }
+  /** By the words it is for, and always inside the window. */
+  function place(){
+    if(!shell?.open)return;
+    const win=shell.ownerDocument.defaultView!,anchor=beside;
     const left=Math.min(win.innerWidth-shell.offsetWidth-10,anchor.left);
     const top=anchor.top>shell.offsetHeight+12?anchor.top-shell.offsetHeight-6:
       Math.min(win.innerHeight-shell.offsetHeight-10,anchor.bottom+6);
     shell.style.left=Math.max(8,left)+'px';shell.style.top=Math.max(8,top)+'px';
-    input.focus({preventScroll:true});input.select();
-    shell.querySelector('.choices')!.scrollTop=0;
   }
   function pick(i:number){
     const row=options[i];
@@ -51,6 +58,7 @@
     shell.querySelector('.active')?.scrollIntoView({block:'nearest'});
   }
 </script>
+<svelte:window onresize={place}/>
 
 <dialog bind:this={shell} aria-label={mode==='link'?'Choose a note':'Choose a callout'}
   onpointerdown={e=>{if(e.target===shell)shell.close()}}>

@@ -28,10 +28,11 @@
   }
   function drag(e:PointerEvent){
     if(onControl(e)||away)return;
-    const from=box,before=wanted;
+    // It keeps its own size when the app has squeezed it, and grows back with the app.
+    const from=box,before=wanted,{w,h}=wanted??{w:width,h:height};
     follow(e,{
       move:(dx,dy,ev)=>{
-        wanted=kept({...from,x:from.x+dx,y:from.y+dy},view,least);
+        wanted={...kept({...from,x:from.x+dx,y:from.y+dy},view,least),w,h};
         leaving=outside(ev.clientX,ev.clientY,view)?{x:ev.clientX,y:ev.clientY}:null;
       },
       end:(ev,left)=>{
