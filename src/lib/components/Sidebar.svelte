@@ -18,7 +18,7 @@
   import {foldersFor,isPartyMember} from '../noteFolders';
   import { cardTypeIds } from '../seed';
   import {peopleFeed} from '../peopleFeed.svelte';
-  import {findPeople,describePerson} from '../people';
+  import {findPeople,describePerson,placeFolders,pathTo,type PlaceFolder} from '../people';
   import {initiative} from '../tools/initiative.svelte';
   let { help }:{help:()=>void} = $props();
   const canSwitch=api.backend==='sqlite';
@@ -48,8 +48,14 @@
     showTool(tool);
   }
   // The filter also finds people by role, place or faction, so a forgotten name isn't a dead end.
-  const feed=peopleFeed(()=>!!filter.trim());
+  const characterType=$derived(cardTypeIds(app.types).get('character')??'character');
+  const placeType=$derived(cardTypeIds(app.types).get('location')??'location');
+  const feed=peopleFeed(()=>!!filter.trim()||collapsed[characterType]===false);
   const ties=$derived(new Map(filter.trim()?feed.people.map(p=>[p.page.id,describePerson(p)]):[]));
+  // NPCs are filed by where they are, read from their notes, so moving one is only a change of place.
+  const whereabouts=$derived(filter.trim()||collapsed[characterType]!==false?[]:
+    placeFolders(feed.people.filter(p=>p.folder==='NPCs'),app.pages.filter(p=>p.type_id===placeType)));
+  const byPlace=(g:{key:string;party:boolean},folder:{label:string})=>g.key==='character'&&!g.party&&folder.label==='NPCs'&&whereabouts.some(f=>f.page);
   const LONG=30,RECENT=10;
   /** A long folder lists who was edited last, plus the open note. The rest are one click away in the full list. */
   function shortlist(pages:PageSummary[]){
@@ -94,6 +100,11 @@
     if(g.key==='notepad')return app.go({name:'notepad'});
     app.go({name:'type',id:g.type.id,subtype:g.party?'Party member':undefined});
   }
+  function addAt(g:typeof groups[number],place:PlaceFolder){
+    const t=app.templatesFor(g.type.id).find(t=>!t.custom&&t.subtype==='NPC');
+    const props=place.page?{location:`[[${place.page.title}]]`}:{};
+    void (t?app.createFrom(t,'',props):app.newPage(g.type.id,'',{subtype:'NPC',props}));
+  }
   function addIn(g:typeof groups[number],folder:{kinds:string[];label:string}){
     if(folder.kinds.length===1)return void create(g,folder.kinds[0]);
     app.chooseNote(g.type.id,{folder:folder.label});
@@ -110,6 +121,7 @@
         collapsed['group/'+g.section]=false;
         collapsed[g.id]=false;
         collapsed[g.id+'/'+folder.label]=false;
+        if(byPlace(g,folder))for(const path of pathTo(whereabouts,view.id))collapsed['place/'+path]=false;
         break;
       }
     });
@@ -120,12 +132,34 @@
   const activeType = $derived(!toolkit.current && app.view.name === 'type' ? app.view.id : null);
 </script>
 
-{#snippet leaf(p: PageSummary, depth: number, kind=true)}
+{#snippet leaf(p: PageSummary, depth: number, kind=true, note='')}
   <button class="item leaf" data-preview={p.id} class:active={activeId === p.id} style:padding-left={`${8 + depth * 14}px`} onclick={(e) => app.openPage(p.id, e)} oncontextmenu={(e) => showMenu(e, pageMenu(p.id))} title={p.title+' · Ctrl click to open beside, or drag onto a board, map or VTT'} draggable="true" ondragstart={(e) => e.dataTransfer?.setData('text/lair-page', p.title)}>
     <span class="t">{p.title}</span>
     {#if ties.has(p.id)}<span class="sub">{ties.get(p.id)}</span>
+    {:else if note}<span class="sub" title={'Written on the note, but there is no place with this name'}>{note}</span>
     {:else if kind&&p.subtype&&!isPartyMember(p.subtype)&&p.type_id!==sessionType}<span class="sub">{p.subtype}</span>{/if}
   </button>
+{/snippet}
+
+{#snippet placeFolder(g: typeof groups[number], f: PlaceFolder, depth: number)}
+  {@const key='place/'+f.path}
+  {@const expanded=collapsed[key]===false}
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
+  <div class="subfolder" style:padding-left={depth*11+'px'} oncontextmenu={e=>showMenu(e,[
+    {head:f.label,icon:f.page?'map-pin':'folder',hint:String(f.count)},
+    {label:'New NPC here',icon:'plus',run:()=>addAt(g,f)},
+    ...(f.page?[{label:'Open '+f.label,icon:'book-open',run:()=>void app.openPage(f.page!.id)}]:[]),
+    {label:expanded?'Close folder':'Open folder',icon:expanded?'chevron-right':'chevron-down',run:()=>void(collapsed[key]=expanded)}])}>
+    <button class="folder-name" title={f.label} aria-expanded={expanded} onclick={()=>collapsed[key]=expanded}>
+      <Icon name={expanded?'chevron-down':'chevron-right'} size={11}/>
+      <span class="t">{f.label}</span><span class="count">{f.count}</span>
+    </button>
+    <button class="folder-add" title={f.page?'New NPC in '+f.label:'New NPC'} onclick={()=>addAt(g,f)}><Icon name="plus" size={13}/></button>
+  </div>
+  {#if expanded}
+    {#each f.folders as inner (inner.path)}{@render placeFolder(g,inner,depth+1)}{/each}
+    {#each f.people as p (p.page.id)}{@render leaf(p.page,depth+1,false,f.page?'':p.written)}{/each}
+  {/if}
 {/snippet}
 
 <!-- Only sessions list notes under each other. -->
@@ -260,7 +294,11 @@
                   {@const long=g.key==='character'&&folder.pages.length>LONG}
                   {@const mixed=folder.pages.some(p=>p.subtype!==folder.pages[0].subtype)}
                   {#if long}<button class="empty-folder" onclick={()=>app.go({name:'type',id:g.type.id,folder:folder.label})}>Find among all {folder.pages.length}</button>{/if}
-                  {#each long?shortlist(folder.pages):folder.pages as p (p.id)}{@render leaf(p, 1, mixed)}{/each}
+                  {#if byPlace(g,folder)}
+                    {#each whereabouts as f (f.path)}{@render placeFolder(g,f,1)}{/each}
+                  {:else if g.key!=='character'||feed.ready}
+                    {#each long?shortlist(folder.pages):folder.pages as p (p.id)}{@render leaf(p, 1, mixed)}{/each}
+                  {/if}
                 {/if}
               {:else}<button class="empty-folder" onclick={()=>create(g)}>+ New {g.one.toLowerCase()}</button>
               {/each}

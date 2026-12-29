@@ -99,7 +99,7 @@ Choose an archetype when you create a character: NPC, Ally, Companion, Hireling,
 
 Open **Characters** for everyone on one page. Group the list by place, faction, kind or name. Search by whatever you remember, such as a role and a town: every word can match the name, role, place, faction, ancestry, aliases or summary. A place includes everywhere inside it, so a region finds the people in its towns. The filter above the sidebar and Ctrl/Cmd+K search the same way.
 
-This comes from what the notes already say. A character's place is the **Where** field, then the location their note sits inside, then a location that lists them as a resident, leader or owner. With more than 150 characters the list starts as headings with counts. A sidebar folder with more than 30 shows the ten edited last, with **Find among all** above them.
+This comes from what the notes already say. A character's place is the **Where** field, then the location their note sits inside, then a location that lists them as a resident, leader or owner. With more than 150 characters the list starts as headings with counts. A sidebar folder with more than 30 shows the ten edited last, with **Find among all** above them. The sidebar files **NPCs** by place: region, then town, then shop or landmark, following what each place is inside. Change **Where** on the note and the NPC moves by itself. Someone in a town whose faction is a shop there is filed in the shop. NPCs without a place, or with one that has no note, are under **No place yet**. Click + on a place to add an NPC there.
 
 ### Note tables
 
