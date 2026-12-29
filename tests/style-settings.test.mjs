@@ -11,6 +11,8 @@ test('Style Settings preserves existing campaign choices',()=>{
   assert.equal(campaignStyle({pageStyle:'parchment'}).theme,'light');
   assert.equal(campaignStyle({pageStyle:'codex'}).theme,'light');
   assert.equal(campaignStyle({pageStyle:'wayfarer',palette:'tavern'}).theme,'parchment');
+  assert.equal(campaignStyle({styleV1:{theme:'dark'}}).callouts,'tint');
+  assert.equal(campaignStyle({styleV1:{callouts:'ruled'}}).callouts,'ruled');
   // Choices that were taken out are dropped, and the rest of the look stays.
   assert.deepEqual(campaignStyle({styleV1:{...defaults,theme:'dark',palette:'dungeon',mono:true,scroll:16,tabs:'bottom'}}),{...defaults,theme:'dark',palette:'dungeon'});
 });

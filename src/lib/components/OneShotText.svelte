@@ -21,7 +21,7 @@
 <style>
   .words{min-width:0}
   .words :global(.live){min-height:0;padding-bottom:0}
-  .words :global(.live .cm-content){max-width:none}
+  .words :global(.live :is(.cm-content,.cm-rendered-callout)){max-width:none}
   :global(aside) .words :global(.live :is(.cm-editor,.cm-editor.cm-focused)){font-size:14.5px}
   :global(aside) .words :global(.live .cm-scroller){line-height:1.5}
   :global(aside) .words{min-height:28px}

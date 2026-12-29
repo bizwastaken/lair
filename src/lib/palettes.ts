@@ -138,6 +138,7 @@ export function applyPalette(style:VaultStyle) {
   root.classList.toggle('calm',style.calm);
   root.classList.toggle('hide-hints',!style.hints);
   root.dataset.headings=style.headings;
+  root.dataset.callouts=style.callouts;
   root.classList.toggle('theme-cards',style.cards==='theme');
   const p=colours(style);
   const r=root.style;
