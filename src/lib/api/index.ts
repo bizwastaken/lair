@@ -107,7 +107,7 @@ export interface LairApi {
   /** File notes under another type and change nothing else. Returns the ones that moved. */
   moveNotes(ids: string[], typeId: string): Promise<string[]>;
   listPages(): Promise<PageSummary[]>;
-  threadSources(): Promise<[id:string,status:string,body:string][]>;
+  threadSources(): Promise<[id:string,status:string,body:string,known:boolean,giver:string][]>;
   /** Role, place, faction and the like for every note, one row per property (lower-case key). */
   noteFacts(): Promise<FactRow[]>;
   noteVersions():Promise<NoteVersion[]>;

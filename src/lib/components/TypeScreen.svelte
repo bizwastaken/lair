@@ -17,7 +17,6 @@
 
   const type = $derived(app.typeById.get(id));
   const atlas=$derived(cardTypeIds(app.types).get('location')===id);
-  const quests=$derived(cardTypeIds(app.types).get('quest')===id);
   const sessions = $derived(cardTypeIds(app.types).get('session') === id);
   const people = $derived(cardTypeIds(app.types).get('character') === id);
   const party = $derived(people && isPartyMember(initial ?? ''));
@@ -62,16 +61,15 @@
         {#if app.paintings}<Painting scope={'collection.'+collection} painting={party ? 'return' : galleries[id] || 'departure'} />{/if}
       <div class="heading">
       <span class="ticon" style:color={type.color}><Icon name={type.icon} size={22} stroke={1.5} /></span>
-      <h1 class:painted-title={app.paintings}>{party || sessions || atlas || quests ? app.categoryName(id, party) : type.plural}</h1>
+      <h1 class:painted-title={app.paintings}>{party || sessions || atlas ? app.categoryName(id, party) : type.plural}</h1>
       <span class="count">{pages.length}</span>
       </div>
       <div class="tools">
         <div class="seg">
-          {#if quests&&app.moduleOn('quests')}<button onclick={()=>app.go({name:'quests'})}>Journal</button>{/if}
           {#if atlas&&!opened}<button aria-pressed={mode === 'folders'} class:on={mode === 'folders'} onclick={() => show('folders')}>Folders</button>{/if}
           {#if party}<button aria-pressed={mode === 'overview'} class:on={mode === 'overview'} onclick={() => show('overview')}>Overview</button>{/if}
           {#if people && !party}<button aria-pressed={mode === 'people'} class:on={mode === 'people'} onclick={() => show('people')}>List</button>{/if}
-          <button aria-pressed={mode === 'cards'} class:on={mode === 'cards'} onclick={() => show('cards')}>{quests?'Board':'Cards'}</button>
+          <button aria-pressed={mode === 'cards'} class:on={mode === 'cards'} onclick={() => show('cards')}>Cards</button>
           <button aria-pressed={mode === 'table'} class:on={mode === 'table'} onclick={() => show('table')}>Table</button>
         </div>
         {#if !party&&!sessions}<button class="btn" onclick={() => app.openGallery(type.id)}><Icon name="layers" size={14} /> Templates</button>{/if}

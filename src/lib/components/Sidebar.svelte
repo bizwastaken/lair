@@ -89,6 +89,7 @@
   const firstShown=$derived(app.categories.find(c=>groups.some(g=>g.section===c.id))?.id);
   const customise=(category?:string)=>app.go({name:'sidebar',category});
   function create(g:typeof groups[number],kind:string|undefined=g.party?'Party member':undefined){
+    if(g.key==='quest'&&!kind&&app.moduleOn('threads'))return app.go({name:'home',desk:'threads',start:true});
     if(g.key==='session'&&!kind)return app.openGallery(g.type.id);
     if(kind===undefined)return app.chooseNote(g.type.id);
     const t=kind&&app.templatesFor(g.type.id).find(t=>!t.custom&&t.subtype===kind);
@@ -99,7 +100,7 @@
     for(const g of section)collapsed[g.id]=shut;
   }
   function openGroup(g:typeof groups[number]){
-    if(g.key==='quest'&&viewOn('quests'))return app.go({name:'quests'});
+    if(g.key==='quest'&&app.moduleOn('threads'))return app.go({name:'home',desk:'threads'});
     if(g.key==='notepad')return app.go({name:'notepad'});
     app.go({name:'type',id:g.type.id,subtype:g.party?'Party member':undefined});
   }
@@ -227,7 +228,7 @@
     {#if viewOn('maps')}<button class="map-link world" aria-label="Cartography" class:chosen={!toolkit.current&&(app.view.name==='maps'||app.view.name==='map')} title={hinted('Cartography','view:maps')} onclick={()=>app.go({name:'maps'})}>
       <Icon name="map" size={18}/><span><b>Cartography</b><small>World and settlement maps</small></span>
     </button>{/if}
-    <button class:chosen={!toolkit.current&&app.view.name==='home'} onclick={() => app.go({name:'home'})}><Icon name="layout-dashboard" size={16}/>Dashboard</button>
+    <button class:chosen={!toolkit.current&&app.view.name==='home'&&app.view.desk!=='threads'} onclick={() => app.go({name:'home'})}><Icon name="layout-dashboard" size={16}/>Dashboard</button>
     {#if viewOn('notepad')}<button class:chosen={!toolkit.current&&app.view.name==='notepad'} onclick={()=>app.go({name:'notepad'})}><Icon name="feather" size={16}/>Notepad</button>{/if}
   </nav>
   <div class="find">
@@ -272,7 +273,7 @@
         <!-- svelte-ignore a11y_no_static_element_interactions -->
         <div
           class="group-head"
-          class:active={g.key==='quest'&&app.view.name==='quests'?true:g.key==='notepad'?app.view.name==='notepad':activeType===g.type.id&&app.view.name==='type'&&g.party===(app.view.subtype==='Party member')}
+          class:active={g.key==='quest'&&app.view.name==='home'&&app.view.desk==='threads'?true:g.key==='notepad'?app.view.name==='notepad':activeType===g.type.id&&app.view.name==='type'&&g.party===(app.view.subtype==='Party member')}
           oncontextmenu={(e) =>
             showMenu(e, [
               { head: g.label, icon: g.icon, hint: g.pages.length ? String(g.pages.length) : undefined },

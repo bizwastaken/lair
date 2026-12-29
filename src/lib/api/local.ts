@@ -230,7 +230,7 @@ export const localApi: LairApi = {
     return db.pages.map(summary).sort(byTitle);
   },
   async threadSources(){
-    return db.pages.map(p=>[p.id,String(p.props.status??p.props.Status??''),p.body]);
+    return db.pages.map(p=>[p.id,String(p.props.status??p.props.Status??''),p.body,p.props.known===true,String(p.props.giver??p.props.Giver??'')]);
   },
   async noteFacts(){
     return db.pages.flatMap(p=>Object.entries(p.props).flatMap(([key,v])=>{

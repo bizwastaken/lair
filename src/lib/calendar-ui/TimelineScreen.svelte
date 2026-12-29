@@ -140,7 +140,7 @@
     <div class="empty glass">
       <Icon name="calendar-days" size={28} stroke={1.3} />
       <h2 class="display">Nothing on the timeline yet</h2>
-      <p class="muted">Give an event, session or quest a date to show it here.</p>
+      <p class="muted">Give an event, session or thread a date to show it here.</p>
       <button class="btn primary" onclick={() => newEvent()}><Icon name="plus" size={14} /> Add an event today</button>
     </div>
   {:else if !items.length && (needle || !app.yearly.length)}

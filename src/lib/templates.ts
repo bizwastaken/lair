@@ -120,8 +120,8 @@ const cardTemplates:Template[]=[
     ['First impression','What do people recognise this hero for?'],['Vow','Who are they sworn to protect?'],['Dilemma','What might make them break that promise?']]),
   card('character','Mage','wand',[],[
     ['Magic','How does their magic look and sound?'],['Research','What question drives their work?'],['Price','What would they trade for an answer?']]),
-  card('event','Quest','map',[links('quests','Related quests','quest'),links('actors','Participants','character')],[
-    ['Turning point','What happened on this leg of the quest?'],['Outcome','How did it change the objective?'],['Leads','What can the party pursue next?']]),
+  card('event','Milestone','map',[links('quests','Related threads','quest'),links('actors','Participants','character')],[
+    ['Turning point','What happened at this turning point?'],['Outcome','How did it change what the party is after?'],['Leads','What can the party pursue next?']]),
   card('event','Battle','swords',[links('sides','Combatants','faction'),text('outcome','Outcome')],[
     ['Stakes','What were the opposing sides fighting over?'],['Turning point','What decided the battle?'],['Aftermath','Who holds the field and what was lost?']]),
   card('event','Prophecy','eye',[links('seer','Seers','character')],[
@@ -475,8 +475,8 @@ export const BUILTIN_TEMPLATES: Template[] = [
     ]),
   },
   {
-    id: 'quest', name: 'Quest log', typeId: 'quest',
-    description: 'A job or goal for the party: who asked, what to do and what they get for it.',
+    id: 'quest', name: 'Thread', typeId: 'quest',
+    description: 'A job, goal or mystery that needs a page of its own: who asked, what to do and what the party gets for it.',
     body: g([
       ['Hook', 'How does the party hear about it, and why should they care?'],
       ['Goal', 'What does success look like?'],

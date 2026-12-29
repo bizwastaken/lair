@@ -42,7 +42,7 @@ export const OPTIONS:Option[]=[
   {tab:'core:travel',key:'travelUnit',label:'Distance unit',choices:[['mi','Miles'],['km','Kilometres']]},
   {tab:'core:travel',key:'restChance',label:'Chance a long rest is interrupted',unit:'%'},
 
-  {tab:'core:threads',key:'threadKinds',label:'Thread types to display',hint:'Search includes all thread types, even those hidden here.',many:true,choices:[['Thread','Your threads'],['Quest','Quests'],['Promise','Promises'],['Loose end','Loose ends'],['Task','Tasks'],['Objective','Objectives'],['Event','Events']]},
+  {tab:'core:threads',key:'threadKinds',label:'Thread types to display',hint:'Search includes all thread types, even those hidden here.',many:true,choices:[['Thread','Your threads'],['Promise','Promises'],['Loose end','Loose ends'],['Task','Tasks'],['Objective','Objectives'],['Event','Events']]},
 
   {tab:'core:shops',key:'shopVariation',label:'Random price variation',hint:'Each item’s price can increase or decrease by up to this percentage.',unit:'%'},
 

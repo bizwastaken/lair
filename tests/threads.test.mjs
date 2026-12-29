@@ -23,12 +23,12 @@ test('Examples, checked items, comments, blank prompts and cancelled work stay o
 
 function collect(notes,party,day='1492-01-30'){
   const pages=new Map(notes.map(p=>[p.id,{title:p.id,updated:0,subtype:'',...p}]));
-  const data=notes.map(p=>[p.id,p.status??'',p.body??'']);
+  const data=notes.map(p=>[p.id,p.status??'',p.body??'',!!p.known,p.giver??'']);
   return collectThreads(data,pages,new Map([['quest','custom']]),new Set(['A']),party,DEFAULT_CALENDAR,parseDate(day));
 }
 test('Open quests include unclassified and paused quests without stale tasks from closed quests',()=>{
   const result=collect(['','On hold','Failed',' Done ','completed'].map((status,i)=>({id:String(i),type_id:'custom',status,body:'- [ ] Task'})));
-  assert.deepEqual(result.map(t=>t.kind),['Quest','Task','Quest','Task']);
+  assert.deepEqual(result.map(t=>t.kind),['Thread','Thread']);
 });
 test('Current and future events follow the campaign calendar across Midwinter',()=>{
   const notes=[['Tomorrow','1492-01-31'],['Ended','1492-01-25'],['Invalid','1492-01-32'],['Later','1492-02-01'],['Ongoing','1492-01-14','1492-02-01']];

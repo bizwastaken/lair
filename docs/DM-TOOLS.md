@@ -24,7 +24,7 @@ Click + Create beside Notes or press Alt + N. Pick a kind of note on the left, t
 
 Webs, Boards and the Line view of the Timeline have the VTT's blurred scenery and dots behind them, and move the same way: scroll to zoom where the pointer is, and drag to move around. On a board, select a long note first to scroll its text. The blur, dots and zoom speed follow the VTT's settings.
 
-Choose a category on the left to browse its templates, or search across all categories. Every template and kind of note says what it is and when to use it, and search reads those lines too, so typing “rumours” finds Tavern. Use Blank to start with the usual properties for that category. Event → Quest records a dated milestone. Quest log tracks the objective itself. Ecology groups Flora and Fauna. Existing plant and animal notes keep their original types.
+Choose a category on the left to browse its templates, or search across all categories. Every template and kind of note says what it is and when to use it, and search reads those lines too, so typing “rumours” finds Tavern. Use Blank to start with the usual properties for that category. Event → Milestone records a dated milestone. A Thread note tracks the job itself. Ecology groups Flora and Fauna. Existing plant and animal notes keep their original types.
 
 In **Templates**, select **New template** to choose a note type, a kind and starting content. You can also select **Make a copy** on a built-in template. Use **Yours** to edit your templates. **Remove template** leaves existing notes intact. **Restore defaults** brings back individual built-in templates or all of them together. Deleting a custom template is permanent.
 
@@ -68,7 +68,7 @@ From this update onwards, each campaign database keeps up to 24 snapshots per no
 
 ## Find a note
 
-World Encyclopedia holds the Atlas, Bestiary and other reference collections. Adventure Log groups Quests, Session Notes and Party. Notepad sits below Dashboard. Open **Party** under Adventure Log to add or browse party members. Characters holds NPCs, merchants and patrons. Older Hero, Villain and Mage notes keep their original labels under NPCs. To move a character into Party, change Kind to Party member on the note.
+World Encyclopedia holds the Atlas, Bestiary and other reference collections. Adventure Log groups Threads, Session Notes and Party. Notepad sits below Dashboard. Open **Party** under Adventure Log to add or browse party members. Characters holds NPCs, merchants and patrons. Older Hero, Villain and Mage notes keep their original labels under NPCs. To move a character into Party, change Kind to Party member on the note.
 
 Open **Atlas** and choose **Folders** for a list of folders. Select one to browse it. The number at its end counts the notes inside. Use **Cards** or **Table** to browse all locations. Your maps and pins stay in **Cartography**.
 
@@ -77,19 +77,19 @@ Open **Atlas** and choose **Folders** for a list of folders. Select one to brows
 Open **Adventure Log → Party → Overview**. Choose a name to open the character, or use the split icon to keep the roster in view. Choose **Objectives** or **Background** to open a character’s journal. Switch between goals and relationships without moving the roster. Press Escape to return.
 
 - **Set party location** records the group's current position separately from each character’s Where field. A linked location opens its note. Map names and the precise pin position stay in Cartography.
-- **Add objective** creates a personal goal. Choose **Track** beside a linked personal quest to add it to your list. Check off the first open goal directly on the roster, or reopen a completed goal in the journal. The original quest and character notes stay intact.
+- **Add objective** creates a personal goal. Choose **Track** beside a linked personal thread to add it to your list. Check off the first open goal directly on the roster, or reopen a completed goal in the journal. The original thread and character notes stay intact.
 - **Shared inventory** tracks quantities of supplies, treasure and property. Adding the same entry again increases its quantity.
 
 Type a name or select a matching note for a location, objective or asset. A unique exact match links to that note. Other entries stay as text. Use **Undo** immediately after removing an entry.
 
 ### Living locations
 
-Open a settlement in Atlas to see its **Local directory** in the **Connections** tab. Choose a category to open or collapse it. Larger groups have search and **Show more**. The full list is underneath, including past quests and mentions.
+Open a settlement in Atlas to see its **Local directory** in the **Connections** tab. Choose a category to open or collapse it. Larger groups have search and **Show more**. The full list is underneath, including past threads and mentions.
 
 - **People** follows the Where property, local buildings and residents. Characters recorded as dead or missing are excluded.
 - **Factions** shows control, headquarters, territory or local presence, plus any recorded influence and attitude.
 - **Shops** includes linked shops, inns and taverns. Choose **Open shop** for a linked inventory.
-- **Quests** shows open work. **Events** lists current and past events by campaign date, newest first.
+- **Threads** shows open work. **Events** lists current and past events by campaign date, newest first.
 - **Rumours** includes linked rumour notes and lines under a Rumours heading. Select a line to jump to it. Check it off or strike it through to remove it from the directory.
 - **Maps** opens the connected Cartography maps and pins. Other local landmarks and buildings appear under **Places**.
 
@@ -185,17 +185,6 @@ Hover over a sidebar page or wiki link to preview it. Pin a page from its header
 - **Measuring.** A song is measured the first time it plays, so it may settle in the first second or two. **Settings → Built-in modules → Soundbar → Measure all** does the whole library ahead of time. Measurements are saved in the campaign and travel with it.
 - **Set lists** remember the current background song or queue, the ambience and both volumes.
 
-## Quest Journal
-
-Open **Quests** in the sidebar to work through your journal. Choose **Board** for the cards or switch to **Table** to scan the same quests in rows. Use **Journal** to return to the objectives. If you disable the journal module, Quests opens the board.
-
-- **Objectives** are the checklist lines under an **Objectives** heading in the quest's note. The first one not ticked is the current one. The rest are listed under **Still to come**, which only you see. A quest without that heading uses any checklist in its note. One with no checklist shows its Goal and Leads, and can copy the leads into objectives.
-- **Done** ticks the line, links your last played session and asks what happened. The answer is optional and is kept as a bullet under the line. **Not done yet** puts it back.
-- **Only you** shows the `[!secret]` blocks in the note.
-- **Show players** previews the current objective and the story so far, then puts them on the TV. While the quest is up, the TV follows what you tick and write.
-- **Journal options** groups quests by kind, place, giver or status, and hides the parts you don't use. It is saved with the campaign.
-- To put a quest inside another, right-click it and choose **New quest inside**, or set the parent in its note.
-
 ## Dashboard
 
 Choose **New Session** under **Session Notes** for a Campaign session, One-shot or short Session log. Campaign sessions use the light prep structure from your TheBadDM vault. One-shots are written scene by scene; see **One-shots** below. Customise the outline to skip optional sections.
@@ -204,13 +193,13 @@ The campaign Dashboard shows the party, calendar and table tools, with Threads a
 
 Use **Add a party member** to create a player note. Choose cards or a list with the buttons beside it. Select a character to open their note. Weather, long rests, travel and the timer are available when **Travel** and **Timer** are enabled under **Settings → Built-in modules**.
 
-The Dashboard, collections, Quests, Notepad, Boards, Cartography and Timeline have a full-width banner with the page's cards on its lower edge. Hover over the far right of a banner on one of these pages or on a note to show its buttons. Choose **Adjust banner** to change its height and the position of the artwork, then **Done**. Choose **Change banner** to use your own artwork. The height is shared, so these pages always match. Timeline is lower in a short window, to leave room for the timeline. Each page keeps its own artwork position, and each note keeps its own height.
+The Dashboard, collections, Notepad, Boards, Cartography and Timeline have a full-width banner with the page's cards on its lower edge. Hover over the far right of a banner on one of these pages or on a note to show its buttons. Choose **Adjust banner** to change its height and the position of the artwork, then **Done**. Choose **Change banner** to use your own artwork. The height is shared, so these pages always match. Timeline is lower in a short window, to leave room for the timeline. Each page keeps its own artwork position, and each note keeps its own height.
 
 Choose **Week**, **Month** or **Year** on the calendar. The arrows browse dates without changing the campaign date. **Today** returns to the current in-world date. Select a day to see its notes.
 
 The banner shortcuts open Timeline, Boards and Webs. Use **Modules** in the notes sidebar for Encounters, Shops, Statblocks, Templates and Roll Tables. **Tools** opens Initiative, Creatures, Rules, Compendium, Dice and Soundbar in the right sidebar.
 
-A mini adventure shows the party, sessions and a list of its people, places, creatures, items and quests. A one-shot’s Dashboard shows the party, weather, long rest, the timer and the VTT, with buttons for the one-shot and the Notepad. Both have a shorter sidebar, where other kinds of note appear once you write one. A one-shot leaves out the World Encyclopedia (Atlas, Characters, Items and Bestiary) even then: search and links still open those notes, and **Show group** in Customise sidebar brings it back. Both start without Timeline, Webs, Boards and Threads. A one-shot also starts without Shops, and with its sidebar hidden. Switch any of them on in **Settings → Built-in modules**.
+A mini adventure shows the party, sessions and a list of its people, places, creatures, items and threads. A one-shot’s Dashboard shows the party, weather, long rest, the timer and the VTT, with buttons for the one-shot and the Notepad. Both have a shorter sidebar, where other kinds of note appear once you write one. A one-shot leaves out the World Encyclopedia (Atlas, Characters, Items and Bestiary) even then: search and links still open those notes, and **Show group** in Customise sidebar brings it back. Both start without Timeline, Webs and Boards. A one-shot also starts without Threads and Shops, and with its sidebar hidden. Switch any of them on in **Settings → Built-in modules**.
 
 ### One-shots
 
@@ -224,16 +213,19 @@ Open **Tools** and select **Initiative**, **Soundbar** or **Travel** without lea
 
 ### Threads
 
-Threads work like a chat with yourself. The list on the left gathers unresolved work from your notes. Select a thread to open it, then type in the box at the bottom and press Enter to add a reply. Shift + Enter starts a new line and [[ links a note. Replies are grouped by in-world day. Right-click a reply, or use its dots, to edit or delete it. Quests and events also list the sessions that link to them.
+Threads work like a chat with yourself. The list on the left gathers unresolved work from your notes. Select a thread to open it, then type in the box at the bottom and press Enter to add a reply. Shift + Enter starts a new line and [[ links a note. Replies are grouped by in-world day. Right-click a reply, or use its dots, to edit or delete it. Threads with their own note and events also list the sessions that link to them.
 
-Use **+** to start a thread of your own that isn't in any note. The corner button opens Threads on its own page. **Note** opens its source beside the Dashboard. Right-click a thread to archive it. The box button lists archived threads, where you can restore them. Replies are optional and never change your notes.
+Use **+** to start a thread of your own that isn't in any note, or open **Threads** under **Adventure Log**. The corner button opens Threads on its own page. **Note** opens its source beside the Dashboard. Right-click a thread to archive it. The box button lists archived threads, where you can restore them. Replies are optional and never change your notes.
 
-**Done** finishes a thread where it came from: it ticks the line in its note, sets the quest to Done or ticks off the party objective. Choose **Undo** above the list to take it back. Threads you started yourself move to Archived. Events clear on their own date. Right-click a thread to pin it to the top.
+**Done** finishes a thread where it came from: it ticks the line in its note, marks a thread’s note as Done or ticks off the party objective. Choose **Undo** above the list to take it back. Threads you started yourself move to Archived. Events clear on their own date. Right-click a thread to pin it to the top.
 
 Open **Tools → Threads** or press Alt + O to use threads in the right sidebar beside any page. While a note is open, its own threads and the ones that link to it are listed first under **On this note**, and a new thread is attached to that note unless you untick the box.
 
-- Active quests, quests on hold and quests without a status are included. Close them in the Quest Board. Done or failed quests disappear along with their checklists.
-- Open objectives come from the Party journal. A linked personal quest is listed once as a quest.
+- **Add details** on a thread holds who gave it, the reward, steps to tick off and whether the party knows about it. All of it is optional. An eye in the list marks the ones the party knows about.
+- **Give it its own note** in the ⋯ menu turns a thread into a note for longer writing, with its details and replies. Such notes are listed under **Threads** in the sidebar. The steps are the checklist under **Steps** or **Objectives** in the note, and the reward is its **Reward** section, so you can change them in either place.
+- **Show on player screen** in the ⋯ menu shows the name, the current step and the ones already done. Later steps stay with you.
+- Threads with a note stay listed until their status is Done or Failed.
+- Open objectives come from the Party journal. A linked personal thread is listed once.
 - A checklist item such as `- [ ] Prepare the handout` appears as a task. Choose **Done**, or check the box in the source note, to clear it.
 - Use bullets under **Promises** or **Loose ends**, or mark a line anywhere with `#promise` or `#thread`. Use one item per line. Check it off or strike through the bullet text when resolved. Plain narrative is left alone.
 - Current and upcoming events follow in-world dates, including festivals and ongoing date ranges. Advance the calendar under Travel to update them.

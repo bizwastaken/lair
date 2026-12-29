@@ -538,12 +538,15 @@ impl Db {
 
     // One local read for the Dashboard. Never haul portraits, custom banners
     // or the remaining property bags through IPC to find a few checklists.
-    pub fn thread_sources(&self) -> Result<Vec<(String, String, String)>> {
+    /// Status, text, whether the party knows and who gave it, for every note.
+    pub fn thread_sources(&self) -> Result<Vec<(String, String, String, bool, String)>> {
         let mut st = self.conn.prepare(
             "SELECT id, COALESCE(CAST(json_extract(props,'$.status') AS TEXT),
-             CAST(json_extract(props,'$.Status') AS TEXT), ''), body FROM pages"
+             CAST(json_extract(props,'$.Status') AS TEXT), ''), body,
+             COALESCE(json_type(props,'$.known')='true', 0),
+             COALESCE(CAST(json_extract(props,'$.giver') AS TEXT), CAST(json_extract(props,'$.Giver') AS TEXT), '') FROM pages"
         ).map_err(e)?;
-        let rows = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).map_err(e)?;
+        let rows = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?))).map_err(e)?;
         rows.collect::<std::result::Result<_, _>>().map_err(e)
     }
 
@@ -1239,10 +1242,11 @@ mod tests {
         let mut p = page("Quest", "- [ ] Ask");
         p.props = serde_json::json!({"status":"Active","_gmBanner":"omit"});
         let mut p = db.save_page(p).unwrap();
-        assert_eq!(db.thread_sources().unwrap(), vec![(p.id.clone(), "Active".into(), "- [ ] Ask".into())]);
-        p.props = serde_json::json!({"Status":"Done"});
+        assert_eq!(db.thread_sources().unwrap(), vec![(p.id.clone(), "Active".into(), "- [ ] Ask".into(), false, String::new())]);
+        p.props = serde_json::json!({"Status":"Done","known":true,"giver":"[[Mira]]"});
         let saved = db.save_page(p).unwrap();
-        assert_eq!(db.thread_sources().unwrap()[0].1, "Done");
+        let row = db.thread_sources().unwrap().remove(0);
+        assert_eq!((row.1.as_str(), row.3, row.4.as_str()), ("Done", true, "[[Mira]]"));
         db.delete_page(&saved.id).unwrap();
         assert!(db.thread_sources().unwrap().is_empty());
     }

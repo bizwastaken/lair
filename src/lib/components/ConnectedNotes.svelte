@@ -27,11 +27,11 @@
       ['New tavern','location','Tavern','inside'],
       ['New shop','location','Shop','inside'],
       ['New guild','faction','Guild','base'],
-      ['New local quest','quest','Side','location'],
+      ['New local thread','quest','Side','location'],
       ['New event','event','','location']
     ],
     faction:[['New member','character','NPC','faction'],['New territory','location','Region','faction']],
-    character:[['New possession','item','','owner'],['New quest','quest','Side','giver']],
+    character:[['New possession','item','','owner'],['New thread','quest','Side','giver']],
   };
   let linking=$state(false);
   function day(link:NoteLink){

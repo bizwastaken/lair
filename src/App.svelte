@@ -23,7 +23,6 @@
   import NoteTabs from './lib/components/NoteTabs.svelte';
   import PageScreen from './lib/components/PageScreen.svelte';
   import SidebarScreen from './lib/components/SidebarScreen.svelte';
-  import QuestJournal from './lib/components/QuestJournal.svelte';
   import TypeScreen from './lib/components/TypeScreen.svelte';
   import WebsScreen from './lib/webs/WebsScreen.svelte';
   import {floating,floats} from './lib/floating.svelte';
@@ -328,8 +327,6 @@
         {/key}
       {:else if app.view.name === 'notepad'}
         <Notepad/>
-      {:else if app.view.name === 'quests'}
-        <QuestJournal/>
       {:else if app.view.name === 'sidebar'}
         <SidebarScreen category={app.view.category} />
       {:else if app.view.name === 'timeline'}

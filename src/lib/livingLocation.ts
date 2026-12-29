@@ -9,7 +9,7 @@ import {linkTitle,WIKILINK} from './links.ts';
 
 export interface LocalContext {page:Page;maps:{id:string;name:string;pin?:string}[]}
 export interface LocalRow {title:string;detail:string;note?:string;shop?:string;map?:string;pin?:string;day?:number;offset?:number}
-export const categories={People:'users',Factions:'shield',Shops:'store',Quests:'scroll-text',Events:'calendar-days',Rumours:'message-square',Maps:'map',Places:'map-pin'} as const;
+export const categories={People:'users',Factions:'shield',Shops:'store',Threads:'message-square',Events:'calendar-days',Rumours:'message-square',Maps:'map',Places:'map-pin'} as const;
 export type Category=keyof typeof categories;
 
 // Read only the rumours section. Template prompts, checked lines and quoted callouts stay out.
@@ -98,8 +98,8 @@ export function localDirectory({page,maps}:LocalContext,links:NoteLink[],pages:P
       if((shop||/^(shop|tavern|inn|market)$/i.test(p.subtype))&&!closed(status)&&!/^destroyed$/i.test(status)){
         add('Shops',{...base,detail:shop?.keeper||p.subtype,shop:shop?.id});
       }else add('Places',{...base,detail:p.subtype});
-    }else if(p.type_id===type('quest')&&(local||link?.group==='Local quests')&&!closed(status)&&!/^on hold$/i.test(status)){
-      add('Quests',{...base,detail:status||'Open'});
+    }else if(p.type_id===type('quest')&&(local||link?.group==='Local threads')&&!closed(status)&&!/^on hold$/i.test(status)){
+      add('Threads',{...base,detail:status||'Open'});
     }else if(p.type_id===type('event')&&(local||link?.group==='Local events')){
       const d=parseDate(p.date),end=parseDate(p.end);
       if(!validDate(cal,d)||absDay(cal,d)>now)continue;

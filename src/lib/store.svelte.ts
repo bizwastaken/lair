@@ -24,7 +24,7 @@ import { creationFolders } from './noteFolders';
 import { withPage } from './pageList';
 import { kindHelp } from './kindHelp';
 import { missingTypes, PARTY, sidebarGroups } from './categories';
-import { starterBody, missingAtlasKinds,missingCharacterKinds, missingFactionKinds, missingCreatureKinds, cardTypeAdditions, cardTypeIds, PARTY_FIELDS, STARTER_TYPES } from './seed';
+import { starterBody, missingAtlasKinds,missingCharacterKinds, missingFactionKinds, missingCreatureKinds, cardTypeAdditions, cardTypeIds, questsToThreads, PARTY_FIELDS, STARTER_TYPES } from './seed';
 import { fewerDetails } from './props/retired';
 import { joinSections, splitSections, sessionDefaults, templateProps, templatesFor, type Template } from './templates';
 import { resolveCalendar, fmtIso, parseDate, parseYearly, yearlyIn, type Calendar, type GDate } from './calendar';
@@ -46,7 +46,7 @@ function newSidekick() {
 }
 
 export type View =
-  | { name: 'home'; board?: boolean; desk?: 'threads' }
+  | { name: 'home'; board?: boolean; desk?: 'threads'; /** Ask for the name of a new thread. */ start?: boolean }
   | { name: 'page'; id: string; edit?: boolean }
   | { name: 'type'; id: string; subtype?:string; folder?:string; find?:string }
   | { name: 'graph'; tab?: string; focus?: string }
@@ -55,7 +55,6 @@ export type View =
   | { name: 'boards' }
   | { name: 'board'; id: string }
   | { name:'notepad' }
-  | { name:'quests'; quest?:string }
   | { name: 'maps'; place?:string; list?:boolean }
   | { name: 'map'; id: string; via?:string[]; beside?:boolean; pin?:string; place?:string }
   | { name: 'table' }
@@ -550,6 +549,13 @@ class AppState {
       for(const t of changed)await api.saveType(t);
       if(changed.length)types=await api.listTypes();
       await this.setSetting('fewerDetailsV1',true);
+    }
+    if(this.settings.onboarded&&!this.settings.questsToThreadsV1){
+      const event=cardTypeIds(types).get('event');
+      const changed=questsToThreads(types,pages.filter(p=>p.type_id===event).map(p=>p.subtype));
+      for(const t of changed)await api.saveType(t);
+      if(changed.length)types=await api.listTypes();
+      await this.setSetting('questsToThreadsV1',true);
     }
     // Worlds made before party cards existed get the party fields added once.
     const ch = types.find((t) => t.id === 'character');

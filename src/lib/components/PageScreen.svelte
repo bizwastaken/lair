@@ -747,7 +747,7 @@
                     <td>
                       {#if locked&&!hasValue(v)}—
                       {:else if !hasValue(v) && sessionFact(f)}
-                        <button class="plink" onclick={()=>editingFact=f.key}>{f.key==='quests'?'Link quest':'Set date'}</button>
+                        <button class="plink" onclick={()=>editingFact=f.key}>{f.key==='quests'?'Link thread':'Set date'}</button>
                       {:else if f.kind === 'gamedate' && fmtStored(app.calendar, v)}
                         {fmtStored(app.calendar, v)}
                       {:else}

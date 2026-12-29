@@ -120,7 +120,7 @@ test('small locations fit inline and dense locations use a fixed number of direc
   assert.equal(needsDirectory(Array(4).fill(links[0])),true);
   assert.equal(needsDirectory(['Residents','Local factions','Places within','Settlements'].map(group=>({group}))),true);
   const city=[...Array(480).fill(links[0]),...links,{group:'Places within'},{group:'Settlements'},
-    {group:'Local quests'},{group:'Mentioned in',mention:true}];
+    {group:'Local threads'},{group:'Mentioned in',mention:true}];
   assert.deepEqual(directoryCounts(city),[
     {key:'Residents',count:483},{key:'Factions',count:1},{key:'Places',count:4},{key:'Other',count:1},{key:'Mentions',count:1}
   ]);

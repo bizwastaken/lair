@@ -122,12 +122,12 @@
 
 {#snippet task(g:Thread,i:number)}
   {#if editing===i}
-    <PartyEntry label="Objective or quest" initial={g} choices={quests} save={submit} cancel={()=>{editing=null;issue=''}} {busy}/>
+    <PartyEntry label="Objective or thread" initial={g} choices={quests} save={submit} cancel={()=>{editing=null;issue=''}} {busy}/>
   {:else}
     <div class="task" class:done={g.done}>
       {@render mark(i)}
       {#if g.note && app.pageById.has(g.note)}
-        <button class="text" onclick={()=>beside(g.note!)}><Icon name="scroll-text" size={15}/>{name(g)}</button>
+        <button class="text" onclick={()=>beside(g.note!)}><Icon name="message-square" size={15}/>{name(g)}</button>
       {:else}<span class="text">{g.name}</span>{/if}
       <button class="tool" title="Edit objective" disabled={editing!==null||busy} onclick={()=>{issue='';editing=i}}><Icon name="pencil" size={14}/></button>
       <button class="tool" title="Remove objective" disabled={editing!==null||busy} onclick={()=>update(goals.filter((_,j)=>i!==j))}><Icon name="trash-2" size={14}/></button>
@@ -211,7 +211,7 @@
             {/if}
           </div>
           {#if editing===-1}
-            <PartyEntry label="Objective or quest" choices={quests} save={submit} cancel={()=>{editing=null;issue=''}} {busy}/>
+            <PartyEntry label="Objective or thread" choices={quests} save={submit} cancel={()=>{editing=null;issue=''}} {busy}/>
           {/if}
           {#if issue}<p role="alert">{issue}</p>{/if}
           {#each goals as g,i}
@@ -221,10 +221,10 @@
             <p>{completed?'All objectives completed.':'No active objectives.'}</p>
           {/if}
           {#if personal.length}
-            <h4>Linked personal quests</h4>
+            <h4>Linked personal threads</h4>
             {#each personal as q (q.id)}
               <div class="reference">
-                <button onclick={()=>beside(q.id)}><Icon name="scroll-text" size={16}/>{q.title}</button>
+                <button onclick={()=>beside(q.id)}><Icon name="message-square" size={16}/>{q.title}</button>
                 <button class="track" disabled={busy||editing!==null} onclick={()=>update([...goals,{name:q.title,note:q.id,done:false}])}><Icon name="plus" size={14}/>Track</button>
               </div>
             {/each}

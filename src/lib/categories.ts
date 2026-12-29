@@ -189,7 +189,7 @@ const USED:Record<string,string>={
   item:'Party belongings and Sidekick use these notes.',
   creature:'The Statblock Builder saves here, and Initiative and the VTT read from it.',
   event:'The calendar and timeline add new events here.',
-  quest:'Threads follows the status of these notes.',
+  quest:'Threads lists these notes with your other threads and follows their status.',
   session:'The Dashboard, Threads and Sidekick use these notes.',
   [PARTY]:'The Dashboard, Initiative and currency splitting use these notes.',
 };

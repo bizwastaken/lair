@@ -2,7 +2,7 @@
 // Obojima / TheBadDM Obsidian templates so prep works the same way in Lair.
 // Subtypes are only suggestions; every type is editable in World settings.
 
-import type { PageType } from './types';
+import type { Field, PageType } from './types';
 
 /** Party card stats, shown on Home for Party members. */
 export const PARTY_FIELDS: PageType['fields'] = ([
@@ -58,6 +58,7 @@ export function starterBody(type:PageType|undefined,session:boolean){
   return session && body.replaceAll('\r\n','\n').trimEnd()===previousSessionBody.trimEnd()?SESSION_BODY:body;
 }
 
+const KNOWN:Field={key:'known',label:'Party knows',kind:'checkbox'};
 export const STARTER_TYPES: PageType[] = [
   t(
     {
@@ -120,14 +121,15 @@ export const STARTER_TYPES: PageType[] = [
   t(
     {
       id: 'quest',
-      name: 'Quest',
-      plural: 'Quests',
-      icon: 'scroll-text',
+      name: 'Thread',
+      plural: 'Threads',
+      icon: 'message-square',
       color: '#d8b75e',
       subtypes: ['Main', 'Side', 'Personal'],
       fields: [
         { key: 'status', label: 'Status', kind: 'select', options: ['Active', 'On hold', 'Done', 'Failed'] },
         { key: 'giver', label: 'Given by', kind: 'link', ref: 'character' },
+        { ...KNOWN },
         { key: 'location', label: 'Where', kind: 'link', ref: 'location' },
       ],
       body_template: '## Goal\n\n\n\n## Leads\n\n- \n',
@@ -146,7 +148,7 @@ export const STARTER_TYPES: PageType[] = [
         { key: 'date', label: 'Date', kind: 'date' },
         { key: 'fc-date', label: 'In-world date', kind: 'gamedate' },
         { key: 'status', label: 'Status', kind: 'select', options: ['Planned', 'Played'] },
-        { key: 'quests', label: 'Quests', kind: 'links', ref: 'quest' },
+        { key: 'quests', label: 'Threads', kind: 'links', ref: 'quest' },
       ],
       body_template: SESSION_BODY,
     },
@@ -192,7 +194,7 @@ export const STARTER_TYPES: PageType[] = [
       plural: 'Events',
       icon: 'hourglass',
       color: '#c97f9a',
-      subtypes: ['Quest', 'Battle', 'Festival', 'Prophecy', 'Coronation', 'Disaster', 'Discovery', 'Era', 'Reign', 'War'],
+      subtypes: ['Milestone', 'Battle', 'Festival', 'Prophecy', 'Coronation', 'Disaster', 'Discovery', 'Era', 'Reign', 'War'],
       fields: [
         { key: 'fc-date', label: 'In-world date', kind: 'gamedate' },
         { key: 'fc-end', label: 'Ends (for periods)', kind: 'gamedate' },
@@ -239,7 +241,7 @@ export const STARTER_TYPES: PageType[] = [
 // The first set of choices in each Create group is also the set offered to older campaigns.
 export const QUICK_TYPES:Record<string,string[]>={
   character:['NPC','Merchant','Patron'], ecology:['Flora','Fauna'],
-  event:['Quest','Battle','Festival','Prophecy','Coronation'],
+  event:['Milestone','Battle','Festival','Prophecy','Coronation'],
   faction:['Guild','Order','Cult','Noble House','Tribe'],
   item:['Weapon','Armor','Artifact','Potion','Spell'],
   location:['Kingdom','City','Hamlet','Dungeon','Landmark','Region','Town'],
@@ -249,10 +251,28 @@ export const QUICK_TYPES:Record<string,string[]>={
 export function cardTypeIds(types:PageType[]){
   const ids=new Map<string,string>();
   for(const base of STARTER_TYPES){
-    const saved=types.find(t=>t.id===base.id)??types.find(t=>t.name.trim().toLowerCase()===base.name.toLowerCase());
+    const saved=types.find(t=>t.id===base.id)??types.find(t=>t.name.trim().toLowerCase()===base.name.toLowerCase())
+      ??(base.id==='quest'?types.find(t=>t.name.trim().toLowerCase()==='quest'):undefined);
     if(saved)ids.set(base.id,saved.id);
   }
   return ids;
+}
+
+/** Quests became threads. Notes keep their type id and property keys, so only the names on them change.
+ *  Anything the DM renamed stays as it is. `eventKinds` are the kinds of event the campaign has notes for. */
+export function questsToThreads(types:PageType[],eventKinds:string[]):PageType[]{
+  const ids=cardTypeIds(types),quest=ids.get('quest'),event=ids.get('event');
+  return types.flatMap(t=>{
+    const next={...t,fields:t.fields.map(f=>f.ref===(quest??'quest')&&f.label==='Quests'?{...f,label:'Threads'}:f)};
+    if(t.id===quest){
+      if(t.name==='Quest')next.name='Thread';
+      if(t.plural==='Quests')next.plural='Threads';
+      if(t.icon==='scroll-text')next.icon='message-square';
+      if(!t.fields.some(f=>f.key==='known'))next.fields=[...next.fields,{...KNOWN}];
+    }
+    if(t.id===event&&!eventKinds.includes('Quest')&&!t.subtypes.includes('Milestone'))next.subtypes=t.subtypes.map(s=>s==='Quest'?'Milestone':s);
+    return JSON.stringify(next)===JSON.stringify(t)?[]:[next];
+  });
 }
 
 // Only run on first opening an older campaign. Preserve custom names, ordering,

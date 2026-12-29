@@ -423,7 +423,7 @@ fn list_pages(s: State<AppState>) -> R<Vec<PageSummary>> {
 }
 
 #[tauri::command]
-fn thread_sources(s: State<AppState>) -> R<Vec<(String, String, String)>> {
+fn thread_sources(s: State<AppState>) -> R<Vec<(String, String, String, bool, String)>> {
     with_db(&s, |db| db.thread_sources())
 }
 

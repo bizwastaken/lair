@@ -38,7 +38,7 @@ const sections:Record<string,Record<string,string[]>>={
   creature:{Aberrations:['Aberration'],Beasts:['Beast'],Celestials:['Celestial'],Constructs:['Construct'],Dragons:['Dragon'],
     Elementals:['Elemental'],Fey:['Fey'],Fiends:['Fiend'],Giants:['Giant'],Humanoids:['Humanoid'],Monstrosities:['Monstrosity'],
     Oozes:['Ooze'],Plants:['Plant'],Spirits:['Spirit'],Undead:['Undead']},
-  event:{Milestones:['Quest','Coronation'],Battles:['Battle','War'],Festivals:['Festival'],Prophecies:['Prophecy'],Disasters:['Disaster'],Periods:['Era','Reign']},
+  event:{Milestones:['Milestone','Quest','Coronation'],Battles:['Battle','War'],Festivals:['Festival'],Prophecies:['Prophecy'],Disasters:['Disaster'],Periods:['Era','Reign']},
   notepad:{Ideas:['Idea'],Clues:['Clue'],Rumours:['Rumour'],Reminders:['Reminder']},
 };
 const fallback:Record<string,string[]>={species:['Ancestry','Lineage','Culture']};

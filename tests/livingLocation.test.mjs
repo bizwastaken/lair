@@ -20,7 +20,7 @@ test('settlements collect shops in districts, recorded faction influence and ope
   const dir=local(pages,[['Council','influence','Strong'],['past','status','Done'],['on hold','status','On hold']],[],[],[{id:'store',page:'Bakery',keeper:'Alex'}]);
   assert.equal(dir.get('Shops')[0].shop,'store');
   assert.equal(dir.get('Factions')[0].detail,'Governs · Strong');
-  assert.deepEqual(dir.get('Quests').map(q=>q.note),['new']);
+  assert.deepEqual(dir.get('Threads').map(q=>q.note),['new']);
 });
 test('recent events use in-world dates and a map linked directly and by pin appears once',()=>{
   const pages=['1491-10-02','1492-01-03','1492-03-01',''].map(date=>note(date,'event','',{date,parent_id:'town'}));

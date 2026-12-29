@@ -13,7 +13,7 @@ const wear=(id,t,raw)=>{const n=applySet(set(id),t,raw);return [t.map(x=>n.types
 test('a world with nothing saved keeps the sidebar it always had',()=>{
   const g=sidebarGroups(types(),undefined);
   assert.deepEqual(g.map(x=>x.name),['World Encyclopedia','Adventure Log']);
-  assert.deepEqual(g[1].cats.map(c=>c.name).sort(),['Party','Quests','Session Notes']);
+  assert.deepEqual(g[1].cats.map(c=>c.name).sort(),['Party','Session Notes','Threads']);
   const names=g[0].cats.map(c=>c.name);
   assert.ok(names.includes('Atlas')&&names.includes('Bestiary'));
   assert.equal(g[0].cats.find(c=>c.key==='location').icon,'globe');

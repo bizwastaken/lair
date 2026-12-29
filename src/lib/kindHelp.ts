@@ -122,7 +122,7 @@ export const KIND_HELP:Record<string,Record<string,string>>={
     'Humanoid':'A person-like creature such as a goblin or orc.',
   },
   event:{
-    'Quest':'A dated milestone in a quest, such as when it began or ended. For the job itself, use Quest log.',
+    'Milestone':'A dated turning point in a thread, such as when it began or ended. For the job itself, use a thread.',
     'Battle':'A single fight between armies or groups: who fought, who won and what it cost.',
     'War':'A long conflict made up of many battles. Give it a start and an end.',
     'Festival':'A celebration or holiday, with its customs and ways to join in.',
