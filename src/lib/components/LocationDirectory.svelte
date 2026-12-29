@@ -1,14 +1,13 @@
 <script lang="ts">
-  import {untrack} from 'svelte';
   import {app} from '../store.svelte';
   import {directoryCounts,directorySection,matchesDirectory,type NoteLink} from '../connections';
   import {showMenu,pageMenu} from '../contextmenu.svelte';
   import Icon from './Icon.svelte';
 
-  let {links,secondary,initial=''}:{links:NoteLink[];secondary:boolean;initial?:string}=$props();
+  let {links,secondary}:{links:NoteLink[];secondary:boolean}=$props();
   const size=8;
   const titles=new Intl.Collator(undefined,{numeric:true});
-  let selected=$state(untrack(()=>initial));
+  let selected=$state('');
   let subtype=$state('');
   let search=$state('');
   let index=$state(0);

@@ -84,7 +84,7 @@ Type a name or select a matching note for a location, objective or asset. A uniq
 
 ### Living locations
 
-Open a settlement in Atlas to see its **Local directory**. Choose a category to open or collapse it. Larger groups have search and **Show more**. The **Connections** tab keeps the full list, including past quests and mentions.
+Open a settlement in Atlas to see its **Local directory** in the **Connections** tab. Choose a category to open or collapse it. Larger groups have search and **Show more**. The full list is underneath, including past quests and mentions.
 
 - **People** follows the Where property, local buildings and residents. Characters recorded as dead or missing are excluded.
 - **Factions** shows control, headquarters, territory or local presence, plus any recorded influence and attitude.
@@ -123,11 +123,11 @@ Notes and map previews share a heading and a short list of worldbuilding facts. 
 
 Open a note to keep it in the tab strip. Right-click a tab to pin it, move it to the other pane or close the other unpinned tabs. Middle-click closes an unpinned tab. Hold the left button on any tab to pick it up. Let go on a tab bar to reorder it or move it between panes, near the right edge of a note to open it beside, or anywhere else to give it a window of its own. A label beside the pointer says what will happen, and Escape puts the tab back. Close a note’s window, or press its dock button, to turn it back into a tab. Closing the split reunites the tabs. Pinned tabs and sidebar pins are independent. Open note IDs and the pane layout are remembered on this device for each campaign folder.
 
-Use Add linked note on a location, faction or character to create a related page in the other pane. Give the original note a unique title first. A character’s Where link, a guild’s Base link and a tavern’s Inside field put them in Residents, Local factions and Establishments on a settlement. Ordinary text mentions with wiki links appear in Connections. Property links use titles, so check them after renaming the target.
+Use **Add linked note** in the **Connections** tab of a location, faction or character to create a related page in the other pane. Give the original note a unique title first. A character’s Where link, a guild’s Base link and a tavern’s Inside field put them in Residents, Local factions and Establishments on a settlement. Ordinary text mentions with wiki links appear in Connections. Property links use titles, so check them after renaming the target.
 
 ### Link existing notes
 
-Choose **Add linked note → Link existing note** on a character, location or faction. Find the other note and select the relationship. For example, select **Has resident** on a town and the character will show **Lives in**. For a tavern, choose **Contains** on the town or **Located in** on the tavern. Use **Based in** on a guild to add it to a settlement’s local factions.
+In the **Connections** tab, choose **Add linked note → Link existing note** on a character, location or faction. Find the other note and select the relationship. For example, select **Has resident** on a town and the character will show **Lives in**. For a tavern, choose **Contains** on the town or **Located in** on the tavern. Use **Based in** on a guild to add it to a settlement’s local factions.
 
 The **Connections** tab lets you add or remove relationships for all note types. Choose **Custom** for your own label. A relationship uses note IDs and survives a rename. It does not change either note’s text or infobox. Removing a relationship leaves independent links in properties or text intact.
 
@@ -139,7 +139,7 @@ Link a character in a session note with [[Character name]] to include that sessi
 
 ### Large locations
 
-Small locations list connected names on the page. When a location has more than six connections on the page, more than three groups or more than three entries in a group, it switches to **Local directory**. Select a count to browse that section in Connections. **Places** includes establishments, settlements and landmarks. Ordinary mentions stay off the main page.
+Connected notes are listed in the **Connections** tab, never on the page itself. A location with many connections shows them as a **Local directory**, with a count for each section. **Places** includes establishments, settlements and landmarks.
 
 Search by name or summary and filter by kind, such as Tavern. Use the split button to open a result beside the directory without losing your search. There are eight results per page. **Reset** clears both the filters and the search. Open **Connections** for the full directory.
 
@@ -266,7 +266,7 @@ Use **Modules → Switch on or off → Scenes** to hide or restore the scene con
 
 ## Note tabs
 
-**Page** holds the note and its infobox. **Connections** brings together related notes, mentions and local directories. **Callouts** appears when you write content inside a callout. Use **Show in page** to return to that passage. With four or more callouts you can search by text or section and filter by type.
+**Page** holds the note and its infobox. **Connections** brings together related notes, mentions and local directories.
 
 ## Sidekick
 

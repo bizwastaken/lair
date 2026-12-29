@@ -25,8 +25,6 @@
   import Icon from './Icon.svelte';
   import Painting, { galleries } from './Painting.svelte';
   import LinkInput from './LinkInput.svelte';
-  import {noteCallouts} from '../callouts';
-  import PlayReference from './PlayReference.svelte';
   import Relations from './Relations.svelte';
   import UnlinkedMentions from './UnlinkedMentions.svelte';
   import {headings} from '../editor/sections';
@@ -55,9 +53,8 @@
   let saveTimer: ReturnType<typeof setTimeout> | undefined;
   let saved = $state(true);
   let confirmDelete = $state(false);
-  let tab = $state<'page' | 'links' | 'callouts'>('page');
+  let tab = $state<'page' | 'links'>('page');
   const secrets=$derived(app.settings.showSecrets!==false);
-  const callouts=$derived(noteCallouts(page?.body??'').filter(c=>secrets||c.kind!=='secret'));
   async function jumpToText(start:number){
     tab='page';
     await tick();
@@ -432,14 +429,6 @@
     }else app.lockedTabs.delete(id);
   }
 
-  function follow(e:MouseEvent){
-    const link=(e.target as Element).closest<HTMLAnchorElement>('a.wikilink');
-    if(!link?.dataset.title)return;
-    e.preventDefault();
-    if(tab==='callouts'&&!app.pageByTitle.has(link.dataset.title.toLowerCase()))return app.notify('This note has not been created yet.');
-    openTitle(link.dataset.title,e);
-  }
-
   /** For the page itself: its usual menu, with the lock on top. */
   function noteMenu(){
     const [head,...rest]=pageMenu(id,locked);
@@ -485,11 +474,6 @@
     return ()=>doc.removeEventListener('keydown',onKey);
   }
   const connections = $derived(connected.length);
-  let directorySection=$state('');
-  function browse(section=''){
-    directorySection=section;
-    tab='links';
-  }
 
   // The original picture belongs to the infobox. A banner is optional and independent.
   const cover = $derived(typeof page?.props._gmBanner === 'string' ? page.props._gmBanner : undefined);
@@ -605,10 +589,7 @@
       <div class="art-head">
         <div class="tabs" role="tablist" aria-label="Page sections">
           <button role="tab" aria-selected={tab === 'page'} class:on={tab === 'page'} onclick={() => (tab = 'page')}>Page</button>
-          <button role="tab" aria-selected={tab === 'links'} class:on={tab === 'links'} onclick={() => browse()}>Connections{#if connections}<span class="n">{connections}</span>{/if}</button>
-          {#if callouts.length}
-            <button role="tab" aria-selected={tab==='callouts'} class:on={tab==='callouts'} onclick={()=>tab='callouts'}>Callouts<span class="n">{callouts.length}</span></button>
-          {/if}
+          <button role="tab" aria-selected={tab === 'links'} class:on={tab === 'links'} onclick={() => (tab = 'links')}>Connections{#if connections}<span class="n">{connections}</span>{/if}</button>
           <span class="grow"></span>
           {#if parent}<span class="from">In {parent.title}</span>{/if}
         </div>
@@ -661,16 +642,13 @@
           {/if}
 
           <div hidden={tab!=='page'}>
-            {#if tab==='page'}<ConnectedNotes jump={jumpToText} local={settlement&&!app.playerView?{page,maps:app.moduleOn('cartography')?[...linkedMaps,...atlas]:[]}:undefined} {locked} compact {browse} {kind} pageId={page.id} {relations} links={connected} create={addLinked} {secondary}/>{/if}
             {#key page.id}
               {#key secrets}<LiveEditor {locked} bind:this={editor} bind:value={page.body} oninput={touch} {renderBlock} onopen={openTitle} />{/key}
             {/key}
           </div>
-          {#if tab==='callouts'}
-            <PlayReference blocks={callouts} {outline} {follow} {renderBlock} jump={jumpToText}/>
-          {:else if tab==='links'}
+          {#if tab==='links'}
             <div class="links">
-              <ConnectedNotes {locked} initial={directorySection} {kind} pageId={page.id} {relations} links={connected} create={addLinked} {secondary}/>
+              <ConnectedNotes {locked} jump={jumpToText} local={settlement&&!app.playerView?{page,maps:app.moduleOn('cartography')?[...linkedMaps,...atlas]:[]}:undefined} {kind} pageId={page.id} {relations} links={connected} create={addLinked} {secondary}/>
               {#if !locked}
               <Relations pageId={page.id} bind:relations />
               <UnlinkedMentions {page} onchange={(b) => ((page!.body = b), (saved = false), flush())} />
@@ -702,7 +680,7 @@
               {#each currencies as c}
                 <button class="on-map" title="Open currency converter" onclick={()=>{toolkit.currencyTarget=c.id;showTool('Currency')}}><Icon name="coins" size={15}/><span>{c.name}</span><Icon name="chevron-right" size={14}/></button>
               {/each}
-            {#if app.moduleOn('cartography')&&(!settlement||tab!=='page')}
+            {#if app.moduleOn('cartography')&&(!settlement||tab==='page')}
               {#each linkedMaps as m}
                 <button class="on-map" title="Open linked map" onclick={()=>app.go({name:'map',id:m.id})}><Icon name="map" size={15}/><span>{m.name}</span><Icon name="chevron-right" size={14}/></button>
               {/each}
