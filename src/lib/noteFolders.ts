@@ -54,6 +54,12 @@ export function characterFolder(kind:string){
   return Object.entries(sections.character).find(([,kinds])=>kinds.some(k=>k.toLowerCase()===key))?.[0]??kind;
 }
 
+/** The Atlas folder a kind of place is created from. Kinds the DM added have their own. */
+export function placeSection(kind:string){
+  const key=kind.trim().toLowerCase();
+  return Object.entries(sections.location).find(([,kinds])=>kinds.some(k=>k.toLowerCase()===key))?.[0]??kind;
+}
+
 export const sessionCategory=(s:string)=>/^(preparation|prep|recap|interlude)$/i.test(s.trim());
 
 export function noteKinds(type:PageType,key=type.id){

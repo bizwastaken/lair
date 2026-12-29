@@ -293,7 +293,7 @@ class AppState {
   splitPad: { id: string; append(text: string): Promise<Page> } | null = null;
   gallery = $state<null | {quick:true} | {
     quick:false; type:PageType; folders:ReturnType<typeof creationFolders>;
-    title?:string; template?:Template; blank?:boolean;
+    title?:string; template?:Template; blank?:boolean;inside?:string;
   }>(null);
   toast = $state<{ text: string; kind: 'info' | 'error' } | null>(null);
 
@@ -350,11 +350,11 @@ class AppState {
     this.gallery={quick:true};
   }
 
-  chooseNote(typeId:string, options:{title?:string;folder?:string;template?:Template;blank?:boolean}={}){
+  chooseNote(typeId:string, options:{title?:string;folder?:string;template?:Template;blank?:boolean;inside?:string;only?:(folder:string)=>boolean}={}){
     const type=this.typeById.get(typeId);
     if(!type)return;
     const key=[...cardTypeIds(this.types)].find(([,id])=>id===typeId)?.[0]??typeId;
-    const folders=creationFolders(key,type,this.pages).filter(f=>!options.folder||f.label===options.folder);
+    const folders=creationFolders(key,type,this.pages).filter(f=>(!options.folder||f.label===options.folder)&&(!options.only||options.only(f.label)));
     this.paletteOpen=false;
     if(!folders.length){
       return options.template?this.createFrom(options.template,options.title):this.newPage(typeId,options.title);
@@ -369,8 +369,8 @@ class AppState {
     showTool('Templates');
   }
 
-  createFrom(t: Template, title = '', props: Record<string, unknown> = {}) {
-    return this.newPage(t.typeId, title, { subtype: t.subtype ?? '', body: t.body, props: {...sessionDefaults(t,fmtIso(this.today)), ...templateProps(t), ...props} });
+  createFrom(t: Template, title = '', props: Record<string, unknown> = {}, inside: string | null = null) {
+    return this.newPage(t.typeId, title, { subtype: t.subtype ?? '', body: t.body, props: {...sessionDefaults(t,fmtIso(this.today)), ...templateProps(t), ...props}, ...(inside?{parent_id:inside}:{}) });
   }
 
   /** A new party member from their template, wherever the button is. */

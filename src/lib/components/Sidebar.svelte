@@ -19,6 +19,7 @@
   import { cardTypeIds } from '../seed';
   import {peopleFeed} from '../peopleFeed.svelte';
   import {findPeople,describePerson,placeFolders,pathTo,type PlaceFolder} from '../people';
+  import {atlasFolders,atlasPath,belongsIn,type AtlasFolder} from '../atlas';
   import {initiative} from '../tools/initiative.svelte';
   let { help }:{help:()=>void} = $props();
   const canSwitch=api.backend==='sqlite';
@@ -55,6 +56,8 @@
   // NPCs are filed by where they are, read from their notes, so moving one is only a change of place.
   const whereabouts=$derived(filter.trim()||collapsed[characterType]!==false?[]:
     placeFolders(feed.people.filter(p=>p.folder==='NPCs'),app.pages.filter(p=>p.type_id===placeType)));
+  // Places follow what they are and what they are inside, so there is nothing to file by hand.
+  const atlas=$derived(filter.trim()||collapsed[placeType]!==false?[]:atlasFolders(app.pages.filter(p=>p.type_id===placeType)));
   const byPlace=(g:{key:string;party:boolean},folder:{label:string})=>g.key==='character'&&!g.party&&folder.label==='NPCs'&&whereabouts.some(f=>f.page);
   const LONG=30,RECENT=10;
   /** A long folder lists who was edited last, plus the open note. The rest are one click away in the full list. */
@@ -105,6 +108,9 @@
     const props=place.page?{location:`[[${place.page.title}]]`}:{};
     void (t?app.createFrom(t,'',props):app.newPage(g.type.id,'',{subtype:'NPC',props}));
   }
+  function addPlace(g:typeof groups[number],folder:AtlasFolder,top:string){
+    app.chooseNote(g.type.id,{inside:folder.page?.id,only:section=>belongsIn(top,section,!!folder.page)});
+  }
   function addIn(g:typeof groups[number],folder:{kinds:string[];label:string}){
     if(folder.kinds.length===1)return void create(g,folder.kinds[0]);
     app.chooseNote(g.type.id,{folder:folder.label});
@@ -116,6 +122,12 @@
     if(view.name!=='page'||!view.edit)return;
     untrack(()=>{
       for(const g of groups){
+        if(g.key==='location'&&g.pages.some(p=>p.id===view.id)){
+          collapsed['group/'+g.section]=false;
+          collapsed[g.id]=false;
+          for(const path of atlasPath(atlas,view.id))collapsed['atlas/'+path]=false;
+          break;
+        }
         const folder=g.folders.find(f=>f.pages.some(p=>p.id===view.id));
         if(!folder)continue;
         collapsed['group/'+g.section]=false;
@@ -159,6 +171,29 @@
   {#if expanded}
     {#each f.folders as inner (inner.path)}{@render placeFolder(g,inner,depth+1)}{/each}
     {#each f.people as p (p.page.id)}{@render leaf(p.page,depth+1,false,f.page?'':p.written)}{/each}
+  {/if}
+{/snippet}
+
+{#snippet atlasFolder(g: typeof groups[number], f: AtlasFolder, depth: number, top: string)}
+  {@const key='atlas/'+f.path}
+  {@const expanded=collapsed[key]===false}
+  {@const mixed=f.pages.some(p=>p.subtype!==f.pages[0].subtype)}
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
+  <div class="subfolder" style:padding-left={depth*11+'px'} oncontextmenu={e=>showMenu(e,[
+    {head:f.label,icon:f.page?'map-pin':'folder',hint:String(f.count)},
+    {label:'New place here',icon:'plus',run:()=>addPlace(g,f,top)},
+    ...(f.page?[{label:'Open '+f.label,icon:'book-open',run:()=>void app.openPage(f.page!.id)}]:[]),
+    {label:expanded?'Close folder':'Open folder',icon:expanded?'chevron-right':'chevron-down',run:()=>void(collapsed[key]=expanded)}])}>
+    <button class="folder-name" title={f.label} aria-expanded={expanded} onclick={()=>collapsed[key]=expanded}>
+      <Icon name={expanded?'chevron-down':'chevron-right'} size={11}/><Icon name="folder" size={13}/>
+      <span class="t">{f.label}</span><span class="count">{f.count}</span>
+    </button>
+    <button class="folder-add" title={'Add to '+f.label} onclick={()=>addPlace(g,f,top)}><Icon name="plus" size={13}/></button>
+  </div>
+  {#if expanded}
+    {#each f.folders as inner (inner.path)}{@render atlasFolder(g,inner,depth+1,top)}{/each}
+    <!-- In line with the name of the folder they are in. -->
+    {#each f.pages as p (p.id)}{@render leaf(p,2+depth*11/14,mixed)}{/each}
   {/if}
 {/snippet}
 
@@ -273,6 +308,8 @@
             {:else if g.party}
               {#each g.folders[0].pages as p (p.id)}{@render leaf(p, 0)}
               {:else}<button class="empty-folder" onclick={()=>create(g)}>+ Add party member</button>{/each}
+            {:else if g.key==='location'&&g.pages.length}
+              {#each atlas as f (f.path)}{@render atlasFolder(g,f,0,f.label)}{/each}
             {:else}
               <!-- Only folders in use. The rest are on the category's own screen, and turn up here with their first note. -->
               {#each g.folders.filter(f=>f.pages.length) as folder}
