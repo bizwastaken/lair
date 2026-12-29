@@ -82,6 +82,12 @@ export const KIND_HELP:Record<string,Record<string,string>>={
     'Tribe':'A community with shared ancestors, customs and leaders.',
     'Crew':'A small group that works together, such as a ship’s crew or a gang.',
     'Government':'The people and offices that run a place, such as a council or court.',
+    'School':'Teachers and students who pass on a skill, such as swordplay or magic.',
+    'Society':'People who study, explore or research something together, such as scholars.',
+    'Church':'The followers and clergy of a faith that worships openly.',
+    'Coven':'Witches or other spellcasters who share magic and traditions.',
+    'Military':'Trained fighters and guards, such as an army, a city watch or mercenaries.',
+    'Rebellion':'People united against someone in power, openly or in secret.',
   },
   quest:{
     'Main':'Part of the central story of your campaign.',

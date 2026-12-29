@@ -24,7 +24,7 @@ import { creationFolders } from './noteFolders';
 import { withPage } from './pageList';
 import { kindHelp } from './kindHelp';
 import { missingTypes, PARTY, sidebarGroups } from './categories';
-import { starterBody, missingAtlasKinds,missingCharacterKinds, missingCreatureKinds, cardTypeAdditions, cardTypeIds, PARTY_FIELDS, STARTER_TYPES } from './seed';
+import { starterBody, missingAtlasKinds,missingCharacterKinds, missingFactionKinds, missingCreatureKinds, cardTypeAdditions, cardTypeIds, PARTY_FIELDS, STARTER_TYPES } from './seed';
 import { joinSections, splitSections, sessionDefaults, templateProps, templatesFor, type Template } from './templates';
 import { resolveCalendar, fmtIso, parseDate, parseYearly, yearlyIn, type Calendar, type GDate } from './calendar';
 
@@ -522,6 +522,17 @@ class AppState {
           types=await api.listTypes();
         }
         await this.setSetting('characterKindsV1',true);
+      }
+    }
+    if(this.settings.onboarded&&!this.settings.factionKindsV1){
+      const faction=types.find(t=>t.id===cardTypeIds(types).get('faction'));
+      if(faction){
+        const additions=missingFactionKinds(faction.subtypes);
+        if(additions.length){
+          await api.saveType({...faction,subtypes:[...faction.subtypes,...additions]});
+          types=await api.listTypes();
+        }
+        await this.setSetting('factionKindsV1',true);
       }
     }
     if(this.settings.onboarded&&!this.settings.notepadV1){

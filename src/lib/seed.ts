@@ -41,6 +41,14 @@ export function missingCharacterKinds(existing:string[]){
   return CHARACTER_KINDS.filter(k=>!known.has(k.toLowerCase()));
 }
 
+const factionExpansion=['School','Society','Church','Coven','Military','Rebellion'];
+export const FACTION_KINDS=['Guild','Order','Cult','Noble House','Tribe','Crew','Government','Family',...factionExpansion];
+/** Only the newer kinds, so one the DM removed from the first set stays removed. */
+export function missingFactionKinds(existing:string[]){
+  const known=new Set(existing.map(k=>k.trim().toLowerCase()));
+  return factionExpansion.filter(k=>!known.has(k.toLowerCase()));
+}
+
 export const SESSION_BODY = '## Log\n%%? What happened at the table? %%\n\n## Learned\n%%? Which clues changed the party’s plans? %%\n\n## Gained\n%%? What did the party gain or lose? %%\n\n## Next Time\n%%? Where will the next session begin? %%\n\n';
 const previousSessionBody = '## Party Review\n\n- \n\n## Strong Start\n\n\n\n## Scenes\n\n### Major Scenes\n\n#### \n\n### Minor Scenes\n\n#### \n\n## Secrets and Clues\n\n- [ ] \n';
 
@@ -101,7 +109,7 @@ export const STARTER_TYPES: PageType[] = [
       plural: 'Factions',
       icon: 'shield',
       color: '#b77b6d',
-      subtypes: ['Guild', 'Order', 'Cult', 'Noble House', 'Tribe', 'Crew', 'Government', 'Family'],
+      subtypes: [...FACTION_KINDS],
       fields: [
         { key: 'leader', label: 'Leader', kind: 'link', ref: 'character' },
         { key: 'base', label: 'Base', kind: 'link', ref: 'location' },
