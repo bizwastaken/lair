@@ -364,6 +364,7 @@
   .lock:is(:hover,:focus-visible){background:var(--bg-raised)}
   .lock.on{background:var(--accent);color:var(--accent-ink)}
 
+  main :global(.words){margin-bottom:14px}
   aside{display:grid;gap:22px;min-width:0}
   .facts{padding:10px;font-size:13px;background:var(--bg-raised);border-block:1px solid var(--line-strong);box-shadow:var(--paper-shadow)}
   .facts table{width:100%;border-collapse:collapse;table-layout:fixed}

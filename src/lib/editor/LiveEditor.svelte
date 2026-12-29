@@ -553,25 +553,7 @@
     color: var(--ink-2);
     font-style: italic;
   }
-  /* A callout being written keeps its bar and colour. src/lib/callouts.css has the colours. */
-  .live :global(.cm-callout) {
-    background: color-mix(in srgb, var(--co) 7%, var(--bg-raised));
-    border: solid color-mix(in srgb, var(--co) 45%, var(--line));
-    border-width: 0 1px;
-    padding: 0 1em !important;
-  }
-  .live :global(.cm-callout-head) {
-    padding-block: 5px !important;
-    font: 600 1.08em/1.5 var(--font-display);
-    color: var(--on-art);
-    background: var(--co);
-    border-color: var(--co);
-    caret-color: var(--on-art);
-  }
-  .live :global(.cm-callout:not(:has(+ .cm-callout))) {
-    border-bottom-width: 1px;
-    padding-bottom: 0.5em !important;
-  }
+  /* src/lib/callouts.css draws the callouts. */
   .live :global(.cm-callout.cm-h) {
     font-size: 1.18em;
   }
