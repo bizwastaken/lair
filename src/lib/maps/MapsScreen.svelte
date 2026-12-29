@@ -71,7 +71,7 @@
   <header class:page-banner={app.paintings} class:lap={app.paintings}>
     {#if app.paintings}<Painting scope="maps" painting="sierra"/>{/if}
     <div class="heading">
-      <h1 class="display">Cartography</h1>
+      <h1 class="display" class:painted-title={app.paintings}>Cartography</h1>
       {#if note}<span class="muted">Choose a map for {note.title}, then click its position.</span>
       {:else if maps.length}<span class="muted">{maps.length} {maps.length===1?'map':'maps'} · {count} {count===1?'place':'places'}</span>{/if}
     </div>
@@ -174,7 +174,7 @@
   .hits button{padding:9px 15px;width:100%;color:var(--accent);text-align:left;overflow-wrap:anywhere}
   .hits button:hover{background:var(--bg-raised)}
   .hits button :global(svg:last-child){margin-left:auto}
-  .painted{--side:max(clamp(14px,2.4cqw,40px),calc(50cqw - 660px));max-width:none;margin:0;padding:0 0 60px}
+  .painted{--side:max(clamp(14px,2.4cqw,40px),calc(50cqw - 620px));max-width:none;margin:0;padding:0 0 60px}
   .painted .body{padding:0 var(--side)}
   .painted .tile{box-shadow:var(--paper-shadow)}
 </style>

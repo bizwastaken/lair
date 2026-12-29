@@ -73,7 +73,7 @@
   <button class="btn board-exit" onclick={()=>app.go({name:'home'})}><Icon name="book-open" size={15}/> Dashboard</button>
 {:else}
   <article class:parchment={app.paintings} class:lap={app.paintings&&!desk&&!!party.length} bind:this={scroller}>
-    <header>
+    <header class:desk-banner={app.paintings}>
       {#if app.paintings}<Painting scope="dashboard" painting="departure" custom={app.settings.banner?app.asset(String(app.settings.banner)):''}/>
       {:else if app.settings.banner}<div class="photo" style:background-image={'url("'+app.asset(String(app.settings.banner))+'")'}></div>
       {:else}<Frontispiece/>{/if}
@@ -197,8 +197,7 @@
   .facts{position:relative;display:flex;flex-wrap:wrap;gap:4px 20px;font-size:13px;color:var(--ink-2)}
   .facts>*{display:flex;align-items:center;gap:7px}
   .facts button:hover{text-decoration:underline;text-underline-offset:3px}
-  .parchment header{min-height:var(--banner-height,clamp(150px,15cqw,240px))}
-  .parchment.lap header{min-height:var(--banner-height,clamp(270px,23cqw,400px))}
+  .parchment header{border:0}
   .parchment .facts{color:var(--on-art);text-shadow:0 1px 4px #201107}
 
   .bar{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding-top:12px}

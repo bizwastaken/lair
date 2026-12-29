@@ -204,7 +204,7 @@ The campaign Dashboard shows the party, calendar, map shortcuts and Threads. **W
 
 Use **Add a party member** to create a player note. Choose cards or a list with the buttons beside it. Select a character to open their note. Weather, long rests, travel and the timer are available when **Travel** and **Timer** are enabled under **Settings → Built-in modules**.
 
-The Dashboard, collections, Quests, Notepad, Boards and Timeline have a full-width banner with the page's cards on its lower edge. Hover over the far right of a banner on one of these pages or on a note to show its buttons. Choose **Adjust banner** to change its height and the position of the artwork, then **Done**. Choose **Change banner** to use your own artwork. Each page remembers its framing.
+The Dashboard, collections, Quests, Notepad, Boards, Cartography and Timeline have a full-width banner with the page's cards on its lower edge. Hover over the far right of a banner on one of these pages or on a note to show its buttons. Choose **Adjust banner** to change its height and the position of the artwork, then **Done**. Choose **Change banner** to use your own artwork. The height is shared, so these pages always match. Timeline is lower in a short window, to leave room for the timeline. Each page keeps its own artwork position, and each note keeps its own height.
 
 Choose **Week**, **Month** or **Year** on the calendar. The arrows browse dates without changing the campaign date. **Today** returns to the current in-world date. Select a day to see its notes.
 

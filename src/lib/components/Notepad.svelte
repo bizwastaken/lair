@@ -198,7 +198,7 @@
   h1,h2{font:600 24px/1.1 var(--font-display);color:var(--h1);margin:0}
   h2{padding-bottom:6px;border-bottom:1px solid var(--line-strong);margin-bottom:9px}
   h1{flex:1;font-size:33px}
-  .top{display:flex;align-items:flex-end;gap:12px;padding-bottom:6px;margin-bottom:20px;border-bottom:3px double var(--line-strong)}
+  .notepad:not(.painted) .top{display:flex;align-items:flex-end;gap:12px;padding-bottom:6px;margin-bottom:20px;border-bottom:3px double var(--line-strong)}
   .custom{display:flex;align-items:center;gap:7px;height:34px;padding:0 12px;font-size:13px;font-weight:500;color:var(--ink-2);border-radius:var(--radius-sm)}
   .custom :global(svg){color:var(--accent)}
   .custom:hover,.custom[aria-pressed=true]{color:var(--ink);background:var(--accent-soft)}
