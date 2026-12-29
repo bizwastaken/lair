@@ -33,7 +33,7 @@
   import LiveEditor from '../editor/LiveEditor.svelte';
   import PropInput from '../props/PropInput.svelte';
   import AddProperty from '../props/AddProperty.svelte';
-  import { allFields, hasValue, pageFields } from '../props/fields';
+  import { allFields, hasValue, pageFields, saysNothing } from '../props/fields';
   import { noteKinds, isPartyMember, sessionCategory } from '../noteFolders';
   import { isWorldFact,referenceRows } from '../props/reference';
   import type { Field } from '../types';
@@ -349,9 +349,10 @@
   const filled = $derived(page ? fields.filter((f) => hasValue(page!.props[f.key])) : []);
 
   const template=$derived(page&&app.templatesFor(page.type_id,true).find(t=>t.subtype===page?.subtype&&!t.custom));
-  const quick=$derived(referenceRows(fields.filter(f=>f.origin!=='extra'),page?.type_id??'',template?.fields));
+  const telling=$derived(fields.filter(f=>f.key===editingFact||!saysNothing(f,page!,kind)));
+  const quick=$derived(referenceRows(telling.filter(f=>f.origin!=='extra'),page?.type_id??'',template?.fields));
   const sessionFact=(f:Field)=>kind==='session' && (f.key==='date'||(f.key==='quests'&&page?.subtype!=='One-shot'));
-  const other=$derived(fields.filter(f=>!quick.includes(f)&&(filled.includes(f)||f.key===editingFact||sessionFact(f))));
+  const other=$derived(telling.filter(f=>!quick.includes(f)&&(filled.includes(f)||f.key===editingFact||sessionFact(f))));
   let editingFact=$state('');
   let editor=$state<LiveEditor>();
   const outline=$derived(headings(page?.body??''));

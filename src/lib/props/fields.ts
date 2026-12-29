@@ -61,6 +61,16 @@ export function allFields(page: Page, type: PageType | undefined): (Field & { or
   return out;
 }
 
+/** A filled detail that tells the DM nothing new. It stays in All properties. */
+export function saysNothing(f: Field, page: Pick<Page, 'props' | 'subtype'>, kind: string): boolean {
+  const v = page.props[f.key];
+  if (!hasValue(v)) return false;
+  const plain = (x: unknown) => String(x).replace(/^\[\[|\]\]$/g, '').trim().toLowerCase();
+  if (kind === 'character' && f.key === 'languages') return (Array.isArray(v) ? v : String(v).split(',')).every((x) => plain(x) === 'common');
+  if (kind === 'location' && f.key === 'category') return plain(v).replace(/s$/, '') === plain(page.subtype).replace(/s$/, '');
+  return false;
+}
+
 export function hasValue(v: unknown) {
   if (Array.isArray(v)) return v.length > 0;
   if (typeof v === 'boolean') return true;

@@ -50,7 +50,7 @@
   import ToolRail,{toolActions,type RailGroup} from '../../modules/vtt/ToolRail.svelte';
   import {showMenu,showMenuAt,type MenuItem} from '../contextmenu.svelte';
   import PinLink from './PinLink.svelte';
-  import {allFields,hasValue} from '../props/fields';
+  import {allFields,hasValue,saysNothing} from '../props/fields';
   import {referenceRows} from '../props/reference';
   import type {PageSummary} from '../types';
   import {isPartyMember} from '../noteFolders';
@@ -775,7 +775,7 @@
     let active=true;
     api.getPage(p.id).then(full=>{
       if(!full||!active)return;
-      const fields=allFields(full,app.typeById.get(full.type_id)).filter(f=>hasValue(full.props[f.key]));
+      const fields=allFields(full,app.typeById.get(full.type_id)).filter(f=>hasValue(full.props[f.key])&&!saysNothing(f,full,full.type_id));
       facts=referenceRows(fields,full.type_id).map(f=>({label:f.label,value:linkTitle(String(full.props[f.key]))}));
     }).catch(()=>{if(active)facts=[]});
     return ()=>{active=false};

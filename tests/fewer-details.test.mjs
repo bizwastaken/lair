@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { allFields } from '../src/lib/props/fields.ts';
+import { allFields, saysNothing } from '../src/lib/props/fields.ts';
 import { fewerDetails, retired } from '../src/lib/props/retired.ts';
 import { BUILTIN_TEMPLATES } from '../src/lib/templates.ts';
 import { STARTER_TYPES, cardTypeIds } from '../src/lib/seed.ts';
@@ -25,4 +25,14 @@ test('an older campaign loses the place status once, but not its saved values or
   const changed=[{...place,fields:[{...status,options:['Safe','Burned']}]}];
   assert.deepEqual(fewerDetails(changed,cardTypeIds(changed)),[]);
   assert.deepEqual(fewerDetails(STARTER_TYPES,cardTypeIds(STARTER_TYPES)),[]);
+});
+
+test('Languages and Kind are left out only when they say nothing new',()=>{
+  const says=(key,value,subtype,kind)=>!saysNothing({key},{props:{[key]:value},subtype},kind);
+  assert.ok(!says('languages',['[[Common]]'],'NPC','character'));
+  assert.ok(says('languages',['[[Common]]','Torum'],'NPC','character'));
+  assert.ok(says('languages',['Understands Common'],'NPC','character'));
+  assert.ok(!says('category','Ruin','Ruins','location'));
+  assert.ok(says('category','Museum','Landmark','location'));
+  assert.ok(says('category','Cult','Cult','faction'));
 });
