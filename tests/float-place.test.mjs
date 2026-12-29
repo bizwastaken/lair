@@ -7,11 +7,13 @@ test('A floating window opens in the middle and fits a small screen',()=>{
   assert.deepEqual(centred({w:1000,h:600},view),{x:100,y:100,w:1000,h:600});
   assert.deepEqual(centred({w:1120,h:820},{w:800,h:500}),{x:24,y:28,w:752,h:444});
 });
-test('Its bar always stays in reach',()=>{
+test('It always stays wholly inside the app',()=>{
   const box={x:0,y:0,w:600,h:400};
-  assert.deepEqual(kept({...box,x:-2000,y:-50},view,least),{...box,x:-490,y:0});
-  assert.deepEqual(kept({...box,x:5000,y:5000},view,least),{...box,x:1090,y:760});
+  assert.deepEqual(kept({...box,x:-2000,y:-50},view,least),{...box,x:0,y:0});
+  assert.deepEqual(kept({...box,x:5000,y:5000},view,least),{...box,x:600,y:400});
   assert.deepEqual(kept({x:0,y:0,w:2000,h:10},{w:300,h:200},least),{x:0,y:0,w:300,h:200});
+  // Left low and to the right in a bigger window, then opened in a smaller one.
+  assert.deepEqual(kept({x:373,y:272,w:1120,h:820},{w:1440,h:930},least),{x:320,y:110,w:1120,h:820});
 });
 test('Pulling an edge leaves the opposite side in place',()=>{
   const box={x:200,y:100,w:600,h:400};
