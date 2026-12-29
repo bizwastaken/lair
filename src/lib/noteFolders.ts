@@ -34,7 +34,9 @@ const sections:Record<string,Record<string,string[]>>={
   item:{Equipment:['Weapon','Armor'],Treasures:['Artifact','Wondrous'],Supplies:['Potion','Consumable','Mundane'],Spells:['Spell']},
   faction:{Guilds:['Guild'],Orders:['Order'],Cults:['Cult'],Houses:['Noble House'],Families:['Family'],Tribes:['Tribe'],Crews:['Crew'],Governments:['Government']},
   quest:{Main:['Main'],Side:['Side'],Personal:['Personal']},
-  creature:{Beasts:['Beast'],Spirits:['Spirit'],Monstrosities:['Monstrosity'],Undead:['Undead'],Humanoids:['Humanoid']},
+  creature:{Aberrations:['Aberration'],Beasts:['Beast'],Celestials:['Celestial'],Constructs:['Construct'],Dragons:['Dragon'],
+    Elementals:['Elemental'],Fey:['Fey'],Fiends:['Fiend'],Giants:['Giant'],Humanoids:['Humanoid'],Monstrosities:['Monstrosity'],
+    Oozes:['Ooze'],Plants:['Plant'],Spirits:['Spirit'],Undead:['Undead']},
   event:{Milestones:['Quest','Coronation'],Battles:['Battle','War'],Festivals:['Festival'],Prophecies:['Prophecy'],Disasters:['Disaster'],Periods:['Era','Reign']},
   notepad:{Ideas:['Idea'],Clues:['Clue'],Rumours:['Rumour'],Reminders:['Reminder']},
 };

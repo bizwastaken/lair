@@ -7,6 +7,7 @@
   import {showMenu,type MenuItem} from '../contextmenu.svelte';
   import {describe,journey,type MapRoute} from './routes';
   import type {Territory} from './atlas';
+  import {territoryOverlays} from './overlays';
   import {dangers} from './journey';
   import type {MapText} from './cartography';
 
@@ -35,8 +36,9 @@
   const searching=$derived(!!query.trim());
   let collapsed=$state<Record<string,boolean>>({});
   function toggle(title:string){collapsed[title]=!collapsed[title]}
-  const routes=$derived((data.routes??[]).filter(r=>wanted(r.name)));
-  const lands=$derived((data.territories??[]).filter(t=>wanted(t.name,ownerOf(t))));
+  const overlayName=(t:Territory)=>territoryOverlays.find(o=>o.id===t.overlay)?.name;
+  const routes=$derived((data.routes??[]).filter(r=>wanted(r.name,r.trade?'Trade route':'')));
+  const lands=$derived((data.territories??[]).filter(t=>wanted(t.name,ownerOf(t),overlayName(t))));
   const words=$derived((data.words??[]).filter(t=>wanted(t.text)));
   function toggleLayer(layer:string){
     const next=new Set(off);
@@ -49,6 +51,10 @@
     const items:MenuItem[]=[
       ...(go?[{label:'Travel this route',icon:'footprints',run:go}]:[]),
       {label:'Edit',icon:'pencil',run:edit},
+      ...('points' in item?('color' in item?[{label:'Overlay',icon:'layers',sub:[
+        {label:'Automatic',on:!item.overlay,run:()=>{delete item.overlay;touch()}},
+        ...territoryOverlays.map(o=>({label:o.name,icon:o.icon,on:item.overlay===o.id,run:()=>{item.overlay=o.id;touch()}}))
+      ]}]:[{label:'Trade route',icon:'route',on:!!item.trade,run:()=>{item.trade=!item.trade||undefined;touch()}}]):[]),
       {label:item.hidden?'Show on the map':'Hide from the map',icon:item.hidden?'eye':'eye-off',run:()=>{item.hidden=!item.hidden;touch()}},
       {label:item.secret?'Let players see it':'Keep from players',icon:item.secret?'lock-open':'lock',run:()=>{item.secret=!item.secret||undefined;touch()}},
       {sep:true},
@@ -115,7 +121,7 @@
         <ul>
           {#each routes as r (r.id)}
             {@const menu=(e:MouseEvent)=>rowMenu(e,r,()=>route(r),()=>data.routes=data.routes?.filter(v=>v.id!==r.id),()=>travel(r))}
-            <li class:off={r.hidden}><button class="row" title="Edit route" onclick={()=>route(r)} oncontextmenu={menu}><span>{r.name}</span>
+            <li class:off={r.hidden}><button class="row" title="Edit route" onclick={()=>route(r)} oncontextmenu={menu}><span>{r.name}{r.trade?' · Trade':''}</span>
               <small>{r.secret?'DM only':data.scale?journey(r.points,aspect,data.scale,r.pace).replace(/(day.*) \d+ min$/,'$1'):describe(r.points,aspect)}</small></button>
               {@render more(r.name,menu)}</li>
           {/each}
@@ -129,7 +135,7 @@
         <ul class:off={data.hideBorders}>
           {#each lands as t (t.id)}
             {@const menu=(e:MouseEvent)=>rowMenu(e,t,()=>territory(t),()=>data.territories=data.territories?.filter(v=>v.id!==t.id))}
-            <li class:off={t.hidden}><button class="row" title="Edit territory" onclick={()=>territory(t)} oncontextmenu={menu}><i class="land" style:background={t.color}></i><span>{t.name}</span>
+            <li class:off={t.hidden}><button class="row" title="Edit territory" onclick={()=>territory(t)} oncontextmenu={menu}><i class="land" style:background={t.color}></i><span>{t.name}{t.overlay?' · '+overlayName(t):''}</span>
               <small>{t.secret?'DM only':ownerOf(t)||(t.danger?dangers[t.danger].name:'')}</small></button>
               {@render more(t.name,menu)}</li>
           {/each}

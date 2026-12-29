@@ -24,7 +24,11 @@ Click + Create beside Notes or press Alt + N. Pick a kind of note on the left, t
 
 Webs, Boards and the Line view of the Timeline have the VTT's blurred scenery and dots behind them, and move the same way: scroll to zoom where the pointer is, and drag to move around. On a board, select a long note first to scroll its text. The blur, dots and zoom speed follow the VTT's settings.
 
-Choose a category on the left to browse its templates, or search across all categories. Every template and kind of note says what it is and when to use it, and search reads those lines too, so typing “rumours” finds Tavern. For a template of your own, fill in **What it’s for** in its preview. Use Blank to start with the usual properties for that category. Event → Quest records a dated milestone. Quest log tracks the objective itself. Ecology groups Flora and Fauna. Existing plant and animal notes keep their original types.
+Choose a category on the left to browse its templates, or search across all categories. Every template and kind of note says what it is and when to use it, and search reads those lines too, so typing “rumours” finds Tavern. Use Blank to start with the usual properties for that category. Event → Quest records a dated milestone. Quest log tracks the objective itself. Ecology groups Flora and Fauna. Existing plant and animal notes keep their original types.
+
+In **Templates**, select **New template** to choose a note type, a kind and starting content. You can also select **Make a copy** on a built-in template. Use **Yours** to edit your templates. **Remove template** leaves existing notes intact. **Restore defaults** brings back individual built-in templates or all of them together. Deleting a custom template is permanent.
+
+The Bestiary includes the 14 standard D&D creature types and Spirit. Choose **New template** in the creature picker to save a layout for a specific kind.
 
 The **Party member** template follows the full player note from your TheBadDM vault. Fill in only the parts you need, or use Customise to leave sections out. Its hooks are in a secret callout. A birthday places the character on the Timeline.
 
@@ -301,7 +305,7 @@ Choose **Edit** in Roll Tables, double-click a result, or right-click a Sidekick
 
 Open **Tools** at the top right. Everything in it opens beside your page, including the tools you add yourself. Every tool is a module, so **Modules** at the bottom of the notes sidebar has all of them: the ones in **Tools**, the builders, Shops, Templates, Roll Tables and any you add. A small sidebar mark on a card means it opens beside your page. Its panel slides out with a search box; pin the ones you use most to keep them at the top. **Switch on or off** turns the panel over to a list of every module, and **Add a module** opens Settings. Use the arrow keys to browse, Enter to open and Escape to dismiss. Keyboard shortcuts also work outside text fields. New compact tools start in the upper group of the right sidebar. Shops, Templates, Roll Tables and both builders open in workspace tabs. Click a note or sidebar destination to switch away, then click the tool tab to resume. Save drafts before closing tabs or exiting. Open Templates with Alt + Y, select a layout to preview its infobox and sections, then choose Customise or Create page. Right-click a collection card or table row for page actions. Click Delete page twice to confirm.
 
-In the sidebar, **Assets** lists your saved encounters and shops, and appears once you have one. **Library** opens the Compendium and Rules Glossary. To attach a reference to a Bestiary or item note, choose **Link compendium entry** on the Page tab. The card follows the referenced entry. Unlinking keeps the entry intact.
+In the sidebar, **Assets** lists your saved encounters and shops, and appears once you have one. **Library** opens the Compendium and Rules Glossary. On the Page tab of an unlocked Bestiary note, select **Add stat block**. In item notes, use **Add item card** or **Add spell card**. Search the compendium and select an entry to display it in the note. **Change card** replaces the link. **Remove card** keeps the compendium entry intact.
 
 ### Right sidebar
 
@@ -349,7 +353,7 @@ At the top of Initiative, select **+** beside the fight dropdown to start a new 
 **Saved Encounters** at the bottom of Initiative holds prepared groups of opponents for a new encounter.
 
 - A player is in one fight at a time. **Players** under the tracker shows who is in another fight. Click one to bring them over, as hurt as they are, with their summons. **Send to another fight** in someone's menu does the opposite.
-- Select **−** beside the dropdown to remove the current fight. Confirm the removal if the fight has combatants. Empty fights close immediately. For the last fight, **Clear current fight** leaves an empty tracker. **Undo** brings the fight back. Use **Fight options** to rename or merge fights.
+- Use the trash button and confirm removal. The last combat clears to an empty tracker. Automatic names renumber from Combat 1, and custom names stay as written. **Undo** brings the fight back. Use **Fight options** to rename or merge fights.
 - On Wayfarer, players see the order of the fight on your screen. If that one hasn't started, they see one that has.
 
 In **Session Notes**, use **Link encounter** to attach a saved encounter. **Start Combat** adds the party and foes to the current roster. **Add to combat** adds only the foes, keeping the current turn during a fight. The tracker and VTT share the same combat. Characters without a recorded level default to level 1. Use **Edit combat stats** in the row menu to correct them without changing the character note.
@@ -364,7 +368,7 @@ Turn on **Calculate HP** to use size and Constitution. Select damage types under
 
 ### Running combat
 
-Use the players button to select participants, or **Start Combat** to include the whole party if no players were selected. If anyone has no initiative yet, **Roll for initiative** opens. Type totals, use the dice beside each name, or choose **Roll remaining**. Copies of the same creature share one row and one roll unless you untick **Matching creatures share a roll**. Creatures you leave empty roll when the fight starts. **Saved Encounters** adds foes directly. The button at the bottom right adds basic people such as a Commoner, Guard or Bandit, with their stat blocks. Commoners join as allies, so they don't count towards difficulty. Drag a name to reorder, or hold Alt and press an arrow key in the initiative field. **Pause** keeps the current round and turn for **Resume Combat**. In the options menu, **End combat** keeps the roster and HP. **New encounter** keeps only the party.
+Use the players button to select participants, or **Start Combat** to include the whole party if no players were selected. **Set encounter initiative** opens before each new combat. Review totals and choose what to reveal to players. Type totals, use the dice beside each name, or choose **Roll missing totals**. With **Matching creatures share initiative** selected, copies of the same creature share a die roll. Each uses its own modifier. Different totals appear on separate rows. Creatures you leave empty roll when the fight starts. **Saved Encounters** adds foes directly. The button at the bottom right adds basic people such as a Commoner, Guard or Bandit, with their stat blocks. Commoners join as allies, so they don't count towards difficulty. Drag a name to reorder, or hold Alt and press an arrow key in the initiative field. **Pause** keeps the current round and turn for **Resume Combat**. In the options menu, **End combat** keeps the roster and HP. **New encounter** keeps only the party.
 
 Double-click anyone in the list to open a small panel under their name. Type an amount and choose **Damage**, **Heal** or **Temp HP**; Enter applies damage. The same panel adds and removes conditions, with an optional number of turns. Double-click again or press Esc to close it. A single click on a name still opens its stat block or page.
 
@@ -404,7 +408,11 @@ When the party travels to a place with its own map, that map opens and asks wher
 
 The dotted line shows the way they go. Between two places joined by routes on the map it follows the road. Anywhere else it follows the path you drag the pin along, so take it round the mountains or up the river. Drag back over the line to take a bend out. The distance, footprints, mist and **Day by day** all use that way.
 
-With a scale set, pointing at or selecting another place shows the time and distance from the party, as the crow flies and along your saved routes. Routes join up where they share a pin. Times are on foot at 8 hours a day, and difficult terrain counts double.
+With **Place previews** enabled, hover over a linked pin to see its note picture and summary. The preview uses whichever is available.
+
+**Overlays** switches between the standard map, political borders, faction influence, trade routes, dangerous regions and historical territories. By default, territories appear in the political view. Territories with an owner also appear under faction influence, and risky or deadly ones appear under dangerous regions. Choose a specific overlay when editing a territory or mark a route as a trade route. The standard map includes all visible routes and current territories. Historical territories only appear in their own view and do not affect travel. Player screens respect hidden and private entries.
+
+With a scale set, selecting another place shows the time and distance from the party, as the crow flies and along your saved routes. Routes join up where they share a pin. Times are on foot at 8 hours a day, and difficult terrain counts double.
 
 Type a layer name such as Trade or Ruins on a pin. Reuse that name on other pins and open **Contents** to show or hide the whole layer. Moving places reveals all layers. Finding a hidden place in Contents shows its pin while it is selected.
 
@@ -444,7 +452,7 @@ The TV has its own card: see **Player screen for a TV**.
 
 ### Set up the battle map
 
-Choose **Grid** from the toolbar or right-click menu. For a hex grid, set **Hexes across** and use the two position sliders to align the grid. For a square grid, choose **Match the map** and set how many squares you will trace. Start on a printed grid corner and drag straight along one row or column for that many squares. A longer span improves accuracy. Use **Left, right** and **Up, down** for fine adjustments. **More** opens the rest: feet per square, line opacity, and whether the lines show, which you can turn off for a map that already has some. Calibration assumes an upright square grid. It leaves existing walls where you put them.
+Choose **Grid** from the toolbar or right-click menu. Adjust the horizontal and vertical offsets with the sliders or enter percentages of a cell. **Reset** centres both offsets without changing grid size or type. For a hex grid, set **Hexes across** and use the two position sliders to align the grid. For a square grid, choose **Match the map** and set how many squares you will trace. Start on a printed grid corner and drag straight along one row or column for that many squares. A longer span improves accuracy. Use **Left, right** and **Up, down** for fine adjustments. **More** opens the rest: feet per square, line opacity, and whether the lines show, which you can turn off for a map that already has some. Calibration assumes an upright square grid. It leaves existing walls where you put them.
 
 Scroll or pinch to zoom. You can zoom out well past the edges of the map. Drag the background in Move, hold Space and drag with any tool, or use the middle mouse button to pan. F fits the map. Measure highlights the squares along your path, excluding your starting square. Set how many feet a square is, and how diagonal steps count, in **Settings**. By default each diagonal costs one square. Alternating counts successive diagonals as one, two, one, two. Escape stops a wall you are tracing, cancels a drag or returns to Move.
 
@@ -628,7 +636,7 @@ Connected players appear in Initiative and the Encounter Builder by themselves. 
 
 To leave players out:
 
-- **This fight:** use the cross beside a player in **Roll for initiative**, right-click them in the tracker and choose **Leave out of this fight**, or untick them in the players menu at the bottom of the tracker. That menu can also remove everyone. **Add player** in **Roll for initiative** brings someone back.
+- **This fight:** use the cross beside a player in **Set encounter initiative**, right-click them in the tracker and choose **Leave out of this fight**, or untick them in the players menu at the bottom of the tracker. That menu can also remove everyone. **Add player** in **Set encounter initiative** brings someone back.
 - **This encounter:** use the cross beside them in the Encounter Builder. **Add player** brings them back.
 - **Every fight:** choose **Exclude from all fights** from either tracker menu. Adding them to an encounter in the Encounter Builder brings them back. The world remembers it. This works for any party member, with or without Wayfarer.
 
@@ -636,7 +644,7 @@ To leave players out:
 
 In a campaign you run, click a quantity to change it or remove the item, click a player's coins to change them, and use **+** to add an item from the compendium or by name. Changes save to the player's Wayfarer sheet, also while they are online, and the player is told about an added item. These controls show once the Wayfarer website allows them.
 
-**Start Combat** opens **Roll for initiative** and asks everyone in the party who has no number to roll on Wayfarer. Their totals fill in as they arrive. Press **Start Combat** there when you're ready. Late totals still slot in, and you can always type a number yourself. If a website name doesn't match a party page, choose **Match them** and pick their note.
+**Start Combat** opens **Set encounter initiative** and asks everyone in the party who has no number to roll on Wayfarer. Their totals fill in as they arrive. Press **Start encounter** there when you're ready. Late totals still slot in, and you can always type a number yourself. If a website name doesn't match a party page, choose **Match them** and pick their note.
 
 **Players see** sets what the website shows about creatures: no names, names, or names with HP and AC. The eye beside a creature changes only that one. During a fight, use its right-click menu. Creatures added later start with no name.
 
@@ -656,7 +664,7 @@ Gamemaster draws everything a little smaller on a laptop, so about as much fits 
 
 ### Settings
 
-Open Settings with the gear or **Ctrl/Cmd + ,**. It is a window you can work beside: drag its bar to move it, drag an edge or corner to resize it, and carry on using Gamemaster behind it. Double-click the bar to put it back in the middle. Drag it off the edge of Gamemaster, or press the pop-out button, to give it a window of its own that you can put on another screen. Note history works the same way. Create, the character journal, Roll for initiative and Wayfarer sync can be dragged by their headers, but stay inside Gamemaster. The box at the top searches every page.
+Open Settings with the gear or **Ctrl/Cmd + ,**. It is a window you can work beside: drag its bar to move it, drag an edge or corner to resize it, and carry on using Gamemaster behind it. Double-click the bar to put it back in the middle. Drag it off the edge of Gamemaster, or press the pop-out button, to give it a window of its own that you can put on another screen. Note history works the same way. Create, the character journal, Set encounter initiative and Wayfarer sync can be dragged by their headers, but stay inside Gamemaster. The box at the top searches every page.
 
 **Built-in modules** are the tools that come with Gamemaster. Switch one off to clear it from the sidebar, Modules panel, Tools menu, search and shortcuts for this campaign. Its data stays, and comes back when you switch it on. Templates, Roll Tables and the Statblock Builder are core: other tools rely on them, so they are always on. Wayfarer is marked **Extra**: it is off in every campaign until you switch it on. You can also do this from **Modules → Switch on or off**, which lists everything and can show only what is on or off.
 

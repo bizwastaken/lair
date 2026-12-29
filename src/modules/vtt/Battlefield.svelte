@@ -25,6 +25,7 @@
   import AreaMark from './AreaMark.svelte';
   import ToolRail,{toolActions,type RailGroup} from './ToolRail.svelte';
   import MapControls from '../../lib/maps/MapControls.svelte';
+  import GridControls from './GridControls.svelte';
   import ToolBar from './ToolBar.svelte';
   import NoteCard from './NoteCard.svelte';
   import WallPart from './WallPart.svelte';
@@ -990,12 +991,7 @@
       <label>Squares <input type="number" min="1" max="200" bind:value={span}/></label>
       <button class="btn small" onclick={()=>aligning=false}>Cancel</button>
     {:else}
-      <label>Grid type <select aria-label="Grid type" value={scene.gridKind} onchange={e=>{scene.gridKind=e.currentTarget.value==='hex'?'hex':'square';scene.show=true;save()}}><option value="square">Square</option><option value="hex">Hex</option></select></label>
-      <label>{hex?'Hexes':'Squares'} across <input type="number" min="2" max="200" step="any" value={+scene.grid.toFixed(2)} onchange={e=>{const n=+e.currentTarget.value;if(n>=2&&n<=200){scene.grid=n;save()}else e.currentTarget.value=String(+scene.grid.toFixed(2))}}/></label>
-      <label>Left, right <input type="range" min="-50" max="50" step="any" bind:value={scene.dx} onchange={save}/></label>
-      <label>Up, down <input type="range" min="-50" max="50" step="any" bind:value={scene.dy} onchange={save}/></label>
-      {#if !hex}<button class="btn small primary" title="Drag along a few squares printed on the map" onclick={()=>{if(!(span>=1&&span<=200))span=5;aligning=true}}>Match the map</button>{/if}
-      <button class="btn small" onclick={openSettings}>More</button>
+      <GridControls bind:scene {save} settings={openSettings} align={()=>{if(!(span>=1&&span<=200))span=5;aligning=true}}/>
     {/if}
   {:else if fogging&&tool==='Reveal'&&!covered(scene)}
     <button class="btn small primary" onclick={()=>fog(true)}>Hide the map</button>
@@ -1185,7 +1181,7 @@
         kind={kindAt(pickedLine,picked)} turn={turnInto} curve={curvePart} settings={pieceAt(pickedLine,picked)?partSettings:undefined} remove={removePart}/>
     {/if}
     {#if (tool!=='Move'||gridOpen)}
-      <ToolBar icon={inHand.icon} name={inHand.name} hint={inHand.hint} picks={inHand.picks} beside={!!shelf} card={listing||!!note||!!chosen} done={()=>mode('Move')} children={hasOptions?options:undefined}/>
+      <ToolBar structured={gridOpen&&!aligning} icon={inHand.icon} name={inHand.name} hint={inHand.hint} picks={inHand.picks} beside={!!shelf} card={listing||!!note||!!chosen} done={()=>mode('Move')} children={hasOptions?options:undefined}/>
     {/if}
     <MapControls zoom={scale} {fit} undo={()=>restore()} redo={()=>restore(true)} canUndo={!!past.length} canRedo={!!future.length}/>
     {#if line&&!building||drag?.origin||stuck||failed||!table.rail&&!listing}

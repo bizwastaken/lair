@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFights,resumeFights,fightName,joinFights,moveRow,shownToPlayers,takeOut} from '../src/lib/tools/fights.ts';
+import {readFights,resumeFights,renumberCombats,fightName,joinFights,moveRow,shownToPlayers,takeOut} from '../src/lib/tools/fights.ts';
 
 const row=(id,extra={})=>({id,name:id,side:'foe',init:10,bonus:0,hp:5,max:5,temp:0,ac:10,conditions:[],...extra});
 const fight=(ids,turn=0,extra={})=>({list:ids.map(i=>typeof i==='string'?row(i):i),turn,round:1,started:true,...extra});
@@ -67,8 +67,8 @@ test('a fight that has not begun takes over the turn of the one that joins it',(
   assert.deepEqual([into.started,into.round,into.list[into.turn].id],[true,4,'c']);
 });
 test('fights get distinct names',()=>{
-  assert.equal(fightName([undefined]),'Fight 1');
-  assert.equal(fightName(['Fight 1']),'Fight 2');
+  assert.equal(fightName([undefined]),'Combat 1');
+  assert.equal(fightName(['Combat 1']),'Combat 2');
   assert.equal(fightName(['Cellar'],'Cellar'),'Cellar 2');
   assert.equal(fightName(['Cellar'],'Roof'),'Roof');
 });
@@ -77,4 +77,13 @@ test('players see the fight on screen, or the one still running',()=>{
   assert.equal(shownToPlayers(a,[b]),a);
   assert.equal(shownToPlayers(idle,[b]),b);
   assert.equal(shownToPlayers(idle,[]),undefined);
+});
+
+test('automatic combat labels close gaps and respect renamed combats',()=>{
+  const fights=[{name:'Fight 2'},{name:'Gate'},{name:'Combat 4'},{name:'Combat 2',customName:true}];
+  renumberCombats(fights);
+  assert.deepEqual(fights.map(f=>f.name),['Combat 1','Gate','Combat 3','Combat 2']);
+  fights.shift();
+  renumberCombats(fights);
+  assert.deepEqual(fights.map(f=>f.name),['Gate','Combat 1','Combat 2']);
 });

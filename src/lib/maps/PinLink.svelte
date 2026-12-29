@@ -19,7 +19,7 @@
     if(!title||busy)return;
     if(existing){attach(existing);return}
     if(!location)return;
-    const t=app.templatesFor(location.id).find(t=>t.subtype?.toLowerCase()===kind.toLowerCase());
+    const t=app.templatesFor(location.id).find(t=>!t.custom&&t.subtype?.toLowerCase()===kind.toLowerCase());
     const world=app.worldPath;
     busy=true;
     try{

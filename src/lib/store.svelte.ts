@@ -24,7 +24,7 @@ import { creationFolders } from './noteFolders';
 import { withPage } from './pageList';
 import { kindHelp } from './kindHelp';
 import { missingTypes, PARTY, sidebarGroups } from './categories';
-import { starterBody, missingAtlasKinds,missingCharacterKinds, cardTypeAdditions, cardTypeIds, PARTY_FIELDS, STARTER_TYPES } from './seed';
+import { starterBody, missingAtlasKinds,missingCharacterKinds, missingCreatureKinds, cardTypeAdditions, cardTypeIds, PARTY_FIELDS, STARTER_TYPES } from './seed';
 import { joinSections, splitSections, sessionDefaults, templateProps, templatesFor, type Template } from './templates';
 import { resolveCalendar, fmtIso, parseDate, parseYearly, yearlyIn, type Calendar, type GDate } from './calendar';
 
@@ -314,9 +314,10 @@ class AppState {
 
   customTemplates = $derived<Template[]>(((this.settings.templates as Template[]) ?? []).map((t) => ({ ...t, custom: true })));
 
-  templatesFor(typeId: string | null) {
+  removedTemplates = $derived((this.settings.removedTemplates as string[] | undefined) ?? []);
+  templatesFor(typeId: string | null, includeRemoved=false) {
     const ids=cardTypeIds(this.types);
-    return templatesFor(null,this.customTemplates).map(t=>{
+    return templatesFor(null,this.customTemplates).filter(t=>includeRemoved||t.custom||!this.removedTemplates.includes(t.id)).map(t=>{
       if(t.custom)return t;
       const id=ids.get(t.typeId)??t.typeId;
       const subtype=this.typeById.get(id)?.subtypes.find(s=>s.toLowerCase()===t.subtype?.toLowerCase())??t.subtype;
@@ -354,14 +355,14 @@ class AppState {
 
   /** A new party member from their template, wherever the button is. */
   newPartyMember(typeId = cardTypeIds(this.types).get('character') ?? 'character') {
-    const t = this.templatesFor(typeId).find((t) => t.subtype === 'Party member');
+    const t = this.templatesFor(typeId).find((t) => !t.custom && t.subtype === 'Party member');
     return t ? this.createFrom(t) : this.newPage(typeId, '', { subtype: 'Party member' });
   }
 
   /** A filled-in party member, saved without leaving the current page. */
   addPartyNote(title: string, props: Record<string, unknown>) {
     const typeId = cardTypeIds(this.types).get('character') ?? 'character';
-    const t = this.templatesFor(typeId).find((t) => t.subtype === 'Party member');
+    const t = this.templatesFor(typeId).find((t) => !t.custom && t.subtype === 'Party member');
     return this.savePage({ type_id: typeId, title, subtype: 'Party member', body: t?.body ?? starterBody(this.typeById.get(typeId), false), props: { ...(t ? templateProps(t) : {}), ...props } });
   }
 
@@ -369,14 +370,14 @@ class AppState {
   async saveTemplate(page: Page, name: string, keepText: boolean) {
     const body = keepText ? page.body : joinSections(splitSections(page.body).map((s) => ({ ...s, content: '' })));
     const t: Template = { id: `mine-${Date.now().toString(36)}`, name, typeId: page.type_id, subtype: page.subtype || undefined, description: `Saved from ${page.title}.`, body, fields: pageFields(page), custom: true };
-    const list = ((this.settings.templates as Template[]) ?? []).concat(t);
-    await this.setSetting('templates', list);
-    this.notify(`Saved “${name}” to your templates.`);
+    await this.storeTemplate(t);
   }
 
-  /** Say what one of your own templates is for. */
-  async explainTemplate(id: string, description: string) {
-    await this.setSetting('templates', ((this.settings.templates as Template[]) ?? []).map((t) => (t.id === id ? { ...t, description: description.trim() } : t)));
+  async storeTemplate(t:Template){
+    const existing=this.customTemplates.some(row=>row.id===t.id);
+    const list=existing?this.customTemplates.map(row=>row.id===t.id?t:row):[...this.customTemplates,t];
+    await this.setSetting('templates',list);
+    this.notify(`Saved “${t.name}” to your templates.`);
   }
 
   /** One line on what a kind of note is, or '' for kinds you made up. */
@@ -384,8 +385,14 @@ class AppState {
     return kindHelp([...cardTypeIds(this.types)].find(([, id]) => id === typeId)?.[0] ?? typeId, kind);
   }
 
-  async deleteTemplate(id: string) {
-    await this.setSetting('templates', ((this.settings.templates as Template[]) ?? []).filter((t) => t.id !== id));
+  async deleteTemplate(t:Template){
+    if(t.custom)await this.setSetting('templates',this.customTemplates.filter(row=>row.id!==t.id));
+    else await this.setSetting('removedTemplates',[...new Set([...this.removedTemplates,t.id])]);
+  }
+
+  async restoreTemplates(id?:string){
+    await this.setSetting('removedTemplates',id?this.removedTemplates.filter(key=>key!==id):[]);
+    this.notify(id?'Template restored.':'Built-in templates restored.');
   }
 
   /** A new event dated to one day. */
@@ -468,6 +475,17 @@ class AppState {
           types=await api.listTypes();
         }
         await this.setSetting('atlasKindsV2',true);
+      }
+    }
+    if(this.settings.onboarded&&!this.settings.creatureKindsV1){
+      const creature=types.find(t=>t.id===cardTypeIds(types).get('creature'));
+      if(creature){
+        const additions=missingCreatureKinds(creature.subtypes);
+        if(additions.length){
+          await api.saveType({...creature,subtypes:[...creature.subtypes,...additions]});
+          types=await api.listTypes();
+        }
+        await this.setSetting('creatureKindsV1',true);
       }
     }
     if(this.settings.onboarded&&!this.settings.characterKindsV1){

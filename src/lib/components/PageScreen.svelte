@@ -337,7 +337,7 @@
   const fields=$derived(rawFields.filter(f=>isWorldFact(f.key,page?.type_id)));
   const filled = $derived(page ? fields.filter((f) => hasValue(page!.props[f.key])) : []);
 
-  const template=$derived(page&&app.templatesFor(page.type_id).find(t=>t.subtype===page?.subtype&&!t.custom));
+  const template=$derived(page&&app.templatesFor(page.type_id,true).find(t=>t.subtype===page?.subtype&&!t.custom));
   const quick=$derived(referenceRows(fields.filter(f=>f.origin!=='extra'),page?.type_id??'',template?.fields));
   const sessionFact=(f:Field)=>kind==='session' && (f.key==='date'||(f.key==='quests'&&page?.subtype!=='One-shot'));
   const other=$derived(fields.filter(f=>!quick.includes(f)&&(filled.includes(f)||f.key===editingFact||sessionFact(f))));
@@ -591,7 +591,7 @@
       <div class="art-body" class:writing={hideProperties}>
         <article class="doc">
           {#if ['creature','item'].includes(kind)&&!app.playerView&&tab==='page'}
-            {#key page.id}<NoteReference id={page.id} title={page.title} {kind} choose={!locked}/>{/key}
+            {#key page.id}<NoteReference id={page.id} title={page.title} subtype={page.subtype} {kind} choose={!locked}/>{/key}
           {/if}
           {#if stock&&!app.playerView&&tab==='page'}
             <ShopReference id={stock.id}/>

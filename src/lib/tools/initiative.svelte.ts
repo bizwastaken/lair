@@ -1,6 +1,6 @@
 // Initiative tracker state, shared by the Home widget and (later) the VTT module.
 // Saved in the world's `initiative` setting so a paused fight survives a restart.
-import {readFights,resumeFights,type Fights,belongsTo,fightName,joinFights,moveRow,shownToPlayers,takeOut} from './fights.ts';
+import {readFights,resumeFights,type Fights,belongsTo,fightName,renumberCombats,joinFights,moveRow,shownToPlayers,takeOut} from './fights.ts';
 import {changesBetween,reverseChange,type Change} from './combatLog';
 import {applyAmount,type Amount} from './damage';
 import {firstTurn,stepTurn} from './turns';
@@ -54,6 +54,7 @@ export interface Combat {
   /** Set once there is more than one fight, to tell them apart. */
   id?: string;
   name?: string;
+  customName?: boolean;
   list: Combatant[];
   turn: number;
   round: number;
@@ -166,6 +167,7 @@ class Initiative {
     const restored = resumeFights($state.snapshot(entry));
     this.combat = restored.combat;
     this.others = restored.others;
+    renumberCombats(this.fights);
     this.foesOnly=!this.combat.list.some(c=>c.side==='party');
     this.saves={};
     this.save(false);
@@ -180,6 +182,7 @@ class Initiative {
 
   private named(f:Combat,wanted=''){
     f.id??=fightId();
+    if(wanted.trim())f.customName=true;
     f.name??=fightName([this.combat,...this.others].map(o=>o.name),wanted);
   }
 
@@ -213,7 +216,10 @@ class Initiative {
   rename(id:string|undefined,name:string){
     const fight=[this.combat,...this.others].find(f=>f.id===id);
     if(!fight||!name.trim())return;
+    fight.id??=fightId();
     fight.name=name.trim();
+    fight.customName=true;
+    renumberCombats(this.fights);
     this.keep();
   }
   /** Close a fight for good. Its players are free to join another. */
@@ -231,6 +237,7 @@ class Initiative {
       this.stopRolls(gone);
       this.others=this.others.filter(f=>f!==gone);
     }
+    renumberCombats(this.fights);
     this.foesOnly=!this.combat.list.some(c=>c.side==='party');
     this.save(false);
     this.publish(true);
@@ -241,6 +248,7 @@ class Initiative {
     if(!other)return;
     this.others=this.others.filter(f=>f!==other);
     joinFights(this.combat,other);
+    renumberCombats(this.fights);
     this.sort();
     this.save(false);
     this.publish(true);
@@ -298,6 +306,7 @@ class Initiative {
     this.combat = $state.snapshot(current.combat);
     this.others = $state.snapshot(current.others);
     if(this.others.length)this.named(this.combat);
+    renumberCombats(this.fights);
     this.last=this.snap();
     this.saves={};
     this.history=[];
@@ -700,7 +709,12 @@ class Initiative {
     const world=app.worldPath;
     if(apart)this.open(name);
     // Known from the start, in case a second fight joins it.
-    else if(name.trim()&&!this.combat.started&&!this.combat.list.some(c=>c.side!=='party'))this.combat.name=fightName(this.others.map(f=>f.name),name);
+    else if(name.trim()&&!this.combat.started&&!this.combat.list.some(c=>c.side!=='party')){
+      this.combat.id??=fightId();
+      this.combat.name=fightName(this.others.map(f=>f.name),name);
+      this.combat.customName=true;
+      renumberCombats(this.fights);
+    }
     if(memberIds)memberIds=this.currentIds(memberIds);
     const settled=!!memberIds&&!this.combat.started&&this.combat.list.some(c=>c.arrived);
     if(memberIds&&settled){
@@ -800,14 +814,13 @@ class Initiative {
     this.save();
   }
 
-  /** Start Combat: open the pop-up for any missing totals, or go straight in when there are none. */
+  /** Always review initiative and player visibility before starting. */
   async begin(where='app'){
     if(this.combat.started)return this.resume();
     const world=app.worldPath;
     if(!this.foesOnly&&!this.combat.list.some(c=>c.side==='party'))await this.addParty();
     if(world!==app.worldPath||this.combat.started||!this.combat.list.length)return;
-    if(this.combat.list.every(c=>c.init!=null||c.summon?.follows))this.start();
-    else this.setup=where;
+    this.setup=where;
   }
 
   start(together=false) {
@@ -939,8 +952,8 @@ class Initiative {
     this.forget(this.here);
     this.stopRolls(this.combat);
     this.foesOnly=false;
-    const {id,name}=this.combat;
-    this.combat = { ...(id&&{id,name}), list: this.combat.list.filter((c) => !keepPartyOnly||c.side === 'party').map(({order,timers,summon,sheet,...c}) => ({ ...c, init: null, conditions: [], ...(summon&&{summon:{owner:summon.owner,key:summon.key,...(summon.follows&&{follows:true})}}),
+    const {id,name,customName}=this.combat;
+    this.combat = { ...(id&&{id,name,customName}), list: this.combat.list.filter((c) => !keepPartyOnly||c.side === 'party').map(({order,timers,summon,sheet,...c}) => ({ ...c, init: null, conditions: [], ...(summon&&{summon:{owner:summon.owner,key:summon.key,...(summon.follows&&{follows:true})}}),
       // Conditions still on a player's sheet come back from it.
       ...(sheet&&{sheet:{...sheet,conditions:undefined}}) })), turn: 0, round: 1, started: false };
     this.save(false);
@@ -956,8 +969,8 @@ class Initiative {
     this.setup='';
     this.forget(this.here);
     this.stopRolls(this.combat);
-    const {id,name}=this.combat;
-    this.combat = {...blank(),...(id&&{id,name})};
+    const {id,name,customName}=this.combat;
+    this.combat = {...blank(),...(id&&{id,name,customName})};
     this.save(false);
     if(over)this.publish(true);
   }

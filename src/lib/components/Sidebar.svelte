@@ -84,7 +84,7 @@
   function create(g:typeof groups[number],kind:string|undefined=g.party?'Party member':undefined){
     if(g.key==='session'&&!kind)return app.openGallery(g.type.id);
     if(kind===undefined)return app.chooseNote(g.type.id);
-    const t=kind&&app.templatesFor(g.type.id).find(t=>t.subtype===kind);
+    const t=kind&&app.templatesFor(g.type.id).find(t=>!t.custom&&t.subtype===kind);
     return t?app.createFrom(t):app.newPage(g.type.id,'',{subtype:kind});
   }
   function fold(section:typeof groups,shut:boolean){

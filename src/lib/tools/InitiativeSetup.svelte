@@ -27,7 +27,6 @@
   const players=$derived(rows.filter(x=>x.side==='party').sort((a,b)=>a.name.localeCompare(b.name)));
   const others=$derived(rows.filter(x=>x.side!=='party'));
   const creatures=$derived(groupRows(others,together));
-  const alike=$derived(groupRows(others.map(x=>({...x,init:null})),true).some(g=>g.length>1));
   const waiting=$derived(players.filter(x=>x.init==null));
   const missing=$derived(rows.filter(x=>x.init==null));
   /** Start Combat was pressed, and the fight begins once every player on Wayfarer has rolled. */
@@ -51,7 +50,7 @@
     const all=new Set(secret.map(x=>x.reveal??'none'));
     return all.size===1?[...all][0]:'mixed';
   });
-  const choices:{key:'none'|Reveal;label:string}[]=[{key:'none',label:'No names'},{key:'name',label:'Names'},{key:'stats',label:'Names, HP and AC'}];
+  const choices:{key:'none'|Reveal;label:string}[]=[{key:'none',label:'Hide names'},{key:'name',label:'Names'},{key:'stats',label:'Names, HP and AC'}];
 
   const face=(x:Combatant)=>app.pages.find(p=>p.id===x.page)?.banner;
   function detail(g:Combatant[]){
@@ -126,7 +125,7 @@
       <b>{groupName(g)}{#if g.length>1}<span class="many">× {g.length}</span>{/if}</b>
       <small class:live={rolling(x)}>{detail(g)}{#if x.hidden}. Hidden from players{/if}</small>
     </span>
-    {#if wayfarer.linked&&x.side!=='party'&&!x.summon&&!x.hidden}
+    {#if x.side!=='party'&&!x.summon&&!x.hidden}
       <button type="button" class="tool" aria-pressed={!!x.reveal} title={x.reveal?'Players see the name. Click to hide it.':'Players see “Enemy”. Click to show the name.'}
         aria-label={(x.reveal?'Hide the name of ':'Show the name of ')+groupName(g)} onclick={()=>initiative.show(g.map(m=>m.id),x.reveal?undefined:'name')}><Icon name={x.reveal?'eye':'eye-off'} size={16}/></button>
     {/if}
@@ -143,8 +142,8 @@
   <form onsubmit={start}>
     <header>
       <div>
-        <h2 id="setup-title">Roll for initiative</h2>
-        <p>Type totals with modifiers included, or use the dice.</p>
+        <h2 id="setup-title">Set encounter initiative</h2>
+        <p>Enter initiative totals including modifiers, or use the dice. Players roll individually.</p>
       </div>
       <button type="button" class="btn icon ghost" title="Close" aria-label="Close" onclick={()=>dialog.close()}><Icon name="x" size={16}/></button>
     </header>
@@ -182,8 +181,8 @@
         <section>
           <div class="head">
             <h3>Creatures</h3>
-            {#if alike}
-              <label class="share"><input type="checkbox" checked={together} onchange={e=>share(e.currentTarget.checked)}/>Matching creatures share a roll</label>
+            {#if others.length}
+              <label class="share"><input type="checkbox" checked={together} onchange={e=>share(e.currentTarget.checked)}/>Matching creatures share initiative</label>
             {/if}
           </div>
           <ol>{#each creatures as g (g[0].id)}{@render line(g)}{/each}</ol>
@@ -192,9 +191,9 @@
     </div>
 
     <footer>
-      {#if wayfarer.linked&&secret.length}
+      {#if secret.length}
         <fieldset>
-          <legend>Players see</legend>
+          <legend>Player reveal</legend>
           {#each choices as o (o.key)}
             <button type="button" aria-pressed={shown===o.key} onclick={()=>initiative.show(secret.map(x=>x.id),o.key==='none'?undefined:o.key)}>{o.label}</button>
           {/each}
@@ -203,16 +202,16 @@
       <p class="state" role="status">
         {#if holding}Combat starts when {names.format((due.length?due:waiting).map(x=>x.name))} {(due.length||waiting.length)===1?'has':'have'} rolled. You can also type a total for anyone.
         {:else if !missing.length}Everyone has a total.
-        {:else if due.length}Start Combat waits for {names.format(due.map(x=>x.name))} to roll on Wayfarer.
+        {:else if due.length}Starting the encounter waits for {names.format(due.map(x=>x.name))} to roll on Wayfarer.
         {:else if waiting.length}Waiting for {names.format(waiting.map(x=>x.name))}. {waiting.length===1?'This player acts':'These players act'} last until a total is entered.
         {:else}Creatures without a total roll when you start.{/if}
       </p>
       <div class="actions">
-        <button type="button" class="btn" disabled={!missing.length} onclick={()=>initiative.rollMissing(true,true,together)}><Icon name="dices" size={15}/>Roll remaining</button>
+        <button type="button" class="btn" disabled={!missing.length} onclick={()=>initiative.rollMissing(true,true,together)}><Icon name="dices" size={15}/>Roll missing totals</button>
         <span></span>
         <button type="button" class="btn ghost" onclick={()=>dialog.close()}>Cancel</button>
         {#if holding}<button type="button" class="btn" title="Players who haven’t rolled act last until their total arrives" onclick={()=>initiative.start(together)}>Start Now</button>{/if}
-        <button type="submit" class="btn primary" disabled={holding}>{holding?'Waiting…':'Start Combat'}</button>
+        <button type="submit" class="btn primary" disabled={holding||!rows.length}>{holding?'Waiting…':'Start encounter'}</button>
       </div>
     </footer>
   </form>
@@ -234,7 +233,7 @@
   .meter span{display:block;height:100%;background:var(--accent);transition:width .25s ease}
   ol{list-style:none;margin:0;padding:0}
   li{display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}
-  .face{width:42px;height:42px;flex:none;display:grid;place-items:center;color:var(--ink-3);background:var(--bg-input) center 20%/cover;border:1px solid var(--line-strong);border-radius:var(--radius-sm)}
+  .face{width:34px;height:34px;flex:none;display:grid;place-items:center;color:var(--ink-3);background:var(--bg-input) center 20%/cover;border:1px solid var(--line-strong);border-radius:var(--radius-sm)}
   .party .face{border-color:var(--accent)}
   .foe .face{color:var(--danger)}
   .ally .face{color:var(--ally)}
@@ -246,7 +245,7 @@
   .live{color:var(--accent);font-weight:600}
   .tool{display:grid;place-items:center;width:34px;height:34px;flex:none;color:var(--ink-2);border-radius:var(--radius-sm)}
   .tool:hover,.tool[aria-pressed=true]{color:var(--accent);background:var(--accent-soft)}
-  .total{width:64px;height:42px;flex:none;padding:0;text-align:center;font:600 22px/1 var(--font-display);font-variant-numeric:tabular-nums;color:var(--ink);background:var(--bg-input);border:1px dashed var(--line-strong);border-radius:var(--radius-sm);appearance:textfield}
+  .total{order:-1;width:68px;height:34px;flex:none;padding:0;text-align:center;font:600 22px/1 var(--font-display);font-variant-numeric:tabular-nums;color:var(--ink);background:var(--bg-input);border:1px dashed var(--line-strong);border-radius:var(--radius-sm);appearance:textfield}
   .total::-webkit-inner-spin-button{appearance:none}
   .set .total{border-style:solid;background:var(--bg-raised)}
   .total:focus{outline:2px solid var(--accent);outline-offset:-1px}
@@ -264,6 +263,7 @@
   fieldset button:hover{color:var(--ink);background:var(--accent-soft)}
   fieldset button[aria-pressed=true]{color:var(--accent-ink);background:var(--accent);border-color:var(--accent)}
   .state{margin:0;font-size:12.5px;color:var(--ink-2)}
-  .actions{display:flex;gap:8px;white-space:nowrap}
+  .actions{display:flex;flex-wrap:wrap;gap:8px;white-space:nowrap}
   .actions span{flex:1}
+  @media(max-width:500px){.face{display:none}li{gap:5px}.total{width:54px}.body,footer,header{padding-inline:12px}b{font-size:15px}}
 </style>

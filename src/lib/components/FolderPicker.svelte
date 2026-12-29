@@ -3,12 +3,14 @@
   import {onMount} from 'svelte';
   import {app} from '../store.svelte';
   import {matchingKinds} from '../noteFolders';
+  import TemplateEditor from './TemplateEditor.svelte';
+  import type {Template} from '../templates';
   import Icon from './Icon.svelte';
 
   let {request}:{request:Extract<typeof app.gallery,{quick:false}>}=$props();
   let dialog:HTMLDialogElement;
-  let search:HTMLInputElement;
-  let list:HTMLDivElement;
+  let search=$state<HTMLInputElement>()!;
+  let list=$state<HTMLDivElement>()!;
   let query=$state('');
   let folder=$state('');
   let busy=$state(false);
@@ -17,6 +19,11 @@
   const choices=$derived(matchingKinds(request.folders.filter(f=>!folder||folder===f.label),query,explain));
   // One folder for everything on show says nothing new on each card.
   const several=$derived(new Set(choices.map(c=>c.label)).size>1);
+  let editing=$state<Template>();
+  const allowTemplates=$derived(!request.template&&!request.blank);
+  const kinds=$derived(request.folders.filter(f=>!folder||f.label===folder).flatMap(f=>f.kinds));
+  const own=$derived(allowTemplates?app.templatesFor(request.type.id).filter(t=>t.custom&&t.subtype&&kinds.includes(t.subtype)&&
+    [t.name,t.description,t.subtype].join(' ').toLowerCase().includes(query.trim().toLowerCase())):[]);
   const presets=$derived(app.templatesFor(request.type.id).filter(t=>!t.custom));
   const preset=(kind:string)=>presets.find(t=>t.subtype?.toLowerCase()===kind.toLowerCase());
   const heading=$derived(request.title||request.template?.name||'New '+request.type.name.toLowerCase());
@@ -27,12 +34,12 @@
     dialog.style.marginTop='max(7vh, calc(50vh - '+dialog.offsetHeight/2+'px))';
     search.focus();
   });
-  function close(){if(!busy)app.gallery=null}
-  async function select(kind:string){
+  function close(){if(editing)editing=undefined;else if(!busy)app.gallery=null}
+  async function select(kind:string,custom?:Template){
     if(busy||!kind)return;
     busy=true;
     try{
-      const template=request.template??(!request.blank&&preset(kind));
+      const template=custom??request.template??(!request.blank&&preset(kind));
       const made=template?await app.createFrom({...template,subtype:kind},request.title)
         :await app.newPage(request.type.id,request.title,{subtype:kind});
       // Naming was cancelled, so another kind can be chosen.
@@ -45,19 +52,25 @@
   }
 </script>
 
-<dialog use:movable bind:this={dialog} aria-labelledby="picker-title" oncancel={e=>{e.preventDefault();close()}}
+<dialog class:editing={!!editing} use:movable bind:this={dialog} aria-label={editing?'New template':heading} oncancel={e=>{e.preventDefault();close()}}
   onclick={e=>{if(e.target===dialog)close()}}>
   <div class="paper">
+    {#if editing}
+      <TemplateEditor initial={editing} fixedKinds={kinds} cancel={()=>editing=undefined} saved={t=>{query=t.name;editing=undefined}}/>
+    {:else}
     <header>
       <div class="row">
         <h2 id="picker-title">{heading}</h2>
+        {#if allowTemplates}
+          <button class="btn small" disabled={busy} onclick={()=>editing={typeId:request.type.id,id:'',subtype:choices[0]?.kind??kinds[0],name:'',body:'',description:''}}><Icon name="plus" size={14}/>New template</button>
+        {/if}
         <button class="btn ghost icon" aria-label="Cancel" onclick={close}><Icon name="x"/></button>
       </div>
-      <p>What kind of {request.type.name.toLowerCase()} are you creating?{several?'':` It goes in the ${choices[0]?.label??request.folders[0]?.label} folder.`}</p>
+      <p>What kind of {request.type.name.toLowerCase()} are you creating?{request.folders.length===1?' It goes in the '+request.folders[0].label+' folder.':''}</p>
       <div class="row">
-        <input class="input" type="search" bind:this={search} bind:value={query} placeholder="Find a kind or folder…" aria-label="Find a kind or folder"
+        <input class="input" type="search" bind:this={search} bind:value={query} placeholder={allowTemplates?'Find a kind, folder or template…':'Find a kind or folder…'} aria-label="Find a kind or folder"
           oninput={()=>list.scrollTop=0}
-          onkeydown={e=>{if(e.key==='Enter'&&!e.isComposing&&query.trim()&&choices.length){e.preventDefault();select(choices[0].kind)}}}/>
+          onkeydown={e=>{if(e.key==='Enter'&&!e.isComposing&&query.trim()&&(own.length||choices.length)){e.preventDefault();select(own[0]?.subtype??choices[0].kind,own[0])}}}/>
         {#if request.folders.length>1}
           <select class="input" aria-label="Folder" bind:value={folder} onchange={()=>list.scrollTop=0}>
             <option value="">All folders</option>
@@ -68,6 +81,11 @@
     </header>
     {#if error}<p role="alert">{error}</p>{/if}
     <div class="grid" bind:this={list}>
+      {#each own as t}
+        <button class="choice" disabled={busy} onclick={()=>select(t.subtype!,t)}>
+          <Icon name="layers" size={19}/><span><strong>{t.name}</strong><small>Your template · {t.subtype}</small></span>
+        </button>
+      {/each}
       {#each choices as choice,i (choice.kind)}
         {@const about=explain(choice.kind)||preset(choice.kind)?.description}
         <button class="choice" disabled={busy} aria-label={choice.kind} aria-describedby={'about-'+i} onclick={()=>select(choice.kind)}>
@@ -77,19 +95,22 @@
             {#if several&&choice.label!==choice.kind}<small><Icon name="folder" size={12}/>{choice.label}</small>{/if}
           </span>
         </button>
-      {:else}
+      {/each}
+      {#if !choices.length&&!own.length}
         <div class="empty">No matching kinds.
           <button class="btn small" onclick={()=>{folder='';query='';search.focus()}}>Clear filters</button>
         </div>
-      {/each}
+      {/if}
     </div>
+    {/if}
   </div>
 </dialog>
 
 <style>
   dialog{padding:0;margin:auto;width:min(860px,94vw);max-height:none;color:var(--ink);background:var(--bg-note);border:1px solid var(--line-strong);border-radius:var(--radius);box-shadow:var(--shadow)}
+  dialog.editing{margin-top:auto!important;width:min(680px,94vw)}
   dialog::backdrop{background:color-mix(in srgb,var(--binding,var(--ink)) 50%,transparent)}
-  .paper{display:flex;flex-direction:column;max-height:min(86vh,720px)}
+  .paper{display:flex;flex-direction:column;max-height:min(86vh,800px)}
   header{padding:18px 22px;background:var(--bg-raised);border-bottom:1px solid var(--line-strong)}
   .row,.choice,small,.empty{display:flex;align-items:center;gap:10px}
   h2{margin:0 auto 0 0;font:600 28px/1.15 var(--font-display);overflow-wrap:anywhere}

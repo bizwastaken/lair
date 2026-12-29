@@ -19,6 +19,12 @@ export const PARTY_FIELDS: PageType['fields'] = ([
 
 const t = (p: Omit<PageType, 'id' | 'sort'> & { id: string }, sort: number): PageType => ({ ...p, sort });
 
+export const CREATURE_KINDS=['Aberration','Beast','Celestial','Construct','Dragon','Elemental','Fey','Fiend','Giant','Humanoid','Monstrosity','Ooze','Plant','Spirit','Undead'];
+export function missingCreatureKinds(existing:string[]){
+  const known=new Set(['beast','spirit','monstrosity','undead','humanoid',...existing.map(k=>k.trim().toLowerCase())]);
+  return CREATURE_KINDS.filter(k=>!known.has(k.toLowerCase()));
+}
+
 const atlasExpansion=['World','Empire','Duchy','Continent','Province','Tower','Academy','Swamp','Desert','Lake','Sea','Pass','Portal','Crypt','Lair','Shrine','Demiplane'];
 export const ATLAS_KINDS=['Settlement','Village','Port','Outpost','District','Shop','Tavern','Temple','Fortress','Ruins','Cave','Forest','Mountain','Island','River','Road','Plane',...atlasExpansion];
 
@@ -164,7 +170,7 @@ export const STARTER_TYPES: PageType[] = [
       plural: 'Creatures',
       icon: 'paw-print',
       color: '#c98f5e',
-      subtypes: ['Beast', 'Spirit', 'Monstrosity', 'Undead', 'Humanoid'],
+      subtypes: [...CREATURE_KINDS],
       fields: [
         { key: 'cr', label: 'CR', kind: 'text' },
         { key: 'habitat', label: 'Habitat', kind: 'link', ref: 'location' },

@@ -39,6 +39,8 @@
   import {addDays,fmtIso,parseDate,sameDay} from '../calendar';
   import MapPreview from './MapPreview.svelte';
   import PartyPin from './PartyPin.svelte';
+  import {overlays,territoryOverlays,showsRoute,showsTerritory,type Overlay} from './overlays';
+  import PinPreview from './PinPreview.svelte';
   import PlaceHead from './PlaceHead.svelte';
   import {homePin,liveSpot,moveTo,nearest,snapPlace,partyOn,type Stop} from './whereabouts';
   import MapControls from './MapControls.svelte';
@@ -134,13 +136,32 @@
   const tables=$derived(encounterChoices(catalog));
   const factionId=$derived(cardTypeIds(app.types).get('faction')??'faction');
   const factions=$derived(app.pages.filter(p=>p.type_id===factionId));
-  const regions=$derived((map?.data.territories??[]).filter(t=>!map?.data.hideBorders&&!t.hidden&&t.id!==territory?.id&&near(t)));
+  const overlay=$derived(overlays.find(o=>o.id===map?.data.overlay)??overlays[0]);
+  function chooseOverlay(view:Overlay){
+    if(!map||overlay.id===view)return;
+    map.data.overlay=view==='standard'?undefined:view;
+    touch();
+  }
+  function overlayMenu(e:MouseEvent){
+    if(!map)return;
+    const data=map.data;
+    const items:MenuItem[]=overlays.map(({id,name,icon})=>{
+      const places=data.hideBorders?0:data.territories?.filter(t=>!t.hidden&&showsTerritory(t,id)).length??0;
+      const roads=data.routes?.filter(r=>!r.hidden&&showsRoute(r,id)).length??0;
+      return {label:name,icon,on:overlay.id===id,hint:id==='standard'?'':String(places+roads),run:()=>chooseOverlay(id)};
+    });
+    const trade=overlay.id==='trade';
+    showMenu(e,[{head:'Map overlays',icon:'layers'},...items,{sep:true},
+      ...(overlay.id==='standard'?[]:[{label:trade?'New trade route':'New territory',icon:'plus',run:()=>{moveMode();if(trade)plan();else outline()}}]),
+      {label:'Manage routes and territories',icon:'list',run:()=>{panel='';show('contents')}}]);
+  }
+  const regions=$derived((map?.data.territories??[]).filter(t=>!map?.data.hideBorders&&!t.hidden&&showsTerritory(t,overlay.id)&&t.id!==territory?.id&&near(t)));
   let pace=$state<Pace>(walking());
   function outline(t?:Territory){
     if(!map)return;
     ready();
     drawing='territory';
-    territory=t?{...t}:{id:crypto.randomUUID(),name:'',color:inks[(map.data.territories?.length??0)%inks.length][1],points:[]};
+    territory=t?{...t}:{overlay:overlay.id==='standard'||overlay.id==='trade'?undefined:overlay.id,id:crypto.randomUUID(),name:'',color:inks[(map.data.territories?.length??0)%inks.length][1],points:[]};
     draft=t?t.points.map(p=>({...p})):[];
   }
   function saveBorder(){
@@ -150,6 +171,7 @@
       name:territory.name.trim()||app.pageById.get(territory.owner??'')?.title||'Territory '+(list.length+1)};
     map.data.territories=list.some(t=>t.id===next.id)?list.map(t=>t.id===next.id?next:t):[...list,next];
     map.data.hideBorders=false;
+    if(!showsTerritory(next,overlay.id))map.data.overlay=next.overlay;
     begin();touch();
   }
 
@@ -186,17 +208,18 @@
   }
   let draft=$state<Waypoint[]>([]);
   const valid=$derived(drawing==='territory'&&validBorder(draft));
+  let tradeRoute=$state(false);
   let routeName=$state(''), routeId=$state(''),routeRange=$state<Range>();
   let known=$state(1),unit=$state<MapScale['unit']>('mi');
   const aspect=$derived(nat.w?nat.h/nat.w:1);
   const measured=$derived(draft.length===2?describe(draft,aspect,map?.data.scale,nat.w):'');
   const calibration=$derived(scaleFor(draft,aspect,known,unit));
   const visible=$derived((map?.data.routes??[]).filter(r=>!r.hidden&&r.id!==routeId));
-  const drawn=$derived(visible.filter(near));
+  const drawn=$derived(visible.filter(r=>near(r)&&showsRoute(r,overlay.id)));
   // Undo covers everything saved with the map except where you were looking.
   let past=$state.raw<string[]>([]),future=$state.raw<string[]>([]),settled='';
   // The party's own doings aren't edits to the map, so they have their own way back.
-  const contents=()=>JSON.stringify({...$state.snapshot(map!.data),view:undefined,journey:undefined,trail:undefined});
+  const contents=()=>JSON.stringify({...$state.snapshot(map!.data),view:undefined,overlay:undefined,journey:undefined,trail:undefined});
   function record(){
     const now=contents();
     if(now===settled)return;
@@ -210,7 +233,7 @@
     if(redo){future=future.slice(0,-1);past=[...past,settled]}
     else{past=past.slice(0,-1);future=[...future,settled]}
     settled=next;
-    map.data={...JSON.parse(next),view:map.data.view,journey:map.data.journey,trail:map.data.trail};
+    map.data={...JSON.parse(next),overlay:map.data.overlay,view:map.data.view,journey:map.data.journey,trail:map.data.trail};
     if(!map.data.pins.some(p=>p.id===sel))sel=null;
     touch();
   }
@@ -219,6 +242,7 @@
     adjusting=false;drawing=kind;draft=route?structuredClone($state.snapshot(route.points)):[];
     // Older routes kept one terrain setting for the whole journey.
     if(pace.rough){for(const p of draft.slice(1))p.rough=true;pace.rough=false}
+    tradeRoute=route?!!route.trade:kind==='route'&&overlay.id==='trade';
     routeName=route?.name??'';routeId=route?.id??'';routeRange=route?.range;
     if(kind==='scale')unit=map?.data.scale?.unit??'mi';
   }
@@ -239,7 +263,8 @@
       if(!validPace(pace))return;
       const routes=map.data.routes??[];
       const old=routes.find(r=>r.id===routeId);
-      const route={pace,range:routeRange,hidden:old?.hidden,secret:old?.secret,id:routeId||crypto.randomUUID(),name:routeName.trim()||'Route '+(routes.length+1),points:draft};
+      const route={trade:tradeRoute||undefined,pace,range:routeRange,hidden:old?.hidden,secret:old?.secret,id:routeId||crypto.randomUUID(),name:routeName.trim()||'Route '+(routes.length+1),points:draft};
+      if(!showsRoute(route,overlay.id))map.data.overlay=undefined;
       map.data.routes=routeId?routes.map(r=>r.id===routeId?route:r):[...routes,route];
     }
     begin();touch();
@@ -429,6 +454,7 @@
     const origin=!target&&ruler&&e.button===0?toMap(e):undefined;
     if(origin&&(origin.x<0||origin.x>1||origin.y<0||origin.y>1))return;
     (e.currentTarget as Element).setPointerCapture(e.pointerId);
+    hoverId='';
     drag={origin,previous:origin?draft:undefined,pointer:e.pointerId,sx:e.clientX,sy:e.clientY,ox:target?.x??view.x,oy:target?.y??view.y,target,moved:false};
   }
   function move(e:PointerEvent){
@@ -1370,6 +1396,9 @@
           {#if app.moduleOn('vtt')}
             <button class="btn small ghost" class:live={onTv} disabled={!nat.w||casting} aria-pressed={onTv} title={onTv?'Hide this map from players':'Show this map on the player screen'} onclick={()=>onTv?tv.blackout():showPlayers()}><Icon name="monitor" size={14}/><span class="caption">{onTv?'Hide map':'Player screen'}</span></button>
           {/if}
+          <button class="btn small ghost" class:live={overlay.id!=='standard'} title={'Map overlays · '+overlay.name} aria-label="Map overlays" aria-haspopup="menu" disabled={drafting||!map.image} onclick={overlayMenu}>
+            <Icon name={overlay.id==='standard'?'layers':overlay.icon} size={14}/><span class="caption">{overlay.id==='standard'?'Overlays':overlay.name}</span><Icon name="chevron-down" size={12}/>
+          </button>
           <button class="btn small ghost" class:live={panel==='style'} title="Map settings" aria-expanded={panel==='style'} disabled={drafting||!map.image} onclick={()=>{library=false;show('style')}}><Icon name="settings" size={14}/><span class="caption">Settings</span></button>
           <PaneButton id="cartography" label="Cartography"/>
           <button class="btn small" class:primary={library} title="Cartography library" aria-expanded={library} disabled={drafting} onclick={openLibrary}><Icon name="library" size={14}/><span class="caption">Library</span></button>
@@ -1520,21 +1549,11 @@
                 <span class="seal">{#if shape!=='dot'}<Icon name={symbolOf(pin)} size={Math.round(markerSize(pin)*.5)}/>{/if}</span>
                 {#if labels&&title}<span class="pl">{title}</span>{/if}
                 {#if more}<!-- svelte-ignore a11y_click_events_have_key_events --><span class="crowd" title={more+' more here. Click to zoom in.'} onclick={e=>{e.stopPropagation();spread(pin)}}>+{more}</span>{/if}
-                {#if hoverId===pin.id&&look.previews&&!editing&&!drawing&&!placing&&!sel&&title}
+                {#if hoverId===pin.id&&look.previews&&!editing&&!busyTool&&!drawing&&!placing&&!sel&&!unlocked&&!carry&&!panel&&!shelf}
                   {@const page=pageOf(pin)}
-                  {@const inside=pin.map&&all.find(m=>m.id===pin.map)}
-                  {#if page||inside}
-                    {@const trip=tripsTo(pin)[0]}
-                    <span class="peek" class:west={view.x+pin.x*nat.w*zoom>size.w-320}
-                      class:north={view.y+pin.y*nat.h*zoom>size.h-(page?.banner||inside?310:190)} aria-hidden="true">
-                      <PlaceHead small kind={page?.subtype||pin.layer||'Place'} {title} icon={symbolOf(pin)} colour={colorOf(pin)}
-                        picture={page?.banner?app.asset(page.banner):inside?mapStill(inside.image):''}/>
-                      <span class="peek-body">
-                        {#if page?.summary}<span class="gist">{page.summary}</span>{/if}
-                        {#if standing?.pin?.id===pin.id}<em>The party is here</em>
-                        {:else if trip}<em>{trip.time} from the party</em>{/if}
-                      </span>
-                    </span>
+                  {#if page?.banner||page?.summary?.trim()}
+                    <PinPreview picture={page.banner?app.asset(page.banner):''} summary={page.summary?.trim()??''}
+                      x={view.x+pin.x*nat.w*zoom} y={view.y+pin.y*nat.h*zoom} {size} marker={markerSize(pin)}/>
                   {/if}
                 {/if}
               </button>
@@ -1593,6 +1612,12 @@
             <button class="btn icon small ghost" title="Cancel drawing" onclick={()=>begin()}><Icon name="x" size={15}/></button>
           </div>
           <input class="input" placeholder="Territory name" bind:value={territory.name}/>
+          <label>Overlay
+            <select class="input" aria-label="Territory overlay" bind:value={territory.overlay}>
+              <option value={undefined}>Automatic</option>
+              {#each territoryOverlays as o}<option value={o.id}>{o.name}</option>{/each}
+            </select>
+          </label>
           <label>Controlled by
             <select class="input" aria-label="Controlled by" bind:value={territory.owner}>
               <option value={undefined}>No faction</option>
@@ -1657,6 +1682,7 @@
             <strong>{measured||draft.length+' of 2 points'}</strong>
           {:else}
             <input class="input" placeholder="Route name" bind:value={routeName}/>
+            <label class="check"><input type="checkbox" bind:checked={tradeRoute}/>Trade route</label>
             <p>Click the map or a place for each stop. Stops on a place move with it. Drag a point to adjust it or click to remove it.</p>
             <div class="estimate">
               <strong>{describe(draft,aspect,map.data.scale)}</strong>
@@ -2007,21 +2033,13 @@
   .pin.small .seal{border-width:1.5px}
   /* A small marker still gives the pointer something to hit. */
   .pin.small::before{content:'';position:absolute;left:-11px;top:-11px;width:22px;height:22px}
-  .pin.quiet:not(:hover,:focus-visible) .pl,.pin:has(.peek) .pl{visibility:hidden}
+  .pin.quiet:not(:hover,:focus-visible) .pl{visibility:hidden}
   .pin.sel{z-index:2}
   .pin:hover,.pin:focus-visible{z-index:3}
   .crowd{position:absolute;z-index:1;left:calc(var(--size)*.5 - 5px);bottom:calc(var(--size)*.78);font:650 11px/18px var(--font-ui);min-width:18px;padding:0 5px;text-align:center;border-radius:9px;background:var(--chart-paper);color:var(--chart-ink)}
   .pin.small .crowd{left:5px;bottom:8px}
   .crowd:hover{background:var(--accent);color:var(--accent-ink)}
 
-  .peek{position:absolute;left:calc(var(--size)*.5 + 14px);top:calc(var(--size)*-1 - 14px);width:262px;text-align:left;pointer-events:none;z-index:3;overflow:hidden;
-    color:var(--ink);background:var(--bg-raised);border:1px solid var(--line-strong);border-radius:max(8px,var(--radius));box-shadow:0 8px 26px #0006;font:13.5px/1.45 var(--font-ui);overflow-wrap:anywhere}
-  .peek.north{top:auto;bottom:-14px}
-  .peek.west{left:auto;right:calc(var(--size)*.5 + 14px)}
-  .peek-body{display:grid;gap:6px;padding:0 14px 12px}
-  .peek-body:empty{display:none}
-  .gist{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-clamp:3;overflow:hidden}
-  .peek em{font-style:normal;color:var(--ink-2)}
 
   .tag,.camp{position:absolute;pointer-events:none;white-space:nowrap;font:600 13px/1.3 var(--font-display);padding:2px 9px;border-radius:99px;background:var(--chart-paper);color:var(--chart-ink)}
   .tag.big{z-index:3;font-size:15px;padding:5px 12px;text-align:center}

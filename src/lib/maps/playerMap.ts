@@ -1,3 +1,4 @@
+import {showsRoute,showsTerritory} from './overlays.ts';
 import {pinOutline,partySymbol} from './partyPin.ts';
 // A picture of a map for the players: what they may know, and nothing marked as DM only.
 import type {MapPin,WorldMap} from '../types';
@@ -13,8 +14,8 @@ export function forPlayers(data:WorldMap['data']){
   const wide=(item:{range?:Parameters<typeof inRange>[0]})=>inRange(item.range,0);
   return {
     pins:data.pins.filter(p=>!p.secret&&wide(p)&&!off.has(p.layer?.trim()??'')),
-    routes:(data.routes??[]).filter(r=>!r.hidden&&!r.secret&&wide(r)),
-    territories:data.hideBorders?[]:(data.territories??[]).filter(t=>!t.hidden&&!t.secret&&wide(t)),
+    routes:(data.routes??[]).filter(r=>!r.hidden&&!r.secret&&wide(r)&&showsRoute(r,data.overlay)),
+    territories:data.hideBorders?[]:(data.territories??[]).filter(t=>!t.hidden&&!t.secret&&wide(t)&&showsTerritory(t,data.overlay)),
     words:(data.words??[]).filter(t=>!t.hidden&&!t.secret&&wide(t)&&t.text.trim()),
     mist:data.mist?.on?data.mist:undefined,
     trail:data.hideTrail?[]:data.trail??[],

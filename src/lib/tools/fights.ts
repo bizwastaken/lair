@@ -77,13 +77,23 @@ export function joinFights(into: Combat, from: Combat) {
   }
 }
 
+/** Renumber automatic labels in opening order, including older Fight N saves. */
+export function renumberCombats(fights:Combat[]){
+  const automatic=(f:Combat)=>!f.customName&&(!f.name||/^(Fight|Combat) [1-9]\d*$/.test(f.name));
+  const taken=fights.filter(f=>!automatic(f)).map(f=>f.name);
+  for(const f of fights.filter(automatic)){
+    f.name=fightName(taken);
+    taken.push(f.name);
+  }
+}
+
 /** What to call a fight nobody has named. */
 export function fightName(taken: (string | undefined)[], wanted = ''): string {
   const used = new Set(taken.map((n) => n?.toLowerCase()));
   const base = wanted.trim();
   if (base && !used.has(base.toLowerCase())) return base;
   let n = base ? 2 : 1;
-  const name = () => (base || 'Fight') + ' ' + n;
+  const name = () => (base || 'Combat') + ' ' + n;
   while (used.has(name().toLowerCase())) n++;
   return name();
 }

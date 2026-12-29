@@ -182,6 +182,7 @@ export interface WorldMap {
     noteId?:string;
     hiddenLayers?:string[];
     pins: MapPin[]; routes?: import('./maps/routes').MapRoute[]; scale?: import('./maps/routes').MapScale; view?: import('./maps/atlas').Camera; territories?:import('./maps/atlas').Territory[]; hideBorders?:boolean; hideNames?:boolean;
+    overlay?:import('./maps/overlays').Overlay;
     grid?:import('./maps/cartography').MapGridStyle;
     /** Rings around the party for one, two and three days' travel. */
     reach?:boolean;

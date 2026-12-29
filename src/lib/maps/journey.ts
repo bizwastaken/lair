@@ -83,7 +83,7 @@ export function landAt(lands:Territory[],at:{x:number;y:number}):Territory|undef
     const q=t.points[(i+1)%t.points.length];
     return (p.y>at.y)!==(q.y>at.y)&&at.x<p.x+(q.x-p.x)*(at.y-p.y)/(q.y-p.y)?!yes:yes;
   },false);
-  return lands.filter(inside).sort((a,b)=>area(a)-area(b))[0];
+  return lands.filter(t=>t.overlay!=='history'&&inside(t)).sort((a,b)=>area(a)-area(b))[0];
 }
 
 /** Northern seasons by month, stretched over calendars with more or fewer months. */
