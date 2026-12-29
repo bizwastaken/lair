@@ -127,12 +127,16 @@
     untrack(resetDock);
     toolkit.creature=toolkit.editSlug=toolkit.shop=toolkit.encounter=undefined;
 
-    focus = false;
     toolkit.currencyTarget=undefined;
     toolkit.tableTarget=undefined;
     toolkit.templateFilter=undefined;
     toolkit.sidekick=false;
     toolkit.current = undefined;
+  });
+  // A one-shot is run from its Dashboard and one page, so the notes start out of the way.
+  $effect(()=>{
+    void app.worldPath;
+    focus=app.kind==='oneshot';
   });
   let shortcuts: HTMLDialogElement;
   function onKey(e: KeyboardEvent) {
@@ -240,6 +244,7 @@
       <button class="glyph" title={hinted(!layout.left ? 'Show notes' : 'Hide notes','sidebar:left')} aria-expanded={!!layout.left} onclick={toggleIndex}>
         <Icon name="panel-left" size={17}/>
       </button>
+      {#if focus&&app.kind==='oneshot'&&api.backend==='sqlite'}<button class="shelf" title="Bookshelf: open another campaign, adventure or one-shot" onclick={()=>app.closeWorld()}><Icon name="library" size={16}/>Bookshelf</button>{/if}
       <button class="glyph" title={hinted('Back','nav:back')} disabled={!app.history.length&&!panel} onclick={() => app.back()}><Icon name="arrow-left" size={16}/></button>
       <button class="glyph forward" title={hinted('Forward','nav:forward')} disabled={!app.forwardStack.length} onclick={()=>app.forward()}><Icon name="arrow-left" size={16}/></button>
       {#if app.moduleOn('history')}<button class="glyph" title="Note history" onclick={()=>app.noteHistory={}}><Icon name="history" size={16}/></button>{/if}
@@ -423,6 +428,8 @@
     .shell{grid-template-columns:var(--sidebar-width) minmax(0,1fr) 0}
   }
   .focus .side-wrap { display:none; }
+  .shelf{display:flex;align-items:center;gap:7px;height:34px;padding:0 10px;font:500 13px var(--font-ui);color:var(--ink-2);border-radius:var(--radius-sm)}
+  .shelf:hover{color:var(--ink);background:var(--accent-soft)}
   .toolbar { display:flex; align-items:center; gap:4px; padding:0 20px; background:var(--bg-raised); border-bottom:1px solid var(--line); color:var(--ink-2); container-type:inline-size; }
   .toolbar button { display:flex; align-items:center; justify-content:center; height:32px; border-radius:var(--radius-sm); gap:7px; }
   .glyph { flex:none; width:32px; }

@@ -477,6 +477,12 @@ class AppState {
         await this.setSetting('atlasKindsV2',true);
       }
     }
+    // One-shots used to start without the timer, weather and long rest their Dashboard now shows.
+    if(this.settings.onboarded&&this.kind==='oneshot'&&!this.settings.oneShotDeskV1){
+      const off=this.settings.modulesOff;
+      if(Array.isArray(off))await this.setSetting('modulesOff',off.filter(id=>id!=='travel'&&id!=='timer'));
+      await this.setSetting('oneShotDeskV1',true);
+    }
     if(this.settings.onboarded&&!this.settings.creatureKindsV1){
       const creature=types.find(t=>t.id===cardTypeIds(types).get('creature'));
       if(creature){
@@ -634,7 +640,7 @@ class AppState {
   /** Sessions are usually numbered, so their name starts filled in. */
   private nextSession(typeId: string, subtype = '') {
     if (typeId !== cardTypeIds(this.types).get('session') || /^(scene|one-shot)$/i.test(subtype)) return '';
-    return sessionTitle(this.pages.filter((p) => p.type_id === typeId && p.subtype !== 'Scene').length, this.pageByTitle);
+    return sessionTitle(this.pages.filter((p) => p.type_id === typeId && p.subtype !== 'Scene' && !(this.kind === 'oneshot' && p.subtype === 'One-shot')).length, this.pageByTitle);
   }
 
   openTitle(title: string) {

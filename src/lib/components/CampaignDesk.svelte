@@ -3,7 +3,6 @@
   import {app} from '../store.svelte';
   import {cardTypeIds} from '../seed';
   import {kindName} from '../books';
-  import {render} from '../markdown';
   import {isPartyMember} from '../noteFolders';
   import {fmtLong} from '../calendar';
   import {pageMenu,showMenu} from '../contextmenu.svelte';
@@ -17,7 +16,6 @@
   import {wayfarer} from '../tools/wayfarer.svelte';
   import WayfarerDialog from '../tools/WayfarerDialog.svelte';
   import {threadFeed} from '../threadFeed.svelte';
-  import {written} from '../sessions';
   import {liveSpot} from '../maps/whereabouts';
   import type {PartyDesk} from '../party';
   import Icon from './Icon.svelte';
@@ -55,25 +53,24 @@
   const short=$derived(app.kind!=='campaign');
   const oneshot=$derived.by(()=>{
     if(app.kind!=='oneshot')return;
-    const page=sessions.find(p=>p.subtype==='One-shot')??sessions[0];
-    return page&&{page,body:written(feed.sources.find(s=>s[0]===page.id)?.[2]??'')};
+    return sessions.find(p=>p.subtype==='One-shot');
   });
+  const sessionNote=$derived(sessions.find(p=>p.subtype!=='One-shot'));
   const cast=$derived((['character','location','creature','item','quest'] as const).flatMap(key=>{
     const type=app.typeById.get(ids.get(key)??key);
     if(!type)return [];
     const pages=app.pages.filter(p=>p.type_id===type.id&&!(key==='character'&&isPartyMember(p.subtype))).sort((a,b)=>a.title.localeCompare(b.title,undefined,{numeric:true}));
-    return key==='quest'&&!pages.length&&app.kind==='oneshot'?[]:[{type,pages}];
+    return [{type,pages}];
   }));
+  /** What happened on the night, kept apart from the adventure itself. */
+  function startSession(){
+    const t=app.templatesFor(sessionId).find(t=>t.id==='session');
+    void(t?app.createFrom(t):app.newPage(sessionId));
+  }
   function startOneshot(){
     const t=app.templatesFor(sessionId).find(t=>t.id==='one-shot');
     const title=app.settings.name??'';
     void(t?app.createFrom(t,title):app.newPage(sessionId,title,{subtype:'One-shot'}));
-  }
-  function follow(e:MouseEvent){
-    const link=(e.target as HTMLElement).closest('a');
-    if(!link||link.target)return;
-    e.preventDefault();
-    app.openTitle(link.dataset.title??link.textContent??'');
   }
 </script>
 
@@ -95,6 +92,10 @@
       </div>
       <div class="bar">
       <nav aria-label="World views">
+        {#if app.kind==='oneshot'}
+          <button class="main" onclick={e=>oneshot?app.openPage(oneshot.id,e):startOneshot()} oncontextmenu={e=>{if(oneshot)showMenu(e,pageMenu(oneshot.id))}}><Icon name="hourglass" size={16}/>{oneshot?'Open the one-shot':'Write the one-shot'}</button>
+          <button onclick={e=>sessionNote?app.openPage(sessionNote.id,e):startSession()} oncontextmenu={e=>{if(sessionNote)showMenu(e,pageMenu(sessionNote.id))}}><Icon name="feather" size={16}/>Session note</button>
+        {/if}
         {#each screens as [view,label,icon] (view)}
           <button title={hinted(label,'view:'+view)} onclick={()=>app.go({name:view})}><Icon name={icon} size={16}/>{label}</button>
         {/each}
@@ -127,31 +128,20 @@
       {:else}
         {#if party.length}<div class="roster"><PartyStrip members={party}/></div>{/if}
         <div class="overview">
-          {#if short}
+          {#if app.kind==='oneshot'}
+            {#if app.moduleOn('travel')||app.moduleOn('timer')}<DeskTools pace={false}/>{/if}
+            {#if tableOn}<div class="destinations table"><button class="battle" onclick={()=>app.go({name:'table'})}>
+              <strong>VTT</strong>
+              <span>Open the virtual tabletop to run an encounter.</span>
+            </button></div>{/if}
+          {:else if short}
             <div>
-              {#if app.kind==='oneshot'}
-                <section class="story" aria-label="The adventure">
-                  {#if oneshot}
-                    <h2><button class="title" onclick={e=>app.openPage(oneshot.page.id,e)} oncontextmenu={e=>showMenu(e,pageMenu(oneshot.page.id))}>{oneshot.page.title}</button>
-                      <button class="btn edit" onclick={e=>app.openPage(oneshot.page.id,e)}>Edit</button></h2>
-                    {#if oneshot.body}
-                      <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-                      <div class="prose" onclick={follow}>{@html render(oneshot.body,{resolve:t=>app.pageByTitle.get(t.toLowerCase()),showSecrets:app.settings.showSecrets!==false,asset:src=>app.asset(src)})}</div>
-                    {:else}<p>What you write in this note shows up here, ready to run from.</p>{/if}
-                  {:else}
-                    <h2>The adventure</h2>
-                    <p>Write the whole one-shot in one note. It shows up here, ready to run from.</p>
-                    <div class="row"><button class="btn primary" onclick={startOneshot}>Write the one-shot</button></div>
-                  {/if}
-                </section>
+              <h2>Sessions</h2>
+              {#each sessions as p (p.id)}
+                <button class="entry" data-preview={p.id} onclick={e=>app.openPage(p.id,e)} oncontextmenu={e=>showMenu(e,pageMenu(p.id))}><b>{p.title}</b></button>
               {:else}
-                <h2>Sessions</h2>
-                {#each sessions as p (p.id)}
-                  <button class="entry" data-preview={p.id} onclick={e=>app.openPage(p.id,e)} oncontextmenu={e=>showMenu(e,pageMenu(p.id))}><b>{p.title}</b></button>
-                {:else}
-                  <button class="link" onclick={()=>app.openGallery(sessionId)}>New session</button>
-                {/each}
-              {/if}
+                <button class="link" onclick={()=>app.openGallery(sessionId)}>New session</button>
+              {/each}
             </div>
             <section class="cast" aria-label="In this adventure">
               {#each cast as {type,pages} (type.id)}
@@ -232,6 +222,10 @@
   .wayfarer.live i{background:var(--good)}
   nav button:hover,.wayfarer:hover,.recruit:hover{color:var(--ink);background:var(--accent-soft)}
   nav{margin-left:-12px}
+  nav .main,.parchment nav .main{margin:0 6px 0 12px;color:var(--accent-ink);background:var(--accent);text-shadow:none}
+  nav .main :global(svg),.parchment nav .main :global(svg){color:inherit}
+  nav .main:hover,.parchment nav .main:hover{color:var(--accent-ink);background:var(--accent-lite)}
+  .table{min-height:260px;align-self:stretch}
   .parchment :is(nav button,.wayfarer){color:var(--on-art);text-shadow:0 1px 4px #201107}
   .parchment nav button :global(svg){color:var(--art-accent)}
   .parchment :is(nav button,.wayfarer):hover{background:color-mix(in srgb,var(--on-art) 16%,transparent)}
@@ -242,10 +236,6 @@
   .back{display:flex;align-items:center;gap:7px;margin:0 0 14px;font-size:13px;color:var(--accent)}
   .back:hover{text-decoration:underline}
 
-  .story h2 .title{font-size:24px;color:var(--h1)}
-  .story h2{margin-bottom:16px}
-  .edit{margin-left:auto;font:500 13px var(--font-ui)}
-  .story .prose{max-width:78ch;font-size:15px;line-height:1.6}
   .cast h3{display:flex;align-items:center;justify-content:space-between;margin:12px 0 2px;font:600 16px/1.2 var(--font-display);color:var(--h1)}
   .cast h3:first-child{margin-top:0}
   .overview{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;gap:28px clamp(20px,3cqw,44px);margin:24px auto 0}
@@ -261,11 +251,8 @@
   @container(max-width:800px){.overview,.table-row{grid-template-columns:minmax(0,1fr)}}
   h2{display:flex;align-items:center;gap:9px;margin:0 0 9px;font:600 20px/1.2 var(--font-display);color:var(--h1)}
   .link{font:500 12.5px var(--font-ui);color:var(--link);text-align:left}
-  .link:hover,.title:hover{text-decoration:underline;text-underline-offset:3px}
-  .title{font:600 18px/1.2 var(--font-display);color:var(--ink);text-align:left;overflow-wrap:anywhere}
-  p{margin:4px 0;font-size:13px;color:var(--ink-2)}
+  .link:hover{text-decoration:underline;text-underline-offset:3px}
   small{font-size:12px;color:var(--ink-2)}
-  .row{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:12px}
   .glyph{display:grid;place-items:center;width:28px;height:28px;flex:none;color:var(--ink-2);border-radius:var(--radius-sm)}
   .glyph:hover{color:var(--accent);background:var(--accent-soft)}
   .entry{display:flex;align-items:center;gap:10px;width:100%;padding:8px 0;text-align:left;border-top:1px solid var(--line)}

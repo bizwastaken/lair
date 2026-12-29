@@ -3,6 +3,7 @@
 // shows the prompt as italic placeholder text until the section is written.
 
 import { SESSION_BODY } from './seed.ts';
+import {SCENE} from './oneShot.ts';
 import { kindHelp } from './kindHelp.ts';
 import type { Field } from './types';
 
@@ -255,22 +256,19 @@ export const sessionLayouts: Template[] = [
   },
   {
     id: 'one-shot', name: 'One-shot', typeId: 'session', subtype: 'One-shot', icon: 'hourglass',
-    description: 'Pace a single adventure from hook to finale.',
+    description: 'One adventure, scene by scene, from hook to finale.',
     fields: [{key:'setting',label:'Setting',kind:'link',ref:'location'},text('levels','Levels'),text('length','Duration')],
     body: g([
       ['Premise', 'What is the job, why does the party care, and how long do they have?'],
     ]) + '> [!secret]- Background\n> \n\n' + g([
       ['Opening Scene', 'Start with an immediate threat or decision. What do the players see?'],
-    ]) + '> [!read-aloud] Opening\n> \n\n' + g([
-      ['Escalation', 'What will the opposition do at the start, midway through and at the climax if nobody intervenes?'],
-      ['Scenes', 'Allow three to five scenes. Give each a time limit and mark one you can cut.'],
-    ]) + '| Scene | Minutes | Location | Clue or complication |\n| --- | --- | --- | --- |\n| 1 | | | |\n| 2 | | | |\n| 3 | | | |\n\n' + g([
-      ['Climax', 'What stands in the way? Plan the opposition’s tactics, the reward and both possible endings.'],
-      ['Key NPCs', 'Who can help or hinder? Note a distinctive detail, what they know and any relevant DC.'],
+    ]) + '> [!read-aloud] Opening\n> \n\n## Scenes\n\n' +
+    ['Scene 1','Scene 2'].map(s=>'### '+s+'\n'+SCENE.map(f=>'- **'+f.label+':** ').join('\n')+'\n\n').join('') +
+    '### Final scene\n' + [SCENE[0].label,SCENE[2].label,'The villain wants','Tactics','Flees when','If they win','If they lose'].map(l=>'- **'+l+':** ').join('\n') + '\n\n' + g([
+      ['If Nobody Stops Them', 'What will the opposition do at the start, midway through and at the end?'],
+      ['People', 'Who can help or hinder? Note a distinctive detail, what they know and any relevant DC.'],
       ['Secrets and Clues', 'What could the party discover along more than one route?'],
-      ['Puzzle', 'If there is a puzzle, give two ways to solve it and a way forward on failure.'],
-      ['Session Log', 'Record the choices that mattered, the spoils and how the adventure ended.'],
-    ]),
+    ]) + '- [ ] \n',
   },
 ];
 

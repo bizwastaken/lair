@@ -198,7 +198,7 @@ Open **Quests** in the sidebar to work through your journal. Choose **Board** fo
 
 ## Dashboard
 
-Choose **New Session** under **Session Notes** for a Campaign session, One-shot or short Session log. Campaign sessions use the light prep structure from your TheBadDM vault. One-shots add setting, levels, duration and a scene timing table. Customise the outline to skip optional sections.
+Choose **New Session** under **Session Notes** for a Campaign session, One-shot or short Session log. Campaign sessions use the light prep structure from your TheBadDM vault. One-shots are written scene by scene; see **One-shots** below. Customise the outline to skip optional sections.
 
 The campaign Dashboard shows the party, calendar, map shortcuts and Threads. **World map** opens Cartography for places and regions. **VTT** opens the virtual tabletop for encounters. Scroll inside Threads to browse longer lists or expand the panel for a full page.
 
@@ -210,7 +210,15 @@ Choose **Week**, **Month** or **Year** on the calendar. The arrows browse dates 
 
 The banner shortcuts open Timeline, Boards and Webs. Open VTT from the sidebar or the dashboard card. Use **Modules** in the notes sidebar for Encounters, Shops, Statblocks, Templates and Roll Tables. **Tools** opens Initiative, Creatures, Rules, Compendium, Dice and Soundbar in the right sidebar.
 
-A mini adventure shows the party, sessions and a list of its people, places, creatures, items and quests. A one-shot shows the adventure itself, read from its One-shot session note with unused headings left out, beside the same list. Both have a shorter sidebar, where other kinds of note appear once you write one, and both start without Timeline, Webs, Boards and Threads. A one-shot also starts without Travel and Shops. Switch any of them on in **Settings → Built-in modules**.
+A mini adventure shows the party, sessions and a list of its people, places, creatures, items and quests. A one-shot’s Dashboard shows the party, weather, long rest, the timer and the VTT, with buttons for the one-shot and its session note. Both have a shorter sidebar, where other kinds of note appear once you write one, and both start without Timeline, Webs, Boards and Threads. A one-shot also starts without Shops, and with its sidebar hidden. Switch any of them on in **Settings → Built-in modules**.
+
+### One-shots
+
+**Write the one-shot** on the Dashboard makes one note, shown a scene at a time. **Opening** comes first, then the numbered scenes. Secrets, people and what happens if nobody steps in stay on the right. Arrows beside each scene’s name go to the one before and the one after. Tick a secret when the players find it, and click a person to see their details without leaving the scene.
+
+**Edit** turns every part into a box to write in, and **Done** goes back to reading. **Add scene** puts a scene before the final one. **Another way through this part** adds a scene the players might choose instead, numbered 2a and 2b beside the first. By default every scene leads to the next part. Once there is a choice, **Leads to** picks which later scenes a scene can go to. The ⋯ beside a scene’s name moves or removes it.
+
+**Add a battlemap, fight or music** sets what **Start scene** opens. **Show as one note** in the ⋯ menu shows the same text as an ordinary note, where another way through is a heading that starts with “Or:”. **Session note** on the Dashboard keeps what happened on the night apart from the adventure.
 
 Open **Tools** and select **Initiative**, **Soundbar** or **Travel** without leaving the current note or map. Travel includes pace, weather, long rests and the campaign calendar. Use the VTT for encounters on a grid. Search for “Free board” with Ctrl or Cmd + P to use the original canvas, then choose Dashboard to return.
 
