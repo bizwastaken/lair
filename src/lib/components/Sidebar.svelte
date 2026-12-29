@@ -192,7 +192,8 @@
   </div>
   {#if expanded}
     {#each f.folders as inner (inner.path)}{@render atlasFolder(g,inner,depth+1,top)}{/each}
-    {#each f.pages as p (p.id)}{@render leaf(p,depth+1,mixed)}{/each}
+    <!-- In line with the name of the folder they are in. -->
+    {#each f.pages as p (p.id)}{@render leaf(p,2+depth*11/14,mixed)}{/each}
   {/if}
 {/snippet}
 
