@@ -107,7 +107,7 @@ Choose **Table** in any collection. Filter by name, summary or visible property,
 
 Automatic columns prioritise populated worldbuilding fields and adapt to the pane width. Use **Columns** to choose specific fields, including combat stats if needed. **Restore automatic** brings back the default selection. Each collection remembers its view and columns. Party and Characters have independent settings.
 
-Expand a collection to browse its starter folders. Open Atlas → Settlements and click + to add a town, village or city. Atlas uses the same groups when you create a place from a map pin. Look under **Routes** for passes and portals, **Dungeons** for crypts and lairs, and **Planes** for demiplanes. **Worlds** holds the worlds themselves. The sidebar groups notes by subtype and keeps child pages with their parents. These folders are views of your campaign database. Changing a subtype can move a note between groups without moving files on disk.
+Expand a collection to browse its starter folders. Open Atlas → Settlements and click + to add a town, village or city. Atlas uses the same groups when you create a place from a map pin. Look under **Routes** for passes and portals, **Dungeons** for crypts and lairs, and **Planes** for demiplanes. **Worlds** holds the worlds themselves. The sidebar groups notes by kind. In the Atlas, **Settlements** are grouped by region, and **Points of Interest** by region and town. **Geographic** holds regions, and rivers or forests that belong to no region. A place moves by itself when you change its kind or what it is inside. These folders are views of your campaign database. Changing a subtype can move a note between groups without moving files on disk.
 
 ### Your own sidebar
 
@@ -135,7 +135,7 @@ Link a character in a session note with [[Character name]] to include that sessi
 
 ### Atlas folders
 
-**Atlas** opens on the same folders as the sidebar, from Settlements to Worlds, including the empty ones. Each has an icon and a line on what belongs there; hover over one to see the kinds inside. Choose one to see its places, narrow it to one kind, or add a new place there. Every place is listed under the folders.
+**Atlas** opens on a list of folders by kind, from Settlements to Worlds, including the empty ones. Each has an icon and a line on what belongs there; hover over one to see the kinds inside. Choose one to see its places, narrow it to one kind, or add a new place there. Every place is listed under the folders.
 
 ### Large locations
 
