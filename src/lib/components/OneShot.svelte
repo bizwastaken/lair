@@ -261,7 +261,7 @@
 
     <aside>
       {#if stop||at==='opening'}
-        {#if !locked||(stop?o.boxFacts(sceneText()).some(f=>f.text.trim()):!blankFacts)}
+        {#if (stop||facts.length)&&(!locked||(stop?o.boxFacts(sceneText()).some(f=>f.text.trim()):!blankFacts))}
           <section class="facts" aria-label={stop?'This scene':'This one-shot'}>
             <FactHeading icon={stop?'clapperboard':'hourglass'} title={stop?'Scene '+stop.number:'One-shot'}/>
             <table><tbody>
@@ -379,7 +379,7 @@
   .facts :is(th,td){padding:3px 4px;text-align:left;vertical-align:middle;border-top:1px solid var(--line);overflow-wrap:anywhere}
   .facts tr:first-child>*{border-top:0}
   .facts th{width:34%;font-weight:600;color:var(--ink-2)}
-  .facts :global(input:not([type=checkbox])){width:100%;min-width:0;padding:5px 3px;font:inherit;color:var(--ink);background:transparent;border:1px solid transparent;border-radius:var(--radius-sm)}
+  .facts :global(input:not([type=checkbox])){width:100%;min-width:0;padding:5px 3px;font:inherit;color:var(--ink);background:transparent;border:1px solid transparent;border-radius:var(--radius-sm);outline:none}
   .facts :global(input:not([type=checkbox]):is(:hover,:focus)){background:var(--bg-input);border-color:var(--line-strong)}
   .value{display:block;padding:5px 3px}
   .value :global(p){margin:0}
