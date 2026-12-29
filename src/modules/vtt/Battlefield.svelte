@@ -468,7 +468,7 @@
     const arrow={arrowleft:[-1,0],arrowright:[1,0],arrowup:[0,-1],arrowdown:[0,1]}[key];
     if(arrow&&tool==='Party'&&scene.party){e.preventDefault();step(arrow[0],arrow[1])}
   }
-  function point(e:MouseEvent){
+  function point(e:Pick<MouseEvent,'clientX'|'clientY'>){
     const r=board.getBoundingClientRect();
     return {x:(e.clientX-r.left-corner0.x)/unit,y:(e.clientY-r.top-corner0.y)/unit};
   }
@@ -835,10 +835,10 @@
       scene.fog=false;scene.strokes=[];scene.party=undefined;scene.weather='none';
     })},...(some.length?[{sep:true} as MenuItem]:[]),...some.map(([count,label,icon,what,run])=>({label,icon,hint:String(count),run:wipe(what,run)}))];
   }
-  function openTools(e?:MouseEvent){
+  function openTools(){
     const g=board.getBoundingClientRect();
-    const at=e??{clientX:g.left+g.width/2,clientY:g.top+g.height/2};
-    const spot=e?point(e):{x:pan.x+600/zoom,y:pan.y+height/2/zoom};
+    const at={clientX:g.left+g.width/2,clientY:g.top+g.height/2};
+    const spot=point(at);
     cancel();
     showMenuAt(board,at,toolMenu(spot),'Q');
   }
@@ -879,18 +879,18 @@
     {icon:'grid-2x2',label:'Window',on:()=>tool==='Door'&&glass,run:cutting(true)},
     {icon:'pencil',label:'Edit',on:()=>tool==='Edit',run:()=>mode('Edit')},
   ];
+  function notesHere(spot:Point):MenuItem[]{
+    return (Object.keys(noteKinds) as NoteKind[]).map(k=>({
+      icon:noteKinds[k].icon,label:noteKinds[k].label,run:()=>{noteKind=k;addNote(spot,undefined,k)}
+    }));
+  }
   function toolMenu(spot:Point):MenuItem[]{
     const tools=toolActions(rail);
     const here=onMap(spot);
     const notes=tools.find(tool=>tool.id==='notes')!;
     if(here){
       notes.label='Add note here';
-      notes.sub=[
-        ...(Object.keys(noteKinds) as NoteKind[]).map(k=>({
-          icon:noteKinds[k].icon,label:noteKinds[k].label,run:()=>{noteKind=k;addNote(spot,undefined,k)}
-        })),
-        {sep:true},{icon:'list',label:'Notes and tokens',on:listing,run:()=>list(!listing)}
-      ];
+      notes.sub=[...notesHere(spot),{sep:true},{icon:'list',label:'Notes and tokens',on:listing,run:()=>list(!listing)}];
     }
     return [
       ...tools,
@@ -914,10 +914,19 @@
     if(chain||bending){chain=undefined;cancel();return}
     if(loop.length){closeLoop();return}
     if(drag)return;
-    const it=thing(e.target as Element,point(e));
-    if(!it){openTools(e);return}
+    const spot=point(e),it=thing(e.target as Element,spot);
     cancel();
-    showMenu(e,[...it.items,it.remove,{sep:true},{label:'All tools',icon:'compass',hint:'Q',run:()=>openTools(e)}]);
+    if(it){showMenu(e,[...it.items,it.remove]);return}
+    const items:MenuItem[]=[];
+    if(onMap(spot)){
+      items.push(
+        {label:scene.party?'Move party here':'Place party here',icon:'users',run:()=>setParty(spot)},
+        {label:'Add note here',icon:'notebook-text',sub:notesHere(spot)}
+      );
+      if(onTv&&tv.setup.mode==='real')items.push({label:'Centre player screen here',icon:'monitor',run:()=>lookAt(spot)});
+    }
+    items.push({label:'Fit map',icon:'scan',hint:'F',run:fit});
+    showMenu(e,items);
   }
   const rail=$derived.by<RailGroup[]>(()=>{
     const how=tool==='Hide'?'Hide':'Reveal',fogIcons:Record<Reach,string>={brush:'brush',squares:'grid-3x3',box:'square-dashed',circle:'circle',outline:'lasso',room:'scan'};
@@ -1189,7 +1198,7 @@
       {#if stuck}<b>Wall in the way. Hold Shift to go through.</b>
       {:else if drag?.origin&&selected}<b>{readout(drag.origin,landing??selected)} moved</b>
       {:else if line&&!building}<b>{readout(line.a,line.b)} </b>
-      {:else if !listing&&!table.rail}<button title="Or press Q" onclick={()=>openTools()}>Right-click for tools</button>{/if}
+      {:else if !listing&&!table.rail}<button title="Or press Q" onclick={()=>openTools()}>All tools</button>{/if}
       {#if failed}<button onclick={persist}>Save failed · Retry</button>{/if}
       {#if !listing&&!table.rail}<button onclick={()=>list(true)}>Notes and tokens</button>{/if}
     </footer>
@@ -1275,7 +1284,7 @@
       <h3><Icon name="notebook-text" size={15}/> Notes on this map</h3>
       {#each scene.notes as n (n.id)}
         <div class="line" class:over={n.done}><button class="entry" onclick={()=>findNote(n)}><span class="mark" style:--kind={kindOf(n).ink}><Icon name={kindOf(n).icon} size={14}/></span><span class="cut">{noteTitle(n)}</span></button><button class="off" title="Remove note" aria-label="Remove note" onclick={()=>removeNote(n)}><Icon name="trash-2" size={14}/></button></div>
-      {:else}<span class="aside">Right-click the map and choose Note, or drag a note here from the sidebar.</span>{/each}
+      {:else}<span class="aside">Right-click the map and choose Add note here, or drag a note here from the sidebar.</span>{/each}
     </section>
     <details bind:open={tokensOpen}>
       <summary>Creature tokens{scene.tokens.length?' · '+scene.tokens.length:''}</summary>

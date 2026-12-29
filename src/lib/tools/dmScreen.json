@@ -1,6 +1,7 @@
 [
  {
   "name": "Checks and damage",
+  "icon": "target",
   "items": [
    {
     "title": "Setting a DC",
@@ -219,6 +220,7 @@
  },
  {
   "name": "Environment",
+  "icon": "cloud-sun",
   "items": [
    {
     "title": "Light and vision",
@@ -443,6 +445,7 @@
  },
  {
   "name": "Combat",
+  "icon": "swords",
   "items": [
    {
     "title": "Cover",
@@ -1038,6 +1041,7 @@
  },
  {
   "name": "Money and downtime",
+  "icon": "coins",
   "items": [
    {
     "title": "Lifestyle",
