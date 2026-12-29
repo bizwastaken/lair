@@ -69,8 +69,31 @@ export function setPart(body:string,role:Role,words:string):string{
   c.parts[at]=fill(c.parts[at],words);
   return glue(c);
 }
-/** Written sections with no place of their own, such as Climax, Puzzle or the DM's headings. */
-export const extras=(body:string)=>cut(body,2).parts.map((p,at)=>({...p,at})).filter(p=>!roleOf(p.name)&&isWritten(p.text));
+const SIDE=/^(?:scenes|clock|people|secrets)$/;
+/** The opening is everything before the scenes that has no place of its own beside them. */
+function openingAt(c:Cut):number[]{
+  const scenes=find(c,'scenes');
+  return c.parts.flatMap((p,i)=>{
+    const role=roleOf(p.name);
+    return role?SIDE.test(role)?[]:[i]:i<scenes?[i]:[];
+  });
+}
+export function opening(body:string){
+  const c=cut(body,2);
+  return glue({...c,parts:openingAt(c).map(i=>c.parts[i])}).replace(/^\n+|\n+$/g,'');
+}
+/** Write the opening as one piece of note. A heading that belongs beside the scenes stays a subheading in here. */
+export function setOpening(body:string,words:string){
+  const c=cut(body,2),own=openingAt(c),next=cut(contain(words.replace(/\n+$/,''),1)+'\n',2);
+  next.parts=next.parts.map(p=>SIDE.test(roleOf(p.name)??'')?{...p,line:'#'+p.line}:p);
+  const at=own[0]??0,rest=c.parts.filter((_,i)=>!own.includes(i));
+  return glue({lead:next.lead,bare:next.bare,parts:[...rest.slice(0,at),...next.parts,...rest.slice(at)]});
+}
+/** Written sections after the scenes with no place of their own, such as Climax, Puzzle or the DM's headings. */
+export function extras(body:string,open=''){
+  const c=cut(body,2),own=openingAt(c);
+  return c.parts.map((p,at)=>({...p,at})).filter(p=>!own.includes(p.at)&&!roleOf(p.name)&&(p.name===open||isWritten(p.text)));
+}
 export function setExtra(body:string,at:number,words:string){
   const c=cut(body,2);
   if(!c.parts[at])return body;
@@ -112,7 +135,7 @@ const LEADS=/^leads to$/i;
 export function leadsTo(body:string,at:number):{chosen:boolean;stops:Stop[]}{
   const all=steps(body),i=all.findIndex(s=>s.some(v=>v.at===at)),part=scenes(body)[at];
   if(i<0||!part)return {chosen:false,stops:[]};
-  const names=(readScene(part.text).facts.find(f=>LEADS.test(f.label))?.text??'').split(';').map(n=>n.trim().toLowerCase()).filter(Boolean);
+  const names=(readScene(part.text).facts.find(isLeads)?.text??'').split(';').map(n=>n.trim().toLowerCase()).filter(Boolean);
   const stops=all.flat().filter(v=>v.at!==at&&names.includes(v.name.toLowerCase()));
   return stops.length?{chosen:true,stops}:{chosen:false,stops:all[i+1]??[]};
 }
@@ -126,10 +149,9 @@ export function comesFrom(body:string,at:number):Stop[]{
 export function setLeads(body:string,at:number,names:string[]):string{
   const part=scenes(body)[at];
   if(!part)return body;
-  const {facts,rest}=readScene(part.text),kept=facts.filter(f=>!LEADS.test(f.label));
+  const {facts,rest}=readScene(part.text),kept=facts.filter(f=>!isLeads(f));
   return setScene(body,at,writeScene(names.length?[...kept,{label:'Leads to',text:names.join('; ')}]:kept,rest));
 }
-export const isLeads=(f:Fact)=>LEADS.test(f.label);
 
 /** Add a scene to the end, before the final one. With `beside`, it is another way through that scene's step. */
 export function addScene(body:string,name:string,beside?:number):{body:string;at:number}{
@@ -141,7 +163,7 @@ export function addScene(body:string,name:string,beside?:number):{body:string;at
   if(step)name='Or: '+name.trim();
   const before=c.parts[at-1];
   if(before)c.parts[at-1]={...before,text:before.text.trimEnd()+'\n'};
-  c.parts.splice(at,0,{line:'### '+name.trim(),name:name.trim(),text:SCENE.map(f=>`- **${f.label}:** `).join('\n')+'\n'});
+  c.parts.splice(at,0,{line:'### '+name.trim(),name:name.trim(),text:blankScene()});
   return {body:putScenes(body,c),at};
 }
 export function setScene(body:string,at:number,text:string){
@@ -189,60 +211,98 @@ export function removeScene(body:string,at:number){
 }
 
 export interface Fact {/** As the note has it. */ label:string;text:string}
-/** The lines every scene has, and the names older outlines used for them. */
-export const SCENE:{label:string;was:RegExp;hint:string}[]=[
-  {label:'Where',was:/^(?:where|location|place)$/i,hint:'The place this scene happens.'},
-  {label:'How long',was:/^(?:how long|duration|time|minutes)$/i,hint:'A rough time, such as 30 min.'},
-  {label:'What happens',was:/^(?:what happens|summary|setup)$/i,hint:'What the party finds, and who is there.'},
-  {label:'If they’re stuck',was:/^(?:if they['’]re stuck|hints?)$/i,hint:'A clue you can hand them.'},
-  {label:'If it goes wrong',was:/^(?:if it goes wrong|complications?)$/i,hint:'What makes it worse.'},
+/** The short facts shown in the box beside a scene, and the names older outlines used for them. */
+export const FACTS:{label:string;was:RegExp;hint:string}[]=[
+  {label:'Where',was:/^(?:where|location|place)$/i,hint:'Add a place'},
+  {label:'How long',was:/^(?:how long|duration|time|minutes)$/i,hint:'Such as 30 min'},
 ];
-export const usual=(label:string)=>SCENE.find(f=>f.was.test(label))?.label??label;
-/** A scene's labelled lines, and everything else written in it. */
+/** The headings a scene starts with. Older outlines had these as labelled lines, so those open as headings too. */
+export const SCENE:{label:string;was:RegExp;hint:string}[]=[
+  {label:'What happens',was:/^(?:what happens|summary|setup)$/i,hint:'What does the party find, and who is there?'},
+  {label:'If they’re stuck',was:/^(?:if they['’]re stuck|hints?)$/i,hint:'What clue can you hand them?'},
+  {label:'If it goes wrong',was:/^(?:if it goes wrong|complications?)$/i,hint:'What makes it worse?'},
+];
+export const FINALE:typeof SCENE=[
+  {label:'The villain wants',was:/^the villain wants$/i,hint:'What are they trying to finish?'},
+  {label:'Tactics',was:/^tactics$/i,hint:'How do they fight, and when do they run?'},
+  {label:'Flees when',was:/^flees when$/i,hint:'What makes them give up?'},
+  {label:'If they win',was:/^if they win$/i,hint:'What does the party get, and what changes?'},
+  {label:'If they lose',was:/^if they lose$/i,hint:'What happens next?'},
+];
+export const usual=(label:string)=>FACTS.find(f=>f.was.test(label))?.label??label;
+const FACT=/^[-*] \*\*([^*]+?):\*\*[^\S\n]?(.*)$/;
+const short=(label:string)=>LEADS.test(label)||FACTS.some(f=>f.was.test(label));
+/** Take the short facts out of the labelled lines a scene starts with. Everything else is its words. */
 export function readScene(text:string):{facts:Fact[];rest:string}{
-  const facts:Fact[]=[],rest:string[]=[];
-  let open:string[]|undefined,fence=false;
-  const close:(()=>void)[]=[];
-  for(const line of text.split('\n')){
-    const m=!fence&&/^[-*] \*\*([^*]+?):\*\*[^\S\n]?(.*)$/.exec(line);
-    if(m){
-      const lines=[m[2]],fact={label:m[1],text:''};
-      open=lines;facts.push(fact);close.push(()=>fact.text=lines.join('\n').trimEnd());
-    }else if(open&&!fence&&(/^ {2}/.test(line)||!line.trim()))open.push(line.slice(2));
-    else{
-      open=undefined;
-      if(/^\s*(```|~~~)/.test(line))fence=!fence;
-      rest.push(line);
-    }
+  const facts:Fact[]=[],rest:string[]=[],lines=text.split('\n');
+  let i=0,into:string[]|undefined;
+  for(;i<lines.length;i++){
+    const m=FACT.exec(lines[i]);
+    if(m&&short(m[1])){facts.push({label:m[1],text:m[2]});into=[]}
+    else if(m){into=undefined;rest.push(lines[i])}
+    else if(/^ {2}\S/.test(lines[i])&&into&&lines[i-1].trim())facts.at(-1)!.text+='\n'+lines[i].slice(2);
+    else if(!lines[i].trim()||/^ {2}/.test(lines[i])){into=undefined;rest.push(lines[i])}
+    else break;
   }
-  close.forEach(f=>f());
-  return {facts,rest:content(rest.join('\n'))};
+  return {facts:facts.map(f=>({...f,text:f.text.trimEnd()})),rest:[...rest,...lines.slice(i)].join('\n').trim()};
 }
 export const writeScene=(facts:Fact[],rest:string)=>[
-  facts.map(f=>`- **${f.label}:** `+f.text.replace(/\n(?=[^\n])/g,'\n  ')).join('\n'),rest.trim()&&(facts.length?'\n':'')+rest.trim(),
-].filter(Boolean).join('\n');
-/** For writing: the usual lines in order, then any others the scene has. */
-export function allFacts(facts:Fact[]):Fact[]{
-  const left=[...facts];
-  const base=SCENE.map(f=>{
-    const i=left.findIndex(v=>f.was.test(v.label));
-    return i<0?{label:f.label,text:''}:left.splice(i,1)[0];
-  });
-  return [...base,...left];
+  facts.map(f=>`- **${f.label}:** `+f.text.replace(/\n/g,'\n  ')).join('\n'),rest.trim(),
+].filter(Boolean).join('\n\n');
+export const isLeads=(f:Fact)=>LEADS.test(f.label);
+/** Where and How long, whether or not the scene has them yet. */
+export const boxFacts=(text:string):Fact[]=>{
+  const {facts}=readScene(text);
+  return FACTS.map(f=>facts.find(v=>f.was.test(v.label))??{label:f.label,text:''});
+};
+export function setFact(body:string,at:number,label:string,text:string){
+  const part=scenes(body)[at];
+  if(!part)return body;
+  const {facts,rest}=readScene(part.text),i=facts.findIndex(f=>f.label===label),fact={label,text};
+  if(i<0)facts.splice(FACTS.findIndex(f=>f.label===label),0,fact);else facts[i]=fact;
+  return setScene(body,at,writeScene(facts,rest));
 }
+/** Change each line outside code. */
+function eachLine(text:string,change:(line:string)=>string){
+  let fence=false;
+  return text.split('\n').map(l=>{
+    if(/^\s*(```|~~~)/.test(l)){fence=!fence;return l}
+    return fence?l:change(l);
+  }).join('\n');
+}
+const headed=(f:{label:string;hint:string},words='')=>['#### '+f.label,words||'%%? '+f.hint+' %%',''];
+/** The labelled lines of an older outline, as the headings they stand for. */
+function asHeadings(text:string){
+  const lines=text.split('\n'),out:string[]=[];
+  let fence=false;
+  for(let i=0;i<lines.length;i++){
+    if(/^\s*(```|~~~)/.test(lines[i]))fence=!fence;
+    const m=!fence&&FACT.exec(lines[i]),kind=m&&[...SCENE,...FINALE].find(f=>f.was.test(m[1]));
+    if(!m||!kind){out.push(lines[i]);continue}
+    const words=[m[2]];
+    while(i+1<lines.length&&(/^ {2}/.test(lines[i+1])||!lines[i+1].trim()&&/^ {2}/.test(lines[i+2]??'')))words.push(lines[++i].slice(2));
+    if(out.length&&out.at(-1)!.trim())out.push('');
+    out.push(...headed(kind,words.join('\n').trim()));
+    if(lines[i+1]!==undefined&&!lines[i+1].trim())i++;
+  }
+  return out.join('\n');
+}
+/** A scene's words as a note of their own: its headings read as main headings, two levels up. */
+export const sceneWords=(text:string)=>eachLine(asHeadings(readScene(text).rest),l=>l.replace(/^#{4,6}(?=\s)/,h=>h.slice(2))).trim();
+export function setSceneWords(body:string,at:number,words:string){
+  const part=scenes(body)[at];
+  if(!part)return body;
+  const typed=readScene(eachLine(words,l=>l.replace(/^#{1,6}(?=\s)/,h=>'#'.repeat(Math.min(6,Math.max(4,h.length+2))))));
+  // A short fact typed into the words moves to the box, in place of the one there.
+  const facts=readScene(part.text).facts.filter(f=>!typed.facts.some(t=>usual(t.label)===usual(f.label)));
+  return setScene(body,at,writeScene([...facts,...typed.facts],typed.rest));
+}
+const blankFacts=FACTS.map(f=>'- **'+f.label+':** ').join('\n');
+export const blankScene=(last=false)=>blankFacts+'\n\n'+(last?[SCENE[0],...FINALE]:SCENE).flatMap(f=>headed(f)).join('\n');
 
 // ----- callouts, people and secrets -----
 
-/** Take the first callout of one kind out of some text, so its words can have a box of their own. */
-export function takeCallout(text:string,kind:string):{head:string;inner:string;rest:string}{
-  const lines=text.split('\n'),at=lines.findIndex(l=>new RegExp('^> *\\[!'+kind+'\\]','i').test(l));
-  if(at<0)return {head:'',inner:'',rest:text.trim()};
-  let end=at+1;
-  while(end<lines.length&&/^>/.test(lines[end]))end++;
-  return {head:lines[at],inner:lines.slice(at+1,end).map(l=>l.replace(/^> ?/,'')).join('\n').trim(),
-    rest:[...lines.slice(0,at),...lines.slice(end)].join('\n').replace(/\n{3,}/g,'\n\n').trim()};
-}
-export const callout=(head:string,inner:string)=>head+'\n'+(inner.trim()||'').split('\n').map(l=>('> '+l).trimEnd()).join('\n');
+const callout=(head:string,inner:string)=>head+'\n'+(inner.trim()||'').split('\n').map(l=>('> '+l).trimEnd()).join('\n');
 
 export interface Person {name:string;linked:boolean;text:string}
 export function people(text:string):{list:Person[];rest:string}{

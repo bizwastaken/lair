@@ -68,7 +68,7 @@
     if (type.id===cardTypeIds(app.types).get('session')) {
       const first=app.kind==='oneshot'?'one-shot':'campaign-session';
       const ordered=[...list].sort((a,b)=>Number(b.id===first)-Number(a.id===first)||Number(a.id==='scene')-Number(b.id==='scene'));
-      if (blank.body.trim()===SESSION_BODY.trim()&&(ordered.length||query.trim())) return ordered;
+      if (blank.body.trim()===SESSION_BODY.trim()&&(ordered.length||query.trim())||app.kind==='oneshot'&&ordered.length) return ordered;
       blank.name='Default session';
       blank.description='Use the session layout set in this campaign.';
       return matchesTemplate(blank,query) ? [...ordered,blank] : ordered;

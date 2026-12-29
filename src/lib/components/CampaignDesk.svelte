@@ -55,18 +55,12 @@
     if(app.kind!=='oneshot')return;
     return sessions.find(p=>p.subtype==='One-shot');
   });
-  const sessionNote=$derived(sessions.find(p=>p.subtype!=='One-shot'));
   const cast=$derived((['character','location','creature','item','quest'] as const).flatMap(key=>{
     const type=app.typeById.get(ids.get(key)??key);
     if(!type)return [];
     const pages=app.pages.filter(p=>p.type_id===type.id&&!(key==='character'&&isPartyMember(p.subtype))).sort((a,b)=>a.title.localeCompare(b.title,undefined,{numeric:true}));
     return [{type,pages}];
   }));
-  /** What happened on the night, kept apart from the adventure itself. */
-  function startSession(){
-    const t=app.templatesFor(sessionId).find(t=>t.id==='session');
-    void(t?app.createFrom(t):app.newPage(sessionId));
-  }
   function startOneshot(){
     const t=app.templatesFor(sessionId).find(t=>t.id==='one-shot');
     const title=app.settings.name??'';
@@ -94,7 +88,7 @@
       <nav aria-label="World views">
         {#if app.kind==='oneshot'}
           <button class="main" onclick={e=>oneshot?app.openPage(oneshot.id,e):startOneshot()} oncontextmenu={e=>{if(oneshot)showMenu(e,pageMenu(oneshot.id))}}><Icon name="hourglass" size={16}/>{oneshot?'Open the one-shot':'Write the one-shot'}</button>
-          <button onclick={e=>sessionNote?app.openPage(sessionNote.id,e):startSession()} oncontextmenu={e=>{if(sessionNote)showMenu(e,pageMenu(sessionNote.id))}}><Icon name="feather" size={16}/>Session note</button>
+          <button onclick={()=>app.go({name:'notepad'})}><Icon name="feather" size={16}/>Notepad</button>
         {/if}
         {#each screens as [view,label,icon] (view)}
           <button title={hinted(label,'view:'+view)} onclick={()=>app.go({name:view})}><Icon name={icon} size={16}/>{label}</button>

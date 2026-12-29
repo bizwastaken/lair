@@ -5,8 +5,8 @@
 
 <script lang="ts">
   // A one-shot on one page, a scene at a time. It reads and writes the note's own text (see oneShot.ts),
-  // so the same note also opens as an ordinary one. `reading` is for the table; otherwise every part is a box.
-  import {untrack,type Snippet} from 'svelte';
+  // so the same note also opens as an ordinary one. You write straight onto it, and `locked` is for reading only.
+  import {tick,untrack,type Snippet} from 'svelte';
   import {app} from '../store.svelte';
   import {api} from '../api';
   import {askName} from '../naming.svelte';
@@ -19,35 +19,39 @@
   import type {Plan} from '../tools/scenePlan';
   import SessionScenes from '../tools/SessionScenes.svelte';
   import SessionEncounters from '../tools/SessionEncounters.svelte';
-  import PropInput from '../props/PropInput.svelte';
   import type {Field} from '../types';
   import Icon from './Icon.svelte';
   import Painting,{galleries} from './Painting.svelte';
-  import OneShotBox from './OneShotBox.svelte';
-  import OneShotScene from './OneShotScene.svelte';
+  import FactHeading from './FactHeading.svelte';
+  import LinkInput from './LinkInput.svelte';
+  import OneShotText from './OneShotText.svelte';
 
-  let {page=$bindable(),reading,touch,settleName,toggle,renderBlock,openTitle,setCover,cover,facts,more}:{
-    page:Page;reading:boolean;touch:()=>void;settleName:()=>void;toggle:()=>void;
+  let {page=$bindable(),locked,touch,settleName,toggle,renderBlock,openTitle,setCover,cover,facts,more}:{
+    page:Page;locked:boolean;touch:()=>void;settleName:()=>void;toggle:()=>void;
     renderBlock:(md:string)=>string;openTitle:(title:string,e:MouseEvent)=>void;
     setCover:(url:string|null)=>void;cover?:string;facts:Field[];more:Snippet;
   }=$props();
 
   const steps=$derived(o.steps(page.body)),stops=$derived(steps.flat());
   const branches=$derived(steps.some(s=>s.length>1));
-  const extras=$derived(o.extras(page.body));
   let chosen=$state<number|string>(untrack(()=>places.get(page.id)??'opening'));
+  /** The one being written stays while it is empty. */
+  const extras=$derived(o.extras(page.body,String(chosen)));
   /** The scene, section or opening being shown. One that has gone falls back to the opening. */
   const at=$derived(typeof chosen==='number'?stops.some(s=>s.at===chosen)?chosen:'opening':extras.some(e=>e.name===chosen)?chosen:'opening');
   const stop=$derived(stops.find(s=>s.at===at)),step=$derived(steps.findIndex(s=>s.some(v=>v.at===at)));
   const extra=$derived(extras.find(e=>e.name===at));
-  function show(v:number|string){chosen=v;person='';places.set(page.id,v)}
+  let columns:HTMLElement,bar:HTMLElement;
+  /** Another scene starts from its top, even when this one was scrolled down. */
+  function show(v:number|string){
+    chosen=v;person='';places.set(page.id,v);
+    void tick().then(()=>{if(columns?.getBoundingClientRect().top<bar.getBoundingClientRect().bottom-1)columns.scrollIntoView({block:'start'})});
+  }
   function write(body:string){if(body===page.body)return;page.body=body;touch()}
 
   const part=(role:o.Role)=>o.partOf(page.body,role);
   const words=(role:o.Role)=>o.content(part(role)?.text??'');
-  const scene=$derived(typeof at==='number'?o.readScene(o.scenes(page.body)[at]?.text??''):undefined);
-  const lines=$derived(scene?.facts.filter(f=>f.text.trim()&&!o.isLeads(f))??[]);
-  const small=$derived(lines.filter(f=>['Where','How long'].includes(o.usual(f.label))));
+  const sceneText=()=>typeof at==='number'?o.scenes(page.body)[at]?.text??'':'';
   const leads=$derived(typeof at==='number'?o.leadsTo(page.body,at):{chosen:false,stops:steps[0]??[]});
 
   const from=$derived(typeof at==='number'?o.comesFrom(page.body,at):[]);
@@ -71,7 +75,6 @@
     if(taken(name))return app.notify('This one-shot already has a scene called '+name+'.','error');
     const made=o.addScene(page.body,name,beside);
     write(made.body);show(made.at);
-    if(reading)toggle();
   }
   function rename(e:Event&{currentTarget:HTMLInputElement}){
     if(!stop)return;
@@ -116,24 +119,10 @@
     write(o.setLeads(page.body,stop.at,names.length===usual.length&&names.every(n=>usual.includes(n))?[]:names));
   }
 
-  // ----- the opening -----
-  const setting=$derived(facts.filter(f=>page.props[f.key]!=null&&String(page.props[f.key]).trim()));
-  const callout=(role:o.Role,kind:string,head:string)=>({
-    get:()=>o.takeCallout(words(role),kind).inner,
-    set:(v:string)=>{
-      const old=o.takeCallout(words(role),kind);
-      write(o.setPart(page.body,role,[old.rest,(old.head||v.trim())&&o.callout(old.head||head,v)].filter(Boolean).join('\n\n')));
-    },
-  });
-  const beside=(role:o.Role,kind:string)=>({
-    get:()=>o.takeCallout(words(role),kind).rest,
-    set:(v:string)=>{
-      const old=o.takeCallout(words(role),kind);
-      write(o.setPart(page.body,role,[v,old.head&&o.callout(old.head,old.inner)].filter(Boolean).join('\n\n')));
-    },
-  });
-  const premise=beside('premise','secret'),background=callout('premise','secret','> [!secret]- Background');
-  const aloud=callout('opening','read-aloud','> [!read-aloud] Opening'),before=beside('opening','read-aloud');
+  // ----- the box of facts -----
+  let editing=$state('');
+  const raw=(v:unknown)=>v==null?'':(Array.isArray(v)?v:[v]).map(String).join(', ');
+  const blankFacts=$derived(!facts.some(f=>raw(page.props[f.key]).trim()));
   const whole=(role:o.Role)=>({get:()=>words(role),set:(v:string)=>write(o.setPart(page.body,role,v))});
   /** A new secret or person starts on a line of its own. */
   const list=(role:o.Role,start:string)=>({...whole(role),get:()=>{const v=words(role);return !v?start:/(?:\[ \]|[-*])$/.test(v)?v+' ':v}});
@@ -145,7 +134,8 @@
   const cast=$derived(o.people(part('people')?.text??''));
   const characters=$derived(cardTypeIds(app.types).get('character')??'character');
   /** Those written here, then any other character note in this book. */
-  const people=$derived([...cast.list.map(p=>p.name),...app.pages.filter(p=>p.type_id===characters&&!isPartyMember(p.subtype)&&!cast.list.some(c=>same(c.name,p.title))).map(p=>p.title).sort()]);
+  const others=$derived(app.pages.filter(p=>p.type_id===characters&&!isPartyMember(p.subtype)&&!cast.list.some(c=>same(c.name,p.title))).map(p=>p.title).sort());
+  const people=$derived([...cast.list.map(p=>p.name),...others]);
   let person=$state(''),note=$state.raw<Page|null>(null);
   $effect(()=>{
     const id=person&&app.pageByTitle.get(person.toLowerCase())?.id;
@@ -168,13 +158,32 @@
     if(people.some(p=>same(p,link.dataset.title!)))person=link.dataset.title;
     else openTitle(link.dataset.title,e);
   }
-  const text=(v:unknown)=>(Array.isArray(v)?v:[v]).map(x=>linkTitle(String(x))).join(', ');
+  /** A person written about here opens beside the scene. Ctrl or Cmd still opens the note. */
+  function open(title:string,e:MouseEvent){
+    if(!e.ctrlKey&&!e.metaKey&&people.some(p=>same(p,title)))person=title;
+    else openTitle(title,e);
+  }
   const clockName=$derived(part('clock')?.name??'If Nobody Stops Them');
 </script>
 
 {#snippet prose(md:string)}<div class="prose">{@html renderBlock(o.readable(md))}</div>{/snippet}
-{#snippet box(label:string,b:{get:()=>string;set:(v:string)=>void},placeholder='')}
-  <OneShotBox {label} {placeholder} {...b} {renderBlock} onopen={openTitle}/>
+{#snippet text(label:string,b:{get:()=>string;set:(v:string)=>void},placeholder='')}
+  <OneShotText {label} {placeholder} {...b} get={locked?()=>o.readable(b.get()):b.get} {locked} {renderBlock} onopen={open}/>
+{/snippet}
+{#snippet chips(names:string[])}
+  <div class="people">{#each names as name (name)}<button class:on={person===name} onclick={()=>person=person===name?'':name}>{name}</button>{/each}</div>
+{/snippet}
+<!-- One line of the box. A link reads as a link until its label is clicked. -->
+{#snippet fact(label:string,value:string,set:(v:string)=>void,hint:string,link?:Field)}
+  {@const linked=/\[\[/.test(value)&&editing!==label}
+  <tr>
+    <th>{#if linked&&!locked}<button class="edit" title={'Edit '+label} aria-label={'Edit '+label} onclick={()=>editing=label}>{label}<Icon name="pencil" size={11}/></button>{:else}{label}{/if}</th>
+    <td>
+      {#if locked||linked}{#if value.trim()}<span class="value">{@html renderBlock(value)}</span>{:else}—{/if}
+      {:else if link?.kind==='link'}<LinkInput bind:value={()=>value,v=>set(v??'')} typeId={link.ref} placeholder={hint} onchange={()=>editing=''}/>
+      {:else}<input aria-label={label} placeholder={hint} {value} oninput={e=>set(e.currentTarget.value)} onblur={()=>editing=''}/>{/if}
+    </td>
+  </tr>
 {/snippet}
 
 <!-- To the act before and the one after. A choice of ways is an arrow for each. -->
@@ -189,12 +198,12 @@
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 <div class="one" onclick={follow}>
   <header>
-    <Painting scope={'note.'+page.id} change={setCover} locked={reading} painting={galleries[page.type_id]||'return'} custom={cover||''}/>
-    <input class="title" readonly={reading} bind:value={page.title} oninput={touch} onchange={settleName} placeholder="Untitled" aria-label="Title"/>
-    {#if !reading||page.summary}<input class="summary" readonly={reading} bind:value={page.summary} oninput={touch} placeholder="Add a one-line summary" aria-label="Summary"/>{/if}
+    <Painting scope={'note.'+page.id} change={setCover} {locked} painting={galleries[page.type_id]||'return'} custom={cover||''}/>
+    <input class="title" readonly={locked} bind:value={page.title} oninput={touch} onchange={settleName} placeholder="Untitled" aria-label="Title"/>
+    {#if !locked||page.summary}<input class="summary" readonly={locked} bind:value={page.summary} oninput={touch} placeholder="Add a one-line summary" aria-label="Summary"/>{/if}
   </header>
 
-  <nav aria-label="Scenes">
+  <nav aria-label="Scenes" bind:this={bar}>
     <div class="steps">
       <div class="step"><button class:on={at==='opening'} aria-current={at==='opening'?'step':undefined} onclick={()=>show('opening')}>Opening</button></div>
       {#each steps as ways,i (i)}
@@ -209,81 +218,73 @@
       {#each extras as e (e.at)}
         <div class="step"><button class:on={at===e.name} title={e.name} onclick={()=>show(e.name)}><span>{e.name}</span></button></div>
       {/each}
-      {#if !reading||!steps.length}<button class="plus" onclick={()=>add()}><Icon name="plus" size={15}/>Add scene</button>{/if}
+      {#if !locked}<button class="plus" onclick={()=>add()}><Icon name="plus" size={15}/>Add scene</button>{/if}
     </div>
     <div class="right">
-      <button class="btn small" class:primary={!reading} aria-keyshortcuts="Control+E Meta+E" onclick={toggle}>{reading?'Edit':'Done'}</button>
+      <button class="lock" class:on={locked} aria-pressed={locked} aria-keyshortcuts="Control+E Meta+E" title={locked?'Unlock note':'Lock note'} onclick={toggle}><Icon name={locked?'lock':'lock-open'} size={15}/>{locked?'Unlock':'Lock'}</button>
       {@render more()}
     </div>
   </nav>
 
-  <div class="columns">
+  <div class="columns" bind:this={columns}>
     <main>
-      {#if stop&&scene}
+      {#if stop}
         {#key page.id+stop.at}
-          {#if reading}
-            <div class="head"><h2>{stop.name}</h2>{@render arrows()}</div>
-            {#if small.length}<div class="where">{#each small as f}<span>{@html renderBlock(f.text)}</span>{/each}</div>{/if}
-            {#if lines.length>small.length}
-              <dl>{#each lines.filter(f=>!small.includes(f)) as f}<dt>{o.usual(f.label)}</dt><dd>{@render prose(f.text)}</dd>{/each}</dl>
-            {/if}
-            {#if o.isWritten(scene.rest)}{@render prose(scene.rest)}{/if}
-            {#if !lines.length&&!o.isWritten(scene.rest)}<p class="empty">Nothing written here yet. Choose Edit to fill it in.</p>{/if}
-          {:else}
-            <div class="fields">
-              <span class="what">Name</span>
-              <div class="name"><input class="input" value={stop.name} onchange={rename} aria-label="Scene name"/>
-                <button class="btn icon ghost" title="Scene options" aria-label="Scene options" onclick={options}><Icon name="ellipsis" size={16}/></button></div>
-              <OneShotScene bind:body={page.body} at={stop.at} change={touch} {renderBlock} onopen={openTitle}/>
-              {#if branches&&later.length}
-                <span class="what">Leads to</span>
-                <div class="leads">
-                  {#each later as s (s.at)}
-                    <label><input type="checkbox" checked={leads.stops.some(v=>v.at===s.at)} onchange={e=>lead(s.name,e.currentTarget.checked)}/>{s.number} {s.name}</label>
-                  {/each}
-                </div>
-              {/if}
-            </div>
-            <button class="another" onclick={()=>add(stop.at)}><Icon name="plus" size={15}/>{step===steps.length-1&&steps.length>1?'Another way it could end':'Another way through this part'}<small>{step===steps.length-1&&steps.length>1?'A second ending, beside this one.':'A scene the players might choose instead. The story carries on from there.'}</small></button>
+          <div class="head">
+            {#if locked}<h2>{stop.name}</h2>
+            {:else}<div class="name"><input value={stop.name} onchange={rename} aria-label="Scene name"/>
+              <button class="btn icon ghost" title="Scene options" aria-label="Scene options" onclick={options}><Icon name="ellipsis" size={16}/></button></div>{/if}
+            {@render arrows()}
+          </div>
+          {@render text(stop.name,{get:()=>o.sceneWords(sceneText()),set:v=>write(o.setSceneWords(page.body,stop.at,v))},'Write this scene. Type / for headings, read-aloud text, tables and more.')}
+          {#if !locked}
+            <button class="plus another" title="A scene the players might choose instead of this one" onclick={()=>add(stop.at)}><Icon name="plus" size={15}/>{step===steps.length-1&&steps.length>1?'Another way it could end':'Another way through this part'}</button>
           {/if}
-          {#if app.moduleOn('scenes')}<div class="starts"><SessionScenes pageId={page.id} locked={reading} scene={stop.name}/></div>{/if}
+          {#if app.moduleOn('scenes')}<div class="starts"><SessionScenes pageId={page.id} {locked} scene={stop.name}/></div>{/if}
           {#if fights.length}<SessionEncounters pageId={page.id} reading only={fights}/>{/if}
         {/key}
       {:else if extra}
         {#key extra.at}
-          <h2>{extra.name}</h2>
-          {#if reading}{@render prose(o.content(extra.text))}
-          {:else}{@render box(extra.name,{get:()=>o.content(extras.find(e=>e.name===at)?.text??''),set:v=>write(o.setExtra(page.body,extra.at,v))})}{/if}
+          <div class="head"><h2>{extra.name}</h2></div>
+          {@render text(extra.name,{get:()=>o.content(o.extras(page.body,String(at)).find(e=>e.at===extra.at)?.text??''),set:v=>write(o.setExtra(page.body,extra.at,v))})}
         {/key}
-      {:else if reading}
-        <div class="head"><h2>Opening</h2>{@render arrows()}</div>
-        {#if setting.length}<div class="where">{#each setting as f}<span>{f.label}: {text(page.props[f.key])}</span>{/each}</div>{/if}
-        {#each ['premise','opening'] as const as role}{#if o.isWritten(words(role))}{@render prose(words(role))}{/if}{/each}
-        {#if o.scenesLead(page.body)}{@render prose(o.scenesLead(page.body))}{/if}
-        {#if !o.isWritten(words('premise'))&&!o.isWritten(words('opening'))}<p class="empty">Nothing written here yet. Choose Edit to fill it in.</p>{/if}
       {:else}
-        <div class="fields">
-          <span class="what">Premise</span>
-          {@render box('Premise',premise,o.question(part('premise')?.text)||'What is the job, and why does the party care?')}
-          <span class="what">Background</span>
-          {@render box('Background',background,'What is really going on. Only you see this.')}
-          <span class="what">Read aloud</span>
-          {@render box('Read aloud',aloud,'What you say to start the evening.')}
-          <span class="what">First moments</span>
-          {@render box('First moments',before,'Anything else for the start, such as who speaks first.')}
-          {#each facts as f (f.key)}
-            <span class="what">{f.label}</span><div class="fact"><PropInput field={f} bind:value={page.props[f.key]} onchange={touch}/></div>
-          {/each}
-        </div>
+        <div class="head"><h2>Opening</h2>{@render arrows()}</div>
+        {@render text('Opening',{get:()=>o.opening(page.body),set:v=>write(o.setOpening(page.body,v))},'Start with the job and why the party cares.')}
         {#if o.scenesLead(page.body)}{@render prose(o.scenesLead(page.body))}{/if}
       {/if}
       {#if at==='opening'}
-        {#if app.moduleOn('scenes')&&plans.some(p=>!stops.some(s=>same(s.name,p.name)))}<SessionScenes pageId={page.id} locked={reading} except={stops.map(s=>s.name)}/>{/if}
-        {#if linked}<div class="starts"><SessionEncounters pageId={page.id} {reading}/></div>{/if}
+        {#if app.moduleOn('scenes')&&plans.some(p=>!stops.some(s=>same(s.name,p.name)))}<SessionScenes pageId={page.id} {locked} except={stops.map(s=>s.name)}/>{/if}
+        {#if linked}<div class="starts"><SessionEncounters pageId={page.id} reading={locked}/></div>{/if}
       {/if}
     </main>
 
     <aside>
+      {#if stop||at==='opening'}
+        {#if !locked||(stop?o.boxFacts(sceneText()).some(f=>f.text.trim()):!blankFacts)}
+          <section class="facts" aria-label={stop?'This scene':'This one-shot'}>
+            <FactHeading icon={stop?'clapperboard':'hourglass'} title={stop?'Scene '+stop.number:'One-shot'}/>
+            <table><tbody>
+              {#if stop}
+                {#each o.boxFacts(sceneText()) as f (f.label)}
+                  {@render fact(o.usual(f.label),f.text,v=>write(o.setFact(page.body,stop.at,f.label,v)),o.FACTS.find(k=>k.was.test(f.label))?.hint??'')}
+                {/each}
+                {#if branches&&later.length&&!locked}
+                  <tr><th>Leads to</th><td class="leads">
+                    {#each later as s (s.at)}
+                      <label><input type="checkbox" checked={leads.stops.some(v=>v.at===s.at)} onchange={e=>lead(s.name,e.currentTarget.checked)}/>{s.number} {s.name}</label>
+                    {/each}
+                  </td></tr>
+                {/if}
+              {:else}
+                {#each facts as f (f.key)}
+                  {@render fact(f.label,raw(page.props[f.key]),v=>{page.props[f.key]=v;touch()},(f.kind==='link'?'Link ':'Add ')+f.label.toLowerCase(),f)}
+                {/each}
+              {/if}
+            </tbody></table>
+          </section>
+        {/if}
+      {/if}
       {#if person}
         {@const entry=cast.list.find(p=>same(p.name,person))}
         <section class="card">
@@ -295,7 +296,7 @@
           {#if note}<button class="btn small" onclick={e=>app.openPage(note!.id,e)}>Open note</button>{/if}
         </section>
       {/if}
-      {#if reading}
+      {#if locked}
         {#if secrets.list.length||o.isWritten(secrets.rest)}
           <section><h3>Secrets and clues{#if secrets.list.length}<small>{found} of {secrets.list.length} found</small>{/if}</h3>
             {#each secrets.list as s (s.line)}
@@ -306,18 +307,18 @@
         {/if}
         {#if people.length||o.isWritten(cast.rest)}
           <section><h3>People</h3>
-            <div class="people">{#each people as name (name)}<button class:on={person===name} onclick={()=>person=person===name?'':name}>{name}</button>{/each}</div>
+            {@render chips(people)}
             {#if o.isWritten(cast.rest)}{@render prose(cast.rest)}{/if}
           </section>
         {/if}
         {#if o.isWritten(words('clock'))}<section class="clock"><h3>{clockName}</h3>{@render prose(words('clock'))}</section>{/if}
       {:else}
-        <section><h3>Secrets and clues</h3>{@render box('Secrets and clues',clues,'What could they find out?')}</section>
-        <section><h3>People</h3>
-          {#if part('people')&&words('people')}{@render box('People',whole('people'))}{/if}
-          <button class="plus" onclick={addPerson}><Icon name="plus" size={15}/>Add a person</button>
+        <section><h3>Secrets and clues{#if secrets.list.length}<small>{found} of {secrets.list.length} found</small>{/if}</h3>{@render text('Secrets and clues',clues,'What could they find out?')}</section>
+        <section><h3>People<button class="add" title="Add a person" aria-label="Add a person" onclick={addPerson}><Icon name="plus" size={15}/></button></h3>
+          {@render text('People',whole('people'),o.question(part('people')?.text)||'Who can help or hinder?')}
+          {#if others.length}{@render chips(others)}{/if}
         </section>
-        <section><h3>{clockName}</h3>{@render box(clockName,whole('clock'),o.question(part('clock')?.text)||'What happens at the start, midway through and at the end?')}</section>
+        <section><h3>{clockName}</h3>{@render text(clockName,whole('clock'),o.question(part('clock')?.text)||'What happens at the start, midway through and at the end?')}</section>
       {/if}
     </aside>
   </div>
@@ -351,34 +352,42 @@
   .plus:hover{text-decoration:underline;text-underline-offset:3px}
   .right{display:flex;align-items:center;gap:4px;height:42px}
 
-  .columns{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,370px);gap:clamp(24px,3cqw,44px);align-items:start;padding:18px var(--side) var(--pet-clearance,50px)}
+  .columns{scroll-margin-top:50px;display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,370px);gap:clamp(24px,3cqw,44px);align-items:start;padding:18px var(--side) var(--pet-clearance,50px)}
   main{min-width:0}
   h2{margin:0 0 8px;font:600 26px/1.2 var(--font-display);color:var(--h1)}
-  .where{display:flex;flex-wrap:wrap;gap:2px 18px;margin:-6px 0 12px;font-size:13.5px;color:var(--ink-2)}
-  .where :global(p){margin:0}
-  dl{display:grid;grid-template-columns:132px minmax(0,1fr);gap:9px 14px;margin:0 0 14px}
-  dt,.what{font-weight:600;color:var(--accent)}
-  dd{margin:0;min-width:0}
   .prose{max-width:none;font-family:inherit;font-size:15px;line-height:1.5}
   .prose :global(>:first-child){margin-top:0}
   .prose :global(>:last-child){margin-bottom:0}
   main>.prose{margin-bottom:14px}
-  .empty{color:var(--ink-2)}
-  .fields{display:grid;grid-template-columns:120px minmax(0,1fr);gap:8px 14px}
-  .fields .what{padding-top:8px}
-  .name{display:flex;gap:6px}
-  .name .input{flex:1;min-width:0;font:600 17px var(--font-display)}
-  .fact{min-width:0;max-width:420px}
-  .leads{display:flex;flex-wrap:wrap;gap:6px 18px;padding-top:8px}
-  .leads label{display:flex;align-items:center;gap:7px}
+  .name{display:flex;align-items:center;gap:4px;flex:1;min-width:180px}
+  .name input{flex:1;min-width:0;max-width:22em;margin-left:-7px;padding:0 6px;font:600 26px/1.3 var(--font-display);color:var(--h1);background:none;border:1px solid transparent;border-radius:var(--radius-sm);outline:none;text-overflow:ellipsis}
+  .name input:hover{border-color:var(--line-strong)}
+  .name input:focus{border-color:var(--accent);background:var(--bg-input)}
+  .leads label{display:flex;align-items:center;gap:7px;padding:2px 0}
   input[type=checkbox]{accent-color:var(--accent)}
-  .another{display:flex;flex-wrap:wrap;align-items:center;gap:2px 7px;width:calc(100% - 134px);margin:12px 0 0 134px;padding:9px 12px;text-align:left;font:500 14px var(--font-ui);color:var(--accent);border:1px dashed var(--line-strong);border-radius:var(--radius-sm)}
-  .another small{color:var(--ink-2);font-size:13px;font-weight:400}
-  .another:hover{border-color:var(--accent);background:var(--accent-soft)}
+  .another{margin:14px 0 0 -10px}
   .starts{margin-top:14px}
   .starts :global(.row){border-bottom:0}
 
+  .lock{display:flex;align-items:center;gap:6px;padding:6px 9px;color:var(--accent);font:600 13px var(--font-ui);border-radius:var(--radius-sm)}
+  .lock:is(:hover,:focus-visible){background:var(--bg-raised)}
+  .lock.on{background:var(--accent);color:var(--accent-ink)}
+
   aside{display:grid;gap:22px;min-width:0}
+  .facts{padding:10px;font-size:13px;background:var(--bg-raised);border-block:1px solid var(--line-strong);box-shadow:var(--paper-shadow)}
+  .facts table{width:100%;border-collapse:collapse;table-layout:fixed}
+  .facts :is(th,td){padding:3px 4px;text-align:left;vertical-align:middle;border-top:1px solid var(--line);overflow-wrap:anywhere}
+  .facts tr:first-child>*{border-top:0}
+  .facts th{width:34%;font-weight:600;color:var(--ink-2)}
+  .facts :global(input:not([type=checkbox])){width:100%;min-width:0;padding:5px 3px;font:inherit;color:var(--ink);background:transparent;border:1px solid transparent;border-radius:var(--radius-sm)}
+  .facts :global(input:not([type=checkbox]):is(:hover,:focus)){background:var(--bg-input);border-color:var(--line-strong)}
+  .value{display:block;padding:5px 3px}
+  .value :global(p){margin:0}
+  .edit{display:flex;align-items:center;gap:5px;text-align:left}
+  .edit :global(svg){opacity:.45}
+  .edit:hover{color:var(--accent)}
+  .add{display:grid;place-items:center;width:26px;height:26px;color:var(--accent);border-radius:var(--radius-sm)}
+  .add:hover{background:var(--bg-raised)}
   h3{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:0 0 6px;font:600 18px/1.25 var(--font-display);color:var(--h1)}
   h3 small{font:400 13px var(--font-ui);color:var(--ink-2)}
   aside .prose,aside section{font-size:14px;line-height:1.45}
@@ -395,5 +404,4 @@
   .card .btn{margin-top:12px}
   .close{position:absolute;top:10px;right:10px;display:grid;place-items:center;width:28px;height:28px;color:var(--ink-2)}
   @container(max-width:860px){.columns{grid-template-columns:minmax(0,1fr)}}
-  @container(max-width:560px){dl,.fields{grid-template-columns:minmax(0,1fr);gap:4px}.another{width:100%;margin-left:0}}
 </style>

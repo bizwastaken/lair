@@ -111,7 +111,7 @@ Expand a collection to browse its starter folders. Open Atlas → Settlements an
 
 ### Your own sidebar
 
-Click the sliders button beside the first heading in the sidebar to open **Customise sidebar**, or right-click any category. Rename a category, change its icon, drag it to another place, hide it, or add your own. Groups such as World Encyclopedia can be renamed, moved, added and removed too. **Start from** applies a ready-made set: Everything, Essentials, One-shot or Science fiction.
+Click the sliders button beside the first heading in the sidebar to open **Customise sidebar**, or right-click any category. Rename a category, change its icon, drag it to another place, hide it, or add your own. Groups such as World Encyclopedia can be renamed, moved, added and removed too. **Hide group** hides everything in a group, and **Show group** brings it back. **Start from** applies a ready-made set: Everything, Essentials, One-shot or Science fiction.
 
 Hidden categories stay in search, links and tools, and the sidebar filter still finds their notes. Built-in categories can be hidden but not removed, because tools save notes to them. When you remove a category of your own, its notes move to the category you choose first. **Undo** takes back each change until you close the world.
 
@@ -210,15 +210,15 @@ Choose **Week**, **Month** or **Year** on the calendar. The arrows browse dates 
 
 The banner shortcuts open Timeline, Boards and Webs. Open VTT from the sidebar or the dashboard card. Use **Modules** in the notes sidebar for Encounters, Shops, Statblocks, Templates and Roll Tables. **Tools** opens Initiative, Creatures, Rules, Compendium, Dice and Soundbar in the right sidebar.
 
-A mini adventure shows the party, sessions and a list of its people, places, creatures, items and quests. A one-shot’s Dashboard shows the party, weather, long rest, the timer and the VTT, with buttons for the one-shot and its session note. Both have a shorter sidebar, where other kinds of note appear once you write one, and both start without Timeline, Webs, Boards and Threads. A one-shot also starts without Shops, and with its sidebar hidden. Switch any of them on in **Settings → Built-in modules**.
+A mini adventure shows the party, sessions and a list of its people, places, creatures, items and quests. A one-shot’s Dashboard shows the party, weather, long rest, the timer and the VTT, with buttons for the one-shot and the Notepad. Both have a shorter sidebar, where other kinds of note appear once you write one. A one-shot leaves out the World Encyclopedia (Atlas, Characters, Items and Bestiary) even then: search and links still open those notes, and **Show group** in Customise sidebar brings it back. Both start without Timeline, Webs, Boards and Threads. A one-shot also starts without Shops, and with its sidebar hidden. Switch any of them on in **Settings → Built-in modules**.
 
 ### One-shots
 
-**Write the one-shot** on the Dashboard makes one note, shown a scene at a time. **Opening** comes first, then the numbered scenes. Secrets, people and what happens if nobody steps in stay on the right. Arrows beside each scene’s name go to the one before and the one after. Tick a secret when the players find it, and click a person to see their details without leaving the scene.
+**Write the one-shot** on the Dashboard makes one note, shown a scene at a time. You write straight onto the page, as in any other note. **Opening** comes first, then the numbered scenes. The box on the right holds the short facts: Setting, Levels and Duration for the one-shot, and Where and How long for a scene. Secrets, people and what happens if nobody steps in stay below it. Arrows beside each scene’s name go to the one before and the one after.
 
-**Edit** turns every part into a box to write in, and **Done** goes back to reading. **Add scene** puts a scene before the final one. **Another way through this part** adds a scene the players might choose instead, numbered 2a and 2b beside the first. By default every scene leads to the next part. Once there is a choice, **Leads to** picks which later scenes a scene can go to. The ⋯ beside a scene’s name moves or removes it.
+Click a scene’s name to rename it. Tick a secret when the players find it, and click a linked person to see their details without leaving the scene. **Lock** keeps the page from changing while you run it. **Add scene** puts a scene before the final one. **Another way through this part** adds a scene the players might choose instead, numbered 2a and 2b beside the first. By default every scene leads to the next part. Once there is a choice, **Leads to** picks which later scenes a scene can go to. The ⋯ beside a scene’s name moves or removes it.
 
-**Add a battlemap, fight or music** sets what **Start scene** opens. **Show as one note** in the ⋯ menu shows the same text as an ordinary note, where another way through is a heading that starts with “Or:”. **Session note** on the Dashboard keeps what happened on the night apart from the adventure.
+**Add a battlemap, fight or music** sets what **Start scene** opens. **Show as one note** in the ⋯ menu shows the same text as an ordinary note, where another way through is a heading that starts with “Or:”. Notes from the night can go in the **Notepad**, which has a button on the Dashboard.
 
 Open **Tools** and select **Initiative**, **Soundbar** or **Travel** without leaving the current note or map. Travel includes pace, weather, long rests and the campaign calendar. Use the VTT for encounters on a grid. Search for “Free board” with Ctrl or Cmd + P to use the original canvas, then choose Dashboard to return.
 

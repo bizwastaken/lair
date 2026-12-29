@@ -19,13 +19,16 @@ const NOT_NEEDED:Record<Kind,string[]>={
 };
 export const modulesWithout=(kind:Kind)=>NOT_NEEDED[kind];
 
-/** Note groups a shorter book lists while they are empty. Any group with a note in it is always listed. */
+/** The World Encyclopedia. One evening doesn't need it, so a one-shot leaves it out until the DM shows it. */
+export const ENCYCLOPEDIA=['location','character','item','creature','faction','event','lore','ecology','species'];
+/** Note groups a shorter book lists while they are empty. Any other group is listed once it has a note. */
 const GROUPS:Record<Kind,string[]|null>={
   campaign:null,
   adventure:['character','location','item','creature','quest','session'],
-  oneshot:['character','location','item','creature','session'],
+  oneshot:['session'],
 };
-export const listsGroup=(kind:Kind,key:string,notes:number)=>!!notes||!GROUPS[kind]||GROUPS[kind].includes(key);
+export const listsGroup=(kind:Kind,key:string,notes:number)=>
+  !(kind==='oneshot'&&ENCYCLOPEDIA.includes(key))&&(!!notes||!GROUPS[kind]||GROUPS[kind].includes(key));
 
 /** Cover leathers, as --leather-* in app.css. */
 export const LEATHERS=['oxblood','forest','navy','umber','plum','slate'] as const;

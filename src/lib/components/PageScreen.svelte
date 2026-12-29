@@ -40,7 +40,6 @@
   import type { Field } from '../types';
 
   import OneShot from './OneShot.svelte';
-  import {isWritten} from '../oneShot';
   import PaneButton from './PaneButton.svelte';
   import {noteKey} from '../panes.svelte';
   let { id, secondary = false, popped = false }: { id: string; edit?: boolean; secondary?: boolean; popped?: boolean } = $props();
@@ -81,7 +80,6 @@
   async function togglePlain(){
     menu=false;
     await flush();
-    locked=plain&&isWritten(page?.body??'');
     void app.setSetting(plainKey,!plain).catch(()=>app.notify('Could not save how this note is shown.','error'));
   }
   let overImage=$state(false);
@@ -94,8 +92,6 @@
     const p = await app.readNote(pid);
     if(pid!==id)return;
     page = p;named=p?.title??'';
-    // A one-shot opens ready to run. One with nothing in it opens ready to write.
-    if(p&&asOneShot(p)&&app.settings[plainKey]!==true)locked=isWritten(p.body);
     saved=!app.hasDraft(pid);revision++;
     atlas=[];linkedMaps=[];findingPins=true;
     if(p)api.mapPins().then(maps=>{
@@ -572,7 +568,7 @@
 {#if page}
   <div class="pg" bind:this={root} class:paired={secondary||!!app.split&&app.view.name==='page'&&app.view.id!==app.split} role="region" aria-label="Page" {@attach popped&&ownKeys} oncontextmenucapture={pictureMenu} oncontextmenu={e=>pointMenu(e,noteMenu)} ondragover={(e) => { if (e.dataTransfer?.types.includes('Files')) e.preventDefault(); }} ondrop={e=>locked?e.preventDefault():dropImage(e)}>
     {#if scenic}
-      {#key page.id}<OneShot bind:page reading={locked} {touch} {settleName} toggle={toggleLock} {renderBlock} {openTitle} {setCover} {cover} facts={fields.filter(f=>['setting','levels','length'].includes(f.key))} more={actions}/>{/key}
+      {#key page.id}<OneShot bind:page {locked} {touch} {settleName} toggle={toggleLock} {renderBlock} {openTitle} {setCover} {cover} facts={fields.filter(f=>['setting','levels','length'].includes(f.key))} more={actions}/>{/key}
     {:else}
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <header class="crumbs" >

@@ -3,7 +3,7 @@
 // shows the prompt as italic placeholder text until the section is written.
 
 import { SESSION_BODY } from './seed.ts';
-import {SCENE} from './oneShot.ts';
+import {blankScene} from './oneShot.ts';
 import { kindHelp } from './kindHelp.ts';
 import type { Field } from './types';
 
@@ -263,8 +263,8 @@ export const sessionLayouts: Template[] = [
     ]) + '> [!secret]- Background\n> \n\n' + g([
       ['Opening Scene', 'Start with an immediate threat or decision. What do the players see?'],
     ]) + '> [!read-aloud] Opening\n> \n\n## Scenes\n\n' +
-    ['Scene 1','Scene 2'].map(s=>'### '+s+'\n'+SCENE.map(f=>'- **'+f.label+':** ').join('\n')+'\n\n').join('') +
-    '### Final scene\n' + [SCENE[0].label,SCENE[2].label,'The villain wants','Tactics','Flees when','If they win','If they lose'].map(l=>'- **'+l+':** ').join('\n') + '\n\n' + g([
+    ['Scene 1','Scene 2'].map(s=>'### '+s+'\n'+blankScene()+'\n').join('') +
+    '### Final scene\n' + blankScene(true) + '\n' + g([
       ['If Nobody Stops Them', 'What will the opposition do at the start, midway through and at the end?'],
       ['People', 'Who can help or hinder? Note a distinctive detail, what they know and any relevant DC.'],
       ['Secrets and Clues', 'What could the party discover along more than one route?'],

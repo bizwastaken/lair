@@ -75,20 +75,51 @@ test('Splitting and joining a note gives it back exactly',()=>{
 test('Scenes are read under the names older outlines used',()=>{
   const list=o.scenes(note);
   assert.deepEqual(list.map(o.sceneName),['Escalation','Checking in','The stable']);
-  const {facts,rest}=o.readScene(list[1].text);
-  assert.deepEqual(facts.map(f=>o.usual(f.label)),['Where','How long','What happens','If they’re stuck','Flees when']);
-  assert.equal(facts[2].text,'An inn.\nTwo lines.\n\nAnd a paragraph.');
-  assert.match(rest,/^```encounter[\s\S]*```$/);
-  assert.equal(o.readScene(list[2].text).rest,'Just prose.');
+  assert.deepEqual(o.readScene(list[1].text).facts,[{label:'Location',text:'The common room'},{label:'Duration',text:'30 min'}]);
+  assert.deepEqual(o.boxFacts(list[2].text),[{label:'Where',text:''},{label:'How long',text:''}]);
+  // Its labelled lines read as headings, and code keeps its own text.
+  const words=o.sceneWords(list[1].text);
+  assert.match(words,/^## What happens\nAn inn\.\nTwo lines\.\n\nAnd a paragraph\.\n\n## If they’re stuck\nShe talks\.\n\n## Flees when\nHurt\./);
+  assert.match(words,/```encounter\nname: X\n### not a heading\n- \*\*Not:\*\* a line\n```$/);
+  assert.equal(o.sceneWords(list[2].text),'Just prose.');
+  assert.equal(o.sceneWords(list[0].text),'- **Midnight:** She starts.','a line of the DM’s own stays a line');
 });
 test('Writing one scene leaves the rest of the note alone, and reads back the same',()=>{
-  const {facts,rest}=o.readScene(o.scenes(note)[1].text);
-  const next=o.setScene(note,1,o.writeScene(facts,rest));
-  assert.deepEqual(o.readScene(o.scenes(next)[1].text),{facts,rest});
+  const words=o.sceneWords(o.scenes(note)[1].text),next=o.setSceneWords(note,1,words);
+  assert.equal(o.sceneWords(o.scenes(next)[1].text),words);
+  assert.equal(o.setSceneWords(next,1,words),next);
+  assert.deepEqual(o.readScene(o.scenes(next)[1].text).facts,o.readScene(o.scenes(note)[1].text).facts);
   assert.equal(o.scenes(next)[2].text,o.scenes(note)[2].text);
   assert.equal(next.slice(0,next.indexOf('### Scene 1')),note.slice(0,note.indexOf('### Scene 1')));
   assert.equal(next.slice(next.indexOf('## Key NPCs')),note.slice(note.indexOf('## Key NPCs')));
-  assert.deepEqual(o.allFacts(facts).map(f=>f.label),['Location','Duration','Summary','Hints','If it goes wrong','Flees when']);
+  const moved=o.setFact(next,1,'Location','The cellar');
+  assert.equal(moved,next.replace('- **Location:** The common room','- **Location:** The cellar'));
+  assert.match(o.setFact(note,2,'How long','20 min'),/### Scene 2\. The stable\n- \*\*How long:\*\* 20 min\n\nJust prose\./);
+  // A fact typed into the words takes its place in the box, once, however often it is saved.
+  let typed=next;
+  for(let i=0;i<3;i++)typed=o.setSceneWords(typed,1,'- **Where:** The roof\nWindy.');
+  assert.deepEqual(o.readScene(o.scenes(typed)[1].text),{facts:[{label:'Duration',text:'30 min'},{label:'Where',text:'The roof'}],rest:'Windy.'});
+});
+test('Lists under a scene’s headings stay where they were written',()=>{
+  let body=o.setSceneWords(o.addScene('','Hall').body,0,'## Guests\n- **Bo:** tall\n- **Tactics:** hides\n\n### Later\nx');
+  const text=o.scenes(body)[0].text;
+  assert.match(text,/#### Guests\n- \*\*Bo:\*\* tall/);
+  body=o.renameScene(o.setLeads(o.addScene(body,'End').body,0,['End']),1,'Finish');
+  assert.deepEqual(o.leadsTo(body,0),{chosen:true,stops:[o.steps(body)[1][0]]});
+  assert.match(body,/#### Guests\n- \*\*Bo:\*\* tall\n- \*\*Tactics:\*\* hides\n\n##### Later\nx/);
+});
+test('The opening is written as one piece',()=>{
+  const words=o.opening(note);
+  assert.match(words,/^Before\.\n\n## Premise[\s\S]+## Opening scene[\s\S]+> Rain\.$/);
+  assert.equal(o.setOpening(note,words),note);
+  const more=o.setOpening(note,words+'\n\n## Hook\nA letter.\n\n## Secrets\nNone.\n```\nopen');
+  assert.match(o.opening(more),/## Hook\nA letter\.\n\n### Secrets\nNone\.\n```\nopen\n```$/);
+  assert.equal(more.slice(more.indexOf('## Scenes')),note.slice(note.indexOf('## Scenes')));
+  assert.deepEqual(o.extras(more).map(p=>p.name),['Puzzle']);
+  assert.equal(o.opening(o.setOpening('','Hi')),'Hi');
+  assert.equal(o.opening('## People\n\n- **Bo**\n'),'');
+  const apart='## People\n\n- **Bo**\n\n## Premise\n\nJob.\n\n## Scenes\n';
+  assert.equal(o.setOpening(apart,o.opening(apart)),apart);
 });
 test('Scenes can be added, named, moved and removed',()=>{
   let {body,at}=o.addScene('## Scenes\n%%? Three to five. %%\n\n| Scene | Minutes |\n| --- | --- |\n| 1 | |\n\n## Climax\n\nBoom.\n','The mill');
@@ -149,7 +180,7 @@ test('Sections are written in place, or added where they belong',()=>{
   assert.equal(o.setPart('x','people',''),'x');
   assert.deepEqual(o.extras(note).map(p=>p.name),['Puzzle']);
 });
-test('People, secrets and callouts',()=>{
+test('People and secrets',()=>{
   const {list}=o.people(o.partOf(note,'people').text);
   assert.deepEqual(list.map(p=>[p.name,p.linked]),[['Pavora',false],['Shelton',true],['Olin Rove',true]]);
   assert.equal(list[2].text,'a merchant');
@@ -158,14 +189,14 @@ test('People, secrets and callouts',()=>{
   const ticked=o.tick(note,s[1].line);
   assert.equal(ticked,note.replace('- [ ] Two','- [x] Two'));
   assert.equal(o.tick(ticked,s[1].line),note);
-  const c=o.takeCallout(o.content(o.partOf(note,'premise').text),'secret');
-  assert.deepEqual([c.inner,c.rest],['- She did it.\n- At night.','Find it.']);
-  assert.equal(o.takeCallout(o.callout(c.head,c.inner),'secret').inner,c.inner);
 });
-test('A new one-shot starts with scenes that have the usual lines',()=>{
+test('A new one-shot starts with headings to write under',()=>{
   const body=sessionLayouts.find(t=>t.id==='one-shot').body;
   assert.deepEqual(o.scenes(body).map(p=>p.name),['Scene 1','Scene 2','Final scene']);
-  assert.deepEqual(o.readScene(o.scenes(body)[0].text).facts.map(f=>f.label),o.SCENE.map(f=>f.label));
+  assert.deepEqual(o.readScene(o.scenes(body)[0].text).facts.map(f=>f.label),['Where','How long']);
+  assert.match(o.sceneWords(o.scenes(body)[0].text),/^## What happens\n%%\? .+ %%\n\n## If they’re stuck\n%%\? /);
+  assert.equal(o.setSceneWords(body,0,o.sceneWords(o.scenes(body)[0].text)),body);
+  assert.equal(o.setOpening(body,o.opening(body)),body);
   for(const role of ['premise','opening','clock','people','secrets'])assert.ok(o.partOf(body,role),role);
   assert.equal(o.isWritten(body),false);
 });
