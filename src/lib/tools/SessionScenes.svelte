@@ -12,7 +12,7 @@
   import type {Mix} from './soundMix';
 
   /** `scene` shows what one scene of a one-shot starts. `except` leaves out the ones shown that way. */
-  let {pageId,locked,scene,except=[]}:{pageId:string;locked:boolean;scene?:string;except?:string[]}=$props();
+  let {pageId,locked,scene,except=[],mapped=false,overview=false}:{mapped?:boolean;overview?:boolean;pageId:string;locked:boolean;scene?:string;except?:string[]}=$props();
   const groups=$derived((app.settings.sessionScenesV1 as Record<string,Plan[]>|undefined)??{});
   const plans=$derived(groups[pageId]??[]);
   const same=(a:string,b:string)=>a.trim().toLowerCase()===b.trim().toLowerCase();
@@ -26,7 +26,7 @@
   onDestroy(()=>{live=false});
   const failed=(error:unknown)=>app.notify(error instanceof Error?error.message:String(error),'error');
 
-  async function edit(plan=scene===undefined?newPlan():{...newPlan(),name:scene}){
+  async function edit(plan={...newPlan(),name:scene??(mapped?app.pageById.get(pageId)?.title??'':'')}){
     review=undefined;draft={...plan};issue='';
     if(!app.moduleOn('vtt')&&!plan.battle)return;
     loading=true;
@@ -85,10 +85,10 @@
       return store(list).catch(failed);
     };
     showMenu(e,[
-      {label:'Edit scene',icon:'pencil',run:()=>edit(p)},
+      {label:mapped?'Edit scene tools':'Edit scene',icon:'pencil',run:()=>edit(p)},
       ...scene===undefined?[{label:'Move up',disabled:i===0,run:()=>move(i-1)},
       {label:'Move down',disabled:i===plans.length-1,run:()=>move(i+1)}]:[],
-      {label:'Remove scene',icon:'trash-2',danger:true,confirm:true,run:()=>store(plans.filter(s=>s.id!==p.id)).catch(failed)}
+      {label:mapped?'Remove scene tools':'Remove scene',icon:'trash-2',danger:true,confirm:true,run:()=>store(plans.filter(s=>s.id!==p.id)).catch(failed)}
     ]);
   }
   async function start(plan:Plan,confirmed=false){
@@ -101,11 +101,11 @@
   }
 </script>
 
-{#if shown.length||!locked}
+{#if shown.length||(!locked&&!overview)}
   <section aria-label={scene===undefined?'Scenes':'What this scene starts'}>
     <header>
-      {#if shown.length&&scene===undefined}<h3><Icon name="clapperboard" size={16}/>Scenes</h3>{/if}
-      {#if !locked&&!draft&&!review&&!(scene!==undefined&&shown.length)}<button class="btn small ghost" onclick={()=>edit()}><Icon name="plus" size={14}/>{scene===undefined?'Add scene':'Add a battlemap, fight or music'}</button>{/if}
+      {#if shown.length&&scene===undefined}<h3><Icon name="clapperboard" size={16}/>Scene tools</h3>{/if}
+      {#if !locked&&!overview&&!draft&&!review&&!((mapped||scene!==undefined)&&shown.length)}<button class="btn small ghost" onclick={()=>edit()}><Icon name="plus" size={14}/>{scene===undefined?'Set up scene tools':'Add a battlemap, fight or music'}</button>{/if}
     </header>
     {#each shown as plan (plan.id)}
       <div class="row">
@@ -134,7 +134,7 @@
     {/each}
     {#if draft&&!locked}
       <form class="panel" onsubmit={e=>{e.preventDefault();void save()}}>
-        {#if scene===undefined}<label>Scene name<input class="input" required bind:value={draft.name}/></label>{/if}
+        {#if scene===undefined&&!mapped}<label>Scene name<input class="input" required bind:value={draft.name}/></label>{/if}
         <div class="fields">
           {#if app.moduleOn('vtt')||draft.battle||draft.weather}
             <label>Battlemap
@@ -176,7 +176,7 @@
         <footer>
           {#if !configured(draft)}<small>Choose at least one scene element.</small>{/if}
           <button class="btn small ghost" type="button" disabled={busy} onclick={()=>draft=undefined}>Cancel</button>
-          <button class="btn small primary" type="submit" disabled={busy||!draft.name.trim()||!configured(draft)}>Save scene</button>
+          <button class="btn small primary" type="submit" disabled={busy||!draft.name.trim()||!configured(draft)}>{mapped?'Save tools':'Save scene'}</button>
         </footer>
       </form>
     {/if}

@@ -31,7 +31,7 @@
     if (app.view.name === 'type') { app.view.find = find; app.view.folder = folder; }
   }
   let sub = $state(untrack(()=>initial??''));
-  const entries = $derived(app.pages.filter(p => p.type_id === id && (!people || party === isPartyMember(p.subtype))));
+  const entries = $derived(app.pages.filter(p => p.type_id === id && !(sessions && p.subtype==='Scene' && p.parent_id && app.pageById.has(p.parent_id)) && (!people || party === isPartyMember(p.subtype))));
   const group = (s:string) => people && !party ? characterGroup(s) : s;
   const kinds = $derived.by(() => {
     if (!type || party || sessions) return [];

@@ -62,7 +62,7 @@ The toolbar clock opens **Note history**. Browse recent edits, revisit notes fro
 
 For a single note, open **More → Version history**. Preview the saved Markdown and properties, then choose **Recover a copy**. The new note has its own ID. Existing notes, incoming links and relationship records are left alone. Recovered copies do not recreate map pins or relationships. Earlier edits omit embedded portraits and banners to save space.
 
-Right-click almost anything for what you can do with it: notes, links, tabs, folders, tools, cards and arrows on a board, cards on a web, calendar days, songs and creatures in a fight. An empty spot offers Back, Search and New note. Point at an item with an arrow to open more beside it. The arrow keys, Enter, Esc and the first letter of an item work too. In the VTT and Cartography, right-click the map or press Q for map tools.
+Right-click almost anything for what you can do with it: notes, links, tabs, folders, tools, cards and arrows on a board, cards on a web, calendar days, songs and creatures in a fight. An empty spot offers Back, Search and New note. Point at an item with an arrow to open more beside it. The arrow keys, Enter, Esc and the first letter of an item work too. In the VTT and Cartography, right-click for actions at that spot or press Q for all map tools.
 
 From this update onwards, each campaign database keeps up to 24 snapshots per note, including a snapshot before deletion. Within each five-minute interval, the first and most recent pre-edit states are kept. Deleted content can therefore remain in the local campaign file. The desktop app also keeps the last 14 daily database backups on this device, taken shortly after opening the campaign. Keep a separate copy of the full campaign folder for media and protection against drive failure.
 
@@ -200,7 +200,7 @@ Open **Quests** in the sidebar to work through your journal. Choose **Board** fo
 
 Choose **New Session** under **Session Notes** for a Campaign session, One-shot or short Session log. Campaign sessions use the light prep structure from your TheBadDM vault. One-shots are written scene by scene; see **One-shots** below. Customise the outline to skip optional sections.
 
-The campaign Dashboard shows the party, calendar, map shortcuts and Threads. **World map** opens Cartography for places and regions. **VTT** opens the virtual tabletop for encounters. Scroll inside Threads to browse longer lists or expand the panel for a full page.
+The campaign Dashboard shows the party, calendar and table tools, with Threads across the bottom. Use the sidebar for **Cartography** and **VTT**. Scroll inside Threads to browse longer lists or expand the panel for a full page.
 
 Use **Add a party member** to create a player note. Choose cards or a list with the buttons beside it. Select a character to open their note. Weather, long rests, travel and the timer are available when **Travel** and **Timer** are enabled under **Settings → Built-in modules**.
 
@@ -208,13 +208,25 @@ The Dashboard, collections, Quests, Notepad, Boards, Cartography and Timeline ha
 
 Choose **Week**, **Month** or **Year** on the calendar. The arrows browse dates without changing the campaign date. **Today** returns to the current in-world date. Select a day to see its notes.
 
-The banner shortcuts open Timeline, Boards and Webs. Open VTT from the sidebar or the dashboard card. Use **Modules** in the notes sidebar for Encounters, Shops, Statblocks, Templates and Roll Tables. **Tools** opens Initiative, Creatures, Rules, Compendium, Dice and Soundbar in the right sidebar.
+The banner shortcuts open Timeline, Boards and Webs. Use **Modules** in the notes sidebar for Encounters, Shops, Statblocks, Templates and Roll Tables. **Tools** opens Initiative, Creatures, Rules, Compendium, Dice and Soundbar in the right sidebar.
 
 A mini adventure shows the party, sessions and a list of its people, places, creatures, items and quests. A one-shot’s Dashboard shows the party, weather, long rest, the timer and the VTT, with buttons for the one-shot and the Notepad. Both have a shorter sidebar, where other kinds of note appear once you write one. A one-shot leaves out the World Encyclopedia (Atlas, Characters, Items and Bestiary) even then: search and links still open those notes, and **Show group** in Customise sidebar brings it back. Both start without Timeline, Webs, Boards and Threads. A one-shot also starts without Shops, and with its sidebar hidden. Switch any of them on in **Settings → Built-in modules**.
 
+### Scene maps
+
+Open **Scene map** in a session note, including a session in a mini adventure. Choose **Add scene** to create the first note. The map adds **Last session** and **This session** for recaps. When you create the map, it copies the previous mapped session’s closing recap into the opening note. Editing that copy leaves the previous session intact. A one-shot starts with a blank recap.
+
+Select any box to open its note. The arrows move between notes and offer a choice where paths branch. **Scene map** returns to the board. **Session note** opens the original note. A session without scenes opens as an ordinary note.
+
+- Scenes connect in order. Drag the small arrow on a box to a later box to add a shortcut. You can also select the arrow, then select a highlighted box. Select the cross on a shortcut to remove it.
+- Open a scene’s **⋯** menu to insert a scene, add a parallel choice or move a whole step. Removing a box keeps the note. **Restore scene** puts it at the end, before the recap.
+- **Encounter** and **Treasure** hold notes for that scene. A sword or gem on the map shows which scenes have them. Linked encounters and encounters in scene tools also show a sword.
+- Drag empty space to pan across a long map. Use **Fit** to see the full route.
+- **Use existing scenes** copies the outline into separate notes once. Parallel scenes share a step. Forward shortcuts supplement the automatic path. Edits to the new notes stay separate from the original outline.
+
 ### One-shots
 
-**Write the one-shot** on the Dashboard makes one note, shown a scene at a time. You write straight onto the page, as in any other note. **Opening** comes first, then the numbered scenes. The box on the right holds the short facts: Setting, Levels and Duration for the one-shot, and Where and How long for a scene. Secrets, people and what happens if nobody steps in stay below it. Arrows beside each scene’s name go to the one before and the one after.
+**Write the one-shot** on the Dashboard opens the scene map for the new outline. Choose **Use existing scenes** or **Add scene**. To keep working on the single-page outline before building a map, choose **Session note**. You write straight onto the page, as in any other note. **Opening** comes first, then the numbered scenes. The box on the right holds the short facts: Setting, Levels and Duration for the one-shot, and Where and How long for a scene. Secrets, people and what happens if nobody steps in stay below it. Arrows beside each scene’s name go to the one before and the one after.
 
 Click a scene’s name to rename it. Tick a secret when the players find it, and click a linked person to see their details without leaving the scene. **Lock** stops edits while you run it. Everything on the right stays, and secrets can still be ticked. **Add scene** puts a scene before the final one. **Another way through this part** adds a scene the players might choose instead, numbered 2a and 2b beside the first. By default every scene leads to the next part. Once there is a choice, **Leads to** picks which later scenes a scene can go to. The ⋯ beside a scene’s name moves or removes it.
 
@@ -226,7 +238,7 @@ Open **Tools** and select **Initiative**, **Soundbar** or **Travel** without lea
 
 Threads work like a chat with yourself. The list on the left gathers unresolved work from your notes. Select a thread to open it, then type in the box at the bottom and press Enter to add a reply. Shift + Enter starts a new line and [[ links a note. Replies are grouped by in-world day. Right-click a reply, or use its dots, to edit or delete it. Quests and events also list the sessions that link to them.
 
-Use **+** to start a thread of your own that isn't in any note. The corner button expands threads to the full width. **Note** opens its source beside the Dashboard. Right-click a thread to archive it. The box button lists archived threads, where you can restore them. Replies are optional and never change your notes.
+Use **+** to start a thread of your own that isn't in any note. The corner button opens Threads on its own page. **Note** opens its source beside the Dashboard. Right-click a thread to archive it. The box button lists archived threads, where you can restore them. Replies are optional and never change your notes.
 
 **Done** finishes a thread where it came from: it ticks the line in its note, sets the quest to Done or ticks off the party objective. Choose **Undo** above the list to take it back. Threads you started yourself move to Archived. Events clear on their own date. Right-click a thread to pin it to the top.
 
@@ -258,7 +270,7 @@ The campaign and one-shot templates start with the status Planned, today’s dat
 
 ### Scenes
 
-In a session note, select **Add scene**. Give the scene a name and choose any combination of a VTT battlemap, weather, a saved encounter, a Soundbar set list and player artwork. Select **Save scene**. The menu beside a saved scene lets you edit, reorder or remove it.
+Open a scene note and select **Set up scene tools**. Choose any combination of a VTT battlemap, weather, a saved encounter, a Soundbar set list and player artwork. Select **Save tools**. The menu beside a saved scene lets you edit, reorder or remove it.
 
 **Start scene** applies the selected options. Weather affects the chosen battlemap, or the current VTT map if you leave the map unchanged. Initiative loads the creatures and waits for you to start combat. If an encounter is already in progress, you can leave it in place and start the other parts of the scene. Artwork is previewed before you choose to display it on the player screen.
 
@@ -396,7 +408,7 @@ Choose the shared assets folder in **Settings → Campaign**. Keep one `compendi
 
 Press **Alt + 3** to open Cartography. Use **Pop out Cartography** beside **Library** to move the map to a second monitor. Choose **Dock Cartography** or close the window to bring it back. It opens on your world map: the only map that isn't inside another, or the one you picked. Choose **Library → All maps** for the whole atlas, and right-click a map there to choose **Open Cartography here**.
 
-**Map tools.** Right-click a point to add a place or move the party there. **Draw** starts a route, outlines a territory or adds text. **Party and travel** includes the party’s location, trail and current journey. **Roll** offers an encounter or discovery at that point. Right-click a place to open its note or map, start a route, change what players see or remove the place. Press Q for the tools at the centre of the view.
+**Map tools.** Right-click a point to add a place, move the party, start a route, add text or roll there. Press **Q** for the full menu. **Draw** starts a route, outlines a territory or adds text. **Party and travel** includes the party’s location, trail and current journey. **Roll here** offers an encounter or discovery at that point. Right-click a place to open its note or map, start a route, change what players see or remove the place. Press Q for the tools at the centre of the view.
 
 **Link note** on the map toolbar connects the whole map to an existing note. Search by title and select the note. Click the title on the map to open it, or click the map name in the note’s infobox to return. Use the link icon to change or remove this connection. It is independent of pins.
 

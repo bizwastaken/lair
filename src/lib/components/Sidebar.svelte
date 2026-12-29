@@ -68,7 +68,9 @@
         (g.key!=='character'||!splitParty||g.party===isPartyMember(p.subtype))&&
         p.title.toLowerCase().includes(filter.toLowerCase()));
       if(g.key==='session')pages.sort((a,b)=>titleOrder.compare(a.title,b.title));
-      return {...g,pages,folders:foldersFor(g.key,g.type,pages,g.party)};
+      const ids=g.key==='session'?new Set(pages.map(p=>p.id)):null;
+      const roots=ids?pages.filter(p=>!p.parent_id||!ids.has(p.parent_id)):pages;
+      return {...g,pages,roots,folders:foldersFor(g.key,g.type,pages,g.party)};
     }).filter(g=>filter?g.pages.length:!isHidden(g,app.kind,g.pages.length));
   });
   const hiddenCount=$derived(filter?0:app.categories.reduce((n,g)=>n+g.cats.length,0)-groups.length);
@@ -129,8 +131,9 @@
   {#if depth < 6}
     {@const children=pages.filter(child=>child.parent_id===p.id)}
     {@const key='children/'+p.id}
-    {@const expanded=children.length<=6||collapsed[key]===false}
-    {#if children.length>6}
+    {@const foldable=children.length>6||p.type_id===sessionType&&children.length>0&&!filter.trim()}
+    {@const expanded=!foldable||collapsed[key]===false}
+    {#if foldable}
       <button class="folder-name descendants" aria-expanded={expanded} style:padding-left={8+depth*14+'px'} onclick={()=>collapsed[key]=expanded}>
         <Icon name={expanded?'chevron-down':'chevron-right'} size={12}/>{children.length} subpages
       </button>
@@ -215,7 +218,7 @@
           <button class="group-title" aria-label={g.label} onclick={() => openGroup(g)}>
             <span class="type-icon"><Icon name={g.icon} size={15} stroke={1.85} /></span>
             <span class="t">{g.label}</span>
-            <span class="count">{g.pages.length || ''}</span>
+            <span class="count">{g.roots.length || ''}</span>
           </button>
           <button class="add" title={`New ${g.one}`} onclick={() => create(g)}>
             <Icon name="plus" size={13} />
@@ -228,7 +231,7 @@
               {#each some?g.pages.slice(0,LONG):g.pages as p (p.id)}{@render leaf(p, 0)}{/each}
               {#if some}<button class="empty-folder" onclick={()=>app.go({name:'type',id:g.type.id,find:filter})}>See all {g.pages.length}</button>{/if}
             {:else if g.key==='session'}
-              {#each g.pages as p (p.id)}{@render leaf(p, 0)}
+              {#each g.roots as p (p.id)}{@render branch(p, 0, g.pages)}
               {:else}<button class="empty-folder" onclick={()=>create(g)}>+ New session</button>{/each}
             {:else if g.party}
               {#each g.folders[0].pages as p (p.id)}{@render branch(p, 0, g.pages)}

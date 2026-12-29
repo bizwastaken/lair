@@ -549,8 +549,24 @@
     }
     if(here)items.push(
       {label:'Add place here',icon:'map-pin',run:()=>{moveMode();addPin(p)}},
-      {label:standing?'Move party here':'Place party here',icon:'users',run:()=>{moveMode();bring(snap(p)??p)}},
-      {sep:true});
+      {label:standing?'Move party here':'Place party here',icon:'users',run:()=>{moveMode();bring(snap(p)??p)}});
+    const rolls:MenuItem={label:'Roll here',icon:'dices',sub:[
+      {label:'Encounter',icon:'swords',run:()=>rollAt('encounter',p)},
+      {label:'Discovery',icon:'compass',run:()=>rollAt('find',p)}
+    ]};
+    const fit:MenuItem={label:'Fit map',icon:'scan',hint:'F',run:fitMap};
+    // Keep the full tool list on Q. Right-click only needs the selected point.
+    if(e){
+      if(here){
+        items.push(
+          {label:'Start route here',icon:'route',run:()=>plan(undefined,p)},
+          {label:'Add text here',icon:'pencil',run:()=>write(p)},
+          rolls,{sep:true});
+      }
+      showMenuAt(el,at,[...items,fit]);
+      return;
+    }
+    if(here)items.push({sep:true});
     for(const tool of toolActions(rail)){
       if(here&&tool.id==='place')continue;
       if(tool.id==='draw'){
@@ -574,15 +590,12 @@
         tool.run=undefined;tool.hint=undefined;
       }
       if(tool.id==='contents'){
-        if(here)items.push({label:'Roll',icon:'dices',sub:[
-          {label:'Encounter',icon:'swords',run:()=>rollAt('encounter',p)},
-          {label:'Discovery',icon:'compass',run:()=>rollAt('find',p)}
-        ]});
+        if(here)items.push(rolls);
         items.push({sep:true});
       }
       items.push(tool);
     }
-    items.push({label:'Fit map',icon:'scan',hint:'F',run:fitMap},
+    items.push(fit,
       {label:'Map settings',icon:'settings',on:panel==='style',run:()=>show('style')});
     if(app.moduleOn('vtt'))items.push({label:onTv?'Hide from players':'Show on player screen',icon:'monitor',disabled:casting,run:()=>onTv?tv.blackout():void showPlayers()});
     showMenuAt(el,at,items,'Q');

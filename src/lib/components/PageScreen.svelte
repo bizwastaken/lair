@@ -39,6 +39,12 @@
   import { isWorldFact,referenceRows } from '../props/reference';
   import type { Field } from '../types';
 
+  import SceneBoard from './SceneBoard.svelte';
+  import SceneNav from './SceneNav.svelte';
+  import SceneResources from './SceneResources.svelte';
+  import {scenes as outlineScenes} from '../oneShot';
+  import {sceneMap} from '../sceneNotes';
+  import {mapKey,columns} from '../sceneMap';
   import OneShot from './OneShot.svelte';
   import PaneButton from './PaneButton.svelte';
   import {noteKey} from '../panes.svelte';
@@ -85,12 +91,28 @@
   let overImage=$state(false);
   let menu = $state(false);
 
-  const scenic=$derived(!!page&&asOneShot(page)&&!plain);
+  let mapMode=$state(false);
+  const host=$derived(page?.parent_id?sceneMap(page.parent_id):undefined);
+  const member=$derived(host&&page&&columns(host).flat().includes(page.id)?host:undefined);
+  const inScene=$derived(!!member&&member.steps.flat().includes(id));
+  const scenic=$derived(!!page&&asOneShot(page)&&!plain&&!app.settings[mapKey(page.id)]);
+  async function showMap(){
+    settleName();
+    if(await flush())mapMode=true;
+  }
+  async function openScene(target:string){
+    settleName();
+    if(!await flush())return;
+    if(secondary)app.openSplit(target);
+    else app.openPage(target);
+  }
   const type = $derived(page ? app.typeById.get(page.type_id) : undefined);
 
   async function load(pid: string) {
     const p = await app.readNote(pid);
     if(pid!==id)return;
+    const stored=sceneMap(pid);
+    mapMode=stored?stored.steps.length>0:!!p&&p.subtype==='One-shot'&&!plain&&!!outlineScenes(p.body).length;
     page = p;named=p?.title??'';
     saved=!app.hasDraft(pid);revision++;
     atlas=[];linkedMaps=[];findingPins=true;
@@ -119,6 +141,7 @@
   const ids=$derived(cardTypeIds(app.types));
   const kinds=$derived(new Map([...ids].map(([key,v])=>[v,key])));
   const kind=$derived(kinds.get(page?.type_id??'')??page?.type_id??'');
+  const canMap=$derived(kind==='session'&&page?.subtype!=='Scene'&&!member&&!app.playerView&&app.moduleOn('scenes'));
   const currencies=$derived(kind==='location'?(app.settings.purseV1 as Purse|undefined)?.currencies?.filter(c=>c.nations.includes(id))??[]:[]);
   const settlement=$derived(kind==='location'&&settlements.test(page?.subtype??''));
   const stock=$derived((app.settings.shopsV1 as {id:string;page?:string}[]|undefined)?.find(s=>s.page===page?.id));
@@ -531,7 +554,7 @@
         <button class="ib" title="More" aria-expanded={menu} onclick={() => (menu = !menu)}><Icon name="ellipsis" size={15} /></button>
         {#if menu}
           <div class="menu">
-            {#if asOneShot(page!)}<button onclick={togglePlain}><Icon name="file-text" size={14}/>{plain?'Show scene by scene':'Show as one note'}</button>{/if}
+            {#if asOneShot(page!)&&!app.settings[mapKey(id)]}<button onclick={togglePlain}><Icon name="file-text" size={14}/>{plain?'Show scene by scene':'Show as one note'}</button>{/if}
             {#if !scenic}<button onclick={toggleProperties}><Icon name="panel-right" size={14}/>{hideProperties?'View properties':'Hide properties'}</button>{/if}
             {#if !popped&&!secondary}
               <button onclick={()=>{menu=false;openBeside()}}><Icon name="columns-2" size={14}/>{app.split?'Close split view':'Split view'}</button>
@@ -567,8 +590,10 @@
 
 {#if page}
   <div class="pg" bind:this={root} class:paired={secondary||!!app.split&&app.view.name==='page'&&app.view.id!==app.split} role="region" aria-label="Page" {@attach popped&&ownKeys} oncontextmenucapture={pictureMenu} oncontextmenu={e=>pointMenu(e,noteMenu)} ondragover={(e) => { if (e.dataTransfer?.types.includes('Files')) e.preventDefault(); }} ondrop={e=>locked?e.preventDefault():dropImage(e)}>
-    {#if scenic}
-      {#key page.id}<OneShot bind:page {locked} {touch} {settleName} toggle={toggleLock} {renderBlock} {openTitle} {setCover} {cover} facts={fields.filter(f=>['setting','levels','length'].includes(f.key))} more={actions}/>{/key}
+    {#if canMap&&mapMode}
+      {#key page.id}<SceneBoard {page} {locked} toggle={toggleLock} close={()=>mapMode=false} open={openScene}/>{/key}
+    {:else if scenic}
+      {#key page.id}<OneShot showMap={canMap?showMap:undefined} bind:page {locked} {touch} {settleName} toggle={toggleLock} {renderBlock} {openTitle} {setCover} {cover} facts={fields.filter(f=>['setting','levels','length'].includes(f.key))} more={actions}/>{/key}
     {:else}
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <header class="crumbs" >
@@ -580,6 +605,7 @@
       }}>{parent.title}</button>{/if}
       <span class="sep">/</span><span class="here">{page.title || 'Untitled'}</span>
       <span class="grow"></span>
+      {#if canMap}<button class="btn small" onclick={showMap}><Icon name="clapperboard" size={14}/>Scene map</button>{/if}
       <NoteFinder bind:this={finder} body={page.body} {outline} go={jumpToText}/>
       <button class="switch-view" class:on={locked} aria-pressed={locked} aria-keyshortcuts="Control+E Meta+E" title={(locked?'Unlock note':'Lock note')+' ('+shortcut+')'} onclick={toggleLock}>
         <Icon name={locked?'lock':'lock-open'} size={15}/>{locked?'Unlock':'Lock'}
@@ -596,6 +622,9 @@
     </header>
 
     <div class="wiki note-width">
+      {#if member&&page.parent_id&&!app.playerView&&app.moduleOn('scenes')}
+        <SceneNav map={member} id={page.id} home={page.parent_id} open={openScene}/>
+      {/if}
       <div class="art-head">
         <div class="tabs" role="tablist" aria-label="Page sections">
           <button role="tab" aria-selected={tab === 'page'} class:on={tab === 'page'} onclick={() => (tab = 'page')}>Page</button>
@@ -618,8 +647,13 @@
             <ShopReference id={stock.id}/>
           {/if}
           {#if kind==='session'&&!app.playerView&&tab==='page'}
-            {#if app.moduleOn('scenes')}{#key page.id}<SessionScenes pageId={page.id} {locked}/>{/key}{/if}
-            <SessionEncounters pageId={page.id} reading={locked}/>
+            {#if !member||inScene}
+              {#key page.id}
+                {#if app.moduleOn('scenes')}<SessionScenes pageId={page.id} {locked} mapped={inScene} overview={canMap}/>{/if}
+                <SessionEncounters pageId={page.id} reading={locked}/>
+                {#if page.subtype==='Scene'||inScene}<SceneResources {page} {locked} {touch}/>{/if}
+              {/key}
+            {/if}
           {/if}
           {#if !hideProperties && showProps && !locked}
             <section class="props">

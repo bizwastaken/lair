@@ -37,7 +37,6 @@
   const feed=threadFeed(()=>app.view.name==='home'&&!app.view.board);
   const threadsOn=$derived(app.moduleOn('threads'));
 
-  const mapsOn=$derived(app.moduleOn('cartography'));
   const tableOn=$derived(app.moduleOn('vtt'));
   let scroller=$state<HTMLElement>();
   $effect(()=>{void desk;if(scroller)scroller.scrollTop=0});
@@ -133,9 +132,8 @@
               <h2>Sessions</h2>
               {#each sessions as p (p.id)}
                 <button class="entry" data-preview={p.id} onclick={e=>app.openPage(p.id,e)} oncontextmenu={e=>showMenu(e,pageMenu(p.id))}><b>{p.title}</b></button>
-              {:else}
-                <button class="link" onclick={()=>app.openGallery(sessionId)}>New session</button>
               {/each}
+              <button class="link" onclick={()=>app.openGallery(sessionId)}>New session</button>
             </div>
             <section class="cast" aria-label="In this adventure">
               {#each cast as {type,pages} (type.id)}
@@ -149,28 +147,8 @@
           {:else}
             <CalendarWidget dashboard/>
             {#if app.moduleOn('travel')||app.moduleOn('timer')}<DeskTools/>{/if}
-            {#if mapsOn || tableOn || threadsOn}
-              <div class="table-row" class:solo={!threadsOn || !(mapsOn || tableOn)}>
-                {#if mapsOn || tableOn}
-                  <div role="group" class="destinations" aria-label="Maps and tabletop">
-                    {#if mapsOn}
-                      <button class="world" onclick={()=>app.go({name:'maps'})}>
-                        <strong>World map</strong>
-                        <span>Explore regions, settlements and linked locations.</span>
-                      </button>
-                    {/if}
-                    {#if tableOn}
-                      <button class="battle" onclick={()=>app.go({name:'table'})}>
-                        <strong>VTT</strong>
-                        <span>Open the virtual tabletop to run an encounter.</span>
-                      </button>
-                    {/if}
-                  </div>
-                {/if}
-                {#if threadsOn}
-                  <ThreadsPanel dashboard items={feed.threads} loaded={feed.loaded} failed={feed.failed} retry={feed.retry}/>
-                {/if}
-              </div>
+            {#if threadsOn}
+              <ThreadsPanel dashboard items={feed.threads} loaded={feed.loaded} failed={feed.failed} retry={feed.retry}/>
             {/if}
           {/if}
         </div>
@@ -232,16 +210,13 @@
   .cast h3{display:flex;align-items:center;justify-content:space-between;margin:12px 0 2px;font:600 16px/1.2 var(--font-display);color:var(--h1)}
   .cast h3:first-child{margin-top:0}
   .overview{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;gap:28px clamp(20px,3cqw,44px);margin:24px auto 0}
-  .table-row{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:clamp(360px,37cqw,490px);gap:inherit}
-  .table-row.solo{grid-template-columns:minmax(0,1fr)}
   .destinations{display:grid;grid-auto-rows:minmax(0,1fr);min-width:0;gap:12px;padding:12px;background:var(--bg-raised);border:1px solid var(--line-strong);border-radius:var(--radius)}
   .destinations button{display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;gap:5px;min-width:0;text-align:left;padding:clamp(14px,1.8cqw,26px);background:var(--binding) center/cover;color:var(--on-art);border-radius:var(--radius-sm);border:1px solid var(--line);box-shadow:inset 0 -115px 85px -45px color-mix(in srgb,var(--binding) 92%,black);text-shadow:0 1px 4px var(--binding)}
-  .destinations .world{background-image:url('/art/sierra.jpg');background-position:center 52%}
   .destinations .battle{background-image:url('/art/empire-destruction.jpg');background-position:center 50%}
   .destinations button:is(:hover,:focus-visible){border-color:var(--brass);outline:1px solid var(--brass);outline-offset:1px}
   .destinations strong{font:600 clamp(24px,2.5cqw,32px)/1.1 var(--font-display)}
   .destinations span{font:500 14px/1.4 var(--font-ui)}
-  @container(max-width:800px){.overview,.table-row{grid-template-columns:minmax(0,1fr)}}
+  @container(max-width:800px){.overview{grid-template-columns:minmax(0,1fr)}}
   h2{display:flex;align-items:center;gap:9px;margin:0 0 9px;font:600 20px/1.2 var(--font-display);color:var(--h1)}
   .link{font:500 12.5px var(--font-ui);color:var(--link);text-align:left}
   .link:hover{text-decoration:underline;text-underline-offset:3px}

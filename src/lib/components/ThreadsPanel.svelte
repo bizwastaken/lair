@@ -443,12 +443,13 @@
 <style>
   .threads{display:grid;grid-template-columns:minmax(210px,34%) minmax(0,1fr);height:clamp(460px,66vh,820px);min-width:0;background:var(--bg-raised);border:1px solid var(--line-strong);border-radius:var(--radius);overflow:hidden;font:14px/1.45 var(--font-ui)}
   .full{grid-template-columns:minmax(210px,min(34%,400px)) minmax(0,1fr);height:clamp(420px,calc(100vh - 290px),1400px)}
-  .dashboard{height:100%;min-height:0;grid-template-rows:minmax(0,1fr);padding:14px}
+  .dashboard{grid-column:1/-1;--thread-height:clamp(360px,37cqw,490px);height:auto;max-height:var(--thread-height);min-height:0;grid-template-rows:minmax(0,1fr);padding:14px}
+  .dashboard.reading{height:var(--thread-height)}
   .dashboard .index{background:none}
   .dashboard .index header{padding:0;border:0;height:auto}
   .dashboard h2{font-size:24px;line-height:1.2}
   .dashboard h2::after{content:"";display:block;margin-top:3px;width:min(94px,100%);height:3px;background:var(--brass)}
-  .dashboard .list{padding:6px 0;min-height:0;overscroll-behavior:contain}
+  .dashboard .list{flex:auto;padding:6px 0;min-height:0;overscroll-behavior:contain}
   .dashboard .find{margin-inline:0}
   .threads.narrow{grid-template-columns:minmax(0,1fr)}
   .narrow .talk,.reading .index{display:none}
