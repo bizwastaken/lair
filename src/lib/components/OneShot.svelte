@@ -122,7 +122,6 @@
   // ----- the box of facts -----
   let editing=$state('');
   const raw=(v:unknown)=>v==null?'':(Array.isArray(v)?v:[v]).map(String).join(', ');
-  const blankFacts=$derived(!facts.some(f=>raw(page.props[f.key]).trim()));
   const whole=(role:o.Role)=>({get:()=>words(role),set:(v:string)=>write(o.setPart(page.body,role,v))});
   /** A new secret or person starts on a line of its own. */
   const list=(role:o.Role,start:string)=>({...whole(role),get:()=>{const v=words(role);return !v?start:/(?:\[ \]|[-*])$/.test(v)?v+' ':v}});
@@ -136,6 +135,8 @@
   /** Those written here, then any other character note in this book. */
   const others=$derived(app.pages.filter(p=>p.type_id===characters&&!isPartyMember(p.subtype)&&!cast.list.some(c=>same(c.name,p.title))).map(p=>p.title).sort());
   const people=$derived([...cast.list.map(p=>p.name),...others]);
+  /** Anyone with a note of their own gets a button that opens it here. */
+  const noted=$derived([...cast.list.map(p=>p.name).filter(n=>app.pageByTitle.has(n.toLowerCase())),...others]);
   let person=$state(''),note=$state.raw<Page|null>(null);
   $effect(()=>{
     const id=person&&app.pageByTitle.get(person.toLowerCase())?.id;
@@ -261,7 +262,7 @@
 
     <aside>
       {#if stop||at==='opening'}
-        {#if (stop||facts.length)&&(!locked||(stop?o.boxFacts(sceneText()).some(f=>f.text.trim()):!blankFacts))}
+        {#if stop||facts.length}
           <section class="facts" aria-label={stop?'This scene':'This one-shot'}>
             <FactHeading icon={stop?'clapperboard':'hourglass'} title={stop?'Scene '+stop.number:'One-shot'}/>
             <table><tbody>
@@ -269,10 +270,10 @@
                 {#each o.boxFacts(sceneText()) as f (f.label)}
                   {@render fact(o.usual(f.label),f.text,v=>write(o.setFact(page.body,stop.at,f.label,v)),o.FACTS.find(k=>k.was.test(f.label))?.hint??'')}
                 {/each}
-                {#if branches&&later.length&&!locked}
+                {#if branches&&later.length}
                   <tr><th>Leads to</th><td class="leads">
                     {#each later as s (s.at)}
-                      <label><input type="checkbox" checked={leads.stops.some(v=>v.at===s.at)} onchange={e=>lead(s.name,e.currentTarget.checked)}/>{s.number} {s.name}</label>
+                      <label><input type="checkbox" disabled={locked} checked={leads.stops.some(v=>v.at===s.at)} onchange={e=>lead(s.name,e.currentTarget.checked)}/>{s.number} {s.name}</label>
                     {/each}
                   </td></tr>
                 {/if}
@@ -296,30 +297,20 @@
           {#if note}<button class="btn small" onclick={e=>app.openPage(note!.id,e)}>Open note</button>{/if}
         </section>
       {/if}
-      {#if locked}
-        {#if secrets.list.length||o.isWritten(secrets.rest)}
-          <section><h3>Secrets and clues{#if secrets.list.length}<small>{found} of {secrets.list.length} found</small>{/if}</h3>
-            {#each secrets.list as s (s.line)}
-              <label class="secret" class:done={s.done}><input type="checkbox" checked={s.done} onchange={()=>write(o.tick(page.body,s.line))}/>{@render prose(s.text)}</label>
-            {/each}
-            {#if o.isWritten(secrets.rest)}{@render prose(secrets.rest)}{/if}
-          </section>
-        {/if}
-        {#if people.length||o.isWritten(cast.rest)}
-          <section><h3>People</h3>
-            {@render chips(people)}
-            {#if o.isWritten(cast.rest)}{@render prose(cast.rest)}{/if}
-          </section>
-        {/if}
-        {#if o.isWritten(words('clock'))}<section class="clock"><h3>{clockName}</h3>{@render prose(words('clock'))}</section>{/if}
-      {:else}
-        <section><h3>Secrets and clues{#if secrets.list.length}<small>{found} of {secrets.list.length} found</small>{/if}</h3>{@render text('Secrets and clues',clues,'What could they find out?')}</section>
-        <section><h3>People<button class="add" title="Add a person" aria-label="Add a person" onclick={addPerson}><Icon name="plus" size={15}/></button></h3>
-          {@render text('People',whole('people'),o.question(part('people')?.text)||'Who can help or hinder?')}
-          {#if others.length}{@render chips(others)}{/if}
-        </section>
-        <section><h3>{clockName}</h3>{@render text(clockName,whole('clock'),o.question(part('clock')?.text)||'What happens at the start, midway through and at the end?')}</section>
-      {/if}
+      <!-- All of this stays when the page is locked, even while empty. Secrets can still be ticked then. -->
+      <section><h3>Secrets and clues{#if secrets.list.length}<small>{found} of {secrets.list.length} found</small>{/if}</h3>
+        {#if locked&&secrets.list.length}
+          {#each secrets.list as s (s.line)}
+            <label class="secret" class:done={s.done}><input type="checkbox" checked={s.done} onchange={()=>write(o.tick(page.body,s.line))}/>{@render prose(s.text)}</label>
+          {/each}
+          {#if o.isWritten(secrets.rest)}{@render prose(secrets.rest)}{/if}
+        {:else}{@render text('Secrets and clues',clues,'What could they find out?')}{/if}
+      </section>
+      <section><h3>People{#if !locked}<button class="add" title="Add a person" aria-label="Add a person" onclick={addPerson}><Icon name="plus" size={15}/></button>{/if}</h3>
+        {@render text('People',whole('people'),o.question(part('people')?.text)||'Who can help or hinder?')}
+        {#if noted.length}{@render chips(noted)}{/if}
+      </section>
+      <section><h3>{clockName}</h3>{@render text(clockName,whole('clock'),o.question(part('clock')?.text)||'What happens at the start, midway through and at the end?')}</section>
     </aside>
   </div>
 </div>
