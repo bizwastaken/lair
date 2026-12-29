@@ -75,9 +75,8 @@ export function foldersFor(key:string,type:PageType,pages:PageSummary[],party=fa
   for(const kind of remaining.values())list.push({label:kind,kinds:[kind]});
   if(!list.length)list.push({label:'General',kinds:['']});
   else if(pages.some(p=>!group(p.subtype)))list.push({label:'Unsorted',kinds:['']});
-  const ids=new Set(pages.map(p=>p.id));
-  const roots=pages.filter(p=>!p.parent_id||!ids.has(p.parent_id));
-  return list.map(f=>({...f,pages:roots.filter(p=>f.kinds.some(k=>k.toLowerCase()===(group(p.subtype)||'').toLowerCase()))}));
+  // Every note sits in the folder for its kind. What it belongs to is on its own page, not in this list.
+  return list.map(f=>({...f,pages:pages.filter(p=>f.kinds.some(k=>k.toLowerCase()===(group(p.subtype)||'').toLowerCase()))}));
 }
 
 // Only offer actual destinations. Unsorted is for notes that predate a kind.

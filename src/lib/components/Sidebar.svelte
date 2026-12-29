@@ -120,20 +120,21 @@
   const activeType = $derived(!toolkit.current && app.view.name === 'type' ? app.view.id : null);
 </script>
 
-{#snippet leaf(p: PageSummary, depth: number)}
+{#snippet leaf(p: PageSummary, depth: number, kind=true)}
   <button class="item leaf" data-preview={p.id} class:active={activeId === p.id} style:padding-left={`${8 + depth * 14}px`} onclick={(e) => app.openPage(p.id, e)} oncontextmenu={(e) => showMenu(e, pageMenu(p.id))} title={p.title+' · Ctrl click to open beside, or drag onto a board, map or VTT'} draggable="true" ondragstart={(e) => e.dataTransfer?.setData('text/lair-page', p.title)}>
     <span class="t">{p.title}</span>
     {#if ties.has(p.id)}<span class="sub">{ties.get(p.id)}</span>
-    {:else if p.subtype&&!isPartyMember(p.subtype)&&p.type_id!==sessionType}<span class="sub">{p.subtype}</span>{/if}
+    {:else if kind&&p.subtype&&!isPartyMember(p.subtype)&&p.type_id!==sessionType}<span class="sub">{p.subtype}</span>{/if}
   </button>
 {/snippet}
 
+<!-- Only sessions list notes under each other. -->
 {#snippet branch(p: PageSummary, depth: number, pages:PageSummary[])}
   {@render leaf(p, depth)}
   {#if depth < 6}
     {@const children=pages.filter(child=>child.parent_id===p.id)}
     {@const key='children/'+p.id}
-    {@const foldable=children.length>6||p.type_id===sessionType&&children.length>0&&!filter.trim()}
+    {@const foldable=children.length>0}
     {@const expanded=!foldable||collapsed[key]===false}
     {#if foldable}
       <button class="folder-name descendants" aria-expanded={expanded} style:padding-left={8+depth*14+'px'} onclick={()=>collapsed[key]=expanded}>
@@ -236,13 +237,13 @@
               {#each g.roots as p (p.id)}{@render branch(p, 0, g.pages)}
               {:else}<button class="empty-folder" onclick={()=>create(g)}>+ New session</button>{/each}
             {:else if g.party}
-              {#each g.folders[0].pages as p (p.id)}{@render branch(p, 0, g.pages)}
+              {#each g.folders[0].pages as p (p.id)}{@render leaf(p, 0)}
               {:else}<button class="empty-folder" onclick={()=>create(g)}>+ Add party member</button>{/each}
             {:else}
               <!-- Only folders in use. The rest are on the category's own screen, and turn up here with their first note. -->
               {#each g.folders.filter(f=>f.pages.length) as folder}
                 {@const key=g.id+'/'+folder.label}
-                {@const expanded=!(collapsed[key]??(folder.pages.length>6))}
+                {@const expanded=collapsed[key]===false}
                 <!-- svelte-ignore a11y_no_static_element_interactions -->
                 <div class="subfolder" oncontextmenu={e=>showMenu(e,[
                   {head:folder.label,icon:'folder',hint:folder.pages.length?String(folder.pages.length):undefined},
@@ -257,8 +258,9 @@
                 </div>
                 {#if expanded}
                   {@const long=g.key==='character'&&folder.pages.length>LONG}
+                  {@const mixed=folder.pages.some(p=>p.subtype!==folder.pages[0].subtype)}
                   {#if long}<button class="empty-folder" onclick={()=>app.go({name:'type',id:g.type.id,folder:folder.label})}>Find among all {folder.pages.length}</button>{/if}
-                  {#each long?shortlist(folder.pages):folder.pages as p (p.id)}{@render branch(p, 1,g.pages)}{/each}
+                  {#each long?shortlist(folder.pages):folder.pages as p (p.id)}{@render leaf(p, 1, mixed)}{/each}
                 {/if}
               {:else}<button class="empty-folder" onclick={()=>create(g)}>+ New {g.one.toLowerCase()}</button>
               {/each}
