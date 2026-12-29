@@ -1,3 +1,8 @@
+<script lang="ts" module>
+  // The tab each session was left on.
+  const sections=new Map<string,string>();
+</script>
+
 <script lang="ts">
   import {showTool,toolkit} from '../toolkit.svelte';
   import type {Purse} from '../tools/currency';
@@ -41,6 +46,11 @@
   import type { Field } from '../types';
 
   import OneShot from './OneShot.svelte';
+  import DetailsLine from './DetailsLine.svelte';
+  import SessionTab from './SessionTab.svelte';
+  import * as tabbing from '../sessionTabs';
+  import {isWritten} from '../oneShot';
+  import {rowKey,sceneRow} from '../sceneRow';
   import PaneButton from './PaneButton.svelte';
   import {noteKey} from '../panes.svelte';
   let { id, secondary = false, popped = false }: { id: string; edit?: boolean; secondary?: boolean; popped?: boolean } = $props();
@@ -60,6 +70,12 @@
   const callouts=$derived(noteCallouts(page?.body??'').filter(c=>secrets||c.kind!=='secret'));
   async function jumpToText(start:number){
     tab='page';
+    if(tabbed&&page){
+      const {tab:to,offset}=tabbing.placeOf(page.body,start);
+      showSection(typeof to==='number'?'scene:'+to:to);
+      await tick();
+      return sessionTab?.jump(offset);
+    }
     await tick();
     editor?.jump(start);
   }
@@ -103,6 +119,7 @@
     }).catch(()=>app.notify('Could not find this note on the atlas.','error')).finally(()=>{if(pid===id)findingPins=false});
     confirmDelete = false;
     tab = 'page';
+    section=sections.get(pid)??'';first=untrack(opening);
     showProps = false;editingFact='';
   }
 
@@ -123,6 +140,43 @@
   const currencies=$derived(kind==='location'?(app.settings.purseV1 as Purse|undefined)?.currencies?.filter(c=>c.nations.includes(id))??[]:[]);
   const settlement=$derived(kind==='location'&&settlements.test(page?.subtype??''));
   const stock=$derived((app.settings.shopsV1 as {id:string;page?:string}[]|undefined)?.find(s=>s.page===page?.id));
+  // Campaign sessions show their details on a line under the title, not in a box.
+  const slim=$derived(kind==='session'&&page?.subtype!=='One-shot'&&app.kind!=='oneshot');
+  // A session is one note with tabs. A scene that still has its own note is a tab of its session.
+  const tabbed=$derived(slim&&page?.subtype!=='Scene');
+  const sceneNotes=$derived.by(()=>{
+    if(!tabbed)return [];
+    const own=app.pages.filter(p=>p.parent_id===id&&p.type_id===page!.type_id&&p.id!==id);
+    const order=sceneRow(app.settings[rowKey(id)],key=>own.some(p=>p.id===key)).flat();
+    const rest=own.filter(p=>p.subtype==='Scene'&&!order.includes(p.id)).sort((a,b)=>a.title.localeCompare(b.title,undefined,{numeric:true}));
+    return [...order.map(key=>own.find(p=>p.id===key)!),...rest].map(p=>({id:p.id,name:p.title.replace(page!.title+' · ','')}));
+  });
+  const scenesHere=$derived([
+    ...sceneNotes.map(n=>({key:'note:'+n.id,name:n.name})),
+    ...(tabbed?tabbing.sceneTabs(page!.body):[]).map(s=>({key:'scene:'+s.at,name:s.name})),
+  ]);
+  let section=$state('');
+  let first=$state('plan');
+  const groups=$derived(tabbed?tabbing.GROUPS.filter(g=>g.id==='plan'||g.id==='log'||g.id===section||!!tabbing.groupText(page!.body,g.id)):[]);
+  /** Opens on the plan, or on the first tab with words when there isn't one. */
+  function opening(){
+    const has=(g:tabbing.Group)=>isWritten(tabbing.groupText(page?.body??'',g));
+    return !tabbed||has('plan')?'plan':scenesHere[0]?.key??(has('log')?'log':'plan');
+  }
+  const at=$derived([section,first].find(k=>scenesHere.some(s=>s.key===k)||groups.some(g=>g.id===k))??'plan');
+  let sessionTab=$state<SessionTab>();
+  function showSection(to:string){tab='page';section=to;sections.set(id,to)}
+  function addTab(e:MouseEvent){
+    const more=tabbing.GROUPS.filter(g=>!groups.includes(g));
+    showMenu(e,[{label:'Scene',icon:'clapperboard',run:addScene},...more.map(g=>({label:g.name,icon:g.id==='people'?'users':'search',run:()=>showSection(g.id)}))]);
+  }
+  async function addScene(){
+    const pid=id,name=(await askName({kind:'scene',icon:'clapperboard'}))?.replace(/[;\n]/g,' ').trim();
+    if(!name||!page||page.id!==pid)return;
+    if(scenesHere.some(s=>s.name.toLowerCase()===name.toLowerCase()))return app.notify('This session already has a scene called '+name+'.','error');
+    const made=tabbing.addScene(page.body,name);
+    page.body=made.body;touch();showSection('scene:'+made.at);
+  }
   const visibleSubtype=$derived(kind==='session' && sessionCategory(page?.subtype??'') ? '' : page?.subtype);
   const partyNote=$derived(kind==='character' && isPartyMember(page?.subtype??''));
   const connected=$derived.by(()=>{
@@ -597,23 +651,41 @@
     </header>
 
     <div class="wiki note-width">
-      {#if kind==='session'&&!app.playerView}
+      {#if kind==='session'&&!tabbed&&!app.playerView}
         <SceneRow home={page.parent_id??page.id} id={page.id} open={async to=>{settleName();if(await flush()){if(secondary)app.openSplit(to);else app.openPage(to)}}}/>
       {/if}
-      <div class="art-head">
+      {#snippet summary()}
+        <textarea class="summary" readonly={locked} rows="1" use:grow bind:value={page!.summary} oninput={touch} placeholder="Add a one-line summary" aria-label="Summary"></textarea>
+      {/snippet}
+      <div class="art-head" class:slim>
+        {#if slim}
+          {@render summary()}
+          {#if !hideProperties}<DetailsLine bind:page {fields} {locked} {touch} {openTitle} picture={setBanner} all={()=>{tab='page';showProps=true}}/>{/if}
+        {/if}
         <div class="tabs" role="tablist" aria-label="Page sections">
+          {#snippet part(key:string,name:string,number=0)}
+            <button role="tab" class="part" title={name} aria-selected={tab==='page'&&at===key} class:on={tab==='page'&&at===key} onclick={()=>showSection(key)}>{#if number}<i>{number}</i>{/if}<span>{name}</span></button>
+          {/snippet}
+          {#if tabbed}
+            {@render part('plan','Plan')}
+            {#each scenesHere as s,i (s.key)}{@render part(s.key,s.name,i+1)}{/each}
+            {#each groups.filter(g=>g.id!=='plan') as g (g.id)}{@render part(g.id,g.name)}{/each}
+            {#if !locked}<button class="add-tab" title="Add a tab" onclick={addTab}><Icon name="plus" size={15}/>Add tab</button>{/if}
+            <span class="grow"></span>
+          {:else}
           <button role="tab" aria-selected={tab === 'page'} class:on={tab === 'page'} onclick={() => (tab = 'page')}>Page</button>
+          {/if}
           <button role="tab" aria-selected={tab === 'links'} class:on={tab === 'links'} onclick={() => browse()}>Connections{#if connections}<span class="n">{connections}</span>{/if}</button>
           {#if callouts.length}
             <button role="tab" aria-selected={tab==='callouts'} class:on={tab==='callouts'} onclick={()=>tab='callouts'}>Callouts<span class="n">{callouts.length}</span></button>
           {/if}
-          <span class="grow"></span>
-          {#if parent}<span class="from">In {parent.title}</span>{/if}
+          {#if !tabbed}<span class="grow"></span>{/if}
+          {#if parent&&!slim}<span class="from">In {parent.title}</span>{/if}
         </div>
-        <textarea class="summary" readonly={locked} rows="1" use:grow bind:value={page.summary} oninput={touch} placeholder="Add a one-line summary" aria-label="Summary"></textarea>
+        {#if !slim}{@render summary()}{/if}
       </div>
 
-      <div class="art-body" class:writing={hideProperties}>
+      <div class="art-body" class:writing={slim||hideProperties}>
         <article class="doc">
           {#if ['creature','item'].includes(kind)&&!app.playerView&&tab==='page'}
             {#key page.id}<NoteReference id={page.id} title={page.title} subtype={page.subtype} {kind} choose={!locked}/>{/key}
@@ -621,11 +693,11 @@
           {#if stock&&!app.playerView&&tab==='page'}
             <ShopReference id={stock.id}/>
           {/if}
-          {#if kind==='session'&&!app.playerView&&tab==='page'}
+          {#if kind==='session'&&!tabbed&&!app.playerView&&tab==='page'}
             {#if app.moduleOn('scenes')}{#key page.id}<SessionScenes pageId={page.id} {locked}/>{/key}{/if}
             <SessionEncounters pageId={page.id} reading={locked}/>
           {/if}
-          {#if !hideProperties && showProps && !locked}
+          {#if (slim||!hideProperties) && showProps && !locked}
             <section class="props">
               <div class="props-head">
                 <span>Properties</span>
@@ -659,10 +731,15 @@
           {/if}
 
           <div hidden={tab!=='page'}>
-            {#if tab==='page'}<ConnectedNotes jump={jumpToText} local={settlement&&!app.playerView?{page,maps:app.moduleOn('cartography')?[...linkedMaps,...atlas]:[]}:undefined} {locked} compact {browse} {kind} pageId={page.id} {relations} links={connected} create={addLinked} {secondary}/>{/if}
+            {#if tab==='page'&&!tabbed}<ConnectedNotes jump={jumpToText} local={settlement&&!app.playerView?{page,maps:app.moduleOn('cartography')?[...linkedMaps,...atlas]:[]}:undefined} {locked} compact {browse} {kind} pageId={page.id} {relations} links={connected} create={addLinked} {secondary}/>{/if}
+            {#if tabbed}
+              {#key page.id+at+secrets}{#if tab==='page'}<SessionTab bind:this={sessionTab} bind:page at={at.startsWith('scene:')?Number(at.slice(6)):at.startsWith('note:')?'plan':at as tabbing.Group}
+                note={sceneNotes.find(n=>'note:'+n.id===at)} names={scenesHere.map(s=>s.name)} {locked} {touch} show={showSection} {renderBlock} {openTitle}/>{/if}{/key}
+            {:else}
             {#key page.id}
               {#key secrets}<LiveEditor {locked} bind:this={editor} bind:value={page.body} oninput={touch} {renderBlock} onopen={openTitle} />{/key}
             {/key}
+            {/if}
           </div>
           {#if tab==='callouts'}
             <PlayReference blocks={callouts} {outline} {follow} {renderBlock} jump={jumpToText}/>
@@ -677,6 +754,7 @@
           {/if}
         </article>
 
+        {#if !slim}
         <aside class="side">
           {#if !hideProperties}
           <!-- The infobox: picture and facts at a glance, like a wiki article. -->
@@ -816,6 +894,7 @@
             {/if}
           {/if}
         </aside>
+        {/if}
       </div>
     </div>
     {/if}
@@ -1062,6 +1141,16 @@
     color: var(--ink);
     border-bottom-color: var(--accent);
   }
+  .slim { display:contents }
+  .slim .summary { padding-top:4px }
+  .slim .tabs { align-items:center;position:sticky;top:42px;z-index:4;flex-wrap:wrap;gap:0 18px;margin:4px 0 16px;background:var(--bg-note) }
+  .slim .tabs button { padding-block:9px }
+  .tabs .part { display:flex;align-items:center;gap:7px;max-width:210px;padding:9px 0;font-size:14px }
+  .part span { overflow:hidden;text-overflow:ellipsis;white-space:nowrap }
+  .part i { display:grid;place-items:center;flex:none;min-width:20px;height:20px;padding:0 4px;font:600 11.5px var(--font-ui);border:1px solid var(--line-strong);border-radius:10px }
+  .part.on { font-weight:650 }
+  .part.on i { color:var(--accent-ink);background:var(--accent);border-color:var(--accent) }
+  .tabs .add-tab { display:flex;align-items:center;gap:5px;padding:9px 0;color:var(--accent) }
   .from {
     padding-bottom: 7px;
     font-size: 12.5px;

@@ -13,10 +13,12 @@
     if(now===seen)return;
     seen=now;text=now;
   });
+  let editor:LiveEditor;
+  export const jump=(at:number)=>editor.jump(at);
   function typed(){set(text);seen=get()}
 </script>
 
-<div class="words" role="group" aria-label={label}><LiveEditor {locked} bind:value={text} oninput={typed} {placeholder} {renderBlock} {onopen}/></div>
+<div class="words" role="group" aria-label={label}><LiveEditor bind:this={editor} {locked} bind:value={text} oninput={typed} {placeholder} {renderBlock} {onopen}/></div>
 
 <style>
   .words{min-width:0}
