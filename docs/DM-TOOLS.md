@@ -187,7 +187,7 @@ Hover over a sidebar page or wiki link to preview it. Pin a page from its header
 
 ## Dashboard
 
-Choose **New Session** under **Session Notes** for a Campaign session, One-shot or short Session log. The campaign and one-shot templates share the same prep dropdown. Choose **Full note** to edit everything together.
+Choose **New Session** under **Session Notes** for a Campaign session, One-shot or short Session log. Each template opens as an ordinary note. Edit headings, fold sections or jump to them from **Contents**.
 
 The campaign Dashboard shows the party, calendar and table tools, with Threads across the bottom. Use the sidebar for **Cartography** and **VTT**. Scroll inside Threads to browse longer lists or expand the panel for a full page.
 
@@ -201,19 +201,13 @@ The banner shortcuts open Timeline, Boards and Webs. Use **Modules** in the note
 
 A mini adventure shows the party, sessions and a list of its people, places, creatures, items and threads. A one-shot’s Dashboard shows the party, weather, long rest, the timer and the VTT, with buttons for the one-shot and the Notepad. Both have a shorter sidebar, where other kinds of note appear once you write one. A one-shot leaves out the World Encyclopedia (Atlas, Characters, Items and Bestiary) even then: search and links still open those notes, and **Show group** in Customise sidebar brings it back. Both start without Timeline, Webs and Boards. One-shots open with the left sidebar visible. VTT is available and Cartography is disabled. Threads and Shops start switched off. You can enable them in **Settings → Built-in modules**.
 
-### Session prep
+### Session notes
 
-Open a session note and use the dropdown above the text to jump to any section. The arrows move between sections. New campaign sessions and one-shots open at **Strong Start**. Returning to a note while Gamemaster is open brings you back to the section you last viewed.
+**Campaign session** starts with a party review and a read-aloud opening. Use **Major Scenes** for the main events and **Minor Scenes** for optional encounters. Keep a checklist of secrets and clues, link people, places and monsters, and note possible rewards. Write down decisions in **Log** and where to resume in **Next Time**. Link active threads in the infobox.
 
-The dropdown follows [Sly Flourish’s eight prep steps](https://slyflourish.com/expanding_each_of_the_eight_steps.html). Choose **Party Review**, **Strong Start**, **Potential Scenes**, **Secrets and Clues**, **Fantastic Locations**, **Important NPCs**, **Relevant Monsters** or **Rewards**. Use only the sections you need. In older notes, selecting a missing section adds nothing until you write in it. Your own headings also appear in the dropdown. Choose **Full note** to edit headings or read the entire session.
+**Write the one-shot** on the Dashboard opens a single note for the evening. Start with the premise, private background and opening scene. Under **Scenes**, describe how events escalate. Duplicate the first scene as needed. Finish with the climax, key NPCs, clues, an optional puzzle and a session log.
 
-Choose **Edit layout** beside the dropdown in an unlocked session. Drag a section or use its arrows to move it. Click a name to change its label, use the eye to hide or show it, or choose **Add section**. **Edit prompts** changes the guidance in empty sections. **Open at** sets where to start. These changes organise the dropdown without rewriting your note. New sections become headings when you write in them.
-
-**This note only** keeps changes local. **Book default** applies the layout to this note and other sessions in the book without a custom layout. Choose **Use book default** to return a note to the shared layout. To reset the book, choose **Book default**, then **Restore original** and **Save default**. Written sections stay in **Full note**.
-
-**Potential Scenes** can be a short list. For more detail, choose **Add scene**. Open a scene to name it, set its location and duration, or add an alternative route. The arrows follow the available routes. **All scenes** returns to the list. Use the menu beside the scene name to move or remove it.
-
-**Write the one-shot** on the Dashboard starts a note with a premise, two scenes, a finale, an escalation section and a log. Choose **Lock** while running the session. You can still tick off checklist items under **Secrets and Clues**.
+Add or remove headings directly in the note. Changes to a template only affect new notes.
 
 Open **Tools** and select **Initiative**, **Soundbar** or **Travel** without leaving the current note or map. Travel includes pace, weather, long rests and the campaign calendar. Use the VTT for encounters on a grid. Search for “Free board” with Ctrl or Cmd + P to use the original canvas, then choose Dashboard to return.
 
@@ -256,7 +250,7 @@ The campaign and one-shot templates start with the status Planned, today’s dat
 
 ### Scenes
 
-In a session note, choose **Potential Scenes**, then **Add scene**. Open the scene and select **Add a battlemap, fight or music**. Give the scene a name and choose any combination of a VTT battlemap, weather, a saved encounter, a Soundbar set list and player artwork. Select **Save scene**. The menu beside a saved scene lets you edit, reorder or remove it.
+In a session note, open **Connections** and choose **Add scene**. Give the scene a name and choose any combination of a VTT battlemap, weather, a saved encounter, a Soundbar set list and player artwork. Select **Save scene**. The menu beside a saved scene lets you edit, reorder or remove it.
 
 **Start scene** applies the selected options. Weather affects the chosen battlemap, or the current VTT map if you leave the map unchanged. Initiative loads the creatures and waits for you to start combat. If an encounter is already in progress, you can leave it in place and start the other parts of the scene. Artwork is previewed before you choose to display it on the player screen.
 
@@ -362,7 +356,7 @@ In the three-dot **Combat options** menu, **Save fight** creates a named copy yo
 - Use the trash button and confirm removal. The last combat clears to an empty tracker. Automatic names renumber from Combat 1, and custom names stay as written. **Undo** brings the fight back. Use **Combat options** to rename or merge fights.
 - On Wayfarer, players see the order of the fight on your screen. If that one hasn't started, they see one that has.
 
-In **Session Notes**, use **Link encounter** to attach a saved encounter. **Start Combat** adds the party and foes to the current roster. **Add to combat** adds only the foes, keeping the current turn during a fight. The tracker and VTT share the same combat. Characters without a recorded level default to level 1. Use **Edit combat stats** in the row menu to correct them without changing the character note.
+Open **Connections** in a session note and use **Link encounter** to attach a saved encounter. **Start Combat** adds the party and foes to the current roster. **Add to combat** adds only the foes, keeping the current turn during a fight. The tracker and VTT share the same combat. Characters without a recorded level default to level 1. Use **Edit combat stats** in the row menu to correct them without changing the character note.
 
 ### Shops
 

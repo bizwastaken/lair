@@ -1,7 +1,3 @@
-<script lang="ts" module>
-  const prepPositions=new Map<string,string|number>();
-</script>
-
 <script lang="ts">
   import {showTool,toolkit} from '../toolkit.svelte';
   import type {Purse} from '../tools/currency';
@@ -42,8 +38,6 @@
   import { isWorldFact,referenceRows } from '../props/reference';
   import type { Field } from '../types';
 
-  import SessionPrep from './SessionPrep.svelte';
-  import {layoutKey,layoutFor,layouts,startAt} from '../prepLayout';
   import PaneButton from './PaneButton.svelte';
   import {noteKey} from '../panes.svelte';
   let { id, secondary = false, popped = false }: { id: string; edit?: boolean; secondary?: boolean; popped?: boolean } = $props();
@@ -62,7 +56,6 @@
   const secrets=$derived(app.settings.showSecrets!==false);
   async function jumpToText(start:number){
     tab='page';
-    section='all';
     await tick();
     editor?.jump(start);
   }
@@ -77,7 +70,6 @@
     referenceOpen=hideProperties;
     void app.setSetting(propertiesKey,!hideProperties).catch(()=>app.notify('Could not save the properties display preference.','error'));
   }
-  let section=$state<string|number>('opening');
   let overImage=$state(false);
   let menu = $state(false);
 
@@ -98,9 +90,6 @@
     confirmDelete = false;
     tab = 'page';
     referenceOpen=false;
-    const session=p&&p.type_id===cardTypeIds(app.types).get('session');
-    const layout=layoutFor(layouts(app.settings[layoutKey]),pid);
-    section=prepPositions.get(pid)??(session&&(layout||app.settings['plainNote.'+pid]!==true)?startAt(p.body,layout):'all');
     showProps = false;editingFact='';
   }
 
@@ -118,10 +107,6 @@
   const ids=$derived(cardTypeIds(app.types));
   const kinds=$derived(new Map([...ids].map(([key,v])=>[v,key])));
   const kind=$derived(kinds.get(page?.type_id??'')??page?.type_id??'');
-  const prep=$derived(kind==='session'&&page?.subtype!=='Scene'&&!app.playerView);
-  $effect(()=>{
-    if(prep&&page?.id===id)prepPositions.set(id,section);
-  });
   const currencies=$derived(kind==='location'?(app.settings.purseV1 as Purse|undefined)?.currencies?.filter(c=>c.nations.includes(id))??[]:[]);
   const settlement=$derived(kind==='location'&&settlements.test(page?.subtype??''));
   const stock=$derived((app.settings.shopsV1 as {id:string;page?:string}[]|undefined)?.find(s=>s.page===page?.id));
@@ -585,9 +570,6 @@
     </header>
 
     <div class="wiki note-width">
-      {#if kind==='session'&&!app.playerView}
-        <SceneRow home={page.parent_id??page.id} id={page.id} open={async to=>{settleName();if(await flush()){if(secondary)app.openSplit(to);else app.openPage(to)}}}/>
-      {/if}
       <div class="art-head">
         <div class="tabs" role="tablist" aria-label="Page sections">
           <button role="tab" aria-selected={tab === 'page'} class:on={tab === 'page'} onclick={() => (tab = 'page')}>Page</button>
@@ -598,17 +580,13 @@
         <textarea class="summary" readonly={locked} rows="1" use:grow bind:value={page.summary} oninput={touch} placeholder="Add a one-line summary" aria-label="Summary"></textarea>
       </div>
 
-      <div class="art-body" class:preparing={prep} class:writing={hideProperties}>
+      <div class="art-body" class:session={kind==='session'} class:writing={hideProperties}>
         <article class="doc">
           {#if ['creature','item'].includes(kind)&&!app.playerView&&tab==='page'}
             {#key page.id}<NoteReference id={page.id} title={page.title} subtype={page.subtype} {kind} choose={!locked}/>{/key}
           {/if}
           {#if stock&&!app.playerView&&tab==='page'}
             <ShopReference id={stock.id}/>
-          {/if}
-          {#if kind==='session'&&!prep&&!app.playerView&&tab==='page'}
-            {#if app.moduleOn('scenes')}{#key page.id}<SessionScenes pageId={page.id} {locked}/>{/key}{/if}
-            <SessionEncounters pageId={page.id} reading={locked}/>
           {/if}
           {#if !hideProperties && showProps && !locked}
             <section class="props">
@@ -645,16 +623,18 @@
 
           <div hidden={tab!=='page'}>
             {#key page.id}
-              {#if prep}
-                <SessionPrep bind:page {locked} {touch} {renderBlock} {openTitle} bind:chosen={section}/>
-              {/if}
-              {#if !prep||section==='all'}
               {#key secrets}<LiveEditor {locked} bind:this={editor} bind:value={page.body} oninput={touch} {renderBlock} onopen={openTitle} />{/key}
-              {/if}
             {/key}
           </div>
           {#if tab==='links'}
             <div class="links">
+              {#if kind==='session'&&!app.playerView}
+                {#key page.id}
+                  <SceneRow home={page.parent_id??page.id} id={page.id} open={async to=>{settleName();if(await flush()){if(secondary)app.openSplit(to);else app.openPage(to)}}}/>
+                  {#if app.moduleOn('scenes')}<SessionScenes pageId={page.id} {locked}/>{/if}
+                  <SessionEncounters pageId={page.id} reading={locked}/>
+                {/key}
+              {/if}
               <ConnectedNotes {locked} jump={jumpToText} local={settlement&&!app.playerView?{page,maps:app.moduleOn('cartography')?[...linkedMaps,...atlas]:[]}:undefined} {kind} pageId={page.id} {relations} links={connected} create={addLinked} {secondary}/>
               {#if !locked}
               <Relations pageId={page.id} bind:relations />
@@ -787,7 +767,7 @@
           </section>
 
           {/if}
-          {#if outline.length && tab === 'page' && !secondary && (!prep||section==='all')}
+          {#if outline.length && tab === 'page' && !secondary}
             {#snippet links()}
               <nav class="outline" aria-label="Contents">
               {#if !hideProperties}<span class="ol-head">Contents</span>{/if}
@@ -1218,13 +1198,13 @@
     .facts table{margin-top:0}
   }
   @container (max-width:760px){
-    .art-body.preparing{gap:14px}
-    :is(.paired,.preparing) .reveal{display:flex;align-items:center;gap:8px;width:100%;padding:10px;color:var(--accent);font-weight:600;background:var(--bg-raised);border:1px solid var(--line)}
-    :is(.paired,.preparing) .infobox:not(.referenceOpen){display:none}
-    :is(.paired,.preparing) .side{gap:0}
-    :is(.paired,.preparing) .infobox :global(.ib-title){display:none}
-    :is(.paired,.preparing) .reveal[aria-expanded=true]{border-bottom:0}
-    :is(.paired,.preparing) .infobox{border-radius:0 0 var(--radius) var(--radius)}
+    .art-body.session{gap:14px}
+    :is(.paired,.session) .reveal{display:flex;align-items:center;gap:8px;width:100%;padding:10px;color:var(--accent);font-weight:600;background:var(--bg-raised);border:1px solid var(--line)}
+    :is(.paired,.session) .infobox:not(.referenceOpen){display:none}
+    :is(.paired,.session) .side{gap:0}
+    :is(.paired,.session) .infobox :global(.ib-title){display:none}
+    :is(.paired,.session) .reveal[aria-expanded=true]{border-bottom:0}
+    :is(.paired,.session) .infobox{border-radius:0 0 var(--radius) var(--radius)}
   }
   @container (max-width:519px){
     .paired .tabs{gap:10px}

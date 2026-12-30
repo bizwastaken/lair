@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseTables, sources, draw, generate } from '../src/lib/tools/rollTables.ts';
 import { roll } from '../src/lib/tools/dice.ts';
-import { BUILTIN_TEMPLATES, sessionLayouts, sessionDefaults, splitSections, templateProps, matchesTemplate } from '../src/lib/templates.ts';
+import { BUILTIN_TEMPLATES, sessionLayouts, sessionDefaults, customiseTemplate, splitSections, templateProps, matchesTemplate } from '../src/lib/templates.ts';
 import { STARTER_TYPES } from '../src/lib/seed.ts';
 import { extractLinks } from '../src/lib/links.ts';
 import { allFields } from '../src/lib/props/fields.ts';
@@ -187,10 +187,27 @@ test('campaign and one-shot sessions share one collection with separate preparat
     assert.deepEqual(sessionDefaults(layout,'1492-01-01',new Date(2026,0,2)),{date:'2026-01-02',status:'Planned','fc-date':'1492-01-01'});
   }
   assert.deepEqual(sessionDefaults({...one,custom:true},'1492-01-01'),{});
-  assert.match(campaign.body,/## Party Review[\s\S]+## Strong Start[\s\S]+## Secrets and Clues[\s\S]+## Next Time/);
-  assert.match(one.body,/## Premise[\s\S]+## Strong Start[\s\S]+## Potential Scenes[\s\S]+### Final scene[\s\S]+## Secrets and Clues[\s\S]+## Important NPCs/);
-  assert.deepEqual(templateProps(one)._fields.map(f=>f.key),['setting','levels','length']);
+  const headings=layout=>splitSections(layout.body).map(s=>s.heading).filter(Boolean);
+  assert.deepEqual(headings(campaign),['## Party Review','## Strong Start','## Scenes','### Major Scenes','### Minor Scenes','## Secrets and Clues','## NPCs','## Locations','## Monsters','## Rewards','## Log','## Next Time']);
+  assert.deepEqual(headings(one),['## Premise','## Opening scene','## Scenes','### Escalation','### Scene 1','## Climax','## Key NPCs','## Secrets and clues','## Puzzle','## Session log']);
+  assert.match(one.body,/> \[!secret\]- Background/);
+  assert.deepEqual(templateProps(one)._fields.map(f=>f.key),['villain','setting','levels','length']);
   assert.ok(matchesTemplate(one,'oneshot'));
+});
+
+test('The standard template editor can omit optional session sections and keep the rest editable',()=>{
+  for(const t of sessionLayouts){
+    const parts=splitSections(t.body);
+    const skip=t.id==='one-shot'?'## Puzzle':'### Minor Scenes';
+    const included=parts.flatMap((s,i)=>s.heading===skip?[]:[i]);
+    const edited=customiseTemplate(t,included,[],[]);
+    assert.ok(t.body.includes(skip));
+    assert.ok(!edited.body.includes(skip));
+    assert.match(edited.body,/^> \[!read-aloud\] Opening/m);
+    assert.match(edited.body,/^- \[ \]/m);
+    assert.match(edited.body,/^## (Next Time|Session log)$/m);
+    if(t.id==='one-shot')assert.match(edited.body,/^> \[!secret\]- Background/m);
+  }
 });
 
 test('callout tab skips empty prompts and keeps exact source positions across comments and repeated blocks',()=>{

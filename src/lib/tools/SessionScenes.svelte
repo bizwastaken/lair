@@ -11,12 +11,9 @@
   import type {Encounter} from './tableMath';
   import type {Mix} from './soundMix';
 
-  /** `scene` shows what one scene of a one-shot starts. `except` leaves out the ones shown that way. */
-  let {pageId,locked,scene,except=[]}:{pageId:string;locked:boolean;scene?:string;except?:string[]}=$props();
+  let {pageId,locked}:{pageId:string;locked:boolean}=$props();
   const groups=$derived((app.settings.sessionScenesV1 as Record<string,Plan[]>|undefined)??{});
   const plans=$derived(groups[pageId]??[]);
-  const same=(a:string,b:string)=>a.trim().toLowerCase()===b.trim().toLowerCase();
-  const shown=$derived(plans.filter(p=>scene===undefined?!except.some(n=>same(n,p.name)):same(p.name,scene)));
   const encounters=$derived((app.settings.encountersV1 as Encounter[]|undefined)??[]);
   const mixes=$derived((app.settings.soundMixes as Mix[]|undefined)??[]);
   let draft=$state<Plan>(),review=$state<Plan>();
@@ -26,7 +23,7 @@
   onDestroy(()=>{live=false});
   const failed=(error:unknown)=>app.notify(error instanceof Error?error.message:String(error),'error');
 
-  async function edit(plan=scene===undefined?newPlan():{...newPlan(),name:scene}){
+  async function edit(plan=newPlan()){
     review=undefined;draft={...plan};issue='';
     if(!app.moduleOn('vtt')&&!plan.battle)return;
     loading=true;
@@ -86,8 +83,8 @@
     };
     showMenu(e,[
       {label:'Edit scene',icon:'pencil',run:()=>edit(p)},
-      ...scene===undefined?[{label:'Move up',disabled:i===0,run:()=>move(i-1)},
-      {label:'Move down',disabled:i===plans.length-1,run:()=>move(i+1)}]:[],
+      {label:'Move up',disabled:i===0,run:()=>move(i-1)},
+      {label:'Move down',disabled:i===plans.length-1,run:()=>move(i+1)},
       {label:'Remove scene',icon:'trash-2',danger:true,confirm:true,run:()=>store(plans.filter(s=>s.id!==p.id)).catch(failed)}
     ]);
   }
@@ -101,15 +98,15 @@
   }
 </script>
 
-{#if shown.length||!locked}
-  <section aria-label={scene===undefined?'Scenes':'What this scene starts'}>
+{#if plans.length||!locked}
+  <section aria-label="Scenes">
     <header>
-      {#if shown.length&&scene===undefined}<h3><Icon name="clapperboard" size={16}/>Scenes</h3>{/if}
-      {#if !locked&&!draft&&!review&&!(scene!==undefined&&shown.length)}<button class="btn small ghost" onclick={()=>edit()}><Icon name="plus" size={14}/>{scene===undefined?'Add scene':'Add a battlemap, fight or music'}</button>{/if}
+      {#if plans.length}<h3><Icon name="clapperboard" size={16}/>Scenes</h3>{/if}
+      {#if !locked&&!draft&&!review}<button class="btn small ghost" onclick={()=>edit()}><Icon name="plus" size={14}/>Add scene</button>{/if}
     </header>
-    {#each shown as plan (plan.id)}
+    {#each plans as plan (plan.id)}
       <div class="row">
-        <div class="name">{#if scene===undefined}<strong>{plan.name}</strong>{/if}<small>{sceneSummary(plan,encounters)}</small></div>
+        <div class="name"><strong>{plan.name}</strong><small>{sceneSummary(plan,encounters)}</small></div>
         {#if !draft&&!review}
           <button class="btn small primary" disabled={busy} onclick={()=>start(plan)}><Icon name="play" size={13}/>Start scene</button>
           {#if !locked}<button class="btn icon ghost" title="Scene options" aria-label={'Options for '+plan.name} onclick={e=>options(e,plan)}><Icon name="ellipsis" size={16}/></button>{/if}
@@ -134,7 +131,7 @@
     {/each}
     {#if draft&&!locked}
       <form class="panel" onsubmit={e=>{e.preventDefault();void save()}}>
-        {#if scene===undefined}<label>Scene name<input class="input" required bind:value={draft.name}/></label>{/if}
+        <label>Scene name<input class="input" required bind:value={draft.name}/></label>
         <div class="fields">
           {#if app.moduleOn('vtt')||draft.battle||draft.weather}
             <label>Battlemap

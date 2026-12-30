@@ -6,7 +6,7 @@ export type Kind='campaign'|'adventure'|'oneshot';
 export const KINDS:{id:Kind;name:string;text:string}[]=[
   {id:'campaign',name:'Campaign',text:'Many sessions, with every tool.'},
   {id:'adventure',name:'Mini adventure',text:'A few sessions, with a shorter dashboard and sidebar.'},
-  {id:'oneshot',name:'One-shot',text:'One evening, with session prep and scenes in a single note.'},
+  {id:'oneshot',name:'One-shot',text:'A single adventure to play in one evening.'},
 ];
 export const kindOf=(settings:Settings):Kind=>KINDS.find(k=>k.id===settings.kind)?.id??'campaign';
 export const kindName=(kind:Kind)=>KINDS.find(k=>k.id===kind)!.name;

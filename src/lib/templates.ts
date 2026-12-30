@@ -3,8 +3,6 @@
 // shows the prompt as italic placeholder text until the section is written.
 
 import { SESSION_BODY } from './seed.ts';
-import {prepSteps} from './sessionPrep.ts';
-import {blankScene} from './oneShot.ts';
 import { kindHelp } from './kindHelp.ts';
 import type { Field } from './types';
 
@@ -238,35 +236,44 @@ const cardTemplates:Template[]=[
 ];
 
 
-// Adapted from TheBadDM's Campaign and One-Shot vaults. Keep only editable
-// Markdown here. Dates, links and encounters use the native session controls.
-// Both formats share the same preparation headings. Timed scenes and the
-// campaign log remain ordinary Markdown inside their respective notes.
-const prepBody=(one:boolean)=>prepSteps.map(step=>{
-  let text=g([[step.label,step.hint]]);
-  if(step.id==='opening')text+='> [!read-aloud] Opening\n> \n\n';
-  if(one&&step.id==='scenes')text+=['Scene 1','Scene 2','Final scene'].map((s,i)=>'### '+s+'\n'+blankScene(i===2)+'\n').join('');
-  return text;
-}).join('');
+// Ordinary notes based on the campaign and one-shot vaults. Dates, threads
+// and other session facts live in the infobox, outside the editable outline.
 export const sessionLayouts: Template[] = [
   {
     id: 'campaign-session', name: 'Campaign session', typeId: 'session', icon: 'book-open',
-    description: 'Prepare the opening, follow the party’s choices and pick up next time.',
-    body: prepBody(false)+g([
-      ['Log', 'Record decisions, discoveries and rewards as you play.'],
-      ['Next Time', 'Where did you stop? What did the party decide to do next?'],
-    ]),
+    description: 'Plan the opening and scenes, then record what happened and where to pick up.',
+    body: g([['Party Review','What might come up for each character tonight?']]) +
+      '## Strong Start\n\n> [!read-aloud] Opening\n> \n\n' +
+      '## Scenes\n\n### Major Scenes\n%%? Where does the scene take place? Who is there, and what stands in the party’s way? %%\n\n' +
+      '### Minor Scenes\n%%? A chance meeting, a detour or a complication. %%\n\n' +
+      '## Secrets and Clues\n\n- [ ] \n\n' +
+      g([
+        ['NPCs','Who might the party meet, and what do they want?'],
+        ['Locations','Link each place and note one memorable detail.'],
+        ['Monsters','Which creatures might the party face?'],
+        ['Rewards','What can the party find or earn?'],
+        ['Log','Record decisions, discoveries and loose ends during play.'],
+        ['Next Time','Where did you stop? What does the party plan to do next?'],
+      ]),
   },
   {
     id: 'one-shot', name: 'One-shot', typeId: 'session', subtype: 'One-shot', icon: 'hourglass',
-    description: 'One adventure, scene by scene, from hook to finale.',
-    fields: [{key:'setting',label:'Setting',kind:'link',ref:'location'},text('levels','Levels'),text('length','Duration')],
-    body: g([
-      ['Premise', 'What is the job, why does the party care, and how long do they have?'],
-    ]) + '> [!secret]- Background\n> \n\n' + prepBody(true) + g([
-      ['If Nobody Stops Them', 'What changes if the party runs out of time?'],
-      ['Log', 'What did the party decide, and how did it end?'],
-    ]),
+    description: 'Outline a single adventure, from the initial hook to the climax.',
+    fields: [{key:'villain',label:'Villain',kind:'link',ref:'character'},{key:'setting',label:'Setting',kind:'link',ref:'location'},text('levels','Levels'),text('length','Duration')],
+    body: g([['Premise','What is happening, and why does the party get involved?']]) +
+      '> [!secret]- Background\n> \n\n' +
+      '## Opening scene\n\n> [!read-aloud] Opening\n> \n\n' +
+      '## Scenes\n\n### Escalation\n%%? What changes as time passes? %%\n\n' +
+      '### Scene 1\n\n- **Location:** \n- **Duration:** \n- **Summary:** \n- **Hints:** \n- **Complications:** \n\n' +
+      g([
+        ['Climax','What does the villain want? What happens if the party succeeds or fails?'],
+        ['Key NPCs','What does the party notice about each person? What do they know?'],
+      ]) +
+      '## Secrets and clues\n\n- [ ] \n\n' +
+      g([
+        ['Puzzle','What can the party find, and what happens if they get it wrong?'],
+        ['Session log','How did the adventure end?'],
+      ]),
   },
 ];
 

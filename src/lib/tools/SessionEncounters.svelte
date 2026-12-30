@@ -7,12 +7,10 @@
   import {type Encounter} from './tableMath';
   import JoinParty from './JoinParty.svelte';
   import Icon from '../components/Icon.svelte';
-  /** `only` shows these encounters instead of the ones linked to the note. */
-  let {pageId,reading:locked,only}:{pageId:string;reading:boolean;only?:string[]}=$props();
-  const reading=$derived(locked||!!only);
+  let {pageId,reading}:{pageId:string;reading:boolean}=$props();
   const all=$derived((app.settings.encountersV1 as Encounter[]|undefined)??[]);
   const links=$derived((app.settings.sessionEncountersV1 as Record<string,string[]>|undefined)??{});
-  const ids=$derived((only??links[pageId]??[]).filter(id=>all.some(e=>e.id===id)));
+  const ids=$derived((links[pageId]??[]).filter(id=>all.some(e=>e.id===id)));
   const available=$derived(all.filter(e=>!ids.includes(e.id)));
   initiative.sync();
   $effect(()=>{if(ids.length)void compendium.load()});
