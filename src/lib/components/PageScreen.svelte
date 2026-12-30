@@ -43,7 +43,7 @@
   import type { Field } from '../types';
 
   import SessionPrep from './SessionPrep.svelte';
-  import {firstSection} from '../sessionPrep';
+  import {layoutKey,layoutFor,layouts,startAt} from '../prepLayout';
   import PaneButton from './PaneButton.svelte';
   import {noteKey} from '../panes.svelte';
   let { id, secondary = false, popped = false }: { id: string; edit?: boolean; secondary?: boolean; popped?: boolean } = $props();
@@ -99,7 +99,8 @@
     tab = 'page';
     referenceOpen=false;
     const session=p&&p.type_id===cardTypeIds(app.types).get('session');
-    section=prepPositions.get(pid)??(session&&app.settings['plainNote.'+pid]!==true?firstSection(p.body):'all');
+    const layout=layoutFor(layouts(app.settings[layoutKey]),pid);
+    section=prepPositions.get(pid)??(session&&(layout||app.settings['plainNote.'+pid]!==true)?startAt(p.body,layout):'all');
     showProps = false;editingFact='';
   }
 

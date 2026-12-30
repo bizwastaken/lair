@@ -14,7 +14,7 @@ export const prepSteps=[
 ] as const;
 
 type Step=typeof prepSteps[number]['id'];
-export interface Section {key:string;label:string;hint:string;index:number}
+export interface Section {key:string;label:string;hint:string;index:number;heading?:string}
 export function prepKey(name:string):Step|undefined{
   const role=roleOf(name);
   if(role==='opening'||role==='scenes'||role==='people'||role==='secrets')return role;
@@ -65,9 +65,11 @@ export function writeSection(body:string,s:Section,value:string){
   if(at<0){
     if(!value.trim())return body;
     const order=(key?:string)=>prepSteps.findIndex(v=>v.id===key);
-    const next=c.parts.findIndex(p=>order(prepKey(p.name))>order(s.key));
+    const rank=order(s.key);
+    const next=rank<0?-1:c.parts.findIndex(p=>order(prepKey(p.name))>rank);
     at=next<0?c.parts.length:next;
-    const added:Part={line:'## '+s.label,name:s.label,text:''};
+    const heading=s.heading??s.label;
+    const added:Part={line:'## '+heading,name:heading,text:''};
     if(!c.parts.length&&!c.lead.trim()){c.lead='';c.bare=true}
     c.parts.splice(at,0,added);
   }

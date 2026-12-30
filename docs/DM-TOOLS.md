@@ -205,7 +205,11 @@ A mini adventure shows the party, sessions and a list of its people, places, cre
 
 Open a session note and use the dropdown above the text to jump to any section. The arrows move between sections. New campaign sessions and one-shots open at **Strong Start**. Returning to a note while Gamemaster is open brings you back to the section you last viewed.
 
-The dropdown follows [Sly Flourish’s eight prep steps](https://slyflourish.com/expanding_each_of_the_eight_steps.html). Choose **Party Review**, **Strong Start**, **Potential Scenes**, **Secrets and Clues**, **Fantastic Locations**, **Important NPCs**, **Relevant Monsters** or **Rewards**. Use only the sections you need. In older notes, selecting a missing section adds nothing until you write in it. Your own headings are listed under **Session notes**. Choose **Full note** to edit headings or read the entire session.
+The dropdown follows [Sly Flourish’s eight prep steps](https://slyflourish.com/expanding_each_of_the_eight_steps.html). Choose **Party Review**, **Strong Start**, **Potential Scenes**, **Secrets and Clues**, **Fantastic Locations**, **Important NPCs**, **Relevant Monsters** or **Rewards**. Use only the sections you need. In older notes, selecting a missing section adds nothing until you write in it. Your own headings also appear in the dropdown. Choose **Full note** to edit headings or read the entire session.
+
+Choose **Edit layout** beside the dropdown in an unlocked session. Drag a section or use its arrows to move it. Click a name to change its label, use the eye to hide or show it, or choose **Add section**. **Edit prompts** changes the guidance in empty sections. **Open at** sets where to start. These changes organise the dropdown without rewriting your note. New sections become headings when you write in them.
+
+**This note only** keeps changes local. **Book default** applies the layout to this note and other sessions in the book without a custom layout. Choose **Use book default** to return a note to the shared layout. To reset the book, choose **Book default**, then **Restore original** and **Save default**. Written sections stay in **Full note**.
 
 **Potential Scenes** can be a short list. For more detail, choose **Add scene**. Open a scene to name it, set its location and duration, or add an alternative route. The arrows follow the available routes. **All scenes** returns to the list. Use the menu beside the scene name to move or remove it.
 

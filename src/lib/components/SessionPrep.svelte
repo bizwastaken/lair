@@ -1,6 +1,8 @@
 <script lang="ts">
   import {tick} from 'svelte';
-  import {sections,readSection,writeSection} from '../sessionPrep';
+  import {readSection,writeSection} from '../sessionPrep';
+  import {layoutKey,layouts,layoutRows,layoutFor,startAt} from '../prepLayout';
+  import PrepLayout from './PrepLayout.svelte';
   import {app} from '../store.svelte';
   import {askName} from '../naming.svelte';
   import {showMenu} from '../contextmenu.svelte';
@@ -22,21 +24,27 @@
     renderBlock:(md:string)=>string;openTitle:(title:string,e:MouseEvent)=>void;
   }=$props();
 
-  const outline=$derived(sections(page.body,chosen==='lead'));
+  let adjusting=$state(false);
+  const layout=$derived(layoutFor(layouts(app.settings[layoutKey]),page.id));
+  const entries=$derived(layoutRows(page.body,layout,chosen==='lead').filter(s=>!s.hidden));
+  const sceneSection=$derived(entries.find(s=>s.key==='scenes'));
+  const opening=$derived(entries.find(s=>s.key==='opening'));
   const steps=$derived(o.steps(page.body)),stops=$derived(steps.flat());
   const branches=$derived(steps.some(s=>s.length>1));
-  const entries=$derived([...outline.prep,...outline.other]);
-  const stop=$derived(stops.find(s=>s.at===chosen));
+  const stop=$derived(sceneSection&&stops.find(s=>s.at===chosen));
   const step=$derived(steps.findIndex(s=>s.some(v=>v.at===chosen)));
-  const section=$derived(entries.find(s=>s.key===chosen)??outline.prep[1]);
-  const at=$derived(stop?.at??(chosen==='all'?'all':section.key));
-  const position=$derived(entries.indexOf(section));
+  const section=$derived(entries.find(s=>s.key===chosen));
+  const at=$derived(stop?.at??section?.key??'all');
+  const position=$derived(section?entries.indexOf(section):-1);
+  $effect(()=>{
+    if(chosen!=='all'&&!stop&&!section)show(startAt(page.body,layout));
+  });
   let bar:HTMLElement;
   function show(v:number|string){
     chosen=v;person='';editing='';
     void tick().then(()=>{if(bar?.getBoundingClientRect().top<42)bar.scrollIntoView({block:'start'})});
   }
-  function typeSection(value:string){write(writeSection(page.body,section,value))}
+  function typeSection(value:string){if(section)write(writeSection(page.body,section,value))}
   function write(body:string){if(body===page.body)return;page.body=body;touch()}
 
   const part=(role:o.Role)=>o.partOf(page.body,role);
@@ -170,28 +178,27 @@
 <!-- To the act before and the one after. A choice of ways is an arrow for each. -->
 {#snippet arrows()}
   <div class="arrows" role="group" aria-label="Before and after">
-    {#if stop&&!from.length}<button class="btn small" title="Back to the strong start" onclick={()=>show('opening')}><Icon name="arrow-left" size={15}/>Strong Start</button>{/if}
+    {#if stop&&!from.length&&opening}<button class="btn small" onclick={()=>show('opening')}><Icon name="arrow-left" size={15}/>{opening.label}</button>{/if}
     {#each from as s (s.at)}<button class="btn small" title={'Back to '+s.name} onclick={()=>show(s.at)}><Icon name="arrow-left" size={15}/><span>{s.name}</span></button>{/each}
     {#each leads.stops as s (s.at)}<button class="btn small" title={'On to '+s.name} onclick={()=>show(s.at)}><span>{s.name}</span><Icon name="arrow-right" size={15}/></button>{/each}
   </div>
 {/snippet}
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-<div class="prep" onclick={follow}>
+<div class="prep" class:inScene={!!stop} onclick={follow}>
   <nav bind:this={bar} aria-label="Session preparation">
     <div class="picker">
       <Icon name="book-open" size={16}/>
       <select aria-label="Session section" value={at} onchange={e=>show(e.currentTarget.selectedOptions[0].dataset.scene!==undefined?Number(e.currentTarget.value):e.currentTarget.value)}>
-        <optgroup label="Session prep">
-          {#each outline.prep as entry}<option value={entry.key}>{entry.label}</option>{/each}
-        </optgroup>
-        {#if stops.length}
+        {#if entries.length}
+          <optgroup label="Session prep">
+            {#each entries as entry}<option value={entry.key}>{entry.label}</option>{/each}
+          </optgroup>
+        {/if}
+        {#if sceneSection&&stops.length}
           <optgroup label="Scenes">
             {#each stops as s}<option data-scene value={s.at}>{s.number} · {s.name}</option>{/each}
           </optgroup>
-        {/if}
-        {#if outline.other.length}
-          <optgroup label="Session notes">{#each outline.other as entry}<option value={entry.key}>{entry.label}</option>{/each}</optgroup>
         {/if}
         <option value="all">Full note</option>
       </select>
@@ -205,7 +212,11 @@
     <div class="space"></div>
     {#if !locked&&(at==='scenes'||stop)}<button class="btn small" onclick={()=>add()}><Icon name="plus" size={14}/>Add scene</button>{/if}
     {#if stop}<button class="btn small ghost" onclick={()=>show('scenes')}>All scenes</button>{/if}
+    {#if !locked}<button class="btn small ghost layout" aria-label="Edit layout" title="Edit layout" onclick={()=>adjusting=true}><Icon name="sliders-horizontal" size={14}/><span>Edit layout</span></button>{/if}
   </nav>
+  {#if adjusting&&!locked}
+    <PrepLayout id={page.id} body={page.body} close={start=>{adjusting=false;if(start)show(start)}}/>
+  {/if}
 
   {#if stop}
     {#key page.id+stop.at}
@@ -236,7 +247,7 @@
       {#if app.moduleOn('scenes')}<div class="starts"><SessionScenes pageId={page.id} {locked} scene={stop.name}/></div>{/if}
       {#if fights.length}<SessionEncounters pageId={page.id} reading only={fights}/>{/if}
     {/key}
-  {:else if at!=='all'}
+  {:else if section}
     {#key at}
       {#if at==='party'}
         {@const party=app.pages.filter(p=>p.type_id===characters&&isPartyMember(p.subtype))}
@@ -260,7 +271,7 @@
       {:else if at==='people'}
         {#if !locked}<button class="btn small ghost" onclick={addPerson}><Icon name="plus" size={14}/>Add a person</button>{/if}
         {#if noted.length}{@render chips(noted)}{/if}
-      {:else if at==='opening'&&stops.length}
+      {:else if at==='opening'&&sceneSection&&stops.length}
         {@render arrows()}
       {/if}
     {/key}
@@ -300,6 +311,8 @@
   .people button{display:flex;align-items:center;gap:7px}
   .facts{margin:8px 0 20px}
   .card{margin:14px 0}
+  @container(max-width:640px){.inScene .layout span{display:none}.inScene .layout{padding-inline:7px}}
+  @container(max-width:460px){.layout span{display:none}.layout{padding-inline:7px}}
   @container(max-width:520px){.picker{flex:1;width:auto;min-width:min(100%,185px)}.space{display:none}}
   .head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 16px;margin-bottom:8px}
   .head h2{margin:0}
