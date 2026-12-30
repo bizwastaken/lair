@@ -52,7 +52,7 @@
   const short=$derived(app.kind!=='campaign');
   const oneshot=$derived.by(()=>{
     if(app.kind!=='oneshot')return;
-    return sessions.find(p=>p.subtype==='One-shot');
+    return sessions.find(p=>p.subtype==='One-shot')??sessions[0];
   });
   const cast=$derived((['character','location','creature','item','quest'] as const).flatMap(key=>{
     const type=app.typeById.get(ids.get(key)??key);
@@ -60,11 +60,6 @@
     const pages=app.pages.filter(p=>p.type_id===type.id&&!(key==='character'&&isPartyMember(p.subtype))).sort((a,b)=>a.title.localeCompare(b.title,undefined,{numeric:true}));
     return [{type,pages}];
   }));
-  function startOneshot(){
-    const t=app.templatesFor(sessionId).find(t=>t.id==='one-shot');
-    const title=app.settings.name??'';
-    void(t?app.createFrom(t,title):app.newPage(sessionId,title,{subtype:'One-shot'}));
-  }
 </script>
 
 {#if app.view.name==='home'&&app.view.board}
@@ -86,7 +81,7 @@
       <div class="bar">
       <nav aria-label="World views">
         {#if app.kind==='oneshot'}
-          <button class="main" onclick={e=>oneshot?app.openPage(oneshot.id,e):startOneshot()} oncontextmenu={e=>{if(oneshot)showMenu(e,pageMenu(oneshot.id))}}><Icon name="hourglass" size={16}/>{oneshot?'Open the one-shot':'Write the one-shot'}</button>
+          <button class="main" onclick={e=>oneshot?app.openPage(oneshot.id,e):app.openGallery(sessionId)} oncontextmenu={e=>{if(oneshot)showMenu(e,pageMenu(oneshot.id))}}><Icon name="hourglass" size={16}/>{oneshot?'Open session':'Prepare session'}</button>
           <button onclick={()=>app.go({name:'notepad'})}><Icon name="feather" size={16}/>Notepad</button>
         {/if}
         {#each screens as [view,label,icon] (view)}

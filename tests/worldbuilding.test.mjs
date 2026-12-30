@@ -180,18 +180,23 @@ test('explicit world overrides work and setting packs stay out of standard gener
 
 test('campaign and one-shot sessions share one collection with separate preparation outlines',()=>{
   const [campaign,one]=sessionLayouts;
+  assert.deepEqual(BUILTIN_TEMPLATES.filter(t=>t.typeId==='session').map(t=>t.name),['Campaign session','Standalone session']);
+  assert.match(campaign.body,/```quests/);
+  assert.equal(one.body.match(/```encounter/g).length,2);
+  assert.match(one.body,/\| What is there \| How they find out \| If they get it wrong \|/);
   for(const layout of sessionLayouts){
+    assert.equal(layout.body.match(/^- \[ \]/gm).length,5);
     assert.equal(layout.typeId,'session');
-    assert.doesNotMatch(layout.body,/attendance|\x60\x60\x60(?:base|encounter)|\{\{date\}\}/i);
-    assert.match(layout.body,/> \[!read-aloud\] Opening/);
+    assert.doesNotMatch(layout.body,/attendance|\x60\x60\x60base|\{\{date\}\}/i);
+    assert.match(layout.body,/> \[!read-aloud\] (Opening|Read aloud)/);
     assert.deepEqual(sessionDefaults(layout,'1492-01-01',new Date(2026,0,2)),{date:'2026-01-02',status:'Planned','fc-date':'1492-01-01'});
   }
   assert.deepEqual(sessionDefaults({...one,custom:true},'1492-01-01'),{});
   const headings=layout=>splitSections(layout.body).map(s=>s.heading).filter(Boolean);
-  assert.deepEqual(headings(campaign),['## Party Review','## Strong Start','## Scenes','### Major Scenes','### Minor Scenes','## Secrets and Clues','## NPCs','## Locations','## Monsters','## Rewards','## Log','## Next Time']);
+  assert.deepEqual(headings(campaign),['## Quest Board','## Party Review','## Strong Start','## Scenes','### Major Scenes','### Minor Scenes','## Secrets and Clues','## NPCs','## Locations','## Downtime','## Monsters','## Rewards','## Log','## Next Time']);
   assert.deepEqual(headings(one),['## Premise','## Opening scene','## Scenes','### Escalation','### Scene 1','## Climax','## Key NPCs','## Secrets and clues','## Puzzle','## Session log']);
   assert.match(one.body,/> \[!secret\]- Background/);
-  assert.deepEqual(templateProps(one)._fields.map(f=>f.key),['villain','setting','levels','length']);
+  assert.deepEqual(templateProps(one)._fields.map(f=>f.key),['setting','levels','length']);
   assert.ok(matchesTemplate(one,'oneshot'));
 });
 
@@ -203,7 +208,7 @@ test('The standard template editor can omit optional session sections and keep t
     const edited=customiseTemplate(t,included,[],[]);
     assert.ok(t.body.includes(skip));
     assert.ok(!edited.body.includes(skip));
-    assert.match(edited.body,/^> \[!read-aloud\] Opening/m);
+    assert.match(edited.body,/^> \[!read-aloud\] (Opening|Read aloud)/m);
     assert.match(edited.body,/^- \[ \]/m);
     assert.match(edited.body,/^## (Next Time|Session log)$/m);
     if(t.id==='one-shot')assert.match(edited.body,/^> \[!secret\]- Background/m);

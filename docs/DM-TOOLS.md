@@ -129,7 +129,7 @@ Use **Add linked note** in the **Connections** tab of a location, faction or cha
 
 In the **Connections** tab, choose **Add linked note → Link existing note** on a character, location or faction. Find the other note and select the relationship. For example, select **Has resident** on a town and the character will show **Lives in**. For a tavern, choose **Contains** on the town or **Located in** on the tavern. Use **Based in** on a guild to add it to a settlement’s local factions.
 
-The **Connections** tab lets you add or remove relationships for all note types. Choose **Custom** for your own label. A relationship uses note IDs and survives a rename. It does not change either note’s text or infobox. Removing a relationship leaves independent links in properties or text intact.
+For notes other than sessions, the **Connections** tab lets you add or remove relationships. Choose **Custom** for your own label. A relationship uses note IDs and survives a rename. It does not change either note’s text or infobox. Removing a relationship leaves independent links in properties or text intact.
 
 Link a character in a session note with [[Character name]] to include that session in the character’s appearances. Dated sessions appear newest first using the campaign calendar. Scenes appear separately. Hover over a linked note for its summary or an extract and up to three worldbuilding facts.
 
@@ -187,7 +187,7 @@ Hover over a sidebar page or wiki link to preview it. Pin a page from its header
 
 ## Dashboard
 
-Choose **New Session** under **Session Notes** for a Campaign session, One-shot or short Session log. Each template opens as an ordinary note. Edit headings, fold sections or jump to them from **Contents**.
+Choose **New Session** under **Session Notes** to start with **Campaign session** or **Standalone session**. Both are available in every book. Each opens as a full-width note. Fold sections or move them by dragging the handle on a heading.
 
 The campaign Dashboard shows the party, calendar and table tools, with Threads across the bottom. Use the sidebar for **Cartography** and **VTT**. Scroll inside Threads to browse longer lists or expand the panel for a full page.
 
@@ -203,9 +203,11 @@ A mini adventure shows the party, sessions and a list of its people, places, cre
 
 ### Session notes
 
-**Campaign session** starts with a party review and a read-aloud opening. Use **Major Scenes** for the main events and **Minor Scenes** for optional encounters. Keep a checklist of secrets and clues, link people, places and monsters, and note possible rewards. Write down decisions in **Log** and where to resume in **Next Time**. Link active threads in the infobox.
+**Campaign session** starts with **Quest Board**, which lists open threads with their status and goal. Under **Party Review**, choose **Add party** for a linked line per character. This skips characters already listed. Write a read-aloud opening in **Strong Start**. Use **Major Scenes** for the main events and **Minor Scenes** for optional encounters. Keep a checklist of secrets and clues, link people, places and monsters, and note possible rewards. Write down decisions in **Log** and where to resume in **Next Time**. Use **⋯ → Session details** for the summary, dates, status and linked threads.
 
-**Write the one-shot** on the Dashboard opens a single note for the evening. Start with the premise, private background and opening scene. Under **Scenes**, describe how events escalate. Duplicate the first scene as needed. Finish with the climax, key NPCs, clues, an optional puzzle and a session log.
+**Standalone session** prepares a complete adventure. In a one-shot book, **Prepare session** opens the same template picker. Start with the premise, private background and opening scene. Under **Scenes**, describe how events escalate. Duplicate the first scene as needed. Finish with the climax, key NPCs, clues, an optional puzzle and a session log.
+
+In an encounter, select **Add creature** and start typing a creature’s name. Choose a match and change the number before the name for multiple foes. Move outside the block to see the creature’s stats and combat controls. Use the pencil to edit it again, or type **/encounter** on a new line to insert another encounter.
 
 Add or remove headings directly in the note. Changes to a template only affect new notes.
 
@@ -246,11 +248,11 @@ Press Ctrl + Enter in the writing, or click **Turn into a note**. Choose a new n
 
 ### Session Notes
 
-The campaign and one-shot templates start with the status Planned, today’s date and the current in-world date. Change its status to Played afterwards. Both dates can be edited. Open **Session Notes** for a chronological table of session titles, summaries and dates. Expand it in the sidebar for a single list. The short **Session log** uses **Log**, **Learned**, **Gained** and **Next Time**.
+Both session templates start with the status Planned, today’s date and the current in-world date. Change its status to Played afterwards. Both dates can be edited. Open **Session Notes** for a chronological table of session titles, summaries and dates. Expand it in the sidebar for a single list.
 
 ### Scenes
 
-In a session note, open **Connections** and choose **Add scene**. Give the scene a name and choose any combination of a VTT battlemap, weather, a saved encounter, a Soundbar set list and player artwork. Select **Save scene**. The menu beside a saved scene lets you edit, reorder or remove it.
+In a session note, open **⋯ → Scenes and encounters** and choose **Add scene**. Give the scene a name and choose any combination of a VTT battlemap, weather, a saved encounter, a Soundbar set list and player artwork. Select **Save scene**. The menu beside a saved scene lets you edit, reorder or remove it.
 
 **Start scene** applies the selected options. Weather affects the chosen battlemap, or the current VTT map if you leave the map unchanged. Initiative loads the creatures and waits for you to start combat. If an encounter is already in progress, you can leave it in place and start the other parts of the scene. Artwork is previewed before you choose to display it on the player screen.
 
@@ -356,7 +358,7 @@ In the three-dot **Combat options** menu, **Save fight** creates a named copy yo
 - Use the trash button and confirm removal. The last combat clears to an empty tracker. Automatic names renumber from Combat 1, and custom names stay as written. **Undo** brings the fight back. Use **Combat options** to rename or merge fights.
 - On Wayfarer, players see the order of the fight on your screen. If that one hasn't started, they see one that has.
 
-Open **Connections** in a session note and use **Link encounter** to attach a saved encounter. **Start Combat** adds the party and foes to the current roster. **Add to combat** adds only the foes, keeping the current turn during a fight. The tracker and VTT share the same combat. Characters without a recorded level default to level 1. Use **Edit combat stats** in the row menu to correct them without changing the character note.
+Open **⋯ → Scenes and encounters** in a session note and use **Link encounter** to attach a saved encounter. **Start Combat** adds the party and foes to the current roster. **Add to combat** adds only the foes, keeping the current turn during a fight. The tracker and VTT share the same combat. Characters without a recorded level default to level 1. Use **Edit combat stats** in the row menu to correct them without changing the character note.
 
 ### Shops
 

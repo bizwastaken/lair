@@ -49,13 +49,14 @@ export function missingFactionKinds(existing:string[]){
   return factionExpansion.filter(k=>!known.has(k.toLowerCase()));
 }
 
-export const SESSION_BODY = '## Log\n%%? What happened at the table? %%\n\n## Learned\n%%? Which clues changed the party’s plans? %%\n\n## Gained\n%%? What did the party gain or lose? %%\n\n## Next Time\n%%? Where will the next session begin? %%\n\n';
+export const SESSION_BODY = '';
+const logBody = '## Log\n%%? What happened at the table? %%\n\n## Learned\n%%? Which clues changed the party’s plans? %%\n\n## Gained\n%%? What did the party gain or lose? %%\n\n## Next Time\n%%? Where will the next session begin? %%\n\n';
 const previousSessionBody = '## Party Review\n\n- \n\n## Strong Start\n\n\n\n## Scenes\n\n### Major Scenes\n\n#### \n\n### Minor Scenes\n\n#### \n\n## Secrets and Clues\n\n- [ ] \n';
 
 // Leave existing notes and custom templates untouched.
 export function starterBody(type:PageType|undefined,session:boolean){
   const body=type?.body_template??'';
-  return session && body.replaceAll('\r\n','\n').trimEnd()===previousSessionBody.trimEnd()?SESSION_BODY:body;
+  return session && [previousSessionBody,logBody].some(old=>body.replaceAll('\r\n','\n').trimEnd()===old.trimEnd())?SESSION_BODY:body;
 }
 
 const KNOWN:Field={key:'known',label:'Party knows',kind:'checkbox'};

@@ -2,7 +2,6 @@
 // Obsidian and Lair's reader both hide %% comments, and the guided editor
 // shows the prompt as italic placeholder text until the section is written.
 
-import { SESSION_BODY } from './seed.ts';
 import { kindHelp } from './kindHelp.ts';
 import type { Field } from './types';
 
@@ -236,44 +235,71 @@ const cardTemplates:Template[]=[
 ];
 
 
-// Ordinary notes based on the campaign and one-shot vaults. Dates, threads
-// and other session facts live in the infobox, outside the editable outline.
+// Stable IDs preserve template preferences in existing books. Both outlines
+// create ordinary session notes, regardless of the book's length.
 export const sessionLayouts: Template[] = [
   {
     id: 'campaign-session', name: 'Campaign session', typeId: 'session', icon: 'book-open',
-    description: 'Plan the opening and scenes, then record what happened and where to pick up.',
-    body: g([['Party Review','What might come up for each character tonight?']]) +
-      '## Strong Start\n\n> [!read-aloud] Opening\n> \n\n' +
-      '## Scenes\n\n### Major Scenes\n%%? Where does the scene take place? Who is there, and what stands in the party’s way? %%\n\n' +
-      '### Minor Scenes\n%%? A chance meeting, a detour or a complication. %%\n\n' +
-      '## Secrets and Clues\n\n- [ ] \n\n' +
-      g([
-        ['NPCs','Who might the party meet, and what do they want?'],
-        ['Locations','Link each place and note one memorable detail.'],
-        ['Monsters','Which creatures might the party face?'],
-        ['Rewards','What can the party find or earn?'],
-        ['Log','Record decisions, discoveries and loose ends during play.'],
-        ['Next Time','Where did you stop? What does the party plan to do next?'],
-      ]),
+    description: 'Review open quests and the party, plan scenes and clues, then record what comes next.',
+    body: "## Quest Board\n%%? Every quest still open. Link tonight’s threads in Session details. %%\n\n" +
+      "```quests\n```\n\n" +
+      "## Party Review\n%%? One line each: what tonight could hold for them. %%\n\n" +
+      "- [[]] – \n\n" +
+      "## Strong Start\n%%? Open in the middle of something. %%\n\n" +
+      "> [!read-aloud] Opening\n> \n\n" +
+      "## Scenes\n\n" +
+      "### Major Scenes\n%%? One or two the session hangs on. A short description of the location, then a few words a line: the problem, who's there, clues that could come out, what could go sideways, what they could gain. %%\n\n" +
+      "#### Scene 1\n\n" +
+      "> [!location] Location\n> \n\n" +
+      "- **Problem:** \n- **Who's there:** \n- **Clues:** \n- **Twist:** \n- **Reward:** \n\n" +
+      "### Minor Scenes\n%%? Drop-ins for when the party wanders or the table needs a change. Keep them short. %%\n\n" +
+      "#### Scene 1\n\n" +
+      "> [!location] Location\n> \n\n" +
+      "- **Problem:** \n- **Who's there:** \n- **Clues:** \n- **Twist:** \n- **Reward:** \n\n" +
+      "## Secrets and Clues\n%%? Five to ten, not tied to a scene. Take them from the quests' Secrets. Tick them as they come out. %%\n\n" +
+      "- [ ] \n- [ ] \n- [ ] \n- [ ] \n- [ ] \n\n" +
+      "## NPCs\n%%? Who they might meet, one line each: what they want. %%\n\n" +
+      "- [[]] – \n\n" +
+      "## Locations\n%%? Where they might go, one line each: three things that stand out. %%\n\n" +
+      "- [[]] – \n\n" +
+      "## Downtime\n%%? What happens between sessions: training, crafting, work, research. %%\n\n" +
+      "- \n\n" +
+      "## Monsters\n%%? What they might fight tonight. Link the stat blocks. %%\n\n" +
+      "- [[]] – \n\n" +
+      "## Rewards\n%%? Treasure and magic items they could find. %%\n\n" +
+      "- \n\n" +
+      "## Log\n%%? During play: names you made up, choices they made, loot they took. %%\n\n" +
+      "- \n\n" +
+      "## Next Time\n%%? Where you stopped, and what the party plans next. %%\n\n" +
+      "- \n\n",
   },
   {
-    id: 'one-shot', name: 'One-shot', typeId: 'session', subtype: 'One-shot', icon: 'hourglass',
-    description: 'Outline a single adventure, from the initial hook to the climax.',
-    fields: [{key:'villain',label:'Villain',kind:'link',ref:'character'},{key:'setting',label:'Setting',kind:'link',ref:'location'},text('levels','Levels'),text('length','Duration')],
-    body: g([['Premise','What is happening, and why does the party get involved?']]) +
-      '> [!secret]- Background\n> \n\n' +
-      '## Opening scene\n\n> [!read-aloud] Opening\n> \n\n' +
-      '## Scenes\n\n### Escalation\n%%? What changes as time passes? %%\n\n' +
-      '### Scene 1\n\n- **Location:** \n- **Duration:** \n- **Summary:** \n- **Hints:** \n- **Complications:** \n\n' +
-      g([
-        ['Climax','What does the villain want? What happens if the party succeeds or fails?'],
-        ['Key NPCs','What does the party notice about each person? What do they know?'],
-      ]) +
-      '## Secrets and clues\n\n- [ ] \n\n' +
-      g([
-        ['Puzzle','What can the party find, and what happens if they get it wrong?'],
-        ['Session log','How did the adventure end?'],
-      ]),
+    id: 'one-shot', name: 'Standalone session', typeId: 'session', icon: 'hourglass',
+    description: 'Plan a complete adventure with timed scenes, encounters, a climax and an optional puzzle.',
+    fields: [{key:'setting',label:'Setting',kind:'link',ref:'location'},text('levels','Levels'),text('length','Duration')],
+    body: "## Premise\n%%? What the players are told before you start: the job, the setting and the tone. %%\n\n" +
+      "> [!abstract] Premise\n> %%? One or two sentences, e.g. \"Free a captive pegasus from a night hag before midnight.\" %%\n\n" +
+      "- **Party involvement:** \n\n" +
+      "> [!secret]- Background\n> %%? What really happened before the party arrived. %%\n\n" +
+      "## Opening scene\n%%? Read this to start the session. Open in the middle of the action. %%\n\n" +
+      "> [!read-aloud] Read aloud\n> %%? Two or three sentences. %%\n\n" +
+      "## Scenes\n%%? Three to five scenes from the opening to the climax, with a rough duration for each. Copy the scene below for each one, and cut one if you run long. %%\n\n" +
+      "### Escalation\n%%? What the opposition does if the party does nothing. %%\n\n" +
+      "- **At the start:** \n- **Midway:** \n- **Climax:** \n\n" +
+      "### Scene 1\n\n" +
+      "- **Location:** [[]]\n- **Duration:** 30 min\n- **Summary:** \n- **Hints:** \n- **Complications:** \n\n" +
+      "```encounter\nname: Scene 1\ncreatures:\n  - 1: \n```\n\n" +
+      "## Climax\n%%? Write this first. Every scene leads here. %%\n\n" +
+      "- **Setup:** \n- **Opposition:** \n- **Tactics:** \n- **Success:** \n- **Failure:** \n- **Rewards:** \n\n" +
+      "```encounter\nname: Final fight\ncreatures:\n  - 1: \n```\n\n" +
+      "## Key NPCs\n%%? Names, one thing to notice, what they know and the DCs. %%\n\n" +
+      "- [[]] – **You notice:**  – **Knows:** \n\n" +
+      "## Secrets and clues\n%%? Five to ten things the party could learn, wherever they go. Tick them as they come out. %%\n\n" +
+      "- [ ] \n- [ ] \n- [ ] \n- [ ] \n- [ ] \n\n" +
+      "## Puzzle\n%%? Optional. What is there, and each way the party could find out. %%\n\n" +
+      "| What is there | How they find out | If they get it wrong |\n| --- | --- | --- |\n| | | |\n| | | |\n\n" +
+      "## Session log\n%%? Quick notes during play: names you made up, choices they made, loot they took. %%\n\n" +
+      "- \n\n",
   },
 ];
 
@@ -402,17 +428,6 @@ export const BUILTIN_TEMPLATES: Template[] = [
   },
   ...sessionLayouts,
   {
-    id: 'scene', name: 'Playable scene', typeId: 'session', subtype: 'Scene', icon: 'swords',
-    description: 'Prepare one encounter with several ways through.',
-    fields: [links('locations', 'Locations', 'location'), links('cast', 'Cast', 'character'), links('creatures', 'Creatures', 'creature'), links('next', 'Possible exits')],
-    body: '> [!read-aloud] Opening\n> \n\n' + g([
-      ['At stake', 'What is changing right now? What happens if nobody intervenes?'],
-      ['Cast', 'What does each participant want in this moment?'],
-      ['Ways through', 'What can be negotiated, discovered, bypassed or fought?'],
-      ['Exits', 'Which choice points to which person, place or scene?'],
-    ]) + '> [!secret]- Behind the screen\n> ',
-  },
-  {
     id: 'roll-table', name: 'Roll table', typeId: 'lore', subtype: 'Roll table', icon: 'list-ordered',
     description: 'A list you roll on, such as names or weather. Sidekick can roll it for you.',
     body: g([
@@ -490,11 +505,6 @@ export const BUILTIN_TEMPLATES: Template[] = [
     ]),
   },
   {
-    id: 'session', name: 'Session log', typeId: 'session',
-    description: 'Record what happened, what changed and where to resume.',
-    body: SESSION_BODY,
-  },
-  {
     id: 'item', name: 'Magic item', typeId: 'item',
     description: 'A magic item: what it looks like, what it does and where it came from.',
     body: g([
@@ -563,7 +573,7 @@ export function customiseTemplate(t: Template, sections: number[], keys: string[
 export function matchesTemplate(t: Template, query: string) {
   const terms = [t.name, t.description, t.subtype, t.typeId, ...(t.fields ?? []).map((f) => f.label),
     ...splitSections(t.body).map((s) => s.heading)].join(' ').toLowerCase();
-  return query.trim().toLowerCase().split(/\s+/).every(word => terms.includes(word) || (t.id==='one-shot' && word==='oneshot'));
+  return query.trim().toLowerCase().split(/\s+/).every(word => terms.includes(word) || (t.id==='one-shot' && ['oneshot','one-shot'].includes(word)));
 }
 
 // ----- sections, for the guided editor -----

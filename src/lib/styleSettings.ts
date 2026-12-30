@@ -26,7 +26,7 @@ export interface VaultStyle {
 export const defaults:VaultStyle={
   cartography:mapLook(),
   theme:'parchment',palette:'quiet',ink:'manuscript',cards:'paper',accent:'',corners:'soft',
-  headings:'underline',callouts:'tint',sans:false,body:'sans',size:16,spacing:1.65,
+  headings:'underline',callouts:'tint',sans:false,body:'serif',size:16,spacing:1.65,
   width:700,boxWidth:300,hints:true,calm:false,artwork:'always'
 };
 

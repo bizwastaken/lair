@@ -2,6 +2,9 @@
   // The page body: always editable, Obsidian-style live preview.
   // Type [[ to link a page, / at the start of a line for blocks.
   import { mount,unmount,onMount } from 'svelte';
+  import QuestBoard from './QuestBoard.svelte';
+  import SessionEncounters from '../tools/SessionEncounters.svelte';
+  import {compendium} from '../tools/compendium.svelte';
   import {headingTools,reveal} from './headingTools';
   import { Annotation, Compartment, EditorState, Prec, StateEffect } from '@codemirror/state';
   import { EditorView, keymap, placeholder as ph, drawSelection } from '@codemirror/view';
@@ -12,6 +15,7 @@
   import { tags as t } from '@lezer/highlight';
   import { calloutBlocks } from '../callouts';
   import { app } from '../store.svelte';
+  import type {PageSummary} from '../types';
   import { api } from '../api';
   import { extractLinks, unlinkable } from '../links';
   import { pastedPictures, pictureLines, preparePicture } from './pastePicture';
@@ -162,7 +166,9 @@
     renderBlock,
     onopen,
     locked=false,
+    reviewParty,
   }: {
+    reviewParty?:PageSummary[];
     locked?: boolean;
     value?: string;
     oninput?: () => void;
@@ -174,6 +180,7 @@
   let host: HTMLDivElement;
   let view: EditorView | undefined;
 
+  const encounter='```encounter\nname: Encounter\ncreatures:\n  - 1: \n```';
   const BLOCKS = [
     { label: 'Heading', detail: 'Section title', text: '## ' },
     { label: 'Subheading', detail: 'Smaller title', text: '### ' },
@@ -191,6 +198,15 @@
   ];
 
   function complete(ctx: CompletionContext) {
+    const creature=reviewParty&&ctx.matchBefore(/^\s*- +\d+: *[^\n]*/);
+    const fence=creature&&syntaxTree(ctx.state).resolveInner(ctx.pos,-1).parent;
+    if(creature&&fence?.name==='FencedCode'&&ctx.state.doc.lineAt(fence.from).text==='```encounter'){
+      const prefix=creature.text.match(/^\s*- +\d+: */)![0];
+      const term=creature.text.slice(prefix.length);
+      const matches=term?compendium.search(term,['monster']):compendium.entries.filter(e=>e.kind==='monster').slice(0,30);
+      const names=[...new Set(matches.map(e=>e.name))];
+      return {from:creature.from+prefix.length,options:names.map(label=>({label,detail:'Creature'})),filter:false};
+    }
     const link = ctx.matchBefore(/\[\[[^\]\n]*/);
     if (link) {
       const q = link.text.slice(2).toLowerCase();
@@ -222,13 +238,17 @@
     if(!slash)return null;
     const q=slash[2].trim().toLowerCase();
     const aliases:Record<string,string>={Heading:'h2 title',Subheading:'h3 title',Checklist:'task todo box',Secret:'dm hidden', 'Read aloud':'narration boxed', 'Link a note':'wiki page', 'Roll table':'dice', 'Skill check':'dc', 'Bullet list':'unordered'};
-    const options:Completion[]=BLOCKS.filter(b=>[b.label,b.detail,aliases[b.label]].join(' ').toLowerCase().includes(q))
+    const blocks=reviewParty?[...BLOCKS,{label:'Encounter',detail:'Add creatures to a session',text:encounter,cursor:encounter.lastIndexOf('\n')}]:BLOCKS;
+    const options:Completion[]=blocks.filter(b=>[b.label,b.detail,aliases[b.label]].join(' ').toLowerCase().includes(q))
       .sort((a,b)=>Number(b.label.toLowerCase().startsWith(q))-Number(a.label.toLowerCase().startsWith(q)))
       .map(b=>({
         label:b.label,detail:b.detail,
         apply:(v,_c,f,to)=>{
           const anchor=f+(('cursor' in b && b.cursor) || b.text.length);
           v.dispatch({changes:{from:f,to,insert:b.text},selection:{anchor},scrollIntoView:true});
+          if(b.label==='Encounter')void compendium.load().then(()=>{
+            if(v.dom.isConnected&&v.hasFocus&&v.state.selection.main.head===anchor)startCompletion(v);
+          });
           if(b.text.endsWith('[['))startCompletion(v);
         }
       }));
@@ -299,6 +319,11 @@
           autocompletion({ override: [complete], icons: false,activateOnTypingDelay:45,interactionDelay:20 }),
           ph(placeholder),
           livePreview({
+            party:()=>reviewParty,
+            mountBlock:(target,data,edit)=>{
+              const block=data==='quests'?mount(QuestBoard,{target}):mount(SessionEncounters,{target,props:{inline:data,reading:true,edit}});
+              return ()=>{void unmount(block)};
+            },
             exists: (title) => app.pageByTitle.has(title.toLowerCase()),
             asset: (src) => app.asset(src),
             renderBlock,
@@ -376,6 +401,7 @@
   const missing=$derived(extractLinks(value,{}).filter(t=>!app.pageByTitle.has(t)).join('|'));
   $effect(()=>{
     void missing;
+    void reviewParty;
     view?.dispatch({effects:redraw.of(null)});
   });
 
@@ -454,7 +480,38 @@
     color: var(--ink-4);
     font-style: italic;
   }
-  /* Headings read like a wiki article: serif section titles over a hairline, smaller sub-sections. */
+  :global(html[data-headings=underline]) .live :global(.cm-line.cm-h:is(.cm-h2,.cm-h3)){
+    padding-bottom:9px;
+    border-bottom:2px solid color-mix(in srgb,currentColor 58%,transparent);
+    font-size:1.48em;
+    font-weight:600;
+  }
+  :global(html[data-headings=underline]) .live :global(.cm-h:is(.cm-h2,.cm-h3)::after){
+    content:"";position:absolute;bottom:4px;left:0;width:85%;height:4px;
+    background:currentColor;pointer-events:none;
+  }
+  :global(html[data-headings=underline]) .live :global(.cm-h.cm-h3::after){width:65%}
+  .live :global(.cm-line.cm-list-item){padding-left:clamp(1.75em,3.5%,3.5em);text-indent:-1.2em}
+  .live :global(.cm-list-item > *){text-indent:0}
+  .live :global(.cm-dc){
+    color:var(--accent);font-weight:650;background:var(--accent-soft);white-space:nowrap;
+    padding:0 .25em;border-radius:var(--radius-sm);border:1px solid color-mix(in srgb,var(--accent) 42%,transparent)
+  }
+  .live :global(.cm-session-block){white-space:normal;cursor:default}
+  .live :global(.cm-link-slot){font:500 .88em var(--font-ui);color:var(--link);border-bottom:1px dashed currentColor}
+  .live :global(.cm-add-party){margin-left:14px;vertical-align:middle;letter-spacing:normal;font:500 13px var(--font-ui)}
+  .live :global(.cm-line.cm-review-head),.live :global(.cm-line.cm-review-detail){padding-left:48px}
+  .live :global(.cm-line.cm-review-head){position:relative;padding-block:8px;min-height:46px}
+  .live :global(.cm-line.cm-review-head:has(+ .cm-review-detail)){padding-bottom:0;min-height:0}
+  .live :global(.cm-line.cm-review-detail){padding-bottom:6px}
+  .live :global(:is(.cm-review-head,.cm-review-detail) + .cm-review-head){border-top:1px solid var(--line)}
+  .live :global(.cm-review-portrait){
+    position:absolute;left:2px;top:6px;display:grid;place-items:center;width:34px;height:34px;
+    overflow:hidden;border-radius:50%;color:var(--accent);background:var(--accent-soft);font:600 13px var(--font-ui)
+  }
+  .live :global(.cm-review-portrait img){position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+  .live :global(.cm-review-head .cm-wikilink){font-weight:650}
+  .live :global(.cm-review-label){color:var(--ink-2);font-style:italic}
   .live :global(.cm-h) {
     font-family: var(--font-display);
     font-weight: 500;
@@ -529,9 +586,7 @@
     text-decoration-style: dashed;
   }
   .live :global(.cm-bullet) {
-    color: var(--ink-4);
-    display: inline-block;
-    width: 1em;
+    color:var(--accent);display:inline-block;font-size:.65em;width:1.4em;vertical-align:.14em
   }
   .live :global(.cm-check) {
     margin-right: 4px;

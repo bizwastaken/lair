@@ -67,8 +67,8 @@
     };
     if (type.id===cardTypeIds(app.types).get('session')) {
       const first=app.kind==='oneshot'?'one-shot':'campaign-session';
-      const ordered=[...list].sort((a,b)=>Number(b.id===first)-Number(a.id===first)||Number(a.id==='scene')-Number(b.id==='scene'));
-      if (blank.body.trim()===SESSION_BODY.trim()&&(ordered.length||query.trim())||app.kind==='oneshot'&&ordered.length) return ordered;
+      const ordered=[...list].sort((a,b)=>Number(b.id===first)-Number(a.id===first));
+      if (blank.body.trim()===SESSION_BODY) return ordered;
       blank.name='Default session';
       blank.description='Use the session layout set in this campaign.';
       return matchesTemplate(blank,query) ? [...ordered,blank] : ordered;
@@ -136,7 +136,7 @@
             {/each}
           </section>
           {#if current.fields?.length}<section>
-            <h3>Infobox</h3>
+            <h3>{current.typeId===session?'Session details':'Infobox'}</h3>
             <p class="muted">The page type keeps its usual properties.</p>
             {#each current.fields ?? [] as f}
               <label><input type="checkbox" value={f.key} bind:group={fields} />{f.label}</label>
@@ -216,7 +216,7 @@
           {#if selected.description&&(selected.custom||selected.typeId!==session)}<p class="about">{selected.description}</p>{/if}
           {#if props.length}
             <details open={selected.typeId!==session}>
-              <summary>Infobox · {props.length} fields</summary>
+              <summary>{selected.typeId===session?'Session details':'Infobox'} · {props.length} fields</summary>
               <div class="props">{#each props as name}<span>{name}</span>{/each}</div>
             </details>
           {/if}

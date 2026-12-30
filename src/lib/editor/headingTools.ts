@@ -4,7 +4,7 @@ import {codeFolding,foldState,foldEffect,foldedRanges,unfoldEffect} from '@codem
 import {isolateHistory} from '@codemirror/commands';
 import {headings,reorder,type Heading} from './sections';
 
-const outline=StateField.define<Heading[]>({
+export const outline=StateField.define<Heading[]>({
   create:s=>headings(s.doc.toString()),
   update:(list,tr)=>tr.docChanged?headings(tr.newDoc.toString()):list
 });

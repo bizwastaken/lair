@@ -5,9 +5,16 @@ import {calloutHint,calloutKind,noteCallouts} from '../callouts';
 
 import { EditorState, StateEffect, StateField, type Range } from '@codemirror/state';
 import { Decoration, EditorView, WidgetType, type DecorationSet } from '@codemirror/view';
-import { ensureSyntaxTree } from '@codemirror/language';
+import { ensureSyntaxTree,foldedRanges,unfoldEffect } from '@codemirror/language';
+import {startCompletion} from '@codemirror/autocomplete';
+import type {PageSummary} from '../types';
+import {outline} from './headingTools';
+import {reviewEntries,addReviewMembers,initials} from './partyReview';
+import {sessionBlock,type InlineEncounter} from './sessionBlock';
 
 export interface LiveOptions {
+  party?:()=>PageSummary[]|undefined;
+  mountBlock?:(target:HTMLElement,data:InlineEncounter|'quests',edit?:()=>void)=>()=>void;
   /** Is there a page with this title? */
   exists: (title: string) => boolean;
   /** Loadable URL for an image path. */
@@ -29,11 +36,89 @@ function tvButton(run: () => void) {
 
 const IMAGE = /\.(png|jpe?g|gif|webp|svg|avif)$/i;
 
+class Portrait extends WidgetType {
+  constructor(readonly label:string,readonly src:string){super()}
+  eq(o:Portrait){return o.label===this.label&&o.src===this.src}
+  toDOM(view:EditorView){
+    const doc=view.dom.ownerDocument;
+    const icon=doc.createElement('span');
+    icon.className='cm-review-portrait';
+    icon.setAttribute('aria-hidden','true');
+    icon.textContent=initials(this.label);
+    if(this.src){
+      const img=doc.createElement('img');
+      img.alt='';
+      img.onerror=()=>img.remove();
+      img.src=this.src;
+      icon.append(img);
+    }
+    return icon;
+  }
+}
+
+class AddParty extends WidgetType {
+  constructor(readonly change:NonNullable<ReturnType<typeof addReviewMembers>>){super()}
+  eq(o:AddParty){return o.change.from===this.change.from&&o.change.to===this.change.to&&o.change.insert===this.change.insert}
+  toDOM(view:EditorView){
+    const b=view.dom.ownerDocument.createElement('button');
+    b.type='button';
+    b.className='cm-add-party btn small ghost';
+    b.textContent='+ Add party';
+    const {from,to,insert,anchor,missing}=this.change;
+    b.title='Add '+missing.join(', ');
+    b.onclick=()=>{
+      const effects:StateEffect<unknown>[]=[];
+      foldedRanges(view.state).between(from,to,(a,b)=>{effects.push(unfoldEffect.of({from:a,to:b}))});
+      if(effects.length)view.dispatch({effects});
+      view.dispatch({changes:{from,to,insert},selection:{anchor},scrollIntoView:true});
+      view.focus();
+    };
+    return b;
+  }
+}
+
+const cleanups=new WeakMap<HTMLElement,()=>void>();
+class SessionWidget extends WidgetType {
+  constructor(readonly source:string,readonly from:number,readonly data:InlineEncounter|'quests',readonly mount:NonNullable<LiveOptions['mountBlock']>,readonly locked:boolean){super()}
+  eq(o:SessionWidget){return o.source===this.source&&o.from===this.from&&o.locked===this.locked}
+  toDOM(view:EditorView){
+    const box=view.dom.ownerDocument.createElement('div');
+    box.className='cm-session-block';
+    const edit=()=>{
+      const row=/^\s*- +\d+: */m.exec(this.source);
+      const anchor=this.from+(row?row.index+row[0].length:0);
+      view.focus();
+      view.dispatch({selection:{anchor},effects:setFocus.of(true),scrollIntoView:true});
+      if(row&&!this.source.slice(row.index+row[0].length).split('\n')[0].trim())startCompletion(view);
+    };
+    cleanups.set(box,this.mount(box,this.data,this.locked?undefined:edit));
+    return box;
+  }
+  destroy(dom:HTMLElement){cleanups.get(dom)?.();cleanups.delete(dom)}
+}
+
+class LinkSlot extends WidgetType {
+  constructor(readonly pos:number){super()}
+  eq(o:LinkSlot){return o.pos===this.pos}
+  toDOM(view:EditorView){
+    const btn=view.dom.ownerDocument.createElement('button');
+    btn.type='button';
+    btn.textContent='Link note';
+    btn.className='cm-link-slot';
+    btn.onclick=()=>{
+      view.focus();
+      view.dispatch({selection:{anchor:this.pos+2},effects:setFocus.of(true)});
+      startCompletion(view);
+    };
+    return btn;
+  }
+}
+
 class BulletWidget extends WidgetType {
   toDOM() {
     const s = document.createElement('span');
     s.className = 'cm-bullet';
-    s.textContent = '•';
+    s.textContent = '◆';
     return s;
   }
   eq() {
@@ -157,6 +242,11 @@ class CalloutWidget extends WidgetType {
         }
       }
       // Focus is noticed a moment later, and until then typing would land outside the callout.
+      if(this.hint&&/^> +%%\? /m.test(source)){
+        view.focus();
+        view.dispatch({effects:setFocus.of(true),selection:{anchor:this.from+source.indexOf('%%?'),head:this.to}});
+        return;
+      }
       const bare=this.hint&&!source.includes('\n');
       view.focus();
       view.dispatch({effects:setFocus.of(true),selection:{anchor:bare?this.to+3:anchor},changes:bare?{from:this.to,insert:'\n> '}:undefined});
@@ -204,6 +294,27 @@ function build(state: EditorState, opts: LiveOptions, cache: Map<string,string>)
 
   const tree = ensureSyntaxTree(state, doc.length, 200);
   const blockRanges: [number, number][] = [];
+  const party=opts.party?.();
+  const reviewLines=new Set<number>();
+  const fences=new Set<number>();
+  if(party)for(const h of state.field(outline)){
+    if(!/^party review$/i.test(h.text))continue;
+    const entries=reviewEntries(doc,h);
+    for(const e of entries){
+      reviewLines.add(e.start);
+      const page=party.find(p=>p.title.toLowerCase()===e.title.toLowerCase());
+      const portrait=new Portrait(e.label,page?.banner?opts.asset(page.banner):'');
+      decos.push(line('cm-review-head').range(e.start),Decoration.widget({widget:portrait,side:-1}).range(e.start));
+      if(e.prefix&&!isActive(e.start))decos.push(hideAt(e.start,e.start+e.prefix));
+      for(const {start,indent,label} of e.details){
+        decos.push(line('cm-review-detail').range(start));
+        if(indent&&!isActive(start))decos.push(hideAt(start,start+indent));
+        if(label)decos.push(mark('cm-review-label').range(start+indent,start+indent+label));
+      }
+    }
+    const change=!state.readOnly&&addReviewMembers(doc,h,entries,party.map(p=>p.title));
+    if(change)decos.push(Decoration.widget({widget:new AddParty(change),side:-1}).range(h.body));
+  }
   tree?.iterate({
     enter: (n) => {
       const name = n.name;
@@ -227,14 +338,25 @@ function build(state: EditorState, opts: LiveOptions, cache: Map<string,string>)
       if (name === 'InlineCode') decos.push(mark('cm-code').range(n.from, n.to));
       if (name === 'CodeMark' && n.node.parent?.name === 'InlineCode' && !rangeActive(n.node.parent.from, n.node.parent.to)) decos.push(hideAt(n.from, n.to));
       if (name === 'FencedCode') {
+        const source=party?doc.sliceString(n.from,n.to):'';
+        const data=party&&opts.mountBlock&&!rangeActive(n.from,n.to)&&doc.lineAt(n.from).from===n.from&&sessionBlock(source);
+        if(data&&opts.mountBlock){
+          const widget=new SessionWidget(source,n.from,data,opts.mountBlock,state.readOnly);
+          decos.push(rep(Decoration.replace({widget,block:true})).range(n.from,n.to));
+        }
         for (let p = n.from; p <= n.to; ) {
           const l = doc.lineAt(p);
-          decos.push(line('cm-fence').range(l.from));
+          fences.add(l.from);
+          if(!data)decos.push(line('cm-fence').range(l.from));
           p = l.to + 1;
         }
         return false;
       }
-      if (name === 'ListMark' && !isActive(n.from)) {
+      if (name === 'ListMark') {
+        const start=doc.lineAt(n.from).from;
+        if(reviewLines.has(start))return;
+        if(n.from===start&&/^[-*+]$/.test(doc.sliceString(n.from,n.to)))decos.push(line('cm-list-item').range(start));
+        if(isActive(n.from))return;
         const text = doc.sliceString(n.from, n.to);
         const next = doc.sliceString(n.to, n.to + 4);
         if (/^[-*+]$/.test(text) && !/^ \[[ xX]\]/.test(next)) decos.push(rep(Decoration.replace({ widget: new BulletWidget() })).range(n.from, n.to));
@@ -258,10 +380,21 @@ function build(state: EditorState, opts: LiveOptions, cache: Map<string,string>)
   let callout: string | null = null;
   for (let i = 1; i <= doc.lines; i++) {
     const l = doc.line(i);
+    if(fences.has(l.from)){callout=null;continue}
     const t = l.text;
     const active = i >= activeFrom && i <= activeTo;
     if(active)decos.push(line('cm-writing').range(l.from));
     if(/^>?\s*$/.test(t))decos.push(line('cm-blank').range(l.from));
+    if(!active){
+      for(const m of t.matchAll(/\bDC\s*\d{1,2}\b/gi)){
+        const start=l.from+m.index!;
+        if(tree?.resolveInner(start,1).name!=='InlineCode')decos.push(mark('cm-dc').range(start,start+m[0].length));
+      }
+      if(party)for(const m of t.matchAll(/\[\[\]\]/g)){
+        const start=l.from+m.index!;
+        decos.push(state.readOnly?hideAt(start,start+4):rep(Decoration.replace({widget:new LinkSlot(start)})).range(start,start+4));
+      }
+    }
     const head = /^(> ?)\[!([\w-]+)\]([+-]?) ?(.*)$/.exec(t);
     if (head) {
       callout = calloutKind(head[2]);
@@ -344,8 +477,9 @@ function build(state: EditorState, opts: LiveOptions, cache: Map<string,string>)
       cache.set(body,html);
       retained.add(body);
     }
+    const prompt=/\n> +%%\? (.+) %%$/.exec(body)?.[1];
     const blank=!body.split('\n').slice(1).some(l=>l.slice(1).trim());
-    const widget=new CalloutWidget(html,start,end,!blank&&kind==='handout'&&opts.onTv?()=>opts.onTv?.({callout:body}):undefined,blank?calloutHint(kind):'');
+    const widget=new CalloutWidget(html,start,end,!blank&&kind==='handout'&&opts.onTv?()=>opts.onTv?.({callout:body}):undefined,prompt||(blank?calloutHint(kind):''));
     decos.push(Decoration.replace({widget,block:true}).range(start,end));
   }
 

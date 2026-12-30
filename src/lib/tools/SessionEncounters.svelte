@@ -7,10 +7,18 @@
   import {type Encounter} from './tableMath';
   import JoinParty from './JoinParty.svelte';
   import Icon from '../components/Icon.svelte';
-  let {pageId,reading}:{pageId:string;reading:boolean}=$props();
-  const all=$derived((app.settings.encountersV1 as Encounter[]|undefined)??[]);
+  import type {InlineEncounter} from '../editor/sessionBlock';
+  let {pageId='',reading,inline,edit}:{pageId?:string;reading:boolean;inline?:InlineEncounter;edit?:()=>void}=$props();
+  const all=$derived.by(():Encounter[]=>{
+    if(!inline)return (app.settings.encountersV1 as Encounter[]|undefined)??[];
+    const foes=inline.creatures.map(({count,name})=>{
+      const hit=compendium.search(name,['monster'],1)[0];
+      return {count,slug:hit&&hit.name.toLowerCase()===name.toLowerCase()?hit.slug:''};
+    });
+    return [{id:'inline',name:inline.name,levels:[],foes}];
+  });
   const links=$derived((app.settings.sessionEncountersV1 as Record<string,string[]>|undefined)??{});
-  const ids=$derived((links[pageId]??[]).filter(id=>all.some(e=>e.id===id)));
+  const ids=$derived(inline?['inline']:(links[pageId]??[]).filter(id=>all.some(e=>e.id===id)));
   const available=$derived(all.filter(e=>!ids.includes(e.id)));
   initiative.sync();
   $effect(()=>{if(ids.length)void compendium.load()});
@@ -31,24 +39,27 @@
   {@const e=all.find(e=>e.id===id)!}
   {@const rows=e.foes.map(f=>({...f,entry:compendium.bySlug(f.slug)}))}
   {@const missing=rows.some(r=>!r.entry)}
+  {@const empty=inline?.creatures.length===1&&!inline.creatures[0].name}
+  {@const count=rows.reduce((n,r)=>n+r.count,0)}
   <section>
     <header>
-      <Icon name="swords" size={18}/>
+      <span class="swords"><Icon name="swords" size={18}/></span>
       <div><strong>{e.name}</strong>
-        <small>{rows.reduce((n,r)=>n+r.count,0)} foes · {rows.reduce((n,r)=>n+(r.entry?xpOf(r.entry)*r.count:0),0)} XP</small>
+        {#if !empty}<small>{count} {count===1?'creature':'creatures'}{#if !missing}{' · '}{rows.reduce((n,r)=>n+xpOf(r.entry!)*r.count,0)} XP{/if}</small>{/if}
       </div>
-      {#if !initiative.combat.started}<button class="btn small primary" disabled={missing} onclick={()=>deploy(e,true)}>Start Combat</button>{/if}
-      <button class="btn small" disabled={missing} onclick={()=>deploy(e)}>Add to combat</button>
+      {#if !missing&&!initiative.combat.started}<button class="btn small primary" disabled={missing} onclick={()=>deploy(e,true)}>Start Combat</button>{/if}
+      {#if !missing}<button class="btn small" onclick={()=>deploy(e)}>Add to combat</button>{/if}
+      {#if edit}<button class="btn small ghost" title="Edit encounter" onclick={edit}><Icon name={empty?'plus':'pencil'} size={14}/>{empty?'Add creature':''}</button>{/if}
       {#if !reading}<button class="btn ghost icon" title="Unlink encounter" onclick={()=>attach(ids.filter(x=>x!==id))}><Icon name="x" size={14}/></button>{/if}
     </header>
     {#if joining===id&&!initiative.combat.started}
       <JoinParty levels={e.levels} start={ids=>deploy(e,true,ids)} cancel={()=>joining=''}/>
     {/if}
-    {#each rows as r}
+    {#each rows as r,i}
       {#if r.entry}
         {@const v=vitals(r.entry)}
         <button class="foe" onclick={()=>drawer.showEntry(r.entry!)}><b>{r.count}</b> {r.entry.name}<span>AC {v.ac} · HP {v.hp} · CR {v.cr}</span></button>
-      {:else}<small>Creature unavailable · {r.slug}</small>{/if}
+      {:else if !empty}<small>Creature unavailable · {inline?.creatures[i].name||r.slug||'Enter a name'}</small>{/if}
     {/each}
   </section>
 {/each}
@@ -61,7 +72,12 @@
 <style>
   section{border:1px solid var(--line);border-left:3px solid var(--accent);background:var(--bg-raised);padding:12px;margin:10px 0}
   header,.foe{display:flex;gap:9px;align-items:center;flex-wrap:wrap;color:var(--accent)}
-  header{margin-bottom:10px}
+  header:not(:last-child){margin-bottom:10px}
+  header>div strong{color:var(--ink)}
+  section{font:14px/1.5 var(--font-ui);cursor:default}
+  .swords{display:grid;place-items:center;border:1px solid var(--line-strong);width:32px;height:32px;background:var(--accent-soft);color:var(--accent);margin:0}
+  .foe{background:var(--bg-input)}
+  .foe b{background:var(--accent-soft);padding:1px 8px}
   div{flex:1;min-width:110px;overflow-wrap:anywhere}
   strong{font:600 18px var(--font-display)}
   small,span{display:block;color:var(--ink-2);font-size:12px}

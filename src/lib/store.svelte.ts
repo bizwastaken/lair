@@ -340,8 +340,7 @@ class AppState {
       const id=ids.get(t.typeId)??t.typeId;
       const subtype=this.typeById.get(id)?.subtypes.find(s=>s.toLowerCase()===t.subtype?.toLowerCase())??t.subtype;
       return {...t,typeId:id,subtype,fields:t.fields?.map(f=>f.ref?{...f,ref:ids.get(f.ref)??f.ref}:f)};
-      // A one-shot is a single evening, so it has no session outlines beside the one-shot itself.
-    }).filter(t=>(!typeId||t.typeId===typeId)&&(includeRemoved||t.custom||this.kind!=='oneshot'||t.typeId!==ids.get('session')||t.id==='one-shot'));
+    }).filter(t=>!typeId||t.typeId===typeId);
   }
 
   quickCreate(){

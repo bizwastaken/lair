@@ -78,10 +78,11 @@ export function noteCallouts(markdown:string,empty=false):NoteCallout[] {
     const first=i;
     while(lines[i+1]?.startsWith('>')&&!/^> ?\[!/.test(lines[i+1]))offset+=lines[++i].length+1;
     const written=(from:string[])=>from.slice(first+1,i+1).some(s=>s.slice(1).trim());
-    if(!written(lines)&&(!empty||written(raw)))continue;
+    const prompt=empty&&first+1===i&&/^> +%%\? .+ %%$/.test(raw[i]);
+    if(!written(lines)&&(!empty||written(raw)&&!prompt))continue;
     const kind=calloutKind(marker[1]);
     const label=definitions.find(([key])=>key===kind)?.[1]??kind;
-    out.push({start,kind,label,body:lines.slice(first,i+1).join('\n')});
+    out.push({start,kind,label,body:(prompt?raw:lines).slice(first,i+1).join('\n')});
   }
   return out;
 }

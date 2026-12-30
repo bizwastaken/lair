@@ -109,7 +109,7 @@ test('atlas additions respect older removals and case, session defaults leave cu
   const extra=missingAtlasKinds(['empire','TOWER','Shrine'],true);
   assert.equal(extra.length,14);assert.ok(!extra.includes('Forest'));assert.ok(extra.includes('World'));
   assert.equal(starterBody({body_template:'## Custom'},true),'## Custom');
-  assert.deepEqual([...SESSION_BODY.matchAll(/^## (.+)$/gm)].map(m=>m[1]),['Log','Learned','Gained','Next Time']);
+  assert.equal(SESSION_BODY,'');
   assert.deepEqual(noteKinds({id:'session',subtypes:['Recap','Interlude','Preparation','Scene']}),['Scene']);
 });
 
