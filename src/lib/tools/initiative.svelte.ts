@@ -1,6 +1,6 @@
 // Initiative tracker state, shared by the Home widget and (later) the VTT module.
 // Saved in the world's `initiative` setting so a paused fight survives a restart.
-import {belongsTo,fightName,joinFights,moveRow,shownToPlayers,takeOut} from './fights.ts';
+import {readFights,resumeFights,type Fights,belongsTo,fightName,renumberCombats,joinFights,moveRow,shownToPlayers,takeOut} from './fights.ts';
 import {changesBetween,reverseChange,type Change} from './combatLog';
 import {applyAmount,type Amount} from './damage';
 import {firstTurn,stepTurn} from './turns';
@@ -9,7 +9,8 @@ import {readOwn,renameOn,withOwn,type OwnCondition} from './ownConditions';
 import {tickConditions,type TurnEdge,type Timers} from './conditionTimers';
 import { wayfarer } from './wayfarer.svelte';
 import { kindOf } from './matching';
-import { currentIds, followOwners, followSheets, linkParty, matchNotes, mergeSummons, playerId, playerList, sheetRow, summonKey, type Player, type SummonLink } from './webParty';
+import { currentIds, followOwners, followSheets, linkParty, linkedPortrait, matchNotes, mergeSummons, playerId, playerList, sheetRow, summonKey, type Player, type SummonLink } from './webParty';
+import { beforeClosing } from '../unsaved';
 import { api } from '../api';
 import { app } from '../store.svelte';
 import type { Page } from '../types';
@@ -53,6 +54,7 @@ export interface Combat {
   /** Set once there is more than one fight, to tell them apart. */
   id?: string;
   name?: string;
+  customName?: boolean;
   list: Combatant[];
   turn: number;
   round: number;
@@ -63,8 +65,7 @@ export interface Combat {
   /** Newest first. Cleared when the fight ends. */
   log?: Change[];
 }
-/** Every fight at one moment, for Undo. */
-interface Fights { combat: Combat; others: Combat[] }
+interface FightSave extends Fights { name:string; id:string; date:number }
 
 export const CONDITIONS = ['Blinded', 'Charmed', 'Concentrating', 'Deafened', 'Exhaustion', 'Frightened', 'Grappled', 'Incapacitated', 'Invisible', 'Paralyzed', 'Petrified', 'Poisoned', 'Prone', 'Restrained', 'Stunned', 'Unconscious'];
 
@@ -86,7 +87,7 @@ const prop = (p: Page, keys: string[]) => {
 class Initiative {
   /** The fight on screen. Everything here works on this one unless it says otherwise. */
   combat = $state<Combat>(blank());
-  /** Fights going on elsewhere, such as when the party splits (setting `otherFights`). */
+  /** Fights going on elsewhere, such as when the party splits (saved together with the active fight). */
   others = $state<Combat[]>([]);
   /** Where the initiative pop-up is open: a tracker's own id, 'app' for the main window, or '' for closed. */
   setup = $state('');
@@ -94,16 +95,18 @@ class Initiative {
   saves = $state<Record<string,number>>({});
 
   constructor() {
+    beforeClosing(() => Promise.all([this.writes, this.saving]));
     wayfarer.listener = {
       party: () => this.absorb(),
+      portraits: () => this.syncPortraits(),
       rolls: (values) => this.receive(values),
       active: () => this.running,
-      fight: () => {
+      current: () => {
         // It may reconnect before anything has read this world's fights.
         this.sync();
-        return $state.snapshot(shownToPlayers(this.combat, this.others)) as Combat | undefined;
+        return $state.snapshot(shownToPlayers(this.combat,this.others) ?? this.combat) as Combat;
       },
-      remember: (campaign) => void app.setSetting('wayfarerCampaign', campaign).catch(() => {}),
+      remember: (campaign) => app.setSetting('wayfarerCampaign', campaign),
     };
   }
   /** The DM took every player out, so starting doesn't bring the party back. */
@@ -124,10 +127,56 @@ class Initiative {
   elsewhere(p:Player){return this.others.find(f=>f.list.some(c=>this.isRow(c,p)))}
 
   private snap():Fights{return {combat:$state.snapshot(this.combat),others:$state.snapshot(this.others)}}
-  /** Two settings, so an older Gamemaster still opens the fight on screen. */
+  private writes = Promise.resolve();
+  private saving = Promise.resolve();
   private store(){
-    void app.setSetting('initiative',this.last.combat);
-    if(this.last.others.length||(app.settings.otherFights as unknown[]|undefined)?.length)void app.setSetting('otherFights',this.last.others);
+    // Write a split party atomically, in turn order, including the selected fight.
+    const snapshot = {...this.last.combat, otherFights:this.last.others};
+    this.writes = this.writes.then(() => app.setSetting('initiative',snapshot))
+      .catch(() => app.notify('Could not save the latest initiative changes.', 'error'));
+  }
+
+  get savedFights():FightSave[]{
+    const entries = app.settings.savedFightsV1;
+    return Array.isArray(entries) ? entries.filter(s => s?.combat?.list && Array.isArray(s.others)) : [];
+  }
+
+  private changeSaves(change:(entries:FightSave[])=>FightSave[], message:string){
+    this.saving = this.saving.then(async () => {
+      const previous = this.savedFights;
+      try {
+        await app.setSetting('savedFightsV1',change(previous));
+        app.notify(message);
+      } catch {
+        app.settings.savedFightsV1 = previous;
+        app.notify('Could not update saved fights. Check the campaign folder.', 'error');
+      }
+    });
+    return this.saving;
+  }
+
+  checkpoint(name:string){
+    const entry = {...this.snap(),name,id:uid(),date:Date.now()};
+    return this.changeSaves(entries => [entry,...entries], 'Saved “'+name+'”.');
+  }
+
+  deleteCheckpoint(id:string){
+    return this.changeSaves(entries => entries.filter(s=>s.id!==id), 'Saved fight removed.');
+  }
+
+  restore(id:string){
+    const entry = this.savedFights.find(s=>s.id===id);
+    if(!entry || this.setup)return;
+    const active = this.running;
+    wayfarer.close();
+    const restored = resumeFights($state.snapshot(entry));
+    this.combat = restored.combat;
+    this.others = restored.others;
+    renumberCombats(this.fights);
+    this.foesOnly=!this.combat.list.some(c=>c.side==='party');
+    this.saves={};
+    this.save(false);
+    if(active&&!this.running)this.publish(true);
   }
   /** Players see one order on Wayfarer. */
   private publish(ended=false){
@@ -138,6 +187,7 @@ class Initiative {
 
   private named(f:Combat,wanted=''){
     f.id??=fightId();
+    if(wanted.trim())f.customName=true;
     f.name??=fightName([this.combat,...this.others].map(o=>o.name),wanted);
   }
 
@@ -168,10 +218,13 @@ class Initiative {
     this.foesOnly=!next.list.some(c=>c.side==='party');
     this.keep();
   }
-  rename(id:string,name:string){
+  rename(id:string|undefined,name:string){
     const fight=[this.combat,...this.others].find(f=>f.id===id);
     if(!fight||!name.trim())return;
+    fight.id??=fightId();
     fight.name=name.trim();
+    fight.customName=true;
+    renumberCombats(this.fights);
     this.keep();
   }
   /** Close a fight for good. Its players are free to join another. */
@@ -189,6 +242,7 @@ class Initiative {
       this.stopRolls(gone);
       this.others=this.others.filter(f=>f!==gone);
     }
+    renumberCombats(this.fights);
     this.foesOnly=!this.combat.list.some(c=>c.side==='party');
     this.save(false);
     this.publish(true);
@@ -199,6 +253,7 @@ class Initiative {
     if(!other)return;
     this.others=this.others.filter(f=>f!==other);
     joinFights(this.combat,other);
+    renumberCombats(this.fights);
     this.sort();
     this.save(false);
     this.publish(true);
@@ -251,11 +306,12 @@ class Initiative {
     this.loadedFor = key;
     this.foesOnly=false;
     this.setup = '';
-    const saved = app.settings.initiative as Combat | undefined;
-    this.combat = saved?.list ? $state.snapshot(saved) : blank();
-    const others=app.settings.otherFights as Combat[]|undefined;
-    this.others=Array.isArray(others)?$state.snapshot(others).filter(f=>f?.id&&f.list):[];
+    const saved = app.settings.initiative as (Combat & {otherFights?:Combat[]}) | undefined;
+    const current = readFights(saved?.list ? saved : blank(),app.settings.otherFights as Combat[]|undefined);
+    this.combat = $state.snapshot(current.combat);
+    this.others = $state.snapshot(current.others);
     if(this.others.length)this.named(this.combat);
+    renumberCombats(this.fights);
     this.last=this.snap();
     this.saves={};
     this.history=[];
@@ -428,6 +484,36 @@ class Initiative {
     return changed;
   }
 
+  private fetching = new Set<string>();
+  private syncPortraits(){
+    const world=app.worldPath, campaign=wayfarer.linked;
+    if(!world||!campaign)return;
+    const failed=wayfarer.portraitFailures.filter(id=>{
+      const p=app.pageById.get(id);
+      return p&&linkedPortrait(p,wayfarer.party,this.remembered);
+    });
+    if(failed.length!==wayfarer.portraitFailures.length)wayfarer.portraitFailures=failed;
+    for(const note of this.partyNotes){
+      const source=linkedPortrait(note,wayfarer.party,this.remembered);
+      if(!source||this.fetching.has(note.id))continue;
+      const current=(p:Page|typeof note)=>world===app.worldPath && campaign===wayfarer.linked
+        && linkedPortrait(p,wayfarer.party,this.remembered)===source;
+      this.fetching.add(note.id);
+      void wayfarer.picture(source,world).then(async path=>{
+        const latest=app.pageById.get(note.id);
+        if(!latest||!current(latest))return;
+        if(wayfarer.portraitFailures.includes(note.id))wayfarer.portraitFailures=wayfarer.portraitFailures.filter(id=>id!==note.id);
+        if(latest.banner===path)return;
+        await app.editNote(note.id,p=>{
+          if(!current(p)||p.banner===path)return false;
+          p.banner=path;
+        });
+      }).catch(()=>{
+        if(current(note)&&!wayfarer.portraitFailures.includes(note.id))wayfarer.portraitFailures=[...wayfarer.portraitFailures,note.id];
+      }).finally(()=>this.fetching.delete(note.id));
+    }
+  }
+
   /** Which note is which website character, chosen by the DM. An empty note means none. Rows already in the fight follow. */
   async linkNotes(chosen:Record<string,string>){
     const links=Object.fromEntries(Object.entries(this.remembered).filter(([note,character])=>!(character in chosen)&&!Object.values(chosen).includes(note)));
@@ -451,7 +537,10 @@ class Initiative {
     }
     if(unseated.size)this.drop(c=>unseated.has(c.id));
     await app.setSetting('wayfarerParty',links);
+    if(world!==app.worldPath)return;
     await app.setSetting('wayfarerNoNote',noNote);
+    if(world!==app.worldPath)return;
+    this.syncPortraits();
     for(const [character,note] of Object.entries(chosen)){
       const guest=()=>this.everyone.find(c=>c.side==='party'&&!c.page&&c.character===character);
       if(!note||!guest())continue;
@@ -476,6 +565,8 @@ class Initiative {
   /** Ask players for their initiative. Resolves false when there is nobody to ask. */
   async ask(){
     this.absorb();
+    // Opening setup must not replace an outstanding request and lose submitted rolls.
+    if(!this.askable.length||this.askable.every(c=>wayfarer.asked.includes(c.character!)))return false;
     // One request at a time, so it also carries anyone still rolling for another fight.
     const characters=[...this.askable,...this.others.flatMap(f=>f.list.filter(c=>c.init==null&&!!c.character&&wayfarer.waiting.includes(c.character)&&c.side==='party'))].map(c=>c.character!);
     if(!wayfarer.linked||!characters.length)return false;
@@ -489,7 +580,7 @@ class Initiative {
     const changed=new Set<Combat>();
     for(const fight of [this.combat,...this.others])for(const row of fight.list){
       const total=row.character?values[row.character]:undefined;
-      if(row.side!=='party'||total===undefined||row.init!=null)continue;
+      if(row.side!=='party'||total===undefined||row.init!=null||!Number.isSafeInteger(total))continue;
       row.init=total;
       delete row.order;
       changed.add(fight);
@@ -628,7 +719,12 @@ class Initiative {
     const world=app.worldPath;
     if(apart)this.open(name);
     // Known from the start, in case a second fight joins it.
-    else if(name.trim()&&!this.combat.started&&!this.combat.list.some(c=>c.side!=='party'))this.combat.name=fightName(this.others.map(f=>f.name),name);
+    else if(name.trim()&&!this.combat.started&&!this.combat.list.some(c=>c.side!=='party')){
+      this.combat.id??=fightId();
+      this.combat.name=fightName(this.others.map(f=>f.name),name);
+      this.combat.customName=true;
+      renumberCombats(this.fights);
+    }
     if(memberIds)memberIds=this.currentIds(memberIds);
     const settled=!!memberIds&&!this.combat.started&&this.combat.list.some(c=>c.arrived);
     if(memberIds&&settled){
@@ -652,10 +748,11 @@ class Initiative {
   }
 
   /** Roll for everyone without a number. Party members keep what their players said. */
-  rollMissing(includeParty = false,save=true,together=false) {
+  rollMissing(includeParty = false,save=true,together=false,skipWaiting=false) {
     const shared=new Map<string,number>();
     if(together)for(const c of this.combat.list)if(c.init!=null)shared.set(kindOf(c),c.init-c.bonus);
     for (const c of this.combat.list) if (c.init == null && (includeParty || c.side !== 'party')) {
+      if(skipWaiting&&c.side==='party'&&c.character&&wayfarer.waiting.includes(c.character))continue;
       const kind=kindOf(c);
       if(!together||!shared.has(kind))shared.set(kind,d(20));
       this.rollRow(c,shared.get(kind));
@@ -728,14 +825,13 @@ class Initiative {
     this.save();
   }
 
-  /** Start Combat: open the pop-up for any missing totals, or go straight in when there are none. */
+  /** Always review initiative and player visibility before starting. */
   async begin(where='app'){
     if(this.combat.started)return this.resume();
     const world=app.worldPath;
     if(!this.foesOnly&&!this.combat.list.some(c=>c.side==='party'))await this.addParty();
     if(world!==app.worldPath||this.combat.started||!this.combat.list.length)return;
-    if(this.combat.list.every(c=>c.init!=null||c.summon?.follows))this.start();
-    else this.setup=where;
+    this.setup=where;
   }
 
   start(together=false) {
@@ -867,8 +963,8 @@ class Initiative {
     this.forget(this.here);
     this.stopRolls(this.combat);
     this.foesOnly=false;
-    const {id,name}=this.combat;
-    this.combat = { ...(id&&{id,name}), list: this.combat.list.filter((c) => !keepPartyOnly||c.side === 'party').map(({order,timers,summon,sheet,...c}) => ({ ...c, init: null, conditions: [], ...(summon&&{summon:{owner:summon.owner,key:summon.key,...(summon.follows&&{follows:true})}}),
+    const {id,name,customName}=this.combat;
+    this.combat = { ...(id&&{id,name,customName}), list: this.combat.list.filter((c) => !keepPartyOnly||c.side === 'party').map(({order,timers,summon,sheet,...c}) => ({ ...c, init: null, conditions: [], ...(summon&&{summon:{owner:summon.owner,key:summon.key,...(summon.follows&&{follows:true})}}),
       // Conditions still on a player's sheet come back from it.
       ...(sheet&&{sheet:{...sheet,conditions:undefined}}) })), turn: 0, round: 1, started: false };
     this.save(false);
@@ -884,8 +980,8 @@ class Initiative {
     this.setup='';
     this.forget(this.here);
     this.stopRolls(this.combat);
-    const {id,name}=this.combat;
-    this.combat = {...blank(),...(id&&{id,name})};
+    const {id,name,customName}=this.combat;
+    this.combat = {...blank(),...(id&&{id,name,customName})};
     this.save(false);
     if(over)this.publish(true);
   }

@@ -15,6 +15,10 @@ export interface Person {
   place:string;
   /** That place and everything it is inside, nearest first. */
   places:string[];
+  /** What their note gives as a place, as written. */
+  written:string;
+  /** `places`, starting from the shop or hall they belong to when that is inside the place on their note. */
+  spot:string[];
   factions:string[];
   gone:string;
   /** Lower-case text the search looks through. */
@@ -43,8 +47,9 @@ function facts(rows:FactRow[]){
 export function collectPeople(pages:PageSummary[],rows:FactRow[],character:string,location:string):Person[]{
   const get=facts(rows);
   const byId=new Map(pages.map(p=>[p.id,p]));
-  const byTitle=new Map(pages.map(p=>[p.title.toLowerCase(),p]));
   const isPlace=(p?:PageSummary)=>p?.type_id===location;
+  // Places last, so a place wins over another note with the same name.
+  const byTitle=new Map([...pages.filter(p=>!isPlace(p)),...pages.filter(isPlace)].map(p=>[p.title.toLowerCase(),p]));
   const above=(title:string)=>{
     const chain:string[]=[];
     const seen=new Set<string>();
@@ -63,17 +68,23 @@ export function collectPeople(pages:PageSummary[],rows:FactRow[],character:strin
     if(!named.has(name.toLowerCase()))named.set(name.toLowerCase(),p.title);
   }
   const chains=new Map<string,string[]>();
+  const chainOf=(place:string)=>{
+    if(!chains.has(place))chains.set(place,above(place));
+    return chains.get(place)!;
+  };
   return pages.filter(p=>p.type_id===character&&!isPartyMember(p.subtype)).map(page=>{
     const parent=page.parent_id?byId.get(page.parent_id):undefined;
     const place=get(page.id,...WHERE)[0]??(isPlace(parent)?parent!.title:named.get(page.title.toLowerCase())??'');
-    if(!chains.has(place))chains.set(place,above(place));
-    const places=chains.get(place)!;
+    const places=chainOf(place);
     const kind=characterGroup(page.subtype);
     const folder=characterFolder(kind);
     const role=get(page.id,'role').join(', ');
     const factions=get(page.id,'factions','faction');
     const status=get(page.id,'status')[0]??'';
-    return {page,kind,folder,role,place:places[0]??'',places,factions,
+    // In Yatamon and part of The Compass Rose, which is in Yatamon: they are at The Compass Rose.
+    const spot=factions.filter(f=>isPlace(byTitle.get(f.toLowerCase()))).map(chainOf)
+      .find(chain=>places[0]&&chain.indexOf(places[0])>0)??places;
+    return {page,kind,folder,role,place:places[0]??'',places,written:place,spot,factions,
       gone:/^(dead|deceased|missing)$/i.test(status)?status:'',
       text:[page.title,kind,folder,role,...places,...factions,...get(page.id,'ancestry'),...get(page.id,'aliases'),status,page.summary].join(' ').toLowerCase()};
   });
@@ -117,8 +128,61 @@ export function groupPeople(people:Person[],by:Grouping){
     }
   }
   const list=[...groups].map(([label,people])=>({label,people})).sort((a,b)=>order.compare(a.label,b.label));
-  if(rest.length)list.push({label:by==='place'?'No place yet':by==='faction'?'No faction':'Other',people:rest});
+  if(rest.length)list.push({label:by==='place'?NO_PLACE:by==='faction'?'No faction':'Other',people:rest});
   return list;
+}
+
+export interface PlaceFolder {
+  label:string;
+  /** Names from the top down, so two places called The Inn keep their own folders. */
+  path:string;
+  page?:PageSummary;
+  folders:PlaceFolder[];
+  people:Person[];
+  /** Everyone in it and in the folders inside it. */
+  count:number;
+}
+export const NO_PLACE='No place yet';
+
+/** Folders that follow the places themselves: region, then town, then shop. Anyone whose note names
+ *  no place, or one without a note of its own, goes in the last folder. */
+export function placeFolders(people:Person[],places:PageSummary[]):PlaceFolder[]{
+  const known=new Map(places.map(p=>[p.title.toLowerCase(),p]));
+  const top:PlaceFolder[]=[];
+  const none:PlaceFolder={label:NO_PLACE,path:NO_PLACE,folders:[],people:[],count:0};
+  for(const person of people){
+    const all=person.spot.flatMap(title=>known.get(title.toLowerCase())??[]).reverse();
+    // The world holds everything, so as a folder it would only be one more click.
+    const inner=all.filter(p=>p.subtype!=='World');
+    let level=top,folder=none,path='';
+    for(const page of inner.length?inner:all){
+      path+=(path&&'/')+page.title;
+      let next=level.find(f=>f.path===path);
+      if(!next)level.push(next={label:page.title,path,page,folders:[],people:[],count:0});
+      next.count++;
+      folder=next;
+      level=next.folders;
+    }
+    if(folder===none)none.count++;
+    folder.people.push(person);
+  }
+  const sort=(list:PlaceFolder[])=>{
+    list.sort((a,b)=>order.compare(a.label,b.label));
+    for(const f of list){sort(f.folders);f.people.sort((a,b)=>order.compare(a.page.title,b.page.title))}
+  };
+  sort(top);
+  sort([none]);
+  return none.count?[...top,none]:top;
+}
+
+/** The folders to open, outermost first, to reach someone. */
+export function pathTo(folders:PlaceFolder[],id:string):string[]{
+  for(const f of folders){
+    if(f.people.some(p=>p.page.id===id))return [f.path];
+    const inside=pathTo(f.folders,id);
+    if(inside.length)return [f.path,...inside];
+  }
+  return [];
 }
 
 /** What to say beside a name: the role if there is one, otherwise the kind, then the place. */

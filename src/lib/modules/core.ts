@@ -21,9 +21,9 @@ export const CORE_MODULES:CoreModule[]=[
   {id:'timer',name:'Timer',icon:'hourglass',group:'Table',text:'Count down turns, breaks and rituals on the Dashboard.'},
   {id:'currency',name:'Currency',icon:'coins',group:'Table',tools:['Currency'],text:'Convert between the coins of each nation.'},
   {id:'sidekick',name:'Sidekick',icon:'feather',group:'Table',tools:['Sidekick','Customise Sidekick'],text:'Roll names, people and places from your tables, with a DM Screen.'},
-  {id:'threads',name:'Threads',icon:'message-square',group:'Table',tools:['Threads'],options:true,text:'Follow open quests, tasks and promises, and reply to them.'},
-  {id:'quests',name:'Quest Journal',icon:'notebook-text',group:'Table',views:['quests'],text:'Follow each quest objective by objective, with the story so far.'},
+  {id:'threads',name:'Threads',icon:'message-square',group:'Table',tools:['Threads'],options:true,text:'Follow what is still open: jobs, promises, tasks and loose ends. Each can hold who gave it, a reward and steps.'},
   {id:'wayfarer',name:'Wayfarer',icon:'globe',group:'Table',tools:['Party Inventory'],extra:true,text:'Connect to your campaign on the Wayfarer website to bring in players, their initiative rolls and their inventories. Connect from the light on the Dashboard.'},
+  {id:'scenes',name:'Scenes',icon:'clapperboard',group:'Preparation',text:'Prepare and start scenes from Session Notes with a battlemap, encounter, sound, weather or artwork.'},
   {id:'encounters',name:'Encounter Builder',icon:'layers',group:'Preparation',tools:['Encounter Builder'],usedBy:'Initiative',text:'Balance fights against your party.'},
   {id:'statblocks',name:'Statblock Builder',icon:'scroll-text',group:'Preparation',tools:['Statblock Builder'],core:'Creatures are made and edited here',options:true,text:'Make and edit your own creatures.'},
   {id:'shops',name:'Shops',icon:'store',group:'Preparation',tools:['Shops'],options:true,text:'Stock shops and record sales.'},
@@ -42,9 +42,10 @@ export const CORE_MODULES:CoreModule[]=[
   {id:'history',name:'Note history',icon:'history',group:'Reference',text:'Show the button for old versions and deleted notes. Versions are kept either way.'}
 ];
 /** The switched-off modules: the DM's own choice, or what this kind of book starts without, and any extra not added. */
+export const availableIn=(id:string,kind:Kind)=>id!=='cartography'||kind!=='oneshot';
 export function readOff(value:unknown,kind:Kind='campaign',added?:unknown):string[]{
   const off=Array.isArray(value)?value:modulesWithout(kind),on=Array.isArray(added)?added:[];
-  return CORE_MODULES.filter(m=>m.extra?!on.includes(m.id):!m.core&&off.includes(m.id)).map(m=>m.id);
+  return CORE_MODULES.filter(m=>!availableIn(m.id,kind)||(m.extra?!on.includes(m.id):!m.core&&off.includes(m.id))).map(m=>m.id);
 }
 /** The setting to save for one switch. Extras keep their own list, so a campaign made before them starts without them. */
 export function switched(id:string,on:boolean,off:string[],added:unknown):{key:'modulesOn'|'modulesOff';value:string[]}{

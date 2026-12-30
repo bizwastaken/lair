@@ -69,7 +69,7 @@ gamemaster.panel((values) => [
 | --- | --- |
 | `panel(draw)` | Adds the module to the Modules panel, at the bottom of the notes sidebar. A tool is in the Tools menu too. `draw(values)` returns blocks, and may be async. It runs again after every input, button or `refresh()`. Keep it readable at 260 pixels wide. |
 | `refresh()` | Draw the panel again. |
-| `command({id, name, icon}, run)` | Adds a command to search (Ctrl/Cmd + K) and to Settings › Hotkeys. |
+| `command({id, name, icon}, run)` | Adds a command to search (Ctrl/Cmd + K) and to Settings › Keyboard shortcuts. |
 | `on(event, fn)` | Listen for an event. Returns a function that stops listening. |
 | `settings` | The current values from `module.json` settings. |
 | `storage.get()`, `storage.set(value)` | One saved value per module and campaign, up to 250 KB. |

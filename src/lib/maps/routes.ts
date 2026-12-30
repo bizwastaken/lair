@@ -3,7 +3,7 @@
 // A stop can follow a pin. Rough marks difficult terrain on the stretch that ends at this stop.
 export type Waypoint={x:number;y:number;pin?:string;rough?:boolean};
 export type Pace={speed:number;unit:"mi"|"km";hours:number;rough:boolean};
-export type MapRoute={pace?:Pace;id:string;name:string;points:Waypoint[];hidden?:boolean;secret?:boolean;range?:import('./cartography').Range};
+export type MapRoute={trade?:boolean;pace?:Pace;id:string;name:string;points:Waypoint[];hidden?:boolean;secret?:boolean;range?:import('./cartography').Range};
 export type MapScale={perWidth:number;unit:'mi'|'km'|'ft'|'m'};
 
 const stretch=(a:Waypoint,b:Waypoint,aspect:number)=>Math.hypot(b.x-a.x,(b.y-a.y)*aspect);
@@ -112,7 +112,7 @@ export function byRoad(from:string,to:string,routes:MapRoute[],aspect:number):Wa
     }
   }
 }
-/** Add a step to the way a flag is dragged. Going back over it takes back the part in between. */
+/** Add a step to the way the party pin is dragged. Going back over it takes back the part in between. */
 export function step(way:Dot[],at:Dot,aspect:number,gap:number):Dot[]{
   const far=(p:Dot)=>Math.hypot(p.x-at.x,(p.y-at.y)*aspect);
   const last=way.at(-1);

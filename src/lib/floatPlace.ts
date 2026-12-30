@@ -1,8 +1,6 @@
 // Where a window inside Gamemaster sits. Plain sums, so they can be tested.
 export interface Box {x:number;y:number;w:number;h:number}
 export interface Size {w:number;h:number}
-/** How much of a window always stays in reach, so it can be pulled back. */
-const GRIP={x:110,y:40};
 const between=(n:number,low:number,high:number)=>Math.max(low,Math.min(n,Math.max(low,high)));
 
 /** In the middle, with some of the app showing around it. */
@@ -10,10 +8,10 @@ export function centred(usual:Size,view:Size):Box{
   const w=Math.min(usual.w,view.w-48),h=Math.min(usual.h,view.h-56);
   return {x:Math.round((view.w-w)/2),y:Math.round((view.h-h)/2),w,h};
 }
-/** No bigger than the app, with its title bar in reach. */
+/** No bigger than the app and wholly inside it, so nothing is cut off when the app gets smaller. */
 export function kept(box:Box,view:Size,least:Size):Box{
   const w=between(box.w,Math.min(least.w,view.w),view.w),h=between(box.h,Math.min(least.h,view.h),view.h);
-  return {w,h,x:between(box.x,GRIP.x-w,view.w-GRIP.x),y:between(box.y,0,view.h-GRIP.y)};
+  return {w,h,x:between(box.x,0,view.w-w),y:between(box.y,0,view.h-h)};
 }
 /** Pull an edge or a corner, such as "se". The opposite side stays where it is. */
 export function pulled(box:Box,edge:string,dx:number,dy:number,view:Size,least:Size):Box{

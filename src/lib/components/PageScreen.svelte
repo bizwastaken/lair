@@ -3,6 +3,8 @@
   import type {Purse} from '../tools/currency';
   import NoteReference from '../tools/NoteReference.svelte';
   import ShopReference from '../tools/ShopReference.svelte';
+  import SceneRow from './SceneRow.svelte';
+  import SessionScenes from '../tools/SessionScenes.svelte';
   import SessionEncounters from '../tools/SessionEncounters.svelte';
   import { tick, untrack } from 'svelte';
   import { fmtStored } from '../calendar';
@@ -14,7 +16,7 @@
   import { asLink, extractLinks, linkTitle } from '../links';
   import {cardTypeIds} from '../seed';
   import {templateProps} from '../templates';
-  import {collectLinks} from '../connections';
+  import {collectLinks,settlements} from '../connections';
   import ConnectedNotes from './ConnectedNotes.svelte';
   import { fileToDataUrl, pickImage } from '../image';
   import { linkMenu, pageMenu, pointMenu, showMenu, tvPicture } from '../contextmenu.svelte';
@@ -23,8 +25,6 @@
   import Icon from './Icon.svelte';
   import Painting, { galleries } from './Painting.svelte';
   import LinkInput from './LinkInput.svelte';
-  import {noteCallouts} from '../callouts';
-  import PlayReference from './PlayReference.svelte';
   import Relations from './Relations.svelte';
   import UnlinkedMentions from './UnlinkedMentions.svelte';
   import {headings} from '../editor/sections';
@@ -33,7 +33,7 @@
   import LiveEditor from '../editor/LiveEditor.svelte';
   import PropInput from '../props/PropInput.svelte';
   import AddProperty from '../props/AddProperty.svelte';
-  import { allFields, hasValue, pageFields } from '../props/fields';
+  import { allFields, hasValue, pageFields, saysNothing } from '../props/fields';
   import { noteKinds, isPartyMember, sessionCategory } from '../noteFolders';
   import { isWorldFact,referenceRows } from '../props/reference';
   import type { Field } from '../types';
@@ -52,9 +52,8 @@
   let saveTimer: ReturnType<typeof setTimeout> | undefined;
   let saved = $state(true);
   let confirmDelete = $state(false);
-  let tab = $state<'page' | 'links' | 'callouts'>('page');
+  let tab = $state<'page' | 'links'>('page');
   const secrets=$derived(app.settings.showSecrets!==false);
-  const callouts=$derived(noteCallouts(page?.body??'').filter(c=>secrets||c.kind!=='secret'));
   async function jumpToText(start:number){
     tab='page';
     await tick();
@@ -62,6 +61,15 @@
   }
   let showProps = $state(false);
   let referenceOpen=$state(false);
+  const propertiesKey=$derived('hideProperties.'+id);
+  const hideProperties=$derived(app.settings[propertiesKey]===true);
+  function toggleProperties(){
+    menu=false;
+    showProps=false;
+    editingFact='';
+    referenceOpen=hideProperties;
+    void app.setSetting(propertiesKey,!hideProperties).catch(()=>app.notify('Could not save the properties display preference.','error'));
+  }
   let overImage=$state(false);
   let menu = $state(false);
 
@@ -81,6 +89,7 @@
     }).catch(()=>app.notify('Could not find this note on the atlas.','error')).finally(()=>{if(pid===id)findingPins=false});
     confirmDelete = false;
     tab = 'page';
+    referenceOpen=false;
     showProps = false;editingFact='';
   }
 
@@ -99,6 +108,7 @@
   const kinds=$derived(new Map([...ids].map(([key,v])=>[v,key])));
   const kind=$derived(kinds.get(page?.type_id??'')??page?.type_id??'');
   const currencies=$derived(kind==='location'?(app.settings.purseV1 as Purse|undefined)?.currencies?.filter(c=>c.nations.includes(id))??[]:[]);
+  const settlement=$derived(kind==='location'&&settlements.test(page?.subtype??''));
   const stock=$derived((app.settings.shopsV1 as {id:string;page?:string}[]|undefined)?.find(s=>s.page===page?.id));
   const visibleSubtype=$derived(kind==='session' && sessionCategory(page?.subtype??'') ? '' : page?.subtype);
   const partyNote=$derived(kind==='character' && isPartyMember(page?.subtype??''));
@@ -151,9 +161,11 @@
     const pid=id;
     app.editors.set(pid,async change=>{
       if(!page||page.id!==pid)throw Error('That note is still opening.');
+      const before=page.title;
       if(change(page)===false)return;
       touch();
       await flush();
+      if(page?.id===pid&&page.title!==before)settleName(true);
     });
     return ()=>{app.editors.delete(pid)};
   });
@@ -195,8 +207,8 @@
   /** The name links to this note use. */
   let named='';
   /** The title is finished once you leave it. While it is being typed, links keep the old one. */
-  function settleName(){
-    if(!page||locked)return;
+  function settleName(renamed=false){
+    if(!page||locked&&!renamed)return;
     const target=page,from=named,to=target.title.trim();
     if(!to||to===from)return;
     if(to!==target.title){target.title=to;touch()}
@@ -326,10 +338,11 @@
   const fields=$derived(rawFields.filter(f=>isWorldFact(f.key,page?.type_id)));
   const filled = $derived(page ? fields.filter((f) => hasValue(page!.props[f.key])) : []);
 
-  const template=$derived(page&&app.templatesFor(page.type_id).find(t=>t.subtype===page?.subtype&&!t.custom));
-  const quick=$derived(referenceRows(fields.filter(f=>f.origin!=='extra'),page?.type_id??'',template?.fields));
+  const template=$derived(page&&app.templatesFor(page.type_id,true).find(t=>t.subtype===page?.subtype&&!t.custom));
+  const telling=$derived(fields.filter(f=>f.key===editingFact||!saysNothing(f,page!,kind)));
+  const quick=$derived(referenceRows(telling.filter(f=>f.origin!=='extra'),page?.type_id??'',template?.fields));
   const sessionFact=(f:Field)=>kind==='session' && (f.key==='date'||(f.key==='quests'&&page?.subtype!=='One-shot'));
-  const other=$derived(fields.filter(f=>!quick.includes(f)&&(filled.includes(f)||f.key===editingFact||sessionFact(f))));
+  const other=$derived(telling.filter(f=>!quick.includes(f)&&(filled.includes(f)||f.key===editingFact||sessionFact(f))));
   let editingFact=$state('');
   let editor=$state<LiveEditor>();
   const outline=$derived(headings(page?.body??''));
@@ -349,7 +362,7 @@
       await api.saveType({ ...$state.snapshot(type), fields: [...type.fields, f] });
       await app.refresh();
     } else {
-      page.props._fields = [...pageFields(page), f];
+      page.props._fields = [...pageFields(page).filter((old) => old.key !== f.key), { ...f, own: true }];
     }
     if (page.props[f.key] === undefined) page.props[f.key] = f.kind === 'links' || f.kind === 'list' ? [] : f.kind === 'checkbox' ? false : '';
     showProps = true;
@@ -407,14 +420,6 @@
     }else app.lockedTabs.delete(id);
   }
 
-  function follow(e:MouseEvent){
-    const link=(e.target as Element).closest<HTMLAnchorElement>('a.wikilink');
-    if(!link?.dataset.title)return;
-    e.preventDefault();
-    if(tab==='callouts'&&!app.pageByTitle.has(link.dataset.title.toLowerCase()))return app.notify('This note has not been created yet.');
-    openTitle(link.dataset.title,e);
-  }
-
   /** For the page itself: its usual menu, with the lock on top. */
   function noteMenu(){
     const [head,...rest]=pageMenu(id,locked);
@@ -460,11 +465,6 @@
     return ()=>doc.removeEventListener('keydown',onKey);
   }
   const connections = $derived(connected.length);
-  let directorySection=$state('');
-  function browse(section=''){
-    directorySection=section;
-    tab='links';
-  }
 
   // The original picture belongs to the infobox. A banner is optional and independent.
   const cover = $derived(typeof page?.props._gmBanner === 'string' ? page.props._gmBanner : undefined);
@@ -497,35 +497,23 @@
 
 <svelte:window onkeydown={popped?undefined:onKey} />
 
-{#if page}
-  <div class="pg" bind:this={root} class:paired={secondary||!!app.split&&app.view.name==='page'&&app.view.id!==app.split} role="region" aria-label="Page" {@attach popped&&ownKeys} oncontextmenucapture={pictureMenu} oncontextmenu={e=>pointMenu(e,noteMenu)} ondragover={(e) => { if (e.dataTransfer?.types.includes('Files')) e.preventDefault(); }} ondrop={e=>locked?e.preventDefault():dropImage(e)}>
-    <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <header class="crumbs" >
-      <button class="crumb" onclick={() => app.go({ name: 'type', id: page!.type_id, subtype: partyNote ? 'Party member' : undefined })}>
-        <span style:color="var(--accent)"><Icon name={partyNote ? app.categoryById.get('_party')?.icon ?? 'users' : type?.icon ?? 'file-text'} size={13} /></span>{partyNote ? app.categoryName('', true) : type?.plural ?? 'Pages'}
-      </button>
-      {#if parent}<span class="sep">/</span><button class="crumb" onclick={()=>{
-        app.go({name:'page',id:parent.id});
-      }}>{parent.title}</button>{/if}
-      <span class="sep">/</span><span class="here">{page.title || 'Untitled'}</span>
-      <span class="grow"></span>
-      <NoteFinder bind:this={finder} body={page.body} {outline} go={jumpToText}/>
-      <button class="switch-view" class:on={locked} aria-pressed={locked} aria-keyshortcuts="Control+E Meta+E" title={(locked?'Unlock note':'Lock note')+' ('+shortcut+')'} onclick={toggleLock}>
-        <Icon name={locked?'lock':'lock-open'} size={15}/>{locked?'Unlock':'Lock'}
-      </button>
+{#snippet actions()}
+  {#if page}
       {#if popped}<PaneButton id={noteKey(id)} label="note"/>
       {:else if secondary}
         <button class="ib" title="Open here in the main view" onclick={() => app.moveTab(page!.id,'main')}><Icon name="arrow-left" size={15} /></button>
         <button class="ib" title="Close split view" onclick={() => app.joinPanes()}><Icon name="x" size={15} /></button>
-      {:else}
-        <button class="ib" title="Open another page beside this one" onclick={openBeside}><Icon name="columns-2" size={15} /></button>
       {/if}
-      <button class="ib" title="Show players: full screen, secrets hidden" onclick={() => (app.playerView = page!.id)}><Icon name="eye" size={15} /></button>
       <button class="ib" disabled={locked} class:on={page.pinned} title={page.pinned ? 'Unpin' : 'Pin to sidebar'} onclick={togglePin}><Icon name="pin" size={15} /></button>
-      {#if !locked}<div class="more">
-        <button class="ib" title="More" onclick={() => (menu = !menu)}><Icon name="ellipsis" size={15} /></button>
+      <div class="more">
+        <button class="ib" title="More" aria-expanded={menu} onclick={() => (menu = !menu)}><Icon name="ellipsis" size={15} /></button>
         {#if menu}
           <div class="menu">
+            <button onclick={toggleProperties}><Icon name="panel-right" size={14}/>{hideProperties?'View properties':'Hide properties'}</button>
+            {#if !popped&&!secondary}
+              <button onclick={()=>{menu=false;openBeside()}}><Icon name="columns-2" size={14}/>{app.split?'Close split view':'Split view'}</button>
+            {/if}
+            {#if !locked}
             <button onclick={async()=>{menu=false;await flush();if(saved)app.noteHistory={page:id}}}><Icon name="history" size={14}/>Version history</button>
             <button onclick={exportPage}><Icon name="file-text" size={14} />Export Markdown</button>
             <button onclick={chooseCover}><Icon name="image" size={14} />{showCover ? "Change banner" : "Add banner"}</button>
@@ -547,43 +535,60 @@
             {:else}
               <button class="danger" onclick={() => {if(app.prefs.confirmDelete)confirmDelete=true;else void remove()}}><Icon name="trash-2" size={14} />Delete page</button>
             {/if}
+            {/if}
           </div>
         {/if}
       </div>
-      {/if}
+  {/if}
+{/snippet}
+
+{#if page}
+  <div class="pg" bind:this={root} class:paired={secondary||!!app.split&&app.view.name==='page'&&app.view.id!==app.split} role="region" aria-label="Page" {@attach popped&&ownKeys} oncontextmenucapture={pictureMenu} oncontextmenu={e=>pointMenu(e,noteMenu)} ondragover={(e) => { if (e.dataTransfer?.types.includes('Files')) e.preventDefault(); }} ondrop={e=>locked?e.preventDefault():dropImage(e)}>
+    <!-- svelte-ignore a11y_no_static_element_interactions -->
+    <header class="crumbs" >
+      <button class="crumb" onclick={() => app.go({ name: 'type', id: page!.type_id, subtype: partyNote ? 'Party member' : undefined })}>
+        <span style:color="var(--accent)"><Icon name={partyNote ? app.categoryById.get('_party')?.icon ?? 'users' : type?.icon ?? 'file-text'} size={13} /></span>{partyNote ? app.categoryName('', true) : type?.plural ?? 'Pages'}
+      </button>
+      {#if parent}<span class="sep">/</span><button class="crumb" onclick={()=>{
+        app.go({name:'page',id:parent.id});
+      }}>{parent.title}</button>{/if}
+      <span class="sep">/</span><span class="here">{page.title || 'Untitled'}</span>
+      <span class="grow"></span>
+      <NoteFinder bind:this={finder} body={page.body} {outline} go={jumpToText}/>
+      <button class="switch-view" class:on={locked} aria-pressed={locked} aria-keyshortcuts="Control+E Meta+E" title={(locked?'Unlock note':'Lock note')+' ('+shortcut+')'} onclick={toggleLock}>
+        <Icon name={locked?'lock':'lock-open'} size={15}/>{locked?'Unlock':'Lock'}
+      </button>
+      {@render actions()}
     </header>
 
-    <div class="wiki">
-      <header class="art-head">
-        <div class:illustrated={showCover}>
-        {#if showCover}<Painting scope={'note.'+page.id} change={setCover} {locked} painting={galleries[page.type_id] || "empire-arcadia"} custom={cover || ""} />{/if}
+    <header class="note-heading" class:illustrated={showCover}>
+      {#if showCover}<Painting scope={'note.'+page.id} change={setCover} {locked} painting={galleries[page.type_id] || "empire-arcadia"} custom={cover || ""} />{/if}
+      <div class="note-width">
         <div class="chapter"><Icon name={type?.icon ?? 'file-text'} size={14}/>{type?.name ?? 'Page'}{#if visibleSubtype}<span>◇</span>{visibleSubtype}{/if}</div>
-        <input class="title" readonly={locked} bind:value={page.title} oninput={touch} onchange={settleName} placeholder="Untitled" aria-label="Title" />
-        </div>
+        <input class="title" readonly={locked} bind:value={page.title} oninput={touch} onchange={()=>settleName()} placeholder="Untitled" aria-label="Title" />
+      </div>
+    </header>
+
+    <div class="wiki note-width">
+      <div class="art-head">
         <div class="tabs" role="tablist" aria-label="Page sections">
           <button role="tab" aria-selected={tab === 'page'} class:on={tab === 'page'} onclick={() => (tab = 'page')}>Page</button>
-          <button role="tab" aria-selected={tab === 'links'} class:on={tab === 'links'} onclick={() => browse()}>Connections{#if connections}<span class="n">{connections}</span>{/if}</button>
-          {#if callouts.length}
-            <button role="tab" aria-selected={tab==='callouts'} class:on={tab==='callouts'} onclick={()=>tab='callouts'}>Callouts<span class="n">{callouts.length}</span></button>
-          {/if}
+          <button role="tab" aria-selected={tab === 'links'} class:on={tab === 'links'} onclick={() => (tab = 'links')}>Connections{#if connections}<span class="n">{connections}</span>{/if}</button>
           <span class="grow"></span>
           {#if parent}<span class="from">In {parent.title}</span>{/if}
         </div>
         <textarea class="summary" readonly={locked} rows="1" use:grow bind:value={page.summary} oninput={touch} placeholder="Add a one-line summary" aria-label="Summary"></textarea>
-      </header>
+      </div>
 
-      <div class="art-body">
+      <div class="art-body" class:session={kind==='session'} class:writing={hideProperties}>
         <article class="doc">
           {#if ['creature','item'].includes(kind)&&!app.playerView&&tab==='page'}
-            {#key page.id}<NoteReference id={page.id} title={page.title} {kind} choose={!locked}/>{/key}
+            {#key page.id}<NoteReference id={page.id} title={page.title} subtype={page.subtype} {kind} choose={!locked}/>{/key}
           {/if}
           {#if stock&&!app.playerView&&tab==='page'}
             <ShopReference id={stock.id}/>
           {/if}
-          {#if kind==='session'&&!app.playerView&&tab==='page'}
-            <SessionEncounters pageId={page.id} reading={locked}/>
-          {/if}
-          {#if showProps && !locked}
+          {#if !hideProperties && showProps && !locked}
             <section class="props">
               <div class="props-head">
                 <span>Properties</span>
@@ -617,16 +622,20 @@
           {/if}
 
           <div hidden={tab!=='page'}>
-            {#if tab==='page'}<ConnectedNotes {locked} compact {browse} {kind} pageId={page.id} {relations} links={connected} create={addLinked} {secondary}/>{/if}
             {#key page.id}
               {#key secrets}<LiveEditor {locked} bind:this={editor} bind:value={page.body} oninput={touch} {renderBlock} onopen={openTitle} />{/key}
             {/key}
           </div>
-          {#if tab==='callouts'}
-            <PlayReference blocks={callouts} {outline} {follow} {renderBlock} jump={jumpToText}/>
-          {:else if tab==='links'}
+          {#if tab==='links'}
             <div class="links">
-              <ConnectedNotes {locked} initial={directorySection} {kind} pageId={page.id} {relations} links={connected} create={addLinked} {secondary}/>
+              {#if kind==='session'&&!app.playerView}
+                {#key page.id}
+                  <SceneRow home={page.parent_id??page.id} id={page.id} open={async to=>{settleName();if(await flush()){if(secondary)app.openSplit(to);else app.openPage(to)}}}/>
+                  {#if app.moduleOn('scenes')}<SessionScenes pageId={page.id} {locked}/>{/if}
+                  <SessionEncounters pageId={page.id} reading={locked}/>
+                {/key}
+              {/if}
+              <ConnectedNotes {locked} jump={jumpToText} local={settlement&&!app.playerView?{page,maps:app.moduleOn('cartography')?[...linkedMaps,...atlas]:[]}:undefined} {kind} pageId={page.id} {relations} links={connected} create={addLinked} {secondary}/>
               {#if !locked}
               <Relations pageId={page.id} bind:relations />
               <UnlinkedMentions {page} onchange={(b) => ((page!.body = b), (saved = false), flush())} />
@@ -636,6 +645,7 @@
         </article>
 
         <aside class="side">
+          {#if !hideProperties}
           <!-- The infobox: picture and facts at a glance, like a wiki article. -->
           <button class="reveal" aria-expanded={referenceOpen} onclick={()=>referenceOpen=!referenceOpen}><Icon name={type?.icon??'book-open'} size={15}/>{visibleSubtype||type?.name} · {referenceOpen?'Hide':'Show'} infobox<Icon name={referenceOpen?'chevron-down':'chevron-right'} size={15}/></button>
           <section class="infobox" class:referenceOpen aria-label="Infobox">
@@ -657,15 +667,15 @@
               {#each currencies as c}
                 <button class="on-map" title="Open currency converter" onclick={()=>{toolkit.currencyTarget=c.id;showTool('Currency')}}><Icon name="coins" size={15}/><span>{c.name}</span><Icon name="chevron-right" size={14}/></button>
               {/each}
-            {#if app.moduleOn('cartography')}
+            {#if app.moduleOn('cartography')&&(!settlement||tab==='page')}
               {#each linkedMaps as m}
                 <button class="on-map" title="Open linked map" onclick={()=>app.go({name:'map',id:m.id})}><Icon name="map" size={15}/><span>{m.name}</span><Icon name="chevron-right" size={14}/></button>
               {/each}
-            {/if}
             {#each atlas as m,i}
               <button class="on-map" onclick={()=>app.go({name:'map',id:m.id,pin:m.pin})}><Icon name="map-pin" size={15}/><span>{m.name}{#if atlas.some((v,j)=>j!==i&&v.id===m.id)} · {atlas.slice(0,i+1).filter(v=>v.id===m.id).length}{/if}</span><Icon name="chevron-right" size={14}/></button>
             {/each}
-            {#if !locked&&!findingPins&&(page.type_id==='location'||type?.name.toLowerCase()==='location')}
+            {/if}
+            {#if app.moduleOn('cartography')&&!locked&&!findingPins&&(page.type_id==='location'||type?.name.toLowerCase()==='location')}
               <button class="on-map" onclick={async()=>{const place=page!.id;await flush();if(saved)app.go({name:'maps',place})}}>
                 <Icon name="map" size={15}/><span>{atlas.length?'Pin on another map':'Place on map'}</span><Icon name="plus" size={14}/>
               </button>
@@ -723,7 +733,7 @@
                     <td>
                       {#if locked&&!hasValue(v)}—
                       {:else if !hasValue(v) && sessionFact(f)}
-                        <button class="plink" onclick={()=>editingFact=f.key}>{f.key==='quests'?'Link quest':'Set date'}</button>
+                        <button class="plink" onclick={()=>editingFact=f.key}>{f.key==='quests'?'Link thread':'Set date'}</button>
                       {:else if f.kind === 'gamedate' && fmtStored(app.calendar, v)}
                         {fmtStored(app.calendar, v)}
                       {:else}
@@ -756,13 +766,21 @@
             </div>
           </section>
 
-          {#if outline.length > 0 && tab === 'page' && !secondary}
-            <nav class="outline" aria-label="Contents">
-              <span class="ol-head">Contents</span>
+          {/if}
+          {#if outline.length && tab === 'page' && !secondary}
+            {#snippet links()}
+              <nav class="outline" aria-label="Contents">
+              {#if !hideProperties}<span class="ol-head">Contents</span>{/if}
               {#each outline as h,i}
                 <button class:sub={h.level > 2} onclick={() => editor?.jump(h.start)}><small>{String(i+1).padStart(2,'0')}</small>{h.text}</button>
               {/each}
             </nav>
+            {/snippet}
+            {#if hideProperties}
+              <details class="inline-contents"><summary>Contents</summary>{@render links()}</details>
+            {:else}
+              {@render links()}
+            {/if}
           {/if}
         </aside>
       </div>
@@ -837,6 +855,8 @@
     top: 34px;
     z-index: 20;
     min-width: 230px;
+    max-height: min(70cqh, 640px);
+    overflow-y: auto;
     padding: 6px;
     background: var(--bg-raised);
     border: 1px solid var(--line-strong);
@@ -875,12 +895,25 @@
     gap: 6px;
     align-items: center;
   }
-  .wiki {
+  /* The painting fills its pane. The title and body share the reading column. */
+  .note-width {
+    width: 100%;
     max-width: calc(var(--text-width) + var(--box-width) + 120px);
     margin: 0 auto;
-    padding: 4px 40px 72px;
+    padding-inline: 40px;
   }
-  .illustrated { position:relative; isolation:isolate; padding:14px 26px; min-height:clamp(88px,9cqw,116px); display:flex; flex-direction:column; justify-content:flex-end; margin-bottom:8px; }
+  .wiki { padding-bottom:72px }
+  .note-heading:not(.illustrated) { padding-top:4px }
+  .illustrated {
+    position:relative;
+    isolation:isolate;
+    display:flex;
+    flex-direction:column;
+    justify-content:flex-end;
+    min-height:var(--banner-height,clamp(128px,15cqw,240px));
+    padding-block:14px 17px;
+    margin-bottom:8px;
+  }
   .illustrated .chapter { color:var(--art-accent)!important; }
   .illustrated .title, .illustrated .title::placeholder { color:var(--on-art); text-shadow:0 1px 5px #21130b9e; }
   .art-head {
@@ -926,6 +959,12 @@
     gap: 40px;
     align-items: start;
   }
+  .art-body.writing { grid-template-columns:minmax(0,1fr); gap:0 }
+  .writing .doc { --text-width:100%; max-width:none }
+  .writing .side { grid-row:1 }
+  .inline-contents { margin-bottom:12px;font-size:13px;color:var(--ink-2) }
+  .inline-contents summary { cursor:pointer }
+  .inline-contents .outline { display:flex;margin-top:8px }
   .doc {
     min-width: 0;
     max-width: var(--text-width);
@@ -1132,9 +1171,8 @@
     color: var(--ink);
   }
   @container (min-width: 761px) and (max-width: 980px) {
-    .wiki { padding-inline:24px; }
+    .note-width { padding-inline:24px; }
     .art-body { --box-column:min(var(--box-width),36%); gap:20px; }
-    .illustrated .title { font-size:34px; }
   }
   .reveal{display:none}
   .many-values summary{cursor:pointer;color:var(--accent)}
@@ -1146,8 +1184,10 @@
   @container(max-width:650px){
     .paired .crumbs .here,.paired .crumbs .crumb ~ .crumb,.paired .crumbs .sep{display:none}
   }
-  .paired .wiki{padding:20px clamp(16px,3cqw,36px) 64px}
-  .paired .illustrated{min-height:128px;padding:18px 22px;margin-bottom:10px}
+  .paired .note-width{padding-inline:clamp(16px,3cqw,36px)}
+  .paired .wiki{padding-bottom:64px}
+  .paired .note-heading:not(.illustrated){padding-top:20px}
+  .paired .illustrated{margin-bottom:10px}
   .paired .title{font-size:clamp(26px,4cqw,38px)}
   .paired .art-head{margin-bottom:12px}
   .paired .art-body{gap:20px}
@@ -1158,17 +1198,18 @@
     .facts table{margin-top:0}
   }
   @container (max-width:760px){
-    .paired .reveal{display:flex;align-items:center;gap:8px;width:100%;padding:10px;color:var(--accent);font-weight:600;background:var(--bg-raised);border:1px solid var(--line)}
-    .paired .infobox:not(.referenceOpen){display:none}
-    .paired .side{gap:0}
-    .paired .infobox :global(.ib-title){display:none}
-    .paired .reveal[aria-expanded=true]{border-bottom:0}
-    .paired .infobox{border-radius:0 0 var(--radius) var(--radius)}
+    .art-body.session{gap:14px}
+    :is(.paired,.session) .reveal{display:flex;align-items:center;gap:8px;width:100%;padding:10px;color:var(--accent);font-weight:600;background:var(--bg-raised);border:1px solid var(--line)}
+    :is(.paired,.session) .infobox:not(.referenceOpen){display:none}
+    :is(.paired,.session) .side{gap:0}
+    :is(.paired,.session) .infobox :global(.ib-title){display:none}
+    :is(.paired,.session) .reveal[aria-expanded=true]{border-bottom:0}
+    :is(.paired,.session) .infobox{border-radius:0 0 var(--radius) var(--radius)}
   }
   @container (max-width:519px){
     .paired .tabs{gap:10px}
     .paired .tabs button{font-size:12px}
-    .paired .illustrated{padding:14px;min-height:108px}
+    .paired .illustrated{padding-block:14px;min-height:var(--banner-height,108px)}
     .paired .chapter{letter-spacing:.05em;gap:4px}
     .paired .crumbs{gap:2px;padding-inline:8px}
     .paired .crumbs .crumb{min-width:0;overflow:hidden;white-space:nowrap}
@@ -1188,9 +1229,9 @@
     }
   }
   @container (max-width: 640px) {
-    .wiki {
-      padding: 20px 18px 60px;
-    }
+    .note-width { padding-inline:18px }
+    .wiki { padding-bottom:60px }
+    .note-heading:not(.illustrated) { padding-top:20px }
     .title {
       font-size: 32px;
     }
@@ -1208,6 +1249,5 @@
     .crumbs{gap:2px;padding-inline:8px}
     .switch-view{padding:6px}
   }
-  .art-head .illustrated{min-height:var(--banner-height,clamp(100px,11cqw,136px));padding-bottom:17px}
-  .art-head .illustrated .title{font-size:clamp(26px,3.4cqw,38px)}
+  .illustrated .title{font-size:clamp(26px,3.4cqw,38px)}
 </style>

@@ -49,7 +49,7 @@
   <header class:page-banner={app.paintings} class:lap={app.paintings}>
     {#if app.paintings}<Painting scope="boards" painting="architects-dream"/>{/if}
     <div>
-      <h1 class="display">Boards</h1>
+      <h1 class="display" class:painted-title={app.paintings}>Boards</h1>
     </div>
     {#if boards.length}<button class="btn primary" onclick={create}><Icon name="plus" size={14} /> New board</button>{/if}
   </header>

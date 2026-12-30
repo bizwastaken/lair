@@ -1,11 +1,11 @@
-// Every shortcut that can be changed in Settings › Hotkeys. App.svelte runs them by id.
+// Every shortcut that can be changed in Settings › Keyboard shortcuts. App.svelte runs them by id.
 import {app} from './store.svelte';
 import {comboLabel,withCustom,type Hotkey} from './hotkeys';
 import {moduleForView} from './modules/core';
 import {community} from './modules/community.svelte';
 import {tools,toolOn} from './toolkit.svelte';
 
-const VIEWS=[['home','Dashboard'],['boards','Boards'],['maps','Cartography'],['timeline','Timeline'],['graph','Webs'],['','Roll Tables'],['table','VTT'],['quests','Quest Journal']] as const;
+const VIEWS=[['home','Dashboard'],['boards','Boards'],['maps','Cartography'],['timeline','Timeline'],['graph','Webs'],['','Roll Tables'],['table','VTT']] as const;
 export const isMac=navigator.platform.includes('Mac');
 
 export function hotkeys():Hotkey[]{

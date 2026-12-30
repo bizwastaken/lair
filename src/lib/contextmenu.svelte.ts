@@ -40,18 +40,23 @@ export interface MenuItem {
 }
 
 class MenuState {
-  open = $state.raw<{ pane?: string; x: number; y: number; items: MenuItem[] } | null>(null);
+  open = $state.raw<{ pane?: string; toggle?: string; x: number; y: number; items: MenuItem[] } | null>(null);
 }
 export const menu = new MenuState();
 
 export function showMenu(e: MouseEvent, items: MenuItem[]) {
   e.preventDefault();
   e.stopPropagation();
+  showMenuAt(e.target as Node, e, items);
+}
+
+/** Keyboard and pointer menus use the same viewport coordinates, including in a detached pane. */
+export function showMenuAt(anchor: Node, at: {clientX:number; clientY:number}, items: MenuItem[], toggle?: string) {
   if (!items.length) return;
   // Some places add their own items above a page's menu. Its heading still comes first.
   const head = items.findIndex((it) => it.head);
   if (head > 0) items = [items[head], ...items.filter((_, i) => i !== head)];
-  menu.open = { pane:(e.target as Node)?.ownerDocument?.body.dataset.pane, x: e.clientX, y: e.clientY, items };
+  menu.open = { pane:anchor?.ownerDocument?.body.dataset.pane, x: at.clientX, y: at.clientY, items, toggle };
 }
 
 export function closeMenu() {
@@ -93,13 +98,12 @@ export function pageMenu(id: string, locked = false): MenuItem[] {
     { label: 'Open in its own window', icon: 'popout', run: () => app.popNote(id) },
     ...(app.moduleOn('webs') ? [{ label: 'Show connections', icon: 'network', run: () => app.go({ name: 'graph', tab: 'all', focus: id }) }] : []),
     { sep: true },
-    { label: 'Show to players', icon: 'eye', run: () => void (app.playerView = id) },
     ...tvPicture(app.asset(p.banner), p.title),
     ...(fighter && app.moduleOn('initiative') && !initiative.combat.list.some((x) => x.page === id)
       ? [{ label: 'Add to initiative', icon: 'swords', run: () => fight(id) }] : []),
     { sep: true },
     { label: `New ${type?.name.toLowerCase() ?? 'page'} inside`, icon: 'plus', run: () => void app.newPage(p.type_id, '', { parent_id: id }) },
-    ...(locked ? [] : [{
+    ...(locked ? [] : [{ label: 'Rename', icon: 'pencil', run: () => app.renameNote(id) }, {
       label: p.pinned ? 'Unpin from sidebar' : 'Pin to sidebar',
       icon: 'pin',
       run: async () => {

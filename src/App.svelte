@@ -23,7 +23,6 @@
   import NoteTabs from './lib/components/NoteTabs.svelte';
   import PageScreen from './lib/components/PageScreen.svelte';
   import SidebarScreen from './lib/components/SidebarScreen.svelte';
-  import QuestJournal from './lib/components/QuestJournal.svelte';
   import TypeScreen from './lib/components/TypeScreen.svelte';
   import WebsScreen from './lib/webs/WebsScreen.svelte';
   import {floating,floats} from './lib/floating.svelte';
@@ -127,12 +126,16 @@
     untrack(resetDock);
     toolkit.creature=toolkit.editSlug=toolkit.shop=toolkit.encounter=undefined;
 
-    focus = false;
     toolkit.currencyTarget=undefined;
     toolkit.tableTarget=undefined;
     toolkit.templateFilter=undefined;
     toolkit.sidekick=false;
     toolkit.current = undefined;
+  });
+  // Open each book with its notes visible. The sidebar can still be collapsed.
+  $effect(()=>{
+    void app.worldPath;
+    focus=false;
   });
   let shortcuts: HTMLDialogElement;
   function onKey(e: KeyboardEvent) {
@@ -240,6 +243,7 @@
       <button class="glyph" title={hinted(!layout.left ? 'Show notes' : 'Hide notes','sidebar:left')} aria-expanded={!!layout.left} onclick={toggleIndex}>
         <Icon name="panel-left" size={17}/>
       </button>
+      {#if focus&&app.kind==='oneshot'&&api.backend==='sqlite'}<button class="shelf" title="Bookshelf: open another campaign, adventure or one-shot" onclick={()=>app.closeWorld()}><Icon name="library" size={16}/>Bookshelf</button>{/if}
       <button class="glyph" title={hinted('Back','nav:back')} disabled={!app.history.length&&!panel} onclick={() => app.back()}><Icon name="arrow-left" size={16}/></button>
       <button class="glyph forward" title={hinted('Forward','nav:forward')} disabled={!app.forwardStack.length} onclick={()=>app.forward()}><Icon name="arrow-left" size={16}/></button>
       {#if app.moduleOn('history')}<button class="glyph" title="Note history" onclick={()=>app.noteHistory={}}><Icon name="history" size={16}/></button>{/if}
@@ -294,6 +298,17 @@
           <TableScreen/>
         </WindowPane>
       {/if}
+      {#if app.cartography}
+        <WindowPane id="cartography" title="Cartography" wide onpop={()=>app.popCartography()} onreturn={()=>app.dockCartography()}>
+          {#if app.cartography?.name==='map'}
+            {#key app.cartography.id}
+              <MapScreen via={app.cartography.via} id={app.cartography.id} focus={app.cartography.pin} place={app.cartography.place}/>
+            {/key}
+          {:else if app.cartography?.name==='maps'}
+            <div class="atlas-library"><MapsScreen place={app.cartography.place} list={app.cartography.list}/></div>
+          {/if}
+        </WindowPane>
+      {/if}
       {#if app.view.name === 'home'}
         <CampaignDesk />
       {:else if app.view.name === 'page'}
@@ -312,23 +327,17 @@
         {/key}
       {:else if app.view.name === 'notepad'}
         <Notepad/>
-      {:else if app.view.name === 'quests'}
-        <QuestJournal/>
-      {:else if app.view.name === 'maps'}
-        <MapsScreen place={app.view.place} list={app.view.list} />
-      {:else if app.view.name === 'map'}
-        {#key app.view.id}
-          <MapScreen via={app.view.via} id={app.view.id} focus={app.view.pin} place={app.view.place} />
-        {/key}
       {:else if app.view.name === 'sidebar'}
         <SidebarScreen category={app.view.category} />
       {:else if app.view.name === 'timeline'}
         <TimelineScreen />
-      {:else if app.view.name === 'table' && detached.vtt}
+      {:else if app.view.name==='table'&&detached.vtt || (app.view.name==='maps'||app.view.name==='map')&&detached.cartography}
+        {@const table=app.view.name==='table'}
+        {@const pane=table?'vtt':'cartography'}
         <div class="vtt-away">
-          <Icon name="swords" size={26}/><h2>VTT is open in another window</h2>
-          <button class="btn primary" onclick={()=>panes.get('vtt')?.focus()}>Show window</button>
-          <button class="btn" onclick={()=>panes.get('vtt')?.toggle()}>Dock here</button>
+          <Icon name={table?'swords':'map'} size={26}/><h2>{table?'VTT':'Cartography'} is open in another window</h2>
+          <button class="btn primary" onclick={()=>panes.get(pane)?.focus()}>Show window</button>
+          <button class="btn" onclick={()=>panes.get(pane)?.toggle()}>Dock here</button>
         </div>
       {/if}
     </main>
@@ -407,6 +416,7 @@
   .side-wrap { position:relative; grid-area:1/1/3/2; min-height:0; min-width:0; display:flex; }
   .combat-sidebar{grid-area:2/3;min-width:0;min-height:0;position:relative;background:var(--bg-raised);border-left:1px solid var(--line-strong)}
   .dock-toggle[aria-expanded=true]{color:var(--accent);background:var(--accent-soft)}
+  .atlas-library{height:100%;overflow:auto;background:var(--bg-note)}
   .vtt-away{display:grid;justify-items:center;gap:14px;align-content:center;height:100%}
   .work{grid-area:2/2}
   .toolbar{grid-area:1/2/2/4}
@@ -415,6 +425,8 @@
     .shell{grid-template-columns:var(--sidebar-width) minmax(0,1fr) 0}
   }
   .focus .side-wrap { display:none; }
+  .shelf{display:flex;align-items:center;gap:7px;height:34px;padding:0 10px;font:500 13px var(--font-ui);color:var(--ink-2);border-radius:var(--radius-sm)}
+  .shelf:hover{color:var(--ink);background:var(--accent-soft)}
   .toolbar { display:flex; align-items:center; gap:4px; padding:0 20px; background:var(--bg-raised); border-bottom:1px solid var(--line); color:var(--ink-2); container-type:inline-size; }
   .toolbar button { display:flex; align-items:center; justify-content:center; height:32px; border-radius:var(--radius-sm); gap:7px; }
   .glyph { flex:none; width:32px; }

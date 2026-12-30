@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {collectPeople,peopleIn,findPeople,groupPeople,describePerson} from '../src/lib/people.ts';
+import {collectPeople,peopleIn,findPeople,groupPeople,describePerson,placeFolders,pathTo} from '../src/lib/people.ts';
 
 const page=(id,type_id,title,extra={})=>({id,type_id,title,subtype:'',parent_id:null,icon:'',banner:'',summary:'',pinned:false,updated:0,...extra});
 const pages=[
@@ -39,4 +39,32 @@ test('grouping lists everyone, with the unplaced last',()=>{
   assert.deepEqual(groupPeople(people,'faction').map(g=>[g.label,g.people.length]),[['Guild',1],['Watch',1],['No faction',3]]);
   assert.deepEqual(groupPeople(people,'kind').map(g=>g.label),['Merchants','NPCs','Villains']);
   assert.deepEqual(groupPeople(people,'name').map(g=>g.label),['A','B','C','T']);
+});
+
+const kinds={r:'Region',t:'Settlement',i:'Shop',w:'World'};
+const world=[page('w','location','Isle'),page('r','location','Region',{parent_id:'w'}),page('t','location','Town',{parent_id:'r'}),page('i','location','Inn',{parent_id:'t'})]
+  .map(p=>({...p,subtype:kinds[p.id]}));
+const npc=(id,title)=>page(id,'character',title,{subtype:'NPC'});
+const outline=list=>list.map(f=>[f.label,f.count,...names(f.people),...outline(f.folders)]);
+const folders=(cast,rows)=>placeFolders(collectPeople([...world,...cast],rows,'character','location'),world);
+
+test('NPCs are filed by region, town and shop, without a folder for the world',()=>{
+  const cast=[npc('a','Ann'),npc('b','Bo'),npc('c','Cy'),npc('d','Di')];
+  const rows=[['a','location','[[Inn]]'],['b','location','[[Town]]'],['c','location','Unknown'],['d','location','[[Isle]]']];
+  const tree=folders(cast,rows);
+  assert.deepEqual(outline(tree),[['Isle',1,'Di'],['Region',2,['Town',2,'Bo',['Inn',1,'Ann']]],['No place yet',1,'Cy']]);
+  assert.equal(tree[2].people[0].written,'Unknown');
+  assert.deepEqual(pathTo(tree,'a'),['Region','Region/Town','Region/Town/Inn']);
+  // Changing the place on the note is all it takes to move someone.
+  assert.deepEqual(outline(folders([npc('a','Ann')],[['a','location','[[Region]]']])),[['Region',1,'Ann']]);
+});
+test('someone in a town who belongs to a shop there is filed in the shop, and only there',()=>{
+  const at=(location,faction)=>pathTo(folders([npc('a','Ann')],[['a','location',location],['a','faction',faction]].filter(r=>r[2])),'a').at(-1);
+  assert.equal(at('[[Town]]','[[Inn]]'),'Region/Town/Inn');
+  assert.equal(at('[[Inn]]','[[Town]]'),'Region/Town/Inn');
+  assert.equal(at('[[Town]]','[[Guild]]'),'Region/Town');
+  assert.equal(at('','[[Inn]]'),'No place yet');
+});
+test('a place wins over another note with the same name',()=>{
+  assert.equal(pathTo(folders([npc('a','Ann'),page('f','faction','Inn')],[['a','location','[[Inn]]']]),'a').at(-1),'Region/Town/Inn');
 });

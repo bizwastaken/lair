@@ -53,7 +53,8 @@
   {#if !wayfarer.heard}<p role="status">Loading players…</p>
   {:else if !people.length}<p>No characters in this campaign yet.</p>
   {:else}
-    {#if asking}<p>Attach each player to a note you already have, or make a new one. Gamemaster remembers your choice.</p>{/if}
+    {#if people.length && wayfarer.portraitFailures.length}<p role="status">Some portraits could not be saved. Gamemaster will try again automatically.</p>{/if}
+    {#if asking}<p>Attach each player to a note you already have, or make a new one. Linked notes use the character’s portrait unless you have chosen a picture.</p>{/if}
     {#each people as m (m.characterId)}
       <label class="match"><span><b>{m.name}</b>{#if about(m)}<small>{about(m)}</small>{/if}</span>
         <select class="input" aria-label={'Note for '+m.name} disabled={busy} value={choice(m.characterId)} onchange={e=>picked={...picked,[m.characterId]:e.currentTarget.value}}>

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
   import { app } from '../store.svelte';
-  import { allFields, hasValue } from '../props/fields';
+  import { allFields, hasValue, saysNothing } from '../props/fields';
   import { referenceRows } from '../props/reference';
   import { linkTitle, WIKILINK } from '../links';
   import { cardTypeIds } from '../seed';
@@ -41,7 +41,7 @@
       if (request!==revision || !link.isConnected || world!==app.worldPath) return;
       const type=app.typeById.get(p.type_id);
       const key=[...ids].find(([,id])=>id===p.type_id)?.[0]??p.type_id;
-      const fields=note ? allFields(note,type).filter(f=>hasValue(note.props[f.key])) : [];
+      const fields=note ? allFields(note,type).filter(f=>hasValue(note.props[f.key])&&!saysNothing(f,note,key)) : [];
       const facts=referenceRows(fields,key).slice(0,3).map(f=>({
         label:f.label,value:linkTitle(String(note?.props[f.key]))
       }));

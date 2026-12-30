@@ -1,3 +1,4 @@
+import { beforeClosing } from '../unsaved';
 import { api } from '../api';
 import type { Combat } from './initiative.svelte';
 import { turnOrder } from './turnOrder';
@@ -10,13 +11,14 @@ const LOST = 'Wayfarer disconnected this computer';
 /** What the tracker does when players' news arrives. */
 export interface Listener {
   party(members: WebMember[]): void;
+  portraits(): void;
   /** Totals so far. `done` when nobody is left to roll. */
   rolls(values: Record<string, number>): { done: boolean; totals: Record<string, number> };
   active(): boolean;
-  /** The fight players follow, if one is under way. */
-  fight(): Combat | undefined;
+  /** The fight players follow, or the one on screen when none is under way. */
+  current(): Combat;
   /** Save the campaign with the world. */
-  remember(campaign: string): void;
+  remember(campaign: string): Promise<void>;
 }
 
 class Wayfarer {
@@ -57,15 +59,40 @@ class Wayfarer {
   private generation = 0;
   private queue = Promise.resolve();
 
+  private retryDelay = 5000;
+  private latest = '';
+  /** What still has to reach the disk before the app closes. */
+  private saving: Promise<unknown> = Promise.resolve();
+
+  constructor() {
+    beforeClosing(() => this.saving);
+  }
+
+  private keep(job: Promise<unknown> | undefined) {
+    this.saving = Promise.all([this.saving, job]).catch(() => {});
+  }
+
+  /** The next wait after a failure: 5 seconds, doubling up to a minute. */
+  private backOff() {
+    const wait = this.retryDelay;
+    this.retryDelay = Math.min(wait * 2, 60000);
+    return wait;
+  }
+
   /** Pick up this computer's connection, and the campaign this world last used. */
-  async resume(campaign = '', later: string[] = []) {
+  async resume(campaign = '', later: string[] = [], old?: { world: string; key: string }) {
     if (api.backend !== 'sqlite') return;
     this.wanted = campaign;
     this.later = later;
     const generation = this.generation;
     try {
-      const { connected } = await api.wayfarer('saved');
-      if (generation !== this.generation || !connected) return;
+      const reply = await api.wayfarer('saved', old);
+      if (generation !== this.generation || !reply.connected) return;
+      // An earlier version kept the campaign with the login.
+      if (!campaign && reply.campaign) {
+        this.wanted = reply.campaign;
+        this.keep(this.listener?.remember(reply.campaign));
+      }
       this.connected = this.quiet = true;
       await this.load();
     } catch (e) {
@@ -95,7 +122,7 @@ class Wayfarer {
     } finally { if (generation === this.generation) this.busy = false; }
   }
 
-  private awaitApproval() {
+  private awaitApproval(wait = 4000) {
     clearTimeout(this.approval);
     const generation = this.generation;
     this.approval = setTimeout(async () => {
@@ -117,13 +144,16 @@ class Wayfarer {
           await this.load();
           return;
         }
+        this.retryDelay = 5000;
         this.status = 'Waiting for you to approve it.';
       } catch (e) {
         if (generation !== this.generation) return;
         this.status = 'Still waiting. ' + String(e);
+        this.awaitApproval(this.backOff());
+        return;
       }
       this.awaitApproval();
-    }, 4000);
+    }, wait);
   }
 
   /** Find the DM's campaigns, then rejoin the one this world uses. Keeps trying while offline. */
@@ -135,13 +165,15 @@ class Wayfarer {
       const result = await this.call('campaigns');
       if (generation !== this.generation) return;
       this.campaigns = (result.campaigns ?? []).filter(c => ['owner','dm'].includes(c.role));
-      this.status = this.campaigns.length ? '' : 'You don’t run a campaign on Wayfarer yet.';
+      this.retryDelay = 5000;
       const known = this.campaigns.find(c => c.id === this.wanted) ?? (!this.quiet && this.campaigns.length === 1 ? this.campaigns[0] : null);
-      if (known) this.link(known.id);
+      if (known) return this.link(known.id);
+      this.status = !this.campaigns.length ? 'You don’t run a campaign on Wayfarer yet.'
+        : this.quiet && this.wanted ? 'The campaign used here is no longer available. Choose another.' : '';
     } catch (e) {
       if (generation !== this.generation) return;
-      this.status = String(e);
-      this.approval = setTimeout(() => void this.load(), 20000);
+      this.status = String(e) + '. Retrying automatically…';
+      this.approval = setTimeout(() => void this.load(), this.backOff());
     } finally { if (generation === this.generation) this.busy = false; }
   }
 
@@ -153,6 +185,12 @@ class Wayfarer {
       if (generation === this.generation && String(e).includes(LOST)) {
         this.reset();
         this.status = String(e);
+      } else if (generation === this.generation && this.linked && params?.id === this.linked && /Wayfarer returned 403\b/.test(String(e))) {
+        // This computer is still connected, but no longer runs this campaign.
+        const id = this.linked;
+        this.unlink();
+        this.campaigns = this.campaigns.filter(c => c.id !== id);
+        this.status = 'You no longer run that campaign on Wayfarer.';
       }
       throw e;
     }
@@ -164,10 +202,10 @@ class Wayfarer {
     this.status = 'Connected';
     if (this.wanted !== id) {
       this.wanted = id;
-      this.listener?.remember(id);
+      this.keep(this.listener?.remember(id));
     }
-    const fight = this.listener?.fight();
-    if (fight) this.update(fight);
+    const fight = this.listener?.current();
+    if (fight?.started) this.update(fight);
     this.listen();
   }
 
@@ -215,6 +253,22 @@ class Wayfarer {
     this.listen();
   }
 
+  // Share a single download across matching notes and polls. Failed requests can retry.
+  portraitFailures = $state.raw<string[]>([]);
+  private pictures = new Map<string, Promise<string>>();
+  picture(source:string, world:string) {
+    const cache=this.pictures;
+    const existing=cache.get(source);
+    if(existing)return existing;
+    const pending=this.call('portrait', { id:this.linked, portrait:source, world })
+      .then(reply=>{
+        if(!reply.picture)throw Error('Missing portrait');
+        return reply.picture;
+      }).catch(error=>{cache.delete(source);throw error});
+    cache.set(source,pending);
+    return pending;
+  }
+
   /** One character's items and coins, from their saved sheet. */
   inventory(character:string) { return this.call('inventory', { id:this.linked, character }); }
 
@@ -248,9 +302,9 @@ class Wayfarer {
     clearTimeout(this.timer);
     if (!this.linked) return;
     const generation = this.generation;
-    this.timer = setTimeout(async () => {
+    const timer = this.timer = setTimeout(async () => {
       const heard = await this.hear();
-      if (generation !== this.generation) return;
+      if (generation !== this.generation||timer!==this.timer) return;
       const wait = !heard ? 10000 : this.asked.length ? 2000 : this.listener?.active() ? 4000 : 15000;
       clearTimeout(this.timer);
       this.timer = setTimeout(() => this.listen(), wait);
@@ -259,30 +313,35 @@ class Wayfarer {
 
   private async hear() {
     const { linked:id, generation, epoch, request:requestId } = this;
+    // Apply submitted totals immediately, independently of the larger sheet download.
+    const readRolls=async()=>{
+      if(!this.asked.length)return;
+      const reply=await this.call('rolls',{id,requestId});
+      if(generation!==this.generation||epoch!==this.epoch||requestId!==this.request||!this.asked.length)return;
+      if(reply.closed){
+        this.asked=[];
+        return 'The roll request expired. Send another if any rolls are missing.';
+      }
+      this.rolls=reply.values??{};
+      const result=this.listener?.rolls(this.rolls);
+      if(result?.done)await this.settle(result.totals);
+    };
     try {
-      const [party, reply] = await Promise.all([
+      const [party, message] = await Promise.all([
         this.call('party', { id, revision:this.revision }),
-        this.asked.length ? this.call('rolls', { id, requestId }) : null,
+        readRolls(),
       ]);
-      if (generation !== this.generation) return false;
-      this.trouble = '';
+      if (generation !== this.generation || epoch !== this.epoch) return false;
+      this.trouble = message??'';
       this.heard = true;
-      if (epoch !== this.epoch) return true;
+      if (this.status.startsWith('Sync failed') && this.listener) this.update(this.listener.current());
       if (!party.unchanged) {
         this.revision = party.revision ?? '';
         this.party = party.party ?? [];
         this.listener?.party(this.party);
       }
-      if (reply && requestId === this.request) {
-        if (reply.closed) {
-          this.asked = [];
-          this.trouble = 'The roll request expired. Send another if any rolls are missing.';
-        } else {
-          this.rolls = reply.values ?? {};
-          const result = this.listener?.rolls(this.rolls);
-          if (result?.done) await this.settle(result.totals);
-        }
-      }
+      // A failed picture can retry even when the sheet hasn't changed.
+      this.listener?.portraits();
       return true;
     } catch (e) {
       if (generation === this.generation) this.trouble = 'Can’t hear from players. Trying again. ' + String(e);
@@ -296,8 +355,9 @@ class Wayfarer {
     const order = turnOrder(combat);
     const generation = this.generation;
     const key = JSON.stringify(order);
+    this.latest = key;
     this.queue = this.queue.then(async () => {
-      if (generation !== this.generation || key === this.published) return;
+      if (generation !== this.generation || key !== this.latest || key === this.published) return;
       this.status = 'Updating…';
       try {
         const reply = await this.call('publish', { id, order });
@@ -308,7 +368,7 @@ class Wayfarer {
       } catch (e) {
         if (generation === this.generation) {
           this.published = '';
-          this.status = 'Sync failed. ' + String(e);
+          this.status = 'Sync failed. Retrying automatically…';
         }
       }
     });
@@ -316,6 +376,8 @@ class Wayfarer {
 
   /** Clear this world's link. The computer stays connected. */
   reset() {
+    this.latest = '';
+    this.retryDelay = 5000;
     this.close();
     clearTimeout(this.timer);
     clearTimeout(this.approval);
@@ -323,6 +385,8 @@ class Wayfarer {
     this.party = [];
     this.later = [];
     this.leftOut.clear();
+    this.pictures = new Map();
+    this.portraitFailures = [];
     this.heard = false;
     this.revision = this.trouble = '';
     this.linked = this.code = this.secret = this.published = this.status = '';
@@ -334,7 +398,7 @@ class Wayfarer {
   disconnect() {
     const connected = this.connected;
     this.reset();
-    if (connected) void api.wayfarer('disconnect').catch(() => {});
+    if (connected) this.keep(api.wayfarer('disconnect'));
   }
 }
 export const wayfarer = new Wayfarer();

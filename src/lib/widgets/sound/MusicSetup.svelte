@@ -29,17 +29,21 @@
   let to = $state('');
   let name = $state('');
   let side = $state<Side>('calm');
+  $effect(() => { if (adding.length) side = soundbar.active === 'ambience' ? 'ambience' : soundbar.side; });
   let busy = $state(false);
   const target = $derived(homes.find((h) => h.id === to));
   async function add() {
     const mood = target?.name ?? name.trim();
     if (!mood || busy) return;
     busy = true;
-    const n = await soundbar.add(adding, mood, target?.side ?? side);
+    const destination = target?.side ?? side;
+    const n = await soundbar.add(adding, mood, destination);
     busy = false;
     if (!n) return;
     adding = [];
     name = '';
+    soundbar.choose(destination === 'ambience' ? 'ambience' : 'background', mood, destination === 'combat' ? 'combat' : 'calm');
+    done();
     app.notify(`Added ${n === 1 ? 'a song' : n + ' songs'} to ${mood}.`);
   }
   const list = $derived(adding.slice(0, 4).map((f) => f.name.replace(/\.[^.]+$/, '')).join(', ') + (adding.length > 4 ? ` and ${adding.length - 4} more` : ''));
@@ -50,19 +54,19 @@
     <svg viewBox="0 0 320 90" preserveAspectRatio="none" aria-hidden="true">
       <path d="M0 14 Q80 6 160 14 T320 14" stroke-width="1.5" /><path d="M0 44 Q80 34 160 44 T320 44" stroke-width="2" /><path d="M0 74 Q80 66 160 74 T320 74" stroke-width="2.5" />
     </svg>
-    <h2>Bring your music</h2>
-    <p>Choose any folder with songs in it. Each folder inside becomes a mood, and you don't need to rename or move anything.</p>
+    <h2>Set up audio</h2>
+    <p>Choose a folder to play audio directly from it. Each subfolder becomes a group of tracks in Soundbar.</p>
     <button class="big" onclick={folder}>Choose a music folder</button>
-    <button class="big plain" onclick={songs}>Pick a few songs instead</button>
+    <button class="big plain" onclick={songs}>Add audio files</button>
     <p class="hint">You can also drop songs anywhere on this panel. MP3, OGG, WAV, FLAC and M4A all work.</p>
   </div>
 {:else}
   <div class="top">
-    <div class="line"><h2>{!library.music.length ? 'Add your songs' : mode === 'first' ? 'Your songs are ready' : 'Your music'}</h2>{#if library.music.length}<button class="btn primary" onclick={done}>{mode === 'first' ? 'Start playing' : 'Done'}</button>{/if}</div>
+    <div class="line"><h2>{!library.music.length ? 'Add audio' : mode === 'first' ? 'Review folders' : 'Audio folders'}</h2>{#if library.music.length}<button class="btn primary" onclick={done}>{mode === 'first' ? 'Open Soundbar' : 'Done'}</button>{/if}</div>
     <p>{#if !library.music.length}A mood is a group of songs, such as Tavern or Boss fight.
       {:else if mode === 'first'}Each folder is now a mood, sorted by its name. {unsure === 1 ? 'One needs a quick check. ' : unsure ? `${unsure} need a quick check. ` : ''}Change anything that looks wrong, or fix it later.
-      {:else}Give two folders the same name to join them into one mood. Hidden ones still show up in search. Your files stay where they are.{/if}</p>
-    <div class="line"><button class="btn" onclick={songs}>Add songs</button><button class="btn" onclick={folder}>{mode === 'first' && app.device.music?.length ? 'Choose another folder' : 'Add a folder'}</button></div>
+      {:else}Folders with the same name appear together. Changes here leave the original files unchanged.{/if}</p>
+    <div class="line"><button class="btn" onclick={songs}>Add audio</button><button class="btn" onclick={folder}>{mode === 'first' && app.device.music?.length ? 'Choose another folder' : 'Add a folder'}</button></div>
   </div>
   {#if adding.length}
     <form class="adding" onsubmit={(e) => { e.preventDefault(); void add(); }}>

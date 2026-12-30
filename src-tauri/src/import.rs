@@ -46,7 +46,7 @@ pub fn map_type(raw: &str) -> (&'static str, &'static str) {
         "shop" | "store" | "tavern" | "inn" => ("location", "Shop"),
         "dungeon" | "lair" => ("location", "Dungeon"),
         "faction" | "organization" | "organisation" | "guild" => ("faction", ""),
-        "quest" | "mission" => ("quest", ""),
+        "quest" | "mission" | "thread" => ("quest", ""),
         "session" | "sessionnote" | "session note" => ("session", ""),
         "item" | "magic item" | "loot" => ("item", ""),
         "creature" | "monster" | "beast" => ("creature", ""),

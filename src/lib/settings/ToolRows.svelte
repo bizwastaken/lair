@@ -1,5 +1,6 @@
 <script lang="ts">
   // One tool's options, in Settings and in the panel its own button opens.
+  import Group from './Group.svelte';
   import OptionRow from './OptionRow.svelte';
   import {optionsOn} from './options';
   let {id}:{id:string}=$props();
@@ -9,6 +10,5 @@
   const sections=$derived([...new Set(options.map(o=>o.section??''))].sort((a,b)=>place(a)-place(b)));
 </script>
 {#each sections as section}
-  {#if section}<h3>{section}</h3>{/if}
-  {#each options.filter(o=>(o.section??'')===section) as o (o.key)}<OptionRow option={o}/>{/each}
+  <Group title={section}>{#each options.filter(o=>(o.section??'')===section) as o (o.key)}<OptionRow option={o}/>{/each}</Group>
 {/each}

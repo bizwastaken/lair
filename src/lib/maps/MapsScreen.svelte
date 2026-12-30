@@ -1,14 +1,16 @@
 <script lang="ts">
+  import PaneButton from '../components/PaneButton.svelte';
+  import PartyPin from './PartyPin.svelte';
   import Painting from '../components/Painting.svelte';
   import {linkTitle} from '../links';
   import { app } from '../store.svelte';
   import { api } from '../api';
-  import { askName } from '../naming.svelte';
+  import {createMap} from './createMap';
   import type { MapSummary } from '../types';
   import Icon from '../components/Icon.svelte';
   import {ancestors,homeMap,type MapIndex} from './atlas';
   import {showMenu} from '../contextmenu.svelte';
-  import { mapStill,pickMapFiles,readMap } from '../mapFile';
+  import { mapStill } from '../mapFile';
   import {liveSpot} from './whereabouts';
   import type {PartyDesk} from '../party';
 
@@ -52,22 +54,10 @@
   // Cartography opens on the world itself. The list of maps is one step back.
   const home=$derived(homeMap(maps,directory,app.settings.homeMap));
   load().then(()=>{
-    if(!list&&!place&&home&&app.view.name==='maps')app.view={name:'map',id:home};
+    if(!list&&!place&&home&&app.cartography?.name==='maps')app.replaceMap({name:'map',id:home});
   }).catch(()=>{ready=true;app.notify('Could not load your maps. Check the campaign folder.','error')});
   const setHome=(id:string)=>app.setSetting('homeMap',id).catch(()=>app.notify('Could not save that choice.','error'));
 
-  async function create() {
-    const world = app.worldPath, [file] = await pickMapFiles(false);
-    // Named before it is read, since reading copies a moving map into the campaign.
-    const name = file && await askName({ kind: 'Map', icon: 'map' });
-    if (!name || world !== app.worldPath) return;
-    const image = (await readMap(file))?.url;
-    if (!image || world !== app.worldPath) return;
-    try {
-    const m = await api.saveMap({ name, image });
-    app.go({ name: 'map', id: m.id,place });
-    } catch {app.notify('Could not save the map. Check available storage.','error')}
-  }
   async function del(id: string) {
     await api.deleteMap(id);
     confirm = null;
@@ -81,15 +71,16 @@
   <header class:page-banner={app.paintings} class:lap={app.paintings}>
     {#if app.paintings}<Painting scope="maps" painting="sierra"/>{/if}
     <div class="heading">
-      <h1 class="display">Cartography</h1>
+      <h1 class="display" class:painted-title={app.paintings}>Cartography</h1>
       {#if note}<span class="muted">Choose a map for {note.title}, then click its position.</span>
       {:else if maps.length}<span class="muted">{maps.length} {maps.length===1?'map':'maps'} · {count} {count===1?'place':'places'}</span>{/if}
     </div>
     {#if maps.length}
       <label class="find"><Icon name="search" size={16}/><input type="search" aria-label="Search maps" placeholder="Search maps and places" bind:value={filter}/></label>
       <select class="input" aria-label="Sort maps" bind:value={sort}><option value="recent">Recently updated</option><option value="name">Name</option></select>
-      <button class="btn primary" onclick={create} title="Choose a map picture or video">Add<Icon name="plus" size={15}/></button>
+      <button class="btn primary" onclick={()=>createMap(place)} title="Choose a map picture or video">Add<Icon name="plus" size={15}/></button>
     {/if}
+    <PaneButton id="cartography" label="Cartography"/>
     {#if facets.length>1}
       <div class="facets">
         {#each ['',...facets] as cat}<button class="chip" class:on={category===cat} aria-pressed={category===cat} onclick={()=>category=cat}>{cat||'All maps'}</button>{/each}
@@ -102,7 +93,7 @@
       <p class="none">No matching maps. <button class="btn small" onclick={()=>{filter='';category=''}}>Clear search</button></p>
     {/if}
   {:else}
-    <button class="new" onclick={create}>
+    <button class="new" onclick={()=>createMap(place)}>
       <Icon name="image-plus" size={30} stroke={1.3}/>
       <strong>Add a map</strong>
       <span>Choose a picture or video of your world, a region or a town. You can then mark places on it and link them to notes.</span>
@@ -126,7 +117,7 @@
             <strong class="display">{m.name}</strong>
             {#if m.caption}<span class="caption">{m.caption}</span>{/if}
             <span class="muted"><Icon name="map-pin" size={13}/> {m.pins === 1 ? '1 place' : `${m.pins} places`}{#if m.children} · {m.children} nested {m.children===1?'map':'maps'}{/if}{#if home===m.id&&maps.length>1} · Opens first{/if}</span>
-            {#if partyMaps.has(m.id)}<span class="party"><Icon name="flag" size={13}/> The party is here: {partyName}</span>{/if}
+            {#if partyMaps.has(m.id)}<span class="party"><PartyPin size={18}/> The party is here: {partyName}</span>{/if}
           </div>
         </button>
         {#if !note&&m.hits.length}
@@ -183,7 +174,7 @@
   .hits button{padding:9px 15px;width:100%;color:var(--accent);text-align:left;overflow-wrap:anywhere}
   .hits button:hover{background:var(--bg-raised)}
   .hits button :global(svg:last-child){margin-left:auto}
-  .painted{--side:max(clamp(14px,2.4cqw,40px),calc(50cqw - 660px));max-width:none;margin:0;padding:0 0 60px}
+  .painted{--side:max(clamp(14px,2.4cqw,40px),calc(50cqw - 620px));max-width:none;margin:0;padding:0 0 60px}
   .painted .body{padding:0 var(--side)}
   .painted .tile{box-shadow:var(--paper-shadow)}
 </style>

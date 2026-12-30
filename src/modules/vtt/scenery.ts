@@ -11,5 +11,8 @@ export const ownKey=(battlemap:string)=>'scenery.'+battlemap;
 export function sceneryPicture(kind:string,own?:unknown){
   if(kind==='map')return '';
   if(kind==='own'&&typeof own==='string'&&own)return own;
-  return '/art/'+(sceneries[kind as Painted]??sceneries.valley)[1]+'.jpg';
+  return '/art/'+paintingOf(kind)+'.jpg';
 }
+const paintingOf=(kind:string)=>(sceneries[kind as Painted]??sceneries.valley)[1];
+/** A small copy to choose from in the settings. */
+export const sceneryThumb=(kind:string)=>'/art/small/'+paintingOf(kind)+'.webp';

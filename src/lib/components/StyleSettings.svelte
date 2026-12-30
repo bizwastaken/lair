@@ -15,25 +15,27 @@
     theme:[['parchment','Parchment'],['light','Light'],['dark','Dark']],
     corners:[['square','Square'],['soft','Soft'],['round','Round']],
     headings:[['underline','Underline'],['band','Band'],['plain','Plain']],
-    body:[['sans','Inter'],['serif','Newsreader']],
-    artwork:[['theme','Follow theme'],['always','Always'],['never','Never']],
+    callouts:[['tint','Soft tint'],['banner','Banner'],['ruled','Ruled']],
+    body:[['sans','Modern'],['serif','Book']],
+    artwork:[['always','Show'],['never','Hide']],
     cards:[['paper','Parchment'],['theme','Match theme']]
   };
   type Row=[keyof VaultStyle,string,string?];
   const groups:{title:string;icon:string;rows:Row[]}[]=[
     {title:'Colour',icon:'palette',rows:[
-      ['theme','Appearance'],['palette','Palette'],['accent','Accent colour','Adjusted for readable text.'],['corners','Corners']
+      ['theme','Theme'],['palette','Palette'],['accent','Accent colour','For buttons, links and headings.'],['corners','Corners']
     ]},
     {title:'Text',icon:'book-open',rows:[
-      ['body','Note font'],['size','Text size'],['spacing','Line spacing'],['headings','Heading style'],
-      ['sans','Plain heading font','Use Inter for titles and headings.']
+      ['body','Note lettering'],['size','Text size'],['spacing','Line spacing'],['headings','Heading style'],
+      ['sans','Modern headings','Use the same lettering as buttons and menus for titles.']
     ]},
     {title:'Notes',icon:'file-text',rows:[
-      ['width','Text width'],['boxWidth','Infobox width','Narrows automatically in a split pane.'],
-      ['hints','Template hints','Show prompts below section headings.'],['cards','Statblocks and item cards'],
+      ['callouts','Callouts','Read aloud keeps its parchment in all three.'],
+      ['width','Text width','How wide the text of a note can get.'],['boxWidth','Infobox width','The box of details beside a note.'],
+      ['hints','Writing prompts','Show a question under each empty heading.'],['cards','Stat blocks and item cards'],
       ['calm','Calm mode','Dim the toolbar, tabs and note header until you use them.']
     ]},
-    {title:'Artwork',icon:'image',rows:[['artwork','Built-in paintings','Custom covers take priority.']]}
+    {title:'Artwork',icon:'image',rows:[['artwork','Page banners','The same in Parchment, Light and Dark.']]}
   ];
   function numeric(key:keyof VaultStyle):key is keyof typeof limits{return key in limits}
 
@@ -93,10 +95,28 @@
     {#each groups as group (group.title)}
       <details open>
         <summary><Icon name="chevron-right" size={14}/><Icon name={group.icon} size={16}/>{group.title}</summary>
+        <div class="plate">
         {#each group.rows as [key,label,hint] (key)}
-          <div class="row" class:swatches={key==='palette'}>
+          <div class="row" class:swatches={key==='palette'} class:wide={key==='theme'||key==='callouts'}>
             <div class="name">{label}{#if hint}<small>{hint}</small>{/if}</div>
-            {#if key==='palette'}
+            {#if key==='theme'}
+              <div class="themes" role="group" aria-label="Theme">
+                {#each options.theme??[] as [id,name]}
+                  {@const look=colours({...style,accent:'',theme:id as VaultStyle['theme']})}
+                  <button aria-pressed={style.theme===id} onclick={()=>set('theme',id as VaultStyle['theme'])}>
+                    <i style:background={look.note}><b style:background={look.accent}></b><s style:background={look.h[0]}></s><s style:background={look.faint}></s><s style:background={look.faint}></s></i>{name}
+                  </button>
+                {/each}
+              </div>
+            {:else if key==='callouts'}
+              <div class="themes" role="group" aria-label="Callouts">
+                {#each options.callouts??[] as [id,name]}
+                  <button aria-pressed={style.callouts===id} onclick={()=>set('callouts',id as VaultStyle['callouts'])}>
+                    <i style:background={theme.note}><em class={id}><b></b><s></s><s></s></em></i>{name}
+                  </button>
+                {/each}
+              </div>
+            {:else if key==='palette'}
               <div class="tones" class:paper={style.theme==='parchment'}>
                 {#if style.theme==='parchment'}
                   {#each Object.entries(inks) as [id,ink]}
@@ -137,6 +157,7 @@
           </div>
         {/each}
         {#if group.title==='Artwork'}{@render children()}{/if}
+        </div>
       </details>
     {/each}
   </div>
@@ -146,7 +167,7 @@
       <section>
         <h3 class="sample-heading">Strong start</h3>
         <p>Open with a scene that gives the party a choice.</p>
-        <div class="clue">Clue</div>
+        <div class="sample"><details open class="callout callout-clue"><summary class="callout-title"><span class="callout-icon"></span><span>Clue</span></summary><div class="callout-body">Muddy boots by the door.</div></details></div>
         <label><input type="checkbox" checked disabled class="sample-check"/>Prepare the opening</label>
         <div class="prose"><table><tbody><tr><td>Event</td><td>1d6</td></tr><tr><td>Rumour</td><td>1d8</td></tr></tbody></table></div>
       </section>
@@ -163,8 +184,28 @@
   .message{margin-bottom:12px;background:var(--accent-soft);padding:7px 10px;border-radius:var(--radius-sm)}
   .layout{display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:28px;align-items:start}
   .groups{min-width:0}
-  details{border-bottom:1px solid var(--line-strong)}
-  summary{list-style:none;gap:9px;cursor:pointer;font:600 20px var(--font-display);color:var(--h2);padding:16px 0}
+  .groups details{margin-bottom:20px}
+  .plate{padding:0 16px;border:1px solid var(--line);border-radius:max(6px,var(--radius));background:color-mix(in srgb,var(--bg-raised) 62%,transparent)}
+  .plate>.row:first-child{border-top:0}
+  .plate :global(.field){margin:0;padding:13px 0;border-top:1px solid var(--line)}
+  .themes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;flex:1 1 280px;max-width:380px}
+  .themes button{display:grid;gap:6px;padding:5px 5px 7px;border:1px solid var(--line);border-radius:var(--radius-sm);font:500 12.5px var(--font-ui);text-align:center;color:var(--ink)}
+  .themes button:hover{border-color:var(--accent)}
+  .themes button[aria-pressed=true]{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent);background:var(--accent-soft);color:var(--accent);font-weight:600}
+  .themes i{display:grid;align-content:start;gap:5px;height:56px;padding:0 8px;overflow:hidden;border:1px solid var(--line);border-radius:max(2px,calc(var(--radius-sm) - 2px))}
+  .themes b{height:9px;margin:0 -8px 3px}
+  .themes s{width:55%;height:5px;border-radius:2px}
+  .themes s~s{width:88%;height:3px;opacity:.7}
+  .themes s:last-child{width:70%}
+  .themes em{--co:#54336f;display:grid;align-content:start;gap:5px;height:37px;margin:9px 0;padding:6px 7px;border-radius:4px;background:color-mix(in srgb,var(--co) 16%,transparent)}
+  :global(html:not(.light)) .themes em{--co:#b79ad0}
+  .themes em b{width:45%;height:5px;margin:0;border-radius:2px;background:var(--co)}
+  .themes em s{width:100%;height:3px;background:var(--ink);opacity:.35}
+  .themes em s:last-child{width:70%}
+  .themes em.banner{padding-top:0;border-radius:0;background:var(--bg-raised);border-bottom:1px solid var(--line-strong)}
+  .themes em.banner b{width:auto;height:11px;margin:0 -7px 1px;border-radius:0}
+  .themes em.ruled{border:solid var(--co);border-width:2px 0;border-radius:0;background:color-mix(in srgb,var(--co) 6%,transparent)}
+  .groups summary{list-style:none;gap:9px;cursor:pointer;font:600 18px var(--font-display);color:var(--h2);padding:2px 0 9px}
   summary::-webkit-details-marker{display:none}
   details[open] summary :global(svg:first-child){transform:rotate(90deg)}
   summary :global(svg){color:var(--accent)}
@@ -196,7 +237,8 @@
   section{padding:18px 14px 10px}
   h3{margin:0;color:var(--h2);font:600 21px/1.4 var(--font-display);border-bottom:1px solid var(--line-strong)}
   p{font:var(--note-size)/var(--note-leading) var(--note-font);margin:8px 0}
-  .clue{border-left:3px solid var(--accent);background:var(--accent-soft);padding:6px 10px;color:var(--accent);font:600 13px var(--font-ui);margin-bottom:10px}
+  .sample .callout{margin:0 0 10px;font-size:13px}
+  .sample .callout-title{cursor:default;pointer-events:none}
   label{display:flex;align-items:center;gap:5px;font-size:13px;color:var(--ink-2)}
   .prose table{margin:8px 0;font-size:12px}
   .prose td:last-child{text-align:right}
@@ -209,7 +251,7 @@
     .layout{grid-template-columns:minmax(0,1fr);gap:14px}
     aside{position:static}
     .preview{display:grid;grid-template-columns:minmax(0,1fr)}
-    .preview .prose,.preview .clue,.preview label{display:none}
+    .preview .prose,.preview .sample,.preview label{display:none}
     section{padding:10px 14px}
   }
 </style>

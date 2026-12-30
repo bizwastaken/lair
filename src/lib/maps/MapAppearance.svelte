@@ -1,5 +1,4 @@
 <script lang="ts">
-  import Icon from '../components/Icon.svelte';
   import {app} from '../store.svelte';
   import {colours} from '../palettes';
   import {finishes,sliders,type MapLook} from './cartography';
@@ -9,18 +8,10 @@
 </script>
 
 <div class="appearance">
-  <div class="styles">
-    {#each Object.entries(finishes) as [key,finish]}
-      <button aria-pressed={value.finish===key} style:--paper={finish.paper} style:--tone={finish.ink} style:--trim={finish.edge}
-        onclick={()=>change({finish:key as MapLook['finish']})}>
-        <Icon name="castle" size={17}/>{finish.name}
-      </button>
-    {/each}
-  </div>
   <div class="choices" role="group" aria-label="Marker shape">
     {#each shapes as shape}
       <button aria-pressed={value.marker===shape} onclick={()=>change({marker:shape})}>
-        <span class={shape}></span>{shape}
+        <span class={shape}></span>{shape==='seal'?'round':shape}
       </button>
     {/each}
   </div>
@@ -68,11 +59,8 @@
 
 <style>
   .appearance{display:grid;gap:10px;font:13px/1.45 var(--font-ui);padding-block:8px;min-width:0}
-  .styles,.choices{display:grid;gap:6px}
-  .styles{grid-template-columns:1fr 1fr}
-  .styles button,.choices button{display:flex;align-items:center;justify-content:center;gap:7px;border:1px solid var(--line-strong);border-radius:var(--radius-sm);padding:8px 2px}
-  .styles button{background:var(--paper);color:var(--tone);border-color:var(--trim);font:600 16px var(--font-display)}
-  .styles button[aria-pressed=true]{outline:2px solid var(--accent);outline-offset:1px}
+  .choices{display:grid;gap:6px}
+  .choices button{display:flex;align-items:center;justify-content:center;gap:7px;border:1px solid var(--line-strong);border-radius:var(--radius-sm);padding:8px 2px}
   .finer{display:grid;gap:10px;padding-top:10px}
   summary{cursor:pointer;color:var(--ink-2)}
   summary:hover{color:var(--accent)}

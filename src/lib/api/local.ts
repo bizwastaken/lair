@@ -7,7 +7,7 @@ import { extractLinks, relink, relinkCards, relinkPins, relinkText } from '../li
 import { summaryOf as summary } from '../pageList.ts';
 
 // Keep in step with note_facts in db.rs.
-const FACT_KEYS=['role','status','attitude','ancestry','aliases','faction','factions','location','home','residence','settlement','region','residents','inhabitants','locals','leaders','leader','ruler','owner','giver','habitat'];
+const FACT_KEYS=['role','status','attitude','ancestry','aliases','faction','factions','location','home','residence','settlement','region','residents','inhabitants','locals','leaders','leader','ruler','owner','giver','habitat','influence','base','headquarters','territory'];
 
 interface Store {
   settings: Settings;
@@ -230,7 +230,7 @@ export const localApi: LairApi = {
     return db.pages.map(summary).sort(byTitle);
   },
   async threadSources(){
-    return db.pages.map(p=>[p.id,String(p.props.status??p.props.Status??''),p.body]);
+    return db.pages.map(p=>[p.id,String(p.props.status??p.props.Status??''),p.body,p.props.known===true,String(p.props.giver??p.props.Giver??'')]);
   },
   async noteFacts(){
     return db.pages.flatMap(p=>Object.entries(p.props).flatMap(([key,v])=>{

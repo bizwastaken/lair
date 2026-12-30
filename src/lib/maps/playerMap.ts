@@ -1,9 +1,11 @@
+import {showsRoute,showsTerritory} from './overlays.ts';
+import {pinOutline,partySymbol} from './partyPin.ts';
 // A picture of a map for the players: what they may know, and nothing marked as DM only.
 import type {MapPin,WorldMap} from '../types';
 import {curve} from './routes.ts';
 import {labelPoint} from './atlas.ts';
 import {drawMist,explored,toneOf} from './mist.ts';
-import {inRange,labelLayout,textEdge,textInk,textSizes,type finishes} from './cartography.ts';
+import {gridTile,inRange,labelLayout,textEdge,textInk,textSizes,type finishes} from './cartography.ts';
 
 /** The parts of a map the players may see. */
 export function forPlayers(data:WorldMap['data']){
@@ -12,8 +14,8 @@ export function forPlayers(data:WorldMap['data']){
   const wide=(item:{range?:Parameters<typeof inRange>[0]})=>inRange(item.range,0);
   return {
     pins:data.pins.filter(p=>!p.secret&&wide(p)&&!off.has(p.layer?.trim()??'')),
-    routes:(data.routes??[]).filter(r=>!r.hidden&&!r.secret&&wide(r)),
-    territories:data.hideBorders?[]:(data.territories??[]).filter(t=>!t.hidden&&!t.secret&&wide(t)),
+    routes:(data.routes??[]).filter(r=>!r.hidden&&!r.secret&&wide(r)&&showsRoute(r,data.overlay)),
+    territories:data.hideBorders?[]:(data.territories??[]).filter(t=>!t.hidden&&!t.secret&&wide(t)&&showsTerritory(t,data.overlay)),
     words:(data.words??[]).filter(t=>!t.hidden&&!t.secret&&wide(t)&&t.text.trim()),
     mist:data.mist?.on?data.mist:undefined,
     trail:data.hideTrail?[]:data.trail??[],
@@ -40,6 +42,17 @@ export async function playerMap(src:string,moves:boolean,data:WorldMap['data'],p
   canvas.width=w;canvas.height=h;
   const pen=canvas.getContext('2d')!;
   if(!moves)pen.drawImage(picture,0,0,w,h);
+  if(data.grid){
+    const cell=data.grid.size/(data.scale?.perWidth??100)*w;
+    if(cell>=7&&Number.isFinite(cell)){
+      const tile=gridTile(data.grid.kind,cell),path=new Path2D(tile.d),lines=new Path2D();
+      for(let y=0;y<h;y+=tile.h)for(let x=0;x<w;x+=tile.w)lines.addPath(path,new DOMMatrix().translate(x,y));
+      pen.save();
+      pen.globalAlpha=data.grid.opacity/100;
+      pen.stroke(lines);
+      pen.restore();
+    }
+  }
   const tone=toneOf(picture);
   picture.close();
   const u=Math.max(w,h)/1600,css=getComputedStyle(document.documentElement);
@@ -116,7 +129,7 @@ export async function playerMap(src:string,moves:boolean,data:WorldMap['data'],p
     pen.globalAlpha=1;pen.fillStyle=ink(look.finish.ink);pen.fillText(text,cx,y+px*.05);
   };
   for(const pin of pins){
-    const x=pin.x*w,y=pin.y*h,r=(pin.major?11:8)*u;
+    const x=pin.x*w,y=pin.y*h,r=8*u;
     if(pin.rumour){plate('?',x,y,22*u);continue}
     pen.beginPath();pen.arc(x,y,r,0,Math.PI*2);
     pen.fillStyle=ink(colour(pin));pen.fill();
@@ -133,14 +146,21 @@ export async function playerMap(src:string,moves:boolean,data:WorldMap['data'],p
     }
   }
   // Where names would cover each other, the more important place keeps its own.
-  const room=labelLayout(pins.map(p=>({id:p.id,x:p.x*w/u,y:p.y*h/u+9,size:18,title:p.rumour?'':name(p),priority:p.major?2:p.map?1:0})),18);
-  if(look.names)for(const pin of pins)if(!pin.rumour&&name(pin)&&room.has(pin.id))plate(name(pin),pin.x*w,pin.y*h+(pin.major?29:25)*u,(pin.major?19:16)*u);
+  const room=labelLayout(pins.map(p=>({id:p.id,x:p.x*w/u,y:p.y*h/u+9,size:18,title:p.rumour?'':name(p),priority:p.map?1:0})),18);
+  if(look.names)for(const pin of pins)if(!pin.rumour&&name(pin)&&room.has(pin.id))plate(name(pin),pin.x*w,pin.y*h+25*u,16*u);
   if(party){
-    const x=party.x*w+10*u,y=party.y*h;
-    pen.strokeStyle='#fff';pen.lineWidth=7*u;pen.beginPath();pen.moveTo(x,y);pen.lineTo(x,y-48*u);pen.stroke();
-    pen.strokeStyle='#2a1c12';pen.lineWidth=4*u;pen.stroke();
-    pen.beginPath();pen.moveTo(x,y-48*u);pen.lineTo(x+38*u,y-48*u);pen.lineTo(x+30*u,y-37*u);pen.lineTo(x+38*u,y-26*u);pen.lineTo(x,y-26*u);pen.closePath();
-    pen.fillStyle=ink('var(--accent)');pen.fill();pen.strokeStyle='#fff';pen.lineWidth=2*u;pen.stroke();
+    const x=party.x*w,y=party.y*h;
+    const above=y>=46*u;
+    pen.save();
+    pen.translate(x,y);
+    pen.scale(u,above?u:-u);
+    pen.translate(-23,-45);
+    const outline=new Path2D(pinOutline);
+    pen.fillStyle=ink('var(--accent)');pen.fill(outline);
+    pen.lineJoin='round';pen.strokeStyle='#fff';pen.lineWidth=2;pen.stroke(outline);
+    if(!above){pen.translate(0,38);pen.scale(1,-1)}
+    pen.fillStyle=ink('var(--accent-ink)');pen.fill(new Path2D(partySymbol));
+    pen.restore();
   }
   return {url:await address(canvas),light:shade&&await address(shade),width:w,height:h};
 }

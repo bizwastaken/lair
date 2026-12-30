@@ -23,21 +23,30 @@
   let {painting,custom='',scope='',change,locked=false}:{
     painting:PaintingKey;custom?:string;scope?:string;change?:(url:string|null)=>void;locked?:boolean
   }=$props();
-  type Crop={height?:number;position?:number;image?:string};
+  type Crop={height?:number;scale?:number;position?:number;image?:string};
   const key=$derived('bannerCrop.'+scope);
   const saved=$derived((app.settings[key]??{}) as Crop);
   let draft=$state<Crop>(),host=$state<HTMLDivElement>();
   const crop=$derived(draft??saved);
-  const image=$derived(crop.image||custom);
+  // A note keeps its own height. Every other page shares one, so they always match.
+  // Before that was shared, only the Dashboard's height counted: 360 was the full height.
+  const own=$derived(scope.startsWith('note.'));
+  const shared=$derived(Number(app.settings.bannerScaleV1)||((app.settings['bannerCrop.dashboard'] as Crop|undefined)?.height??360)/360);
+  const scale=$derived(draft?.scale??shared);
+  // A picture kept in the campaign folder is saved as a short path. One that is missing gives way to the painting.
+  const image=$derived(app.asset(crop.image||custom));
+  let broken=$state('');
+  const shown=$derived(image===broken?'':image);
   $effect(()=>{
     if(!scope||!host)return;
     const parent=host.parentElement!;
-    const height=crop.height;
-    if(height)parent.style.setProperty('--banner-height',height+'px');
-    return ()=>parent.style.removeProperty('--banner-height');
+    if(!own)parent.style.setProperty('--banner-scale',String(scale));
+    else if(crop.height)parent.style.setProperty('--banner-height',crop.height+'px');
+    return ()=>{parent.style.removeProperty('--banner-height');parent.style.removeProperty('--banner-scale')};
   });
-  function store(next:Crop){
+  function store({scale:size,...next}:Crop){
     draft=undefined;
+    if(!own&&size&&size!==shared)void app.setSetting('bannerScaleV1',size).catch(()=>app.notify('Could not save banner settings.','error'));
     void app.setSetting(key,next).catch(()=>app.notify('Could not save banner settings.','error'));
   }
   async function replace(){
@@ -50,8 +59,9 @@
   const work = $derived(paintings[painting]);
 </script>
 
-<div bind:this={host} class="painting" class:banner={!!scope} title={image ? 'Campaign artwork' : work[0]+' · '+work[1]+', '+work[2]}>
-  <div class="landscape" style:background-image={'url("'+(image || '/art/'+painting+'.jpg')+'")'} style:background-position={'center '+(crop.position!=null?crop.position+'%':image?'center':work[3])}></div>
+<div bind:this={host} class="painting" class:banner={!!scope} title={shown ? 'Campaign artwork' : work[0]+' · '+work[1]+', '+work[2]}>
+  <div class="landscape" style:background-image={'url("'+(shown || '/art/'+painting+'.jpg')+'")'} style:background-position={'center '+(crop.position!=null?crop.position+'%':shown?'center':work[3])}></div>
+  {#if image}<img hidden src={image} alt="" onerror={()=>broken=image}/>{/if}
 </div>
 
 {#if scope&&!locked}
@@ -59,9 +69,10 @@
   <div class="edge"></div>
   <div class="adjust" class:open={draft}>
     {#if draft}
-      <label>Height<input type="range" min="100" max="460" step="5" value={draft.height??host?.parentElement?.offsetHeight} oninput={e=>draft={...draft,height:e.currentTarget.valueAsNumber}}/></label>
-      <label>Position<input type="range" min="0" max="100" value={draft.position??(image?50:parseInt(work[3]))} oninput={e=>draft={...draft,position:e.currentTarget.valueAsNumber}}/></label>
-      <button title="Reset framing" onclick={()=>draft={image:saved.image}}><Icon name="rotate-ccw" size={14}/></button>
+      {#if own}<label>Height<input type="range" min="100" max="460" step="5" value={draft.height??host?.parentElement?.offsetHeight} oninput={e=>draft={...draft,height:e.currentTarget.valueAsNumber}}/></label>
+      {:else}<label title="Sets the height on every page except notes">Height<input type="range" min="0.65" max="1.3" step="0.01" value={scale} oninput={e=>draft={...draft,scale:e.currentTarget.valueAsNumber}}/></label>{/if}
+      <label>Position<input type="range" min="0" max="100" value={draft.position??(shown?50:parseInt(work[3]))} oninput={e=>draft={...draft,position:e.currentTarget.valueAsNumber}}/></label>
+      <button title="Reset framing" onclick={()=>draft={image:saved.image,...!own&&{scale:1}}}><Icon name="rotate-ccw" size={14}/></button>
       <button title="Cancel" onclick={()=>draft=undefined}><Icon name="x" size={14}/></button>
       <button onclick={()=>store({...draft})}>Done</button>
     {:else}

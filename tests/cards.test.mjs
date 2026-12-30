@@ -76,7 +76,7 @@ test('starter folders use single words and sessions have no subfolders',()=>{
     ['Ideas','Clues','Rumours','Reminders']);
 });
 
-test('atlas groups keep nested pages, custom kinds and untyped notes accessible',()=>{
+test('atlas folders list every page by kind, with custom kinds and untyped notes accessible',()=>{
   const location=STARTER_TYPES.find(t=>t.id==='location');
   const pages=[
     {id:'a',subtype:'Town'},
@@ -88,7 +88,7 @@ test('atlas groups keep nested pages, custom kinds and untyped notes accessible'
   const folders=foldersFor('location',location,pages);
   const ids=label=>folders.find(f=>f.label===label).pages.map(p=>p.id);
   assert.deepEqual(ids('Settlements'),['a','c']);
-  assert.deepEqual(ids('Buildings'),[]);
+  assert.deepEqual(ids('Buildings'),['b']);
   assert.deepEqual(ids('Fort'),['d']);
   assert.deepEqual(ids('Unsorted'),['e']);
   assert.deepEqual(foldersFor('location',location,[pages[1]]).find(f=>f.label==='Buildings').pages,[pages[1]]);

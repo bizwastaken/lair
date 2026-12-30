@@ -100,11 +100,11 @@
 </script>
 
 <svelte:window onkeydown={shortcut} />
-<div class="sidekick" class:compact class:parchment={app.parchment && !compact}>
+<div class="sidekick" class:compact class:parchment={app.paintings && !compact}>
   {#if !compact}
     <header>
-      {#if app.parchment}<Painting painting="return" />{:else}<Frontispiece />{/if}
-      <div><span class="kicker">Field guide</span><h1 class="display" class:painted-title={app.parchment}>DM Sidekick</h1>
+      {#if app.paintings}<Painting painting="return" />{:else}<Frontispiece />{/if}
+      <div><span class="kicker">Field guide</span><h1 class="display" class:painted-title={app.paintings}>DM Sidekick</h1>
       <span class="muted">{catalog.length} tables · {pinned.length} pinned</span></div>
     </header>
   {/if}
@@ -236,7 +236,7 @@
   .parchment header { margin-top:24px; margin-bottom:18px; }
   .parchment .modes button { box-shadow:var(--paper-shadow); background:var(--bg-raised); font-weight:600; border:1px solid var(--line-strong); min-height:64px; }
   .parchment .modes button:hover { border-color:var(--accent); }
-  .parchment .modes button[aria-pressed=true] { color:var(--on-art); background:var(--accent); }
+  .parchment .modes button[aria-pressed=true] { color:var(--accent-ink); background:var(--accent); }
   .parchment .columns { gap:22px; align-items:start; }
   .parchment .picker, .parchment .results { background:var(--bg-raised); padding:22px; border:1px solid var(--line-strong); box-shadow:var(--paper-shadow); }
   .parchment .hit:first-child { background:var(--bg-input)!important; }

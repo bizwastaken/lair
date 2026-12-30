@@ -11,6 +11,8 @@ export interface Field {
   ref?: string;
   /** Only shown on pages with one of these subtypes (or when it has a value). */
   subtypes?: string[];
+  /** The DM added it to this note by hand. */
+  own?: boolean;
 }
 
 export interface PageType {
@@ -148,7 +150,6 @@ export interface BoardSummary {
 /** A pin on a map. x and y are fractions of the image (0..1). */
 export interface MapPin {
   layer?:string;
-  major?:boolean;
   nameMode?:'always'|'hover';
   shape?:import('./maps/cartography').MapLook['marker'];
   pageId?: string;
@@ -183,6 +184,7 @@ export interface WorldMap {
     noteId?:string;
     hiddenLayers?:string[];
     pins: MapPin[]; routes?: import('./maps/routes').MapRoute[]; scale?: import('./maps/routes').MapScale; view?: import('./maps/atlas').Camera; territories?:import('./maps/atlas').Territory[]; hideBorders?:boolean; hideNames?:boolean;
+    overlay?:import('./maps/overlays').Overlay;
     grid?:import('./maps/cartography').MapGridStyle;
     /** Rings around the party for one, two and three days' travel. */
     reach?:boolean;

@@ -215,7 +215,7 @@ class Sound {
     this.emit();
     if (i.tracks && i.tracks.length > 1 && this.levelled(i.channel)) void leveller.measure(i.tracks[(i.index + 1) % i.tracks.length]);
 
-    const current = () => this.live.get(i.key) === i;
+    const current = () => this.live.get(i.key) === i && i.state !== 'stopping';
     const failed = () => {
       if (!current()) return;
       if (route !== 'plain') return void this.start({ ...s, volume: i.volume, loop: i.loop }, fadeMs, at, 'plain');
@@ -224,7 +224,7 @@ class Sound {
       app.notify(`Could not play “${i.track.name}”. The file may be missing or damaged.`, 'error');
     };
     audio.addEventListener('ended', () => {
-      if (!current() || i.state === 'stopping') return;
+      if (!current()) return;
       if (i.tracks) this.advance(i, 1, true);
       else { this.kill(i); this.emit(); }
     });
@@ -257,7 +257,8 @@ class Sound {
     i.source.connect(probe);
     const buf = new Float32Array(probe.fftSize);
     i.probe = setInterval(() => {
-      if (this.live.get(i.key) !== i) return clearInterval(i.probe);
+      if (this.live.get(i.key) !== i || i.state === 'stopping') return clearInterval(i.probe);
+      if (i.state !== 'playing') return;
       if (i.audio.paused || this.ctx?.state !== 'running') return;
       probe.getFloatTimeDomainData(buf);
       if (buf.some((v) => v !== 0)) this.heard = true;
@@ -330,7 +331,14 @@ class Sound {
     } else if (i.state === 'paused') {
       i.state = 'playing';
       if (this.ctx?.state === 'suspended') void this.ctx.resume();
-      void i.audio.play().then(() => this.fadeTo(i, 1, Math.min(this.fadeMs, 400))).catch(() => {});
+      void i.audio.play().then(() => {
+        if (this.live.get(key) === i && i.state === 'playing') this.fadeTo(i, 1, Math.min(this.fadeMs, 400));
+      }).catch(() => {
+        if (this.live.get(key) !== i || i.state !== 'playing') return;
+        i.state = 'paused';
+        this.emit();
+        app.notify('Could not resume this track.', 'error');
+      });
     }
     this.emit();
   }
@@ -380,7 +388,7 @@ const lengths = new Map<string, Promise<number>>();
 let reading = 0;
 const waiting: (() => void)[] = [];
 export function songLength(track: Track): Promise<number> {
-  let p = lengths.get(track.rel);
+  let p = lengths.get(track.url);
   if (!p) {
     p = (async () => {
       if (reading >= 4) await new Promise<void>((go) => waiting.push(go));
@@ -398,7 +406,7 @@ export function songLength(track: Track): Promise<number> {
       waiting.shift()?.();
       return length;
     })();
-    lengths.set(track.rel, p);
+    lengths.set(track.url, p);
   }
   return p;
 }

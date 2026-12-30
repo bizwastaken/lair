@@ -7,6 +7,13 @@ export function sessionTitle(count:number, titles:ReadonlyMap<string,PageSummary
   return 'Session '+number;
 }
 
+const natural=new Intl.Collator(undefined,{numeric:true,sensitivity:'base'});
+/** Newest session first: by the number its name starts with, such as "10. The Mill" or "Session 10". Those without one follow, by date and then name. */
+export function newestFirst(a:Pick<PageSummary,'title'|'date'>,b:Pick<PageSummary,'title'|'date'>){
+  const number=(title:string)=>Number(/^\s*(?:session|episode|chapter|part)?\s*#?(\d+)/i.exec(title)?.[1]??-1);
+  return number(b.title)-number(a.title)||natural.compare(b.date??'',a.date??'')||natural.compare(b.title,a.title);
+}
+
 export interface SessionRow {page:PageSummary;planned:boolean;body:string}
 /** The next session and the last one played, from the notes' own status. */
 export function sessionDesk(sessions:PageSummary[],sources:[id:string,status:string,body:string][]){

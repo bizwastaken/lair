@@ -10,8 +10,11 @@ export interface Naming {
   suggestion?:string;
   /** It exists already and is getting another name. */
   rename?:boolean;
+  save?:boolean;
   /** Notes are linked by name, so the dialog says when a name is taken. */
   note?:boolean;
+  /** The note being renamed. Its own name does not count as taken. */
+  self?:string;
 }
 export const naming=$state<{open:(Naming & {pane?:string;answer:(name:string|null)=>void})|null}>({open:null});
 

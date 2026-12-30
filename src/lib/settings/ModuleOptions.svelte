@@ -1,6 +1,7 @@
 <script lang="ts">
   import {community} from '../modules/community.svelte';
   import type {Manifest} from '../modules/manifest';
+  import Group from './Group.svelte';
   import Row from './Row.svelte';
   import Switch from './Switch.svelte';
   let {manifest}:{manifest:Manifest}=$props();
@@ -9,6 +10,7 @@
 </script>
 <h2>{manifest.name}</h2>
 {#if manifest.description}<p class="lead">{manifest.description}</p>{/if}
+<Group>
 {#each manifest.settings as o (o.key)}
   <Row label={o.label} hint={o.description}>
     {#if o.type==='toggle'}<Switch on={values[o.key] as boolean} label={o.label} change={on=>set(o.key,on)}/>
@@ -18,4 +20,5 @@
     {:else}<input class="input" aria-label={o.label} value={values[o.key]} onchange={e=>set(o.key,e.currentTarget.value)}/>{/if}
   </Row>
 {/each}
+</Group>
 <style>.input{width:200px}</style>

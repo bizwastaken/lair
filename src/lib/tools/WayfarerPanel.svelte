@@ -32,7 +32,8 @@
     {#if wayfarer.trouble}<p role="status" class="failed">{wayfarer.trouble}</p>{/if}
     <PlayerNotes/>
   {:else if step==='choose'}
-    <p>Choose your campaign.</p>
+    {#if wayfarer.status}<p role="status">{wayfarer.status}</p>{/if}
+    <p>Choose a campaign. Gamemaster rejoins it each time you open this book.</p>
     <div class="choices">
       {#each wayfarer.campaigns as c (c.id)}
         <button onclick={()=>wayfarer.link(c.id)}>{c.name}</button>

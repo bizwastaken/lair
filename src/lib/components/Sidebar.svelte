@@ -1,4 +1,5 @@
 <script lang="ts">
+  import {newestFirst} from '../sessions';
   import { untrack } from 'svelte';
   import { app } from '../store.svelte';
   import { api } from '../api';
@@ -17,18 +18,13 @@
   import {foldersFor,isPartyMember} from '../noteFolders';
   import { cardTypeIds } from '../seed';
   import {peopleFeed} from '../peopleFeed.svelte';
-  import {findPeople,describePerson} from '../people';
+  import {findPeople,describePerson,placeFolders,pathTo,type PlaceFolder} from '../people';
+  import {atlasFolders,atlasPath,belongsIn,type AtlasFolder} from '../atlas';
   import {initiative} from '../tools/initiative.svelte';
-  import {tv} from '../../modules/vtt/tv.svelte';
   let { help }:{help:()=>void} = $props();
   const canSwitch=api.backend==='sqlite';
   const viewOn=(view:string)=>app.moduleOn(moduleForView(view)?.id??'');
   initiative.sync();
-  // What is happening at the table, so the VTT's place in the sidebar says more than its name.
-  const atTable=$derived([
-    ...(initiative.others.length?[initiative.fights.length+' fights']:initiative.combat.started?['Round '+initiative.combat.round]:[]),
-    ...(tv.open?[tv.black&&!tv.card?'Screen hidden':'Screen live']:[]),
-  ].join(' · ')||'Battle maps and player screen');
   let filter = $state('');
   let collapsed = $state<Record<string, boolean>>({});
 
@@ -53,8 +49,16 @@
     showTool(tool);
   }
   // The filter also finds people by role, place or faction, so a forgotten name isn't a dead end.
-  const feed=peopleFeed(()=>!!filter.trim());
+  const characterType=$derived(cardTypeIds(app.types).get('character')??'character');
+  const placeType=$derived(cardTypeIds(app.types).get('location')??'location');
+  const feed=peopleFeed(()=>!!filter.trim()||collapsed[characterType]===false);
   const ties=$derived(new Map(filter.trim()?feed.people.map(p=>[p.page.id,describePerson(p)]):[]));
+  // NPCs are filed by where they are, read from their notes, so moving one is only a change of place.
+  const whereabouts=$derived(filter.trim()||collapsed[characterType]!==false?[]:
+    placeFolders(feed.people.filter(p=>p.folder==='NPCs'),app.pages.filter(p=>p.type_id===placeType)));
+  // Places follow what they are and what they are inside, so there is nothing to file by hand.
+  const atlas=$derived(filter.trim()||collapsed[placeType]!==false?[]:atlasFolders(app.pages.filter(p=>p.type_id===placeType)));
+  const byPlace=(g:{key:string;party:boolean},folder:{label:string})=>g.key==='character'&&!g.party&&folder.label==='NPCs'&&whereabouts.some(f=>f.page);
   const LONG=30,RECENT=10;
   /** A long folder lists who was edited last, plus the open note. The rest are one click away in the full list. */
   function shortlist(pages:PageSummary[]){
@@ -62,6 +66,7 @@
     const open=pages.find(p=>p.id===activeId);
     return open&&!recent.includes(open)?[open,...recent]:recent;
   }
+  // Sessions list the newest first. The notes inside one keep their usual order.
   const titleOrder=new Intl.Collator(undefined,{numeric:true,sensitivity:'base'});
   const groups=$derived.by(()=>{
     const result=app.categories.flatMap(section=>section.cats.map(c=>({...c,label:c.name,section:section.id})));
@@ -73,16 +78,21 @@
       const pages=g.key==='character'&&!g.party&&filter.trim()?findPeople(feed.people,filter).map(p=>p.page):app.pages.filter(p=>p.type_id===g.type.id&&
         (g.key!=='character'||!splitParty||g.party===isPartyMember(p.subtype))&&
         p.title.toLowerCase().includes(filter.toLowerCase()));
-      if(g.key==='session')pages.sort((a,b)=>titleOrder.compare(a.title,b.title));
-      return {...g,pages,folders:foldersFor(g.key,g.type,pages,g.party)};
+      if(g.key==='session')pages.sort(filter?newestFirst:(a,b)=>titleOrder.compare(a.title,b.title));
+      const ids=g.key==='session'?new Set(pages.map(p=>p.id)):null;
+      const roots=ids?pages.filter(p=>!p.parent_id||!ids.has(p.parent_id)).sort(newestFirst):pages;
+      return {...g,pages,roots,folders:foldersFor(g.key,g.type,pages,g.party)};
     }).filter(g=>filter?g.pages.length:!isHidden(g,app.kind,g.pages.length));
   });
   const hiddenCount=$derived(filter?0:app.categories.reduce((n,g)=>n+g.cats.length,0)-groups.length);
+  // The button sits on the first heading of the list it changes.
+  const firstShown=$derived(app.categories.find(c=>groups.some(g=>g.section===c.id))?.id);
   const customise=(category?:string)=>app.go({name:'sidebar',category});
   function create(g:typeof groups[number],kind:string|undefined=g.party?'Party member':undefined){
+    if(g.key==='quest'&&!kind&&app.moduleOn('threads'))return app.go({name:'home',desk:'threads',start:true});
     if(g.key==='session'&&!kind)return app.openGallery(g.type.id);
     if(kind===undefined)return app.chooseNote(g.type.id);
-    const t=kind&&app.templatesFor(g.type.id).find(t=>t.subtype===kind);
+    const t=kind&&app.templatesFor(g.type.id).find(t=>!t.custom&&t.subtype===kind);
     return t?app.createFrom(t):app.newPage(g.type.id,'',{subtype:kind});
   }
   function fold(section:typeof groups,shut:boolean){
@@ -90,9 +100,17 @@
     for(const g of section)collapsed[g.id]=shut;
   }
   function openGroup(g:typeof groups[number]){
-    if(g.key==='quest'&&viewOn('quests'))return app.go({name:'quests'});
+    if(g.key==='quest'&&app.moduleOn('threads'))return app.go({name:'home',desk:'threads'});
     if(g.key==='notepad')return app.go({name:'notepad'});
     app.go({name:'type',id:g.type.id,subtype:g.party?'Party member':undefined});
+  }
+  function addAt(g:typeof groups[number],place:PlaceFolder){
+    const t=app.templatesFor(g.type.id).find(t=>!t.custom&&t.subtype==='NPC');
+    const props=place.page?{location:`[[${place.page.title}]]`}:{};
+    void (t?app.createFrom(t,'',props):app.newPage(g.type.id,'',{subtype:'NPC',props}));
+  }
+  function addPlace(g:typeof groups[number],folder:AtlasFolder,top:string){
+    app.chooseNote(g.type.id,{inside:folder.page?.id,only:section=>belongsIn(top,section,!!folder.page)});
   }
   function addIn(g:typeof groups[number],folder:{kinds:string[];label:string}){
     if(folder.kinds.length===1)return void create(g,folder.kinds[0]);
@@ -105,11 +123,18 @@
     if(view.name!=='page'||!view.edit)return;
     untrack(()=>{
       for(const g of groups){
+        if(g.key==='location'&&g.pages.some(p=>p.id===view.id)){
+          collapsed['group/'+g.section]=false;
+          collapsed[g.id]=false;
+          for(const path of atlasPath(atlas,view.id))collapsed['atlas/'+path]=false;
+          break;
+        }
         const folder=g.folders.find(f=>f.pages.some(p=>p.id===view.id));
         if(!folder)continue;
         collapsed['group/'+g.section]=false;
         collapsed[g.id]=false;
         collapsed[g.id+'/'+folder.label]=false;
+        if(byPlace(g,folder))for(const path of pathTo(whereabouts,view.id))collapsed['place/'+path]=false;
         break;
       }
     });
@@ -120,21 +145,68 @@
   const activeType = $derived(!toolkit.current && app.view.name === 'type' ? app.view.id : null);
 </script>
 
-{#snippet leaf(p: PageSummary, depth: number)}
+{#snippet leaf(p: PageSummary, depth: number, kind=true, note='')}
   <button class="item leaf" data-preview={p.id} class:active={activeId === p.id} style:padding-left={`${8 + depth * 14}px`} onclick={(e) => app.openPage(p.id, e)} oncontextmenu={(e) => showMenu(e, pageMenu(p.id))} title={p.title+' · Ctrl click to open beside, or drag onto a board, map or VTT'} draggable="true" ondragstart={(e) => e.dataTransfer?.setData('text/lair-page', p.title)}>
     <span class="t">{p.title}</span>
     {#if ties.has(p.id)}<span class="sub">{ties.get(p.id)}</span>
-    {:else if p.subtype&&!isPartyMember(p.subtype)&&p.type_id!==sessionType}<span class="sub">{p.subtype}</span>{/if}
+    {:else if note}<span class="sub" title={'Written on the note, but there is no place with this name'}>{note}</span>
+    {:else if kind&&p.subtype&&!isPartyMember(p.subtype)&&p.type_id!==sessionType}<span class="sub">{p.subtype}</span>{/if}
   </button>
 {/snippet}
 
+{#snippet placeFolder(g: typeof groups[number], f: PlaceFolder, depth: number)}
+  {@const key='place/'+f.path}
+  {@const expanded=collapsed[key]===false}
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
+  <div class="subfolder" style:padding-left={depth*11+'px'} oncontextmenu={e=>showMenu(e,[
+    {head:f.label,icon:f.page?'map-pin':'folder',hint:String(f.count)},
+    {label:'New NPC here',icon:'plus',run:()=>addAt(g,f)},
+    ...(f.page?[{label:'Open '+f.label,icon:'book-open',run:()=>void app.openPage(f.page!.id)}]:[]),
+    {label:expanded?'Close folder':'Open folder',icon:expanded?'chevron-right':'chevron-down',run:()=>void(collapsed[key]=expanded)}])}>
+    <button class="folder-name" title={f.label} aria-expanded={expanded} onclick={()=>collapsed[key]=expanded}>
+      <Icon name={expanded?'chevron-down':'chevron-right'} size={11}/>
+      <span class="t">{f.label}</span><span class="count">{f.count}</span>
+    </button>
+    <button class="folder-add" title={f.page?'New NPC in '+f.label:'New NPC'} onclick={()=>addAt(g,f)}><Icon name="plus" size={13}/></button>
+  </div>
+  {#if expanded}
+    {#each f.folders as inner (inner.path)}{@render placeFolder(g,inner,depth+1)}{/each}
+    {#each f.people as p (p.page.id)}{@render leaf(p.page,depth+1,false,f.page?'':p.written)}{/each}
+  {/if}
+{/snippet}
+
+{#snippet atlasFolder(g: typeof groups[number], f: AtlasFolder, depth: number, top: string)}
+  {@const key='atlas/'+f.path}
+  {@const expanded=collapsed[key]===false}
+  {@const mixed=f.pages.some(p=>p.subtype!==f.pages[0].subtype)}
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
+  <div class="subfolder" style:padding-left={depth*11+'px'} oncontextmenu={e=>showMenu(e,[
+    {head:f.label,icon:f.page?'map-pin':'folder',hint:String(f.count)},
+    {label:'New place here',icon:'plus',run:()=>addPlace(g,f,top)},
+    ...(f.page?[{label:'Open '+f.label,icon:'book-open',run:()=>void app.openPage(f.page!.id)}]:[]),
+    {label:expanded?'Close folder':'Open folder',icon:expanded?'chevron-right':'chevron-down',run:()=>void(collapsed[key]=expanded)}])}>
+    <button class="folder-name" title={f.label} aria-expanded={expanded} onclick={()=>collapsed[key]=expanded}>
+      <Icon name={expanded?'chevron-down':'chevron-right'} size={11}/><Icon name="folder" size={13}/>
+      <span class="t">{f.label}</span><span class="count">{f.count}</span>
+    </button>
+    <button class="folder-add" title={'Add to '+f.label} onclick={()=>addPlace(g,f,top)}><Icon name="plus" size={13}/></button>
+  </div>
+  {#if expanded}
+    {#each f.folders as inner (inner.path)}{@render atlasFolder(g,inner,depth+1,top)}{/each}
+    <!-- In line with the name of the folder they are in. -->
+    {#each f.pages as p (p.id)}{@render leaf(p,2+depth*11/14,mixed)}{/each}
+  {/if}
+{/snippet}
+
+<!-- Only sessions list notes under each other. -->
 {#snippet branch(p: PageSummary, depth: number, pages:PageSummary[])}
   {@render leaf(p, depth)}
   {#if depth < 6}
     {@const children=pages.filter(child=>child.parent_id===p.id)}
     {@const key='children/'+p.id}
-    {@const expanded=children.length<=6||collapsed[key]===false}
-    {#if children.length>6}
+    {@const foldable=children.length>0}
+    {@const expanded=!foldable||collapsed[key]===false}
+    {#if foldable}
       <button class="folder-name descendants" aria-expanded={expanded} style:padding-left={8+depth*14+'px'} onclick={()=>collapsed[key]=expanded}>
         <Icon name={expanded?'chevron-down':'chevron-right'} size={12}/>{children.length} subpages
       </button>
@@ -149,13 +221,15 @@
   <div class="masthead"><button class="brand" onclick={() => app.go({name:'home'})}>
     <img src="/wayfarer-logo.png" width="34" height="34" alt=""/>Gamemaster
   </button><PaneButton id="notes" label="notes sidebar"/></div>
-  <nav class="shortcuts" aria-label="Workspace">
-    <button class:chosen={!toolkit.current&&app.view.name==='home'} onclick={() => app.go({name:'home'})}><Icon name="layout-dashboard" size={16}/>Dashboard</button>
-    {#if viewOn('maps')}<button class:chosen={!toolkit.current&&(app.view.name==='maps'||app.view.name==='map')} title={hinted('Cartography','view:maps')} onclick={()=>app.go({name:'maps'})}><Icon name="map" size={16}/>Cartography</button>{/if}
-    {#if viewOn('notepad')}<button class:chosen={!toolkit.current&&app.view.name==='notepad'} onclick={()=>app.go({name:'notepad'})}><Icon name="feather" size={16}/>Notepad</button>{/if}
-    {#if viewOn('table')}<button class="mat" class:chosen={!toolkit.current&&app.view.name==='table'} title={hinted('VTT','view:table')} aria-label="VTT" onclick={()=>app.go({name:'table'})}>
-      <Icon name="swords" size={18}/><span><b>VTT</b><small>{atTable}</small></span>
+  <nav class="shortcuts" class:illustrated={app.paintings} aria-label="Workspace">
+    {#if viewOn('table')}<button class="map-link battle" class:chosen={!toolkit.current&&app.view.name==='table'} title={hinted('VTT','view:table')} aria-label="VTT" onclick={()=>app.go({name:'table'})}>
+      <Icon name="swords" size={18}/><span><b>VTT</b><small>Battlemaps and player view</small></span>
     </button>{/if}
+    {#if viewOn('maps')}<button class="map-link world" aria-label="Cartography" class:chosen={!toolkit.current&&(app.view.name==='maps'||app.view.name==='map')} title={hinted('Cartography','view:maps')} onclick={()=>app.go({name:'maps'})}>
+      <Icon name="map" size={18}/><span><b>Cartography</b><small>World and settlement maps</small></span>
+    </button>{/if}
+    <button class:chosen={!toolkit.current&&app.view.name==='home'&&app.view.desk!=='threads'} onclick={() => app.go({name:'home'})}><Icon name="layout-dashboard" size={16}/>Dashboard</button>
+    {#if viewOn('notepad')}<button class:chosen={!toolkit.current&&app.view.name==='notepad'} onclick={()=>app.go({name:'notepad'})}><Icon name="feather" size={16}/>Notepad</button>{/if}
   </nav>
   <div class="find">
     <div class="filter">
@@ -181,14 +255,17 @@
       {@const heading='group/'+id}
       {@const section=groups.filter(g=>g.section===id)}
       {#if section.length}
-        <button class="division label" aria-expanded={!!filter||!collapsed[heading]} onclick={()=>collapsed[heading]=!collapsed[heading]}
-          oncontextmenu={e=>showMenu(e,[
-            {label:'New note',icon:'plus',run:()=>app.quickCreate()},{sep:true},
-            {label:'Open every folder',icon:'chevron-down',run:()=>fold(section,false)},
-            {label:'Close every folder',icon:'chevron-right',run:()=>fold(section,true)},{sep:true},
-            {label:'Customise sidebar',icon:'pencil',run:()=>customise()}])}>
-          <Icon name={collapsed[heading]&&!filter?'chevron-right':'chevron-down'} size={13}/><span class="t">{title}</span>
-        </button>
+        <div class="heading">
+          <button class="division label" aria-expanded={!!filter||!collapsed[heading]} onclick={()=>collapsed[heading]=!collapsed[heading]}
+            oncontextmenu={e=>showMenu(e,[
+              {label:'New note',icon:'plus',run:()=>app.quickCreate()},{sep:true},
+              {label:'Open every folder',icon:'chevron-down',run:()=>fold(section,false)},
+              {label:'Close every folder',icon:'chevron-right',run:()=>fold(section,true)},{sep:true},
+              {label:'Customise sidebar',icon:'pencil',run:()=>customise()}])}>
+            <Icon name={collapsed[heading]&&!filter?'chevron-right':'chevron-down'} size={13}/><span class="t">{title}</span>
+          </button>
+          {#if id===firstShown&&!filter}<button class="customise" title={'Customise sidebar'+(hiddenCount?` (${hiddenCount} hidden)`:'')} aria-label="Customise sidebar" onclick={()=>customise()}><Icon name="sliders-horizontal" size={14}/></button>{/if}
+        </div>
       {/if}
       {#each filter||!collapsed[heading]?section:[] as g (g.id)}
       {@const open = filter ? true : collapsed[g.id]===false}
@@ -196,7 +273,7 @@
         <!-- svelte-ignore a11y_no_static_element_interactions -->
         <div
           class="group-head"
-          class:active={g.key==='quest'&&app.view.name==='quests'?true:g.key==='notepad'?app.view.name==='notepad':activeType===g.type.id&&app.view.name==='type'&&g.party===(app.view.subtype==='Party member')}
+          class:active={g.key==='quest'&&app.view.name==='home'&&app.view.desk==='threads'?true:g.key==='notepad'?app.view.name==='notepad':activeType===g.type.id&&app.view.name==='type'&&g.party===(app.view.subtype==='Party member')}
           oncontextmenu={(e) =>
             showMenu(e, [
               { head: g.label, icon: g.icon, hint: g.pages.length ? String(g.pages.length) : undefined },
@@ -214,7 +291,7 @@
           <button class="group-title" aria-label={g.label} onclick={() => openGroup(g)}>
             <span class="type-icon"><Icon name={g.icon} size={15} stroke={1.85} /></span>
             <span class="t">{g.label}</span>
-            <span class="count">{g.pages.length || ''}</span>
+            <span class="count">{g.roots.length || ''}</span>
           </button>
           <button class="add" title={`New ${g.one}`} onclick={() => create(g)}>
             <Icon name="plus" size={13} />
@@ -227,16 +304,18 @@
               {#each some?g.pages.slice(0,LONG):g.pages as p (p.id)}{@render leaf(p, 0)}{/each}
               {#if some}<button class="empty-folder" onclick={()=>app.go({name:'type',id:g.type.id,find:filter})}>See all {g.pages.length}</button>{/if}
             {:else if g.key==='session'}
-              {#each g.pages as p (p.id)}{@render leaf(p, 0)}
+              {#each g.roots as p (p.id)}{@render branch(p, 0, g.pages)}
               {:else}<button class="empty-folder" onclick={()=>create(g)}>+ New session</button>{/each}
             {:else if g.party}
-              {#each g.folders[0].pages as p (p.id)}{@render branch(p, 0, g.pages)}
+              {#each g.folders[0].pages as p (p.id)}{@render leaf(p, 0)}
               {:else}<button class="empty-folder" onclick={()=>create(g)}>+ Add party member</button>{/each}
+            {:else if g.key==='location'&&g.pages.length}
+              {#each atlas as f (f.path)}{@render atlasFolder(g,f,0,f.label)}{/each}
             {:else}
               <!-- Only folders in use. The rest are on the category's own screen, and turn up here with their first note. -->
               {#each g.folders.filter(f=>f.pages.length) as folder}
                 {@const key=g.id+'/'+folder.label}
-                {@const expanded=!(collapsed[key]??(folder.pages.length>6))}
+                {@const expanded=collapsed[key]===false}
                 <!-- svelte-ignore a11y_no_static_element_interactions -->
                 <div class="subfolder" oncontextmenu={e=>showMenu(e,[
                   {head:folder.label,icon:'folder',hint:folder.pages.length?String(folder.pages.length):undefined},
@@ -251,8 +330,13 @@
                 </div>
                 {#if expanded}
                   {@const long=g.key==='character'&&folder.pages.length>LONG}
+                  {@const mixed=folder.pages.some(p=>p.subtype!==folder.pages[0].subtype)}
                   {#if long}<button class="empty-folder" onclick={()=>app.go({name:'type',id:g.type.id,folder:folder.label})}>Find among all {folder.pages.length}</button>{/if}
-                  {#each long?shortlist(folder.pages):folder.pages as p (p.id)}{@render branch(p, 1,g.pages)}{/each}
+                  {#if byPlace(g,folder)}
+                    {#each whereabouts as f (f.path)}{@render placeFolder(g,f,1)}{/each}
+                  {:else if g.key!=='character'||feed.ready}
+                    {#each long?shortlist(folder.pages):folder.pages as p (p.id)}{@render leaf(p, 1, mixed)}{/each}
+                  {/if}
                 {/if}
               {:else}<button class="empty-folder" onclick={()=>create(g)}>+ New {g.one.toLowerCase()}</button>
               {/each}
@@ -263,7 +347,7 @@
       {/each}
     {/each}
     {#if !filter}
-      <button class="customise" onclick={()=>customise()}><Icon name="sliders-horizontal" size={13}/>Customise sidebar{hiddenCount?` (${hiddenCount} hidden)`:''}</button>
+      {#if !groups.length}<button class="empty-folder" onclick={()=>customise()}>Customise sidebar</button>{/if}
       {#each resources.filter(([,items])=>items.some(listed)) as [heading,items]}
         <button class="division label" aria-expanded={!collapsed[heading]} onclick={()=>collapsed[heading]=!collapsed[heading]}>
           <Icon name={collapsed[heading]?'chevron-right':'chevron-down'} size={13}/>{heading}
@@ -316,15 +400,36 @@
   .masthead :global(.btn){color:var(--nav-accent)}
   @container(max-width:221px){.masthead .brand{font-size:18px;gap:4px}.brand img{width:27px;height:27px}}
   .brand { display:flex; align-items:center; gap:8px; padding:13px 4px 11px; font:650 clamp(20px,1.75vw,25px)/1 var(--font-display); letter-spacing:-.025em; }
-  .shortcuts { padding-bottom:9px; }
+  .shortcuts { padding-bottom:9px; container-type:inline-size; }
   .shortcuts button { display:flex; align-items:center; gap:9px; width:100%; padding:8px 9px; font-size:13.5px; font-weight:500; color:var(--ink-2); border-radius:var(--radius-sm); }
-  /* The table itself: a small battle mat rather than one more line of text. */
-  .shortcuts .mat{gap:11px;margin-top:6px;padding:8px 11px;text-align:left;border:1px solid color-mix(in srgb,var(--nav-accent) 42%,transparent);
-    background:repeating-linear-gradient(0deg,var(--line) 0 1px,transparent 1px 14px),repeating-linear-gradient(90deg,var(--line) 0 1px,transparent 1px 14px),color-mix(in srgb,var(--nav-ink) 6%,transparent)}
-  .shortcuts .mat:hover,.shortcuts .mat.chosen{border-color:var(--nav-accent);background-color:color-mix(in srgb,var(--nav-ink) 15%,transparent)}
-  .mat span{min-width:0;display:grid;gap:1px}
-  .mat b{font:600 16px/1.1 var(--font-display);color:var(--nav-ink)}
-  .mat small{font-size:11.5px;font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .shortcuts .map-link + button{margin-top:6px}
+  .shortcuts .map-link{
+    --surface:color-mix(in srgb,var(--nav-ink) 6%,var(--nav-bg));
+    position:relative;isolation:isolate;overflow:hidden;text-align:left;
+    border:1px solid color-mix(in srgb,var(--nav-accent) 42%,transparent);
+    background:var(--surface);
+  }
+  .shortcuts .map-link:is(:hover,.chosen){
+    --surface:color-mix(in srgb,var(--nav-ink) 13%,var(--nav-bg));
+    border-color:var(--nav-accent);
+  }
+  .illustrated .map-link::before{
+    content:"";position:absolute;inset:0 0 0 auto;z-index:-1;pointer-events:none;
+    width:min(62%,190px);background-size:cover;opacity:.85;
+    box-shadow:inset 78px 0 44px -22px var(--surface);
+  }
+  @container(max-width:290px){
+    .illustrated .map-link::before{
+      box-shadow:inset 78px 0 44px -22px var(--surface),inset 0 -28px 16px -9px var(--surface);
+    }
+    .illustrated .map-link span{text-shadow:0 1px 2px var(--surface),0 0 4px var(--surface)}
+  }
+  .illustrated .battle::before{background-image:url('/art/small/empire-destruction.webp');background-position:right 49%}
+  .illustrated .world::before{background-image:url('/art/small/sierra.webp');background-position:center 54%}
+  .map-link :global(svg){flex:none}
+  .map-link span{min-width:0;display:grid;gap:1px}
+  .map-link b{font:600 16px/1.1 var(--font-display);color:var(--nav-ink)}
+  .map-link small{font-size:11.5px;font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .shortcuts button :global(svg), footer button :global(svg) { color:var(--nav-accent); }
   .sidebar .chosen, .shortcuts button:hover { background:color-mix(in srgb,var(--nav-ink) 10%, transparent); color:var(--nav-ink); }
   .sidebar .chosen { box-shadow:inset 2px 0 var(--nav-accent); }
@@ -347,8 +452,11 @@
     font:600 10px/1.6 var(--font-ui); letter-spacing:.15em; text-transform:uppercase; color:var(--ink-2);
   }
   .division{display:flex;font-family:var(--font-ui);font-style:normal;text-transform:uppercase;align-items:center;gap:6px;color:var(--nav-accent);width:100%;padding:11px 2px 6px;letter-spacing:.12em;font-size:10px;font-weight:600}
-  .customise{display:flex;align-items:center;gap:8px;width:100%;padding:7px 4px;margin-top:4px;font-size:12px;text-align:left;color:var(--ink-3)}
-  .customise:hover{color:var(--ink)}
+  .heading{display:flex;align-items:center}
+  .heading .division{flex:1;min-width:0}
+  .heading:not(:first-child){border-top:1px solid var(--line);margin-top:8px}
+  .customise{flex:none;display:grid;place-items:center;width:26px;height:26px;margin:3px 2px 0 0;border-radius:var(--radius-sm);color:var(--ink-3)}
+  .customise:hover{color:var(--ink);background:color-mix(in srgb,var(--nav-ink) 10%,transparent)}
   .division:not(:first-child){border-top:1px solid var(--line);margin-top:8px}
   .tree {
     flex: 1;
@@ -356,7 +464,7 @@
     margin: 0 -4px;
     padding: 0 4px 6px;
   }
-  @media(max-height:940px){.tree .division{padding-block:7px 4px}.tree .division:not(:first-child){margin-top:4px}.tree .group-head{height:25px}}
+  @media(max-height:940px){.tree .division{padding-block:7px 4px}.tree .division:not(:first-child),.tree .heading:not(:first-child){margin-top:4px}.tree .group-head{height:25px}}
   .group-head {
     display: flex;
     align-items: center;

@@ -5,6 +5,7 @@
   import { allFields } from '../props/fields';
   import { compareValues, defaultColumns } from '../props/reference';
   import { cardTypeIds } from '../seed';
+  import { newestFirst } from '../sessions';
   import { fmtStored } from '../calendar';
   import { linkTitle } from '../links';
   import Icon from './Icon.svelte';
@@ -78,13 +79,16 @@
   const automatic = $derived(sessions ? ['summary','date'] : defaultColumns([...fields.values()], kind, used, width));
   const keys = $derived(Array.isArray(custom) ? custom.filter(k => fields.has(k)) : automatic);
   const columns = $derived([{key:'title', label:sessions?'Session':'Name', kind:'text'} as Field, ...keys.map(k => fields.get(k)!)]);
-  const sorted = $derived(columns.some(c => c.key === sortKey) ? sortKey : sessions && keys.includes('date') ? 'date' : 'title');
-  const dir = $derived(sorted === sortKey ? direction : 1);
+  const sorted = $derived(columns.some(c => c.key === sortKey) ? sortKey : 'title');
+  // Sessions start with the newest, until another order is picked.
+  const dir = $derived(sorted === sortKey ? direction : sessions ? -1 : 1);
   const rows = $derived.by(() => {
     const q = query.trim().toLowerCase();
     const matching = full.filter(p => !q || p.summary?.toLowerCase().includes(q) ||
       columns.some(f => display(value(p, f.key), f).toLowerCase().includes(q)));
     const numeric = fields.get(sorted)?.kind === 'number';
+    const summary = (p: Page) => ({ title: p.title, date: app.pageById.get(p.id)?.date });
+    if (sessions && sorted === 'title') return matching.sort((a,b) => newestFirst(summary(a), summary(b)) * -dir);
     return matching.sort((a,b) => compareValues(value(a,sorted), value(b,sorted), dir, numeric)
       || compareValues(a.title, b.title, 1));
   });

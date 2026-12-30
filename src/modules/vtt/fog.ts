@@ -1,3 +1,4 @@
+import {hexCorners} from './hex.ts';
 import {squareCenter,type Point,type Scene} from './scene.ts';
 
 export type Reach='brush'|'squares'|'box'|'circle'|'outline'|'room';
@@ -25,7 +26,7 @@ export function squaresAlong(a:Point,b:Point,scene:Scene,height:number){
     const p={x:a.x+(b.x-a.x)*i/count,y:a.y+(b.y-a.y)*i/count};
     if(p.x<0||p.x>1200||p.y<0||p.y>height)continue;
     const c=squareCenter(p,scene,height),h=size/2;
-    found.add(shapePath([{x:c.x-h,y:c.y-h},{x:c.x+h,y:c.y-h},{x:c.x+h,y:c.y+h},{x:c.x-h,y:c.y+h}]));
+    found.add(shapePath(scene.gridKind==='hex'?hexCorners(c,size):[{x:c.x-h,y:c.y-h},{x:c.x+h,y:c.y-h},{x:c.x+h,y:c.y+h},{x:c.x-h,y:c.y+h}]));
   }
   return [...found];
 }

@@ -3,7 +3,8 @@
   // buttons that roll.
   import {app} from '../store.svelte';
   import {cap,words as list,speedLine} from './referenceFormat';
-  import { crOf, xpOf, profBonus, vitals, type Entry } from './compendium.svelte';
+  import {spellGroups,spellMentions} from './creatureSpells';
+  import { compendium, crOf, xpOf, profBonus, vitals, type Entry } from './compendium.svelte';
   import { mod, signed } from './dice';
   import {featureName,ruleText} from './statblockText';
 
@@ -13,9 +14,18 @@
 
   const scores = $derived({ abilities: s.abilities, pb: profBonus(crOf(entry)) });
   const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  function rich(t: unknown): string {
+  void compendium.load();
+  function rich(t: unknown,casting=false): string {
     const text = typeof t === 'string' ? t : Array.isArray((t as any)?.items) ? (t as any).items.map((i: any) => (typeof i === 'string' ? i : `${i.name ?? ''} ${i.entry ?? (i.entries ?? []).join(' ')}`)).join('\n') : typeof (t as any)?.entries === 'object' ? (t as any).entries.join(' ') : '';
-    return esc(ruleText(text,scores))
+    const plain=ruleText(text,scores)
+      .replace(/\{@spell ([^}|]+)[^}]*\}/gi,'*$1*')
+      .replace(/\x60spell:([^\x60|]+)[^\x60]*\x60/gi,'*$1*');
+    let html='',at=0;
+    for(const hit of spellMentions(plain,compendium.spellNames,casting)){
+      html+=esc(plain.slice(at,hit.start))+'<button type="button" class="spell-link" data-spell="'+encodeURIComponent(hit.entry.slug)+'">'+esc(plain.slice(hit.start,hit.end))+'</button>';
+      at=hit.end;
+    }
+    return (html+esc(plain.slice(at)))
       .replace(/`atk:([+-]?\d+)`/g, (_, b) => `<button type="button" class="r" data-roll="1d20${b.startsWith('-') ? b : '+' + b.replace('+', '')}">${b.startsWith('-') ? b : '+' + b.replace('+', '')}</button>`)
       .replace(/`(?:damage|dice):([0-9dD+\s-]+)`/g, (_, x) => `<button type="button" class="r" data-roll="${x.replace(/\s/g, '')}">${x}</button>`)
       .replace(/`[a-z]+:([^`]+)`/g, '$1')
@@ -91,18 +101,18 @@
       {#if !app.prefs.statTabs}<h4>{title}</h4>{/if}
       {#each items as it}
         {@const feature=featureName(it)}
-        <p><b class="nm">{feature.name}{#if feature.limit}{" "}({#if feature.rolls}<button type="button" class="r" title="Roll to recharge" data-label={feature.name+' recharge'} data-roll="1d6">{feature.limit}</button>{:else}{feature.limit}{/if}){/if}.</b> {@html rich({ entries: it.entries ?? [] })}</p>
+        <p><b class="nm">{feature.name}{#if feature.limit}{" "}({#if feature.rolls}<button type="button" class="r" title="Roll to recharge" data-label={feature.name+' recharge'} data-roll="1d6">{feature.limit}</button>{:else}{feature.limit}{/if}){/if}.</b> {@html rich({ entries: it.entries ?? [] },/spellcasting|magic/i.test(feature.name)||/\bspells?\b/i.test(String(it.entries)))}</p>
       {/each}
     {/if}
   {/each}
   {#if spells.length}
     <h4>Spellcasting</h4>
     {#each spells as sp}
-      <p><b class="nm">{sp.name}.</b> {@html rich({ entries: sp.headerEntries ?? [] })}</p>
-      {#if sp.will?.length}<p class="spells">At will: {sp.will.join(', ')}</p>{/if}
-      {#each Object.entries(sp.daily ?? {}) as [k, list]}
-        <p class="spells">{k.replace('e', '')}/day{k.endsWith('e') ? ' each' : ''}: {(list as string[]).join(', ')}</p>
+      <p>{#if sp.name}<b class="nm">{sp.name}.</b>{/if} {@html rich({ entries: sp.headerEntries ?? [] },true)}</p>
+      {#each spellGroups(sp) as group}
+        <p class="spells">{group.label}: {#each group.names as name,i}{i?', ':''}{@html rich(name,true)}{/each}</p>
       {/each}
+      {#if sp.footerEntries?.length}<p>{@html rich({entries:sp.footerEntries},true)}</p>{/if}
     {/each}
   {/if}
 </div>
@@ -122,5 +132,7 @@
   h4{margin:8px 0 4px;font:600 18px var(--font-display);font-variant:small-caps;color:var(--card-red)}
   p{margin:7px 0}
   .spells{font-style:italic}
+  .sb :global(.spell-link){font:inherit;color:var(--card-red);text-decoration:underline;text-underline-offset:2px;text-decoration-thickness:1px;padding:0;text-align:left}
+  .sb :global(.spell-link:hover){background:var(--card-tint)}
   @container(max-width:322px){.abil{grid-template-columns:repeat(3,1fr);gap:5px}}
 </style>

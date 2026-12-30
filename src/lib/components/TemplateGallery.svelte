@@ -9,6 +9,7 @@
   import { calloutBlocks } from '../callouts';
   import { customiseTemplate, matchesTemplate, splitSections } from '../templates';
   import type { Template } from '../templates';
+  import TemplateEditor from './TemplateEditor.svelte';
   import Icon from './Icon.svelte';
 
   let filter = $state<string | null>(null);
@@ -19,6 +20,24 @@
   let blocks = $state<string[]>([]);
   let query = $state('');
   let mine = $state(false);
+  let editing=$state<Template>();
+  let removing=$state('');
+  let restoring=$state(false);
+  const removed=$derived(app.templatesFor(null,true).filter(t=>!t.custom&&app.removedTemplates.includes(t.id)));
+  function newTemplate(){
+    const typeId=(filter==='_party'?people:filter)??selected?.typeId??app.types[0]?.id;
+    if(typeId)editing={id:'',name:'',typeId,description:'',body:'',subtype:filter==='_party'?'Party member':''};
+  }
+  function saved(t:Template){
+    filter=t.typeId===people&&isPartyMember(t.subtype??'')?'_party':t.typeId;
+    query='';mine=true;selectedId=t.id;editing=undefined;removing='';
+  }
+  async function restore(t?:Template){
+    await app.restoreTemplates(t?.id);
+    restoring=false;mine=false;removing='';query='';
+    if(t)filter=t.typeId===people&&isPartyMember(t.subtype??'')?'_party':t.typeId;
+    selectedId=t?.id??'';
+  }
   const people = $derived(cardTypeIds(app.types).get('character'));
   const list = $derived(app.templatesFor(filter === '_party' ? null : filter).filter(t => {
     if (!app.typeById.has(t.typeId) || (mine && !t.custom) || !matchesTemplate(t,query)) return false;
@@ -31,7 +50,7 @@
     if(!toolkit.templateFilter)return;
     filter=toolkit.templateFilter.typeId;
     toolkit.templateFilter=undefined;
-    chosen=null;query='';mine=false;selectedId='';
+    editing=undefined;removing='';restoring=false;chosen=null;query='';mine=false;selectedId='';
   });
   const session = $derived(cardTypeIds(app.types).get('session') ?? 'session');
   const outline = (t: Template) => splitSections(t.body).filter((s) => s.heading);
@@ -49,7 +68,7 @@
     if (type.id===cardTypeIds(app.types).get('session')) {
       const first=app.kind==='oneshot'?'one-shot':'campaign-session';
       const ordered=[...list].sort((a,b)=>Number(b.id===first)-Number(a.id===first)||Number(a.id==='scene')-Number(b.id==='scene'));
-      if (blank.body.trim()===SESSION_BODY.trim()) return ordered;
+      if (blank.body.trim()===SESSION_BODY.trim()&&(ordered.length||query.trim())||app.kind==='oneshot'&&ordered.length) return ordered;
       blank.name='Default session';
       blank.description='Use the session layout set in this campaign.';
       return matchesTemplate(blank,query) ? [...ordered,blank] : ordered;
@@ -82,7 +101,21 @@
 </script>
 
 <div class="gallery">
-    {#if chosen}
+    {#if editing}
+      <div class="configure"><TemplateEditor initial={editing} cancel={()=>editing=undefined} {saved}/></div>
+    {:else if restoring}
+      <section class="configure restore">
+        <header>
+          <button class="btn small" onclick={()=>restoring=false}><Icon name="arrow-left" size={14}/>Templates</button>
+          <button class="btn primary" onclick={()=>restore()}>Restore all defaults</button>
+        </header>
+        <h2>Removed templates</h2>
+        <p>Restore a built-in template to this campaign. Your own templates and existing notes stay unchanged.</p>
+        {#each removed as t}
+          <div><span>{t.name} · {app.typeById.get(t.typeId)?.name}</span><button class="btn small" onclick={()=>restore(t)}>Restore</button></div>
+        {/each}
+      </section>
+    {:else if chosen}
       {@const current = chosen}
       <section class="configure">
         <header>
@@ -102,13 +135,13 @@
               {/if}
             {/each}
           </section>
-          <section>
+          {#if current.fields?.length}<section>
             <h3>Infobox</h3>
             <p class="muted">The page type keeps its usual properties.</p>
             {#each current.fields ?? [] as f}
               <label><input type="checkbox" value={f.key} bind:group={fields} />{f.label}</label>
             {/each}
-          </section>
+          </section>{/if}
           <section>
             <h3>Extra callouts</h3>
             {#each calloutBlocks as b}
@@ -129,22 +162,26 @@
       {#if people}<button class:on={filter==='_party'} onclick={()=>filter='_party'}><Icon name="users" size={14}/> Party</button>{/if}
     </aside>
     <section class="browse">
+      <div class="manage">
+        <button class="btn small primary" onclick={newTemplate}><Icon name="plus" size={14}/>New template</button>
+        <button class="btn small ghost" disabled={!removed.length} onclick={()=>restoring=true} title={removed.length?'Restore removed built-in templates':'All built-in templates are available'}><Icon name="rotate-ccw" size={14}/>Restore defaults{removed.length?' ('+removed.length+')':''}</button>
+      </div>
       <div class="find">
         <input class="input" type="search" placeholder="Search templates…" aria-label="Search templates" bind:value={query} />
         <button class="btn small" class:on={mine} aria-pressed={mine} onclick={() => (mine = !mine)}>Yours</button>
       </div>
       <div class="choices" role="group" aria-label="Choose a template">
         {#each options as t (t.id)}
-          <button class="choice" aria-pressed={selected.id===t.id} onclick={()=>selectedId=t.id}>
+          <button class="choice" aria-pressed={selected.id===t.id} onclick={()=>{removing='';selectedId=t.id}}>
             <span class="ic"><Icon name={t.icon??app.typeById.get(t.typeId)?.icon??'file-text'} size={17}/></span>
             <span>
               <strong>{t.name}</strong>
-              <span class="desc">{t.description}</span>
+              <span class="desc">{t.description||(t.subtype||app.typeById.get(t.typeId)?.name)}</span>
             </span>
             {#if selected.id===t.id}<Icon name="check" size={16}/>{/if}
           </button>
         {:else}
-          <p class="muted">{mine && !query ? 'Save a page as a template from its menu to reuse its sections and properties.' : 'No matching templates.'}</p>
+          <p class="muted">{mine && !query ? 'Choose New template or save an existing note as a template from its menu.' : 'No matching templates.'}</p>
         {/each}
       </div>
     </section>
@@ -164,12 +201,19 @@
               <button class="btn small primary" disabled={creating} onclick={()=>create(selected)}><Icon name="plus" size={14}/>Create {selected.typeId===session?'session':'page'}</button>
             </div>
           </header>
-          {#if selected.custom}
-            {@const own=selected}
-            <label class="own">What it’s for
-              <input class="input" value={own.description} placeholder="One line to remind you when to use it" onchange={e=>app.explainTemplate(own.id,e.currentTarget.value)}/>
-            </label>
-          {:else if selected.typeId!==session}<p class="about">{selected.description}</p>{/if}
+          {#if !selected.id.startsWith('_blank.')}
+            <div class="manage">
+              {#if removing===selected.id}
+                <span>{selected.custom?'Delete this template permanently?':'Remove this template from the campaign?'} Existing notes are safe.</span>
+                <button class="btn small" onclick={()=>removing=''}>Cancel</button>
+                <button class="btn small primary" onclick={()=>{app.deleteTemplate(selected);removing=''}}>{selected.custom?'Delete':'Remove'}</button>
+              {:else}
+                <button class="btn small ghost" onclick={()=>editing=selected.custom?selected:{...selected,id:'',name:selected.name+' copy'}}><Icon name={selected.custom?'pencil':'copy'} size={14}/>{selected.custom?'Edit template':'Make a copy'}</button>
+                <button class="btn small ghost" onclick={()=>removing=selected.id}><Icon name="trash-2" size={14}/>Remove template</button>
+              {/if}
+            </div>
+          {/if}
+          {#if selected.description&&(selected.custom||selected.typeId!==session)}<p class="about">{selected.description}</p>{/if}
           {#if props.length}
             <details open={selected.typeId!==session}>
               <summary>Infobox · {props.length} fields</summary>
@@ -221,8 +265,12 @@
   h2{font:600 30px/1.1 var(--font-display);color:var(--ink);margin:8px 0 0}
   h3{font:650 11px var(--font-ui);letter-spacing:.1em;text-transform:uppercase;color:var(--h1);margin:24px 0 12px}
   .about{margin:14px 0 0;font:14.5px/1.5 var(--font-ui);color:var(--ink)}
-  .own{display:block;margin-top:14px;font-size:13px;color:var(--ink-2)}
-  .own input{width:100%;margin-top:5px}
+  .manage,.restore>div{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;font:13px var(--font-ui)}
+  .manage span{flex:1 1 190px}
+  .preview .manage{margin-top:10px}
+  .restore{width:min(100%,700px);margin:0 auto}
+  .restore>div{padding:10px 0;border-top:1px solid var(--line)}
+  .actions{flex-wrap:wrap}
   .props{flex-wrap:wrap;gap:5px}
   .props span{font-size:12px;border:1px solid var(--line-strong);border-radius:4px;padding:4px 8px}
   ol{list-style:none;padding:0;margin:0}

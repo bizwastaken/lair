@@ -75,7 +75,7 @@ src/modules/vtt/           VTT battle maps: Battlefield.svelte (grid, walls, fog
 src/lib/components/CampaignDesk.svelte, PartyStrip.svelte, ThreadsPanel.svelte   Dashboard (one page; view.desk opens full-width threads).
 src/lib/timer.ts, deskTimers.svelte.ts, widgets/DeskTimer.svelte   Dashboard timer (length in `deskTimerSeconds`). Kept simple on purpose: the owner wants only a typed time, no options
 src/lib/threads.ts, threadLog.ts, sessions.ts, party.ts, partyGoals.ts            Threads read from notes, replies (setting `threadLogV1`), next and last session, party
-src/lib/quests.ts, components/QuestJournal.svelte   Quest Journal: objectives are checklist lines in the quest note (settings in `questJournalV1`)
+src/lib/steps.ts, components/ThreadDetails.svelte   What a thread can hold: giver, reward, steps, known. A quick thread keeps them in `threadLogV1`; one with a note keeps them in the note. Quests became threads: the type id is still `quest`, only the names changed (`questsToThreads` in seed.ts)
 src/lib/noteTabs.ts, panes.svelte.ts, components/NoteTabs.svelte, WindowPane.svelte   Note tabs, split panes, pop-out windows
 src/lib/toolkit.svelte.ts, components/ToolsMenu.svelte, CombatSidebar.svelte          Tools menu, right sidebar, shortcuts
 src/lib/maps/atlas.ts, routes.ts                                                      Atlas kinds, routes and travel time
@@ -89,7 +89,7 @@ src-tauri/src/import.rs, updates.rs, wayfarer.rs                                
 
 - **Add data features in three places:** the Rust function in `db.rs` (with a test), the command in `lib.rs`, and the matching method in `LairApi` plus both implementations (`tauri.ts`, `local.ts`). Keep `local.ts` behaviour in step with Rust.
 - **Don't break saved worlds.** Schema changes must be additive (`CREATE TABLE IF NOT EXISTS`, `ALTER TABLE ... ADD COLUMN` guarded by a check). Never drop or rename columns that real worlds use.
-- **Page links are by title.** `[[Title]]` links resolve case-insensitively against page titles. Both `extract_links` (Rust) and `extractLinks` (TS) must agree. Renaming a note goes through `app.followRename`, which changes notes, boards, maps and settings; `relink` in db.rs and links.ts must agree too. A screen that holds its own copy of linked text listens to `app.renamed`.
+- **Page links are by title.** `[[Title]]` links resolve case-insensitively against page titles. Both `extract_links` (Rust) and `extractLinks` (TS) must agree. Renaming a note goes through `app.renameNote` (asks for the name) or `app.followRename`, which changes notes, boards, maps and settings; `relink` in db.rs and links.ts must agree too. A screen that holds its own copy of linked text listens to `app.renamed`.
 - **Secrets:** `> [!secret]` callouts are DM-only. Anything shown to players (the VTT player view, handouts) must render with `showSecrets: false`.
 - **Styling:** use the CSS variables and primitives in `src/app.css` (`.chip`, `.btn`, `.input`, `.label`, `--bg-*`, `--ink-*`, `--accent`, `--radius`, `--font-display`). Never hard-code colours: palettes swap the variables. Headings use the serif. Keep motion subtle, and never make anyone wait for it: hover and selected colours change at once, and what opens is readable and clickable from the first frame.
 - **Trim colours:** use `--brass`, `--binding` and `--art-accent` for trim, leather and lettering on pictures. They follow the chosen look (`trim` in palettes.ts), so never hard-code gold or blue.

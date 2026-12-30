@@ -2,7 +2,7 @@
 // category, and so is the Party (characters of the kind "Party member"). Names and icons live on the
 // type; the setting `sidebarV1` holds the rest. Worlds without it look as they always have.
 import type {PageType} from './types';
-import {listsGroup,type Kind} from './books.ts';
+import {ENCYCLOPEDIA,listsGroup,type Kind} from './books.ts';
 import {cardTypeIds,STARTER_TYPES} from './seed.ts';
 
 export const PARTY='_party';
@@ -90,6 +90,9 @@ export function layoutOf(groups:CategoryGroup[],raw:unknown):SidebarLayout{
 export function withLook(layout:SidebarLayout,id:string,look:CategoryLook):SidebarLayout{
   return {...layout,cats:{...layout.cats,[id]:{...layout.cats[id],...look}}};
 }
+/** Show or hide everything in a group. */
+export const hideGroup=(layout:SidebarLayout,group:CategoryGroup,hidden:boolean):SidebarLayout=>
+  group.cats.reduce((l,c)=>withLook(l,c.id,{hidden}),layout);
 /** Put a category into a group, before another one or at the end. */
 export function placeCategory(layout:SidebarLayout,id:string,group:string,before?:string):SidebarLayout{
   if(id===before||!layout.groups.some(g=>g.id===group))return layout;
@@ -136,7 +139,7 @@ const EXTRAS=['faction','event','lore','ecology','species'];
 export const SETS:CategorySet[]=[
   {id:'everything',name:'Everything',text:'The full set, for a long campaign in a detailed world.',hide:[]},
   {id:'essentials',name:'Essentials',text:'What most tables use every week. The rest is hidden until you want it.',hide:EXTRAS},
-  {id:'oneshot',name:'One-shot',text:'Enough to prepare and run a single evening.',hide:[...EXTRAS,'quest']},
+  {id:'oneshot',name:'One-shot',text:'Enough to prepare and run a single evening.',hide:[...ENCYCLOPEDIA,'quest']},
   {id:'scifi',name:'Science fiction',text:'The same tools with names that suit ships and stars.',hide:['ecology'],groups:{world:'Database',log:'Mission Log'},
     names:{character:['Contacts','Contact'],location:['Star Map','Location','orbit'],item:['Gear','Gear','box'],creature:['Lifeforms','Lifeform'],
       quest:['Missions','Mission','flag'],session:['Session Logs','Session'],[PARTY]:['Crew','Crew member']}},
@@ -186,7 +189,7 @@ const USED:Record<string,string>={
   item:'Party belongings and Sidekick use these notes.',
   creature:'The Statblock Builder saves here, and Initiative and the VTT read from it.',
   event:'The calendar and timeline add new events here.',
-  quest:'Threads follows the status of these notes.',
+  quest:'Threads lists these notes with your other threads and follows their status.',
   session:'The Dashboard, Threads and Sidekick use these notes.',
   [PARTY]:'The Dashboard, Initiative and currency splitting use these notes.',
 };

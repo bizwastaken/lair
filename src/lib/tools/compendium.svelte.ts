@@ -1,6 +1,7 @@
 // Reuse the shared pack across campaigns, with a fallback for older worlds.
+import {spellIndex} from './creatureSpells';
 import { award } from './tableMath';
-import { crOf } from './compendiumFilter';
+import { crOf, includeEntry, isWeapon } from './compendiumFilter';
 import basics from './basicCreatures.json';
 import { api } from '../api';
 import { app } from '../store.svelte';
@@ -10,6 +11,7 @@ export interface Entry {
   name: string;
   kind: string;
   source: string;
+  book?: string;
   // The compendium's own shape (see Statblock.svelte for what's read).
   data: Record<string, any>;
 }
@@ -17,7 +19,7 @@ export interface Entry {
 /** Everyday people, always there even without a compendium. Copied from the free starter rules. */
 export const BASICS=basics as unknown as Entry[];
 
-type Pack={entities?:{slug:string;name:string;entityType:string;data:Record<string,any>}[]};
+type Pack={entities?:{slug:string;name:string;entityType:string;compendium?:string;data:Record<string,any>}[]};
 /** What a compendium file holds: null when there is no file, and no entities when it can't be read. */
 async function readPack(url:string):Promise<Pack|null>{
   const res=await fetch(url,{cache:'no-store'}).catch(()=>null);
@@ -36,6 +38,7 @@ async function readPack(url:string):Promise<Pack|null>{
 
 class Compendium {
   private pack = $state.raw<Entry[]>([]);
+  readonly spellNames=$derived(spellIndex(this.pack));
   get custom():Entry[]{return (app.settings.customCreatures as Entry[]|undefined)??[]}
   get entries(){return this.custom.length?[...this.custom,...this.pack]:this.pack}
   status = $state<'idle' | 'loading' | 'ready' | 'missing'>('idle');
@@ -60,9 +63,10 @@ class Compendium {
       if(!raw?.entities)raw=await readPack('/starter/srd.json.gz');
       if(!raw?.entities)throw new Error('missing');
       if(this.loadedFor!==world)return;
-      this.pack = raw.entities.filter(e=>!/obojima|yatamon/i.test(e.data?.source??'')).map((e) => {
+      this.pack = raw.entities.filter(e=>includeEntry(e.entityType,e.data)).map((e) => {
         const { raw: _drop, ...data } = e.data ?? {};
-        return { slug: e.slug, name: e.name, kind: e.entityType, source: String(data.source ?? ''), data };
+        const book = isWeapon(e.entityType,data.type) ? e.compendium : undefined;
+        return { slug: e.slug, name: e.name, kind: e.entityType, source: String(data.source ?? ''), book, data };
       });
       this.starter = !own;
       this.damaged = damaged;

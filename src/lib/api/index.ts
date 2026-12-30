@@ -84,9 +84,9 @@ export interface LairApi {
   /** One-time import of an Obsidian vault folder into the open world. */
   importObsidian(vault: string): Promise<ImportReport>;
   /** The connection itself stays in the desktop app; calls only say what to do. */
-  wayfarer(action:'saved'|'start'|'poll'|'campaigns'|'publish'|'disconnect'|'party'|'ask'|'rolls'|'commit'|'cancel'|'inventory'|'change', params?: Record<string,unknown>): Promise<{
-    userCode?:string; deviceSecret?:string; pending?:boolean; expired?:boolean; connected?:boolean; campaigns?:{id:string;name:string;role:string;capabilities?:{editInventory?:boolean}}[]; ok?:boolean;
-    revision?:string; unchanged?:boolean; party?:WebMember[]; id?:string; characters?:string[]; values?:Record<string,number>; closed?:boolean;
+  wayfarer(action:'saved'|'start'|'poll'|'campaigns'|'publish'|'disconnect'|'party'|'ask'|'rolls'|'commit'|'cancel'|'inventory'|'change'|'portrait', params?: Record<string,unknown>): Promise<{
+    userCode?:string; deviceSecret?:string; pending?:boolean; expired?:boolean; connected?:boolean; campaign?:string; campaigns?:{id:string;name:string;role:string;capabilities?:{editInventory?:boolean}}[]; ok?:boolean;
+    picture?:string; revision?:string; unchanged?:boolean; party?:WebMember[]; id?:string; characters?:string[]; values?:Record<string,number>; closed?:boolean;
     items?:WebItem[]; coins?:Record<string,unknown>; saved?:number
   }>;
   exportMarkdown(name: string, text: string): Promise<boolean>;
@@ -108,7 +108,7 @@ export interface LairApi {
   /** File notes under another type and change nothing else. Returns the ones that moved. */
   moveNotes(ids: string[], typeId: string): Promise<string[]>;
   listPages(): Promise<PageSummary[]>;
-  threadSources(): Promise<[id:string,status:string,body:string][]>;
+  threadSources(): Promise<[id:string,status:string,body:string,known:boolean,giver:string][]>;
   /** Role, place, faction and the like for every note, one row per property (lower-case key). */
   noteFacts(): Promise<FactRow[]>;
   noteVersions():Promise<NoteVersion[]>;

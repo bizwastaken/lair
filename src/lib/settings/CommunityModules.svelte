@@ -5,6 +5,7 @@
   import {EXAMPLES} from '../modules/examples';
   import Icon from '../components/Icon.svelte';
   import Switch from './Switch.svelte';
+  import Group from './Group.svelte';
   import Row from './Row.svelte';
   let {open}:{open:(tab:string)=>void}=$props();
   let picker=$state<HTMLInputElement>()!;
@@ -29,7 +30,8 @@
   }
 </script>
 <h2>Community modules <span class="beta">Beta</span></h2>
-<p class="lead">Add tools made by other people, or write your own. Modules run in a closed sandbox: they can't open files or go online, and only see the parts of your campaign listed on each one.</p>
+<p class="lead">Add tools made by other people, or write your own. A module can’t open your files or go online. It only sees the parts of your campaign it lists, and you approve those first.</p>
+<Group>
 <Row label="Allow community modules on this computer" hint="Each computer asks separately, so a campaign folder from someone else never runs their modules by itself.">
   <Switch on={community.enabled} label="Allow community modules" change={on=>community.setEnabled(on)}/>
 </Row>
@@ -40,7 +42,10 @@
     <button class="btn small primary" disabled={busy} onclick={()=>picker.click()}><Icon name="plus" size={14}/>Choose files</button>
   </Row>
   {#if error}<p class="problem" role="alert">{error}</p>{/if}
-  <h3>Installed</h3>
+{/if}
+</Group>
+{#if community.enabled}
+  <Group title="Installed">
   {#each community.installed as m (m.folder)}
     {@const info=m.manifest}
     {@const failure=m.error??(info&&community.failures[info.id])}
@@ -73,14 +78,16 @@
         <p class="problem">Its files changed, so it was switched off. Switch it on again if you expected that.</p>
       {/if}
     </article>
-  {:else}<p class="lead">No modules in this campaign yet.</p>{/each}
+  {:else}<p class="none">No modules in this campaign yet.</p>{/each}
+  </Group>
   {#if missing.length}
-    <h3>Examples to try</h3>
+    <Group title="Examples to try">
     {#each missing as e (e.id)}
       <Row label={e.name} hint={e.description}>
         <button class="btn small" disabled={busy} onclick={()=>work(()=>community.save(e.manifest,e.code))}><Icon name="plus" size={14}/>Add</button>
       </Row>
     {/each}
+    </Group>
   {/if}
   <p class="lead">Writing your own? Start from one of the examples. The guide is docs/MODULES.md in the Gamemaster repository.</p>
 {/if}
@@ -92,7 +99,8 @@
   .name{flex:1;min-width:0;font-weight:550}
   .by{font:400 12px var(--font-ui);color:var(--ink-3);margin-left:5px}
   small{display:block;margin-top:2px;font:400 12.5px/1.45 var(--font-ui);color:var(--ink-2)}
-  .problem{margin:8px 0 0;color:var(--danger);font-size:13px}
+  .none{margin:0;padding:13px 0;font-size:13px;color:var(--ink-2)}
+  .problem{margin:8px 0 10px;color:var(--danger);font-size:13px}
   .ask{margin-top:11px;padding:13px 15px;border:1px solid var(--line-strong);border-radius:var(--radius-sm);background:var(--bg-raised);font-size:13px}
   .ask b{display:block;margin-bottom:5px}
   .ask p{margin:0 0 10px}

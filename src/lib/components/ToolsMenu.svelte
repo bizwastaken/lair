@@ -1,14 +1,14 @@
 <script lang="ts">
   import {tick} from 'svelte';
-  import {isOpen,availableTools,showTool,wideTool,type Tool} from '../toolkit.svelte';
+  import {isOpen,availableTools,sidebarTools,showTool,wideTool,type Tool} from '../toolkit.svelte';
   import {shortcut} from '../shortcuts.svelte';
   import {drawer} from '../tools/reference.svelte';
   import {detached} from '../panes.svelte';
   import Icon from './Icon.svelte';
 
-  // Only tools that open beside the page. Modules, at the foot of the notes sidebar, has these and the ones that open as a page.
+  // Only tools that open beside the page. Sidekick is left out, because its own button is always at the top right. Modules, at the foot of the notes sidebar, has these and the ones that open as a page.
   const sections=$derived([
-    {title:'Beside your page',list:availableTools().filter(t=>!wideTool(t)&&!('module' in t))},
+    {title:'Beside your page',list:sidebarTools().filter(t=>!wideTool(t)&&!('module' in t))},
     {title:'Added by you',list:availableTools().filter(t=>!wideTool(t)&&'module' in t)}
   ].filter(s=>s.list.length));
   let root:HTMLElement, trigger:HTMLButtonElement;

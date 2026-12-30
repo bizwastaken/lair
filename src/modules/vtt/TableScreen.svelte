@@ -2,7 +2,7 @@
   import {untrack} from 'svelte';
   import {app} from '../../lib/store.svelte';
   import {api} from '../../lib/api';
-  import Row from '../../lib/settings/Row.svelte';
+
   import {mapPicture} from './picture';
   import PaneButton from '../../lib/components/PaneButton.svelte';
   import Icon from '../../lib/components/Icon.svelte';
@@ -137,13 +137,14 @@
   </header>
   {#snippet basics()}
     {#if selected}
-      <Row label="Name"><input class="input" aria-label="Battlemap name" value={selected.name} onchange={e=>{const name=e.currentTarget.value.trim();if(name&&selected)void save({...selected,name});else e.currentTarget.value=selected?.name??''}}/></Row>
-      <Row label="Map">
-        <div class="looks">
-          <button type="button" disabled={busy} onclick={async()=>{const [file]=await pickMapFiles(false),p=file&&await readMap(file);if(p)await swap(p.url)}}>{#if selected.image}<img src={mapPicture(selected.image)} alt=""/>{:else}<span><Icon name="image-plus" size={18}/></span>{/if}{selected.image?'Replace':'Picture or video'}</button>
+      <div class="looks">
+        <button type="button" title={selected.image?'Replace the map picture':'Choose a picture or video'} disabled={busy} onclick={async()=>{const [file]=await pickMapFiles(false),p=file&&await readMap(file);if(p)await swap(p.url)}}>{#if selected.image}<img src={mapPicture(selected.image)} alt=""/>{:else}<span><Icon name="image-plus" size={18}/></span>{/if}</button>
+        <div>
+          <label>Name<input class="input" value={selected.name} onchange={e=>{const name=e.currentTarget.value.trim();if(name&&selected)void save({...selected,name});else e.currentTarget.value=selected?.name??''}}/></label>
+          {#if before&&before.id===selected.id&&before.image!==selected.image}<button class="again" disabled={busy} onclick={()=>before&&swap(before.image,before.squares)}><Icon name="undo-2" size={13}/>Restore previous picture</button>
+          {:else}<small>Click the picture to change it.</small>{/if}
         </div>
-      </Row>
-      {#if before&&before.id===selected.id&&before.image!==selected.image}<Row label="Changed by mistake?"><button class="btn small" disabled={busy} onclick={()=>before&&swap(before.image,before.squares)}>Restore previous map</button></Row>{/if}
+      </div>
     {/if}
   {/snippet}
   <div class="body">
@@ -162,9 +163,14 @@
   .title{margin-right:auto;min-width:0;max-width:40%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-left:12px;border-left:1px solid var(--line-strong);font:600 15px var(--font-display);color:var(--ink-2)}
   .stage{container:stage/inline-size;position:relative;flex:1;min-width:0;min-height:0;display:flex;flex-direction:column}
   .dropping{position:absolute;z-index:20;inset:10px;display:grid;place-items:center;pointer-events:none;font:600 22px var(--font-display);color:var(--ink);background:color-mix(in srgb,var(--bg-raised) 72%,transparent);border:2px dashed var(--accent);border-radius:12px}
-  .looks{display:flex;flex-wrap:wrap;gap:8px}
-  .looks button{display:grid;gap:4px;font:12px var(--font-ui);color:var(--ink-2);text-align:left}
-  .looks img,.looks span{width:76px;height:52px;object-fit:cover;border:1px solid var(--line-strong);border-radius:var(--radius-sm);background:var(--bg-raised);display:grid;place-items:center}
+  .looks{display:flex;align-items:stretch;gap:14px;font:13px var(--font-ui)}
+  .looks>button{flex:none;border-radius:var(--radius-sm)}
+  .looks>button:hover :is(img,span){border-color:var(--accent)}
+  .looks>div{flex:1;min-width:0;display:grid;align-content:space-between;gap:5px}
+  .looks label{display:grid;gap:4px;font-weight:550;color:var(--ink)}
+  .looks small,.again{font-size:12px;color:var(--ink-2)}
+  .again{display:flex;align-items:center;gap:5px;color:var(--accent);text-align:left}
+  .looks img,.looks span{width:128px;height:78px;object-fit:cover;border:1px solid var(--line-strong);border-radius:var(--radius-sm);background:var(--bg-raised);display:grid;place-items:center}
   .live{color:var(--accent)}
   .table{container:table/inline-size;height:100%;display:flex;flex-direction:column;background:var(--bg-note)}
   header{position:relative;z-index:2;display:flex;gap:8px;align-items:center;padding:6px 15px;border-bottom:1px solid var(--line);color:var(--accent);font-size:13px}

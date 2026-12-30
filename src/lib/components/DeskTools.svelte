@@ -5,6 +5,7 @@
   import RollWidget from '../widgets/RollWidget.svelte';
   import DeskTimer from '../widgets/DeskTimer.svelte';
 
+  let {pace=true}:{pace?:boolean}=$props();
   const travel=$derived(app.moduleOn('travel')),timer=$derived(app.moduleOn('timer'));
 </script>
 
@@ -12,11 +13,11 @@
   {#each travel?(['weather','rest'] as const):[] as kind}
     <div class="check"><RollWidget {kind} compact/></div>
   {/each}
-  {#if travel}<div class="pace" class:single={!timer}>
+  {#if travel&&pace}<div class="pace" class:single={!timer}>
     <h3><Icon name="compass" size={16}/>Travel</h3>
     <TravelWidget/>
   </div>{/if}
-  {#if timer}<div class="clock" class:single={!travel}>
+  {#if timer}<div class="clock" class:single={!travel||!pace}>
     <h3><Icon name="hourglass" size={16}/>Timer</h3>
     <DeskTimer/>
   </div>{/if}

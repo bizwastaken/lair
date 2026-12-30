@@ -1,13 +1,14 @@
 import type {PageSummary} from './types';
 import type {PartyDesk} from './party';
+import {readSteps} from './steps.ts';
 import {absDay,fmtLong,parseDate,validDate,type Calendar,type GDate} from './calendar.ts';
 
 export const groups={
-  Quest:['Quests','scroll-text'], Promise:['Promises','flag'], 'Loose end':['Loose ends','feather'],
+  Thread:['Your threads','message-square'], Promise:['Promises','flag'], 'Loose end':['Loose ends','feather'],
   Task:['Tasks','check'], Objective:['Objectives','users'], Event:['Events','calendar-days']
 } as const;
 export type Kind=keyof typeof groups;
-export type Source=[id:string,status:string,body:string];
+export type Source=[id:string,status:string,body:string,known?:boolean,giver?:string];
 export interface Thread {
   key:string;
   kind:Kind;
@@ -15,9 +16,13 @@ export interface Thread {
   note:PageSummary;
   detail:string;
   days?:number;
+  /** Only on a thread with a note of its own: what the note holds. */
+  own?:{body:string;known:boolean;giver:string};
 }
 export const closed=(status:string)=>/^(?:done|complete[d]?|closed|failed|cancelled|canceled|resolved|abandoned|finished|archived|inactive|expired)$/i.test(status.trim());
-export function noteThreads(md:string){return scan(md).map(({kind,text})=>({kind,text}))}
+/** Threads with a note of their own keep the key they had as quests, so pins and archived ones stay put. */
+export const noteKey=(id:string)=>JSON.stringify([id,'Quest','']);
+export function noteThreads(md:string,skip:ReadonlySet<number>=new Set()){return scan(md).filter(t=>!skip.has(t.line)).map(({kind,text})=>({kind,text}))}
 
 /** Tick a thread off in its note. Returns undefined when the note no longer lists it. */
 export function finishLine(md:string,kind:Kind,text:string):string|undefined{
@@ -77,17 +82,17 @@ export function collectThreads(sources:Source[],pages:ReadonlyMap<string,PageSum
   const entries=new Map<string,Thread>();
   const statusById=new Map(sources.map(([id,status])=>[id,status]));
   const now=absDay(cal,today);
-  const add=(note:PageSummary,kind:Kind,text:string,detail:string,days?:number)=>{
-    const key=JSON.stringify([note.id,kind,kind==='Quest'||kind==='Event'?'':text]);
-    entries.set(key,{note,kind,text,detail,key,days});
+  const add=(note:PageSummary,kind:Kind,text:string,detail:string,days?:number,own?:Thread['own'])=>{
+    const key=own?noteKey(note.id):JSON.stringify([note.id,kind,kind==='Event'?'':text]);
+    entries.set(key,{note,kind,text,detail,key,days,own});
   };
-  for(const [id,status,body] of sources){
+  for(const [id,status,body,known=false,giver=''] of sources){
     const p=pages.get(id);
     if(!p)continue;
-    const quest=p.type_id===(ids.get('quest')??'quest');
+    const thread=p.type_id===(ids.get('quest')??'quest');
     const event=p.type_id===(ids.get('event')??'event');
-    if((quest||event)&&closed(status))continue;
-    if(quest)add(p,'Quest',p.title,[p.subtype,status||'Open'].filter(Boolean).join(' · '));
+    if((thread||event)&&closed(status))continue;
+    if(thread)add(p,'Thread',p.title,[p.subtype,status||'Open'].filter(Boolean).join(' · '),undefined,{body,known,giver});
     if(event){
       const date=parseDate(p.date),end=parseDate(p.end);
       if(validDate(cal,date)){
@@ -99,7 +104,8 @@ export function collectThreads(sources:Source[],pages:ReadonlyMap<string,PageSum
       }
     }
     if(!/[#[:]/.test(body))continue;
-    for(const item of noteThreads(body))add(p,item.kind,item.text,p.title);
+    // The steps of a thread are ticked off inside it, not listed as tasks too.
+    for(const item of noteThreads(body,new Set(thread?readSteps(body).map(s=>s.line):[])))add(p,item.kind,item.text,p.title);
   }
   for(const member of members){
     const p=pages.get(member);

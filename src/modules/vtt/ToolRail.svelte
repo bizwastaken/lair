@@ -1,6 +1,14 @@
 <script lang="ts" module>
   export type RailItem={icon:string;label:string;on?:boolean;run:()=>void;/** A line above it. */ under?:string;/** One way to use the tool, so the bar at the bottom offers it too. */ pick?:boolean};
   export type RailGroup={id:string;icon:string;label:string;key?:string;on:boolean;run?:()=>void;items?:RailItem[]};
+  import type {MenuItem} from '../../lib/contextmenu.svelte';
+  /** Keep tool names, shortcuts, selection and submenus in sync with the rail. */
+  export function toolActions(groups:RailGroup[]):(MenuItem & {id:string})[]{
+    return groups.map(({id,label,icon,key,on,items,run})=>({
+      id,label,icon,hint:key,on,run:items?undefined:run,
+      sub:items?.flatMap<MenuItem>(({under,pick:_,...item})=>under?[{sep:true},item]:[item])
+    }));
+  }
 </script>
 <script lang="ts">
   // Tools down the left side. One with choices opens them in a second column, which stays while you work.

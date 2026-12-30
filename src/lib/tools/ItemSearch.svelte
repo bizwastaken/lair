@@ -3,14 +3,15 @@
   import ItemSigil from './ItemSigil.svelte';
   import StarterNote from './StarterNote.svelte';
   import {compendium} from './compendium.svelte';
-  import {cap} from './referenceFormat';
+  import {cap,sourceName} from './referenceFormat';
   import {drawer} from './reference.svelte';
   import {excerpt,mentionOnly,normal,wordsOf} from './ruleSearch';
   import {findItems,itemsIn,kindsOf,raritiesOf,type ItemHit,type ItemPicks} from './itemSearch';
   void compendium.load();
   let q=$state(''),picks=$state<ItemPicks>({}),extra=$state(0),opened=$state('');
   let results:HTMLDivElement;
-  const items=$derived(itemsIn(compendium.entries));
+  let everyVersion=$state(false);
+  const items=$derived(itemsIn(compendium.entries,everyVersion));
   const hits=$derived(findItems(items,q,picks));
   const limit=$derived(40+extra);
   const kinds=$derived(kindsOf(items)),rarities=$derived(raritiesOf(items));
@@ -47,7 +48,7 @@
     <StarterNote/>
     {#if compendium.status==='loading'}<p>Opening the compendium…</p>
     {:else if items.length}
-      <div class="meta"><span>{hits.length.toLocaleString()} {hits.length===1?'item':'items'}</span>{#if filtered}<button class="link" onclick={clear}>Clear</button>{/if}</div>
+      <div class="meta"><span>{hits.length.toLocaleString()} {hits.length===1?'item':'items'}</span><label><input type="checkbox" bind:checked={everyVersion} onchange={reset}/>Every version</label>{#if filtered}<button class="link" onclick={clear}>Clear</button>{/if}</div>
       {#if !hits.length}<p>No items match.</p>{/if}
       <div class="grid">
         {#each hits.slice(0,limit) as i,n (i.name+i.entry.slug)}
@@ -55,6 +56,7 @@
           <button class="card" class:open={opened===i.name||!i.versions.length&&shown===i.entry.slug} aria-expanded={i.versions.length?opened===i.name:undefined} onclick={()=>open(i)}>
             <span class="top"><ItemSigil entry={i.entry} size={30}/><span><b>{i.name}</b>
               <small>{[i.kind,cap(i.rarity)].filter(Boolean).join(' · ')}</small></span></span>
+            {#if everyVersion}<small>{sourceName(i.entry)}</small>{/if}
             {#if i.versions.length}<small>{i.versions.length} versions</small>{:else if i.cost}<small>{i.cost}</small>{/if}
             {#if i.attunement}<span class="tags"><i>Attunement</i></span>{/if}
             {#if mentionOnly(i.rank)}<small>{#each excerpt(i.text,q,i.name,70) as piece}{#if piece.hit}<mark>{piece.text}</mark>{:else}{piece.text}{/if}{/each}</small>{/if}
@@ -80,7 +82,8 @@
   .btn[aria-pressed=true]{background:var(--accent-soft);border-color:var(--accent);color:var(--ink)}
   .input{flex:1;width:0;min-width:0;margin:0;padding:5px 6px;font-size:12px}
   .results{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain}
-  .meta{display:flex;justify-content:space-between;padding:2px 2px 6px;color:var(--ink-2);font-size:12px}
+  .meta label{display:flex;align-items:center;gap:4px;cursor:pointer}
+  .meta{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;justify-content:space-between;padding:2px 2px 6px;color:var(--ink-2);font-size:12px}
   .link{color:var(--accent);font-size:12px;text-decoration:underline;text-underline-offset:3px}
   .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(158px,1fr));grid-auto-flow:dense;gap:6px;margin-bottom:8px}
   .label{grid-column:1/-1;padding:6px 2px 0;color:var(--ink-2);font-size:12px}

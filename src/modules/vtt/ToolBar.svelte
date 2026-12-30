@@ -3,9 +3,9 @@
   import type {Snippet} from 'svelte';
   import Icon from '../../lib/components/Icon.svelte';
   import type {RailItem} from './ToolRail.svelte';
-  let {icon,name,hint,picks=[],beside,card,children,done}:{icon:string;name:string;hint:string;/** Its variants, as icons. */ picks?:RailItem[];/** The tool bar's choices are open. */ beside:boolean;/** A card stands on the right. */ card:boolean;children?:Snippet;done:()=>void}=$props();
+  let {icon,name,hint,picks=[],beside,card,structured=false,children,done}:{icon:string;name:string;hint:string;/** Its variants, as icons. */ picks?:RailItem[];/** The tool bar's choices are open. */ beside:boolean;/** A card stands on the right. */ card:boolean;structured?:boolean;children?:Snippet;done:()=>void}=$props();
 </script>
-<div class="pill" class:beside class:card role="group" aria-label="Tool options">
+<div class="pill" class:beside class:card class:structured role="group" aria-label="Tool options">
   <span class="icon"><Icon name={icon} size={18}/></span>
   <div class="words"><strong>{name}</strong><span class="hint">{hint}</span></div>
   {#if picks.length}
@@ -31,14 +31,22 @@ button{font:inherit;color:inherit}
 .picks button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink)}
 .done{flex:none;height:36px;padding:0 14px;border-radius:9px;font-weight:600;color:var(--accent)}
 .done:hover{background:color-mix(in srgb,var(--accent) 14%,transparent)}
-.config :global(label){display:flex;align-items:center;gap:7px;white-space:nowrap}
-.config :global(input[type=range]){width:92px;accent-color:var(--accent)}
-.config :global(input[type=checkbox]){accent-color:var(--accent)}
-.config :global(input[type=number]){width:52px;padding:5px;background:var(--bg-input);color:inherit;border:1px solid var(--line);border-radius:6px}
-.config :global(.btn){border-radius:8px}
-.config :global(select){width:auto;padding-block:5px;border-radius:8px}
+.pill:not(.structured) .config :global(label){display:flex;align-items:center;gap:7px;white-space:nowrap}
+.pill:not(.structured) .config :global(input[type=range]){width:92px;accent-color:var(--accent)}
+.pill:not(.structured) .config :global(input[type=checkbox]){accent-color:var(--accent)}
+.pill:not(.structured) .config :global(input[type=number]){width:52px;padding:5px;background:var(--bg-input);color:inherit;border:1px solid var(--line);border-radius:6px}
+.pill:not(.structured) .config :global(.btn){border-radius:8px}
+.pill:not(.structured) .config :global(select){width:auto;padding-block:5px;border-radius:8px}
 @container stage (max-width:1300px){.pill{bottom:58px;max-width:calc(100% - 24px)}}
 @container stage (max-width:760px){.pill{flex-wrap:wrap}.pill.beside{left:auto;right:12px;translate:none;max-width:calc(100% - 240px);z-index:4}}
 @container stage (min-width:761px){.pill.card{left:calc(50% - 150px);bottom:58px;max-width:calc(100% - 324px)}}
 @container stage (max-width:760px){.pill:not(.beside){left:72px;right:12px;translate:none;width:auto;max-width:none}.pill .picks,.pill .config{flex-wrap:wrap;padding:0;border:0}.done{margin-left:auto}}
+.pill.structured{display:grid;grid-template-columns:36px 88px minmax(0,1fr) auto;width:min(850px,100%);padding:10px 12px}
+.structured .config{display:block;min-width:0;container-type:inline-size}
+.structured .done{background:var(--accent);color:var(--accent-ink)}
+.structured .done:hover{filter:brightness(1.1)}
+@container stage (max-width:840px){
+  .pill.structured{grid-template-columns:36px 1fr auto;max-height:calc(100% - 80px);overflow:auto}
+  .structured .config{grid-row:2;grid-column:1/-1;border:0;padding:5px 0 0}
+}
 </style>

@@ -46,7 +46,7 @@ export const prefDefaults:Prefs={
   levelMusic:true,levelAmbience:false,oneBackground:true,
   partyView:'cards',fightRows:'normal',fightBudget:true,creatureFollow:true,creatureSort:'name',statText:100,statTabs:true,
   travelUnit:'mi',restChance:50,
-  threadKinds:['Thread','Quest','Promise','Loose end','Task','Objective','Event'],
+  threadKinds:['Thread','Promise','Loose end','Task','Objective','Event'],
   shopVariation:10,timelineView:'chronicle',websTab:'all',boardSnap:true,starterNote:true,
   hotkeys:{}
 };

@@ -140,7 +140,7 @@
     <div class="empty glass">
       <Icon name="calendar-days" size={28} stroke={1.3} />
       <h2 class="display">Nothing on the timeline yet</h2>
-      <p class="muted">Give an event, session or quest a date to show it here.</p>
+      <p class="muted">Give an event, session or thread a date to show it here.</p>
       <button class="btn primary" onclick={() => newEvent()}><Icon name="plus" size={14} /> Add an event today</button>
     </div>
   {:else if !items.length && (needle || !app.yearly.length)}
@@ -372,10 +372,12 @@
   @media(max-height:820px){.timeline{padding:14px 20px 18px;gap:10px}.top{padding-bottom:8px;align-items:center}h1{font-size:26px}.heading{display:flex;align-items:baseline;gap:14px}}
   @media(max-width:1400px){.controls{gap:9px}.find{max-width:150px;min-width:110px}.nav-label{min-width:120px}}
   @media(max-width:1100px){.timeline{padding:16px}.top{align-items:center}.actions{flex-wrap:wrap}}
-  /* Lower than on other pages: the timeline needs the height. */
   .timeline.painted{--side:32px;padding:0 var(--side) 30px}
   @media(max-width:1400px),(max-height:820px){.timeline.painted{--side:20px;padding-bottom:16px}}
-  .timeline.painted .page-banner{margin:0 calc(0px - var(--side));justify-content:space-between;min-height:var(--banner-height,clamp(124px,18vh,210px));padding-bottom:36px}
+  .timeline.painted .page-banner{margin:0 calc(0px - var(--side));justify-content:space-between;border:0;padding-bottom:36px}
+  /* Lower than on other pages where the window is short: the timeline needs the height. */
+  @media(max-height:1000px){.timeline.painted .page-banner{min-height:calc(clamp(124px,18vh,210px)*var(--banner-scale,1))}}
+  @media(min-height:1001px){.timeline.painted h1{font-size:clamp(34px,3.5vw,49px)}}
   /* The controls sit half on the painting. */
   .timeline.painted .controls{position:relative;z-index:1;margin-top:-40px;background:var(--bg-raised);border:1px solid var(--line-strong);box-shadow:var(--paper-shadow)}
 </style>

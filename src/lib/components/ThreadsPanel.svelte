@@ -10,10 +10,13 @@
   import {cardTypeIds} from '../seed';
   import {WIKILINK} from '../links';
   import {render} from '../markdown';
-  import {finishLine,type Kind,type Thread} from '../threads';
+  import {finishLine,noteKey,type Kind,type Thread} from '../threads';
   import type {PartyDesk} from '../party';
-  import {LOG_KEY,about,addPost,buildTopics,continues,editPost,removePost,removeThread,startThread,topicGroups,
-    type Logs,type Post,type Topic,type TopicKind} from '../threadLog';
+  import {addSteps,playerPage,readReward,readSteps,setReward,setSteps,tick as tickStep} from '../steps';
+  import {tv} from '../../modules/vtt/tv.svelte';
+  import ThreadDetails,{type Draft} from './ThreadDetails.svelte';
+  import {LOG_KEY,about,addPost,buildTopics,continues,editPost,moveToNote,removePost,removeThread,setDetails,startThread,topicGroups,
+    type Details,type Logs,type Post,type Topic,type TopicKind} from '../threadLog';
   import {linkMenu,pageMenu,showMenu,type MenuItem} from '../contextmenu.svelte';
   import type {PageSummary} from '../types';
   import Icon from './Icon.svelte';
@@ -64,6 +67,11 @@
   const plain=(s:string)=>s.replace(WIKILINK,(_,name,alias)=>alias||name);
 
   let starting=$state(false);
+  $effect(()=>{
+    if(!full||app.view.name!=='home'||!app.view.start)return;
+    app.view.start=undefined;
+    starting=true;archive=false;
+  });
   let title=$state('');
   let attach=$state(true);
   let text=$state('');
@@ -152,7 +160,7 @@
   // Finishing a thread closes it at its source, so the notes stay the only record.
   let undo=$state<{title:string;where:string;run:()=>Promise<unknown>}>();
   const canFinish=(t:Topic)=>!t.gone&&!tucked.has(t.key)&&t.kind!=='Event';
-  const finishTitle=(t:Topic)=>t.own?'Close this thread':t.kind==='Quest'?'Set this quest to Done':
+  const finishTitle=(t:Topic)=>t.own||t.kind==='Thread'?'Close this thread':
     t.kind==='Objective'?'Tick off this objective':'Tick this off in '+t.note?.title;
   const moved=()=>app.notify('This has changed since, so it was left as it is.');
   async function finish(t:Topic){
@@ -173,10 +181,10 @@
         await change('partyDeskV1',{...now,objectives:{...now.objectives,[note.id]:before}});
       };
     }else if(note){
-      const quest=t.kind==='Quest';
+      const whole=t.kind==='Thread';
       let key='status',before:unknown,after='',found=false;
       if(!await editNote(note.id,p=>{
-        if(quest){
+        if(whole){
           if(!('status' in p.props)&&'Status' in p.props)key='Status';
           before=p.props[key];p.props[key]='Done';found=true;
         }else{
@@ -187,7 +195,7 @@
       }))return;
       if(!found)return app.notify('That line is no longer in the note.');
       back=()=>editNote(note.id,p=>{
-        if(quest){
+        if(whole){
           if(p.props[key]!=='Done')return moved();
           if(before===undefined)delete p.props[key];else p.props[key]=before;
         }else if(p.body!==after)moved();
@@ -200,7 +208,7 @@
       if(app.worldPath===world)await back();
     }};
   }
-  const quietly=(t:Topic)=>t.kind==='Quest'?'Quest set to Done':t.kind==='Objective'?'Objective ticked off':'Ticked off in '+t.note?.title;
+  const quietly=(t:Topic)=>t.kind==='Thread'?'Marked as done':t.kind==='Objective'?'Objective ticked off':'Ticked off in '+t.note?.title;
   async function editNote(id:string,edit:Parameters<typeof app.editNote>[1]){
     if(saving)return false;
     saving=true;
@@ -209,9 +217,67 @@
     finally{saving=false}
   }
 
+  // Extras: kept with a thread started here, and in the note of one that has its own.
+  const holds=(t:Topic)=>t.own||!!t.source?.own;
+  const noteSteps=$derived(readSteps(current?.source?.own?.body??''));
+  const details=$derived.by<Details>(()=>{
+    const own=current?.source?.own;
+    if(own)return {giver:own.giver,known:own.known,reward:readReward(own.body),steps:noteSteps};
+    return (current&&logs[current.key])??{};
+  });
+  /** A person's name becomes a link to their note. */
+  const asLink=(name:string)=>{const p=app.pageByTitle.get(name.trim().toLowerCase());return p?'[['+p.title+']]':name.trim()};
+  async function tickOff(at:number){
+    const t=current,seen=noteSteps;
+    if(!t)return;
+    if(t.own)return void change(LOG_KEY,setDetails(logs,t.key,{steps:logs[t.key]?.steps?.map((s,i)=>i===at?{...s,done:!s.done}:s)}));
+    let found=true;
+    if(await editNote(t.note!.id,p=>{const body=tickStep(p.body,seen,at);if(body===undefined)return found=false;p.body=body})&&!found)moved();
+  }
+  async function saveDetails(d:Draft){
+    const t=current,seen=noteSteps;
+    if(!t)return false;
+    if(t.own){
+      const old=logs[t.key]?.steps??[];
+      return change(LOG_KEY,setDetails(logs,t.key,{giver:asLink(d.giver),reward:d.reward.trim(),known:d.known,
+        steps:d.rows.flatMap(r=>r.text.trim()?[{text:r.text.trim(),done:r.at!==undefined&&!!old[r.at]?.done}]:[])}));
+    }
+    let found=true;
+    const saved=await editNote(t.note!.id,p=>{
+      const body=setSteps(p.body,seen,d.rows);
+      if(body===undefined)return found=false;
+      p.body=setReward(body,d.reward);
+      const key=!('giver' in p.props)&&'Giver' in p.props?'Giver':'giver',giver=asLink(d.giver);
+      if(giver)p.props[key]=giver;else delete p.props[key];
+      if(d.known)p.props.known=true;else delete p.props.known;
+    });
+    if(saved&&!found)moved();
+    return saved&&found;
+  }
+  /** Give a thread a note of its own, for when it grows. Its details and replies go along. */
+  async function makeNote(t:Topic){
+    const log=logs[t.key],type=cardTypeIds(app.types).get('quest');
+    if(!log||!type||saving)return;
+    let name=log.title;
+    for(let i=2;app.pageByTitle.has(name.toLowerCase());i++)name=log.title+' '+i;
+    let body=addSteps('',(log.steps??[]).map(s=>s.text));
+    (log.steps??[]).forEach((s,i)=>{if(s.done)body=tickStep(body,readSteps(body),i)??body});
+    if(log.reward)body=setReward(body,log.reward);
+    saving=true;
+    let made:PageSummary;
+    try{made=await app.savePage({type_id:type,title:name,body,props:{status:'Active',...(log.giver?{giver:log.giver}:{}),...(log.known?{known:true}:{})}})}
+    catch{return app.notify('Could not make the note. Check the campaign folder.','error')}
+    finally{saving=false}
+    if(!await change(LOG_KEY,moveToNote(logs,t.key,made.id)))return;
+    const key=noteKey(made.id);
+    if(pins.has(t.key))await change('threadPinsV1',[...pins].map(k=>k===t.key?key:k));
+    selected=key;
+    app.openSplit(made.id);
+  }
+
   // Sessions that already link to the subject of the thread
   const sessionId=$derived(cardTypeIds(app.types).get('session')??'session');
-  const subject=$derived(current&&(current.kind==='Quest'||current.kind==='Event')?current.note?.id??'':'');
+  const subject=$derived(current&&!current.own&&(current.kind==='Thread'||current.kind==='Event')?current.note?.id??'':'');
   let seenIn=$state.raw<PageSummary[]>([]);
   $effect(()=>{
     const id=subject,type=sessionId;
@@ -284,12 +350,19 @@
     return d?fmtLong(app.calendar,d):'';
   }
 
+  /** Players see the name, the current step and the ones already done. */
+  function showPlayers(t:Topic){
+    const own=t.source?.own,steps=own?readSteps(own.body):(logs[t.key]?.steps??[]).map(s=>({...s,note:''}));
+    tv.push({kind:'handout',title:plain(t.title),body:playerPage(steps)});
+  }
   function topicMenu(t:Topic):MenuItem[]{
     return [
       {head:plain(t.title),icon:topicGroups[t.kind][1]},
       ...(canFinish(t)?[{label:'Mark as done',icon:'check',run:()=>finish(t)}]:[]),
       ...(t.gone?[]:[{label:pins.has(t.key)?'Unpin':'Pin to top',icon:'pin',run:()=>togglePin(t)}]),
       ...(t.note?[{label:'Open note beside',icon:'columns-2',run:()=>app.openSplit(t.note!.id)}]:[]),
+      ...(t.own&&!tucked.has(t.key)?[{label:'Give it its own note',icon:'file-text',run:()=>makeNote(t)}]:[]),
+      ...(app.moduleOn('vtt')&&holds(t)?[{label:'Show on player screen',icon:'monitor',run:()=>showPlayers(t)}]:[]),
       ...(t.gone?[]:[{label:tucked.has(t.key)?'Restore thread':'Archive thread',icon:tucked.has(t.key)?'rotate-ccw':'archive',run:()=>toggleArchive(t)}]),
       ...(t.own||t.gone?[{sep:true},{label:t.own?'Delete thread':'Delete replies',icon:'trash-2',danger:true,confirm:true,run:()=>removeOwn(t)}]:[]),
     ];
@@ -339,18 +412,18 @@
           <Icon name={closed?'chevron-right':'chevron-down'} size={12}/>{label}<small>{list.length}</small>
         </button>
         {#if !closed}
-          {#each more[id]||query?list:list.slice(0,FEW) as t (t.key)}
+          {#each dashboard||more[id]||query?list:list.slice(0,FEW) as t (t.key)}
             {@const reply=t.posts.at(-1)}
             <button class="topic" class:on={current?.key===t.key} aria-current={current?.key===t.key} onclick={()=>pick(t)} oncontextmenu={e=>showMenu(e,topicMenu(t))}>
               <Icon name={topicGroups[t.kind][1]} size={15}/>
-              <span class="line"><b>{plain(t.title)}</b>{#if reply}<time>{ago(reply.at)}</time>{/if}</span>
+              <span class="line"><b>{plain(t.title)}</b>{#if t.known}<span class="seenby" title="The party knows about this"><Icon name="eye" size={13}/></span>{/if}{#if reply}<time>{ago(reply.at)}</time>{/if}</span>
               <span class="line sub">
                 <span>{reply?plain(reply.text):t.detail||'No replies yet'}</span>
                 {#if t.posts.length}<i title={t.posts.length+(t.posts.length===1?' reply':' replies')}>{t.posts.length}</i>{/if}
               </span>
             </button>
           {/each}
-          {#if !query&&list.length>FEW}
+          {#if !dashboard&&!query&&list.length>FEW}
             <button class="text rest" onclick={()=>more[id]=!more[id]}>{more[id]?'Show fewer':'Show '+(list.length-FEW)+' more'}</button>
           {/if}
         {/if}
@@ -361,7 +434,7 @@
         {:else if dashboard}
           {#if !starting}<p>No open threads.</p>{/if}
         {:else}
-          <p>Quests, unticked tasks, promises and coming events in your notes show up here as threads.</p>
+          <p>Unticked tasks, promises and coming events in your notes show up here as threads.</p>
           <button class="btn" onclick={()=>starting=true}><Icon name="plus" size={14}/>Start a thread</button>
         {/if}
       {/each}
@@ -392,6 +465,7 @@
           </p>
           {#if t.gone}<p class="kept">This was finished or reworded in its note. Your replies are kept.</p>{/if}
           {#if t.note?.summary}<blockquote>{plain(t.note.summary)}</blockquote>{/if}
+          {#if holds(t)}{#key t.key}<ThreadDetails {details} busy={saving} tick={tickOff} save={saveDetails}/>{/key}{/if}
           {#if seenIn.length}
             <p class="seen"><Icon name="book-open" size={13}/>Came up in
               {#each seenIn.slice(0,5) as p (p.id)}<button class="text" data-preview={p.id} onclick={()=>app.openSplit(p.id)}>{p.title}</button>{/each}
@@ -443,13 +517,13 @@
 <style>
   .threads{display:grid;grid-template-columns:minmax(210px,34%) minmax(0,1fr);height:clamp(460px,66vh,820px);min-width:0;background:var(--bg-raised);border:1px solid var(--line-strong);border-radius:var(--radius);overflow:hidden;font:14px/1.45 var(--font-ui)}
   .full{grid-template-columns:minmax(210px,min(34%,400px)) minmax(0,1fr);height:clamp(420px,calc(100vh - 290px),1400px)}
-  .dashboard{height:auto;max-height:460px;background:none;border:0}
-  .dashboard.reading{height:420px}
+  .dashboard{grid-column:1/-1;--thread-height:clamp(360px,37cqw,490px);height:auto;max-height:var(--thread-height);min-height:0;grid-template-rows:minmax(0,1fr);padding:14px}
+  .dashboard.reading{height:var(--thread-height)}
   .dashboard .index{background:none}
   .dashboard .index header{padding:0;border:0;height:auto}
   .dashboard h2{font-size:24px;line-height:1.2}
   .dashboard h2::after{content:"";display:block;margin-top:3px;width:min(94px,100%);height:3px;background:var(--brass)}
-  .dashboard .list{padding:6px 0}
+  .dashboard .list{flex:auto;padding:6px 0;min-height:0;overscroll-behavior:contain}
   .dashboard .find{margin-inline:0}
   .threads.narrow{grid-template-columns:minmax(0,1fr)}
   .narrow .talk,.reading .index{display:none}
@@ -504,6 +578,7 @@
   .line{display:flex;align-items:baseline;gap:8px;min-width:0}
   .line b,.sub span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .line b{font-weight:550;color:var(--ink)}
+  .seenby{flex:none;align-self:center;color:var(--ink-3)}
   .sub{grid-column:2;font-size:12px;color:var(--ink-2)}
   time{font-size:11px;color:var(--ink-3);flex:none}
   i{font:600 11px/17px var(--font-ui);min-width:17px;padding:0 5px;text-align:center;border-radius:9px;color:var(--accent);background:var(--accent-soft)}

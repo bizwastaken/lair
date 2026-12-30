@@ -85,7 +85,7 @@
           <button class="btn" onclick={addField}><Icon name="plus" size={14} /> Add property</button>
         </div>
         <label class="field">
-          <span>Page template (Markdown that new pages start with)</span>
+          <span>Starting text for new notes</span>
           <textarea class="input mono" rows="8" bind:value={editingType.body_template}></textarea>
         </label>
         <div class="row">
@@ -95,13 +95,13 @@
         </div>
       {:else}
         <h2>Note types</h2>
-        <p class="muted">Each type has its own properties and a template for new pages. To hide, reorder or group them, <button class="to-sidebar" onclick={() => { app.settingsOpen = null; app.go({ name: 'sidebar' }); }}>customise the sidebar</button>.</p>
+        <p class="muted">Choose the details and starting text for each kind of note. To hide, reorder or group them, <button class="to-sidebar" onclick={() => { app.settingsOpen = null; app.go({ name: 'sidebar' }); }}>customise the sidebar</button>.</p>
         <div class="type-list">
           {#each app.types as t (t.id)}
             <button class="type-row" onclick={() => editType(t)}>
               <span style:color={t.color}><Icon name={t.icon} size={16} /></span>
               <span class="tn">{t.plural}</span>
-              <span class="muted small">{t.fields.length} properties{t.subtypes.length ? ` · ${t.subtypes.length} subtypes` : ''}</span>
+              <span class="muted small">{t.fields.length} {t.fields.length===1?'property':'properties'}{t.subtypes.length ? ` · ${t.subtypes.length} subtypes` : ''}</span>
               <Icon name="chevron-right" size={14} />
             </button>
           {/each}
@@ -165,14 +165,20 @@
   }
   .type-list {
     margin: 6px 0 14px;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: max(6px, var(--radius));
+    background: color-mix(in srgb, var(--bg-raised) 62%, transparent);
+  }
+  .type-row + .type-row {
+    border-top: 1px solid var(--line);
   }
   .type-row {
     display: flex;
     align-items: center;
     gap: 12px;
     width: 100%;
-    padding: 10px 8px;
-    border-bottom: 1px solid var(--line);
+    padding: 10px 16px;
     text-align: left;
     color: var(--ink-3);
   }

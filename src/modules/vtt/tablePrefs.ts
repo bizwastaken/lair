@@ -25,7 +25,7 @@ export function readTable(saved:unknown):TablePrefs{
 }
 
 // What a new battlemap can take over from another one. Its grid's size and position belong to the picture.
-const shared=['diagonal','show','snap','feet','unit','opacity','gridInk','gridWidth','labels','bars','sight','rev','clears','blocks','light','lightStrength','weather','weatherStrength','wind','scenery'] as const;
+const shared=['gridKind','diagonal','show','snap','feet','unit','opacity','gridInk','gridWidth','labels','bars','sight','rev','clears','blocks','light','lightStrength','weather','weatherStrength','wind','scenery'] as const;
 export type SceneStart=Partial<Pick<Scene,typeof shared[number]>>;
 export function startFrom(scene:Scene):SceneStart{
   // Its own picture stays with it.

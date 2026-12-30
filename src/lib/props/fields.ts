@@ -3,6 +3,7 @@
 // shown with a kind guessed from their value.
 
 import { parseYearly } from '../calendar.ts';
+import { retired } from './retired.ts';
 import type { Field, FieldKind, Page, PageType } from '../types';
 
 /** Keys Lair keeps for itself and never shows as properties. */
@@ -51,13 +52,23 @@ export function allFields(page: Page, type: PageType | undefined): (Field & { or
     if (f.subtypes?.length && !f.subtypes.includes(page.subtype) && !hasValue(page.props[f.key])) continue;
     out.push({ ...f, origin: 'type' });
   }
-  for (const f of pageFields(page)) if (!seen.has(f.key)) (out.push({ ...f, origin: 'page' }), seen.add(f.key));
+  for (const f of pageFields(page)) if (!seen.has(f.key) && (!retired(f) || hasValue(page.props[f.key]))) (out.push({ ...f, origin: 'page' }), seen.add(f.key));
   for (const [k, v] of Object.entries(page.props)) {
     if (seen.has(k) || HIDDEN.has(k) || k.startsWith('_') || v == null || v === '' || (Array.isArray(v) && !v.length)) continue;
     if (typeof v === 'object' && !Array.isArray(v)) continue;
     out.push({ key: k, label: prettify(k), kind: guessKind(v, k), origin: 'extra' });
   }
   return out;
+}
+
+/** A filled detail that tells the DM nothing new. It stays in All properties. */
+export function saysNothing(f: Field, page: Pick<Page, 'props' | 'subtype'>, kind: string): boolean {
+  const v = page.props[f.key];
+  if (!hasValue(v)) return false;
+  const plain = (x: unknown) => String(x).replace(/^\[\[|\]\]$/g, '').trim().toLowerCase();
+  if (kind === 'character' && f.key === 'languages') return (Array.isArray(v) ? v : String(v).split(',')).every((x) => plain(x) === 'common');
+  if (kind === 'location' && f.key === 'category') return plain(v).replace(/s$/, '') === plain(page.subtype).replace(/s$/, '');
+  return false;
 }
 
 export function hasValue(v: unknown) {

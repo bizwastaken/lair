@@ -2,7 +2,7 @@
   // Customise sidebar: rename, reorder, hide, add and group the note categories.
   import {onDestroy,tick,untrack} from 'svelte';
   import {app} from '../store.svelte';
-  import {aboutCategory,isHidden,missingTypes,nameFixed,placeCategory,removeGroup,SETS,stepCategory,stepGroup,wearsSet,type Category} from '../categories';
+  import {aboutCategory,hideGroup,isHidden,missingTypes,nameFixed,placeCategory,removeGroup,SETS,stepCategory,stepGroup,wearsSet,type Category} from '../categories';
   import {categoryEdits as edits} from '../categoryEdits.svelte';
   import {isPartyMember} from '../noteFolders';
   import Icon,{TYPE_ICONS} from './Icon.svelte';
@@ -105,6 +105,10 @@
         {#key g.name}<input class="group-name" aria-label="Group name" value={g.name} maxlength="60" {...editing(g.name,name=>void edits.layout(l=>({...l,groups:l.groups.map(x=>x.id===g.id?{...x,name}:x)})))}/>{/key}
         <button class="btn icon ghost" disabled={!i} title="Move group up" aria-label={'Move '+g.name+' up'} onclick={()=>edits.layout(l=>stepGroup(l,g.id,-1))}><Icon name="arrow-up" size={15}/></button>
         <button class="btn icon ghost" disabled={i===app.categories.length-1} title="Move group down" aria-label={'Move '+g.name+' down'} onclick={()=>edits.layout(l=>stepGroup(l,g.id,1))}><Icon name="arrow-down" size={15}/></button>
+        {#if g.cats.length}
+          {@const none=g.cats.every(hidden)}
+          <button class="btn ghost" aria-label={(none?'Show all of ':'Hide all of ')+g.name} onclick={()=>edits.layout(l=>hideGroup(l,g,!none))}>{none?'Show group':'Hide group'}</button>
+        {/if}
         {#if app.categories.length>1}<button class="btn ghost" title="Its categories move to the next group" onclick={()=>edits.layout(l=>removeGroup(l,g.id))}>Remove group</button>{/if}
       </div>
       {#each g.cats as c (c.id)}

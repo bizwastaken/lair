@@ -3,9 +3,14 @@
   import './mapMarks.css';
   import MapAppearance from './MapAppearance.svelte';
   import Rose from './Rose.svelte';
+  import PaneButton from '../components/PaneButton.svelte';
+  import {detached} from '../panes.svelte';
   import MapBackdrop from './MapBackdrop.svelte';
+  import SceneryBackdrop from '../../modules/vtt/SceneryBackdrop.svelte';
+  import {sceneryPicture} from '../../modules/vtt/scenery';
   import {onPixel} from '../screenFit';
   import MapContents from './MapContents.svelte';
+  import MapGridOptions from './MapGridOptions.svelte';
   import MapGrid from './MapGrid.svelte';
   import {forPlayers,playerMap} from './playerMap';
   import {readTable} from '../../modules/vtt/tablePrefs';
@@ -13,15 +18,15 @@
   import {categories,chosen,finishes,mapLook,labelBox,labelLayout,distanceBar,gather,pinScale,inkOn,inRange,ranges,textEdge,textInk,textPale,textSizes,zoomLevel,type MapText,type Range,type Side,type TextSize} from './cartography';
   import {cardTypeIds} from '../seed';
   import PlaceLinks from './PlaceLinks.svelte';
-  import {ancestors,blockedMaps,restoreCamera,validBorder,nameSpot,landmark,inks,type MapIndex,type Territory} from './atlas';
+  import {ancestors,blockedMaps,fitCamera,restoreCamera,validBorder,nameSpot,landmark,inks,type MapIndex,type Territory} from './atlas';
   import {journey,walking,validPace,type Pace} from './routes';
   import { onMount,untrack } from 'svelte';
   import { app } from '../store.svelte';
   import { api } from '../api';
   import type { MapPin, MapSummary, WorldMap } from '../types';
   import Icon from '../components/Icon.svelte';
-  import Wheel from '../components/Wheel.svelte';
-  import {zoomFactor,type Choice} from '../wheel';
+  import Switch from '../settings/Switch.svelte';
+  import {zoomFactor} from '../wheel';
   import MapMist from './MapMist.svelte';
   import MapJourney from './MapJourney.svelte';
   import {eat,findWay,larder,outfit,watch,type Outfit} from './survival';
@@ -33,12 +38,19 @@
   import {d,roll} from '../tools/dice';
   import {addDays,fmtIso,parseDate,sameDay} from '../calendar';
   import MapPreview from './MapPreview.svelte';
-  import PartyFlag from './PartyFlag.svelte';
+  import PartyPin from './PartyPin.svelte';
+  import {overlays,territoryOverlays,showsRoute,showsTerritory,type Overlay} from './overlays';
+  import PinPreview from './PinPreview.svelte';
   import PlaceHead from './PlaceHead.svelte';
   import {homePin,liveSpot,moveTo,nearest,snapPlace,partyOn,type Stop} from './whereabouts';
-  import {showMenu,type MenuItem} from '../contextmenu.svelte';
+  import MapControls from './MapControls.svelte';
+  import WorldMapLibrary from './WorldMapLibrary.svelte';
+  import {createMap} from './createMap';
+  import ToolBar from '../../modules/vtt/ToolBar.svelte';
+  import ToolRail,{toolActions,type RailGroup} from '../../modules/vtt/ToolRail.svelte';
+  import {showMenu,showMenuAt,type MenuItem} from '../contextmenu.svelte';
   import PinLink from './PinLink.svelte';
-  import {allFields,hasValue} from '../props/fields';
+  import {allFields,hasValue,saysNothing} from '../props/fields';
   import {referenceRows} from '../props/reference';
   import type {PageSummary} from '../types';
   import {isPartyMember} from '../noteFolders';
@@ -81,7 +93,7 @@
   async function travel(target:string,via:string[],pin?:string){
     try{
       await save();
-      if(app.view.name==='map'&&app.view.id===id)app.go({name:'map',id:target,via,pin});
+      if(app.cartography?.name==='map'&&app.cartography.id===id)app.go({name:'map',id:target,via,pin});
     }catch{app.notify('Save this map before travelling.','error')}
   }
   async function createInside(pin:MapPin,file?:File){
@@ -94,9 +106,9 @@
       const name=picked&&(nameOf(pin)||await askName({kind:'Map',icon:'map'}));
       if(!name||world!==app.worldPath)return;
       const image=(await readMap(picked))?.url;
-      if(!image||world!==app.worldPath||app.view.name!=='map'||app.view.id!==id)return;
+      if(!image||world!==app.worldPath||app.cartography?.name!=='map'||app.cartography.id!==id)return;
       const next=await api.saveMap({name,image});
-      if(world!==app.worldPath||app.view.name!=='map'||app.view.id!==id)return;
+      if(world!==app.worldPath||app.cartography?.name!=='map'||app.cartography.id!==id)return;
       all=[...all,{...next,pins:0}];
       pin.map=next.id;
       touch();
@@ -124,13 +136,32 @@
   const tables=$derived(encounterChoices(catalog));
   const factionId=$derived(cardTypeIds(app.types).get('faction')??'faction');
   const factions=$derived(app.pages.filter(p=>p.type_id===factionId));
-  const regions=$derived((map?.data.territories??[]).filter(t=>!map?.data.hideBorders&&!t.hidden&&t.id!==territory?.id&&near(t)));
+  const overlay=$derived(overlays.find(o=>o.id===map?.data.overlay)??overlays[0]);
+  function chooseOverlay(view:Overlay){
+    if(!map||overlay.id===view)return;
+    map.data.overlay=view==='standard'?undefined:view;
+    touch();
+  }
+  function overlayMenu(e:MouseEvent){
+    if(!map)return;
+    const data=map.data;
+    const items:MenuItem[]=overlays.map(({id,name,icon})=>{
+      const places=data.hideBorders?0:data.territories?.filter(t=>!t.hidden&&showsTerritory(t,id)).length??0;
+      const roads=data.routes?.filter(r=>!r.hidden&&showsRoute(r,id)).length??0;
+      return {label:name,icon,on:overlay.id===id,hint:id==='standard'?'':String(places+roads),run:()=>chooseOverlay(id)};
+    });
+    const trade=overlay.id==='trade';
+    showMenu(e,[{head:'Map overlays',icon:'layers'},...items,{sep:true},
+      ...(overlay.id==='standard'?[]:[{label:trade?'New trade route':'New territory',icon:'plus',run:()=>{moveMode();if(trade)plan();else outline()}}]),
+      {label:'Manage routes and territories',icon:'list',run:()=>{panel='';show('contents')}}]);
+  }
+  const regions=$derived((map?.data.territories??[]).filter(t=>!map?.data.hideBorders&&!t.hidden&&showsTerritory(t,overlay.id)&&t.id!==territory?.id&&near(t)));
   let pace=$state<Pace>(walking());
   function outline(t?:Territory){
     if(!map)return;
     ready();
     drawing='territory';
-    territory=t?{...t}:{id:crypto.randomUUID(),name:'',color:inks[(map.data.territories?.length??0)%inks.length][1],points:[]};
+    territory=t?{...t}:{overlay:overlay.id==='standard'||overlay.id==='trade'?undefined:overlay.id,id:crypto.randomUUID(),name:'',color:inks[(map.data.territories?.length??0)%inks.length][1],points:[]};
     draft=t?t.points.map(p=>({...p})):[];
   }
   function saveBorder(){
@@ -140,6 +171,7 @@
       name:territory.name.trim()||app.pageById.get(territory.owner??'')?.title||'Territory '+(list.length+1)};
     map.data.territories=list.some(t=>t.id===next.id)?list.map(t=>t.id===next.id?next:t):[...list,next];
     map.data.hideBorders=false;
+    if(!showsTerritory(next,overlay.id))map.data.overlay=next.overlay;
     begin();touch();
   }
 
@@ -156,7 +188,7 @@
   let adjusting=$state(false);
 
   /** Put everything else down before drawing. */
-  function ready(){if(wordId)closeWord();begin();sel=null;editing=false;adding=false;posting=arriving=false;asking=undefined;brush='';found=undefined;writing=false}
+  function ready(){shelf='';unlocked=false;ghost=undefined;if(wordId)closeWord();begin();sel=null;editing=false;adding=false;posting=arriving=false;asking=undefined;brush='';found=undefined;writing=false}
   function toggleMeasure(){
     const active=measuring;
     ready();
@@ -176,17 +208,18 @@
   }
   let draft=$state<Waypoint[]>([]);
   const valid=$derived(drawing==='territory'&&validBorder(draft));
+  let tradeRoute=$state(false);
   let routeName=$state(''), routeId=$state(''),routeRange=$state<Range>();
   let known=$state(1),unit=$state<MapScale['unit']>('mi');
   const aspect=$derived(nat.w?nat.h/nat.w:1);
   const measured=$derived(draft.length===2?describe(draft,aspect,map?.data.scale,nat.w):'');
   const calibration=$derived(scaleFor(draft,aspect,known,unit));
   const visible=$derived((map?.data.routes??[]).filter(r=>!r.hidden&&r.id!==routeId));
-  const drawn=$derived(visible.filter(near));
+  const drawn=$derived(visible.filter(r=>near(r)&&showsRoute(r,overlay.id)));
   // Undo covers everything saved with the map except where you were looking.
   let past=$state.raw<string[]>([]),future=$state.raw<string[]>([]),settled='';
   // The party's own doings aren't edits to the map, so they have their own way back.
-  const contents=()=>JSON.stringify({...$state.snapshot(map!.data),view:undefined,journey:undefined,trail:undefined});
+  const contents=()=>JSON.stringify({...$state.snapshot(map!.data),view:undefined,overlay:undefined,journey:undefined,trail:undefined});
   function record(){
     const now=contents();
     if(now===settled)return;
@@ -200,7 +233,7 @@
     if(redo){future=future.slice(0,-1);past=[...past,settled]}
     else{past=past.slice(0,-1);future=[...future,settled]}
     settled=next;
-    map.data={...JSON.parse(next),view:map.data.view,journey:map.data.journey,trail:map.data.trail};
+    map.data={...JSON.parse(next),overlay:map.data.overlay,view:map.data.view,journey:map.data.journey,trail:map.data.trail};
     if(!map.data.pins.some(p=>p.id===sel))sel=null;
     touch();
   }
@@ -209,6 +242,7 @@
     adjusting=false;drawing=kind;draft=route?structuredClone($state.snapshot(route.points)):[];
     // Older routes kept one terrain setting for the whole journey.
     if(pace.rough){for(const p of draft.slice(1))p.rough=true;pace.rough=false}
+    tradeRoute=route?!!route.trade:kind==='route'&&overlay.id==='trade';
     routeName=route?.name??'';routeId=route?.id??'';routeRange=route?.range;
     if(kind==='scale')unit=map?.data.scale?.unit??'mi';
   }
@@ -229,7 +263,8 @@
       if(!validPace(pace))return;
       const routes=map.data.routes??[];
       const old=routes.find(r=>r.id===routeId);
-      const route={pace,range:routeRange,hidden:old?.hidden,secret:old?.secret,id:routeId||crypto.randomUUID(),name:routeName.trim()||'Route '+(routes.length+1),points:draft};
+      const route={trade:tradeRoute||undefined,pace,range:routeRange,hidden:old?.hidden,secret:old?.secret,id:routeId||crypto.randomUUID(),name:routeName.trim()||'Route '+(routes.length+1),points:draft};
+      if(!showsRoute(route,overlay.id))map.data.overlay=undefined;
       map.data.routes=routeId?routes.map(r=>r.id===routeId?route:r):[...routes,route];
     }
     begin();touch();
@@ -271,21 +306,39 @@
     const {w,h}=size;
     if(!nat.w||!w||!h)return;
     if(viewport&&(w!==viewport.w||h!==viewport.h)){
-      view=untrack(()=>restoreCamera({...view,...viewport},w,h));
+      view=untrack(()=>restoreCamera({...view,...viewport},w,h,nat));
     }
     viewport={w,h};
   });
   let sel = $state<string | null>(null);
   let el = $state<HTMLDivElement>();
+  // Resize observers belong to a window. Rebind when the live map moves between screens.
+  $effect(()=>{
+    void detached.cartography;
+    const stage=el,win=stage?.ownerDocument.defaultView;
+    if(!stage||!win)return;
+    function measure(){
+      const w=stage!.clientWidth,h=stage!.clientHeight;
+      if(w&&h){size.w=w;size.h=h}
+    }
+    const observer=new (win as typeof globalThis).ResizeObserver(measure);
+    observer.observe(stage);
+    measure();
+    return ()=>{observer.disconnect();cancelPan?.()};
+  });
 
   async function load(mid: string) {
-    linking=false;noteQuery='';posting=arriving=false;asking=ghost=undefined;drag=undefined;dial=undefined;begin();panel='';editing=false;index=[];failed=false;
+    cancelPan?.();
+    linking=false;noteQuery='';posting=arriving=false;asking=ghost=undefined;drag=undefined;begin();panel='';editing=false;index=[];failed=false;
     map = null;
     sel = null;
     nat = { w: 0, h: 0 };
     const m = await api.getMap(mid);
     if(mid!==id)return;
-    if (!m) return app.go({ name: 'maps' });
+    if (!m) {
+      if(app.cartography?.name==='map'&&app.cartography.id===mid)app.replaceMap({name:'maps',list:true});
+      return;
+    }
     m.data = { ...(m.data ?? {}), pins: m.data?.pins ?? [] };
     m.data.words=m.data.words?.filter(t=>t.text.trim());
     linkStops(m.data.routes??[],m.data.pins);
@@ -339,38 +392,47 @@
   }
 
   function fit() {
-    if (!nat.w || !size.w) return;
-    const k = whole;
-    view = { k, x: (size.w - nat.w * k) / 2, y: (size.h - nat.h * k + barHeight-40) / 2 };
+    if (!nat.w || !size.w || !size.h) return;
+    view = fitCamera(nat,size);
   }
   function onImg(e: Event) {
     const img = e.currentTarget as HTMLImageElement;
     viewport=undefined;picture=img;tone=toneOf(img);
     nat = { w: img.naturalWidth, h: img.naturalHeight };
-    const v = map?.data.view&&restoreCamera(map.data.view,size.w,size.h);
+    const v = map?.data.view&&restoreCamera(map.data.view,size.w,size.h,nat);
     if (v && v.k && v.x<size.w && v.y<size.h && v.x+nat.w*v.k>0 && v.y+nat.h*v.k>0) view = { ...v };
     else fit();
+    focusOnMap();
+  }
+  function focusOnMap(){
     const target=map?.data.pins.find(p=>p.id===focus);
     if(target)locate(target);
     else if(focus==='party')findParty();
     else if(focus==='place-party')posting=arriving=true;
   }
 
-  function wheel(e: WheelEvent, speed = readTable(app.settings.vttV1).zoomSpeed / 100) {
+  // A note in the main window can target another pin on the already open map.
+  $effect(()=>{
+    const current=app.cartography;
+    if(current?.name==='map'&&current.id===id&&current.pin){
+      untrack(()=>{if(nat.w)focusOnMap()});
+    }
+  });
+
+  function wheel(e: WheelEvent) {
     e.preventDefault();
     if(drag)return;
     const r = el!.getBoundingClientRect();
     const px = e.clientX - r.left;
     const py = e.clientY - r.top;
-    const k = Math.min(8, Math.max(0.05, view.k * zoomFactor(e,speed)));
-    view = { k, x: px - ((px - view.x) / view.k) * k, y: py - ((py - view.y) / view.k) * k };
+    zoomAt(zoomFactor(e,readTable(app.settings.vttV1).zoomSpeed/100),px,py);
+  }
+  function zoomAt(factor:number,px:number,py:number){
+    const k=Math.min(Math.max(8,whole),Math.max(Math.min(.05,whole*.5),view.k*factor));
+    view={k,x:px-(px-view.x)*k/view.k,y:py-(py-view.y)*k/view.k};
     touch();
   }
-  /** Zoom around the middle of the window. */
-  function step(by:number){
-    const r=el!.getBoundingClientRect();
-    wheel(new WheelEvent('wheel',{deltaY:by,clientX:r.left+size.w/2,clientY:r.top+size.h/2}),1);
-  }
+  function step(factor:number){zoomAt(factor,size.w/2,size.h/2)}
   function toMap(e: { clientX: number; clientY: number }) {
     const r = el!.getBoundingClientRect();
     return { x: (e.clientX - r.left - view.x) / view.k / nat.w, y: (e.clientY - r.top - view.y) / view.k / nat.h };
@@ -393,6 +455,7 @@
     const origin=!target&&ruler&&e.button===0?toMap(e):undefined;
     if(origin&&(origin.x<0||origin.x>1||origin.y<0||origin.y>1))return;
     (e.currentTarget as Element).setPointerCapture(e.pointerId);
+    hoverId='';
     drag={origin,previous:origin?draft:undefined,pointer:e.pointerId,sx:e.clientX,sy:e.clientY,ox:target?.x??view.x,oy:target?.y??view.y,target,moved:false};
   }
   function move(e:PointerEvent){
@@ -442,7 +505,7 @@
       else if(writing&&nat.w)write(toMap(e));
       else if(wordId)closeWord();
       else if(adding&&nat.w){addPin(toMap(e));if(!e.shiftKey)adding=false}
-      else if(trek&&panel!=='journey'&&document.elementsFromPoint(e.clientX,e.clientY).some(n=>n.matches('.trek-hit')))show('journey');
+      else if(trek&&panel!=='journey'&&el!.ownerDocument.elementsFromPoint(e.clientX,e.clientY).some(n=>n.matches('.trek-hit')))show('journey');
       else{sel=null;editing=false}
     }
   }
@@ -456,102 +519,147 @@
     if(!nat.w)return;
     e.preventDefault();e.stopPropagation();
     if(placing){const p=toMap(e);if(onMap(p))addPin(p,placing.title);return}
-    openDial(e);
-  }
-  /** Right-click opens the wheel, about the place under the pointer if there is one. A half-drawn route or border is left alone. */
-  function openDial(e?:MouseEvent){
-    if(!nat.w||placing||drag||painting||carry||drawing&&!measuring)return;
-    const r=el!.getBoundingClientRect();
-    const at={clientX:e?.clientX??r.left+size.w/2,clientY:e?.clientY??r.top+size.h/2};
-    const under=e?document.elementsFromPoint(at.clientX,at.clientY):[];
-    const top=under.find(n=>n.closest('[data-pin],[data-word],.party-mark'));
-    const id=top?.closest('[data-pin]')?.getAttribute('data-pin'),text=top?.closest('[data-word]')?.getAttribute('data-word');
-    const pin=top?.closest('.party-mark')?standing?.pin:map?.data.pins.find(p=>p.id===id);
-    hoverId='';
-    dial={x:at.clientX-r.left,y:at.clientY-r.top,spot:toMap(at),pin,
-      extra:!text&&trek&&!pin&&under.some(n=>n.matches('.trek-hit'))?{label:'Remove this journey',run:endJourney}:text?{label:'Remove this text',run:()=>{map!.data.words=map!.data.words?.filter(t=>t.id!==text);if(wordId===text)wordId='';touch()}}:undefined};
+    openMapMenu(e);
   }
   const busyTool=$derived.by(()=>measuring||adding||writing||posting||!!brush);
   const paintMist=(how:'reveal'|'cover')=>{ready();panel='';brush=how};
-  const dialChoices=$derived.by<Choice[]>(()=>{
-    if(!dial||!map)return [];
-    const {spot:p,pin}=dial,here=onMap(p),data=map.data;
-    if(pin){
-      const page=pageOf(pin),inside=pin.map&&all.some(m=>m.id===pin.map),battles=battlesOf(pin);
-      return [
-        ...(page?[{label:'Open',run:()=>leave(page.id)},{label:'Beside',run:()=>beside(page.id)}]:[]),
-        inside?{label:'Go in',run:()=>travel(pin.map!,[...path,id])}:{label:'Add map',run:()=>createInside(pin)},
-        ...(battles.length?[{label:'Battlemap',...(battles.length>1?{sub:battles.map(b=>({label:b.name,run:()=>void openBattle(b.id)}))}:{run:()=>void openBattle(battles[0].id)})}]:[]),
-        {label:'Route',run:()=>plan(undefined,pin)},
-        {label:'Edit',run:()=>{ready();sel=pin.id;editing=true}},
-        {label:'Players',sub:([['all','See it'],['rumour','See a “?”'],['none','See nothing']] as const).map(([v,label])=>({label,on:sightOf(pin)===v,run:()=>setSight(pin,v)}))},
-        {label:'Remove',sub:[{label:'Yes, remove',run:()=>removePin(pin.id)}]},
-      ];
+  function openMapMenu(e?:MouseEvent){
+    if(!el||!map||!nat.w||placing||drag||painting||carry||drafting)return;
+    const r=el.getBoundingClientRect();
+    const at=e??{clientX:r.left+r.width/2,clientY:r.top+r.height/2};
+    const p=toMap(at),here=onMap(p);
+    const under=e?el.ownerDocument.elementsFromPoint(at.clientX,at.clientY):[];
+    const top=under.find(n=>n.closest('[data-pin],[data-word]'));
+    const pinId=top?.closest('[data-pin]')?.getAttribute('data-pin');
+    const pin=map.data.pins.find(item=>item.id===pinId);
+    const text=top?.closest('[data-word]')?.getAttribute('data-word');
+    hoverId='';
+    if(e&&pin){pinMenu(e,pin);return}
+    const items:MenuItem[]=[];
+    if(text)items.push({label:'Remove this text',icon:'trash-2',danger:true,confirm:true,run:()=>{
+      map!.data.words=map!.data.words?.filter(t=>t.id!==text);
+      if(wordId===text)wordId='';
+      touch();
+    }},{sep:true});
+    const onJourney=trek&&under.some(n=>n.matches('.trek-hit'));
+    if(!text&&(onJourney||under.some(n=>n.matches('.trail-hit')))){
+      items.push(...trailActions());
+      if(onJourney)items.push({label:'Remove this journey',icon:'trash-2',danger:true,confirm:true,run:endJourney});
+      items.push({sep:true});
     }
-    return [
-      {label:'Place',on:adding,run:()=>{ready();if(here)addPin(p);else adding=true}},
-      {label:'Draw',on:writing,sub:[
-        {label:'Route',run:()=>plan(undefined,here?p:undefined)},
-        {label:'Territory',run:()=>outline()},
-        {label:'Text',on:writing,run:()=>{if(here)write(p);else{ready();writing=true}}},
-      ]},
-      {label:'Measure',on:measuring,run:()=>{if(!measuring)toggleMeasure()}},
-      {label:'Party',sub:[
-        ...(standing?[{label:'Find party',run:findParty}]:[]),
-        ...trailChoices(),
-        ...(trek?[{label:'Journey',on:panel==='journey',run:()=>{panel='';show('journey')}},{label:'Remove journey',run:endJourney}]:[]),
-      ]},
-      ...(here?[{label:'Roll',sub:[{label:'Encounter',run:()=>rollAt('encounter',p)},{label:'Find',run:()=>rollAt('find',p)}]}]:[]),
-      {label:'Mist',on:!!brush,sub:data.mist?.on?[
-        {label:'Clear',on:brush==='reveal',run:()=>paintMist('reveal')},
-        {label:'Cover',on:brush==='cover',run:()=>paintMist('cover')},
-        {label:'Clear all',run:()=>wholeMap(false)},
-        {label:'Cover all',run:()=>wholeMap(true)},
-        {label:'Turn off',run:()=>setMist(false)},
-      ]:[{label:'Turn on',run:()=>setMist(true)}]},
-      ...(app.moduleOn('vtt')?[{label:'TV',on:onTv,sub:[onTv?{label:'Stop showing',run:()=>tv.take()}:{label:'Show map',run:()=>void showPlayers()}]}]:[]),
-      {label:'Map',on:unlocked,sub:[
-        {label:'Contents',on:panel==='contents',run:()=>{panel='';show('contents')}},
-        {label:'Style',on:panel==='style',run:()=>{panel='';show('style')}},
-        {label:unlocked?'Lock places':'Move places',on:unlocked,run:()=>{const was=unlocked;ready();unlocked=!was}},
-        {label:'Whole map',run:()=>{fit();touch()}},
-      ]},
-    ];
-  });
+    if(here)items.push(
+      {label:'Add place here',icon:'map-pin',run:()=>{moveMode();addPin(p)}},
+      {label:standing?'Move party here':'Place party here',icon:'users',run:()=>{moveMode();bring(snap(p)??p)}});
+    const rolls:MenuItem={label:'Roll here',icon:'dices',sub:[
+      {label:'Encounter',icon:'swords',run:()=>rollAt('encounter',p)},
+      {label:'Discovery',icon:'compass',run:()=>rollAt('find',p)}
+    ]};
+    const fit:MenuItem={label:'Fit map',icon:'scan',hint:'F',run:fitMap};
+    // Keep the full tool list on Q. Right-click only needs the selected point.
+    if(e){
+      if(here){
+        items.push(
+          {label:'Start route here',icon:'route',run:()=>plan(undefined,p)},
+          {label:'Add text here',icon:'pencil',run:()=>write(p)},
+          rolls,{sep:true});
+      }
+      showMenuAt(el,at,[...items,fit]);
+      return;
+    }
+    if(here)items.push({sep:true});
+    for(const tool of toolActions(rail)){
+      if(here&&tool.id==='place')continue;
+      if(tool.id==='draw'){
+        tool.sub=[
+          {label:here?'Start route here':'Start route',icon:'route',run:()=>plan(undefined,here?p:undefined)},
+          {label:'Outline territory',icon:'layers',run:()=>outline()},
+          {label:here?'Add text here':'Add text',icon:'pencil',on:writing,run:()=>{if(here)write(p);else{moveMode();writing=true}}},
+          {sep:true},
+          {label:unlocked?'Lock places':'Move places',icon:unlocked?'lock':'lock-open',on:unlocked,run:()=>{const was=unlocked;moveMode();unlocked=!was}},
+        ];
+      }
+      if(tool.id==='party'){
+        tool.label='Party and travel';
+        tool.sub=[
+          {label:'Place party',icon:'users',hint:'P',on:posting,run:tool.run},
+          ...(standing?[{label:'Find party',icon:'map-pin',run:findParty}]:[]),
+          {sep:true},...trailChoices(),
+          ...(trek?[{label:'View journey',icon:'route',on:panel==='journey',run:()=>{panel='';show('journey')}},
+            {label:'Remove journey',icon:'trash-2',danger:true,confirm:true,run:endJourney}]:[]),
+        ];
+        tool.run=undefined;tool.hint=undefined;
+      }
+      if(tool.id==='contents'){
+        if(here)items.push(rolls);
+        items.push({sep:true});
+      }
+      items.push(tool);
+    }
+    items.push(fit,
+      {label:'Map settings',icon:'settings',on:panel==='style',run:()=>show('style')});
+    if(app.moduleOn('vtt'))items.push({label:onTv?'Hide from players':'Show on player screen',icon:'monitor',disabled:casting,run:()=>onTv?tv.blackout():void showPlayers()});
+    showMenuAt(el,at,items,'Q');
+  }
   function pinMenu(e:MouseEvent,pin:MapPin){
-    if(drawing||placing||brush)return;
+    if(drafting||placing)return;
     const page=pageOf(pin),inside=pin.map&&all.some(m=>m.id===pin.map);
     showMenu(e,[
       {head:nameOf(pin)||'Unnamed place',icon:'map-pin'},
       ...(page?[{label:'Open page',icon:'file-text',run:()=>leave(page.id)},{label:'Open beside map',icon:'columns-2',run:()=>beside(page.id)}]:[]),
       ...(inside?[{label:'Open its map',icon:'map',run:()=>travel(pin.map!,[...path,id])}]:[{label:'Add a map inside',icon:'image-plus',run:()=>createInside(pin)}]),
       ...battlesOf(pin).map(b=>({label:'Open '+b.name+' in the VTT',icon:'swords',run:()=>void openBattle(b.id)})),
+      {label:'Move party here',icon:'users',run:()=>{moveMode();bring(pin)}},
       {label:'Start a route here',icon:'route',run:()=>plan(undefined,pin)},
       {sep:true},
-      {label:'Edit place',icon:'pencil',run:()=>{sel=pin.id;editing=true}},
-      ...(['all','rumour','none'] as const).filter(v=>v!==sightOf(pin)).map(v=>({label:v==='all'?'Let players see it':v==='rumour'?'Show players a question mark':'Keep from players',icon:v==='all'?'lock-open':v==='rumour'?'message-circle-question':'lock',run:()=>setSight(pin,v)})),
+      {label:'Edit place',icon:'pencil',run:()=>{moveMode();sel=pin.id;editing=true}},
+      ...(['all','rumour','none'] as const).filter(v=>v!==sightOf(pin)).map(v=>({label:v==='all'?'Show to players':v==='rumour'?'Show players a “?”':'Hide from players',icon:v==='all'?'eye':v==='rumour'?'message-circle-question':'eye-off',run:()=>setSight(pin,v)})),
       {label:'Remove from map',icon:'trash-2',danger:true,confirm:true,run:()=>removePin(pin.id)}
     ]);
   }
-  /** Open a menu under the button that was pressed. */
-  function drawer(e:MouseEvent,items:MenuItem[]){
-    const r=(e.currentTarget as Element).getBoundingClientRect();
-    showMenu({target:e.target,clientX:r.left,clientY:r.bottom+5,preventDefault:()=>e.preventDefault(),stopPropagation:()=>e.stopPropagation()} as MouseEvent,items);
+  let library=$state(false),shelf=$state('');
+  const drafting=$derived(!!drawing&&!measuring);
+  function moveMode(){
+    ready();panel='';
   }
-  const addMenu=(e:MouseEvent)=>drawer(e,[
-    {label:'Place',icon:'map-pin',hint:'Double-click',run:()=>{ready();adding=true}},
-    {label:'Route',icon:'route',run:()=>plan()},
-    {label:'Territory',icon:'layers',run:()=>outline()},
-    {label:'Text',icon:'pencil',run:()=>{ready();writing=true}}
+  function fitMap(){fit();touch()}
+  function useFog(tool:'reveal'|'cover'){
+    if(!map?.data.mist?.on){moveMode();shelf='fog';return}
+    paintMist(tool);
+  }
+  const rail=$derived.by<RailGroup[]>(()=>[
+    {id:'move',label:'Move',icon:'hand',key:'V',on:!busyTool&&!unlocked&&!drawing&&!panel,run:moveMode},
+    {id:'party',label:'Party',icon:'users',key:'P',on:posting,run:()=>{moveMode();posting=true}},
+    {id:'measure',label:'Measure',icon:'ruler',key:'M',on:measuring,run:()=>{if(!measuring){moveMode();toggleMeasure()}}},
+    {id:'fog',label:'Fog',icon:'cloud-fog',key:'R',on:!!brush,run:()=>{if(!brush)moveMode()},items:map?.data.mist?.on?[
+      {label:'Reveal',icon:'eye',on:brush==='reveal',run:()=>useFog('reveal')},
+      {label:'Hide',icon:'eye-off',on:brush==='cover',run:()=>useFog('cover')},
+      {label:'Reveal all',icon:'sun',under:'Everything',run:()=>wholeMap(false)},
+      {label:'Hide all',icon:'cloud-fog',run:()=>wholeMap(true)},
+      {label:'Turn off fog',icon:'x',run:()=>{setMist(false);shelf=''}}
+    ]:[{label:'Enable fog',icon:'cloud-fog',run:()=>{setMist(true);paintMist('reveal')}}]},
+    {id:'place',label:'Place',icon:'map-pin',on:adding,run:()=>{moveMode();adding=true}},
+    {id:'draw',label:'Draw',icon:'pencil',on:writing||drafting,run:()=>{if(!writing)moveMode()},items:[
+      {label:'Route',icon:'route',run:()=>{moveMode();plan()}},
+      {label:'Territory',icon:'layers',run:()=>{moveMode();outline()}},
+      {label:'Text',icon:'pencil',run:()=>{moveMode();writing=true}},
+      {label:'Move places',icon:'lock-open',on:unlocked,under:'Edit',run:()=>{moveMode();unlocked=true}}
+    ]},
+    {id:'contents',label:'Contents',icon:'list',on:panel==='contents',run:()=>show('contents')},
   ]);
-  const moreMenu=(e:MouseEvent)=>drawer(e,[
-    {label:'Undo',icon:'undo-2',hint:'Ctrl Z',disabled:!past.length||!!drawing,run:()=>restore()},
-    {label:'Redo',icon:'redo-2',hint:'Ctrl Shift Z',disabled:!future.length||!!drawing,run:()=>restore(true)},
-    {sep:true},
-    {label:unlocked?'Lock places':'Move places around',icon:unlocked?'lock':'lock-open',run:()=>{ready();unlocked=!unlocked}},
-    {label:'Map style',icon:'palette',run:()=>{panel='';show('style')}},
-    {label:'Change picture',icon:'image-plus',run:changeImage}
-  ]);
+  const activeTool=$derived.by(()=>posting?['users','Party','Click a place or a point on the map.']:
+    adding?['map-pin','Place','Click to mark a place. Hold Shift to add more.']:
+    writing?['pencil','Text','Click where the label should go.']:
+    unlocked?['lock-open','Move places','Drag a place to reposition it.']:null);
+  function openLibrary(){
+    if(library){library=false;return}
+    moveMode();
+    library=true;
+  }
+  async function browseMaps(add=false){
+    try{await save()}catch{app.notify('Save the current map before leaving.','error');return}
+    if(add)await createMap();
+    else app.go({name:'maps',list:true});
+  }
   // A note renamed beside this map.
   let heard=app.renamed;
   $effect(()=>{
@@ -587,7 +695,7 @@
     const pin: MapPin = { id: Math.random().toString(36).slice(2, 10), x: at.x, y: at.y,title,pageId:title?app.pageByTitle.get(title.toLowerCase())?.id:undefined };
     if(placing){
       pin.pageId=placing.id;pin.title=placing.title;
-      app.view={name:'map',id,pin:pin.id};
+      app.replaceMap({name:'map',id,pin:pin.id});
       editing=false;
     }
     map.data.pins.push(pin);
@@ -667,7 +775,7 @@
     let active=true;
     api.getPage(p.id).then(full=>{
       if(!full||!active)return;
-      const fields=allFields(full,app.typeById.get(full.type_id)).filter(f=>hasValue(full.props[f.key]));
+      const fields=allFields(full,app.typeById.get(full.type_id)).filter(f=>hasValue(full.props[f.key])&&!saysNothing(f,full,full.type_id));
       facts=referenceRows(fields,full.type_id).map(f=>({label:f.label,value:linkTitle(String(full.props[f.key]))}));
     }).catch(()=>{if(active)facts=[]});
     return ()=>{active=false};
@@ -689,23 +797,21 @@
   let posting=$state(false);
   /** The party has just reached the place this map shows, and the DM is asked where in it they are. */
   let arriving=$state(false);
-  /** The flag follows the pointer until it is put down. */
-  let ghost=$state<{x:number;y:number}>();
-  /** `loose` is the flag taken from the plate at the bottom, which goes wherever the pointer is. */
+  /** The party pin follows the pointer until it is put down. */
+  let ghost=$state<MapPin|{x:number;y:number}>();
+  /** `loose` is the party pin taken from the plate at the bottom, which goes wherever the pointer is. */
   let carry=$state<{x:number;y:number;pin?:MapPin;pointer:number;sx:number;sy:number;dx:number;dy:number;way:{x:number;y:number}[];moved:boolean;loose?:boolean}>();
-  /** The place the flag was let go on, waiting for a yes. */
+  /** The place the party pin was let go on, waiting for a yes. */
   let asking=$state.raw<MapPin>();
-  /** The path the flag was dragged along to get there. */
+  /** The path the party pin was dragged along to get there. */
   let dragged=$state.raw<{x:number;y:number}[]>([]);
-  /** Where the right-click wheel is open, on screen and on the map, and the place it is about. */
-  let dial=$state.raw<{x:number;y:number;spot:Waypoint;pin?:MapPin;extra?:Choice}>();
-  let hoverId=$state(''),barHeight=$state(46);
+  let hoverId=$state('');
   const look=$derived(mapLook(app.style.cartography,map?.data.look));
   const finish=$derived(finishes[look.finish]);
   // Markers belong to the map, so they get smaller with it when you zoom out.
   const pinning=$derived(pinScale(nat.w*zoom));
   const fine=$derived(Math.min(1,pinning+.2)/zoom);
-  const whole=$derived<number>(nat.w&&size.w?Math.max(.01,Math.min((size.w-48)/nat.w,(size.h-barHeight-112)/nat.h)):1);
+  const whole=$derived(nat.w&&size.w&&size.h?fitCamera(nat,size).k:1);
   // Things can wait until you are close enough, or give way once you are.
   const level=$derived(zoomLevel(zoom/whole));
   const scaleBar=$derived(distanceBar(nat.w*zoom,map?.data.scale));
@@ -722,8 +828,10 @@
   // Zoomed out on a busy map, lesser places shrink to dots and crowded ones stand behind a neighbour.
   // Everything is out in the open while drawing or moving, so nothing is hard to reach.
   const busy=$derived(present.length>14&&zoom<whole*2.2);
-  const leading=(p:MapPin)=>p.id===sel||p.major||p.nameMode==='always'||p.id===standing?.pin?.id;
-  const minor=(p:MapPin)=>(busy&&!leading(p)&&!p.map)||(look.markerSize+(p.major?6:0))*pinning<15;
+  // Promote the destination as soon as it snaps, including dots on crowded maps.
+  const snapped=$derived(carry?.moved?carry.pin:asking??(ghost&&'id' in ghost?ghost:undefined));
+  const leading=(p:MapPin)=>p.id===snapped?.id||p.id===sel||p.nameMode==='always'||p.id===standing?.pin?.id;
+  const minor=(p:MapPin)=>(busy&&!leading(p)&&!p.map)||look.markerSize*pinning<15;
   const crowd=$derived(drawing||unlocked||adding||placing||posting||carry?.moved||zoom>whole*6?new Map<string,string[]>():gather(present.map(p=>({
     id:p.id,x:p.x*nat.w*zoom,y:p.y*nat.h*zoom,priority:leading(p)?2:p.map?1:0
   })),Math.max(9,(busy?17:look.markerSize*.72)*pinning)));
@@ -739,7 +847,7 @@
     view={k,x:size.w/2-x*nat.w*k,y:size.h/2-y*nat.h*k};
     touch();
   }
-  const markerSize=(pin:MapPin)=>minor(pin)?Math.max(8,Math.min(13,(look.markerSize+(pin.major?6:0))*pinning*.8)):(look.markerSize+(pin.major?6:0))*pinning;
+  const markerSize=(pin:MapPin)=>minor(pin)?Math.max(8,Math.min(13,look.markerSize*pinning*.8)):look.markerSize*pinning;
   const nameSize=$derived(Math.max(11,look.textSize*(.62+.38*pinning)));
   // The dots of a busy map have smaller names, so more of them fit.
   const dotName=$derived(Math.max(11,nameSize*.86));
@@ -749,10 +857,10 @@
     return {x:p.x*nat.w*zoom,y:p.y*nat.h*zoom,size:markerSize(p)*(dot&&!small?.55:1),dot,text:small?dotName:nameSize,title:nameOf(p)};
   }
   const readable=$derived.by(()=>look.names==='smart'&&labels?labelLayout([
-    // The party's flag flies to the right of the place they are at.
-    ...(standing?[{id:'',title:'',priority:0,size:44*Math.max(.5,pinning),x:standing.x*nat.w*zoom+flagShift+20*Math.max(.5,pinning),y:standing.y*nat.h*zoom}]:[]),
+    // Leave space above the place for the party pin.
+    ...(standing?[{id:'',title:'',priority:0,size:partySize,x:standing.x*nat.w*zoom,y:standing.y*nat.h*zoom-partyLift}]:[]),
     ...markers.map(p=>({...markOf(p),id:p.id,...(p.nameMode==='hover'&&{title:''}),
-      priority:p.nameMode==='always'?3:p.major?2:p.map?1:pageOf(p)?.5:0}))
+      priority:p.nameMode==='always'?3:p.map?1:pageOf(p)?.5:0}))
   ],nameSize,look.lettering==='smallcaps',['below','right','left','above']):new Map<string,Side>());
   function quiet(p:MapPin){
     if(p.id===sel||p.nameMode==='always')return false;
@@ -771,8 +879,8 @@
       return [{l:x-half,r:x+half,t:y-markerSize(p)-4,b:y+4},...(mark.title&&!quiet(p)?[labelBox(mark,nameSize,look.lettering==='smallcaps',readable.get(p.id))]:[])];
     });
     if(standing){
-      const x=standing.x*w+flagShift,y=standing.y*h;
-      taken.push({l:x-8,r:x+44,t:y-48,b:y});
+      const x=standing.x*w,y=standing.y*h-partyLift;
+      taken.push({l:x-partySize/2,r:x+partySize/2,t:y-partySize,b:y});
     }
     for(const route of drawn)for(const p of trace(route.points.map(p=>({x:p.x*w,y:p.y*h}))))taken.push({l:p.x-9,r:p.x+9,t:p.y-9,b:p.y+9});
     return regions.flatMap(region=>{
@@ -808,7 +916,10 @@
     return at&&(at.map===id||all.some(m=>m.id===at.map))?at:undefined;
   });
   const standing=$derived(partyOn(id,map?.data.pins??[],index,spot,isParty));
-  const flagShift=$derived(standing?.pin?markerSize(standing.pin)*.5:0);
+  const partySize=$derived(Math.max(28,46*pinning));
+  const liftAbove=(pin?:MapPin)=>pin?markerSize(pin)+3:0;
+  const partyLift=$derived(liftAbove(standing?.pin));
+  const previewLift=$derived(liftAbove(snapped));
   const entryOf=(pin:MapPin):Entry=>{const page=pageOf(pin);return {name:nameOf(pin),...(page&&{note:page.id})}};
   const nameNow=(entry:{name?:string;note?:string}|undefined)=>entry&&(app.pageById.get(entry.note??'')?.title??entry.name)||'';
   // The settlement or building this map belongs to, if it is not a wide region.
@@ -856,7 +967,7 @@
     return snapPlace(present.filter(p=>nameOf(p)&&(!reach||p.id!==standing?.pin?.id)),at,nat.w*view.k,nat.h*view.k,
       p=>reach||minor(p)||(p.shape||look.marker)==='dot'?0:markerSize(p)*.55,reach);
   }
-  /** Put the flag down: on open ground at once, on a place after asking. */
+  /** Put the party pin down: on open ground at once, on a place after asking. */
   function bring(at:MapPin|Waypoint,path:{x:number;y:number}[]=[]){
     const answered=arriving,pin='id' in at?at as MapPin:undefined;
     posting=arriving=false;ghost=undefined;
@@ -882,7 +993,7 @@
     const note=pageOf(pin)?.id;
     return note?index.find(m=>m.noteId===note&&!blocked.has(m.id)&&all.some(v=>v.id===m.id))?.id:undefined;
   }
-  /** How they get there: along the roads on this map, or else the way the flag was dragged. */
+  /** How they get there: along the roads on this map, or else the way the party pin was dragged. */
   function wayTo(to:Waypoint,pin?:MapPin,path:{x:number;y:number}[]=[]):{points:Waypoint[];road:boolean}{
     if(!standing)return {points:[],road:false};
     const road=pin&&standing.pin&&byRoad(standing.pin.id,pin.id,visible,aspect);
@@ -896,8 +1007,9 @@
   const askTrip=$derived(askWay&&map?.data.scale?tripAlong(askWay.points):undefined);
   const askAt=$derived.by(()=>{
     if(!asking)return;
-    const x=view.x+asking.x*nat.w*view.k,y=view.y+asking.y*nat.h*view.k,under=y<barHeight+230;
-    return {x:Math.max(160,Math.min(size.w-160,x)),y:Math.max(barHeight+10,Math.min(size.h-70,y+(under?26:-62))),under};
+    const x=view.x+asking.x*nat.w*view.k,y=view.y+asking.y*nat.h*view.k;
+    const above=y-previewLift-partySize-14,under=above<164;
+    return {x:Math.max(160,Math.min(size.w-160,x)),y:Math.max(10,Math.min(size.h-70,under?y+26:above)),under};
   });
   function clearTrail(){
     if(!map)return;
@@ -906,14 +1018,20 @@
     for(const day of map.data.journey?.days??[])day.trail=0;
     touch();
   }
-  function trailChoices():Choice[]{
+  function trailActions():MenuItem[]{
+    const data=map!.data;
+    if(!data.trail?.length)return [];
+    return [
+      {label:data.hideTrail?'Show trail':'Hide trail',icon:data.hideTrail?'eye':'eye-off',run:()=>{data.hideTrail=!data.hideTrail;touch()}},
+      {label:'Clear trail',icon:'trash-2',danger:true,confirm:true,disabled:travelling,run:clearTrail}
+    ];
+  }
+  function trailChoices():MenuItem[]{
     const data=map!.data;
     return [
-      {label:data.recordMoves?'Stop tracking':'Track moves',run:()=>{data.recordMoves=!data.recordMoves;if(data.recordMoves)data.hideTrail=false;touch()}},
-      ...(data.trail?.length?[
-        {label:data.hideTrail?'Show trail':'Hide trail',run:()=>{data.hideTrail=!data.hideTrail;touch()}},
-        {label:'Clear trail',run:clearTrail}
-      ]:[])
+      {label:'Travel rings',hint:data.scale?'1, 2 and 3 days':'Set map scale first',disabled:!data.scale,on:!!data.reach,run:()=>{data.reach=!data.reach;touch()}},
+      {label:data.recordMoves?'Stop tracking':'Track moves',icon:'footprints',run:()=>{data.recordMoves=!data.recordMoves;if(data.recordMoves)data.hideTrail=false;touch()}},
+      ...trailActions()
     ];
   }
   function partyMenu(e:MouseEvent){
@@ -922,16 +1040,35 @@
     showMenu(e,[
       ...(pin?[{label:'View place',icon:'map-pin',run:()=>{ready();sel=pin.id}}]:[]),
       ...(pin?.map&&all.some(m=>m.id===pin.map)?[{label:'Open its map',icon:'map',run:()=>travel(pin.map!,[...path,id],spot?.map===pin.map?'party':undefined)}]:[]),
-      ...trailChoices().map(c=>({label:c.label,icon:'footprints',run:c.run!}))
+      ...trailChoices()
     ]);
   }
+  let cancelPan:(()=>void)|undefined;
   function findParty(){
     if(!standing)return;
+    cancelPan?.();
     const x=standing.x*nat.w*view.k+view.x,y=standing.y*nat.h*view.k+view.y;
     // Leave the map alone when they are already in plain sight.
-    if(x>60&&x<size.w-60&&y>barHeight+80&&y<size.h-120)return;
-    view={...view,x:size.w*.5-standing.x*nat.w*view.k,y:size.h*.5-standing.y*nat.h*view.k};
-    touch();
+    if(x>60&&x<size.w-60&&y>80&&y<size.h-120)return;
+    const win=el?.ownerDocument.defaultView;
+    const camera=view,fromX=camera.x,fromY=camera.y;
+    const dx=size.w*.5-x,dy=size.h*.5-y;
+    if(!win||win.matchMedia('(prefers-reduced-motion: reduce)').matches){
+      camera.x+=dx;camera.y+=dy;touch();return;
+    }
+    // Keep map coordinates in sync so a new drag starts exactly where the glide stops.
+    const start=win.performance.now(),duration=Math.min(680,300+Math.hypot(dx,dy)*.18);
+    let frame=win.requestAnimationFrame(pan);
+    cancelPan=()=>{win.cancelAnimationFrame(frame);cancelPan=undefined};
+    function pan(now:number){
+      if(view!==camera){cancelPan=undefined;return}
+      const t=Math.min(1,Math.max(0,(now-start)/duration)),progress=t*t*(3-2*t);
+      camera.x=fromX+dx*progress;
+      camera.y=fromY+dy*progress;
+      if(t<1)frame=win!.requestAnimationFrame(pan);
+      else cancelPan=undefined;
+      touch();
+    }
   }
   // Drag the standard to move the party. Letting go on a pin asks if they travelled there.
   let carried=false;
@@ -941,18 +1078,18 @@
     carried=false;asking=undefined;
     (e.currentTarget as Element).setPointerCapture(e.pointerId);
     const at=toMap(e);
-    carry={way:[],dx:standing?(at.x-standing.x)*nat.w*view.k-flagShift:0,dy:standing?(at.y-standing.y)*nat.h*view.k:0,x:standing?.x??0,y:standing?.y??0,loose,pointer:e.pointerId,sx:e.clientX,sy:e.clientY,moved:false};
+    carry={way:[],dx:standing?(at.x-standing.x)*nat.w*view.k:0,dy:standing?(at.y-standing.y)*nat.h*view.k+partyLift:0,x:standing?.x??0,y:standing?.y??0,loose,pointer:e.pointerId,sx:e.clientX,sy:e.clientY,moved:false};
   }
   function haul(e:PointerEvent){
     if(!carry||carry.pointer!==e.pointerId)return;
     e.stopPropagation();
     const dx=e.clientX-carry.sx,dy=e.clientY-carry.sy;
     if(!carry.moved&&Math.hypot(dx,dy)<=4)return;
-    // Measured from where the flag was gripped, so zooming in the middle of a drag keeps it under the hand.
+    // Measured from where the party pin was gripped, so zooming in the middle of a drag keeps it under the hand.
     const p=toMap(e),to=carry.loose||!standing?p:{x:p.x-carry.dx/view.k/nat.w,y:p.y-carry.dy/view.k/nat.h};
     const x=Math.max(0,Math.min(1,to.x)),y=Math.max(0,Math.min(1,to.y));
     const pin=e.altKey?undefined:snap(p)??snap({x,y})??(home?undefined:snap({x,y},84));
-    // From the plate at the bottom the flag comes from off the map, so its path there means nothing.
+    // From the plate at the bottom the party pin comes from off the map, so its path there means nothing.
     const way=carry.loose?[]:stepOn(carry.way,{x,y},aspect,8/(nat.w*view.k));
     carry={...carry,moved:true,x:pin?.x??x,y:pin?.y??y,pin,way};
   }
@@ -965,7 +1102,7 @@
     if(!went||e.type!=='pointerup')return;
     carried=true;
     // Let go back on the plate, or off the map: nothing happened.
-    if(loose&&(!onMap(toMap(e))||document.elementFromPoint(e.clientX,e.clientY)?.closest('.strip')))return;
+    if(loose&&(!onMap(toMap(e))||el!.ownerDocument.elementFromPoint(e.clientX,e.clientY)?.closest('.strip')))return;
     if(!pin||pin.id!==standing?.pin?.id)bring(pin??{x,y},way);
   }
   const carriedWay=$derived(carry?.moved&&standing?wayTo({x:carry.x,y:carry.y},carry.pin,carry.way):undefined);
@@ -1025,6 +1162,13 @@
     touch();
   }
 
+  /** The land around the selected place, for the small pictures of what players see. */
+  const peek=$derived.by(()=>{
+    if(!selected||!map?.image||!nat.w)return;
+    const wide=640,tall=wide*aspect,box=[92,62];
+    const from=(at:number,all:number,part:number)=>Math.round(-Math.max(0,Math.min(all-part,at*all-part/2)))+'px';
+    return {src:mapStill(map.image),width:wide+'px',height:Math.round(tall)+'px',left:from(selected.x,wide,box[0]),top:from(selected.y,tall,box[1])};
+  });
   const sightOf=(pin:MapPin)=>pin.secret?'none':pin.rumour?'rumour':'all';
   function setSight(pin:MapPin,v:'all'|'rumour'|'none'){
     pin.secret=v==='none'||undefined;pin.rumour=v==='rumour'||undefined;touch();
@@ -1054,6 +1198,8 @@
 
   // A journey goes one day at a time: the party walks, the calendar turns and the dice say what they meet.
   const trek=$derived(map?.data.journey);
+  // A completed trip still has a log, but clearing its trail should leave no line behind.
+  const showJourneyLine=$derived(!!trek&&(trek.gone<effort(trek,aspect)-1e-9||!!footprints&&!map?.data.hideTrail));
   /** The journey just taken off the map, so it can be put back. */
   let ended=$state.raw<WorldMap['data']['journey']>();
   function endJourney(){
@@ -1161,15 +1307,15 @@
   });
   // The card opens beside its place and stays there while the map moves.
   let cardHeight=$state(0);
-  const beside320=$derived.by(()=>{
+  const cardSpot=$derived.by(()=>{
     if(!selected||size.w<650)return;
     const x=view.x+selected.x*nat.w*view.k,y=view.y+selected.y*nat.h*view.k,gap=markerSize(selected)/2+14;
-    const right=size.w-16-(panel?348:0),left=x+gap+320<=right?x+gap:x-gap-320;
-    return {left:Math.max(16,Math.min(right-320,left)),top:Math.max(barHeight+28,Math.min(size.h-cardHeight-76,y-markerSize(selected)-34))};
+    const right=size.w-16-(panel&&size.w>=780?348:0),left=x+gap+340<=right?x+gap:x-gap-340;
+    return {left:Math.max(72,Math.min(right-340,left)),top:Math.max(12,Math.min(size.h-cardHeight-76,y-markerSize(selected)-34))};
   });
 
   // What players may see, drawn as a picture for the TV. It is redrawn while it stays up there.
-  let cast=$state(''),castLight='',shown='',casting=false;
+  let cast=$state(''),castLight='',shown='',casting=$state(false);
   const onTv=$derived(!!cast&&tv.card?.kind==='picture'&&tv.card.src===cast);
   const sight=$derived(onTv?JSON.stringify([forPlayers(map!.data),standing&&[standing.x,standing.y],labels,look,map!.image]):'');
   async function showPlayers(){
@@ -1197,17 +1343,28 @@
   });
   function keys(e: KeyboardEvent) {
     if(linking){if(e.key==='Escape')linking=false;return}
-    if ((e.target as HTMLElement).closest('.split-pane,input, textarea, select, [contenteditable]')||app.paletteOpen||app.gallery||document.querySelector('dialog[open]')) return;
+    if (e.defaultPrevented||(e.target as HTMLElement).closest('.split-pane,.combat-sidebar,input, textarea, select, [contenteditable]')||(!detached.cartography&&(app.paletteOpen||app.gallery))||root.ownerDocument.querySelector('dialog[open]')) return;
     if((e.ctrlKey||e.metaKey)&&!e.altKey&&/^[zy]$/i.test(e.key)){
       e.preventDefault();
       if(drawing)draft.pop();
       else restore(e.key.toLowerCase()==='y'||e.shiftKey);
       return;
     }
+    if(!e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.repeat&&!drag&&!carry&&!painting&&nat.w){
+      const key=e.key.toLowerCase();
+      if(key==='f'){fitMap();return}
+      if(key==='b'&&onTv){tv.blackout();return}
+      if(!placing&&!drafting&&!arriving&&!library){
+        if(key==='r'||key==='h'){useFog(key==='r'?'reveal':'cover');return}
+        const tool=rail.find(g=>g.key?.toLowerCase()===key);
+        if(tool?.run){tool.run();return}
+      }
+    }
     if ((e.key === 'Delete' || e.key === 'Backspace') && editing && sel) removePin(sel);
-    if(e.key.toLowerCase()==='q'&&!e.altKey&&!e.repeat){if(dial)dial=undefined;else openDial();return}
+    if(e.key.toLowerCase()==='q'&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.repeat){openMapMenu();return}
     if (e.key === 'Escape'){
-      if(dial){dial=undefined;return}
+      if(library){library=false;return}
+      if(shelf){shelf='';if(brush)brush='';return}
       if(carry){carry=undefined;return}
       if(asking){asking=undefined;return}
       if(posting){posting=arriving=false;ghost=undefined;return}
@@ -1215,7 +1372,7 @@
       if(writing){writing=false;return}
       if(wordId){closeWord();return}
       if(found){found=undefined;return}
-      if(placing){app.view={name:'map',id};return}
+      if(placing){app.replaceMap({name:'map',id});return}
       if(adjusting)finishScale();
       else if(drawing)begin();
       else if(adding)adding=false;
@@ -1227,43 +1384,54 @@
     if(drawing&&e.key==='Backspace'){e.preventDefault();draft.pop()}
     if(drawing&&e.key==='Enter'&&!(e.target as HTMLElement).closest('button'))commit();
   }
-</script>
 
-<svelte:window onkeydown={keys} onpointerdown={e=>{
-  if(linking&&e.target instanceof Element&&!e.target.closest('.note-picker,.link-note'))linking=false;
-}} />
+  let root:HTMLDivElement;
+  $effect(()=>{
+    // Only the window hosting the map should act on its shortcuts.
+    void detached.cartography;
+    const win=root.ownerDocument.defaultView!;
+    function outside(e:PointerEvent){
+      if(linking&&!(e.target as Element)?.closest?.('.note-picker,.link-note'))linking=false;
+    }
+    win.addEventListener('keydown',keys);
+    win.addEventListener('pointerdown',outside);
+    return ()=>{
+      win.removeEventListener('keydown',keys);
+      win.removeEventListener('pointerdown',outside);
+    };
+  });
+</script>
 
 {#snippet partyPlace()}
   {@const away=spot&&spot.map!==id?spot:undefined}
   {#if away}<button class="where" title="Open the map they are on" onclick={()=>travel(away.map,standing?.pin?.map===away.map?[...path,id]:[],'party')}>{nameNow(desk.location)}{#if away.name}<i>›</i>{nameNow(away)}{/if}</button>
   {:else if standing}<button class="where" title="Find the party on this map" onclick={()=>{findParty();if(standing?.pin)sel=standing.pin.id}}>{nameNow(desk.location)}{#if spot?.name}<i>›</i>{nameNow(spot)}{/if}</button>
-  {:else}<span class="where">{homeHere?'In '+nameNow(desk.location)+'. ':''}Drag the flag to where the party is.</span>{/if}
+  {:else}<button class="where" onclick={()=>{moveMode();posting=true}}>{homeHere?'In '+nameNow(desk.location)+'. ':''}Place party</button>{/if}
 {/snippet}
 
-<div class="map-screen chart-marks" style:--chart-paper={finish.paper} style:--chart-ink={finish.ink}
+<div bind:this={root} class="map-screen chart-marks" style:--chart-paper={finish.paper} style:--chart-ink={finish.ink}
   style:--chart-edge={finish.edge} style:--route-ink={look.routeInk||finish.route}
-  style:--bar-height={barHeight+28+'px'} style:--name-size={nameSize+'px'} data-lettering={look.lettering}>
+  style:--name-size={nameSize+'px'} data-lettering={look.lettering}>
   {#if map}
-    <MapBackdrop {picture} x={view.x} y={view.y}/>
-    <div class="bar float" bind:offsetHeight={barHeight}>
+    <header class="bar">
+      <Icon name="map" size={19}/><h1>Cartography</h1>
       <div class="trail">
-        <button class="crumb" title="All maps" onclick={() => app.go({ name: 'maps',list:true })}>All maps</button>
         {#each parents as p,i (p.id)}
-          <span class="sep">›</span><button class="crumb" title={p.name} onclick={()=>travel(p.id,path.slice(0,i))}>{p.name}</button>
+          <button class="crumb" title={p.name} onclick={()=>travel(p.id,path.slice(0,i))}>{p.name}</button><span class="sep">›</span>
         {/each}
-        <span class="sep">›</span>
-        <input class="name display" bind:value={map.name} oninput={touch} aria-label="Map name" />
+        <input class="name display" bind:value={map.name} title={map.name} oninput={touch} aria-label="Map name" />
       </div>
       <div class="tools">
         {#if failed}<button class="btn small danger" onclick={()=>save().catch(()=>app.notify('Could not save the map.','error'))}>Retry save</button>{/if}
         {#if placing}
           <strong class="placement">Click to place {placing.title}</strong>
-          <button class="btn small" onclick={()=>app.view={name:'map',id}}>Cancel</button>
+          <PaneButton id="cartography" label="Cartography"/>
+          <button class="btn small" onclick={()=>app.replaceMap({name:'map',id})}>Cancel</button>
         {:else}
           {#if linkedNote}
-            <button class="tool related" title={'Open '+linkedNote.title} onclick={()=>leave(linkedNote!.id)}><Icon name="book-open" size={14}/><span>{linkedNote.title}</span></button>
+            <button class="btn small ghost related" title={'Open '+linkedNote.title} onclick={()=>leave(linkedNote!.id)}><Icon name="book-open" size={14}/><span class="caption">{linkedNote.title}</span></button>
           {/if}
-          <button class="tool link-note" aria-label={linkedNote?'Change linked note':'Link note'} title={linkedNote?'Change linked note':'Link map to a note'} aria-expanded={linking} onclick={()=>{linking=!linking;noteQuery=''}}><Icon name="link" size={14}/>{#if !linkedNote}Link note{/if}</button>
+          <button class="btn small ghost link-note" aria-label={linkedNote?'Change linked note':'Link note'} title={linkedNote?'Change linked note':'Link map to a note'} aria-expanded={linking} onclick={()=>{linking=!linking;noteQuery=''}}><Icon name="link" size={14}/>{#if !linkedNote}<span class="caption">Link note</span>{/if}</button>
           {#if linking}
             <div class="note-picker float" role="dialog" aria-label="Link map to note" tabindex="-1" onkeydown={e=>{if(e.key==='Escape'){linking=false;e.stopPropagation()}}}>
               <div><strong>Map note</strong><button class="tool" aria-label="Close" onclick={()=>linking=false}><Icon name="x"/></button></div>
@@ -1275,15 +1443,22 @@
               {:else}<small>No matching notes</small>{/each}
             </div>
           {/if}
-          <button class="tool" class:on={adding||writing||drawing==='route'||drawing==='territory'} disabled={!nat.w||!!drawing} onclick={addMenu}>Add<Icon name="chevron-down" size={13}/></button>
-          <button class="tool" class:on={measuring} aria-pressed={measuring} disabled={!nat.w||!!drawing&&!measuring} onclick={toggleMeasure}>Measure</button>
-          {#if app.moduleOn('vtt')}<button class="tool" class:on={onTv} disabled={!nat.w} title={onTv?'Players can see this map. Click to hide it.':'Show this map on the player screen, without anything marked DM only'} onclick={()=>onTv?tv.take():showPlayers()}>{onTv?'On player screen':'Show players'}</button>{/if}
-          <button class="tool" class:on={panel==='contents'} aria-pressed={panel==='contents'} disabled={!!drawing} onclick={()=>show('contents')}>Contents</button>
-          <button class="tool more" title="More" aria-label="More" onclick={moreMenu}>⋯</button>
+          {#if app.moduleOn('vtt')}
+            <button class="btn small ghost" class:live={onTv} disabled={!nat.w||casting} aria-pressed={onTv} title={onTv?'Hide this map from players':'Show this map on the player screen'} onclick={()=>onTv?tv.blackout():showPlayers()}><Icon name="monitor" size={14}/><span class="caption">{onTv?'Hide map':'Player screen'}</span></button>
+          {/if}
+          <button class="btn small ghost" class:live={overlay.id!=='standard'} title={'Map overlays · '+overlay.name} aria-label="Map overlays" aria-haspopup="menu" disabled={drafting||!map.image} onclick={overlayMenu}>
+            <Icon name={overlay.id==='standard'?'layers':overlay.icon} size={14}/><span class="caption">{overlay.id==='standard'?'Overlays':overlay.name}</span><Icon name="chevron-down" size={12}/>
+          </button>
+          <button class="btn small ghost" class:live={panel==='style'} title="Map settings" aria-expanded={panel==='style'} disabled={drafting||!map.image} onclick={()=>{library=false;show('style')}}><Icon name="settings" size={14}/><span class="caption">Settings</span></button>
+          <PaneButton id="cartography" label="Cartography"/>
+          <button class="btn small" class:primary={library} title="Cartography library" aria-expanded={library} disabled={drafting} onclick={openLibrary}><Icon name="library" size={14}/><span class="caption">Library</span></button>
         {/if}
       </div>
-    </div>
-
+    </header>
+    <div class="map-body">
+    <div class="workspace">
+    {#if app.paintings&&map.image}<SceneryBackdrop picture={sceneryPicture('valley')} x={view.x} y={view.y}/>
+    {:else}<MapBackdrop {picture} x={view.x} y={view.y}/>{/if}
     {#if !map.image}
       <div class="empty">
         <h2 class="display">Choose a map picture</h2>
@@ -1293,7 +1468,7 @@
     {:else}
       <!-- svelte-ignore a11y_no_static_element_interactions -->
       <div class="stage" class:arriving={!!via?.length}
-        oncontextmenu={quickPin} ondragover={e=>e.preventDefault()} ondrop={drop} class:editing={adding||!!drawing||!!placing||posting||!!brush||writing} onpointerleave={()=>brushAt=undefined} class:unlocked bind:this={el} bind:clientWidth={size.w} bind:clientHeight={size.h} onwheel={e=>wheel(e)} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} onlostpointercapture={up} ondblclick={dbl}>
+        onpointerdowncapture={()=>cancelPan?.()} oncontextmenu={quickPin} ondragover={e=>e.preventDefault()} ondrop={drop} class:editing={adding||!!drawing||!!placing||posting||!!brush||writing} onpointerleave={()=>brushAt=undefined} class:unlocked bind:this={el} onwheel={e=>wheel(e)} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} onlostpointercapture={up} ondblclick={dbl}>
         <!-- Moving the map only slides this finished picture. Zooming is what draws it again. -->
         <div class="glide" style:transform={`translate(${onPixel(view.x)}px, ${onPixel(view.y)}px)`}>
         <div class="layer" data-wash={look.wash} style:--unit={1/zoom+'px'} style:transform={`scale(${zoom})`}>
@@ -1316,7 +1491,10 @@
                 <polygon points={draft.map(p=>p.x*nat.w+','+p.y*nat.h).join(' ')} fill={territory.color} fill-opacity={look.tint/100} stroke={territory.color}
                   stroke-width={3/zoom} stroke-dasharray={territory.dashed?8/zoom+' '+4/zoom:undefined} stroke-linejoin="round"/>
               {/if}
-              {#if trek&&!drawing}
+              {#if footprints&&!map.data.hideTrail&&!drawing}
+                <path class="trail-hit" d={footprints} stroke-width={22/zoom}/>
+              {/if}
+              {#if trek&&showJourneyLine&&!drawing}
                 <!-- Only for the pointer: the line itself is drawn above, with the routes. -->
                 <path class="trek-hit" d={curve(trek.points.map(p=>({x:p.x*nat.w,y:p.y*nat.h})))} stroke-width={Math.max(9*fine,14/zoom)}/>
               {/if}
@@ -1369,11 +1547,14 @@
                 <path d={footprints} fill="none" stroke="var(--chart-paper)" stroke-opacity=".7" stroke-width={6*fine} stroke-linecap="round" stroke-dasharray={'0 '+9*fine}/>
                 <path d={footprints} fill="none" stroke="var(--chart-ink)" stroke-width={3.4*fine} stroke-linecap="round" stroke-dasharray={'0 '+9*fine}/>
               {/if}
-              {#if trek&&!drawing}
+              {#if trek&&showJourneyLine&&!drawing}
                 {@const way=curve(trek.points.map(p=>({x:p.x*nat.w,y:p.y*nat.h})))}
                 <path d={way} fill="none" stroke="var(--route-ink)" stroke-opacity=".45" stroke-width={9*fine} stroke-linecap="round" stroke-linejoin="round"/>
               {/if}
-              {#if brush&&brushAt}<circle class="brush" class:cover={brush==='cover'} cx={brushAt.x*nat.w} cy={brushAt.y*nat.h} r={brushSize*nat.w} stroke-width={2/zoom}/>{/if}
+              {#if brush&&brushAt}
+                <circle fill="none" stroke="var(--binding)" stroke-opacity=".75" cx={brushAt.x*nat.w} cy={brushAt.y*nat.h} r={brushSize*nat.w} stroke-width={4/zoom}/>
+                <circle class="brush" vector-effect="non-scaling-stroke" class:cover={brush==='cover'} cx={brushAt.x*nat.w} cy={brushAt.y*nat.h} r={brushSize*nat.w} stroke-width="2"/>
+              {/if}
               {#if labels&&!drawing}
                 {#each roads as road (road.id)}
                   {#if road.text}
@@ -1405,7 +1586,7 @@
               {@const title=nameOf(pin)}
               {@const more=crowd.get(pin.id)?.length??0}
               <button
-                class="pin" class:quiet={quiet(pin)} class:major={pin.major} class:small class:secret={pin.secret} class:rumour={pin.rumour&&!pin.secret} data-shape={shape} data-side={readable.get(pin.id)} data-pin={pin.id}
+                class="pin" class:quiet={quiet(pin)} class:small class:secret={pin.secret} class:rumour={pin.rumour&&!pin.secret} data-shape={shape} data-side={readable.get(pin.id)} data-pin={pin.id}
                 style:--name-size={small?dotName+'px':undefined}
                 style:--size={(shape==='dot'&&!small?markerSize(pin)*.55:markerSize(pin))+'px'} aria-label={(title||'Unnamed place')+(more?', and '+more+' more close by':'')}
                 onpointerenter={()=>hoverId=pin.id} onpointerleave={()=>hoverId=''}
@@ -1424,26 +1605,16 @@
                 <span class="seal">{#if shape!=='dot'}<Icon name={symbolOf(pin)} size={Math.round(markerSize(pin)*.5)}/>{/if}</span>
                 {#if labels&&title}<span class="pl">{title}</span>{/if}
                 {#if more}<!-- svelte-ignore a11y_click_events_have_key_events --><span class="crowd" title={more+' more here. Click to zoom in.'} onclick={e=>{e.stopPropagation();spread(pin)}}>+{more}</span>{/if}
-                {#if hoverId===pin.id&&look.previews&&!editing&&!drawing&&!placing&&!sel&&title}
+                {#if hoverId===pin.id&&look.previews&&!editing&&!busyTool&&!drawing&&!placing&&!sel&&!unlocked&&!carry&&!panel&&!shelf}
                   {@const page=pageOf(pin)}
-                  {@const inside=pin.map&&all.find(m=>m.id===pin.map)}
-                  {#if page||inside}
-                    {@const trip=tripsTo(pin)[0]}
-                    <span class="peek" class:west={view.x+pin.x*nat.w*zoom>size.w-320}
-                      class:north={view.y+pin.y*nat.h*zoom>size.h-(page?.banner||inside?310:190)} aria-hidden="true">
-                      <PlaceHead small kind={page?.subtype||pin.layer||'Place'} {title} icon={symbolOf(pin)} colour={colorOf(pin)}
-                        picture={page?.banner?app.asset(page.banner):inside?mapStill(inside.image):''}/>
-                      <span class="peek-body">
-                        {#if page?.summary}<span class="gist">{page.summary}</span>{/if}
-                        {#if standing?.pin?.id===pin.id}<em>The party is here</em>
-                        {:else if trip}<em>{trip.time} from the party</em>{/if}
-                      </span>
-                    </span>
+                  {#if page?.banner||page?.summary?.trim()}
+                    <PinPreview picture={page.banner?app.asset(page.banner):''} summary={page.summary?.trim()??''}
+                      x={view.x+pin.x*nat.w*zoom} y={view.y+pin.y*nat.h*zoom} {size} marker={markerSize(pin)}/>
                   {/if}
                 {/if}
               </button>
             {/each}
-            {#if posting&&ghost}<span class="party-mark ghost" style:left={ghost.x*nat.w+'px'} style:top={ghost.y*nat.h+'px'} style:--flag={Math.max(.5,pinning)} style:transform={`scale(${1/zoom})`}><PartyFlag size={46*Math.max(.5,pinning)}/></span>{/if}
+            {#if posting&&ghost}<span class="party-mark ghost" style:left={ghost.x*nat.w+'px'} style:top={ghost.y*nat.h+'px'} style:transform={`scale(${1/zoom}) translateY(${-previewLift}px)`}><PartyPin size={partySize}/></span>{/if}
             {#if (standing||carry?.moved||asking)&&!drawing}
               {@const lifted=carry?.moved?carry:asking}
               {@const at=lifted??standing!}
@@ -1452,12 +1623,12 @@
                 <svg class="regions" width={nat.w} height={nat.h} aria-hidden="true"><path class="trek" d={curve(way.map(p=>({x:p.x*nat.w,y:p.y*nat.h})))} stroke-width={5/zoom} stroke-dasharray={'0 '+10/zoom}/></svg>
               {/if}
               <button class="party-mark" class:lifted={carry?.moved} aria-label={'The party'+(standing?.pin?' at '+nameOf(standing.pin):'')} title={carry||asking?undefined:'Drag to move the party. Hold Alt to ignore nearby places.'}
-                style:left={at.x*nat.w+'px'} style:top={at.y*nat.h+'px'} style:--flag={Math.max(.5,pinning)}
-                style:transform={`scale(${1/zoom}) translate(${lifted?0:flagShift}px, ${standing?.pin&&!lifted?-4:0}px)`}
+                style:left={at.x*nat.w+'px'} style:top={at.y*nat.h+'px'}
+                style:transform={`scale(${1/zoom}) translateY(${lifted?-previewLift:-partyLift}px)`}
                 onpointerdown={e=>lift(e)} onpointermove={haul} onpointerup={settle} onpointercancel={settle} onlostpointercapture={settle}
                 onclick={e=>{e.stopPropagation();if(carried){carried=false;return}partyMenu(e)}}
                 oncontextmenu={partyMenu}>
-                <PartyFlag size={46*Math.max(.5,pinning)}/>
+                <PartyPin size={partySize}/>
                 {#if carry?.moved}<span class="haul">{carry.pin?nameOf(carry.pin):carriedFar?.far??'Here'}{#if carriedFar}<small>{carry.pin?carriedFar.far+' · ':''}{carriedFar.time}</small>{/if}</span>{/if}
               </button>
             {/if}
@@ -1497,6 +1668,12 @@
             <button class="btn icon small ghost" title="Cancel drawing" onclick={()=>begin()}><Icon name="x" size={15}/></button>
           </div>
           <input class="input" placeholder="Territory name" bind:value={territory.name}/>
+          <label>Overlay
+            <select class="input" aria-label="Territory overlay" bind:value={territory.overlay}>
+              <option value={undefined}>Automatic</option>
+              {#each territoryOverlays as o}<option value={o.id}>{o.name}</option>{/each}
+            </select>
+          </label>
           <label>Controlled by
             <select class="input" aria-label="Controlled by" bind:value={territory.owner}>
               <option value={undefined}>No faction</option>
@@ -1561,6 +1738,7 @@
             <strong>{measured||draft.length+' of 2 points'}</strong>
           {:else}
             <input class="input" placeholder="Route name" bind:value={routeName}/>
+            <label class="check"><input type="checkbox" bind:checked={tradeRoute}/>Trade route</label>
             <p>Click the map or a place for each stop. Stops on a place move with it. Drag a point to adjust it or click to remove it.</p>
             <div class="estimate">
               <strong>{describe(draft,aspect,map.data.scale)}</strong>
@@ -1593,10 +1771,23 @@
           </div>
         </section>
       {:else if panel==='style'}
-        <section class="card float side settings" aria-label="Map style">
-          <div class="section-head"><h3 class="display">Map style</h3>
-            <button class="btn icon small ghost" title="Close map style" onclick={()=>panel=''}><Icon name="x" size={16}/></button>
+        <section class="card float side settings" aria-label="Map settings">
+          <div class="section-head"><h3 class="display">Map settings</h3>
+            <button class="btn icon small ghost" title="Close map settings" onclick={()=>panel=''}><Icon name="x" size={16}/></button>
           </div>
+          <div class="section-head">Place names<Switch label="Place names" on={labels} change={on=>{labels=on;touch()}}/></div>
+          <div class="section-head">Light
+            <select class="input" aria-label="Light" value={map.data.light??''} onchange={e=>{map!.data.light=e.currentTarget.value==='dusk'?'dusk':e.currentTarget.value==='night'?'night':undefined;touch()}}>
+              <option value="">Day</option><option value="dusk">Dusk</option><option value="night">Night</option>
+            </select>
+          </div>
+          <div class="section-head">Map scale
+            <button class="btn small ghost" title="Set map scale" onclick={()=>{ready();panel='';begin('scale')}}>{map.data.scale?Number(map.data.scale.perWidth.toPrecision(4))+' '+map.data.scale.unit+' wide':'Set scale'} <Icon name="pencil" size={13}/></button>
+          </div>
+          <span class="label">Grid</span>
+          <MapGridOptions bind:data={map.data} {touch}/>
+          <span class="label">Map details</span>
+          <button class="btn small" onclick={changeImage}><Icon name="image-plus" size={14}/>Change picture</button>
           <label>Category<input class="input" aria-label="Map category" placeholder="Choose or type a category" list="map-categories" bind:value={map.data.category} oninput={touch}/></label>
           <datalist id="map-categories">{#each categories as c}<option value={c}></option>{/each}</datalist>
           <label>Caption<input class="input" placeholder="A short description for the atlas" maxlength="160" bind:value={map.data.caption} oninput={touch}/></label>
@@ -1604,15 +1795,14 @@
             <span class="label">Appearance</span>
             <button class="btn small ghost" disabled={!Object.keys(chosen(map.data.look,true)).some(k=>k!=='v')} onclick={()=>{map!.data.look=undefined;touch()}}>Use campaign style</button>
           </div>
-          <small>Unchanged settings follow the campaign style.</small>
           <MapAppearance value={look} change={patch=>{map!.data.look={...chosen(map!.data.look,true),...patch,v:2};touch()}}/>
         </section>
       {:else if panel==='contents'&&!word}
         <div class="card float side">
-          <MapContents {clearTrail} {endJourney} bind:data={map.data} bind:names={labels} {aspect} selected={sel} {nameOf} colourOf={colorOf} {pinMenu} {locate} {touch}
+          <MapContents bind:data={map.data} {aspect} selected={sel} {nameOf} colourOf={colorOf} {pinMenu} {locate} {touch}
             kindOf={pin=>pageOf(pin)?.subtype||(pin.map?'Map':'')} ownerOf={t=>app.pageById.get(t.owner??'')?.title??''}
-            word={locateWord} travel={r=>startJourney(r.name,r.points,r.pace)} mist={setMist} paint={()=>{ready();panel='';brush='reveal'}}
-            route={plan} territory={outline} scale={()=>{ready();begin('scale')}} close={()=>panel=''}/>
+            word={locateWord} travel={r=>startJourney(r.name,r.points,r.pace)} addText={()=>{moveMode();writing=true}}
+            place={()=>{moveMode();adding=true}} route={plan} territory={outline} close={()=>panel=''}/>
         </div>
       {:else if panel==='journey'&&trek&&!word}
         <div class="card float side">
@@ -1624,32 +1814,77 @@
       {#if selected&&!drawing}
         {@const pg = pageOf(selected)}
         {@const t = pg ? app.typeById.get(pg.type_id) : undefined}
-        <div class="card float place" class:docked={!beside320} bind:offsetHeight={cardHeight} style:left={beside320&&beside320.left+'px'} style:top={beside320&&beside320.top+'px'}>
+        <div class="card float place" class:docked={!cardSpot} bind:offsetHeight={cardHeight} style:left={cardSpot&&cardSpot.left+'px'} style:top={cardSpot&&cardSpot.top+'px'}>
           <div class="corner">
             {#if !editing}<button title="Edit place" onclick={()=>editing=true}><Icon name="pencil" size={14}/></button>{/if}
             <button title="Close place" onclick={()=>{sel=null;editing=false}}><Icon name="x" size={15}/></button>
           </div>
           {#if editing}
-            <h3 class="display">{pg?'Edit place':'Place'}</h3>
+            <h3 class="display">Place details</h3>
             {#key selected.id}
               {@const target=selected}
               <PinLink pin={target} page={pg} finish={()=>editing=false} rename={value=>{target.label=value;touch()}} attach={p=>attach(target,p)}/>
             {/key}
-            <details class="nested" open={!!child}>
-              <summary><Icon name="map" size={14}/>{child?.name||'Map inside'}<Icon name="chevron-down" size={14}/></summary>
-              <label class="line">Map inside
+            <div class="sight">
+              <span class="cap">Players see</span>
+              <div class="views" role="group" aria-label="Players see">
+                {#each [['all','The place'],['rumour','Only a “?”'],['none','Nothing']] as [key,name]}
+                  <button type="button" aria-pressed={sightOf(selected)===key} onclick={()=>setSight(selected!,key as 'all')}>
+                    <span class="view" aria-hidden="true">
+                      {#if peek}<img src={peek.src} alt="" draggable="false" style:width={peek.width} style:height={peek.height} style:left={peek.left} style:top={peek.top}/>{/if}
+                      {#if key==='all'}<i style:background={colorOf(selected)}></i><b>{nameOf(selected)||'Name'}</b>
+                      {:else if key==='rumour'}<b class="unknown">?</b>{/if}
+                    </span>{name}
+                  </button>
+                {/each}
+              </div>
+              <small>{sightOf(selected)==='none'?'Only you see this place.':sightOf(selected)==='rumour'?'Players know something is here, but not what it is.':'Players see the marker and its name.'}</small>
+            </div>
+            <details class="nested marker"><summary><span class="mini" style:background={colorOf(selected)} data-ink={inkOn(colorOf(selected))}><Icon name={symbolOf(selected)} size={13}/></span>Marker<em>Icon, colour and shape</em><Icon name="chevron-down" size={14}/></summary>
+              <span class="cap">Icon</span>
+              <div class="marks">
+                <button class="auto" class:on={!selected.symbol} title="Choose the icon from the note" onclick={()=>{selected!.symbol=undefined;touch()}}>Auto</button>
+                {#each marks as symbol}
+                  <button class:on={symbol===selected.symbol} title={symbol.replaceAll('-',' ')} onclick={()=>{selected.symbol=symbol;touch()}}><Icon name={symbol} size={16}/></button>
+                {/each}
+              </div>
+              <span class="cap">Colour</span>
+              <div class="sw">
+                <button class="auto" class:on={!selected.color} title="Choose the colour from the note" onclick={()=>{selected!.color=undefined;touch()}}>Auto</button>
+                {#each SWATCHES.slice(1) as c}
+                  <button class="s" class:on={selected.color===c} style:background={c} title={inks.find(i=>i[1]===c)?.[0]??'Ink'} onclick={() => ((selected.color = c), touch())}></button>
+                {/each}
+                <input type="color" aria-label="Another colour" title="Another colour" value={colorOf(selected).startsWith('#')?colorOf(selected):inks[0][1]} onchange={e=>{selected!.color=e.currentTarget.value;touch()}}/>
+              </div>
+              <span class="cap">Shape</span>
+              <div class="forms" role="group" aria-label="Shape">
+                {#each [[undefined,'Auto'],['seal','Round'],['drop','Drop'],['shield','Shield'],['dot','Dot']] as [key,name]}
+                  <button type="button" aria-pressed={selected.shape===key} title={key?undefined:'The same as the rest of the map'} onclick={()=>{selected!.shape=key as MapPin['shape'];touch()}}>{#if key}<i class={key}></i>{/if}{name}</button>
+                {/each}
+              </div>
+              <label class="line">Show the name<select class="input" aria-label="Show the name" bind:value={selected.nameMode} onchange={touch}>
+                <option value={undefined}>Same as the map</option><option value="always">Always</option><option value="hover">When pointed at</option>
+              </select></label>
+              <label class="line">Show the marker<select class="input" aria-label="Show the marker" bind:value={selected.range} onchange={touch}><option value={undefined}>At every zoom</option>{#each Object.entries(ranges) as [key,name]}<option value={key}>{name}</option>{/each}</select></label>
+              <label class="line">Group<input class="input" list="pin-layers" maxlength="64" placeholder="For example, Trade" bind:value={selected.layer} oninput={touch}/></label>
+              <datalist id="pin-layers">{#each layers as [key]}<option value={key}></option>{/each}</datalist>
+              <small>Show or hide a whole group under Contents.</small>
+            </details>
+            <details class="nested">
+              <summary><Icon name="map" size={15}/>Map inside<em>{child?.name||'None'}</em><Icon name="chevron-down" size={14}/></summary>
+              <small>Another map that opens from this place, such as the streets of a town.</small>
               <select class="input" aria-label="Map inside" bind:value={selected.map} onchange={touch}>
                 <option value={undefined}>None</option>
                 {#each all.filter(m=>!blocked.has(m.id)||m.id===selected?.map) as m (m.id)}<option value={m.id}>{m.name}</option>{/each}
               </select>
-            </label>
-            {#if !child}<button class="btn small" disabled={creating} onclick={()=>createInside(selected!)}>Add a new map inside</button>{/if}
+              {#if !child}<button class="btn small" disabled={creating} onclick={()=>createInside(selected!)}><Icon name="image-plus" size={14}/>Add a new map</button>{/if}
             </details>
             {#if app.moduleOn('vtt')}
               {@const linked=battlesOf(selected)}
               {@const more=(battlemaps??[]).filter(m=>!linked.includes(m))}
-              <details class="nested battles" open={!!linked.length}>
-                <summary><Icon name="swords" size={14}/>Battlemaps<Icon name="chevron-down" size={14}/></summary>
+              <details class="nested battles">
+                <summary><Icon name="swords" size={15}/>Battlemaps<em>{linked.length>1?linked.length+' linked':linked[0]?.name??'None'}</em><Icon name="chevron-down" size={14}/></summary>
+                <small>Maps for fights here. They open in the VTT.</small>
                 {#each linked as b (b.id)}
                   <div class="line"><span>{b.name}</span><button class="btn icon small ghost" title={'Unlink '+b.name} onclick={()=>setBattles(selected!,linked.filter(m=>m!==b).map(m=>m.id))}><Icon name="x" size={14}/></button></div>
                 {/each}
@@ -1658,51 +1893,23 @@
                     <option value="" disabled>Add a battlemap…</option>
                     {#each more as m (m.id)}<option value={m.id}>{m.name}</option>{/each}
                   </select>
-                {:else if battlemaps&&!linked.length}<small>Battlemaps you add in the VTT can be linked here.</small>{/if}
+                {:else if battlemaps&&!linked.length}<small>You have no battlemaps yet. Add one in the VTT first.</small>{/if}
               </details>
             {/if}
-            <label class="line">Players see
-              <select class="input" aria-label="Players see" value={sightOf(selected)} onchange={e=>setSight(selected!,e.currentTarget.value as 'all')}>
-                <option value="all">The place</option><option value="rumour">A question mark</option><option value="none">Nothing</option>
-              </select>
-            </label>
-            <details class="extra marker"><summary><Icon name="map-pin" size={14}/>Marker settings<Icon name="chevron-down" size={14}/></summary>
-              <label class="check"><input type="checkbox" bind:checked={selected.major} onchange={touch}/>Prominent</label>
-              <div class="marks">
-                <button class:on={!selected.symbol} onclick={()=>{selected!.symbol=undefined;touch()}}>Auto</button>
-                {#each marks as symbol}
-                  <button class:on={symbol===selected.symbol} title={symbol} onclick={()=>{selected.symbol=symbol;touch()}}><Icon name={symbol} size={15}/></button>
-                {/each}
-              </div>
-              <div class="sw">
-                {#each SWATCHES as c}
-                  <button class="s" class:on={(selected.color ?? '') === c} style:background={c || 'transparent'} title={c ? c : 'Match the page type'} onclick={() => ((selected.color = c || undefined), touch())}>{#if !c}<Icon name="x" size={11} />{/if}</button>
-                {/each}
-                <input type="color" aria-label="Custom colour" title="Custom colour" value={colorOf(selected).startsWith('#')?colorOf(selected):inks[0][1]} onchange={e=>{selected!.color=e.currentTarget.value;touch()}}/>
-              </div>
-              <label class="line">Layer<input class="input" list="pin-layers" maxlength="64" placeholder="e.g. Trade" bind:value={selected.layer} oninput={touch}/></label>
-              <datalist id="pin-layers">{#each layers as [key]}<option value={key}></option>{/each}</datalist>
-              <label class="line">Shape<select class="input" aria-label="Shape" bind:value={selected.shape} onchange={touch}>
-                <option value={undefined}>Map default</option><option value="drop">Drop</option><option value="seal">Round</option><option value="shield">Shield</option><option value="dot">Dot</option>
-              </select></label>
-              <label class="line">Show it<select class="input" aria-label="Show it" bind:value={selected.range} onchange={touch}><option value={undefined}>At every zoom</option>{#each Object.entries(ranges) as [key,name]}<option value={key}>{name}</option>{/each}</select></label>
-              <label class="line">Name<select class="input" aria-label="Show name" bind:value={selected.nameMode} onchange={touch}>
-                <option value={undefined}>Map default</option><option value="always">Always</option><option value="hover">On hover</option>
-              </select></label>
-            </details>
+
             <div class="row actions">
               <button class="btn small primary" onclick={() => editing=false}>Done</button>
-              <button class="btn small ghost danger" onclick={() => removePin(selected.id)}>Remove from map</button>
+              <button class="btn small ghost danger" onclick={() => removePin(selected.id)}><Icon name="trash-2" size={13}/>Remove from map</button>
             </div>
           {:else}
-            <div class="card-head"><PlaceHead kind={(pg?.subtype||t?.name||'Place')+(selected.secret?' · DM only':selected.rumour?' · rumour':'')} title={nameOf(selected)||'Unnamed place'} icon={symbolOf(selected)}
+            <div class="card-head"><PlaceHead kind={(pg?.subtype||t?.name||'Place')+(selected.secret?' · Hidden from players':selected.rumour?' · Players see “?”':'')} title={nameOf(selected)||'Unnamed place'} icon={symbolOf(selected)}
               colour={colorOf(selected)} picture={pg?.banner?app.asset(pg.banner):''}/></div>
             {#if pg?.summary}<p class="sum">{pg.summary}</p>{/if}
             {#if facts.length}
               <dl class="ledger">{#each facts as f}<div><dt>{f.label}</dt><dd>{f.value}</dd></div>{/each}</dl>
             {/if}
             {#if standing?.pin?.id===selected.id}
-              <p class="party-here"><PartyFlag size={24}/><span>The party is here{#if !standing.exact&&spot?.name}<small>{nameNow(spot)}</small>{/if}</span></p>
+              <p class="party-here"><PartyPin size={24}/><span>The party is here{#if !standing.exact&&spot?.name}<small>{nameNow(spot)}</small>{/if}</span></p>
             {:else if trips.length}
               <div class="trips">
                 {#each trips as t}<div><span>{t.label}</span><strong>{t.time}</strong><small>{t.far}</small></div>{/each}
@@ -1753,23 +1960,31 @@
 
       {#if door}<button class="door float" onclick={door.go}>{door.label}</button>{/if}
 
+      {#if nat.w}
+        {#if !placing&&!drafting&&!arriving}
+          <ToolRail groups={rail} bind:open={shelf}/>
+        {/if}
+        <MapControls zoom={step} fit={fitMap} percent={Math.round(view.k/whole*100)}
+          canUndo={drawing?!!draft.length:!!past.length} canRedo={!drawing&&!!future.length}
+          undo={()=>drawing?draft.pop():restore()} redo={()=>restore(true)}/>
+        {#if !arriving}
+          {#if measuring}
+            <ToolBar icon="ruler" name="Measure" hint={measured||'Drag a line or click two points.'} beside={!!shelf} card={false} done={moveMode}>
+              <button class="btn small" onclick={adjust}>{map.data.scale?'Adjust scale':'Set scale'}</button>
+              {#if draft.length}<button class="btn small ghost" onclick={()=>draft=[]}>Clear</button>{/if}
+            </ToolBar>
+          {:else if brush}
+            <ToolBar icon="cloud-fog" name={brush==='reveal'?'Reveal':'Hide'} hint="Drag to paint fog." beside={!!shelf} card={false} done={moveMode}
+              picks={rail.find(g=>g.id==='fog')?.items?.slice(0,2)}>
+              <label>Brush<input type="range" min=".015" max=".16" step=".005" aria-label="Brush size" bind:value={brushSize}/></label>
+            </ToolBar>
+          {:else if activeTool&&!drafting}
+            <ToolBar icon={activeTool[0]} name={activeTool[1]} hint={activeTool[2]} beside={!!shelf} card={!!selected} done={moveMode}/>
+          {/if}
+        {/if}
+      {/if}
       <div class="foot">
-        {#if measuring}
-          <div class="float strip">
-            <strong>{measured||'Drag a line or click two points'}</strong>
-            <button class="btn small" onclick={adjust}>{map.data.scale?'Adjust scale':'Set scale'}</button>
-            {#if draft.length}<button class="btn small ghost" onclick={()=>draft=[]}>Clear</button>{/if}
-            <button class="btn small ghost" onclick={toggleMeasure}>Done</button>
-          </div>
-        {:else if brush}
-          <div class="float strip">
-            <div class="pair"><button class:on={brush==='reveal'} onclick={()=>brush='reveal'}>Clear mist</button><button class:on={brush==='cover'} onclick={()=>brush='cover'}>Cover</button></div>
-            <label class="size">Brush<input type="range" min=".015" max=".16" step=".005" aria-label="Brush size" bind:value={brushSize}/></label>
-            <button class="btn small ghost" onclick={()=>wholeMap(true)}>Cover all</button>
-            <button class="btn small ghost" onclick={()=>wholeMap(false)}>Clear all</button>
-            <button class="btn small" onclick={()=>brush=''}>Done</button>
-          </div>
-        {:else if found}
+        {#if found}
           <div class="float finding" role="status">
             <small>{found.kind==='find'?'Something to find':'Encounter'}{found.where?' in '+found.where:''}</small>
             {#if found.name}<strong>{found.name}</strong>{/if}
@@ -1778,26 +1993,20 @@
               <button class="btn small" title="Players won't see it until you let them" onclick={keepFind}>Mark on the map</button>
               <button class="btn small ghost" onclick={()=>found=undefined}>Close</button></div>
           </div>
-        {:else if placing||drawing||adding||writing||posting&&!arriving||unlocked}
-          <div class="float strip">
-            <span>{placing?'Click a spot to mark this place.':posting?'Click where the party is.':drawing?'Click the map or a place. Backspace takes back a point.':writing?'Click the map where the text goes.':adding?'Click the map to mark a place. Hold Shift to keep adding.':'Drag places to move them.'}</span>
-            {#if unlocked&&!drawing}<button class="btn small" onclick={()=>unlocked=false}>Lock places</button>
-            {:else if !drawing&&!placing}<button class="btn small ghost" onclick={()=>{adding=false;writing=false;posting=false;ghost=undefined}}>Cancel</button>{/if}
-          </div>
-        {:else if !arriving}
+        {:else if !arriving&&!placing&&!busyTool&&!drawing&&!unlocked&&!shelf&&!panel&&!selected&&!word}
           <div class="float strip party" aria-label="Party location">
-            <button class="flag" aria-label={standing?'Find the party':'Place the party'} title="Drag onto the map to move the party" onpointerdown={e=>lift(e,true)} onpointermove={haul} onpointerup={settle} onpointercancel={settle} onlostpointercapture={settle}
-              onclick={()=>{if(carried){carried=false;return}if(standing)findParty();else{ready();posting=true}}}><PartyFlag size={30}/></button>
+            <button class="party-handle" aria-label={standing?'Find the party':'Place the party'} title="Drag onto the map to move the party" onpointerdown={e=>lift(e,true)} onpointermove={haul} onpointerup={settle} onpointercancel={settle} onlostpointercapture={settle}
+              onclick={()=>{if(carried){carried=false;return}if(standing)findParty();else{ready();posting=true}}}><PartyPin size={30}/></button>
             {@render partyPlace()}
             {#if map.data.trail?.length}<button class="btn small ghost" onclick={partyMenu}><Icon name="footprints" size={14}/>Trail</button>{/if}
-            {#if trek&&panel!=='journey'}<button class="btn small" title={trek.name} onclick={()=>show('journey')}>{trek.days.length?'Day '+trek.days.length:'Journey'}</button>{/if}
+            {#if trek}<button class="btn small" title={trek.name} onclick={()=>show('journey')}>{trek.days.length?'Day '+trek.days.length:'Journey'}</button>{/if}
             {#if ended&&!trek}<button class="btn small ghost" onclick={restoreJourney}>Put journey back</button>{/if}
             {#if moved}<button class="btn small ghost" title="Put the party back where they were" onclick={undoMove}>Undo</button>{/if}
           </div>
         {/if}
       </div>
       {#if arriving}
-        <div class="float ask under" role="status" style:left="50%" style:top={barHeight+24+'px'}>
+        <div class="float ask under" role="status" style:left="50%" style:top={14+'px'}>
           <strong>Where in {nameNow(home)||map.name} is the party now?</strong>
           <div class="row"><small>Click a place or any spot on the map.</small><button class="btn small ghost" onclick={()=>{posting=arriving=false;ghost=undefined}}>Skip</button></div>
         </div>
@@ -1810,32 +2019,49 @@
             {#if standing&&map.data.scale&&!trek&&!home}<button class="btn small ghost" title="Travel there one day at a time, with weather and encounters" onclick={()=>{const pin=asking!,way=askWay;asking=undefined;travelTo(pin,way)}}>Day by day</button>{/if}</div>
         </div>
       {/if}
-      <div class="dock float" class:aired={tv.open&&!!tv.card}>
+      {#if look.compass||scaleBar}
+      <div class="dock float" class:noCompass={!look.compass} class:aired={tv.open&&!!tv.card}>
         {#if look.compass}<Rose size={40}/>{/if}
         {#if scaleBar}<div class="scale" style:width={scaleBar.pixels+'px'}>{scaleBar.text}<span></span></div>{/if}
-        <button title="Zoom out" aria-label="Zoom out" onclick={() => step(200)}><Icon name="minus" size={14} /></button>
-        <button class="zoom" title="Fit the whole map" onclick={() => (fit(), touch())}>{Math.round(view.k/whole*100)}%</button>
-        <button title="Zoom in" aria-label="Zoom in" onclick={() => step(-200)}><Icon name="plus" size={14} /></button>
       </div>
-      {#if dial}<Wheel at={dial} room={size} choices={dialChoices} title={dial.pin?nameOf(dial.pin)||'Unnamed place':undefined} extra={dial.extra}
-        hub={{label:busyTool?'Done':'Close',run:()=>{if(busyTool)ready()}}} onclose={()=>dial=undefined}
-        onagain={e=>{e.preventDefault();e.stopPropagation();openDial(e)}}/>{/if}
+      {/if}
     {/if}
+    </div>
+    {#if library}
+      <WorldMapLibrary maps={all} current={map} close={()=>library=false} choose={mid=>travel(mid,[])} add={()=>browseMaps(true)} browse={()=>browseMaps()}/>
+    {/if}
+    </div>
   {/if}
 </div>
 
 <style>
-  .map-screen{position:relative;height:100%;overflow:hidden;background:var(--bg-app);container-type:inline-size;--bar-height:76px}
+  .map-screen{position:relative;height:100%;overflow:hidden;background:var(--bg-app);display:flex;flex-direction:column;container:cartography/inline-size;--bar-height:12px}
   /* Every panel over the map is the same sheet of frosted glass, so the map stays the loudest thing here. */
   .float{background:color-mix(in srgb,var(--bg-raised) 88%,transparent);backdrop-filter:blur(16px) saturate(1.3);
     border:1px solid color-mix(in srgb,var(--ink) 16%,transparent);border-radius:max(8px,var(--radius));box-shadow:0 4px 18px #0003;color:var(--ink)}
-  .bar{position:absolute;z-index:5;top:14px;left:14px;right:14px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;padding:5px 6px 5px 10px}
-  .trail,.tools{display:flex;align-items:center;gap:2px;min-width:0;white-space:nowrap}
-  .trail{flex:1 1 260px;overflow-x:auto;scrollbar-width:none}
-  .crumb{flex:none;max-width:150px;overflow:hidden;text-overflow:ellipsis;font-size:14px;color:var(--ink-2);padding:4px 6px;border-radius:6px}
+  .bar{position:relative;z-index:12;display:flex;align-items:center;gap:8px;padding:6px 15px;border-bottom:1px solid var(--line);color:var(--accent);font-size:13px;background:var(--bg-note)}
+  .bar h1{font:600 24px var(--font-display);margin:4px 4px 0 0;color:var(--ink)}
+  .trail,.tools{display:flex;align-items:center;gap:6px;min-width:0;white-space:nowrap}
+  .tools{flex:none}
+  .bar .live{color:var(--accent)}
+  .trail{position:relative;flex:1;overflow-x:auto;scrollbar-width:none;padding-left:9px}
+  .trail::before{content:'';position:absolute;left:0;top:50%;transform:translateY(-50%);height:15px;border-left:1px solid var(--line-strong)}
+  .crumb{min-width:0;max-width:130px;overflow:hidden;text-overflow:ellipsis;font-size:13px;color:var(--ink-2);padding:4px;border-radius:6px}
   .crumb:hover{color:var(--ink);background:color-mix(in srgb,var(--ink) 7%,transparent)}
   .sep{color:var(--ink-3)}
-  .name{background:none;border:none;color:var(--ink);font-size:19px;min-width:110px;flex:1;width:12%;height:32px;line-height:24px;padding:6px 6px 2px;border-radius:6px;text-overflow:ellipsis}
+  .name{background:none;border:none;color:var(--ink-2);font:600 15px var(--font-display);min-width:min(90px,100%);flex:1;width:12%;height:26px;padding:1px 4px 0;border-radius:6px;text-overflow:ellipsis}
+  .map-body{position:relative;flex:1;min-height:0;display:flex}
+  .workspace{container:stage/inline-size;position:relative;flex:1;min-width:0;overflow:hidden}
+  @container cartography (max-width:825px){
+    .bar,.tools{gap:3px}
+    .bar{padding-inline:8px}
+    .caption{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;white-space:nowrap}
+  }
+  @container cartography (max-width:530px){
+    .bar h1{display:none}
+    .bar .btn{padding-inline:7px}
+    .bar .tools{min-width:0}
+  }
   .note-picker{position:absolute;top:calc(100% + 6px);right:0;display:grid;gap:4px;padding:10px;width:min(320px,100%);max-height:55cqh;overflow:auto;background:var(--bg-raised);color:var(--ink)}
   .note-picker div,.note-picker .tool{display:flex;align-items:center;justify-content:space-between;gap:6px}
   .note-picker .tool{text-align:left;white-space:normal;overflow-wrap:anywhere}
@@ -1844,10 +2070,6 @@
   .name:focus{outline:1px solid var(--line-strong)}
   .tool{display:flex;align-items:center;gap:5px;font:500 14px var(--font-ui);color:var(--ink);padding:6px 11px;border-radius:6px}
   .tool:hover:not(:disabled){background:color-mix(in srgb,var(--ink) 9%,transparent)}
-  .tool.on{background:var(--accent);color:var(--accent-ink)}
-  .tool.on:hover:not(:disabled){background:var(--accent)}
-  .tool:disabled{opacity:.45}
-  .tool.more{padding-inline:9px;font-size:17px;line-height:1.2}
   .placement{overflow:hidden;text-overflow:ellipsis;color:var(--accent);margin-right:8px}
 
   .stage{position:absolute;inset:0;cursor:grab;touch-action:none;overflow:hidden}
@@ -1867,31 +2089,21 @@
   .editing .pin{cursor:crosshair}
   .unlocked .pin{cursor:move}
   .unlocked .pin .seal{outline:2px dashed var(--on-art);outline-offset:2px}
-  .pin.major .seal{box-shadow:0 0 0 2px var(--chart-ink),0 3px 8px #0008}
   .pin:is(:hover,:focus-visible,.sel) .seal{outline:3px solid var(--accent);outline-offset:1px}
   /* A place you can go into has a second ring. */
   .pin.nested .seal{box-shadow:0 0 0 2px var(--pc),0 0 0 4px var(--on-art),0 3px 8px #0009}
   .pin.secret .seal{border-style:dashed;opacity:.86}
   .pin.rumour::after{content:'?';position:absolute;left:calc(var(--size)*.28);bottom:calc(var(--size)*.72);width:15px;font:700 11px/15px var(--font-ui);text-align:center;border-radius:50%;background:var(--chart-paper);color:var(--chart-ink)}
   .pin.small .seal{border-width:1.5px}
-  .pin.small.major .seal{box-shadow:0 0 0 1px var(--chart-ink)}
   /* A small marker still gives the pointer something to hit. */
   .pin.small::before{content:'';position:absolute;left:-11px;top:-11px;width:22px;height:22px}
-  .pin.quiet:not(:hover,:focus-visible) .pl,.pin:has(.peek) .pl{visibility:hidden}
+  .pin.quiet:not(:hover,:focus-visible) .pl{visibility:hidden}
   .pin.sel{z-index:2}
   .pin:hover,.pin:focus-visible{z-index:3}
   .crowd{position:absolute;z-index:1;left:calc(var(--size)*.5 - 5px);bottom:calc(var(--size)*.78);font:650 11px/18px var(--font-ui);min-width:18px;padding:0 5px;text-align:center;border-radius:9px;background:var(--chart-paper);color:var(--chart-ink)}
   .pin.small .crowd{left:5px;bottom:8px}
   .crowd:hover{background:var(--accent);color:var(--accent-ink)}
 
-  .peek{position:absolute;left:calc(var(--size)*.5 + 14px);top:calc(var(--size)*-1 - 14px);width:262px;text-align:left;pointer-events:none;z-index:3;overflow:hidden;
-    color:var(--ink);background:var(--bg-raised);border:1px solid var(--line-strong);border-radius:max(8px,var(--radius));box-shadow:0 8px 26px #0006;font:13.5px/1.45 var(--font-ui);overflow-wrap:anywhere}
-  .peek.north{top:auto;bottom:-14px}
-  .peek.west{left:auto;right:calc(var(--size)*.5 + 14px)}
-  .peek-body{display:grid;gap:6px;padding:0 14px 12px}
-  .peek-body:empty{display:none}
-  .gist{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-clamp:3;overflow:hidden}
-  .peek em{font-style:normal;color:var(--ink-2)}
 
   .tag,.camp{position:absolute;pointer-events:none;white-space:nowrap;font:600 13px/1.3 var(--font-display);padding:2px 9px;border-radius:99px;background:var(--chart-paper);color:var(--chart-ink)}
   .tag.big{z-index:3;font-size:15px;padding:5px 12px;text-align:center}
@@ -1914,7 +2126,7 @@
   .line input[type=range]{accent-color:var(--accent)}
   .found-spot{position:absolute;z-index:2;width:26px;height:26px;border:3px solid var(--accent);border-radius:50%;box-shadow:0 0 0 2px var(--on-art),inset 0 0 0 2px var(--on-art);pointer-events:none}
   .brush{fill:color-mix(in srgb,var(--on-art) 16%,transparent);stroke:var(--on-art)}
-  .brush.cover{fill:#0003;stroke-dasharray:none}
+  .brush.cover{fill:#0003;stroke-dasharray:6 4}
   .area-name .danger[data-danger=safe]{color:#d6efc8}
   .area-name .danger[data-danger=risky]{color:#ffd98a}
   .area-name .danger[data-danger=deadly]{color:#ffb3a1}
@@ -1925,14 +2137,14 @@
   .pin.targeted{z-index:3}
   .pin.targeted .seal{outline:3px solid var(--accent);outline-offset:3px}
   .party-mark{position:absolute;z-index:2;width:0;height:0;transform-origin:0 0;cursor:grab;touch-action:none}
-  .party-mark :global(.party-standard){position:absolute;left:calc(-6px*var(--flag));bottom:calc(-3px*var(--flag));filter:drop-shadow(0 2px 3px #0007)}
+  .party-mark :global(.party-pin){position:absolute;left:0;bottom:0;transform:translate(-50%,2%);filter:drop-shadow(0 2px 3px #0007)}
   .party-mark:focus-visible{outline:none}
-  .party-mark:is(:hover,:focus-visible) :global(.party-standard path:nth-of-type(1)){stroke:var(--brass)}
+  .party-mark:is(:hover,:focus-visible) :global(.party-pin path:nth-of-type(1)){stroke:var(--brass)}
   .party-mark.lifted{cursor:grabbing;z-index:4}.party-mark.lifted .haul{pointer-events:none}
   .party-mark.ghost{pointer-events:none;opacity:.75;z-index:4}
-  .flag{display:flex;margin:-4px 0 -4px -5px;padding:2px;cursor:grab;touch-action:none;border-radius:var(--radius-sm)}
-  .flag:hover{background:color-mix(in srgb,var(--accent) 16%,transparent)}
-  .flag:active{cursor:grabbing}
+  .party-handle{display:flex;margin:-4px 0 -4px -5px;padding:2px;cursor:grab;touch-action:none;border-radius:var(--radius-sm)}
+  .party-handle:hover{background:color-mix(in srgb,var(--accent) 16%,transparent)}
+  .party-handle:active{cursor:grabbing}
   .ask{position:absolute;z-index:8;width:max-content;max-width:min(360px,calc(100% - 28px));translate:-50% -100%;display:grid;gap:7px;padding:12px 14px;font:13px var(--font-ui)}
   .ask.under{translate:-50% 0}
   .ask strong{font:600 17px/1.25 var(--font-display);overflow-wrap:anywhere}
@@ -1940,14 +2152,15 @@
   .ask small{color:var(--ink-2);font-size:13px}
   .haul{position:absolute;left:14px;top:8px;white-space:nowrap;border-radius:8px;background:var(--chart-paper);color:var(--chart-ink);padding:5px 11px;font:600 14.5px/1.3 var(--font-ui);text-align:left}
   .haul small{display:block;font:13px var(--font-ui)}
-  .trek-hit{fill:none;stroke:transparent;stroke-linecap:round;pointer-events:stroke;cursor:pointer}
+  .trek-hit,.trail-hit{fill:none;stroke:transparent;stroke-linecap:round;stroke-linejoin:round;pointer-events:stroke}
+  .trek-hit{cursor:pointer}
   .trek{fill:none;stroke:var(--route-ink);stroke-linecap:round}
 
   .card{--heading-margin:-14px -16px 5px;position:absolute;z-index:6;width:min(320px,calc(100% - 28px));max-height:calc(100% - var(--bar-height) - 68px);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:14px 16px;display:flex;flex-direction:column;gap:8px}
   .card>*{flex-shrink:0}
   .card.side{top:var(--bar-height);right:14px}
-  .card.place{z-index:7;background:color-mix(in srgb,var(--bg-raised) 96%,transparent)}
-  .card.docked{top:auto;bottom:64px;left:14px;max-height:55%}
+  .card.place{z-index:7;width:min(340px,calc(100% - 28px));background:color-mix(in srgb,var(--bg-raised) 96%,transparent)}
+  .card.docked{top:auto;bottom:64px;left:auto;right:12px;max-width:calc(100% - 84px);max-height:70%}
   .card h3{margin:0;font-size:21px;padding-right:52px;overflow-wrap:anywhere}
   .card .label{margin:0}
   .card-head{margin:-14px -16px 0}
@@ -1955,6 +2168,8 @@
   .corner button{color:var(--ink);background:var(--bg-raised);border-radius:50%;width:27px;height:27px;display:grid;place-items:center}
   .corner button:hover{background:var(--bg-input);color:var(--accent)}
   .section-head,.row,.sw,.line,.check{display:flex;align-items:center;gap:8px}
+  .settings .section-head{justify-content:space-between}
+  .settings .section-head select{width:52%}
   .section-head h3{flex:1;padding:0}
   .hide-tools{margin-left:auto}
   .row{flex-wrap:wrap;gap:6px;margin-top:4px}
@@ -1963,29 +2178,65 @@
   .line .input{width:62%;height:31px;padding:0 8px;font-size:13px}
   .check{cursor:pointer}
   .check input{accent-color:var(--accent)}
-  .extra{border-block:1px solid var(--line);padding:8px 0;display:block}
-  .extra summary{cursor:pointer;font:14px var(--font-ui);color:var(--ink-2)}
-  .extra>*+*,.place .nested>*+*{margin-top:9px}
-  .place .nested{padding-block:9px;border-block:1px solid var(--line)}
+  .cap{display:block;margin-bottom:6px;font:600 12.5px var(--font-ui);color:var(--ink-2)}
+  .sight{padding:2px 0 6px}
+  .sight small{display:block;margin-top:7px}
+  .views{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  .views button{display:grid;gap:6px;padding:4px 4px 7px;border:1px solid var(--line-strong);border-radius:var(--radius-sm);font:500 12px var(--font-ui);text-align:center;color:var(--ink-2)}
+  .views button[aria-pressed=true]{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent);background:var(--accent-soft);color:var(--ink);font-weight:600}
+  .view{position:relative;height:62px;overflow:hidden;display:grid;align-content:center;justify-items:center;gap:3px;border-radius:calc(var(--radius-sm)*.6);background:var(--bg-input)}
+  .view img{position:absolute;max-width:none}
+  .view i{position:relative;width:11px;height:11px;border-radius:50%;border:2px solid var(--on-art)}
+  .view b{position:relative;max-width:92%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:1px 7px;border-radius:99px;font:600 10.5px/1.4 var(--font-display);background:var(--chart-paper);color:var(--chart-ink)}
+  .view .unknown{padding:0;width:22px;font-size:14px;line-height:22px}
+  .views button:hover,.forms button:hover,.auto:hover{background:var(--accent-soft)}
+  .place .nested{padding:0;border-top:1px solid var(--line)}
+  .place .nested+.nested{margin-top:-8px}
+  .place .nested[open]{padding-bottom:13px}
+  .nested>.cap{margin-top:12px}
+  .nested>summary+.cap{margin-top:3px}
+  .nested>:is(small,.input,.btn,.line){margin-top:9px}
+  .place .nested>summary+small{margin-top:-2px}
+  .nested>small{display:block;font:12.5px/1.45 var(--font-ui);color:var(--ink-2)}
   .nested>.btn{width:100%}
-  .nested+.battles{border-top:0}
-  .battles>.input{width:100%;height:31px;padding:0 8px;font-size:13px}
+  .nested>.input{width:100%;height:31px;padding:0 8px;font-size:13px}
+  .nested .line{font-size:13px;min-height:31px}
+  .nested .line .input{width:56%}
+  .mini{flex:none;width:24px;height:24px;display:grid;place-items:center;border-radius:50%;color:var(--on-art)}
+  .mini[data-ink=dark]{color:var(--binding)}
+  .forms{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
+  .forms button,.auto{border:1px solid var(--line-strong);border-radius:var(--radius-sm);font:500 12px var(--font-ui);color:var(--ink-2)}
+  .forms button{display:grid;place-items:center;align-content:center;gap:5px;height:46px}
+  .forms i{width:14px;height:14px;border:2px solid currentColor;border-radius:50%}
+  .forms .drop{border-bottom-left-radius:0;transform:rotate(-45deg)}
+  .forms .shield{border-radius:2px 2px 8px 8px}
+  .forms .dot{background:currentColor;transform:scale(.56)}
+  .forms [aria-pressed=true],.place .auto.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
   .battles .line span{min-width:0;overflow-wrap:anywhere}
   .battle{display:flex;align-items:center;gap:7px;width:100%;justify-content:flex-start;text-align:left}
   .battle span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .place .nested summary,.place .marker summary{display:flex;align-items:center;gap:7px;cursor:pointer;font:500 13px var(--font-ui);color:var(--ink);overflow-wrap:anywhere}
-  .place summary :global(svg:last-child){margin-left:auto;flex:none}
-  .place [open] summary :global(svg:last-child){transform:rotate(180deg)}
+  .place .nested summary{display:flex;align-items:center;gap:9px;min-height:42px;cursor:pointer;list-style:none;font:550 13.5px var(--font-ui);color:var(--ink)}
+  .place summary:hover{color:var(--accent)}
+  .place summary>:global(svg){flex:none}
+  .place summary>:global(svg:first-child){width:24px;color:var(--accent)}
+  .place summary em{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right;font:400 12.5px var(--font-ui);color:var(--ink-2)}
+  .place [open]>summary>:global(svg:last-child){transform:rotate(180deg)}
+  .place [open]>summary em{visibility:hidden}
   .actions{justify-content:space-between}
+  /* Always in reach, however much is open above it. */
+  .place .actions{position:sticky;z-index:1;bottom:-14px;margin:-8px -16px -14px;padding:10px 16px 12px;border-top:1px solid var(--line);background:var(--bg-raised)}
   .actions .primary{min-width:74px}
-  .marks{display:flex;flex-wrap:wrap;gap:2px}
-  .marks button{padding:5px;color:var(--ink);border-radius:5px;font-size:13px}
-  .marks button.on,.marks button:hover{color:var(--accent);background:var(--bg-input)}
+  .marks{display:grid;grid-template-columns:repeat(9,1fr);gap:2px}
+  .marks button{display:grid;place-items:center;height:31px;color:var(--ink);border-radius:var(--radius-sm)}
+  .marks .auto{grid-column:span 2;font-size:12px}
+  .sw .auto{height:24px;padding:0 9px}
+  .marks button:hover{color:var(--accent);background:var(--bg-input)}
+  .marks button.on{color:var(--accent-ink);background:var(--accent)}
   .sw{gap:6px}
   .s{width:22px;height:22px;border-radius:50%;border:1px solid var(--line-strong);display:grid;place-items:center;color:var(--ink-3)}
   .s.on{outline:2px solid var(--ink);outline-offset:2px}
   .sw input[type=color]{width:30px;height:22px;padding:0;border:1px solid var(--line-strong);background:none}
-  .settings label,.settings small,.territories label,.pace label{font:13px var(--font-ui);color:var(--ink-2)}
+  .settings label,.territories label,.pace label{font:13px var(--font-ui);color:var(--ink-2)}
   .settings label .input,.settings>label input,.territories .input,.pace .input{width:100%;margin-block:4px}
   .card p{font:14px/1.45 var(--font-ui);margin:0;color:var(--ink-2)}
   .routes strong{font:600 20px var(--font-display);color:var(--accent)}
@@ -2012,25 +2263,18 @@
 
   .door{position:absolute;z-index:5;left:50%;top:calc(var(--bar-height) + 4px);transform:translateX(-50%);padding:8px 16px;font:600 14px var(--font-ui)}
   .door:hover{background:var(--accent);color:var(--accent-ink)}
-  .foot{position:absolute;z-index:4;bottom:14px;left:14px;max-width:calc(100% - 300px - var(--pet-clearance,14px))}
+  .foot{position:absolute;z-index:4;bottom:12px;left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 430px);pointer-events:none}
+  .foot>*{pointer-events:auto}
   .strip{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:6px 8px 6px 13px;min-height:40px;font:14px var(--font-ui)}
   .finding{width:min(380px,100%);padding:12px 16px;display:grid;gap:4px}
   .finding small{color:var(--ink-2);font:13px var(--font-ui)}
   .finding strong{font:600 21px/1.2 var(--font-display)}
   .finding p{margin:0;font:15px/1.45 var(--font-ui)}
-  .pair{display:flex;border:1px solid var(--line-strong);border-radius:6px;overflow:hidden}
-  .pair button{padding:5px 10px;font:13.5px var(--font-ui);color:var(--ink)}
-  .pair button.on{background:var(--accent);color:var(--accent-ink)}
-  .size{display:flex;align-items:center;gap:8px}
-  .size input{width:96px;accent-color:var(--accent)}
   .where{min-width:0;font:600 14.5px var(--font-ui);color:inherit;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-right:6px}
   button.where:hover{text-decoration:underline}
   .where i{font-style:normal;margin:0 6px;opacity:.6}
   .dock{position:absolute;z-index:5;bottom:14px;right:var(--pet-clearance,14px);display:flex;align-items:center;gap:2px;padding:4px 6px;min-height:40px}
   .dock.aired{bottom:84px}
-  .dock button{padding:7px;border-radius:6px;color:var(--ink)}
-  .dock button:hover{background:color-mix(in srgb,var(--ink) 9%,transparent)}
-  .dock .zoom{font-size:13px;min-width:50px;font-variant-numeric:tabular-nums}
   .dock{--rose-ground:var(--bg-raised)}
   .scale{font:500 12.5px/1.2 var(--font-ui);text-align:center;white-space:nowrap;margin:0 10px 0 8px}
   .scale span{display:block;height:5px;border:solid currentColor;border-width:0 1.5px 1.5px;margin-top:1px}
@@ -2039,12 +2283,13 @@
   .empty h2{margin:0}
   .empty p{margin:0 0 8px;color:var(--ink-2)}
 
-  @container (max-width:760px){
-    .tools{flex-wrap:wrap;justify-content:flex-end}
+  @container stage (max-width:950px){.foot{left:72px;bottom:64px;transform:none;max-width:calc(100% - 90px)}}
+  @container stage (max-width:760px){
       .tool{padding-inline:8px;font-size:13px}
-    .foot{bottom:62px;max-width:calc(100% - 28px)}
+    .foot{bottom:62px;max-width:calc(100% - 86px)}
     .card{max-height:calc(100% - var(--bar-height) - 120px)}
-    .card.docked{bottom:114px}
+    .card.docked{bottom:64px}
     .dock .scale{display:none}
+    .dock.noCompass{display:none}
   }
 </style>

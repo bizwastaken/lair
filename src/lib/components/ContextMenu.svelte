@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The right-click menu: the wheel's frosted glass in the shape of an ordinary menu.
+  // Shared right-click menu, including keyboard navigation and submenus.
   // It is a popover so that it shows above other popovers, such as the Modules panel.
   // It opens out of the pointer. Movement is decoration only: a row lights up, and a side menu opens, at once.
   import { tick } from 'svelte';
@@ -83,7 +83,13 @@
       light(level, step(list.map((r) => !r.disabled), from, by));
     };
     const inRow = !level && open.items.some((r) => it && r.quick?.includes(it));
-    if (e.key === 'Escape') closeMenu();
+    // A tool menu can be toggled from the keyboard. Let the map handle its tool shortcuts.
+    const key = !e.altKey && !e.ctrlKey && !e.metaKey ? e.key.toUpperCase() : '';
+    if (open.toggle && key && key !== open.toggle && open.items.some(row => row.hint === key)) {
+      closeMenu();
+      return;
+    }
+    if (e.key === 'Escape' || key === open.toggle) closeMenu();
     else if (e.key === 'ArrowDown' || (e.key === 'Tab' && !e.shiftKey)) go(1);
     else if (e.key === 'ArrowUp' || e.key === 'Tab') go(-1);
     else if (e.key === 'Home') go(1, -1);

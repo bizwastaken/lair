@@ -11,8 +11,19 @@ test('Style Settings preserves existing campaign choices',()=>{
   assert.equal(campaignStyle({pageStyle:'parchment'}).theme,'light');
   assert.equal(campaignStyle({pageStyle:'codex'}).theme,'light');
   assert.equal(campaignStyle({pageStyle:'wayfarer',palette:'tavern'}).theme,'parchment');
+  assert.equal(campaignStyle({styleV1:{theme:'dark'}}).callouts,'tint');
+  assert.equal(campaignStyle({styleV1:{callouts:'ruled'}}).callouts,'ruled');
   // Choices that were taken out are dropped, and the rest of the look stays.
   assert.deepEqual(campaignStyle({styleV1:{...defaults,theme:'dark',palette:'dungeon',mono:true,scroll:16,tabs:'bottom'}}),{...defaults,theme:'dark',palette:'dungeon'});
+});
+
+test('Page banners stay in every appearance unless they are hidden',()=>{
+  for(const theme of ['parchment','light','dark']){
+    // "Follow theme" was the old default and showed banners only in Parchment.
+    assert.equal(campaignStyle({styleV1:{...defaults,theme,artwork:'theme'}}).artwork,'always');
+    assert.equal(campaignStyle({styleV1:{...defaults,theme,artwork:'never'}}).artwork,'never');
+  }
+  assert.equal(campaignStyle({pageStyle:'dark'}).artwork,'always');
 });
 
 test('Style imports whitelist settings, bound numeric controls and never load CSS',()=>{

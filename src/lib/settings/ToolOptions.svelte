@@ -39,11 +39,13 @@
   <div class="options" id={uid} popover="auto" role="dialog" aria-label={module.name+' options'} bind:this={panel}
     onbeforetoggle={e=>{if(e.newState==='open'){open=true;place()}}} ontoggle={e=>open=e.newState==='open'}>
     {#if open}
-      <h2>{module.name} options</h2>
+      <header><h2><Icon name={module.icon} size={17}/>{module.name}</h2>
+        <button class="btn icon small ghost" aria-label="Close options" onclick={()=>panel?.hidePopover()}><Icon name="x" size={15}/></button>
+      </header>
       <div class="rows"><ToolRows id={module.id}/></div>
       <footer>
         <button class="btn small ghost" disabled={!options.some(changed)} onclick={()=>saveOptions(options.filter(changed).map(o=>[o,usualOf(o)]))}>Reset</button>
-        <button class="btn small" onclick={settings}>More in Settings</button>
+        <button class="btn small" onclick={settings}>All settings <Icon name="chevron-right" size={13}/></button>
       </footer>
     {/if}
   </div>
@@ -56,9 +58,12 @@
   .small:hover,.glyph:hover,[aria-expanded=true]{color:var(--accent);background:var(--accent-soft)}
   .options{position:fixed;inset:auto;margin:0;padding:0;overflow:hidden;color:var(--ink);background:var(--bg-note);border:1px solid var(--line-strong);border-radius:var(--radius);box-shadow:var(--shadow);font:13px var(--font-ui);text-align:left}
   .options:popover-open{display:flex;flex-direction:column}
-  h2{flex:none;margin:0;padding:14px 16px 10px;font:600 19px/1.1 var(--font-display);color:var(--h1)}
-  .rows{flex:1;min-height:0;overflow-y:auto;padding:0 16px}
-  .rows :global(h3){margin:14px 0 4px;font:600 15px var(--font-display);color:var(--h2)}
+  header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;border-bottom:1px solid var(--line)}
+  h2{display:flex;align-items:center;gap:9px;margin:0;font:600 19px/1.1 var(--font-display);color:var(--h1)}
+  .rows{flex:1;min-height:0;overflow-y:auto;padding:14px 16px 0;container-type:inline-size;overscroll-behavior:contain}
+  .rows :global(.group){margin-bottom:14px}
+  .rows :global(.group>h3){margin:0 0 6px;font:600 15px var(--font-display);color:var(--h2)}
+  .rows :global(.plate){padding:0 12px}
   .rows :global(.row){padding:9px 0;font-size:13px;gap:6px 14px}
   .rows :global(.row .name){flex:1 1 150px}
   .rows :global(.row .name small){font-size:12px}

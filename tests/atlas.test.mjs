@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {ancestors,blockedMaps,landmark,validBorder,labelPoint,restoreCamera} from '../src/lib/maps/atlas.ts';
+import {ancestors,blockedMaps,landmark,validBorder,labelPoint,fitCamera,restoreCamera} from '../src/lib/maps/atlas.ts';
 import {journey,walking,validPace,linkStops,followPins} from '../src/lib/maps/routes.ts';
 
 const edge=(id,...children)=>({id,name:id,pins:children.map(map=>({map}))});
@@ -61,4 +61,14 @@ test('stops follow their pin, and only rough stretches slow the journey',()=>{
   assert.equal(journey(routes[0].points,1,scale,pace),'3 days 4 hr');
   followPins(routes,[]);
   assert.deepEqual(routes[0].points[1],{x:.25,y:0});
+});
+
+test('a fitted map fills the new viewport, while a panned map keeps its focal point',()=>{
+  const image={w:2000,h:1000},room={w:1000,h:800};
+  const fit=fitCamera(image,room);
+  assert.deepEqual(fit,{x:30,y:165,k:.47});
+  const tall=fitCamera(image,{w:1600,h:600});
+  assert.deepEqual(restoreCamera({...fit,...room},1600,600,image),tall);
+  assert.deepEqual(restoreCamera({x:70,y:148.5,k:.457,...room},1600,600,image),tall);
+  assert.deepEqual(restoreCamera({...fit,...room,x:0},1600,600,image),{x:300,y:65,k:.47});
 });

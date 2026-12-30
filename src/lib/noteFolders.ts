@@ -32,10 +32,13 @@ const sections:Record<string,Record<string,string[]>>={
     Gods:['Deity'],
   },
   item:{Equipment:['Weapon','Armor'],Treasures:['Artifact','Wondrous'],Supplies:['Potion','Consumable','Mundane'],Spells:['Spell']},
-  faction:{Guilds:['Guild'],Orders:['Order'],Cults:['Cult'],Houses:['Noble House'],Families:['Family'],Tribes:['Tribe'],Crews:['Crew'],Governments:['Government']},
+  faction:{Guilds:['Guild'],Orders:['Order'],Cults:['Cult'],Houses:['Noble House'],Families:['Family'],Tribes:['Tribe'],Crews:['Crew'],Governments:['Government'],
+    Schools:['School'],Societies:['Society'],Churches:['Church'],Covens:['Coven'],Military:['Military'],Rebellions:['Rebellion']},
   quest:{Main:['Main'],Side:['Side'],Personal:['Personal']},
-  creature:{Beasts:['Beast'],Spirits:['Spirit'],Monstrosities:['Monstrosity'],Undead:['Undead'],Humanoids:['Humanoid']},
-  event:{Milestones:['Quest','Coronation'],Battles:['Battle','War'],Festivals:['Festival'],Prophecies:['Prophecy'],Disasters:['Disaster'],Periods:['Era','Reign']},
+  creature:{Aberrations:['Aberration'],Beasts:['Beast'],Celestials:['Celestial'],Constructs:['Construct'],Dragons:['Dragon'],
+    Elementals:['Elemental'],Fey:['Fey'],Fiends:['Fiend'],Giants:['Giant'],Humanoids:['Humanoid'],Monstrosities:['Monstrosity'],
+    Oozes:['Ooze'],Plants:['Plant'],Spirits:['Spirit'],Undead:['Undead']},
+  event:{Milestones:['Milestone','Quest','Coronation'],Battles:['Battle','War'],Festivals:['Festival'],Prophecies:['Prophecy'],Disasters:['Disaster'],Periods:['Era','Reign']},
   notepad:{Ideas:['Idea'],Clues:['Clue'],Rumours:['Rumour'],Reminders:['Reminder']},
 };
 const fallback:Record<string,string[]>={species:['Ancestry','Lineage','Culture']};
@@ -49,6 +52,12 @@ export const characterGroup = (s:string) => !s || legacyRole(s) ? 'NPC' : s;
 export function characterFolder(kind:string){
   const key=kind.trim().toLowerCase();
   return Object.entries(sections.character).find(([,kinds])=>kinds.some(k=>k.toLowerCase()===key))?.[0]??kind;
+}
+
+/** The Atlas folder a kind of place is created from. Kinds the DM added have their own. */
+export function placeSection(kind:string){
+  const key=kind.trim().toLowerCase();
+  return Object.entries(sections.location).find(([,kinds])=>kinds.some(k=>k.toLowerCase()===key))?.[0]??kind;
 }
 
 export const sessionCategory=(s:string)=>/^(preparation|prep|recap|interlude)$/i.test(s.trim());
@@ -73,9 +82,8 @@ export function foldersFor(key:string,type:PageType,pages:PageSummary[],party=fa
   for(const kind of remaining.values())list.push({label:kind,kinds:[kind]});
   if(!list.length)list.push({label:'General',kinds:['']});
   else if(pages.some(p=>!group(p.subtype)))list.push({label:'Unsorted',kinds:['']});
-  const ids=new Set(pages.map(p=>p.id));
-  const roots=pages.filter(p=>!p.parent_id||!ids.has(p.parent_id));
-  return list.map(f=>({...f,pages:roots.filter(p=>f.kinds.some(k=>k.toLowerCase()===(group(p.subtype)||'').toLowerCase()))}));
+  // Every note sits in the folder for its kind. What it belongs to is on its own page, not in this list.
+  return list.map(f=>({...f,pages:pages.filter(p=>f.kinds.some(k=>k.toLowerCase()===(group(p.subtype)||'').toLowerCase()))}));
 }
 
 // Only offer actual destinations. Unsorted is for notes that predate a kind.

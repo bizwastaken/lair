@@ -1,14 +1,17 @@
 import type {PageSummary} from './types';
 import {extractLinks} from './links.ts';
-import {groups,type Kind,type Thread} from './threads.ts';
+import {groups,noteKey,type Kind,type Thread} from './threads.ts';
 
 // Replies to threads. Open threads are read from the notes, so only what the DM
 // writes here is stored (setting `threadLogV1`), keyed by the thread's own key.
 export const LOG_KEY='threadLogV1';
-export const topicGroups={Thread:['Your threads','message-square'],...groups} as const;
-export type TopicKind=Kind|'Thread';
+export const topicGroups=groups;
+export type TopicKind=Kind;
 export interface Post {id:string;at:number;day:string;text:string;edited?:boolean}
-export interface Log {title:string;kind:TopicKind;note?:string;at:number;posts:Post[]}
+export interface Step {text:string;done:boolean}
+/** Extras a thread started here can hold. One with a note keeps them in the note. */
+export interface Details {giver?:string;reward?:string;known?:boolean;steps?:Step[]}
+export interface Log extends Details {title:string;kind:TopicKind;note?:string;at:number;posts:Post[]}
 export type Logs=Record<string,Log>;
 export interface Topic {
   key:string;
@@ -25,7 +28,10 @@ export interface Topic {
   /** The note no longer lists this line, but its replies are kept. */
   gone:boolean;
   source?:Thread;
+  /** Whether the players know about it. */
+  known:boolean;
 }
+const started=(key:string)=>key.startsWith('own:');
 
 const last=(posts:Post[])=>posts.at(-1)?.at??0;
 
@@ -35,15 +41,15 @@ export function buildTopics(threads:Thread[],logs:Logs,pages:ReadonlyMap<string,
   const topics:Topic[]=threads.map(t=>{
     const posts=logs[t.key]?.posts??[];
     return {key:t.key,kind:t.kind,title:t.text,detail:t.detail,note:t.note,days:t.days,posts,
-      active:Math.max(last(posts),t.note.updated),own:false,gone:false,source:t};
+      active:Math.max(last(posts),t.note.updated),own:false,gone:false,source:t,known:!!t.own?.known};
   });
   for(const [key,log] of Object.entries(logs)){
     if(found.has(key))continue;
-    const own=log.kind==='Thread';
+    const own=started(key);
     if(!own&&(!loaded||!log.posts.length))continue;
     const note=log.note?pages.get(log.note):undefined;
-    topics.push({key,kind:log.kind,title:log.title,detail:note?.title??'',note,posts:log.posts,
-      active:Math.max(last(log.posts),log.at),own,gone:!own});
+    topics.push({key,kind:log.kind in topicGroups?log.kind:'Thread',title:log.title,detail:note?.title??'',note,posts:log.posts,
+      active:Math.max(last(log.posts),log.at),own,gone:!own,known:!!log.known});
   }
   // Events stay in date order. Everything else puts the latest activity first.
   return topics.sort((a,b)=>(a.days??Infinity)-(b.days??Infinity)||b.active-a.active||a.title.localeCompare(b.title));
@@ -65,8 +71,24 @@ export function removePost(logs:Logs,key:string,id:string):Logs{
   const log=logs[key];
   if(!log)return logs;
   const posts=log.posts.filter(p=>p.id!==id);
-  if(posts.length||log.kind==='Thread')return {...logs,[key]:{...log,posts}};
+  if(posts.length||started(key))return {...logs,[key]:{...log,posts}};
   return removeThread(logs,key);
+}
+export function setDetails(logs:Logs,key:string,details:Details):Logs{
+  const log=logs[key];
+  if(!log)return logs;
+  const next:Log={...log,...details};
+  // Nothing filled in leaves nothing behind.
+  if(!next.giver)delete next.giver;
+  if(!next.reward)delete next.reward;
+  if(!next.known)delete next.known;
+  if(!next.steps?.length)delete next.steps;
+  return {...logs,[key]:next};
+}
+/** Its note holds the details from now on. The replies follow it there. */
+export function moveToNote(logs:Logs,key:string,note:string):Logs{
+  const {[key]:log,...rest}=logs;
+  return log?.posts.length?{...rest,[noteKey(note)]:{title:log.title,kind:'Thread',note,at:log.at,posts:log.posts}}:rest;
 }
 export function removeThread(logs:Logs,key:string):Logs{
   const next={...logs};

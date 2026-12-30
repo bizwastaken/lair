@@ -8,7 +8,7 @@ export interface NoteLink {
 }
 
 const buildings=/^(shop|tavern|temple|fortress|inn|building)$/i;
-const settlements=/^(town|city|village|hamlet|settlement|outpost|port)$/i;
+export const settlements=/^(town|city|village|hamlet|settlement|outpost|port)$/i;
 
 // Keep the stored edge in one direction regardless of which note the DM starts on.
 const pairs = [
@@ -64,7 +64,7 @@ function incoming(home:string,kind:string,source:PageSummary,keys:string[],child
     if(kind==='faction'&&(child||has('base','location','headquarters','settlement')))return 'Local factions';
     if(kind==='location'&&has('services','establishments','businesses'))return 'Part of';
     if(kind==='creature'&&has('habitat'))return 'Wildlife';
-    if(kind==='quest'&&has('location'))return 'Local quests';
+    if(kind==='quest'&&has('location'))return 'Local threads';
     if(kind==='event'&&has('location'))return 'Local events';
   }
   if(home==='character'){
@@ -72,7 +72,7 @@ function incoming(home:string,kind:string,source:PageSummary,keys:string[],child
     if(kind==='location'&&has('leaders','ruler'))return 'Territory';
     if(kind==='location'&&has('owner','proprietor'))return 'Properties';
     if(kind==='item'&&has('owner'))return 'Possessions';
-    if(kind==='quest'&&has('giver'))return 'Quests given';
+    if(kind==='quest'&&has('giver'))return 'Threads given';
     if(kind==='faction'&&has('leader','members'))return 'Affiliations';
   }
   if(home==='faction'){

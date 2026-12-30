@@ -53,6 +53,7 @@
       {label:pinned?'Unpin tab':'Pin tab',icon:'pin',run:()=>app.pinTab(id)},
       {label:pane==='main'?'Move to right pane':'Move to main pane',icon:'columns-2',run:()=>app.moveTab(id,destination)},
       {label:'Open in its own window',icon:'popout',run:()=>app.popNote(id)},
+      ...(app.lockedTabs.has(id)?[]:[{label:'Rename',icon:'pencil',run:()=>app.renameNote(id)}]),
       {sep:true},
       {label:'Close tab',icon:'x',disabled:pinned,run:()=>app.closeTab(id)},
       {label:'Close other tabs',icon:'layers',disabled:ids.length<2,run:()=>{

@@ -4,7 +4,7 @@ import {campaignStyle} from './styleSettings';
 // the actions below; all persistence goes through `api`.
 
 import {kindOf,type Kind} from './books';
-import {focusPane,noteKey} from './panes.svelte';
+import {detached,focusPane,noteKey} from './panes.svelte';
 import {askName} from './naming.svelte';
 import {askLinked} from './linking.svelte';
 import {relink, relinkText, unlinkable} from './links';
@@ -24,7 +24,8 @@ import { creationFolders } from './noteFolders';
 import { withPage } from './pageList';
 import { kindHelp } from './kindHelp';
 import { missingTypes, PARTY, sidebarGroups } from './categories';
-import { starterBody, missingAtlasKinds,missingCharacterKinds, cardTypeAdditions, cardTypeIds, PARTY_FIELDS, STARTER_TYPES } from './seed';
+import { starterBody, missingAtlasKinds,missingCharacterKinds, missingFactionKinds, missingCreatureKinds, cardTypeAdditions, cardTypeIds, questsToThreads, PARTY_FIELDS, STARTER_TYPES } from './seed';
+import { fewerDetails } from './props/retired';
 import { joinSections, splitSections, sessionDefaults, templateProps, templatesFor, type Template } from './templates';
 import { resolveCalendar, fmtIso, parseDate, parseYearly, yearlyIn, type Calendar, type GDate } from './calendar';
 
@@ -45,7 +46,7 @@ function newSidekick() {
 }
 
 export type View =
-  | { name: 'home'; board?: boolean; desk?: 'threads' }
+  | { name: 'home'; board?: boolean; desk?: 'threads'; /** Ask for the name of a new thread. */ start?: boolean }
   | { name: 'page'; id: string; edit?: boolean }
   | { name: 'type'; id: string; subtype?:string; folder?:string; find?:string }
   | { name: 'graph'; tab?: string; focus?: string }
@@ -54,11 +55,12 @@ export type View =
   | { name: 'boards' }
   | { name: 'board'; id: string }
   | { name:'notepad' }
-  | { name:'quests'; quest?:string }
   | { name: 'maps'; place?:string; list?:boolean }
   | { name: 'map'; id: string; via?:string[]; beside?:boolean; pin?:string; place?:string }
   | { name: 'table' }
   | { name: 'settings'; tab?: string };
+
+type MapView=Extract<View,{name:'map'|'maps'}>;
 
 class AppState {
   ready = $state(false);
@@ -75,8 +77,8 @@ class AppState {
   private modulesOff = $derived(readOff(this.settings.modulesOff,this.kind,this.settings.modulesOn));
   /** The settings window, and which page it shows. Null when closed. */
   settingsOpen = $state<{tab:string}|null>(null);
-  parchment = $derived(this.style.theme==='parchment');
-  paintings = $derived(this.style.artwork==='always'||(this.style.artwork==='theme'&&this.parchment));
+  /** Page banners show in Parchment, Light and Dark alike. Only hiding them in Appearance takes them away. */
+  paintings = $derived(this.style.artwork!=='never');
   types = $state<PageType[]>([]);
   /** Replace the list or a note in it, never change one in place: a big campaign is slow to watch field by field. */
   pages = $state.raw<PageSummary[]>([]);
@@ -126,6 +128,24 @@ class AppState {
       if(await ready&&world===this.worldPath)await this.moveLinks(id,from,to);
     }).catch(()=>this.notify(`Some links to “${from}” could not be updated.`,'error'));
   }
+  /** Ask for another name for a note, wherever it is shown. Links to it follow. */
+  async renameNote(id:string){
+    const world=this.worldPath,note=this.pageById.get(id);
+    if(!note)return;
+    const type=this.typeById.get(note.type_id);
+    const to=await askName({kind:note.subtype||type?.name||'note',icon:type?.icon,note:true,rename:true,suggestion:note.title,self:id});
+    if(!to||world!==this.worldPath)return;
+    // An open note moves its own links, because its title may be half typed.
+    const open=this.editors.has(id);
+    let from='';
+    try{
+      await this.editNote(id,p=>{
+        if(p.title===to)return false;
+        from=p.title.trim();p.title=to;
+      });
+    }catch{return this.notify('Could not rename the note.','error')}
+    if(from&&!open)await this.followRename(id,from,to,Promise.resolve(true));
+  }
   private async moveLinks(id:string,from:string,to:string){
     // Capital letters make no difference to a link.
     if(from.toLowerCase()===to.toLowerCase())return;
@@ -171,6 +191,24 @@ class AppState {
     if(this.drafts.size)throw Error('Save your unsaved notes before switching campaigns.');
   }
   view = $state<View>({ name: 'home' });
+  // One live atlas. Detached navigation stays independent of the main window's history.
+  private mapWindow = $state<MapView>({name:'maps'});
+  cartography = $derived(detached.cartography ? this.mapWindow :
+    this.view.name==='maps'||this.view.name==='map' ? this.view : null);
+  popCartography(){
+    if(this.view.name!=='map'&&this.view.name!=='maps')return;
+    this.mapWindow=this.view;
+    this.navigate({name:'home'});
+  }
+  dockCartography(){
+    if(this.view.name!=='map'&&this.view.name!=='maps')this.rememberView();
+    this.navigate(this.mapWindow);
+    this.mapWindow={name:'maps'};
+  }
+  replaceMap(view:MapView){
+    if(detached.cartography)this.mapWindow=view;
+    else this.view=view;
+  }
   history = $state<View[]>([]);
   forwardStack = $state<View[]>([]);
   noteHistory = $state<{page?:string}|null>(null);
@@ -254,7 +292,7 @@ class AppState {
   splitPad: { id: string; append(text: string): Promise<Page> } | null = null;
   gallery = $state<null | {quick:true} | {
     quick:false; type:PageType; folders:ReturnType<typeof creationFolders>;
-    title?:string; template?:Template; blank?:boolean;
+    title?:string; template?:Template; blank?:boolean;inside?:string;
   }>(null);
   toast = $state<{ text: string; kind: 'info' | 'error' } | null>(null);
 
@@ -294,14 +332,16 @@ class AppState {
 
   customTemplates = $derived<Template[]>(((this.settings.templates as Template[]) ?? []).map((t) => ({ ...t, custom: true })));
 
-  templatesFor(typeId: string | null) {
+  removedTemplates = $derived((this.settings.removedTemplates as string[] | undefined) ?? []);
+  templatesFor(typeId: string | null, includeRemoved=false) {
     const ids=cardTypeIds(this.types);
-    return templatesFor(null,this.customTemplates).map(t=>{
+    return templatesFor(null,this.customTemplates).filter(t=>includeRemoved||t.custom||!this.removedTemplates.includes(t.id)).map(t=>{
       if(t.custom)return t;
       const id=ids.get(t.typeId)??t.typeId;
       const subtype=this.typeById.get(id)?.subtypes.find(s=>s.toLowerCase()===t.subtype?.toLowerCase())??t.subtype;
       return {...t,typeId:id,subtype,fields:t.fields?.map(f=>f.ref?{...f,ref:ids.get(f.ref)??f.ref}:f)};
-    }).filter(t=>!typeId||t.typeId===typeId);
+      // A one-shot is a single evening, so it has no session outlines beside the one-shot itself.
+    }).filter(t=>(!typeId||t.typeId===typeId)&&(includeRemoved||t.custom||this.kind!=='oneshot'||t.typeId!==ids.get('session')||t.id==='one-shot'));
   }
 
   quickCreate(){
@@ -309,11 +349,11 @@ class AppState {
     this.gallery={quick:true};
   }
 
-  chooseNote(typeId:string, options:{title?:string;folder?:string;template?:Template;blank?:boolean}={}){
+  chooseNote(typeId:string, options:{title?:string;folder?:string;template?:Template;blank?:boolean;inside?:string;only?:(folder:string)=>boolean}={}){
     const type=this.typeById.get(typeId);
     if(!type)return;
     const key=[...cardTypeIds(this.types)].find(([,id])=>id===typeId)?.[0]??typeId;
-    const folders=creationFolders(key,type,this.pages).filter(f=>!options.folder||f.label===options.folder);
+    const folders=creationFolders(key,type,this.pages).filter(f=>(!options.folder||f.label===options.folder)&&(!options.only||options.only(f.label)));
     this.paletteOpen=false;
     if(!folders.length){
       return options.template?this.createFrom(options.template,options.title):this.newPage(typeId,options.title);
@@ -328,20 +368,20 @@ class AppState {
     showTool('Templates');
   }
 
-  createFrom(t: Template, title = '', props: Record<string, unknown> = {}) {
-    return this.newPage(t.typeId, title, { subtype: t.subtype ?? '', body: t.body, props: {...sessionDefaults(t,fmtIso(this.today)), ...templateProps(t), ...props} });
+  createFrom(t: Template, title = '', props: Record<string, unknown> = {}, inside: string | null = null) {
+    return this.newPage(t.typeId, title, { subtype: t.subtype ?? '', body: t.body, props: {...sessionDefaults(t,fmtIso(this.today)), ...templateProps(t), ...props}, ...(inside?{parent_id:inside}:{}) });
   }
 
   /** A new party member from their template, wherever the button is. */
   newPartyMember(typeId = cardTypeIds(this.types).get('character') ?? 'character') {
-    const t = this.templatesFor(typeId).find((t) => t.subtype === 'Party member');
+    const t = this.templatesFor(typeId).find((t) => !t.custom && t.subtype === 'Party member');
     return t ? this.createFrom(t) : this.newPage(typeId, '', { subtype: 'Party member' });
   }
 
   /** A filled-in party member, saved without leaving the current page. */
   addPartyNote(title: string, props: Record<string, unknown>) {
     const typeId = cardTypeIds(this.types).get('character') ?? 'character';
-    const t = this.templatesFor(typeId).find((t) => t.subtype === 'Party member');
+    const t = this.templatesFor(typeId).find((t) => !t.custom && t.subtype === 'Party member');
     return this.savePage({ type_id: typeId, title, subtype: 'Party member', body: t?.body ?? starterBody(this.typeById.get(typeId), false), props: { ...(t ? templateProps(t) : {}), ...props } });
   }
 
@@ -349,14 +389,14 @@ class AppState {
   async saveTemplate(page: Page, name: string, keepText: boolean) {
     const body = keepText ? page.body : joinSections(splitSections(page.body).map((s) => ({ ...s, content: '' })));
     const t: Template = { id: `mine-${Date.now().toString(36)}`, name, typeId: page.type_id, subtype: page.subtype || undefined, description: `Saved from ${page.title}.`, body, fields: pageFields(page), custom: true };
-    const list = ((this.settings.templates as Template[]) ?? []).concat(t);
-    await this.setSetting('templates', list);
-    this.notify(`Saved “${name}” to your templates.`);
+    await this.storeTemplate(t);
   }
 
-  /** Say what one of your own templates is for. */
-  async explainTemplate(id: string, description: string) {
-    await this.setSetting('templates', ((this.settings.templates as Template[]) ?? []).map((t) => (t.id === id ? { ...t, description: description.trim() } : t)));
+  async storeTemplate(t:Template){
+    const existing=this.customTemplates.some(row=>row.id===t.id);
+    const list=existing?this.customTemplates.map(row=>row.id===t.id?t:row):[...this.customTemplates,t];
+    await this.setSetting('templates',list);
+    this.notify(`Saved “${t.name}” to your templates.`);
   }
 
   /** One line on what a kind of note is, or '' for kinds you made up. */
@@ -364,8 +404,14 @@ class AppState {
     return kindHelp([...cardTypeIds(this.types)].find(([, id]) => id === typeId)?.[0] ?? typeId, kind);
   }
 
-  async deleteTemplate(id: string) {
-    await this.setSetting('templates', ((this.settings.templates as Template[]) ?? []).filter((t) => t.id !== id));
+  async deleteTemplate(t:Template){
+    if(t.custom)await this.setSetting('templates',this.customTemplates.filter(row=>row.id!==t.id));
+    else await this.setSetting('removedTemplates',[...new Set([...this.removedTemplates,t.id])]);
+  }
+
+  async restoreTemplates(id?:string){
+    await this.setSetting('removedTemplates',id?this.removedTemplates.filter(key=>key!==id):[]);
+    this.notify(id?'Template restored.':'Built-in templates restored.');
   }
 
   /** A new event dated to one day. */
@@ -413,8 +459,10 @@ class AppState {
   /** Carry on with the campaign this world last used, when this computer is already approved. */
   rejoinWayfarer() {
     if (!this.moduleOn('wayfarer')) return;
-    const { wayfarerCampaign: campaign, wayfarerLater: later } = this.settings;
-    void wayfarer.resume(campaign as string | undefined, Array.isArray(later) ? later as string[] : []);
+    const { wayfarerCampaign: campaign, wayfarerLater: later, wayfarerLoginKey: key } = this.settings;
+    // An earlier version approved each campaign by itself. That login becomes this computer's.
+    const old = this.worldPath && key ? { world: this.worldPath, key: key as string } : undefined;
+    void wayfarer.resume(campaign as string | undefined, Array.isArray(later) ? later as string[] : [], old);
   }
 
   async closeWorld() {
@@ -457,6 +505,23 @@ class AppState {
         await this.setSetting('atlasKindsV2',true);
       }
     }
+    // One-shots used to start without the timer, weather and long rest their Dashboard now shows.
+    if(this.settings.onboarded&&this.kind==='oneshot'&&!this.settings.oneShotDeskV1){
+      const off=this.settings.modulesOff;
+      if(Array.isArray(off))await this.setSetting('modulesOff',off.filter(id=>id!=='travel'&&id!=='timer'));
+      await this.setSetting('oneShotDeskV1',true);
+    }
+    if(this.settings.onboarded&&!this.settings.creatureKindsV1){
+      const creature=types.find(t=>t.id===cardTypeIds(types).get('creature'));
+      if(creature){
+        const additions=missingCreatureKinds(creature.subtypes);
+        if(additions.length){
+          await api.saveType({...creature,subtypes:[...creature.subtypes,...additions]});
+          types=await api.listTypes();
+        }
+        await this.setSetting('creatureKindsV1',true);
+      }
+    }
     if(this.settings.onboarded&&!this.settings.characterKindsV1){
       const people=types.find(t=>t.id===cardTypeIds(types).get('character'));
       if(people){
@@ -468,6 +533,17 @@ class AppState {
         await this.setSetting('characterKindsV1',true);
       }
     }
+    if(this.settings.onboarded&&!this.settings.factionKindsV1){
+      const faction=types.find(t=>t.id===cardTypeIds(types).get('faction'));
+      if(faction){
+        const additions=missingFactionKinds(faction.subtypes);
+        if(additions.length){
+          await api.saveType({...faction,subtypes:[...faction.subtypes,...additions]});
+          types=await api.listTypes();
+        }
+        await this.setSetting('factionKindsV1',true);
+      }
+    }
     if(this.settings.onboarded&&!this.settings.notepadV1){
       if(!types.some(t=>t.id==='notepad')){
         await api.saveType({id:'notepad',name:'Notepad',plural:'Notepads',icon:'feather',
@@ -476,6 +552,19 @@ class AppState {
         types=await api.listTypes();
       }
       await this.setSetting('notepadV1',true);
+    }
+    if(this.settings.onboarded&&!this.settings.fewerDetailsV1){
+      const changed=fewerDetails(types,cardTypeIds(types));
+      for(const t of changed)await api.saveType(t);
+      if(changed.length)types=await api.listTypes();
+      await this.setSetting('fewerDetailsV1',true);
+    }
+    if(this.settings.onboarded&&!this.settings.questsToThreadsV1){
+      const event=cardTypeIds(types).get('event');
+      const changed=questsToThreads(types,pages.filter(p=>p.type_id===event).map(p=>p.subtype));
+      for(const t of changed)await api.saveType(t);
+      if(changed.length)types=await api.listTypes();
+      await this.setSetting('questsToThreadsV1',true);
     }
     // Worlds made before party cards existed get the party fields added once.
     const ch = types.find((t) => t.id === 'character');
@@ -524,6 +613,8 @@ class AppState {
   }
 
   async setSetting(key: string, value: unknown) {
+    // Older books have no stored kind and retain their campaign default.
+    if (key === 'kind' && this.settings.onboarded) return;
     this.settings = { ...this.settings, [key]: value };
     await api.setSetting(key, value);
   }
@@ -560,6 +651,12 @@ class AppState {
     const core=moduleForView(v.name);
     if(core&&!this.moduleOn(core.id)){this.paletteOpen=false;return this.moduleIsOff(core.name)}
     if(v.name==='page' && (!this.pageById.has(v.id)||this.deleting.has(v.id)||this.showPopped(v.id)))return;
+    if((v.name==='map'||v.name==='maps')&&detached.cartography){
+      if(v.name==='map'||v.place||v.list)this.replaceMap(v);
+      this.paletteOpen=false;
+      focusPane('cartography');
+      return;
+    }
     if(v.name!=='page'||this.tabs.active!==v.id)this.rememberView();
     this.navigate(v);
   }
@@ -595,7 +692,7 @@ class AppState {
   /** Sessions are usually numbered, so their name starts filled in. */
   private nextSession(typeId: string, subtype = '') {
     if (typeId !== cardTypeIds(this.types).get('session') || /^(scene|one-shot)$/i.test(subtype)) return '';
-    return sessionTitle(this.pages.filter((p) => p.type_id === typeId && p.subtype !== 'Scene').length, this.pageByTitle);
+    return sessionTitle(this.pages.filter((p) => p.type_id === typeId && p.subtype !== 'Scene' && !(this.kind === 'oneshot' && p.subtype === 'One-shot')).length, this.pageByTitle);
   }
 
   openTitle(title: string) {

@@ -19,7 +19,7 @@
     if(!title||busy)return;
     if(existing){attach(existing);return}
     if(!location)return;
-    const t=app.templatesFor(location.id).find(t=>t.subtype?.toLowerCase()===kind.toLowerCase());
+    const t=app.templatesFor(location.id).find(t=>!t.custom&&t.subtype?.toLowerCase()===kind.toLowerCase());
     const world=app.worldPath;
     busy=true;
     try{
@@ -36,8 +36,9 @@
   </div>
 {:else}
   <div class="identity">
+    <span class="cap">Name</span>
     <div class="search">
-      <input class="input" aria-label="Place name or existing note" placeholder="Name or find a place" value={pin.label??''} autocomplete="off"
+      <input class="input" aria-label="Place name or existing note" placeholder="Type a name or find a note" value={pin.label??''} autocomplete="off"
         oninput={e=>{rename(e.currentTarget.value);active=-1;expanded=!!e.currentTarget.value.trim()}}
         onkeydown={e=>{
           if(e.isComposing)return;
@@ -69,20 +70,22 @@
     {#if existing}
       {#if !expanded}<button class="btn small" onclick={()=>attach(existing)}><Icon name="link" size={14}/>Link existing note</button>{/if}
     {:else if location}
+      <span class="cap">Type of place</span>
       <div class="make">
-        <select class="input" aria-label="Location kind" bind:value={kind}>
+        <select class="input" aria-label="Type of place" bind:value={kind}>
           <option value="Settlement">Settlement</option>
           {#each groups as group}
             <optgroup label={group.label}>{#each group.kinds as k}<option value={k}>{k}</option>{/each}</optgroup>
           {/each}
         </select>
-        <button class="btn small" disabled={!title||busy} onclick={create}><Icon name="plus" size={14}/>{busy?'Creating…':'Create note'}</button>
+        <button class="btn small" title={title?'Make a note to write about this place':'Type a name first'} disabled={!title||busy} onclick={create}><Icon name="plus" size={14}/>{busy?'Creating…':'Create note'}</button>
       </div>
     {/if}
   </div>
 {/if}
 
 <style>
+  .cap{margin-bottom:-2px;font:600 12.5px var(--font-ui);color:var(--ink-2)}
   .identity{display:grid;grid-template-columns:minmax(0,1fr);gap:7px;padding-bottom:3px}
   .search{position:relative}
   .search input{width:100%;padding-right:34px;font-size:14px}
