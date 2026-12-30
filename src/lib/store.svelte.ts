@@ -407,6 +407,14 @@ class AppState {
     if(this.tabs.active&&this.prefs.startView==='home')this.tabs.active=null;
     if(this.tabs.active)this.view={name:'page',id:this.tabs.active};
     this.device = await api.deviceConfig();
+    this.rejoinWayfarer();
+  }
+
+  /** Carry on with the campaign this world last used, when this computer is already approved. */
+  rejoinWayfarer() {
+    if (!this.moduleOn('wayfarer')) return;
+    const { wayfarerCampaign: campaign, wayfarerLater: later } = this.settings;
+    void wayfarer.resume(campaign as string | undefined, Array.isArray(later) ? later as string[] : []);
   }
 
   async closeWorld() {
