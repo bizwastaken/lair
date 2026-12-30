@@ -4,7 +4,7 @@
   // Built to hold many more than the few that come with Gamemaster: search, pins and headings.
   import {app} from '../store.svelte';
   import {isOpen,moduleTools,toolOn,tools,wideTool,type Tool} from '../toolkit.svelte';
-  import {CORE_MODULES,moduleForTool,type CoreModule} from '../modules/core';
+  import {availableIn,CORE_MODULES,moduleForTool,type CoreModule} from '../modules/core';
   import {switchModule} from '../modules/switch';
   import Switch from '../settings/Switch.svelte';
   import {community} from '../modules/community.svelte';
@@ -37,7 +37,7 @@
   // The list, after Foundry's Manage Modules: everything there is, with tags and a filter for what is on.
   let managing=$state(false),show=$state<'all'|'on'|'off'>('all');
   const rows=$derived([
-    ...CORE_MODULES.map(m=>({id:m.id,name:m.name,icon:m.icon,text:m.text,on:app.moduleOn(m.id),locked:!!m.core,options:m.options?'core:'+m.id:'',
+    ...CORE_MODULES.filter(m=>availableIn(m.id,app.kind)).map(m=>({id:m.id,name:m.name,icon:m.icon,text:m.text,on:app.moduleOn(m.id),locked:!!m.core,options:m.options?'core:'+m.id:'',
       tags:[kindOf(m),m.extra?'Extra':'',m.core??'',m.usedBy?'Used by '+m.usedBy:''].filter(Boolean),group:groupOf(m),
       change:(on:boolean)=>void switchModule(m,on)})),
     ...community.installed.flatMap(m=>m.manifest?[{id:'added:'+m.folder,name:m.manifest.name,icon:m.manifest.icon,text:m.manifest.description,on:community.enabled&&community.isOn(m),locked:false,

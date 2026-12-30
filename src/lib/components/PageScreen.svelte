@@ -1,3 +1,7 @@
+<script lang="ts" module>
+  const prepPositions=new Map<string,string|number>();
+</script>
+
 <script lang="ts">
   import {showTool,toolkit} from '../toolkit.svelte';
   import type {Purse} from '../tools/currency';
@@ -38,7 +42,8 @@
   import { isWorldFact,referenceRows } from '../props/reference';
   import type { Field } from '../types';
 
-  import OneShot from './OneShot.svelte';
+  import SessionPrep from './SessionPrep.svelte';
+  import {firstSection} from '../sessionPrep';
   import PaneButton from './PaneButton.svelte';
   import {noteKey} from '../panes.svelte';
   let { id, secondary = false, popped = false }: { id: string; edit?: boolean; secondary?: boolean; popped?: boolean } = $props();
@@ -57,6 +62,7 @@
   const secrets=$derived(app.settings.showSecrets!==false);
   async function jumpToText(start:number){
     tab='page';
+    section='all';
     await tick();
     editor?.jump(start);
   }
@@ -71,19 +77,10 @@
     referenceOpen=hideProperties;
     void app.setSetting(propertiesKey,!hideProperties).catch(()=>app.notify('Could not save the properties display preference.','error'));
   }
-  // A one-shot is shown a scene at a time, unless you ask for it as one ordinary note.
-  const asOneShot=(p:Page)=>app.kind==='oneshot'&&p.subtype==='One-shot'&&!app.playerView;
-  const plainKey=$derived('plainNote.'+id);
-  const plain=$derived(app.settings[plainKey]===true);
-  async function togglePlain(){
-    menu=false;
-    await flush();
-    void app.setSetting(plainKey,!plain).catch(()=>app.notify('Could not save how this note is shown.','error'));
-  }
+  let section=$state<string|number>('opening');
   let overImage=$state(false);
   let menu = $state(false);
 
-  const scenic=$derived(!!page&&asOneShot(page)&&!plain);
   const type = $derived(page ? app.typeById.get(page.type_id) : undefined);
 
   async function load(pid: string) {
@@ -100,6 +97,9 @@
     }).catch(()=>app.notify('Could not find this note on the atlas.','error')).finally(()=>{if(pid===id)findingPins=false});
     confirmDelete = false;
     tab = 'page';
+    referenceOpen=false;
+    const session=p&&p.type_id===cardTypeIds(app.types).get('session');
+    section=prepPositions.get(pid)??(session&&app.settings['plainNote.'+pid]!==true?firstSection(p.body):'all');
     showProps = false;editingFact='';
   }
 
@@ -117,6 +117,10 @@
   const ids=$derived(cardTypeIds(app.types));
   const kinds=$derived(new Map([...ids].map(([key,v])=>[v,key])));
   const kind=$derived(kinds.get(page?.type_id??'')??page?.type_id??'');
+  const prep=$derived(kind==='session'&&page?.subtype!=='Scene'&&!app.playerView);
+  $effect(()=>{
+    if(prep&&page?.id===id)prepPositions.set(id,section);
+  });
   const currencies=$derived(kind==='location'?(app.settings.purseV1 as Purse|undefined)?.currencies?.filter(c=>c.nations.includes(id))??[]:[]);
   const settlement=$derived(kind==='location'&&settlements.test(page?.subtype??''));
   const stock=$derived((app.settings.shopsV1 as {id:string;page?:string}[]|undefined)?.find(s=>s.page===page?.id));
@@ -519,8 +523,7 @@
         <button class="ib" title="More" aria-expanded={menu} onclick={() => (menu = !menu)}><Icon name="ellipsis" size={15} /></button>
         {#if menu}
           <div class="menu">
-            {#if asOneShot(page!)}<button onclick={togglePlain}><Icon name="file-text" size={14}/>{plain?'Show scene by scene':'Show as one note'}</button>{/if}
-            {#if !scenic}<button onclick={toggleProperties}><Icon name="panel-right" size={14}/>{hideProperties?'View properties':'Hide properties'}</button>{/if}
+            <button onclick={toggleProperties}><Icon name="panel-right" size={14}/>{hideProperties?'View properties':'Hide properties'}</button>
             {#if !popped&&!secondary}
               <button onclick={()=>{menu=false;openBeside()}}><Icon name="columns-2" size={14}/>{app.split?'Close split view':'Split view'}</button>
             {/if}
@@ -555,9 +558,6 @@
 
 {#if page}
   <div class="pg" bind:this={root} class:paired={secondary||!!app.split&&app.view.name==='page'&&app.view.id!==app.split} role="region" aria-label="Page" {@attach popped&&ownKeys} oncontextmenucapture={pictureMenu} oncontextmenu={e=>pointMenu(e,noteMenu)} ondragover={(e) => { if (e.dataTransfer?.types.includes('Files')) e.preventDefault(); }} ondrop={e=>locked?e.preventDefault():dropImage(e)}>
-    {#if scenic}
-      {#key page.id}<OneShot bind:page {locked} {touch} {settleName} toggle={toggleLock} {renderBlock} {openTitle} {setCover} {cover} facts={fields.filter(f=>['setting','levels','length'].includes(f.key))} more={actions}/>{/key}
-    {:else}
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <header class="crumbs" >
       <button class="crumb" onclick={() => app.go({ name: 'type', id: page!.type_id, subtype: partyNote ? 'Party member' : undefined })}>
@@ -597,7 +597,7 @@
         <textarea class="summary" readonly={locked} rows="1" use:grow bind:value={page.summary} oninput={touch} placeholder="Add a one-line summary" aria-label="Summary"></textarea>
       </div>
 
-      <div class="art-body" class:writing={hideProperties}>
+      <div class="art-body" class:preparing={prep} class:writing={hideProperties}>
         <article class="doc">
           {#if ['creature','item'].includes(kind)&&!app.playerView&&tab==='page'}
             {#key page.id}<NoteReference id={page.id} title={page.title} subtype={page.subtype} {kind} choose={!locked}/>{/key}
@@ -605,7 +605,7 @@
           {#if stock&&!app.playerView&&tab==='page'}
             <ShopReference id={stock.id}/>
           {/if}
-          {#if kind==='session'&&!app.playerView&&tab==='page'}
+          {#if kind==='session'&&!prep&&!app.playerView&&tab==='page'}
             {#if app.moduleOn('scenes')}{#key page.id}<SessionScenes pageId={page.id} {locked}/>{/key}{/if}
             <SessionEncounters pageId={page.id} reading={locked}/>
           {/if}
@@ -644,7 +644,12 @@
 
           <div hidden={tab!=='page'}>
             {#key page.id}
+              {#if prep}
+                <SessionPrep bind:page {locked} {touch} {renderBlock} {openTitle} bind:chosen={section}/>
+              {/if}
+              {#if !prep||section==='all'}
               {#key secrets}<LiveEditor {locked} bind:this={editor} bind:value={page.body} oninput={touch} {renderBlock} onopen={openTitle} />{/key}
+              {/if}
             {/key}
           </div>
           {#if tab==='links'}
@@ -781,7 +786,7 @@
           </section>
 
           {/if}
-          {#if outline.length && tab === 'page' && !secondary}
+          {#if outline.length && tab === 'page' && !secondary && (!prep||section==='all')}
             {#snippet links()}
               <nav class="outline" aria-label="Contents">
               {#if !hideProperties}<span class="ol-head">Contents</span>{/if}
@@ -799,7 +804,6 @@
         </aside>
       </div>
     </div>
-    {/if}
   </div>
 {/if}
 
@@ -1213,12 +1217,13 @@
     .facts table{margin-top:0}
   }
   @container (max-width:760px){
-    .paired .reveal{display:flex;align-items:center;gap:8px;width:100%;padding:10px;color:var(--accent);font-weight:600;background:var(--bg-raised);border:1px solid var(--line)}
-    .paired .infobox:not(.referenceOpen){display:none}
-    .paired .side{gap:0}
-    .paired .infobox :global(.ib-title){display:none}
-    .paired .reveal[aria-expanded=true]{border-bottom:0}
-    .paired .infobox{border-radius:0 0 var(--radius) var(--radius)}
+    .art-body.preparing{gap:14px}
+    :is(.paired,.preparing) .reveal{display:flex;align-items:center;gap:8px;width:100%;padding:10px;color:var(--accent);font-weight:600;background:var(--bg-raised);border:1px solid var(--line)}
+    :is(.paired,.preparing) .infobox:not(.referenceOpen){display:none}
+    :is(.paired,.preparing) .side{gap:0}
+    :is(.paired,.preparing) .infobox :global(.ib-title){display:none}
+    :is(.paired,.preparing) .reveal[aria-expanded=true]{border-bottom:0}
+    :is(.paired,.preparing) .infobox{border-radius:0 0 var(--radius) var(--radius)}
   }
   @container (max-width:519px){
     .paired .tabs{gap:10px}

@@ -188,7 +188,7 @@ test('campaign and one-shot sessions share one collection with separate preparat
   }
   assert.deepEqual(sessionDefaults({...one,custom:true},'1492-01-01'),{});
   assert.match(campaign.body,/## Party Review[\s\S]+## Strong Start[\s\S]+## Secrets and Clues[\s\S]+## Next Time/);
-  assert.match(one.body,/## Premise[\s\S]+## Opening Scene[\s\S]+## Scenes[\s\S]+### Final scene[\s\S]+## People[\s\S]+## Secrets and Clues/);
+  assert.match(one.body,/## Premise[\s\S]+## Strong Start[\s\S]+## Potential Scenes[\s\S]+### Final scene[\s\S]+## Secrets and Clues[\s\S]+## Important NPCs/);
   assert.deepEqual(templateProps(one)._fields.map(f=>f.key),['setting','levels','length']);
   assert.ok(matchesTemplate(one,'oneshot'));
 });

@@ -187,7 +187,7 @@ Hover over a sidebar page or wiki link to preview it. Pin a page from its header
 
 ## Dashboard
 
-Choose **New Session** under **Session Notes** for a Campaign session, One-shot or short Session log. Campaign sessions use the light prep structure from your TheBadDM vault. One-shots are written scene by scene; see **One-shots** below. Customise the outline to skip optional sections.
+Choose **New Session** under **Session Notes** for a Campaign session, One-shot or short Session log. The campaign and one-shot templates share the same prep dropdown. Choose **Full note** to edit everything together.
 
 The campaign Dashboard shows the party, calendar and table tools, with Threads across the bottom. Use the sidebar for **Cartography** and **VTT**. Scroll inside Threads to browse longer lists or expand the panel for a full page.
 
@@ -199,15 +199,17 @@ Choose **Week**, **Month** or **Year** on the calendar. The arrows browse dates 
 
 The banner shortcuts open Timeline, Boards and Webs. Use **Modules** in the notes sidebar for Encounters, Shops, Statblocks, Templates and Roll Tables. **Tools** opens Initiative, Creatures, Rules, Compendium, Dice and Soundbar in the right sidebar.
 
-A mini adventure shows the party, sessions and a list of its people, places, creatures, items and threads. A one-shot’s Dashboard shows the party, weather, long rest, the timer and the VTT, with buttons for the one-shot and the Notepad. Both have a shorter sidebar, where other kinds of note appear once you write one. A one-shot leaves out the World Encyclopedia (Atlas, Characters, Items and Bestiary) even then: search and links still open those notes, and **Show group** in Customise sidebar brings it back. Both start without Timeline, Webs and Boards. A one-shot also starts without Threads and Shops, and with its sidebar hidden. Switch any of them on in **Settings → Built-in modules**.
+A mini adventure shows the party, sessions and a list of its people, places, creatures, items and threads. A one-shot’s Dashboard shows the party, weather, long rest, the timer and the VTT, with buttons for the one-shot and the Notepad. Both have a shorter sidebar, where other kinds of note appear once you write one. A one-shot leaves out the World Encyclopedia (Atlas, Characters, Items and Bestiary) even then: search and links still open those notes, and **Show group** in Customise sidebar brings it back. Both start without Timeline, Webs and Boards. One-shots open with the left sidebar visible. VTT is available and Cartography is disabled. Threads and Shops start switched off. You can enable them in **Settings → Built-in modules**.
 
-### One-shots
+### Session prep
 
-**Write the one-shot** on the Dashboard makes one note, shown a scene at a time. You write straight onto the page, as in any other note. **Opening** comes first, then the numbered scenes. The box on the right holds the short facts: Setting, Levels and Duration for the one-shot, and Where and How long for a scene. Secrets, people and what happens if nobody steps in stay below it. Arrows beside each scene’s name go to the one before and the one after.
+Open a session note and use the dropdown above the text to jump to any section. The arrows move between sections. New campaign sessions and one-shots open at **Strong Start**. Returning to a note while Gamemaster is open brings you back to the section you last viewed.
 
-Click a scene’s name to rename it. Tick a secret when the players find it, and click a linked person to see their details without leaving the scene. **Lock** stops edits while you run it. Everything on the right stays, and secrets can still be ticked. **Add scene** puts a scene before the final one. **Another way through this part** adds a scene the players might choose instead, numbered 2a and 2b beside the first. By default every scene leads to the next part. Once there is a choice, **Leads to** picks which later scenes a scene can go to. The ⋯ beside a scene’s name moves or removes it.
+The dropdown follows [Sly Flourish’s eight prep steps](https://slyflourish.com/expanding_each_of_the_eight_steps.html). Choose **Party Review**, **Strong Start**, **Potential Scenes**, **Secrets and Clues**, **Fantastic Locations**, **Important NPCs**, **Relevant Monsters** or **Rewards**. Use only the sections you need. In older notes, selecting a missing section adds nothing until you write in it. Your own headings are listed under **Session notes**. Choose **Full note** to edit headings or read the entire session.
 
-**Add a battlemap, fight or music** sets what **Start scene** opens. **Show as one note** in the ⋯ menu shows the same text as an ordinary note, where another way through is a heading that starts with “Or:”. Notes from the night can go in the **Notepad**, which has a button on the Dashboard.
+**Potential Scenes** can be a short list. For more detail, choose **Add scene**. Open a scene to name it, set its location and duration, or add an alternative route. The arrows follow the available routes. **All scenes** returns to the list. Use the menu beside the scene name to move or remove it.
+
+**Write the one-shot** on the Dashboard starts a note with a premise, two scenes, a finale, an escalation section and a log. Choose **Lock** while running the session. You can still tick off checklist items under **Secrets and Clues**.
 
 Open **Tools** and select **Initiative**, **Soundbar** or **Travel** without leaving the current note or map. Travel includes pace, weather, long rests and the campaign calendar. Use the VTT for encounters on a grid. Search for “Free board” with Ctrl or Cmd + P to use the original canvas, then choose Dashboard to return.
 
@@ -250,7 +252,7 @@ The campaign and one-shot templates start with the status Planned, today’s dat
 
 ### Scenes
 
-In a session note, select **Add scene**. Give the scene a name and choose any combination of a VTT battlemap, weather, a saved encounter, a Soundbar set list and player artwork. Select **Save scene**. The menu beside a saved scene lets you edit, reorder or remove it.
+In a session note, choose **Potential Scenes**, then **Add scene**. Open the scene and select **Add a battlemap, fight or music**. Give the scene a name and choose any combination of a VTT battlemap, weather, a saved encounter, a Soundbar set list and player artwork. Select **Save scene**. The menu beside a saved scene lets you edit, reorder or remove it.
 
 **Start scene** applies the selected options. Weather affects the chosen battlemap, or the current VTT map if you leave the map unchanged. Initiative loads the creatures and waits for you to start combat. If an encounter is already in progress, you can leave it in place and start the other parts of the scene. Artwork is previewed before you choose to display it on the player screen.
 

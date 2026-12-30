@@ -3,6 +3,7 @@
 // shows the prompt as italic placeholder text until the section is written.
 
 import { SESSION_BODY } from './seed.ts';
+import {prepSteps} from './sessionPrep.ts';
 import {blankScene} from './oneShot.ts';
 import { kindHelp } from './kindHelp.ts';
 import type { Field } from './types';
@@ -239,17 +240,19 @@ const cardTemplates:Template[]=[
 
 // Adapted from TheBadDM's Campaign and One-Shot vaults. Keep only editable
 // Markdown here. Dates, links and encounters use the native session controls.
+// Both formats share the same preparation headings. Timed scenes and the
+// campaign log remain ordinary Markdown inside their respective notes.
+const prepBody=(one:boolean)=>prepSteps.map(step=>{
+  let text=g([[step.label,step.hint]]);
+  if(step.id==='opening')text+='> [!read-aloud] Opening\n> \n\n';
+  if(one&&step.id==='scenes')text+=['Scene 1','Scene 2','Final scene'].map((s,i)=>'### '+s+'\n'+blankScene(i===2)+'\n').join('');
+  return text;
+}).join('');
 export const sessionLayouts: Template[] = [
   {
     id: 'campaign-session', name: 'Campaign session', typeId: 'session', icon: 'book-open',
     description: 'Prepare the opening, follow the party’s choices and pick up next time.',
-    body: g([
-      ['Party Review', 'Which goal or loose end could draw a character in tonight?'],
-      ['Strong Start', 'What interrupts the party before anyone can settle in?'],
-    ]) + '> [!read-aloud] Opening\n> \n\n' + g([
-      ['Scenes', 'Where could the party go, and what might get in the way?'],
-      ['Secrets and Clues', 'What can they discover wherever they go?'],
-      ['People and Places', 'Link the key locations, allies and foes. What makes each memorable?'],
+    body: prepBody(false)+g([
       ['Log', 'Record decisions, discoveries and rewards as you play.'],
       ['Next Time', 'Where did you stop? What did the party decide to do next?'],
     ]),
@@ -260,15 +263,10 @@ export const sessionLayouts: Template[] = [
     fields: [{key:'setting',label:'Setting',kind:'link',ref:'location'},text('levels','Levels'),text('length','Duration')],
     body: g([
       ['Premise', 'What is the job, why does the party care, and how long do they have?'],
-    ]) + '> [!secret]- Background\n> \n\n' + g([
-      ['Opening Scene', 'Start with an immediate threat or decision. What do the players see?'],
-    ]) + '> [!read-aloud] Opening\n> \n\n## Scenes\n\n' +
-    ['Scene 1','Scene 2'].map(s=>'### '+s+'\n'+blankScene()+'\n').join('') +
-    '### Final scene\n' + blankScene(true) + '\n' + g([
-      ['If Nobody Stops Them', 'What will the opposition do at the start, midway through and at the end?'],
-      ['People', 'Who can help or hinder? Note a distinctive detail, what they know and any relevant DC.'],
-      ['Secrets and Clues', 'What could the party discover along more than one route?'],
-    ]) + '- [ ] \n',
+    ]) + '> [!secret]- Background\n> \n\n' + prepBody(true) + g([
+      ['If Nobody Stops Them', 'What changes if the party runs out of time?'],
+      ['Log', 'What did the party decide, and how did it end?'],
+    ]),
   },
 ];
 

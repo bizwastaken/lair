@@ -43,9 +43,9 @@ export const isWritten=(text:string)=>!!written(text.replace(/^>? *[-*](?: \[[ x
 
 export type Role='premise'|'opening'|'scenes'|'clock'|'people'|'secrets';
 const ROLES:[Role,RegExp,string][]=[
-  ['premise',/^premise$/i,'Premise'],['opening',/^opening(?: scene)?$/i,'Opening Scene'],['scenes',/^scenes$/i,'Scenes'],
+  ['premise',/^premise$/i,'Premise'],['opening',/^(?:opening(?: scene)?|strong start)$/i,'Strong Start'],['scenes',/^(?:potential )?scenes$/i,'Potential Scenes'],
   ['clock',/^(?:escalation|if nobody stops (?:them|him|her|it))$/i,'If Nobody Stops Them'],
-  ['people',/^(?:key npcs|people|characters)$/i,'People'],['secrets',/^secrets(?: (?:and|&) clues)?$/i,'Secrets and Clues'],
+  ['people',/^(?:(?:important|key) npcs|people|characters)$/i,'People'],['secrets',/^secrets(?: (?:and|&) clues)?$/i,'Secrets and Clues'],
 ];
 export const roleOf=(name:string)=>ROLES.find(r=>r[1].test(name))?.[0];
 const find=(c:Cut,role:Role)=>c.parts.findIndex(p=>roleOf(p.name)===role);
@@ -156,7 +156,9 @@ export function setLeads(body:string,at:number,names:string[]):string{
 /** Add a scene to the end, before the final one. With `beside`, it is another way through that scene's step. */
 export function addScene(body:string,name:string,beside?:number):{body:string;at:number}{
   const c=inside(body),line=steps(body);
-  if(!isWritten(c.lead))c.lead=c.lead.trim()?promptOf(c.lead)+'\n':'';
+  if(!isWritten(c.lead)&&content(c.lead).split('\n').every(line=>!line.trim()||line.trim().startsWith('|'))){
+    c.lead=c.lead.trim()?promptOf(c.lead)+'\n':'';
+  }
   const step=beside===undefined?undefined:line.find(s=>s.some(v=>v.at===beside));
   const last=line.at(-1)?.[0];
   const at=step?step.at(-1)!.at+1:last&&FINAL.test(last.name)?last.at:c.parts.length;

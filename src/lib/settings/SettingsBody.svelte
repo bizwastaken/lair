@@ -1,6 +1,6 @@
 <script lang="ts">
   import {app} from '../store.svelte';
-  import {CORE_MODULES} from '../modules/core';
+  import {availableIn,CORE_MODULES} from '../modules/core';
   import {community} from '../modules/community.svelte';
   import Icon from '../components/Icon.svelte';
   import CalendarEditor from '../calendar-ui/CalendarEditor.svelte';
@@ -47,7 +47,7 @@
   const found=$derived(query?OPTIONS.filter(o=>[o.tab,...o.also??[]].some(t=>!t.startsWith('core:')||app.moduleOn(t.slice(5)))&&[o.label,o.hint,o.section,label(o.tab)].join(' ').toLowerCase().includes(query)):[]);
   const PAGES:Record<string,string>={general:'version update startup github',campaign:'world name kind secrets folder switch assets library',
     look:'appearance style theme palette colour accent font text size spacing width heading infobox hints calm banner backdrop artwork corners',hotkeys:'hotkeys keyboard shortcuts keys',
-    types:'properties fields template icons colours sidebar categories hide reorder rename',calendar:'months weekdays moons eras today date',core:'built-in modules plugins tools options switch off '+CORE_MODULES.map(m=>m.name).join(' '),
+    types:'properties fields template icons colours sidebar categories hide reorder rename',calendar:'months weekdays moons eras today date',core:'built-in modules plugins tools options switch off '+CORE_MODULES.filter(m=>availableIn(m.id,app.kind)).map(m=>m.name).join(' '),
     community:'plugins beta install permissions'};
   const pages=$derived(query?SETTINGS_TABS.filter(t=>(t.label+' '+(PAGES[t.id]??'')).toLowerCase().includes(query)):[]);
   // What is set on each battlemap, so searching here still leads to it.

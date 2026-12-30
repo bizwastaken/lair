@@ -42,9 +42,10 @@ export const CORE_MODULES:CoreModule[]=[
   {id:'history',name:'Note history',icon:'history',group:'Reference',text:'Show the button for old versions and deleted notes. Versions are kept either way.'}
 ];
 /** The switched-off modules: the DM's own choice, or what this kind of book starts without, and any extra not added. */
+export const availableIn=(id:string,kind:Kind)=>id!=='cartography'||kind!=='oneshot';
 export function readOff(value:unknown,kind:Kind='campaign',added?:unknown):string[]{
   const off=Array.isArray(value)?value:modulesWithout(kind),on=Array.isArray(added)?added:[];
-  return CORE_MODULES.filter(m=>m.extra?!on.includes(m.id):!m.core&&off.includes(m.id)).map(m=>m.id);
+  return CORE_MODULES.filter(m=>!availableIn(m.id,kind)||(m.extra?!on.includes(m.id):!m.core&&off.includes(m.id))).map(m=>m.id);
 }
 /** The setting to save for one switch. Extras keep their own list, so a campaign made before them starts without them. */
 export function switched(id:string,on:boolean,off:string[],added:unknown):{key:'modulesOn'|'modulesOff';value:string[]}{

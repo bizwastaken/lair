@@ -132,10 +132,10 @@
     toolkit.sidekick=false;
     toolkit.current = undefined;
   });
-  // A one-shot is run from its Dashboard and one page, so the notes start out of the way.
+  // Open each book with its notes visible. The sidebar can still be collapsed.
   $effect(()=>{
     void app.worldPath;
-    focus=app.kind==='oneshot';
+    focus=false;
   });
   let shortcuts: HTMLDialogElement;
   function onKey(e: KeyboardEvent) {

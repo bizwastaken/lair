@@ -6,7 +6,7 @@ export type Kind='campaign'|'adventure'|'oneshot';
 export const KINDS:{id:Kind;name:string;text:string}[]=[
   {id:'campaign',name:'Campaign',text:'Many sessions, with every tool.'},
   {id:'adventure',name:'Mini adventure',text:'A few sessions, with a shorter dashboard and sidebar.'},
-  {id:'oneshot',name:'One-shot',text:'One evening, played scene by scene from one page.'},
+  {id:'oneshot',name:'One-shot',text:'One evening, with session prep and scenes in a single note.'},
 ];
 export const kindOf=(settings:Settings):Kind=>KINDS.find(k=>k.id===settings.kind)?.id??'campaign';
 export const kindName=(kind:Kind)=>KINDS.find(k=>k.id===kind)!.name;
@@ -15,7 +15,7 @@ export const kindName=(kind:Kind)=>KINDS.find(k=>k.id===kind)!.name;
 const NOT_NEEDED:Record<Kind,string[]>={
   campaign:[],
   adventure:['timeline','webs','boards','timer'],
-  oneshot:['timeline','webs','boards','threads','shops'],
+  oneshot:['cartography','timeline','webs','boards','threads','shops'],
 };
 export const modulesWithout=(kind:Kind)=>NOT_NEEDED[kind];
 

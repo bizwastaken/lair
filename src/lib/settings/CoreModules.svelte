@@ -1,6 +1,6 @@
 <script lang="ts">
   import {app} from '../store.svelte';
-  import {CORE_MODULES} from '../modules/core';
+  import {availableIn,CORE_MODULES} from '../modules/core';
   import {switchModule} from '../modules/switch';
   import Icon from '../components/Icon.svelte';
   import Group from './Group.svelte';
@@ -8,7 +8,7 @@
   let {open,query=''}:{open:(tab:string)=>void;query?:string}=$props();
   let filter=$state('');
   const wanted=$derived((query||filter).trim().toLowerCase());
-  const shown=$derived(CORE_MODULES.filter(m=>(m.name+' '+m.text+' '+m.group).toLowerCase().includes(wanted)));
+  const shown=$derived(CORE_MODULES.filter(m=>availableIn(m.id,app.kind)&&(m.name+' '+m.text+' '+m.group).toLowerCase().includes(wanted)));
 </script>
 <h2>Built-in modules</h2>
 <p class="lead">Choose which tools appear in this campaign. Turning off a tool keeps its data and settings.</p>
