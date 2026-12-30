@@ -9,7 +9,10 @@ export async function switchModule(m:CoreModule,on:boolean){
   if(m.core)return;
   try{await app.setModule(m.id,on)}
   catch{return app.notify('Could not save that change.','error')}
-  if(on)return;
+  if(on){
+    if(m.id==='wayfarer')app.rejoinWayfarer();
+    return;
+  }
   // Put away anything it has open. Its data stays in the campaign.
   for(const name of m.tools??[])if(isOpen(name)||dock.tabs.some(t=>t.name===name)||detached[name])if(findTool(name))dismiss(name);
   if((m.id==='vtt'||m.id==='cartography')&&detached[m.id])panes.get(m.id)?.reset();

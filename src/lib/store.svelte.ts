@@ -439,7 +439,7 @@ class AppState {
   async openWorld(folder: string, create = false) {
     await this.finishWrites();
     this.settings = await api.openWorld(folder, create);
-    wayfarer.reset(false);
+    wayfarer.reset();
     this.lockedTabs.clear();
     this.tabs=emptyTabs();this.popped=[];
     this.sidekick = newSidekick();
@@ -448,12 +448,21 @@ class AppState {
     this.history = [];
     this.forwardStack=[];this.noteHistory=null;
     await this.refresh();
-    void wayfarer.reconnect();
     try { this.tabs=restoreTabs(localStorage.getItem(this.tabKey),this.pageById); }
     catch { this.tabs=emptyTabs(); }
     if(this.tabs.active&&this.prefs.startView==='home')this.tabs.active=null;
     if(this.tabs.active)this.view={name:'page',id:this.tabs.active};
     this.device = await api.deviceConfig();
+    this.rejoinWayfarer();
+  }
+
+  /** Carry on with the campaign this world last used, when this computer is already approved. */
+  rejoinWayfarer() {
+    if (!this.moduleOn('wayfarer')) return;
+    const { wayfarerCampaign: campaign, wayfarerLater: later, wayfarerLoginKey: key } = this.settings;
+    // An earlier version approved each campaign by itself. That login becomes this computer's.
+    const old = this.worldPath && key ? { world: this.worldPath, key: key as string } : undefined;
+    void wayfarer.resume(campaign as string | undefined, Array.isArray(later) ? later as string[] : [], old);
   }
 
   async closeWorld() {
@@ -461,7 +470,7 @@ class AppState {
     catch { return this.notify('Save your unsaved notes before switching campaigns.','error'); }
     await api.closeWorld();
     this.settingsOpen=null;
-    wayfarer.reset(false);
+    wayfarer.reset();
     this.history = [];
     this.forwardStack=[];this.noteHistory=null;
     this.sidekick = newSidekick();

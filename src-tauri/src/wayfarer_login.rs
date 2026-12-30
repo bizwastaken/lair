@@ -1,22 +1,20 @@
-//! Only an opaque lookup key travels with the campaign. Credentials stay on this device.
-use serde_json::{json, Value};
+//! The system's own login store: Credential Manager on Windows, Keychain on a Mac.
+use serde_json::Value;
 
-pub fn access(key: &str, action: &str, params: &Value) -> Result<Value, String> {
-    let result = match action {
-        "remember" => {
-            let token = params["token"].as_str().filter(|s| !s.is_empty()).ok_or("Missing login")?;
-            let id = params["id"].as_str().ok_or("Missing campaign")?;
-            let mut bytes = json!({"token": token, "id": id}).to_string().into_bytes();
-            vault::save(key, &mut bytes).map(|_| json!({}))
-        }
-        "recall" => vault::load(key).and_then(|bytes| match bytes {
-            Some(data) => serde_json::from_slice(&data).map_err(|_| ()),
-            None => Ok(json!({})),
-        }),
-        "forget" => vault::remove(key).map(|_| json!({})),
-        _ => Err(()),
-    };
-    result.map_err(|()| "Could not access the Wayfarer login on this device.".to_owned())
+const TROUBLE: &str = "Could not reach the Wayfarer login on this computer.";
+
+pub fn remember(key: &str, login: &Value) -> Result<(), String> {
+    vault::save(key, &mut login.to_string().into_bytes()).map_err(|()| TROUBLE.into())
+}
+
+/// Null when there is none.
+pub fn recall(key: &str) -> Result<Value, String> {
+    let bytes = vault::load(key).map_err(|()| TROUBLE)?;
+    bytes.map_or(Ok(Value::Null), |b| serde_json::from_slice(&b).map_err(|_| TROUBLE.into()))
+}
+
+pub fn forget(key: &str) -> Result<(), String> {
+    vault::remove(key).map_err(|()| TROUBLE.into())
 }
 
 #[cfg(windows)]
@@ -107,12 +105,13 @@ mod tests {
     #[test]
     fn device_login_round_trip() {
         let key = format!("Gamemaster.Wayfarer.test.{}", uuid::Uuid::new_v4());
-        let data = json!({"id":"test", "token":"dummy"});
-        assert_eq!(access(&key, "recall", &data).unwrap(), json!({}));
-        access(&key, "remember", &data).unwrap();
-        let result = access(&key, "recall", &data);
-        access(&key, "forget", &data).unwrap();
-        assert_eq!(result.unwrap(), data);
-        assert_eq!(access(&key, "recall", &data).unwrap(), json!({}));
+        let login = serde_json::json!({"id":"test", "token":"dummy"});
+        assert_eq!(recall(&key).unwrap(), Value::Null);
+        remember(&key, &login).unwrap();
+        let result = recall(&key);
+        forget(&key).unwrap();
+        assert_eq!(result.unwrap(), login);
+        assert_eq!(recall(&key).unwrap(), Value::Null);
+        forget(&key).unwrap();
     }
 }

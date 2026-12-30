@@ -101,7 +101,12 @@ class Initiative {
       portraits: () => this.syncPortraits(),
       rolls: (values) => this.receive(values),
       active: () => this.running,
-      current: () => { this.sync(); return shownToPlayers(this.combat,this.others) ?? this.combat; },
+      current: () => {
+        // It may reconnect before anything has read this world's fights.
+        this.sync();
+        return $state.snapshot(shownToPlayers(this.combat,this.others) ?? this.combat) as Combat;
+      },
+      remember: (campaign) => app.setSetting('wayfarerCampaign', campaign),
     };
   }
   /** The DM took every player out, so starting doesn't bring the party back. */
@@ -385,7 +390,10 @@ class Initiative {
   }
   askLater(){
     const ids=this.unanswered;
-    if(ids.length)wayfarer.later=[...wayfarer.later,...ids];
+    if(!ids.length)return;
+    wayfarer.later=[...wayfarer.later,...ids];
+    // Remembered, because it reconnects by itself every time Gamemaster opens.
+    void app.setSetting('wayfarerLater',wayfarer.later).catch(()=>{});
   }
 
   /** Each player's level, from their Wayfarer sheet or their note. */

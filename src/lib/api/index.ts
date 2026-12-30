@@ -83,8 +83,9 @@ export interface LairApi {
   removeSong(rel: string): Promise<void>;
   /** One-time import of an Obsidian vault folder into the open world. */
   importObsidian(vault: string): Promise<ImportReport>;
-  wayfarer(action:'remember'|'recall'|'forget'|'start'|'poll'|'campaigns'|'publish'|'disconnect'|'party'|'ask'|'rolls'|'commit'|'cancel'|'inventory'|'change'|'portrait', params?: Record<string,unknown>): Promise<{
-    userCode?:string; deviceSecret?:string; pending?:boolean; token?:string; campaigns?:{id:string;name:string;role:string;capabilities?:{editInventory?:boolean}}[]; ok?:boolean;
+  /** The connection itself stays in the desktop app; calls only say what to do. */
+  wayfarer(action:'saved'|'start'|'poll'|'campaigns'|'publish'|'disconnect'|'party'|'ask'|'rolls'|'commit'|'cancel'|'inventory'|'change'|'portrait', params?: Record<string,unknown>): Promise<{
+    userCode?:string; deviceSecret?:string; pending?:boolean; expired?:boolean; connected?:boolean; campaign?:string; campaigns?:{id:string;name:string;role:string;capabilities?:{editInventory?:boolean}}[]; ok?:boolean;
     picture?:string; revision?:string; unchanged?:boolean; party?:WebMember[]; id?:string; characters?:string[]; values?:Record<string,number>; closed?:boolean;
     items?:WebItem[]; coins?:Record<string,unknown>; saved?:number
   }>;

@@ -5,11 +5,11 @@
   import Icon from '../components/Icon.svelte';
   import {wayfarer} from './wayfarer.svelte';
   import PlayerNotes from './PlayerNotes.svelte';
-  import type {Combat} from './initiative.svelte';
+  import {initiative,type Combat} from './initiative.svelte';
   let {combat,close}:{combat:Combat;close:()=>void}=$props();
   const campaign=$derived(wayfarer.campaigns.find(c=>c.id===wayfarer.linked));
   const failed=$derived(wayfarer.status.startsWith('Sync failed'));
-  const step=$derived(wayfarer.linked?'linked':wayfarer.campaigns.length?'choose':wayfarer.code?'approve':'start');
+  const step=$derived(wayfarer.linked?'linked':wayfarer.campaigns.length?'choose':wayfarer.connected?'waiting':wayfarer.code?'approve':'start');
   const address=$derived('https://wayfarerclient.party/play.html?device='+wayfarer.code);
   function visit(code?:string){
     api.openWayfarer(code).catch(()=>app.notify('Could not open your browser. Copy the address instead.','error'));
@@ -32,16 +32,19 @@
     {#if wayfarer.trouble}<p role="status" class="failed">{wayfarer.trouble}</p>{/if}
     <PlayerNotes/>
   {:else if step==='choose'}
-    <p>Choose a campaign. Gamemaster will reconnect on this device until you disconnect.</p>
+    {#if wayfarer.status}<p role="status">{wayfarer.status}</p>{/if}
+    <p>Choose a campaign. Gamemaster rejoins it each time you open this book.</p>
     <div class="choices">
       {#each wayfarer.campaigns as c (c.id)}
-        <button onclick={()=>wayfarer.link(c.id,combat)}>{c.name}<Icon name="chevron-right" size={14}/></button>
+        <button onclick={()=>wayfarer.link(c.id)}>{c.name}</button>
       {/each}
     </div>
   {:else if step==='approve'}
-    <p>Approve this code on the Wayfarer website. Gamemaster connects by itself a few seconds later.</p>
+    <p>Press Connect on the Wayfarer page that just opened. Gamemaster carries on by itself a few seconds later.</p>
     <output class="code" aria-label="Pairing code">{wayfarer.code}</output>
     <p role="status">{wayfarer.status}</p>
+  {:else if step==='waiting'}
+    <p role="status">{wayfarer.status||'Reconnecting…'}</p>
   {:else}
     <p>Brings in your players’ characters. You choose which note belongs to each one, or make a new one from their sheet.</p>
     {#if wayfarer.status}<p role="status" class="failed">{wayfarer.status}</p>{/if}
@@ -50,13 +53,16 @@
     {#if step==='start'}
       <button class="btn small primary" disabled={wayfarer.busy} onclick={()=>wayfarer.connect()}>{wayfarer.busy?'Connecting…':'Connect Wayfarer'}</button>
     {:else if step==='approve'}
-      <button class="btn small primary" onclick={()=>visit(wayfarer.code)}>Open approval page</button>
-      <button class="btn small" disabled={wayfarer.busy} onclick={()=>wayfarer.connect()}>Check approval</button>
+      <button class="btn small" onclick={()=>visit(wayfarer.code)}>Open the page again</button>
       <button class="btn small ghost" onclick={copy}><Icon name="copy" size={13}/>Copy address</button>
+    {:else if step==='waiting'}
+      <button class="btn small primary" disabled={wayfarer.busy} onclick={()=>wayfarer.load()}>Try again</button>
     {:else if failed}
       <button class="btn small primary" onclick={()=>wayfarer.update(combat)}>Retry</button>
     {/if}
-    {#if step!=='start'||wayfarer.status}<button class="btn small ghost" onclick={()=>wayfarer.reset()}>{step==='linked'?'Disconnect':'Cancel'}</button>{/if}
+    {#if step==='linked'&&wayfarer.campaigns.length>1&&!initiative.running}<button class="btn small ghost" onclick={()=>wayfarer.unlink()}>Change campaign</button>{/if}
+    {#if step==='approve'}<button class="btn small ghost" onclick={()=>wayfarer.disconnect()}>Cancel</button>
+    {:else if step!=='start'}<button class="btn small ghost" onclick={()=>wayfarer.disconnect()}>Disconnect</button>{/if}
   </footer>
 </section>
 <style>
