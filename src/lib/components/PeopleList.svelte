@@ -5,12 +5,13 @@
   import {app} from '../store.svelte';
   import {pageMenu,showMenu} from '../contextmenu.svelte';
   import {peopleFeed} from '../peopleFeed.svelte';
-  import {findPeople,groupPeople,type Grouping,type Person} from '../people';
+  import CharacterPlaces from './CharacterPlaces.svelte';
+  import {placeFolders,findPeople,groupPeople,type Grouping,type Person} from '../people';
   import Icon from './Icon.svelte';
 
   let {find='',folder='',onchange}:{find?:string;folder?:string;onchange:(find:string,folder:string)=>void}=$props();
   const LARGE=150;
-  const groupings:[Grouping,string][]=[['place','Place'],['faction','Faction'],['kind','Kind'],['name','Name']];
+  const groupings:[Grouping,string][]=[['place','Region and settlement'],['faction','Faction'],['kind','Kind'],['name','Name']];
   const feed=peopleFeed();
   let query=$state(untrack(()=>find));
   let kind=$state(untrack(()=>folder));
@@ -27,7 +28,8 @@
   const scope=$derived(kind?feed.people.filter(p=>p.folder===kind):feed.people);
   const searching=$derived(!!query.trim());
   const found=$derived(findPeople(scope,query));
-  const groups=$derived(searching?[]:groupPeople(scope,by));
+  const tree=$derived(by==='place'?placeFolders(found,feed.places):[]);
+  const groups=$derived(searching||by==='place'?[]:groupPeople(scope,by));
   // A long cast starts as headings with counts, so the whole campaign fits on a screen or two.
   const startOpen=$derived(scope.length<=LARGE);
   const isOpen=(label:string)=>toggled[by+'/'+label]??startOpen;
@@ -49,7 +51,7 @@
   <button class="person" class:gone={p.gone} data-preview={p.page.id} onclick={e=>app.openPage(p.page.id,e)} oncontextmenu={e=>showMenu(e,pageMenu(p.page.id))}>
     <strong>{p.page.title}{#if p.gone}<em>{p.gone}</em>{/if}</strong>
     <span>{p.role||p.kind}</span>
-    <span class="tie">{by==='place'&&!searching?p.factions.join(', '):p.places.slice(0,2).join(', ')}</span>
+    <span class="tie">{by==='place'?p.factions.join(', ')||(!p.spot.some(title=>app.pageByTitle.has(title.toLowerCase()))?p.written:''):p.spot.slice(0,2).join(', ')}</span>
   </button>
 {/snippet}
 
@@ -57,10 +59,10 @@
   <div class="controls">
     <label class="search">
       <Icon name="search" size={15}/>
-      <input type="search" bind:this={input} bind:value={query} oninput={keep} aria-label="Find a character" placeholder="Name, role, place or faction…"
+      <input type="search" bind:this={input} bind:value={query} oninput={e=>onchange(e.currentTarget.value,kind)} aria-label="Find a character" placeholder="Name, role, place or faction…"
         onkeydown={e=>{if(e.key==='Enter'&&!e.isComposing&&searching&&found[0])app.openPage(found[0].page.id,e as unknown as MouseEvent)}}/>
     </label>
-    <select class="input" aria-label="Kind of character" bind:value={kind} onchange={keep}>
+    <select class="input" aria-label="Kind of character" bind:value={kind} onchange={e=>onchange(query,e.currentTarget.value)}>
       <option value="">Everyone ({feed.people.length})</option>
       {#each folders as [name,count]}<option value={name}>{name} ({count})</option>{/each}
     </select>
@@ -70,6 +72,13 @@
       </select>
     </label>
   </div>
+  {#if by==='place' && found.length}
+    <CharacterPlaces {tree} {query}>
+      {#snippet children(residents)}
+        <div class="list">{#each residents as p (p.page.id)}{@render row(p)}{/each}</div>
+      {/snippet}
+    </CharacterPlaces>
+  {:else}
   <div class="status">
     <span aria-live="polite">{searching?(found.length===1?'1 match':found.length+' matches'):scope.length===1?'1 character':scope.length+' characters'}</span>
     {#if !searching&&groups.length>1}<button onclick={toggleAll}>{anyOpen?'Show headings only':'Show everyone'}</button>{/if}
@@ -91,6 +100,7 @@
       </section>
     {:else}<p class="none">No characters yet.</p>{/each}
   {/if}
+  {/if}
 </div>
 
 <style>
@@ -101,7 +111,7 @@
   .search:focus-within{border-color:var(--accent)}
   .search input{flex:1;min-width:0;height:38px;font-size:14px;color:var(--ink);background:none;border:0;outline:none}
   .search input::placeholder{color:var(--ink-3)}
-  .controls .input{width:auto;height:38px}
+  .controls .input{width:auto;max-width:100%;height:38px}
   .by{color:var(--ink-2);white-space:nowrap}
   .status{min-height:38px;color:var(--ink-2)}
   .status button,.none button{color:var(--accent)}

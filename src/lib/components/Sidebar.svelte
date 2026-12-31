@@ -18,7 +18,7 @@
   import {foldersFor,isPartyMember} from '../noteFolders';
   import { cardTypeIds } from '../seed';
   import {peopleFeed} from '../peopleFeed.svelte';
-  import {findPeople,describePerson,placeFolders,pathTo,type PlaceFolder} from '../people';
+  import {findPeople,describePerson,pathTo,type PlaceFolder} from '../people';
   import {atlasFolders,atlasPath,belongsIn,type AtlasFolder} from '../atlas';
   import {initiative} from '../tools/initiative.svelte';
   let { help }:{help:()=>void} = $props();
@@ -53,19 +53,11 @@
   const placeType=$derived(cardTypeIds(app.types).get('location')??'location');
   const feed=peopleFeed(()=>!!filter.trim()||collapsed[characterType]===false);
   const ties=$derived(new Map(filter.trim()?feed.people.map(p=>[p.page.id,describePerson(p)]):[]));
-  // NPCs are filed by where they are, read from their notes, so moving one is only a change of place.
-  const whereabouts=$derived(filter.trim()||collapsed[characterType]!==false?[]:
-    placeFolders(feed.people.filter(p=>p.folder==='NPCs'),app.pages.filter(p=>p.type_id===placeType)));
+  // Every non-party character follows the same Atlas hierarchy as the directory.
+  const whereabouts=$derived(filter.trim()||collapsed[characterType]!==false?[]:feed.tree);
   // Places follow what they are and what they are inside, so there is nothing to file by hand.
   const atlas=$derived(filter.trim()||collapsed[placeType]!==false?[]:atlasFolders(app.pages.filter(p=>p.type_id===placeType)));
-  const byPlace=(g:{key:string;party:boolean},folder:{label:string})=>g.key==='character'&&!g.party&&folder.label==='NPCs'&&whereabouts.some(f=>f.page);
-  const LONG=30,RECENT=10;
-  /** A long folder lists who was edited last, plus the open note. The rest are one click away in the full list. */
-  function shortlist(pages:PageSummary[]){
-    const recent=[...pages].sort((a,b)=>b.updated-a.updated).slice(0,RECENT);
-    const open=pages.find(p=>p.id===activeId);
-    return open&&!recent.includes(open)?[open,...recent]:recent;
-  }
+  const LONG=30;
   // Sessions list the newest first. The notes inside one keep their usual order.
   const titleOrder=new Intl.Collator(undefined,{numeric:true,sensitivity:'base'});
   const groups=$derived.by(()=>{
@@ -134,10 +126,16 @@
         collapsed['group/'+g.section]=false;
         collapsed[g.id]=false;
         collapsed[g.id+'/'+folder.label]=false;
-        if(byPlace(g,folder))for(const path of pathTo(whereabouts,view.id))collapsed['place/'+path]=false;
         break;
       }
     });
+  });
+
+  $effect(()=>{
+    const view=app.view;
+    if(view.name==='page' && view.edit && app.pageById.get(view.id)?.type_id===characterType){
+      for(const path of pathTo(whereabouts,view.id))collapsed['place/'+path]=false;
+    }
   });
 
   const sessionType=$derived(cardTypeIds(app.types).get('session'));
@@ -303,6 +301,8 @@
               {@const some=g.key==='character'&&!g.party&&g.pages.length>LONG}
               {#each some?g.pages.slice(0,LONG):g.pages as p (p.id)}{@render leaf(p, 0)}{/each}
               {#if some}<button class="empty-folder" onclick={()=>app.go({name:'type',id:g.type.id,find:filter})}>See all {g.pages.length}</button>{/if}
+            {:else if g.key==='character'&&!g.party&&g.pages.length}
+              {#each whereabouts as f (f.path)}{@render placeFolder(g,f,0)}{/each}
             {:else if g.key==='session'}
               {#each g.roots as p (p.id)}{@render branch(p, 0, g.pages)}
               {:else}<button class="empty-folder" onclick={()=>create(g)}>+ New session</button>{/each}
@@ -329,14 +329,8 @@
                   <button class="folder-add" title={'Add to '+folder.label} onclick={()=>addIn(g,folder)}><Icon name="plus" size={13}/></button>
                 </div>
                 {#if expanded}
-                  {@const long=g.key==='character'&&folder.pages.length>LONG}
                   {@const mixed=folder.pages.some(p=>p.subtype!==folder.pages[0].subtype)}
-                  {#if long}<button class="empty-folder" onclick={()=>app.go({name:'type',id:g.type.id,folder:folder.label})}>Find among all {folder.pages.length}</button>{/if}
-                  {#if byPlace(g,folder)}
-                    {#each whereabouts as f (f.path)}{@render placeFolder(g,f,1)}{/each}
-                  {:else if g.key!=='character'||feed.ready}
-                    {#each long?shortlist(folder.pages):folder.pages as p (p.id)}{@render leaf(p, 1, mixed)}{/each}
-                  {/if}
+                  {#each folder.pages as p (p.id)}{@render leaf(p, 1, mixed)}{/each}
                 {/if}
               {:else}<button class="empty-folder" onclick={()=>create(g)}>+ New {g.one.toLowerCase()}</button>
               {/each}

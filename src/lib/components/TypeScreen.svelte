@@ -2,6 +2,7 @@
   // All pages of one type, as a card gallery or a sortable table (like Obsidian Bases).
   import { app } from '../store.svelte';
   import PartyOverview from './PartyOverview.svelte';
+  import {peopleFeed} from '../peopleFeed.svelte';
   import PeopleList from './PeopleList.svelte';
   import CollectionCards from './CollectionCards.svelte';
   import NoteTable from './NoteTable.svelte';
@@ -67,6 +68,12 @@
     if (party || sessions) return [{label:title,kinds:[''],pages}];
     if (sub) return [{label:sub,kinds:[sub],pages}];
     return opened ? [opened] : folders.filter(g=>g.pages.length);
+  });
+  const directory=peopleFeed(()=>people && !party && (mode==='cards'||mode==='table'));
+  const cast=$derived.by(()=>{
+    if(!people || party)return;
+    const ids=new Set(pages.map(p=>p.id));
+    return directory.people.filter(person=>ids.has(person.page.id));
   });
   const browsing = $derived(mode==='cards' || mode==='table');
   function search(value:string) { keepSearch(value,folder??''); }
@@ -143,10 +150,10 @@
       </div>
     {:else if mode === 'cards'}
       {#key sub}
-        <CollectionCards {type} {groups} pictures={kind!=='lore'} query={find??''} clear={()=>search('')}/>
+        <CollectionCards {type} {groups} {cast} places={cast?directory.places:[]} pictures={kind!=='lore'} query={find??''} clear={()=>search('')}/>
       {/key}
     {:else}
-      <NoteTable {type} {pages} {party} {collection} />
+      <NoteTable {type} {pages} {cast} {party} {collection} />
     {/if}
     </div>
     </div>

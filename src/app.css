@@ -591,6 +591,16 @@ html.still *,html.still *::before,html.still *::after{animation-duration:.01ms!i
 .main .cm-h { font-weight:600; }
 .main .ib-title { color:var(--accent-ink); background:var(--accent); }
 
+.cm-dc {
+  color:var(--danger);
+  font-weight:650;
+  background:color-mix(in srgb,var(--danger) 12%,transparent);
+  padding:0 .25em;
+  border-radius:var(--radius-sm);
+  border:1px solid color-mix(in srgb,var(--danger) 42%,transparent);
+  box-decoration-break:clone;
+}
+
 /* Shared vault styles for the editor, previews and detached panes. */
 .main .doc .prose{max-width:100%;font-size:var(--note-size);line-height:var(--note-leading);font-family:var(--note-font)}
 html .prose table tbody tr:nth-child(even){background:var(--stripe)}

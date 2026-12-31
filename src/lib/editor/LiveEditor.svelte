@@ -493,10 +493,6 @@
   :global(html[data-headings=underline]) .live :global(.cm-h.cm-h3::after){width:65%}
   .live :global(.cm-line.cm-list-item){padding-left:clamp(1.75em,3.5%,3.5em);text-indent:-1.2em}
   .live :global(.cm-list-item > *){text-indent:0}
-  .live :global(.cm-dc){
-    color:var(--accent);font-weight:650;background:var(--accent-soft);white-space:nowrap;
-    padding:0 .25em;border-radius:var(--radius-sm);border:1px solid color-mix(in srgb,var(--accent) 42%,transparent)
-  }
   .live :global(.cm-session-block){white-space:normal;cursor:default}
   .live :global(.cm-link-slot){font:500 .88em var(--font-ui);color:var(--link);border-bottom:1px dashed currentColor}
   .live :global(.cm-add-party){margin-left:14px;vertical-align:middle;letter-spacing:normal;font:500 13px var(--font-ui)}

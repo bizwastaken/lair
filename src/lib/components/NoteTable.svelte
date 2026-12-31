@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type {Person} from '../people';
   import type { Field, Page, PageSummary, PageType } from '../types';
   import {pageMenu,showMenu} from '../contextmenu.svelte';
   import { app } from '../store.svelte';
@@ -10,7 +11,7 @@
   import { linkTitle } from '../links';
   import Icon from './Icon.svelte';
 
-  let { type, pages, party, collection }: { type: PageType; pages: PageSummary[]; party: boolean; collection: string } = $props();
+  let { type, pages, party, collection, cast }: { cast?:Person[]; type: PageType; pages: PageSummary[]; party: boolean; collection: string } = $props();
   let full = $state.raw<Page[]>([]);
   let loading = $state(true);
   let failed = $state(false);
@@ -21,6 +22,7 @@
   let sortKey = $state('');
   let direction = $state(1);
   const kind = $derived([...cardTypeIds(app.types)].find(([,id]) => id === type.id)?.[0] ?? type.id);
+  const paths=$derived(new Map(cast?.map(p=>[p.page.id,p.spot.filter(name=>p.spot.length===1 || app.pageByTitle.get(name.toLowerCase())?.subtype!=='World').reverse().join(' › ')])));
   const sessions = $derived(kind === 'session');
   const icons = $derived(new Map(app.templatesFor(type.id).map(t => [t.subtype, t.icon])));
   const setting = $derived('noteTableColumns.' + collection);
@@ -63,6 +65,7 @@
 
   function value(page: Page, key: string) {
     if (key === 'title') return page.title;
+    if (cast && key==='location') return paths.get(page.id)??'';
     if (key === 'subtype') return page.subtype || '';
     if (sessions && key === 'summary' && page.summary) return page.summary;
     const v = page.props[key];
@@ -76,15 +79,19 @@
   }
 
   const used = $derived(new Set([...fields.keys()].filter(k => full.some(p => value(p,k)))));
-  const automatic = $derived(sessions ? ['summary','date'] : defaultColumns([...fields.values()], kind, used, width));
+  const automatic = $derived.by(()=>{
+    if(sessions)return ['summary','date'];
+    const columns=defaultColumns([...fields.values()],kind,used,width);
+    return cast && used.has('location') ? ['location',...columns.filter(k=>k!=='location')].slice(0,columns.length) : columns;
+  });
   const keys = $derived(Array.isArray(custom) ? custom.filter(k => fields.has(k)) : automatic);
   const columns = $derived([{key:'title', label:sessions?'Session':'Name', kind:'text'} as Field, ...keys.map(k => fields.get(k)!)]);
-  const sorted = $derived(columns.some(c => c.key === sortKey) ? sortKey : 'title');
+  const sorted = $derived(columns.some(c => c.key === sortKey) ? sortKey : cast ? 'location' : 'title');
   // Sessions start with the newest, until another order is picked.
   const dir = $derived(sorted === sortKey ? direction : sessions ? -1 : 1);
   const rows = $derived.by(() => {
     const q = query.trim().toLowerCase();
-    const matching = full.filter(p => !q || p.summary?.toLowerCase().includes(q) ||
+    const matching = full.filter(p => !q || paths.get(p.id)?.toLowerCase().includes(q) || p.summary?.toLowerCase().includes(q) ||
       columns.some(f => display(value(p, f.key), f).toLowerCase().includes(q)));
     const numeric = fields.get(sorted)?.kind === 'number';
     const summary = (p: Page) => ({ title: p.title, date: app.pageById.get(p.id)?.date });
@@ -167,7 +174,7 @@
               {#each keys as key (key)}
                 {@const field = fields.get(key)!}
                 {@const text = display(value(p,key),field)}
-                {@const target = field.kind === 'link' && app.pageByTitle.get(text.toLowerCase())}
+                {@const target = field.kind === 'link' && app.pageByTitle.get((cast && key==='location'?text.split(' › ').at(-1)!:text).toLowerCase())}
                 <td title={text}>
                   {#if target}
                     <button class="reference" title={'Open ' + text + ' beside table'} data-preview={target.id}

@@ -8,6 +8,7 @@ import { Decoration, EditorView, WidgetType, type DecorationSet } from '@codemir
 import { ensureSyntaxTree,foldedRanges,unfoldEffect } from '@codemirror/language';
 import {startCompletion} from '@codemirror/autocomplete';
 import type {PageSummary} from '../types';
+import {difficultyChecks} from '../difficulty';
 import {outline} from './headingTools';
 import {reviewEntries,addReviewMembers,initials} from './partyReview';
 import {sessionBlock,type InlineEncounter} from './sessionBlock';
@@ -407,11 +408,12 @@ function build(state: EditorState, opts: LiveOptions, cache: Map<string,string>)
     const active = i >= activeFrom && i <= activeTo;
     if(active)decos.push(line('cm-writing').range(l.from));
     if(/^>?\s*$/.test(t))decos.push(line('cm-blank').range(l.from));
+    for(const m of difficultyChecks(t)){
+      const start=l.from+m.index!;
+      const node=tree?.resolveInner(start,1);
+      if(node?.name!=='InlineCode' && node?.name!=='URL')decos.push(mark('cm-dc').range(start,start+m[0].length));
+    }
     if(!active){
-      for(const m of t.matchAll(/\bDC\s*\d{1,2}\b/gi)){
-        const start=l.from+m.index!;
-        if(tree?.resolveInner(start,1).name!=='InlineCode')decos.push(mark('cm-dc').range(start,start+m[0].length));
-      }
       if(party)for(const m of t.matchAll(/\[\[\]\]/g)){
         const start=l.from+m.index!;
         decos.push(state.readOnly?hideAt(start,start+4):rep(Decoration.replace({widget:new LinkSlot(start)})).range(start,start+4));

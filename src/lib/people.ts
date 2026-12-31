@@ -17,7 +17,7 @@ export interface Person {
   places:string[];
   /** What their note gives as a place, as written. */
   written:string;
-  /** `places`, starting from the shop or hall they belong to when that is inside the place on their note. */
+  /** The directory path, starting at a known address within the recorded location. */
   spot:string[];
   factions:string[];
   gone:string;
@@ -27,7 +27,7 @@ export interface Person {
 
 // Used when someone's own note names no place, but a place's note names them.
 const NAMED_BY=['residents','inhabitants','locals','leaders','leader','ruler','owner'];
-const WHERE=['location','settlement','residence','home'];
+const WHERE=['location','settlement','residence','home','region'];
 const values=(v:unknown)=>(Array.isArray(v)?v:[v]).filter(x=>x!=null&&typeof x!=='object').map(x=>linkTitle(String(x))).filter(Boolean);
 
 function facts(rows:FactRow[]){
@@ -63,30 +63,58 @@ export function collectPeople(pages:PageSummary[],rows:FactRow[],character:strin
     }
     return chain;
   };
-  const named=new Map<string,string>();
+  const named=new Map<string,string[]>();
   for(const key of NAMED_BY)for(const p of pages)if(isPlace(p))for(const name of get(p.id,key)){
-    if(!named.has(name.toLowerCase()))named.set(name.toLowerCase(),p.title);
+    const key=name.toLowerCase();
+    if(!named.has(key))named.set(key,[]);
+    named.get(key)!.push(p.title);
   }
   const chains=new Map<string,string[]>();
   const chainOf=(place:string)=>{
     if(!chains.has(place))chains.set(place,above(place));
     return chains.get(place)!;
   };
+  // A role can name a workplace within the recorded town. Only recognise
+  // an explicit relationship to a named child, never a passing mention.
+  const children=new Map<string,string[][]>();
+  for(const place of pages.filter(isPlace)){
+    const chain=chainOf(place.title);
+    if(chain.length<2)continue;
+    const parentTitle=chain[1];
+    if(!children.has(parentTitle))children.set(parentTitle,[]);
+    children.get(parentTitle)!.push(chain);
+  }
+  function workplace(place:string,description:string){
+    const candidates=children.get(place);
+    if(!candidates?.length)return;
+    const text=description.toLowerCase().replaceAll('’',"'");
+    const matches=candidates.filter(([title])=>{
+      const name=title.toLowerCase().replaceAll('’',"'");
+      const at=text.indexOf(name);
+      return at>=0 && !/[\p{L}\p{N}]/u.test(text[at+name.length]??'')
+        && /\b(?:owns|runs|manages|works at|works in|lives at|lives in|based at|behind|(?:owner|proprietor|keeper|master|chef|administrator|head|staff|manager|steward|accounts|leader) of|supervisor for|samples at|harbourmaster at)\s+$/i.test(text.slice(0,at));
+    });
+    return matches.length===1 ? matches[0] : undefined;
+  }
   return pages.filter(p=>p.type_id===character&&!isPartyMember(p.subtype)).map(page=>{
     const parent=page.parent_id?byId.get(page.parent_id):undefined;
-    const place=get(page.id,...WHERE)[0]??(isPlace(parent)?parent!.title:named.get(page.title.toLowerCase())??'');
+    const homes=named.get(page.title.toLowerCase())??[];
+    const place=get(page.id,...WHERE)[0]??(isPlace(parent)?parent!.title:homes[0]??'');
     const places=chainOf(place);
     const kind=characterGroup(page.subtype);
     const folder=characterFolder(kind);
     const role=get(page.id,'role').join(', ');
     const factions=get(page.id,'factions','faction');
     const status=get(page.id,'status')[0]??'';
-    // In Yatamon and part of The Compass Rose, which is in Yatamon: they are at The Compass Rose.
-    const spot=factions.filter(f=>isPlace(byTitle.get(f.toLowerCase()))).map(chainOf)
-      .find(chain=>places[0]&&chain.indexOf(places[0])>0)??places;
+    // Refine only within the recorded place. A second location elsewhere
+    // (a former home, for example) must not relocate the character.
+    const related=[...(isPlace(parent)?[parent!.title]:[]),...get(page.id,'residence'),...get(page.id,'home'),...homes,...factions];
+    const linked=places.length ? related.map(chainOf).filter(chain=>chain.indexOf(places[0])>0)
+      .sort((a,b)=>b.length-a.length)[0] : undefined;
+    const spot=linked??workplace(places[0],role+' '+page.summary)??places;
     return {page,kind,folder,role,place:places[0]??'',places,written:place,spot,factions,
       gone:/^(dead|deceased|missing)$/i.test(status)?status:'',
-      text:[page.title,kind,folder,role,...places,...factions,...get(page.id,'ancestry'),...get(page.id,'aliases'),status,page.summary].join(' ').toLowerCase()};
+      text:[page.title,kind,folder,role,...spot,...factions,...get(page.id,'ancestry'),...get(page.id,'aliases'),status,page.summary].join(' ').toLowerCase()};
   });
 }
 
@@ -186,4 +214,4 @@ export function pathTo(folders:PlaceFolder[],id:string):string[]{
 }
 
 /** What to say beside a name: the role if there is one, otherwise the kind, then the place. */
-export const describePerson=(p:Person)=>[p.role||p.kind,p.place].filter(Boolean).join(' · ');
+export const describePerson=(p:Person)=>[p.role||p.kind,p.spot[0]].filter(Boolean).join(' · ');

@@ -4,6 +4,7 @@
 
 import { Marked, type Tokens } from 'marked';
 import { calloutKind } from './callouts';
+import {difficultyChecks} from './difficulty';
 import DOMPurify from 'dompurify';
 
 export interface RenderOptions {
@@ -139,8 +140,28 @@ export function render(md: string, opts: RenderOptions): string {
   // Obsidian comments %% like this %% are prep notes: never shown.
   const src = md.replace(/%%[\s\S]*?%%/g, '');
   const html = marked.parse(src, { async: false }) as string;
-  return DOMPurify.sanitize(html, {
+  const config = {
     ADD_ATTR: ['data-title', 'open'], ADD_TAGS: ['details', 'summary', 'mark'],
     ALLOWED_URI_REGEXP: /^(?:(?:(?:f|ht)tps?|mailto|tel|asset|blob):|[^a-z]|[a-z+.\-]+(?:[^a-z+.\-:]|$))/i,
-  });
+  };
+  if (!/\bDC/i.test(html)) return DOMPurify.sanitize(html,config);
+  const body = DOMPurify.sanitize(html,{...config,RETURN_DOM:true});
+  if (!body) return '';
+  // Work on text only, never on link destinations, code or already rendered embeds.
+  const walker = document.createTreeWalker(body, NodeFilter.SHOW_TEXT);
+  const nodes:Text[] = [];
+  while(walker.nextNode()) nodes.push(walker.currentNode as Text);
+  for(const node of nodes){
+    if(node.parentElement?.closest('pre, code, .cm-dc')) continue;
+    let from=0;
+    for(const check of difficultyChecks(node.data)){
+      const badge=document.createElement('span');
+      badge.className='cm-dc';
+      badge.textContent=check[0];
+      node.before(node.data.slice(from,check.index),badge);
+      from=check.index!+check[0].length;
+    }
+    if(from) node.deleteData(0,from);
+  }
+  return body.innerHTML;
 }

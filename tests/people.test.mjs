@@ -68,3 +68,24 @@ test('someone in a town who belongs to a shop there is filed in the shop, and on
 test('a place wins over another note with the same name',()=>{
   assert.equal(pathTo(folders([npc('a','Ann'),page('f','faction','Inn')],[['a','location','[[Inn]]']]),'a').at(-1),'Region/Town/Inn');
 });
+
+test('all character kinds follow nested places and search finds the full path',()=>{
+  const room=page('room','location','Attic',{subtype:'Landmark',parent_id:'i'});
+  const cast=[page('v','character','Vic',{subtype:'Villain'}),npc('c','Cal')];
+  const people=collectPeople([...world,room,...cast],[['v','location','[[Attic]]'],['c','region','Region']],'character','location');
+  const tree=placeFolders(people,[...world,room]);
+  assert.deepEqual(pathTo(tree,'v'),['Region','Region/Town','Region/Town/Inn','Region/Town/Inn/Attic']);
+  assert.deepEqual(pathTo(tree,'c'),['Region']);
+  assert.deepEqual(names(findPeople(people,'region attic villain')),['Vic']);
+});
+test('a matching local workplace refines a settlement but a visit or a distant job does not',()=>{
+  const cast=[npc('a','Ann'),npc('b','Bo'),npc('c','Cy')];
+  const people=collectPeople([...world,...cast],[
+    ['a','location','Town'],['a','role','Keeper of Inn'],
+    ['b','location','Town'],['b','role','Visitor to Inn'],
+    ['c','location','Region'],['c','role','Owner of Inn']
+  ],'character','location');
+  assert.deepEqual(people.map(p=>p.spot[0]),['Inn','Town','Region']);
+  assert.deepEqual(names(findPeople(people,'inn ann')),['Ann']);
+  assert.equal(people[0].place,'Town');
+});
