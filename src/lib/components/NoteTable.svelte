@@ -151,10 +151,12 @@
             <tr onclick={e => app.openPage(p.id,e)} oncontextmenu={e=>showMenu(e,pageMenu(p.id))}>
               <td>
                 <button class="note" title={p.title} data-preview={p.id} onclick={e => {e.stopPropagation();app.openPage(p.id,e)}}>
-                  {#if p.banner}
-                    <img src={app.asset(p.banner)} alt="" loading="lazy"/>
-                  {:else}
-                    <span class="mark"><Icon name={icons.get(p.subtype) || type.icon} size={17} stroke={1.6}/></span>
+                  {#if kind!=='lore'}
+                    {#if p.banner}
+                      <img src={app.asset(p.banner)} alt="" loading="lazy"/>
+                    {:else}
+                      <span class="mark"><Icon name={icons.get(p.subtype) || type.icon} size={17} stroke={1.6}/></span>
+                    {/if}
                   {/if}
                   <span class="identity">
                     <strong>{p.title}</strong>

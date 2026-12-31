@@ -5,11 +5,11 @@
   import Icon from './Icon.svelte';
 
   type Group = {label:string; kinds:string[]; pages:PageSummary[]};
-  let {type,groups,query,clear}:{type:PageType;groups:Group[];query:string;clear:()=>void}=$props();
+  let {type,groups,query,clear,pictures}:{type:PageType;groups:Group[];query:string;clear:()=>void;pictures:boolean}=$props();
   const icons=$derived(new Map(app.templatesFor(type.id).map(t=>[t.subtype?.toLowerCase(),t.icon])));
   const needle=$derived(query.trim().toLowerCase());
   const visible=$derived(groups.map(g=>({
-    ...g, pages:g.pages.filter(p=>!needle || [p.title,p.summary,p.subtype].some(s=>s?.toLowerCase().includes(needle)))
+    ...g, pages:g.pages.filter(p=>!needle || [p.title,p.summary,p.subtype,g.label].some(s=>s?.toLowerCase().includes(needle)))
   })).filter(g=>g.pages.length));
   let closed=$state<string[]>([]);
   let missing=$state<string[]>([]);
@@ -35,13 +35,14 @@
     {#if open}
       <div class="entries">
         {#each group.pages as p (p.id)}
-          {@const src=p.banner&&app.asset(p.banner)}
+          {@const src=pictures&&p.banner&&app.asset(p.banner)}
           <button class="entry" onclick={e=>app.openPage(p.id,e)} oncontextmenu={e=>showMenu(e,pageMenu(p.id))}>
             {#if src&&!missing.includes(src)}
               <img src={src} alt="" loading="lazy" onerror={()=>missing.push(src)}/>
             {/if}
             <span class="copy">
               <strong>{p.title}</strong>
+              {#if group.kinds.length>1 && p.subtype}<span class="kind">{p.subtype}</span>{/if}
               {#if p.summary}<span class="summary">{p.summary}</span>{/if}
             </span>
           </button>
@@ -50,7 +51,7 @@
     {/if}
   </section>
 {:else}
-  <p>No matching lore. <button class="btn" onclick={clear}>Clear search</button></p>
+  <p>No matching notes. <button class="btn" onclick={clear}>Clear search</button></p>
 {/each}
 
 <style>
@@ -60,13 +61,15 @@
     border-bottom:1px solid var(--line-strong);color:var(--accent);font:600 23px/1.2 var(--font-display);overflow-wrap:anywhere}
   .topic:hover{border-color:var(--accent)}
   .count{margin-right:auto;color:var(--ink-2);font:500 13px var(--font-ui)}
-  .entries{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:12px}
+  .entries{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:12px}
   .entry{display:flex;align-items:center;min-width:0;gap:14px;padding:12px;text-align:left;
     border:1px solid var(--line);border-radius:var(--radius);color:var(--ink);background:var(--bg-raised)}
   .entry:hover,.entry:focus-visible{border-color:var(--accent);background:var(--bg-input)}
-  img{flex:none;width:min(30%,100px);height:132px;object-fit:contain}
+  .entries:not(:has(img)) .entry{align-items:flex-start}
+  img{flex:none;width:min(30%,108px);height:auto;max-height:132px;object-fit:contain}
   .copy{display:grid;gap:5px;min-width:0;overflow-wrap:anywhere}
   strong{font:600 20px/1.16 var(--font-display)}
+  .kind{color:var(--accent);font:500 12px/1.25 var(--font-ui)}
   .summary{color:var(--ink-2);font:400 13px/1.45 var(--font-ui);display:-webkit-box;
     -webkit-box-orient:vertical;-webkit-line-clamp:3;line-clamp:3;overflow:hidden}
   .entry:has(img) .summary{-webkit-line-clamp:5;line-clamp:5}
