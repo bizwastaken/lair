@@ -4,6 +4,7 @@
   import { app } from '../store.svelte';
   import PartyOverview from './PartyOverview.svelte';
   import PeopleList from './PeopleList.svelte';
+  import LoreCards from './LoreCards.svelte';
   import NoteTable from './NoteTable.svelte';
   import Painting, { galleries } from './Painting.svelte';
   import Icon from './Icon.svelte';
@@ -17,6 +18,7 @@
 
   const type = $derived(app.typeById.get(id));
   const atlas=$derived(cardTypeIds(app.types).get('location')===id);
+  const lore = $derived(cardTypeIds(app.types).get('lore') === id);
   const sessions = $derived(cardTypeIds(app.types).get('session') === id);
   const people = $derived(cardTypeIds(app.types).get('character') === id);
   const party = $derived(people && isPartyMember(initial ?? ''));
@@ -39,6 +41,12 @@
     return [...new Set([...options, ...entries.map(p => group(p.subtype))])]
       .filter(s => s && (!people || !isPartyMember(s)));
   });
+  const loreGroups = $derived(lore && type ? foldersFor('lore', type, entries).filter(g => g.pages.length) : []);
+  const selectedLore = $derived(loreGroups.find(g=>inKinds(g.kinds,sub))?.kinds[0] ?? sub);
+  function selectLore(value:string) {
+    sub = value;
+    if (app.view.name === 'type') app.view.subtype = sub || undefined;
+  }
   const kindGroups=$derived(!type||party?[]:atlas?foldersFor('location',type,entries):people?foldersFor('character',{...type,subtypes:[]},entries):[]);
   // The Atlas opens on the same folders as the sidebar, empty ones included.
   const inKinds=(kinds:string[],s:string)=>kinds.some(k=>k.toLowerCase()===s.toLowerCase());
@@ -57,14 +65,29 @@
 
 {#if type}
   <div class="type-screen fade-in" class:parchment={app.paintings}>
-    <header class:page-banner={app.paintings} class:lap={app.paintings}>
+    <header class:page-banner={app.paintings} class:lap={app.paintings && !lore}>
         {#if app.paintings}<Painting scope={'collection.'+collection} painting={party ? 'return' : galleries[id] || 'departure'} />{/if}
       <div class="heading">
       <span class="ticon" style:color={type.color}><Icon name={type.icon} size={22} stroke={1.5} /></span>
       <h1 class:painted-title={app.paintings}>{party || sessions || atlas ? app.categoryName(id, party) : type.plural}</h1>
       <span class="count">{pages.length}</span>
       </div>
-      <div class="tools">
+      <div class="tools" class:lore>
+        {#if lore && entries.length}
+          <select class="input" aria-label="Lore type" value={selectedLore} onchange={e=>selectLore(e.currentTarget.value)}>
+            <option value="">All lore ({entries.length})</option>
+            {#each loreGroups as g}
+              {#if g.kinds[0]}<option value={g.kinds[0]}>{g.label} ({g.pages.length})</option>{/if}
+            {/each}
+            {#if sub && !loreGroups.some(g=>inKinds(g.kinds,sub))}<option value={sub}>{sub} (0)</option>{/if}
+          </select>
+          {#if mode==='cards'}
+            <label class="lookup">
+              <Icon name="search" size={15}/>
+              <input type="search" placeholder="Search lore…" aria-label="Search lore" value={find??''} oninput={e=>keepSearch(e.currentTarget.value,'')}/>
+            </label>
+          {/if}
+        {/if}
         <div class="seg">
           {#if atlas&&!opened}<button aria-pressed={mode === 'folders'} class:on={mode === 'folders'} onclick={() => show('folders')}>Folders</button>{/if}
           {#if party}<button aria-pressed={mode === 'overview'} class:on={mode === 'overview'} onclick={() => show('overview')}>Overview</button>{/if}
@@ -104,7 +127,7 @@
           {/each}
         </select>
       </div>
-    {:else if !atlas && kinds.length}
+    {:else if !lore && !atlas && kinds.length}
       <div class="subs">
         <button class="chip" class:on={!sub} onclick={() => (sub = '')}>All</button>
         {#each kinds as s}
@@ -113,7 +136,7 @@
       </div>
     {/if}
     </header>
-    <div class="collection">
+    <div class="collection" class:lore>
     <!-- Cards reach up into the banner one by one. Anything else does it as one card. -->
     <div class:slab={app.paintings && mode !== 'cards'}>
     {#if party && mode === 'overview'}
@@ -126,6 +149,10 @@
       <div class="empty glass">
         <p>No {party ? 'party members' : sub || opened?.label.toLowerCase() || type.plural.toLowerCase()} yet.</p>
       </div>
+    {:else if lore && mode === 'cards'}
+      {#key sub}
+        <LoreCards {type} groups={sub ? loreGroups.filter(g=>inKinds(g.kinds,sub)) : loreGroups} query={find??''} clear={()=>keepSearch('','')}/>
+      {/key}
     {:else if mode === 'cards'}
       <div class="cards">
         {#each pages as p (p.id)}
@@ -220,6 +247,13 @@
     background: color-mix(in srgb, var(--ink) 8%, transparent);
     color: var(--ink);
   }
+  .collection.lore { margin-top:22px; }
+  .tools.lore { flex-wrap:wrap; min-width:0; }
+  .tools.lore select { width:auto; max-width:min(100%,240px); font-size:13px; }
+  .lookup { display:flex; align-items:center; gap:9px; padding:0 10px; border:1px solid var(--line-strong);
+    background:var(--bg-input); color:var(--ink-2); border-radius:var(--radius); flex:1 1 180px; max-width:320px; min-width:0; }
+  .lookup:focus-within { border-color:var(--accent); }
+  .lookup input { width:100%; min-width:0; height:32px; color:var(--ink); background:transparent; border:0; outline:none; font-size:13px; }
   .subs {
     flex-basis: 100%;
     display: flex;
