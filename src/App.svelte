@@ -243,7 +243,7 @@
       <button class="glyph" title={hinted(!layout.left ? 'Show notes' : 'Hide notes','sidebar:left')} aria-expanded={!!layout.left} onclick={toggleIndex}>
         <Icon name="panel-left" size={17}/>
       </button>
-      {#if focus&&app.kind==='oneshot'&&api.backend==='sqlite'}<button class="shelf" title="Bookshelf: open another campaign, adventure or one-shot" onclick={()=>app.closeWorld()}><Icon name="library" size={16}/>Bookshelf</button>{/if}
+      {#if focus&&app.kind==='oneshot'&&api.backend==='sqlite'}<button class="shelf" title="Open the campaign library" onclick={()=>app.closeWorld()}><Icon name="library" size={16}/>Campaign library</button>{/if}
       <button class="glyph" title={hinted('Back','nav:back')} disabled={!app.history.length&&!panel} onclick={() => app.back()}><Icon name="arrow-left" size={16}/></button>
       <button class="glyph forward" title={hinted('Forward','nav:forward')} disabled={!app.forwardStack.length} onclick={()=>app.forward()}><Icon name="arrow-left" size={16}/></button>
       {#if app.moduleOn('history')}<button class="glyph" title="Note history" onclick={()=>app.noteHistory={}}><Icon name="history" size={16}/></button>{/if}

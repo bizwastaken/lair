@@ -1,4 +1,4 @@
-import {calloutHint,calloutKind,noteCallouts} from '../callouts';
+import {calloutHint,calloutKind,noteCallouts,quotedPrompt} from '../callouts';
 // Obsidian-style live preview for CodeMirror 6: the page is always editable Markdown,
 // but headings, emphasis, links, lists, callouts, prompts and images look finished
 // except on the line you are typing on, where the raw Markdown shows.
@@ -177,16 +177,38 @@ class ImageWidget extends WidgetType {
 }
 
 class HtmlWidget extends WidgetType {
-  constructor(readonly html: string) {
+  constructor(readonly html: string,readonly start:number) {
     super();
   }
   eq(o: HtmlWidget) {
-    return o.html === this.html;
+    return o.html === this.html&&o.start===this.start;
   }
-  toDOM() {
-    const d = document.createElement('div');
+  toDOM(view:EditorView) {
+    const d = view.dom.ownerDocument.createElement('div');
     d.className = 'cm-block prose';
     d.innerHTML = this.html;
+    // A rendered row skips Markdown's separator. Place the caret in the
+    // clicked column, even when several adjacent cells are empty.
+    d.onmousedown=e=>{
+      const target=e.target as Element;
+      const cell=target.closest<HTMLTableCellElement>('td,th');
+      if(view.state.readOnly||!cell||cell.closest('table')?.parentElement!==d||
+          e.button!==0||target.closest('a,input,button'))return;
+      const doc=view.state.doc;
+      const row=(cell.parentElement as HTMLTableRowElement).rowIndex;
+      const index=doc.lineAt(this.start).number+row+(row?1:0);
+      if(index>doc.lines)return;
+      const {from,text}=doc.line(index);
+      const pipes=Array.from(text.matchAll(/(?<!\\)\|/g),m=>m.index!);
+      if(!text.trimStart().startsWith('|'))pipes.unshift(-1);
+      const left=pipes[cell.cellIndex];
+      if(left===undefined)return;
+      const value=text.slice(left+1,pipes[cell.cellIndex+1]);
+      const anchor=from+left+1+(value.trimEnd().length||value.length);
+      e.preventDefault();
+      view.focus();
+      view.dispatch({selection:{anchor},effects:setFocus.of(true)});
+    };
     return d;
   }
   ignoreEvent() {
@@ -198,7 +220,7 @@ class HtmlWidget extends WidgetType {
 class CalloutWidget extends WidgetType {
   constructor(readonly html:string, readonly from:number, readonly to:number, readonly onTv?:()=>void, /** Shown while nothing is written in it. */ readonly hint=''){super()}
   eq(other:CalloutWidget){
-    return other.from===this.from && other.to===this.to && other.html===this.html;
+    return other.from===this.from && other.to===this.to && other.html===this.html && other.hint===this.hint;
   }
   toDOM(view:EditorView){
     const doc=view.dom.ownerDocument;
@@ -414,6 +436,12 @@ function build(state: EditorState, opts: LiveOptions, cache: Map<string,string>)
       if (!active) decos.push(hideAt(l.from, l.from + m[0].length));
     } else callout = null;
 
+    if(callout&&quotedPrompt.test(t)){
+      // Keep the selection in the underlying Markdown so typing replaces
+      // the prompt in one undoable edit. The caret sits after the quote.
+      decos.push(hideAt(l.from+t.indexOf('%%?'),l.to));
+      continue;
+    }
     const prompt = /^%%\?\s?(.*?)\s?%%\s*$/.exec(t);
     if (prompt) {
       const editing=active&&!(sel.from===l.from&&sel.to===l.to);
@@ -463,7 +491,7 @@ function build(state: EditorState, opts: LiveOptions, cache: Map<string,string>)
   for (const [from, to] of blockRanges) {
     const a = doc.lineAt(from).from;
     const b = doc.lineAt(to).to;
-    decos.push(rep(Decoration.replace({ widget: new HtmlWidget(opts.renderBlock(doc.sliceString(a, b))), block: true })).range(a, b));
+    decos.push(rep(Decoration.replace({ widget: new HtmlWidget(opts.renderBlock(doc.sliceString(a, b)),a), block: true })).range(a, b));
   }
 
   const previews=noteCallouts(doc.toString(),true).filter(c=>!rangeActive(c.start,c.start+c.body.length));
@@ -477,9 +505,10 @@ function build(state: EditorState, opts: LiveOptions, cache: Map<string,string>)
       cache.set(body,html);
       retained.add(body);
     }
-    const prompt=/\n> +%%\? (.+) %%$/.exec(body)?.[1];
-    const blank=!body.split('\n').slice(1).some(l=>l.slice(1).trim());
-    const widget=new CalloutWidget(html,start,end,!blank&&kind==='handout'&&opts.onTv?()=>opts.onTv?.({callout:body}):undefined,prompt||(blank?calloutHint(kind):''));
+    const lines=body.split('\n').slice(1);
+    const prompt=lines.length===1?quotedPrompt.exec(lines[0])?.[1]:undefined;
+    const blank=!lines.some(l=>l.slice(1).trim());
+    const widget=new CalloutWidget(html,start,end,!blank&&kind==='handout'&&opts.onTv?()=>opts.onTv?.({callout:body}):undefined,prompt||(blank?calloutHint(kind,body):''));
     decos.push(Decoration.replace({widget,block:true}).range(start,end));
   }
 

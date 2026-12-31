@@ -278,11 +278,11 @@ export const sessionLayouts: Template[] = [
     description: 'Plan a complete adventure with timed scenes, encounters, a climax and an optional puzzle.',
     fields: [{key:'setting',label:'Setting',kind:'link',ref:'location'},text('levels','Levels'),text('length','Duration')],
     body: "## Premise\n%%? What the players are told before you start: the job, the setting and the tone. %%\n\n" +
-      "> [!abstract] Premise\n> %%? One or two sentences, e.g. \"Free a captive pegasus from a night hag before midnight.\" %%\n\n" +
+      "> [!abstract] Premise\n> \n\n" +
       "- **Party involvement:** \n\n" +
-      "> [!secret]- Background\n> %%? What really happened before the party arrived. %%\n\n" +
+      "> [!secret]- Background\n> \n\n" +
       "## Opening scene\n%%? Read this to start the session. Open in the middle of the action. %%\n\n" +
-      "> [!read-aloud] Read aloud\n> %%? Two or three sentences. %%\n\n" +
+      "> [!read-aloud] Read aloud\n> \n\n" +
       "## Scenes\n%%? Three to five scenes from the opening to the climax, with a rough duration for each. Copy the scene below for each one, and cut one if you run long. %%\n\n" +
       "### Escalation\n%%? What the opposition does if the party does nothing. %%\n\n" +
       "- **At the start:** \n- **Midway:** \n- **Climax:** \n\n" +

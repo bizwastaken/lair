@@ -5,6 +5,8 @@ mod moving;
 mod pictures;
 mod sounds;
 mod db;
+mod note_files;
+mod campaign_files;
 mod wayfarer;
 mod wayfarer_login;
 mod import;
@@ -51,6 +53,8 @@ pub struct DeviceConfig {
     pub last: Option<String>,
     /// Worlds opened on this device, newest first.
     pub recent: Vec<String>,
+    #[serde(default)]
+    pub deleted: Vec<String>,
     /// Shared assets folder (for example E:\Obsidian\Vault Assets).
     pub library: Option<String>,
     /// Extra folders of songs for the Soundbar, played from where they are.
@@ -75,7 +79,12 @@ fn write_config(app: &AppHandle, c: &DeviceConfig) -> R<()> {
     if let Some(d) = p.parent() {
         std::fs::create_dir_all(d).map_err(|e| e.to_string())?;
     }
-    std::fs::write(p, serde_json::to_string_pretty(c).unwrap()).map_err(|e| e.to_string())
+    // Keep the previous library intact if a folder move cannot be recorded.
+    let tmp = p.with_extension(format!("{}.tmp", uuid::Uuid::new_v4()));
+    let result = std::fs::write(&tmp, serde_json::to_string_pretty(c).unwrap())
+        .and_then(|_| std::fs::rename(&tmp, &p));
+    if result.is_err() { let _ = std::fs::remove_file(&tmp); }
+    result.map_err(|e| e.to_string())
 }
 
 /// Backups go to the computer's own drive, one folder per world.
@@ -133,7 +142,14 @@ fn open_world(app: AppHandle, s: State<AppState>, folder: String, create: bool) 
     let dir = PathBuf::from(&folder);
     // A new book may name a folder that doesn't exist yet. Opening never makes one.
     if create {
+        if dir.file_name().is_some_and(|n| n.eq_ignore_ascii_case("Deleted campaigns")) {
+            return Err("Choose a name other than Deleted campaigns.".into());
+        }
         std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+        note_files::real_dir(&dir).map_err(|e| e.to_string())?;
+        if std::fs::read_dir(&dir).map_err(|e| e.to_string())?.next().is_some() {
+            return Err("This folder already holds files. Choose a different campaign name.".into());
+        }
     }
     let db = Db::campaign(&dir, create)?;
     if let Ok(to) = backup_dir(&app, &dir) {
@@ -150,6 +166,7 @@ fn open_world(app: AppHandle, s: State<AppState>, folder: String, create: bool) 
             *path = moved;
         }
     }
+    c.deleted.retain(|r| r != &folder);
     c.last = Some(folder.clone());
     c.recent.retain(|r| r != &folder);
     c.recent.insert(0, folder);
@@ -167,16 +184,29 @@ struct Book {
     /// False when the drive is unplugged or the folder has moved.
     found: bool,
     settings: HashMap<String, Value>,
+    deleted: bool,
 }
 
 /// Every world this device knows, with what its cover needs. Reads the files and never changes them.
 #[tauri::command]
 async fn shelf(app: AppHandle) -> Vec<Book> {
+    let config=read_config(&app);
     let read = |folder: String| {
+        let deleted=config.deleted.contains(&folder);
         let settings = Db::cover(Path::new(&folder));
-        Book { found: settings.is_some(), settings: settings.unwrap_or_default(), folder }
+        Book { found: settings.is_some(), settings: settings.unwrap_or_default(), folder, deleted }
     };
-    read_config(&app).recent.into_iter().map(read).collect()
+    config.recent.into_iter().chain(config.deleted.iter().cloned()).map(read).collect()
+}
+
+#[tauri::command]
+fn change_campaign(app: AppHandle, s: State<AppState>, folder:String, action:String, name:String)->R<String>{
+    let mut active=s.db.lock().map_err(|e|e.to_string())?;
+    let next=campaign_files::change(&mut active,read_config(&app),&folder,&action,&name,|c|write_config(&app,c))?;
+    if let Some(db)=active.as_ref(){
+        if let Ok(to)=backup_dir(&app,Path::new(&next)){backup_later(db.path.clone(),to)}
+    }
+    Ok(next)
 }
 
 /// Take a world off the shelf. Its folder is left alone.
@@ -184,6 +214,8 @@ async fn shelf(app: AppHandle) -> Vec<Book> {
 fn forget_world(app: AppHandle, folder: String) -> R<DeviceConfig> {
     let mut c = read_config(&app);
     c.recent.retain(|r| r != &folder);
+    c.deleted.retain(|r| r != &folder);
+    if c.last.as_ref()==Some(&folder){c.last=None}
     write_config(&app, &c)?;
     Ok(c)
 }
@@ -717,6 +749,7 @@ pub fn run() {
             close_world,
             shelf,
             forget_world,
+            change_campaign,
             list_library,
             add_song,
             add_map_part,

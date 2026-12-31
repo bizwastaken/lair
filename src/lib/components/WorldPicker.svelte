@@ -1,102 +1,226 @@
 <script lang="ts">
-  // The bookshelf, shown on the desktop when no world is open. Every campaign, mini
-  // adventure and one-shot this device knows is a book on it.
-  import { app } from '../store.svelte';
-  import { api } from '../api';
-  import { coverOf, KINDS, kindOf, leatherOf, titleOf, type Book } from '../books';
-  import { coverDesign } from '../coverDesign';
-  import { showMenu } from '../contextmenu.svelte';
+  import {app} from '../store.svelte';
+  import {api} from '../api';
+  import {coverOf,kindOf,kindName,leatherOf,titleOf,safeFolder,type Book,type CampaignAction} from '../books';
+  import {coverDesign} from '../coverDesign';
+  import {showMenu} from '../contextmenu.svelte';
   import BookCover from './BookCover.svelte';
   import Icon from './Icon.svelte';
   import Onboarding from './Onboarding.svelte';
 
-  let error = $state('');
-  let making = $state(false);
-  let books = $state.raw<Book[]>([]);
-  let loaded = $state(false);
+  let books=$state.raw<Book[]>([]);
+  let loaded=$state(false),busy=$state(false),making=$state(false),deleted=$state(false);
+  let selected=$state(''),error=$state(''),query=$state(''),name=$state('');
+  let action=$state<CampaignAction|'forget'>();
+  let dialog=$state<HTMLDialogElement>();
+  const library=$derived(books.filter(b=>!!b.deleted===deleted));
+  const visible=$derived(library.filter(b=>titleOf(b).toLowerCase().includes(query.trim().toLowerCase())));
+  const current=$derived(visible.find(b=>b.folder===selected)??visible[0]);
+  const picture=(b:Book)=>coverOf(b.settings,titleOf(b),rel=>api.assetUrl(b.folder,rel));
 
-  async function load() {
-    try { books = await api.shelf(); }
-    // The names are still known when the worlds themselves can't be read.
-    catch { books = app.device.recent.map((folder) => ({ folder, found: true, settings: {} })); }
-    loaded = true;
+  async function load(){
+    try{books=await api.shelf()}
+    catch{books=app.device.recent.map(folder=>({folder,found:true,settings:{}}))}
+    loaded=true;
   }
   void load();
 
-  async function open(folder: string, cover = false) {
-    error = '';
-    try {
+  async function open(folder:string,cover=false){
+    if(busy)return;
+    error='';busy=true;
+    try{
       await app.openWorld(folder);
-      if (cover) app.go({ name: 'settings', tab: 'campaign' });
-    } catch (e) {
-      error = `Couldn't open ${folder}. Check that the folder is available. (${e})`;
-      void load();
-    }
+      if(cover)app.go({name:'settings',tab:'campaign'});
+    }catch(e){error=String(e);await load()}
+    finally{busy=false}
   }
-  async function find() {
-    const folder = await api.pickFolder('Choose a folder containing world.lair');
-    if (folder) await open(folder);
+  async function find(){
+    const folder=await api.pickFolder('Choose a folder containing world.lair');
+    if(folder)await open(folder);
   }
-  async function takeOff(folder: string) {
-    app.device = await api.forgetWorld(folder);
-    await load();
+  function viewDeleted(show:boolean){
+    deleted=show;query='';selected='';error='';
   }
-  const menu = (e: MouseEvent, b: Book) => showMenu(e, [
-    { head: titleOf(b), icon: 'book-open' },
-    { label: 'Open', icon: 'book-open', disabled: !b.found, run: () => open(b.folder) },
-    { label: 'Change the cover', icon: 'image', disabled: !b.found, run: () => open(b.folder, true) },
-    { sep: true },
-    { label: 'Take off the shelf', hint: 'Keeps the files', icon: 'x', run: () => takeOff(b.folder) },
-  ]);
-  const asset = (b: Book) => (rel: string) => api.assetUrl(b.folder, rel);
+  function ask(b:Book,which:NonNullable<typeof action>){
+    if(busy)return;
+    selected=b.folder;action=which;name=titleOf(b);error='';
+    dialog?.showModal();
+    requestAnimationFrame(()=>dialog?.querySelector('input')?.select());
+  }
+  async function confirm(){
+    const book=current;
+    if(!book||!action||busy)return;
+    busy=true;error='';
+    try{
+      if(action==='forget')app.device=await api.forgetWorld(book.folder);
+      else selected=await app.changeCampaign(book.folder,action,name);
+      if(action==='restore')deleted=false;
+      query='';
+      await load();
+      dialog?.close();
+    }catch(e){error=String(e)}
+    finally{busy=false}
+  }
+  function menu(e:MouseEvent,b:Book){
+    selected=b.folder;
+    showMenu(e,[
+      {head:titleOf(b),icon:'book-open'},
+      ...(b.deleted?[{label:'Restore',icon:'rotate-ccw',disabled:!b.found,run:()=>ask(b,'restore')}]:[
+        {label:'Open',icon:'book-open',disabled:!b.found,run:()=>open(b.folder)},
+        {label:'Rename',icon:'pencil',disabled:!b.found,run:()=>ask(b,'rename')},
+        {label:'Edit cover',icon:'image',disabled:!b.found,run:()=>open(b.folder,true)},
+        {label:'Delete campaign',icon:'trash-2',disabled:!b.found,run:()=>ask(b,'delete')}
+      ]),
+      {sep:true},
+      {label:'Remove from library',hint:'Keeps the files',icon:'x',run:()=>ask(b,'forget')}
+    ]);
+  }
 </script>
 
 {#if making}
-  <Onboarding cancel={() => (making = false)} />
+  <Onboarding cancel={()=>making=false}/>
 {:else}
-  <div class="room">
+<div class="room">
+  <div class="library">
     <header>
-      <div class="brand"><img src="/wayfarer-logo.png" alt="" width="36" height="36" /> Gamemaster</div>
+      <div class="brand"><img src="/wayfarer-logo.png" alt="" width="38" height="38"/> Gamemaster</div>
       <div class="actions">
-        <button class="btn" onclick={find}><Icon name="folder" size={15} /> Open folder</button>
-        <button class="btn primary" onclick={() => (making = true)}><Icon name="plus" size={15} /> New book</button>
+        <button class="btn" disabled={busy} onclick={find}><Icon name="folder-open" size={16}/> Open folder</button>
+        <button class="btn primary" disabled={busy} onclick={()=>making=true}><Icon name="plus" size={16}/> New campaign</button>
       </div>
     </header>
-    {#if error}<p class="error" role="alert">{error}</p>{/if}
-
-    {#if books.length}
-      <div class="shelf">
-        {#each books as b (b.folder)}
-          {@const title = titleOf(b)}
-          <button class="place" class:away={!b.found} title={b.folder} aria-label={'Open ' + title + ', ' + KINDS.find((k) => k.id === kindOf(b.settings))!.name}
-            onclick={() => open(b.folder)} oncontextmenu={(e) => menu(e, b)}>
-            <BookCover {title} kind={kindOf(b.settings)} leather={leatherOf(b.settings, title)} picture={coverOf(b.settings, title, asset(b))} design={coverDesign(b.settings.coverText)} note={b.found ? '' : 'Not connected'} />
-          </button>
-        {/each}
-      </div>
-    {:else if loaded}
-      <div class="empty">
-        <h1>Your shelf is empty</h1>
-        <p>Start a new book for a campaign, a mini adventure or a one-shot. If you already have one, open the folder that contains its world.lair.</p>
-      </div>
-    {/if}
+    {#if error&&!action}<p class="error" role="alert">{error}</p>{/if}
+    <div class="workspace">
+      <section class="list">
+        <div class="list-title">
+          <h1>{deleted?'Deleted':'Campaigns'}</h1>
+          {#if deleted||books.some(b=>b.deleted)}
+            <button class="btn small ghost" onclick={()=>viewDeleted(!deleted)}><Icon name={deleted?'library':'trash-2'} size={15}/>{deleted?'Library':'Deleted'}</button>
+          {/if}
+        </div>
+        {#if library.length>5}<input class="input" type="search" bind:value={query} aria-label="Search campaigns" placeholder="Search campaigns…"/>{/if}
+        <div class="choices">
+          {#each visible as b (b.folder)}
+            <button class="choice" aria-pressed={current===b} onclick={()=>{selected=b.folder;error=''}} ondblclick={()=>{if(b.found&&!deleted)open(b.folder)}} oncontextmenu={e=>menu(e,b)}>
+              <img src={picture(b)} alt="" style:object-position={(coverDesign(b.settings.coverText).px)+'% center'}/>
+              <span><strong>{titleOf(b)}</strong><small>{b.found?kindName(kindOf(b.settings)):'Folder unavailable'}</small></span>
+            </button>
+          {:else}
+            {#if loaded}<p>{query?'No matching campaigns.':deleted?'No deleted campaigns.':'Create a campaign or open an existing folder.'}</p>{/if}
+          {/each}
+        </div>
+      </section>
+      {#if current}
+        {@const book=current}
+        {@const title=titleOf(book)}
+        <section class="detail">
+          <div class="stage">
+            <img class="scene" alt="" src={picture(book)}/>
+            <BookCover {title} kind={kindOf(book.settings)} leather={leatherOf(book.settings,title)} picture={picture(book)} design={coverDesign(book.settings.coverText)} scale={1.32}/>
+          </div>
+          <div class="info">
+            <div class="kind">{kindName(kindOf(book.settings))}</div>
+            <h2>{title}</h2>
+            <p class="path">{book.folder}</p>
+            {#if !book.found}<p>Reconnect the drive or open the folder in its new location.</p>{/if}
+            <div class="actions">
+              {#if deleted}
+                <button class="btn primary" disabled={!book.found||busy} onclick={()=>ask(book,'restore')}><Icon name="rotate-ccw"/> Restore campaign</button>
+              {:else if book.found}
+                <button class="btn primary" disabled={busy} onclick={()=>open(book.folder)}><Icon name="book-open"/> Open campaign</button>
+                <button class="btn" disabled={busy} onclick={()=>ask(book,'rename')}><Icon name="pencil" size={14}/> Rename</button>
+                <button class="btn" disabled={busy} onclick={()=>open(book.folder,true)}><Icon name="image" size={15}/> Edit cover</button>
+              {/if}
+              {#if !deleted&&book.found}
+                <button class="btn ghost danger" disabled={busy} onclick={()=>ask(book,'delete')}><Icon name="trash-2" size={15}/> Delete</button>
+              {:else}
+                <button class="btn ghost" disabled={busy} onclick={()=>ask(book,'forget')}>Remove from library</button>
+              {/if}
+            </div>
+          </div>
+        </section>
+      {:else}
+        <div class="empty">
+          <img class="scene" alt="" src="/art/sierra.jpg"/>
+          {#if loaded}
+            <h2>{query?'No results':deleted?'Deleted campaigns':'Your campaign library'}</h2>
+            {#if query}<button class="btn" onclick={()=>query=''}>Clear search</button>
+            {:else if deleted}<button class="btn" onclick={()=>viewDeleted(false)}>Back to campaigns</button>
+            {:else}<button class="btn primary" onclick={()=>making=true}>Create your first campaign</button>{/if}
+          {/if}
+        </div>
+      {/if}
+    </div>
   </div>
+</div>
+<dialog bind:this={dialog} aria-labelledby="campaign-action" onclose={()=>{action=undefined;error=''}} oncancel={e=>{if(busy)e.preventDefault()}}>
+  {#if current&&action}
+    <form onsubmit={e=>{e.preventDefault();void confirm()}}>
+      <h2 id="campaign-action">{{rename:'Rename campaign',delete:'Delete campaign?',restore:'Restore campaign?',forget:'Remove from library?'}[action]}</h2>
+      {#if action==='rename'}
+        <input class="input" aria-label="Campaign name" bind:value={name} maxlength="60" required/>
+        <p>The campaign folder will be renamed to <strong>{safeFolder(name)}</strong>.</p>
+      {:else}
+        <p><strong>{titleOf(current)}</strong></p>
+        <p>{action==='delete'?'The campaign folder and all its contents will move to Deleted campaigns. You can restore it from Deleted in this library.':action==='restore'?'The campaign will return to its original folder and appear in the library.':'The files will stay in place. Use Open folder to add the campaign again.'}</p>
+      {/if}
+      <p class="path">{current.folder}</p>
+      {#if error}<p class="error" role="alert">{error}</p>{/if}
+      <div class="actions">
+        <button class="btn" type="button" disabled={busy} onclick={()=>dialog?.close()}>Cancel</button>
+        <button class="btn primary" class:remove={action==='delete'} disabled={busy||!name.trim()}>{{rename:'Rename',delete:'Delete campaign',restore:'Restore',forget:'Remove'}[action]}</button>
+      </div>
+    </form>
+  {/if}
+</dialog>
 {/if}
 
 <style>
-  .room{position:relative;z-index:1;height:100%;overflow-y:auto;padding:22px clamp(20px,4vw,64px) 48px}
-  header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 24px}
-  .brand{display:flex;gap:9px;align-items:center;font:600 22px var(--font-display);color:var(--ink)}
-  .actions{display:flex;gap:10px}
-  .error{margin:18px 0 0;color:var(--danger)}
-  /* Every row is the same height, so the boards can be drawn behind the books. */
-  .shelf{--row:296px;--board:11px;display:grid;grid-template-columns:repeat(auto-fill,minmax(214px,1fr));grid-auto-rows:calc(var(--row) + var(--board));margin-top:18px;background:repeating-linear-gradient(transparent 0 var(--row),var(--binding) var(--row) calc(var(--row) + var(--board)))}
-  .place{display:flex;align-items:flex-end;justify-content:center;padding-bottom:var(--board)}
-  .place :global(.book){transition:transform .16s}
-  .place:hover :global(.book){transform:translateY(-6px)}
-  .place:focus-visible{outline:none}
-  .place:focus-visible :global(.cover){outline:3px solid var(--accent);outline-offset:2px}
-  .away :global(.book){opacity:.5}
-  .empty{max-width:520px;margin:22vh auto 0;text-align:center;color:var(--ink-2)}
-  h1{margin:0 0 10px;font:600 34px/1.1 var(--font-display);color:var(--ink)}
+  .room{position:relative;z-index:1;height:100%;overflow:auto;display:flex;padding:clamp(20px,5vw,82px);background:var(--bg-note)}
+  .library{margin:auto;width:min(100%,1240px)}
+  header,.list-title,.actions,.brand,.choice{display:flex;align-items:center;gap:10px}
+  header,.list-title{justify-content:space-between;flex-wrap:wrap}
+  header{margin-bottom:22px}
+  .actions{flex-wrap:wrap}
+  .brand,h1,h2,.choice strong{font:600 26px/1.16 var(--font-display);color:var(--ink)}
+  .workspace{display:grid;grid-template-columns:minmax(290px,34%) minmax(0,1fr);background:var(--bg-raised);border:1px solid var(--line-strong);box-shadow:var(--shadow)}
+  .list{display:flex;flex-direction:column;gap:14px;padding:24px 18px;border-right:1px solid var(--line-strong);min-width:0}
+  .list-title{padding:0 6px 14px;border-bottom:1px solid var(--line-strong)}
+  h1,h2,p{margin:0}
+  .choices{max-height:clamp(300px,52vh,580px);overflow:auto;display:grid;gap:6px}
+  .choice{text-align:left;padding:12px;gap:16px;border:1px solid transparent;width:100%;min-width:0}
+  .choice img{object-fit:cover;width:56px;aspect-ratio: .71;border:1px solid var(--line)}
+  .choice strong{font-size:20px;overflow-wrap:anywhere}
+  .choice small{display:block;font-size:13px;color:var(--ink-2);margin-top:5px}
+  .choice:hover{background:var(--bg-input)}
+  .choice[aria-pressed=true]{background:var(--accent-soft);border-color:var(--line-strong);box-shadow:inset 3px 0 var(--accent)}
+  .detail{display:flex;flex-direction:column;min-width:0}
+  .stage,.empty{position:relative;isolation:isolate;overflow:hidden;display:grid;place-items:center;background:var(--binding);padding:38px;flex:1}
+  .scene{position:absolute;inset:0;z-index:-1;width:100%;height:100%;object-fit:cover;opacity:.4;filter:blur(8px);transform:scale(1.07)}
+  .stage :global(.book){box-shadow:var(--shadow)}
+  .empty{min-height:380px;text-align:center;align-content:center;gap:24px}
+  .empty h2{color:var(--on-art)}
+  .info{padding:26px 30px;overflow-wrap:anywhere}
+  h2{font-size:32px}
+  .kind{font:650 11px var(--font-ui);text-transform:uppercase;letter-spacing:.12em;color:var(--accent);margin-bottom:6px}
+  p{color:var(--ink-2);line-height:1.5}
+  .path{font-size:13px;overflow-wrap:anywhere;margin-top:6px}
+  .info .actions{margin-top:22px}
+  .danger{color:var(--danger);margin-left:auto}
+  dialog{background:var(--bg-note);color:var(--ink);padding:26px;width:min(430px,92vw);border:1px solid var(--line-strong);box-shadow:var(--shadow)}
+  dialog::backdrop{background:color-mix(in srgb,var(--binding) 65%,transparent)}
+  form{display:grid;gap:14px;overflow-wrap:anywhere}
+  form .actions{justify-content:flex-end;margin-top:8px}
+  .error{color:var(--danger)}
+  .btn.primary.remove{background:var(--danger);color:var(--on-art)}
+  @media(max-width:840px){
+    .room{padding:16px}
+    .workspace{grid-template-columns:1fr}
+    .list{border-right:none;border-bottom:1px solid var(--line-strong);padding:14px}
+    .choices{max-height:180px;grid-template-columns:repeat(auto-fit,minmax(min(235px,100%),1fr))}
+    .choice img{width:36px}
+    .stage{padding:24px}
+    .stage :global(.book){--s:1!important}
+    .info{padding:20px}
+  }
 </style>

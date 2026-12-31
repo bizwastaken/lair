@@ -56,6 +56,7 @@ export const tauriApi: LairApi = {
   openWorld: (folder, create = false) => { atlas.clear(); battles.clear(); return invoke('open_world', { folder, create }); },
   closeWorld: () => invoke('close_world'),
   shelf: () => invoke('shelf'),
+  changeCampaign: (folder,action,name) => invoke('change_campaign',{folder,action,name}),
   forgetWorld: (folder) => invoke('forget_world', { folder }),
   pickFolder: async (title) => {
     const r = await open({ directory: true, multiple: false, title });

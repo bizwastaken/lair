@@ -5,7 +5,7 @@ import {sessionLayouts} from '../src/lib/templates.ts';
 import {sessionBlock} from '../src/lib/editor/sessionBlock.ts';
 import {addReviewMembers,reviewEntries,initials} from '../src/lib/editor/partyReview.ts';
 import {headings} from '../src/lib/editor/sections.ts';
-import {noteCallouts} from '../src/lib/callouts.ts';
+import {noteCallouts,calloutHint} from '../src/lib/callouts.ts';
 
 function review(body){
   const doc=Text.of(body.split('\n'));
@@ -32,6 +32,17 @@ test('Party Review keeps multi-line character notes and does not treat mentions 
   assert.equal(entries[0].details[0].label,10);
   const {from,to,insert}=add('Aria','Brook');
   assert.equal(body.slice(0,from)+insert+body.slice(to),body.replace('\n\n## Scenes','\n- [[Brook]] – \n\n## Scenes'));
+});
+
+test('Session callouts display prompts without writing them into the note',()=>{
+  const stock=sessionLayouts[1].body;
+  assert.doesNotMatch(stock,/^> %%\?/m);
+  assert.deepEqual(noteCallouts(stock,true).map(c=>calloutHint(c.kind,c.body)),[
+    'The essentials','What really happened before the party arrived.','Two or three sentences.'
+  ]);
+  const legacy='> [!secret]- Background\n> %%? Older hint %%';
+  assert.equal(noteCallouts(legacy,true)[0].body,legacy);
+  assert.deepEqual(noteCallouts(legacy),[]);
 });
 
 test('Stock blocks have a quest list and two editable encounters',()=>{

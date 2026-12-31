@@ -1,9 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {besideOthers,coverOf,joinPath,kindOf,leatherOf,listsGroup,modulesWithout,safeFolder,titleOf} from '../src/lib/books.ts';
+import {NEW_KINDS,besideOthers,coverOf,joinPath,kindOf,leatherOf,listsGroup,modulesWithout,safeFolder,titleOf} from '../src/lib/books.ts';
 import {COVER_FONTS,coverDesign,fontOf,LOOKS,PLAIN_COVER,wear,titleShare} from '../src/lib/coverDesign.ts';
 import {CORE_MODULES,readOff} from '../src/lib/modules/core.ts';
 import {written} from '../src/lib/sessions.ts';
+
+test('Only Campaign and One-shot can be created, but existing mini adventures keep their kind',()=>{
+  assert.deepEqual(NEW_KINDS.map(k=>k.id),['campaign','oneshot']);
+  assert.equal(kindOf({kind:'adventure'}),'adventure');
+  assert.notEqual(safeFolder('Deleted campaigns'),'Deleted campaigns');
+  assert.equal(safeFolder('CON.txt'),'_CON.txt');
+});
 
 test('A world from before books is a campaign with everything standard on',()=>{
   assert.equal(kindOf({name:'Old',purpose:'A game or one-shot'}),'campaign');

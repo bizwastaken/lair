@@ -19,6 +19,8 @@ fn e<E: std::fmt::Display>(err: E) -> String {
 }
 
 const SCHEMA: &str = r#"
+CREATE TABLE IF NOT EXISTS note_files (id TEXT PRIMARY KEY,category TEXT NOT NULL,filename TEXT NOT NULL,digest TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS note_exports (id TEXT PRIMARY KEY);
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS types (
   id TEXT PRIMARY KEY,
@@ -86,6 +88,12 @@ CREATE TABLE IF NOT EXISTS battlemaps (
   name TEXT NOT NULL,
   image TEXT NOT NULL DEFAULT ''
 );
+CREATE TRIGGER IF NOT EXISTS note_insert AFTER INSERT ON pages BEGIN INSERT INTO note_exports SELECT new.id WHERE NOT EXISTS(SELECT 1 FROM note_exports WHERE id=new.id); END;
+CREATE TRIGGER IF NOT EXISTS note_update AFTER UPDATE ON pages BEGIN INSERT INTO note_exports SELECT new.id WHERE NOT EXISTS(SELECT 1 FROM note_exports WHERE id=new.id); END;
+CREATE TRIGGER IF NOT EXISTS note_delete AFTER DELETE ON pages BEGIN INSERT INTO note_exports SELECT old.id WHERE NOT EXISTS(SELECT 1 FROM note_exports WHERE id=old.id); END;
+CREATE TRIGGER IF NOT EXISTS note_group AFTER UPDATE OF plural ON types WHEN old.plural<>new.plural BEGIN
+  INSERT INTO note_exports SELECT id FROM pages WHERE type_id=new.id AND id NOT IN (SELECT id FROM note_exports);
+END;
 CREATE VIRTUAL TABLE IF NOT EXISTS pages_fts USING fts5(id UNINDEXED, title, summary, body, tokenize='porter unicode61');
 "#;
 
@@ -321,7 +329,10 @@ impl Db {
         } else if !path.is_file() {
             return Err("No world.lair found. Check the campaign folder or reconnect the drive.".into());
         }
-        Self::open(&path)
+        let db=Self::open(&path)?;
+        db.conn.execute("INSERT OR IGNORE INTO note_exports SELECT id FROM pages WHERE id NOT IN (SELECT id FROM note_files)",[]).map_err(e)?;
+        db.export_pending();
+        Ok(db)
     }
 
     /// What a book's cover shows, read without changing the file. None when there is no world to read.
@@ -467,6 +478,7 @@ impl Db {
                 params![t.id, t.name, t.plural, t.icon, t.color, t.subtypes.to_string(), t.fields.to_string(), t.body_template, t.sort],
             )
             .map_err(e)?;
+        self.export_pending();
         Ok(t)
     }
 
@@ -499,6 +511,7 @@ impl Db {
             }
         }
         tx.commit().map_err(e)?;
+        self.export_pending();
         Ok(moved)
     }
 
@@ -671,6 +684,7 @@ impl Db {
         )
         .map_err(e)?;
         tx.commit().map_err(e)?;
+        self.export_pending();
         Ok(p)
     }
 
@@ -756,6 +770,7 @@ impl Db {
             }
         }
         tx.commit().map_err(e)?;
+        self.export_pending();
         Ok(changed)
     }
 
@@ -769,6 +784,7 @@ impl Db {
         tx.execute("DELETE FROM relations WHERE a = ?1 OR b = ?1", params![id]).map_err(e)?;
         tx.execute("UPDATE pages SET parent_id = NULL WHERE parent_id = ?1", params![id]).map_err(e)?;
         tx.commit().map_err(e)?;
+        self.export_pending();
         Ok(())
     }
 
@@ -1168,6 +1184,40 @@ mod tests {
     fn temp_db() -> Db {
         let dir = std::env::temp_dir().join(format!("lair-test-{}", uuid::Uuid::new_v4()));
         Db::open(&dir.join("world.db")).unwrap()
+    }
+
+    #[test]
+    fn markdown_copies_follow_renames_without_overwriting_manual_files() {
+        let dir = std::env::temp_dir().join(format!("gm-notes-{}", uuid::Uuid::new_v4()));
+        let notes = dir.join("Notes/npc");
+        std::fs::create_dir_all(&notes).unwrap();
+        let mut db = Db::campaign(&dir, true).unwrap();
+        let mut npc = db.save_page(page("Aria", "Merchant")).unwrap();
+        let mut other = db.save_page(page("Aria", "Guard")).unwrap();
+        assert!(std::fs::read_to_string(notes.join("Aria (2).md")).unwrap().contains("Guard"));
+        other.title = "Journal".into();
+        other.body = "Met [[Aria]]".into();
+        db.save_page(other).unwrap();
+        assert!(!notes.join("Aria (2).md").exists());
+        npc.title = "June".into();
+        db.save_page(npc.clone()).unwrap();
+        db.rename_links("Aria", "June", &[]).unwrap();
+        assert!(!notes.join("Aria.md").exists());
+        assert!(std::fs::read_to_string(notes.join("Journal.md")).unwrap().contains("[[June]]"));
+        npc.title = "JUNE".into();
+        db.save_page(npc.clone()).unwrap();
+        assert!(std::fs::read_dir(&notes).unwrap().any(|entry| entry.unwrap().file_name() == "JUNE.md"));
+        std::fs::write(notes.join("JUNE.md"), "External changes").unwrap();
+        std::fs::write(notes.join("May.md"), "Original").unwrap();
+        npc.title = "May".into();
+        db.save_page(npc.clone()).unwrap();
+        assert!(std::fs::read_to_string(notes.join("May (2).md")).unwrap().contains("Merchant"));
+        db.delete_page(&npc.id).unwrap();
+        assert!(!notes.join("May (2).md").exists());
+        assert_eq!(std::fs::read_to_string(notes.join("May.md")).unwrap(), "Original");
+        assert_eq!(std::fs::read_to_string(notes.join("JUNE.md")).unwrap(), "External changes");
+        drop(db);
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     fn page(title: &str, body: &str) -> Page {

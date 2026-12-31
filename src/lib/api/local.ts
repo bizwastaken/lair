@@ -113,6 +113,12 @@ export const localApi: LairApi = {
   async shelf() {
     return [{ folder: 'browser', found: true, settings: structuredClone(db.settings) }];
   },
+  async changeCampaign(folder,action,name){
+    if(action!=='rename')throw Error('Campaign folders are available in the desktop app.');
+    db.settings.name=name;
+    save();
+    return folder;
+  },
   async forgetWorld() {
     return { last: null, recent: [], library: null, music: [] };
   },

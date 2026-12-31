@@ -3,7 +3,7 @@ import {campaignStyle} from './styleSettings';
 // App-wide state (Svelte 5 runes). Components read `app` directly and call
 // the actions below; all persistence goes through `api`.
 
-import {kindOf,type Kind} from './books';
+import {kindOf,type Kind,type CampaignAction} from './books';
 import {detached,focusPane,noteKey} from './panes.svelte';
 import {askName} from './naming.svelte';
 import {askLinked} from './linking.svelte';
@@ -602,7 +602,33 @@ class AppState {
     this.pages = withPage(this.pages, saved);
   }
 
+  async changeCampaign(folder:string,action:CampaignAction,name=''){
+    name=name.trim();
+    if(action==='rename'&&!name)throw Error('Enter a campaign name.');
+    const active=this.worldPath===folder;
+    if(active)await this.finishWrites();
+    const next=await api.changeCampaign(folder,action,name);
+    if(active&&this.worldPath===folder){
+      this.worldPath=next;
+      this.settings={...this.settings,name};
+      this.keepTabs();
+    }else if(next!==folder){
+      try{
+        const key='gamemaster.tabs.v1.';
+        const tabs=localStorage.getItem(key+folder);
+        if(tabs)localStorage.setItem(key+next,tabs);
+      }catch{this.notify('Could not transfer the tab layout.','error')}
+    }
+    if(next!==folder)try{localStorage.removeItem('gamemaster.tabs.v1.'+folder)}catch{}
+    this.device=await api.deviceConfig();
+    return next;
+  }
+
   async setSetting(key: string, value: unknown) {
+    if(key==='name'&&this.settings.onboarded&&this.worldPath){
+      await this.changeCampaign(this.worldPath,'rename',String(value));
+      return;
+    }
     // Older books have no stored kind and retain their campaign default.
     if (key === 'kind' && this.settings.onboarded) return;
     this.settings = { ...this.settings, [key]: value };

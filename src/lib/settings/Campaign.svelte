@@ -9,11 +9,18 @@
   import Row from './Row.svelte';
   import Switch from './Switch.svelte';
 
+  let savingName=$state(false);
+  async function rename(input:HTMLInputElement){
+    savingName=true;
+    try{await app.setSetting('name',input.value.trim())}
+    catch(e){app.notify(String(e),'error')}
+    finally{input.value=app.settings.name??'';savingName=false}
+  }
 </script>
 
       <h2>Campaign</h2>
       <Group>
-        <Row label="Name"><input class="input name" aria-label="Campaign name" value={app.settings.name ?? ''} onchange={(e) => app.setSetting('name', e.currentTarget.value)} /></Row>
+        <Row label="Name" hint={api.backend==='sqlite'?'Renaming the campaign also renames its folder.':''}><input class="input name" aria-label="Campaign name" maxlength="60" disabled={savingName} value={app.settings.name ?? ''} onchange={(e) => rename(e.currentTarget)} onkeydown={e=>{if(e.key==='Enter')e.currentTarget.blur()}} /></Row>
         <Row label="Length">
           <span class="length"><Icon name="lock" size={14}/>{kindName(app.kind)}</span>
         </Row>

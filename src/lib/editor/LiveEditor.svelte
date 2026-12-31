@@ -649,6 +649,18 @@
   .live :global(.cm-rendered-callout){white-space:normal;padding:4px 0;line-height:1.5}
   .live :global(.cm-rendered-callout > .callout){margin:0}
   .live:not(.locked) :global(.cm-rendered-callout .callout-body){cursor:text}
+  .live :global(.cm-block.prose > table){
+    table-layout:fixed;white-space:normal;margin:.4em 0 .8em;font:inherit;
+    border:1px solid var(--line-strong);background:var(--bg-raised)
+  }
+  .live :global(.cm-block.prose > table :is(td,th)){
+    border:1px solid var(--line-strong);padding:.48em .85em;overflow-wrap:anywhere;
+    height:2.65em;vertical-align:top;line-height:1.5
+  }
+  .live :global(.cm-block.prose > table th){
+    color:var(--ink);background:var(--accent-soft);font-weight:650;border-bottom:2px solid var(--line-strong)
+  }
+  .live:not(.locked) :global(.cm-block.prose > table :is(td,th):hover){background:color-mix(in srgb,var(--accent) 12%,var(--bg-raised));outline:1px solid var(--accent);outline-offset:-1px}
   .live :global(.cm-block) {
     margin: 4px 0;
     max-width: 100%;

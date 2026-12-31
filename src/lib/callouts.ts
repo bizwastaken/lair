@@ -45,13 +45,20 @@ const aliases=new Map(Object.entries({
 export function calloutKind(id:string){const key=id.toLowerCase();return aliases.get(key)??key}
 
 /** What an empty callout asks for until something is written in it. */
-export function calloutHint(kind:string){
+export function calloutHint(kind:string,header=''){
+  const title=header.split('\n',1)[0].replace(/^> ?\[![\w-]+\][+-]?\s*/,'').trim().toLowerCase();
+  if(kind==='secret'&&title==='background')return 'What really happened before the party arrived.';
+  if(kind==='read-aloud'&&title==='read aloud')return 'Two or three sentences.';
   return kind==='secret'?'What do only you know?':kind==='read-aloud'?'What do the players see and hear?':definitions.find(([id])=>id===kind)?.[2]??'Write something here';
 }
 
 export const calloutBlocks = definitions.map(([id, label, detail]) => ({
   label, detail, hint: detail, text: '> [!' + id + '] ' + label + '\n> ',
 }));
+
+// Older templates stored a hint in the quoted line. Only the reserved prompt
+// syntax on its own line is a placeholder. Ordinary GM comments stay editable.
+export const quotedPrompt=/^> +%%\? (.+) %%[ \t]*$/;
 
 // GM reference only. Player view always uses the full Markdown renderer with secrets off.
 export interface NoteCallout { kind:string; label:string; body:string; start:number }
@@ -78,7 +85,7 @@ export function noteCallouts(markdown:string,empty=false):NoteCallout[] {
     const first=i;
     while(lines[i+1]?.startsWith('>')&&!/^> ?\[!/.test(lines[i+1]))offset+=lines[++i].length+1;
     const written=(from:string[])=>from.slice(first+1,i+1).some(s=>s.slice(1).trim());
-    const prompt=empty&&first+1===i&&/^> +%%\? .+ %%$/.test(raw[i]);
+    const prompt=empty&&first+1===i&&quotedPrompt.test(raw[i]);
     if(!written(lines)&&(!empty||written(raw)&&!prompt))continue;
     const kind=calloutKind(marker[1]);
     const label=definitions.find(([key])=>key===kind)?.[1]??kind;

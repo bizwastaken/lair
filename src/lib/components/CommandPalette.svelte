@@ -75,7 +75,7 @@
       ['Open Threads','message-square',()=>app.go({name:'home',desk:'threads'})],
       ['Notepad','feather',()=>app.go({name:'notepad'}),'notepad'],
       ['Free board', 'layout-dashboard', () => app.go({name:'home',board:true})],
-      ...(api.backend==='sqlite'?[['Bookshelf','library',()=>app.closeWorld()] as [string,string,()=>void]]:[]),
+      ...(api.backend==='sqlite'?[['Campaign library','library',()=>app.closeWorld()] as [string,string,()=>void]]:[]),
       ['Customise sidebar', 'sliders-horizontal', () => app.go({name:'sidebar'})],
       ['Create note', 'plus', () => app.quickCreate()],
       ['Canvas · Boards', 'shapes', () => app.go({name:'boards'}),'boards'],

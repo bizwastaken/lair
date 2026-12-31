@@ -8,6 +8,8 @@ export const KINDS:{id:Kind;name:string;text:string}[]=[
   {id:'adventure',name:'Mini adventure',text:'A few sessions, with a shorter dashboard and sidebar.'},
   {id:'oneshot',name:'One-shot',text:'A single adventure to play in one evening.'},
 ];
+// Keep the original kind available when reopening older books.
+export const NEW_KINDS=KINDS.filter(k=>k.id!=='adventure');
 export const kindOf=(settings:Settings):Kind=>KINDS.find(k=>k.id===settings.kind)?.id??'campaign';
 export const kindName=(kind:Kind)=>KINDS.find(k=>k.id===kind)!.name;
 
@@ -45,7 +47,8 @@ export function coverOf(settings:Settings,name:string,asset:(path:string)=>strin
   return /^(data:|https?:|blob:|asset:)/.test(own)?own:asset(own);
 }
 
-export interface Book {folder:string;found:boolean;settings:Settings}
+export type CampaignAction='rename'|'delete'|'restore';
+export interface Book {folder:string;found:boolean;settings:Settings;deleted?:boolean}
 export const folderName=(path:string)=>path.split(/[\\/]/).filter(Boolean).pop()??path;
 export const titleOf=(book:Book)=>String(book.settings.name||'')||folderName(book.folder);
 
@@ -57,6 +60,7 @@ export function besideOthers(recent:string[]):string|null{
 /** A folder name Windows, macOS and Linux all accept. */
 export function safeFolder(name:string){
   const safe=name.normalize('NFC').replace(/[<>:"/\\|?*\u0000-\u001f]/g,' ').replace(/\s+/g,' ').trim().replace(/[. ]+$/,'').slice(0,60).trim();
-  return /^(con|prn|aux|nul|com\d|lpt\d)$/i.test(safe)?safe+' book':safe||'New book';
+  if(/^(con|prn|aux|nul|conin\$|conout\$|com\d|lpt\d)(\.|$)/i.test(safe))return safe.includes('.')?'_'+safe:safe+' book';
+  return /^deleted campaigns$/i.test(safe)?safe+' book':safe||'New book';
 }
 export const joinPath=(parent:string,name:string)=>parent.replace(/[\\/]+$/,'')+(parent.includes('\\')?'\\':'/')+name;

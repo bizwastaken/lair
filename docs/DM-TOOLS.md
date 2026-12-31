@@ -1,8 +1,16 @@
 # Gamemaster
 
-Every campaign, mini adventure and one-shot is a book on the **Bookshelf**. Click a book to open it. **New book** asks for the book’s kind and name, then makes a folder for it beside your other books. **Open folder** adds a folder that already contains world.lair. Right-click a book to change its cover or take it off the shelf, which never deletes its files. A book whose drive is unplugged stays on the shelf, marked Not connected. Get back to the shelf with the books button at the bottom of the sidebar, or search for Bookshelf with Ctrl + K.
+Open the **Campaign library** with the books button at the bottom of the sidebar, or search for it with Ctrl + K. Select a campaign to see its cover and folder. Choose **Open campaign** or double-click the entry. **Open folder** adds an existing folder containing `world.lair`.
 
-Notes, links and Idea pad drafts live in its world.lair SQLite database. Keep the whole folder together when copying or backing up a campaign, including media. Close Gamemaster before copying. Click the name at the bottom of the sidebar to check the location or change the cover. The length you choose when creating a book is fixed.
+**New campaign** offers **Campaign** and **One-shot**. Choose a cover to select the length, then choose **Continue** and enter a name. The length is fixed once you create the campaign. Existing mini adventures still open with their original settings.
+
+- **Rename** updates the name and folder together. You can also change the name in **Settings → Campaign**. Characters that cannot appear in a folder name are replaced. If another folder already has that name, choose a different one.
+- **Edit cover** opens the cover settings. A custom title on the cover is independent of the campaign name.
+- **Delete** moves the whole folder to **Deleted campaigns** beside your other campaigns. To undo this, open **Deleted**, select the campaign and choose **Restore campaign**. If you only want to hide an entry on this computer, right-click it and choose **Remove from library**.
+
+Gamemaster stores notes, links and Idea pad drafts in `world.lair`. Close the app before copying a campaign and keep the entire folder together, including its media.
+
+The desktop app also saves Markdown copies under **Notes**, grouped by note type. Renaming a character or another note updates its filename. Edit notes in Gamemaster. Changes made to these copies outside the app do not sync back. If a filename is taken or a copy was edited elsewhere, Gamemaster keeps that file and uses a numbered filename for the new copy. Copies include private notes and GM secrets. Check them before sharing.
 
 The cover picture fills the whole front of the book. Without its own picture, the cover uses the campaign banner, then a painting. In **Settings → Campaign → Book cover**, type a title, pick a style, and choose the picture and the book’s colour. Drag the title or the picture on the cover to move it, or select the title and use the arrow keys. The slider changes the size of the title. A cover you made before these settings were simplified keeps its look, shown as **Yours** beside the styles.
 
@@ -199,7 +207,7 @@ Choose **Week**, **Month** or **Year** on the calendar. The arrows browse dates 
 
 The banner shortcuts open Timeline, Boards and Webs. Use **Modules** in the notes sidebar for Encounters, Shops, Statblocks, Templates and Roll Tables. **Tools** opens Initiative, Creatures, Rules, Compendium, Dice and Soundbar in the right sidebar.
 
-A mini adventure shows the party, sessions and a list of its people, places, creatures, items and threads. A one-shot’s Dashboard shows the party, weather, long rest, the timer and the VTT, with buttons for the one-shot and the Notepad. Both have a shorter sidebar, where other kinds of note appear once you write one. A one-shot leaves out the World Encyclopedia (Atlas, Characters, Items and Bestiary) even then: search and links still open those notes, and **Show group** in Customise sidebar brings it back. Both start without Timeline, Webs and Boards. One-shots open with the left sidebar visible. VTT is available and Cartography is disabled. Threads and Shops start switched off. You can enable them in **Settings → Built-in modules**.
+An existing mini adventure shows the party, sessions and a list of its people, places, creatures, items and threads. A one-shot’s Dashboard shows the party, weather, long rest, the timer and the VTT, with buttons for the one-shot and the Notepad. Both have a shorter sidebar, where other kinds of note appear once you write one. A one-shot leaves out the World Encyclopedia (Atlas, Characters, Items and Bestiary) even then: search and links still open those notes, and **Show group** in Customise sidebar brings it back. Both start without Timeline, Webs and Boards. One-shots open with the left sidebar visible. VTT is available and Cartography is disabled. Threads and Shops start switched off. You can enable them in **Settings → Built-in modules**.
 
 ### Session notes
 

@@ -3,7 +3,7 @@
   // set) this also makes its folder; otherwise it finishes the world that is already open.
   import { app } from '../store.svelte';
   import { api } from '../api';
-  import { besideOthers, joinPath, KINDS, safeFolder, type Kind, type Leather } from '../books';
+  import { besideOthers, joinPath, NEW_KINDS, safeFolder, type Kind, type Leather } from '../books';
   import BookCover from './BookCover.svelte';
   import Icon from './Icon.svelte';
 
@@ -24,7 +24,7 @@
   });
 
   async function choose() {
-    parent = (await api.pickFolder('Choose where to keep your books')) ?? parent;
+    parent = (await api.pickFolder('Choose where to save your campaigns')) ?? parent;
   }
   async function finish() {
     if (!name.trim() || busy) return;
@@ -39,7 +39,7 @@
       await app.createWorld({ name: name.trim(), kind });
       app.go({ name: 'home' });
     } catch (e) {
-      error = /already holds/.test(String(e)) ? 'There is already a book in that folder. Choose another name.' : `Couldn't start this book. (${e})`;
+      error = /already holds/.test(String(e)) ? 'This folder already contains files. Choose a different campaign name.' : `Couldn't create this campaign. (${e})`;
     } finally {
       busy = false;
     }
@@ -66,14 +66,14 @@
     {#if !naming}
       <h1>What are you starting?</h1>
       <div class="kinds">
-        {#each KINDS as k}
+        {#each NEW_KINDS as k}
           <button aria-pressed={kind === k.id} onclick={() => (kind = k.id)} ondblclick={() => (naming = true)}>
             <span class="stand"><BookCover title="" kind={k.id} leather={COVERS[k.id][0]} picture={'/art/' + COVERS[k.id][1] + '.jpg'} note=" " /></span>
             <b>{k.name}</b><small>{k.text}</small>
           </button>
         {/each}
       </div>
-      <p>You can’t change the length after you create the book.</p>
+      <p>Campaign length is fixed after creation.</p>
     {:else}
       <h1>What is it called?</h1>
       <input bind:this={nameInput} class="input" aria-label="Name" bind:value={name} maxlength="60" spellcheck="false" />
@@ -85,7 +85,7 @@
     <div class="nav">
       {#if naming || cancel}<button class="btn" onclick={back}>{naming ? 'Back' : 'Cancel'}</button>{/if}
       {#if !naming}<button class="btn primary" onclick={() => (naming = true)}>Continue</button>
-      {:else}<button class="btn primary" disabled={!name.trim() || busy} onclick={finish}><Icon name="book-open" size={15} /> Start</button>{/if}
+      {:else}<button class="btn primary" disabled={!name.trim() || busy} onclick={finish}><Icon name="book-open" size={15} /> Create {kind==='campaign'?'campaign':'one-shot'}</button>{/if}
     </div>
   </section>
 </div>
@@ -96,16 +96,24 @@
   section{margin:auto;display:flex;flex-direction:column;align-items:center;gap:22px;padding:24px 0;text-align:center}
   h1{margin:0;font:600 36px/1.1 var(--font-display);color:var(--ink)}
   p{margin:0;color:var(--ink-2);font-size:13px}
-  .kinds{display:flex;flex-wrap:wrap;justify-content:center;gap:14px}
-  .kinds button{display:flex;flex-direction:column;align-items:center;width:236px;padding:20px 16px 16px;border:1px solid transparent}
+  .kinds{--cover:clamp(205px,min(29vw,33vh),300px);display:flex;flex-wrap:wrap;justify-content:center;gap:clamp(14px,3vw,36px)}
+  .stand :global(.book){--w:var(--cover);--s:1.3!important}
+  .kinds button{display:flex;flex-direction:column;align-items:center;width:calc(var(--cover) + 66px);padding:22px 16px 20px;border:1px solid transparent}
   .kinds button:hover{background:var(--accent-soft)}
   .kinds button[aria-pressed=true]{border-color:var(--accent);background:var(--accent-soft)}
-  .stand{display:flex;align-items:flex-end;height:252px;margin-bottom:14px}
-  b{font:600 19px/1.2 var(--font-display);color:var(--ink)}
-  small{margin-top:4px;font-size:12.5px;line-height:1.45;color:var(--ink-2)}
+  .stand{display:flex;align-items:flex-end;margin-bottom:20px}
+  b{font:600 24px/1.2 var(--font-display);color:var(--ink)}
+  small{margin-top:4px;font-size:14px;line-height:1.45;color:var(--ink-2)}
   .input{height:auto;width:min(520px,80vw);padding:10px 14px;text-align:center;font:600 30px/1.2 var(--font-display)}
   .where{overflow-wrap:anywhere;max-width:620px}
   .where button{color:var(--link);text-decoration:underline;text-underline-offset:3px}
   .error{color:var(--danger)}
   .nav{display:flex;gap:10px}
+  @media(max-height:760px){
+    .onboard{padding-block:12px}
+    section{padding:10px 0;gap:14px}
+    h1{font-size:30px}
+    .kinds button{padding:14px 12px}
+    .stand{margin-bottom:12px}
+  }
 </style>

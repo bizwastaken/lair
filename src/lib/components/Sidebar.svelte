@@ -379,10 +379,10 @@
   <ModulesPanel pick={name=>{drawer.close();showTool(name)}}/>
   <footer>
     <button class="folder" title={app.worldPath ?? 'Campaign settings'} onclick={() => app.go({name:'settings',tab:'campaign'})}
-      oncontextmenu={e=>showMenu(e,[{label:'Bookshelf',icon:'book-open',disabled:!canSwitch,run:()=>app.closeWorld()},{label:'Settings',icon:'settings',run:()=>app.go({name:'settings',tab:'campaign'})}])}>
+      oncontextmenu={e=>showMenu(e,[{label:'Campaign library',icon:'book-open',disabled:!canSwitch,run:()=>app.closeWorld()},{label:'Settings',icon:'settings',run:()=>app.go({name:'settings',tab:'campaign'})}])}>
       <Icon name="folder" size={16}/><span><b>{app.settings.name || 'Campaign'}</b></span>
     </button>
-    {#if canSwitch}<button title="Bookshelf: open or start another campaign, adventure or one-shot" aria-label="Bookshelf" onclick={()=>app.closeWorld()}><Icon name="library" size={16}/></button>{/if}
+    {#if canSwitch}<button title="Open the campaign library" aria-label="Campaign library" onclick={()=>app.closeWorld()}><Icon name="library" size={16}/></button>{/if}
     <button class="help" title={hinted('Keyboard shortcuts','app:shortcuts')} onclick={help}>?</button>
     <button title={hinted('Settings','app:settings')} onclick={() => app.go({ name:'settings' })}><Icon name="settings" size={16}/></button>
   </footer>
