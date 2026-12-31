@@ -2,7 +2,7 @@
   import {threadFeed} from '../threadFeed.svelte';
   import {app} from '../store.svelte';
   const feed=threadFeed();
-  const open=$derived(feed.threads.filter(t=>t.kind==='Thread'));
+  const open=$derived(feed.threads.filter(t=>t.kind==='Thread'&&!t.finished));
   const statuses=$derived(new Map(feed.sources.map(([id,status])=>[id,status])));
 </script>
 {#if feed.failed}

@@ -61,3 +61,10 @@ test('Finishing a thread ticks its line and nothing else',()=>{
   }
   assert.equal(finishLine(md,'Task','Gone'),undefined);
 });
+
+test('Unsorted thread notes are available and finished notes can be listed without reviving their tasks',()=>{
+  const pages=new Map(['A','B','C'].map(id=>[id,{id,type_id:'quest',title:id,subtype:'',updated:1}]));
+  const args=[[['A','Active',''],['B','On hold',''],['C','Done','- [ ] Old lead']],pages,new Map(),new Set(),undefined,DEFAULT_CALENDAR,parseDate('1492-01-01')];
+  assert.deepEqual(collectThreads(...args).map(t=>t.text),['A','B']);
+  assert.deepEqual(collectThreads(...args,true).map(t=>[t.text,!!t.finished]),[['A',false],['B',false],['C',true]]);
+});

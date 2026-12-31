@@ -16,6 +16,7 @@ export interface Thread {
   note:PageSummary;
   detail:string;
   days?:number;
+  finished?:boolean;
   /** Only on a thread with a note of its own: what the note holds. */
   own?:{body:string;known:boolean;giver:string};
 }
@@ -78,7 +79,7 @@ function scan(md:string){
 }
 
 export function collectThreads(sources:Source[],pages:ReadonlyMap<string,PageSummary>,ids:Map<string,string>,
-  members:Set<string>,party:PartyDesk|undefined,cal:Calendar,today:GDate){
+  members:Set<string>,party:PartyDesk|undefined,cal:Calendar,today:GDate,includeFinished=false){
   const entries=new Map<string,Thread>();
   const statusById=new Map(sources.map(([id,status])=>[id,status]));
   const now=absDay(cal,today);
@@ -91,7 +92,16 @@ export function collectThreads(sources:Source[],pages:ReadonlyMap<string,PageSum
     if(!p)continue;
     const thread=p.type_id===(ids.get('quest')??'quest');
     const event=p.type_id===(ids.get('event')??'event');
-    if((thread||event)&&closed(status))continue;
+    if((thread||event)&&closed(status)){
+      // Keep the note itself available in Archived, even without replies.
+      // Its checklist must never produce new open tasks.
+      if(thread&&includeFinished){
+        const key=noteKey(id);
+        entries.set(key,{key,note:p,kind:'Thread',text:p.title,detail:[p.subtype,status].filter(Boolean).join(' · '),
+          own:{body,known,giver},finished:true});
+      }
+      continue;
+    }
     if(thread)add(p,'Thread',p.title,[p.subtype,status||'Open'].filter(Boolean).join(' · '),undefined,{body,known,giver});
     if(event){
       const date=parseDate(p.date),end=parseDate(p.end);

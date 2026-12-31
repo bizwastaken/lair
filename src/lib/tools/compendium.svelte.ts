@@ -1,7 +1,7 @@
 // Reuse the shared pack across campaigns, with a fallback for older worlds.
 import {spellIndex} from './creatureSpells';
 import { award } from './tableMath';
-import { crOf, includeEntry, isWeapon } from './compendiumFilter';
+import { crOf, includeEntry, isGear } from './compendiumFilter';
 import basics from './basicCreatures.json';
 import { api } from '../api';
 import { app } from '../store.svelte';
@@ -65,7 +65,7 @@ class Compendium {
       if(this.loadedFor!==world)return;
       this.pack = raw.entities.filter(e=>includeEntry(e.entityType,e.data)).map((e) => {
         const { raw: _drop, ...data } = e.data ?? {};
-        const book = isWeapon(e.entityType,data.type) ? e.compendium : undefined;
+        const book = isGear(e.entityType) ? e.compendium : undefined;
         return { slug: e.slug, name: e.name, kind: e.entityType, source: String(data.source ?? ''), book, data };
       });
       this.starter = !own;

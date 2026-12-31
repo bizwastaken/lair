@@ -25,7 +25,7 @@ export function threadFeed(watching:()=>boolean=()=>true){
   });
   const ids=$derived(cardTypeIds(app.types));
   const members=$derived(new Set(app.pages.filter(p=>p.type_id===(ids.get('character')??'character')&&isPartyMember(p.subtype)).map(p=>p.id)));
-  const threads=$derived(collectThreads(sources,app.pageById,ids,members,app.settings.partyDeskV1 as PartyDesk|undefined,app.calendar,app.today));
+  const threads=$derived(collectThreads(sources,app.pageById,ids,members,app.settings.partyDeskV1 as PartyDesk|undefined,app.calendar,app.today,true));
   return {
     get sources(){return sources},
     get threads(){return threads},

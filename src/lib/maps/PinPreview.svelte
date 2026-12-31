@@ -1,6 +1,6 @@
 <script lang="ts">
-  // Render only the linked note's picture and summary. The pin keeps its own label.
-  let {picture,summary,x,y,size,marker}:{picture:string;summary:string;x:number;y:number;size:{w:number;h:number};marker:number}=$props();
+  import PlaceHead from './PlaceHead.svelte';
+  let {title,kind,icon,colour,picture,summary,x,y,size,marker}:{title:string;kind:string;icon:string;colour:string;picture:string;summary:string;x:number;y:number;size:{w:number;h:number};marker:number}=$props();
   let failed=$state(''),height=$state(0);
   const hasImage=$derived(!!picture&&failed!==picture);
   const width=$derived(Math.max(0,Math.min(268,size.w-24)));
@@ -12,17 +12,16 @@
   const top=$derived(clamp(fits?above?y-marker-44-height:y+42:y-height/2,size.h-height)-y);
 </script>
 
-{#if hasImage||summary}
   <span class="peek" aria-hidden="true" bind:offsetHeight={height} style:width={width+'px'} style:left={left+'px'} style:top={top+'px'}>
     {#if hasImage}<img src={picture} alt="" draggable="false" onerror={()=>failed=picture}/>{/if}
+    <PlaceHead {title} {kind} {icon} {colour} preview/>
     {#if summary}<span class="summary">{summary}</span>{/if}
   </span>
-{/if}
 
 <style>
   .peek{position:absolute;display:grid;pointer-events:none;overflow:hidden;text-align:left;color:var(--ink);
     background:var(--bg-raised);border:1px solid var(--line-strong);border-radius:var(--radius);box-shadow:var(--shadow)}
   img{display:block;width:100%;aspect-ratio:2/1;object-fit:cover}
-  .summary{margin:11px 14px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;line-clamp:4;
+  .summary{margin:0 14px 12px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;line-clamp:4;
     font:400 13.5px/1.48 var(--font-ui);overflow:hidden;overflow-wrap:anywhere;white-space:normal}
 </style>

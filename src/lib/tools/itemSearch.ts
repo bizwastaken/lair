@@ -1,7 +1,7 @@
 // Item Search: every item once. The same item in two books shares a card, and one enchantment
 // on many weapons or suits of armour ("Flame Tongue Dart", "Flame Tongue Spear") shares one too.
 import type {Entry} from './compendium.svelte';
-import {isWeapon,newest} from './compendiumFilter.ts';
+import {isGear,isWeapon,newest} from './compendiumFilter.ts';
 import {cap,sourceName,words} from './referenceFormat.ts';
 import {normal,plain,rankRule} from './ruleSearch.ts';
 
@@ -78,7 +78,7 @@ const worth=(e:Entry)=>(e.data.edition==='2024'?2:0)+(e.source.startsWith('SRD')
 const byName=(a:Item,b:Item)=>a.name.replace(/^\+\d /,'').localeCompare(b.name.replace(/^\+\d /,''),undefined,{numeric:true})||a.name.localeCompare(b.name);
 /** Use exact slugs for source-specific lookups and sending equipment to Wayfarer. */
 export function itemsIn(entries:Entry[],everyVersion=false):Item[]{
-  const gear=entries.filter(e=>['item','weapon','armor'].includes(e.kind));
+  const gear=entries.filter(e=>isGear(e.kind));
   if(everyVersion)return gear.map(e=>read(e)).sort(byName);
   const all=newest(gear.filter(e=>!e.data.unidentified&&!/^unidentified /i.test(e.name)));
   const families=new Map<string,{rest:string;kind:string;made:Map<string,Entry[]>}>(),plainOnes:Entry[]=[];

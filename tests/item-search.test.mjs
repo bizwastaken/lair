@@ -52,11 +52,15 @@ test('Weapon search keeps each Wayfarer source and enchanted variant available',
   assert.equal(find('Items',entries,'',{kind:'weapon',book:EVERY}).length,entries.length);
 });
 
-test('Setting-specific weapons are available without importing unrelated material',()=>{
+test('Setting-specific equipment is available without changing creature and spell filters',()=>{
   assert.ok(includeEntry('weapon',{source:'Yatamon Homebrew'}));
   assert.ok(includeEntry('item',{type:'Weapon',source:'ObojimaTallGrass'}));
   assert.ok(!includeEntry('monster',{source:'ObojimaTallGrass'}));
-  assert.ok(!includeEntry('item',{type:'potion',source:'ObojimaTallGrass'}));
+  assert.ok(!includeEntry('spell',{source:'Yatamon'}));
+  assert.ok(includeEntry('item',{type:'potion',source:'ObojimaTallGrass'}));
+  assert.ok(includeEntry('armor',{source:'Yatamon'}));
+  const rod=item('Budding Blossom Rod','AU',{type:'Rod',rarity:'uncommon'});
+  assert.equal(findItems(itemsIn([rod]),'budding blossom rod')[0].entry.slug,rod.slug);
 });
 
 test('Every item in the free rules has a picture and one card',()=>{

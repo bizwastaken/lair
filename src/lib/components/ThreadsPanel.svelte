@@ -31,7 +31,7 @@
   const pins=$derived(new Set((app.settings.threadPinsV1 as string[]|undefined)??[]));
   const tucked=$derived(new Set((app.settings.setAsideV1 as string[]|undefined)??[]));
   const topics=$derived(buildTopics(items,logs,app.pageById,loaded));
-  const isArchived=(t:Topic)=>t.gone||tucked.has(t.key);
+  const isArchived=(t:Topic)=>t.gone||t.source?.finished||tucked.has(t.key);
   const open=$derived(topics.filter(t=>!isArchived(t)));
   const archived=$derived(topics.filter(isArchived));
 
@@ -159,7 +159,7 @@
 
   // Finishing a thread closes it at its source, so the notes stay the only record.
   let undo=$state<{title:string;where:string;run:()=>Promise<unknown>}>();
-  const canFinish=(t:Topic)=>!t.gone&&!tucked.has(t.key)&&t.kind!=='Event';
+  const canFinish=(t:Topic)=>!isArchived(t)&&t.kind!=='Event';
   const finishTitle=(t:Topic)=>t.own||t.kind==='Thread'?'Close this thread':
     t.kind==='Objective'?'Tick off this objective':'Tick this off in '+t.note?.title;
   const moved=()=>app.notify('This has changed since, so it was left as it is.');
@@ -359,11 +359,11 @@
     return [
       {head:plain(t.title),icon:topicGroups[t.kind][1]},
       ...(canFinish(t)?[{label:'Mark as done',icon:'check',run:()=>finish(t)}]:[]),
-      ...(t.gone?[]:[{label:pins.has(t.key)?'Unpin':'Pin to top',icon:'pin',run:()=>togglePin(t)}]),
+      ...(t.gone||t.source?.finished?[]:[{label:pins.has(t.key)?'Unpin':'Pin to top',icon:'pin',run:()=>togglePin(t)}]),
       ...(t.note?[{label:'Open note beside',icon:'columns-2',run:()=>app.openSplit(t.note!.id)}]:[]),
       ...(t.own&&!tucked.has(t.key)?[{label:'Give it its own note',icon:'file-text',run:()=>makeNote(t)}]:[]),
       ...(app.moduleOn('vtt')&&holds(t)?[{label:'Show on player screen',icon:'monitor',run:()=>showPlayers(t)}]:[]),
-      ...(t.gone?[]:[{label:tucked.has(t.key)?'Restore thread':'Archive thread',icon:tucked.has(t.key)?'rotate-ccw':'archive',run:()=>toggleArchive(t)}]),
+      ...(t.gone||t.source?.finished?[]:[{label:tucked.has(t.key)?'Restore thread':'Archive thread',icon:tucked.has(t.key)?'rotate-ccw':'archive',run:()=>toggleArchive(t)}]),
       ...(t.own||t.gone?[{sep:true},{label:t.own?'Delete thread':'Delete replies',icon:'trash-2',danger:true,confirm:true,run:()=>removeOwn(t)}]:[]),
     ];
   }
@@ -430,7 +430,10 @@
       {:else}
         {#if !loaded&&!failed}<p></p>
         {:else if query}<p>No threads match.</p>
-        {:else if archive}<p>Nothing archived. Threads you archive, and finished ones you replied to, are kept here.</p>
+        {:else if archive}<p>No archived threads.</p>
+        {:else if archived.length&&!starting}
+          <p>No open threads.</p>
+          <button class="btn" onclick={()=>{archive=true;selected=''}}><Icon name="archive" size={14}/>View archived threads ({archived.length})</button>
         {:else if dashboard}
           {#if !starting}<p>No open threads.</p>{/if}
         {:else}
@@ -463,6 +466,7 @@
             {:else if t.note&&t.note.title!==t.title}{t.kind} in <button class="text" data-preview={t.note.id} onclick={()=>app.openSplit(t.note!.id)} oncontextmenu={e=>showMenu(e,pageMenu(t.note!.id))}>{t.note.title}</button>
             {:else}{t.detail||t.kind}{/if}
           </p>
+          {#if t.source?.finished}<p class="kept">Change the status in the note to reopen this thread.</p>{/if}
           {#if t.gone}<p class="kept">This was finished or reworded in its note. Your replies are kept.</p>{/if}
           {#if t.note?.summary}<blockquote>{plain(t.note.summary)}</blockquote>{/if}
           {#if holds(t)}{#key t.key}<ThreadDetails {details} busy={saving} tick={tickOff} save={saveDetails}/>{/key}{/if}

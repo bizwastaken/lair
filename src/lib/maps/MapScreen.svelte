@@ -825,16 +825,14 @@
   });
   const hidden=$derived(new Set(map?.data.hiddenLayers??[]));
   const present=$derived((map?.data.pins??[]).filter(p=>unlocked||p.id===sel||!hidden.has(p.layer?.trim()??'')&&near(p)));
-  // Zoomed out on a busy map, lesser places shrink to dots and crowded ones stand behind a neighbour.
-  // Everything is out in the open while drawing or moving, so nothing is hard to reach.
-  const busy=$derived(present.length>14&&zoom<whole*2.2);
+  // Keep recognisable symbols wherever they fit. Group only close neighbours.
   // Promote the destination as soon as it snaps, including dots on crowded maps.
   const snapped=$derived(carry?.moved?carry.pin:asking??(ghost&&'id' in ghost?ghost:undefined));
   const leading=(p:MapPin)=>p.id===snapped?.id||p.id===sel||p.nameMode==='always'||p.id===standing?.pin?.id;
-  const minor=(p:MapPin)=>(busy&&!leading(p)&&!p.map)||look.markerSize*pinning<15;
+  const minor=$derived(look.markerSize*pinning<15);
   const crowd=$derived(drawing||unlocked||adding||placing||posting||carry?.moved||zoom>whole*6?new Map<string,string[]>():gather(present.map(p=>({
     id:p.id,x:p.x*nat.w*zoom,y:p.y*nat.h*zoom,priority:leading(p)?2:p.map?1:0
-  })),Math.max(9,(busy?17:look.markerSize*.72)*pinning)));
+  })),Math.max(9,look.markerSize*.72*pinning)));
   const behind=$derived(new Set([...crowd.values()].flat()));
   const markers=$derived(present.filter(p=>!behind.has(p.id)));
   /** Zoom in until a crowded marker comes apart. */
@@ -847,14 +845,14 @@
     view={k,x:size.w/2-x*nat.w*k,y:size.h/2-y*nat.h*k};
     touch();
   }
-  const markerSize=(pin:MapPin)=>minor(pin)?Math.max(8,Math.min(13,look.markerSize*pinning*.8)):look.markerSize*pinning;
+  const markerSize=$derived(minor?Math.max(8,Math.min(13,look.markerSize*pinning*.8)):look.markerSize*pinning);
   const nameSize=$derived(Math.max(11,look.textSize*(.62+.38*pinning)));
-  // The dots of a busy map have smaller names, so more of them fit.
+  // At very small scales, shrink the labels along with the markers.
   const dotName=$derived(Math.max(11,nameSize*.86));
-  const shapeOf=(p:MapPin)=>minor(p)?'dot':p.shape||look.marker;
+  const shapeOf=(p:MapPin)=>minor?'dot':p.shape||look.marker;
   function markOf(p:MapPin){
-    const small=minor(p),dot=shapeOf(p)==='dot';
-    return {x:p.x*nat.w*zoom,y:p.y*nat.h*zoom,size:markerSize(p)*(dot&&!small?.55:1),dot,text:small?dotName:nameSize,title:nameOf(p)};
+    const small=minor,dot=shapeOf(p)==='dot';
+    return {x:p.x*nat.w*zoom,y:p.y*nat.h*zoom,size:markerSize*(dot&&!small?.55:1),dot,text:small?dotName:nameSize,title:nameOf(p)};
   }
   const readable=$derived.by(()=>look.names==='smart'&&labels?labelLayout([
     // Leave space above the place for the party pin.
@@ -875,8 +873,8 @@
     if(!labels||!nat.w)return [];
     const w=nat.w*zoom,h=nat.h*zoom;
     const taken=markers.flatMap(p=>{
-      const x=p.x*w,y=p.y*h,half=markerSize(p)/2+4,mark=markOf(p);
-      return [{l:x-half,r:x+half,t:y-markerSize(p)-4,b:y+4},...(mark.title&&!quiet(p)?[labelBox(mark,nameSize,look.lettering==='smallcaps',readable.get(p.id))]:[])];
+      const x=p.x*w,y=p.y*h,half=markerSize/2+4,mark=markOf(p);
+      return [{l:x-half,r:x+half,t:y-markerSize-4,b:y+4},...(mark.title&&!quiet(p)?[labelBox(mark,nameSize,look.lettering==='smallcaps',readable.get(p.id))]:[])];
     });
     if(standing){
       const x=standing.x*w,y=standing.y*h-partyLift;
@@ -917,7 +915,7 @@
   });
   const standing=$derived(partyOn(id,map?.data.pins??[],index,spot,isParty));
   const partySize=$derived(Math.max(28,46*pinning));
-  const liftAbove=(pin?:MapPin)=>pin?markerSize(pin)+3:0;
+  const liftAbove=(pin?:MapPin)=>pin?markerSize+3:0;
   const partyLift=$derived(liftAbove(standing?.pin));
   const previewLift=$derived(liftAbove(snapped));
   const entryOf=(pin:MapPin):Entry=>{const page=pageOf(pin);return {name:nameOf(pin),...(page&&{note:page.id})}};
@@ -965,7 +963,7 @@
   function snap(at:Waypoint,reach?:number){
     // Reaching further never pulls them back to the place they are leaving.
     return snapPlace(present.filter(p=>nameOf(p)&&(!reach||p.id!==standing?.pin?.id)),at,nat.w*view.k,nat.h*view.k,
-      p=>reach||minor(p)||(p.shape||look.marker)==='dot'?0:markerSize(p)*.55,reach);
+      p=>reach||minor||(p.shape||look.marker)==='dot'?0:markerSize*.55,reach);
   }
   /** Put the party pin down: on open ground at once, on a place after asking. */
   function bring(at:MapPin|Waypoint,path:{x:number;y:number}[]=[]){
@@ -1309,9 +1307,9 @@
   let cardHeight=$state(0);
   const cardSpot=$derived.by(()=>{
     if(!selected||size.w<650)return;
-    const x=view.x+selected.x*nat.w*view.k,y=view.y+selected.y*nat.h*view.k,gap=markerSize(selected)/2+14;
+    const x=view.x+selected.x*nat.w*view.k,y=view.y+selected.y*nat.h*view.k,gap=markerSize/2+14;
     const right=size.w-16-(panel&&size.w>=780?348:0),left=x+gap+340<=right?x+gap:x-gap-340;
-    return {left:Math.max(72,Math.min(right-340,left)),top:Math.max(12,Math.min(size.h-cardHeight-76,y-markerSize(selected)-34))};
+    return {left:Math.max(72,Math.min(right-340,left)),top:Math.max(12,Math.min(size.h-cardHeight-76,y-markerSize-34))};
   });
 
   // What players may see, drawn as a picture for the TV. It is redrawn while it stays up there.
@@ -1581,14 +1579,14 @@
                 style:transform={'translate(-50%,-50%) scale('+1/zoom+')'}>{measured}{#if measuring&&map.data.scale}<small>{brief(journey(draft,aspect,map.data.scale))} on foot</small>{/if}</span>
             {/if}
             {#each markers as pin (pin.id)}
-              {@const small=minor(pin)}
+              {@const small=minor}
               {@const shape=shapeOf(pin)}
               {@const title=nameOf(pin)}
               {@const more=crowd.get(pin.id)?.length??0}
               <button
                 class="pin" class:quiet={quiet(pin)} class:small class:secret={pin.secret} class:rumour={pin.rumour&&!pin.secret} data-shape={shape} data-side={readable.get(pin.id)} data-pin={pin.id}
                 style:--name-size={small?dotName+'px':undefined}
-                style:--size={(shape==='dot'&&!small?markerSize(pin)*.55:markerSize(pin))+'px'} aria-label={(title||'Unnamed place')+(more?', and '+more+' more close by':'')}
+                style:--size={(shape==='dot'&&!small?markerSize*.55:markerSize)+'px'} aria-label={(title||'Unnamed place')+(more?', and '+more+' more close by':'')}
                 onpointerenter={()=>hoverId=pin.id} onpointerleave={()=>hoverId=''}
                 onfocus={()=>hoverId=pin.id} onblur={()=>hoverId=''}
                 class:targeted={carry?.pin?.id===pin.id} class:sel={sel === pin.id}
@@ -1602,14 +1600,15 @@
                 oncontextmenu={quickPin}
                 data-ink={inkOn(colorOf(pin))}
               >
-                <span class="seal">{#if shape!=='dot'}<Icon name={symbolOf(pin)} size={Math.round(markerSize(pin)*.5)}/>{/if}</span>
+                <span class="seal">{#if shape!=='dot'}<Icon name={symbolOf(pin)} size={Math.round(markerSize*.5)}/>{/if}</span>
                 {#if labels&&title}<span class="pl">{title}</span>{/if}
                 {#if more}<!-- svelte-ignore a11y_click_events_have_key_events --><span class="crowd" title={more+' more here. Click to zoom in.'} onclick={e=>{e.stopPropagation();spread(pin)}}>+{more}</span>{/if}
                 {#if hoverId===pin.id&&look.previews&&!editing&&!busyTool&&!drawing&&!placing&&!sel&&!unlocked&&!carry&&!panel&&!shelf}
                   {@const page=pageOf(pin)}
-                  {#if page?.banner||page?.summary?.trim()}
-                    <PinPreview picture={page.banner?app.asset(page.banner):''} summary={page.summary?.trim()??''}
-                      x={view.x+pin.x*nat.w*zoom} y={view.y+pin.y*nat.h*zoom} {size} marker={markerSize(pin)}/>
+                  {#if title||page?.banner||page?.summary?.trim()}
+                    <PinPreview title={title||'Unnamed place'} kind={page?.subtype||(page&&app.typeById.get(page.type_id)?.name)||'Place'}
+                      icon={symbolOf(pin)} colour={colorOf(pin)} picture={page?.banner?app.asset(page.banner):''} summary={page?.summary?.trim()??''}
+                      x={view.x+pin.x*nat.w*zoom} y={view.y+pin.y*nat.h*zoom} {size} marker={markerSize}/>
                   {/if}
                 {/if}
               </button>
