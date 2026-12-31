@@ -9,6 +9,10 @@ import { allFields } from '../src/lib/props/fields.ts';
 import { cues, calloutBlocks, noteCallouts } from '../src/lib/callouts.ts';
 import { defaultBoard, CATALOG } from '../src/lib/dashboard.ts';
 
+test('Ancestry notes belong to Species',()=>{
+  assert.equal(BUILTIN_TEMPLATES.find(t=>t.id==='ancestry').typeId,'species');
+});
+
 const fixed = (total) => () => ({ total });
 test('percentile ranges retain exact weighting including 00', () => {
   const [t] = parseTables('| dice: d% | Outcome |\n| --- | --- |\n| 01–75 | A |\n| 76-99 | B |\n| 00 | C |');
@@ -182,8 +186,8 @@ test('campaign and one-shot sessions share one collection with separate preparat
   const [campaign,one]=sessionLayouts;
   assert.deepEqual(BUILTIN_TEMPLATES.filter(t=>t.typeId==='session').map(t=>t.name),['Campaign session','Standalone session']);
   assert.match(campaign.body,/```quests/);
-  assert.equal(one.body.match(/```encounter/g).length,2);
-  assert.match(one.body,/\| What is there \| How they find out \| If they get it wrong \|/);
+  assert.doesNotMatch(one.body,/```encounter/);
+  assert.doesNotMatch(one.body,/## Puzzle/);
   for(const layout of sessionLayouts){
     assert.equal(layout.body.match(/^- \[ \]/gm).length,5);
     assert.equal(layout.typeId,'session');
@@ -194,7 +198,7 @@ test('campaign and one-shot sessions share one collection with separate preparat
   assert.deepEqual(sessionDefaults({...one,custom:true},'1492-01-01'),{});
   const headings=layout=>splitSections(layout.body).map(s=>s.heading).filter(Boolean);
   assert.deepEqual(headings(campaign),['## Quest Board','## Party Review','## Strong Start','## Scenes','### Major Scenes','### Minor Scenes','## Secrets and Clues','## NPCs','## Locations','## Downtime','## Monsters','## Rewards','## Log','## Next Time']);
-  assert.deepEqual(headings(one),['## Premise','## Opening scene','## Scenes','### Escalation','### Scene 1','## Climax','## Key NPCs','## Secrets and clues','## Puzzle','## Session log']);
+  assert.deepEqual(headings(one),['## Premise','## Opening scene','## Scenes','### Escalation','### Scene 1','## Climax','## Key NPCs','## Secrets and clues','## Session log']);
   assert.match(one.body,/> \[!secret\]- Background/);
   assert.deepEqual(templateProps(one)._fields.map(f=>f.key),['setting','levels','length']);
   assert.ok(matchesTemplate(one,'oneshot'));
@@ -203,7 +207,7 @@ test('campaign and one-shot sessions share one collection with separate preparat
 test('The standard template editor can omit optional session sections and keep the rest editable',()=>{
   for(const t of sessionLayouts){
     const parts=splitSections(t.body);
-    const skip=t.id==='one-shot'?'## Puzzle':'### Minor Scenes';
+    const skip=t.id==='one-shot'?'## Key NPCs':'### Minor Scenes';
     const included=parts.flatMap((s,i)=>s.heading===skip?[]:[i]);
     const edited=customiseTemplate(t,included,[],[]);
     assert.ok(t.body.includes(skip));

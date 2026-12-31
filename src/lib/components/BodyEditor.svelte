@@ -70,7 +70,7 @@
     index = 0;
   }
 
-  function apply(item: { text: string }) {
+  function apply(item: { text: string; cursor?: number }) {
     if (!ta || !menu) return;
     const pos = ta.selectionStart;
     let insert: string;
@@ -82,7 +82,7 @@
       if (closes) end = pos + 2;
     } else insert = item.text;
     value = value.slice(0, start) + insert + value.slice(end);
-    const caret = start + insert.length;
+    const caret = start + (item.cursor ?? insert.length);
     menu = null;
     oninput?.();
     requestAnimationFrame(() => {

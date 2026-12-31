@@ -3,7 +3,6 @@
   import { app } from '../store.svelte';
   import PartyOverview from './PartyOverview.svelte';
   import {peopleFeed} from '../peopleFeed.svelte';
-  import PeopleList from './PeopleList.svelte';
   import CollectionCards from './CollectionCards.svelte';
   import NoteTable from './NoteTable.svelte';
   import Painting, { galleries } from './Painting.svelte';
@@ -24,10 +23,13 @@
   const party = $derived(people && isPartyMember(initial ?? ''));
   const collection = $derived(party ? 'party.' + id : id);
   const viewKey = $derived('noteView.' + collection + (atlas && folder ? '.folder' : ''));
-  function show(view: 'folders' | 'cards' | 'table' | 'overview' | 'people') {
+  type ViewMode='folders'|'cards'|'table'|'overview';
+  // Non-Atlas views are per visit. The Atlas keeps its folder and gallery preferences.
+  let current=$state<ViewMode>('cards');
+  function show(view: ViewMode) {
     if (mode === view) return;
     keepSearch('', people ? '' : folder ?? '');
-    if (view==='people') selectKind('');
+    if(!atlas){current=view;return}
     app.setSetting(viewKey, view).catch(() => app.notify('Could not save this view.', 'error'));
   }
   // Kept on the view, so Back returns to the same search.
@@ -35,7 +37,8 @@
     if (app.view.name === 'type') { app.view.find = find; app.view.folder = folder; }
   }
   let sub = $state(untrack(()=>initial??''));
-  const entries = $derived(app.pages.filter(p => p.type_id === id && !(sessions && p.subtype==='Scene' && p.parent_id && app.pageById.has(p.parent_id)) && (!people || party === isPartyMember(p.subtype))));
+  const entries = $derived(app.pages.filter(p => p.type_id === id &&
+    (kind!=='lore'||(p.subtype!=='Roll table'&&(p.subtype!=='Handout'||!app.moduleOn('handouts')))) && !(sessions && p.subtype==='Scene' && p.parent_id && app.pageById.has(p.parent_id)) && (!people || party === isPartyMember(p.subtype))));
   const group = (s:string) => people && !party ? characterGroup(s) : s;
   const title = $derived(app.categoryName(id,party));
   const plural = $derived(people && party || sessions ? title : type?.plural ?? title);
@@ -56,10 +59,8 @@
     sub = value;
     if (app.view.name === 'type') app.view.subtype = sub || undefined;
   }
-  const mode = $derived((app.settings[viewKey] === 'table' && (opened || atlas || (!folder && !find))) || (sessions && app.settings[viewKey] !== 'cards') ? 'table' :
-    atlas && !opened && app.settings[viewKey] !== 'cards' ? 'folders' :
-    party && app.settings[viewKey] !== 'cards' ? 'overview' :
-    people && !party && (folder || app.settings[viewKey] !== 'cards') ? 'people' : 'cards');
+  const mode=$derived(!atlas ? current : app.settings[viewKey]==='table' ? 'table' :
+    !opened && app.settings[viewKey]!=='cards' ? 'folders' : 'cards');
   const preset = $derived(sub ? app.templatesFor(id).find((t) => t.subtype?.toLowerCase() === sub.toLowerCase() && !t.custom) : undefined);
   const scope = $derived(opened?.pages ?? entries);
   const pages = $derived(sessions ? [...entries].sort(newestFirst) : party || !sub ? scope : scope.filter(p=>matches(p.subtype,sub)));
@@ -69,7 +70,7 @@
     if (sub) return [{label:sub,kinds:[sub],pages}];
     return opened ? [opened] : folders.filter(g=>g.pages.length);
   });
-  const directory=peopleFeed(()=>people && !party && (mode==='cards'||mode==='table'));
+  const directory=peopleFeed(()=>people && !party);
   const cast=$derived.by(()=>{
     if(!people || party)return;
     const ids=new Set(pages.map(p=>p.id));
@@ -120,7 +121,6 @@
         <div class="seg">
           {#if atlas&&!opened}<button aria-pressed={mode === 'folders'} class:on={mode === 'folders'} onclick={() => show('folders')}>Folders</button>{/if}
           {#if party}<button aria-pressed={mode === 'overview'} class:on={mode === 'overview'} onclick={() => show('overview')}>Overview</button>{/if}
-          {#if people && !party}<button aria-pressed={mode === 'people'} class:on={mode === 'people'} onclick={() => show('people')}>List</button>{/if}
           <button aria-pressed={mode === 'cards'} class:on={mode === 'cards'} onclick={() => show('cards')}>Cards</button>
           <button aria-pressed={mode === 'table'} class:on={mode === 'table'} onclick={() => show('table')}>Table</button>
         </div>
@@ -140,8 +140,6 @@
     <div class:slab={app.paintings && mode !== 'cards'}>
     {#if party && mode === 'overview'}
       <PartyOverview members={pages}/>
-    {:else if mode === 'people'}
-      <PeopleList {find} {folder} onchange={keepSearch}/>
     {:else if mode === 'folders'}
       <AtlasFolders folders={shelf} open={folder=>app.go({name:'type',id,folder})}/>
     {:else if !pages.length}

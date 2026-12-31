@@ -26,6 +26,7 @@ export const CORE_MODULES:CoreModule[]=[
   {id:'scenes',name:'Scenes',icon:'clapperboard',group:'Preparation',text:'Prepare and start scenes from Session Notes with a battlemap, encounter, sound, weather or artwork.'},
   {id:'encounters',name:'Encounter Builder',icon:'layers',group:'Preparation',tools:['Encounter Builder'],usedBy:'Initiative',text:'Balance fights against your party.'},
   {id:'statblocks',name:'Statblock Builder',icon:'scroll-text',group:'Preparation',tools:['Statblock Builder'],core:'Creatures are made and edited here',options:true,text:'Make and edit your own creatures.'},
+  {id:'handouts',name:'Handouts',icon:'scroll-text',group:'Preparation',tools:['Handouts'],text:'Create letters, notices and other documents for your players.'},
   {id:'shops',name:'Shops',icon:'store',group:'Preparation',tools:['Shops'],options:true,text:'Stock shops and record sales.'},
   {id:'templates',name:'Templates',icon:'file-text',group:'Preparation',tools:['Templates'],core:'New notes start here',text:'Start notes from a layout.'},
   {id:'notepad',name:'Notepad',icon:'feather',group:'Preparation',views:['notepad'],text:'A page for quick ideas, with rolls, tasks and other sections you can add.'},

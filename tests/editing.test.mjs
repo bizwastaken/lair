@@ -5,6 +5,21 @@ import {format} from '../src/lib/editor/format.ts';
 import {destinations} from '../src/lib/editor/find.ts';
 import {headings} from '../src/lib/editor/sections.ts';
 
+import {calloutBlocks,noteCallouts} from '../src/lib/callouts.ts';
+
+test('optional prep callouts start at the first field and preserve selected text',()=>{
+  for(const label of ['Scene','Puzzle','Treasure','Encounter']){
+    const block=calloutBlocks.find(b=>b.label===label);
+    const action={callout:block.text};
+    const empty=format(Text.of(['']),{from:0,to:0},action);
+    assert.equal(empty.anchor,block.cursor);
+    assert.equal(empty.insert.slice(empty.anchor-4,empty.anchor),':** ');
+    const filled=format(Text.of(['Key','Lock']),{from:0,to:8},action);
+    assert.ok(filled.insert.includes(':** Key\n> Lock\n> - **'));
+    assert.equal(noteCallouts(filled.insert).length,1);
+  }
+});
+
 function edit(text,action,from=0,to=text.length){
   const doc=Text.of(text.split('\n'));
   const e=format(doc,{from,to},action);

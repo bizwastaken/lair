@@ -135,6 +135,8 @@ export const KIND_HELP:Record<string,Record<string,string>>={
   },
   lore:{
     'History':'What happened in the past, and how it still matters today.',
+    'Literature':'Books, stories and other written works found in the world.',
+    'Government':'Laws, decrees and other official documents.',
     'Religion':'What people believe: a faith, its gods and how they are worshipped.',
     'Magic':'How magic works in your world, or one kind of it.',
     'Culture':'How a people live: their customs, food, clothes and manners.',

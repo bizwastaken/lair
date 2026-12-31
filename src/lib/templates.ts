@@ -275,7 +275,7 @@ export const sessionLayouts: Template[] = [
   },
   {
     id: 'one-shot', name: 'Standalone session', typeId: 'session', icon: 'hourglass',
-    description: 'Plan a complete adventure with timed scenes, encounters, a climax and an optional puzzle.',
+    description: 'Plan a complete adventure with timed scenes, clues and a climax.',
     fields: [{key:'setting',label:'Setting',kind:'link',ref:'location'},text('levels','Levels'),text('length','Duration')],
     body: "## Premise\n%%? What the players are told before you start: the job, the setting and the tone. %%\n\n" +
       "> [!abstract] Premise\n> \n\n" +
@@ -288,16 +288,12 @@ export const sessionLayouts: Template[] = [
       "- **At the start:** \n- **Midway:** \n- **Climax:** \n\n" +
       "### Scene 1\n\n" +
       "- **Location:** [[]]\n- **Duration:** 30 min\n- **Summary:** \n- **Hints:** \n- **Complications:** \n\n" +
-      "```encounter\nname: Scene 1\ncreatures:\n  - 1: \n```\n\n" +
       "## Climax\n%%? Write this first. Every scene leads here. %%\n\n" +
       "- **Setup:** \n- **Opposition:** \n- **Tactics:** \n- **Success:** \n- **Failure:** \n- **Rewards:** \n\n" +
-      "```encounter\nname: Final fight\ncreatures:\n  - 1: \n```\n\n" +
       "## Key NPCs\n%%? Names, one thing to notice, what they know and the DCs. %%\n\n" +
       "- [[]] – **You notice:**  – **Knows:** \n\n" +
       "## Secrets and clues\n%%? Five to ten things the party could learn, wherever they go. Tick them as they come out. %%\n\n" +
       "- [ ] \n- [ ] \n- [ ] \n- [ ] \n- [ ] \n\n" +
-      "## Puzzle\n%%? Optional. What is there, and each way the party could find out. %%\n\n" +
-      "| What is there | How they find out | If they get it wrong |\n| --- | --- | --- |\n| | | |\n| | | |\n\n" +
       "## Session log\n%%? Quick notes during play: names you made up, choices they made, loot they took. %%\n\n" +
       "- \n\n",
   },
@@ -361,7 +357,7 @@ export const BUILTIN_TEMPLATES: Template[] = [
     ]),
   },
   {
-    id: 'ancestry', name: 'Ancestry', typeId: 'lore', subtype: 'Ancestry', icon: 'users',
+    id: 'ancestry', name: 'Ancestry', typeId: 'species', subtype: 'Ancestry', icon: 'users',
     description: 'Where a people come from, how they live and how their communities differ.',
     fields: [text('size', 'Size'), links('homeland', 'Homelands', 'location'), links('languages', 'Languages', 'lore')],
     body: g([
@@ -427,6 +423,11 @@ export const BUILTIN_TEMPLATES: Template[] = [
     ]) + '> [!secret]- What really happened\n> ',
   },
   ...sessionLayouts,
+  {
+    id:'literature', name:'Literature', typeId:'lore', subtype:'Literature', icon:'book-open',
+    description:'A book, story or other written work for the party to discover.',
+    body:g([['Text','What can the party read in this work?']])+'> [!handout] \n> ',
+  },
   {
     id: 'roll-table', name: 'Roll table', typeId: 'lore', subtype: 'Roll table', icon: 'list-ordered',
     description: 'A list you roll on, such as names or weather. Sidekick can roll it for you.',

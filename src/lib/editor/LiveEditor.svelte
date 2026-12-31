@@ -145,6 +145,7 @@
       command('Link to a page','link','link','[[ ]]'),
       command('Make secret','eye-closed',{callout:calloutBlocks[0].text},'DM only'),
       command('Read aloud','book-open',{callout:calloutBlocks[1].text}),
+      ...(reviewParty?[{label:'Add encounter',icon:'swords',run:()=>insertBlock(encounter,false,encounter.lastIndexOf('\n'))}]:[]),
       { sep: true },
       { label: 'Style', icon: 'bold', sub: [
         command('Bold','bold','bold','Ctrl B'),
@@ -153,7 +154,7 @@
         command('Checklist','list-checks','task'),
       ] },
       // The ones made for play. The rest are in the callout button and under /.
-      { label: 'Callout', icon: 'message-square', sub: calloutBlocks.slice(0, 17).map(b => ({ label: b.label, disabled: !format(state.doc,state.selection.main,{callout:b.text}), run: () => { apply(v,{callout:b.text},state); } })) },
+      { label: 'Callout', icon: 'message-square', sub: calloutBlocks.slice(0, 19).map(b => ({ label: b.label, disabled: !format(state.doc,state.selection.main,{callout:b.text}), run: () => { apply(v,{callout:b.text},state); } })) },
       { label: 'Insert', icon: 'plus', sub: BLOCKS.filter(b => !calloutBlocks.includes(b as typeof calloutBlocks[number]) && !b.text.endsWith('[[')).map(insert) },
     ]);
     return true;
@@ -189,9 +190,9 @@
     { label: 'Numbered list', detail: 'Ordered steps', text: '1. ' },
     { label: 'Link a note', detail: 'Search this campaign', text: '[[' },
     { label: 'Quote', detail: 'Dialogue or a passage', text: '> ' },
-    { label: 'Scene', detail: 'Opening, stakes and clues', text: '## Scene\n\n> [!read-aloud] Read aloud\n> \n\n### Stakes\n\n### Clues\n\n- [ ] ', cursor: 8 },
     { label: 'Roll table', detail: 'Four outcomes', text: '| d4 | Result |\n| --- | --- |\n| 1 |  |\n| 2 |  |\n| 3 |  |\n| 4 |  |', cursor: 36 },
     ...calloutBlocks,
+    { label: 'Scene outline', detail: 'Opening, stakes and clues', text: '## Scene\n\n> [!read-aloud] Read aloud\n> \n\n### Stakes\n\n### Clues\n\n- [ ] ', cursor: 8 },
     { label: 'Embed a page', detail: 'Show another page here', text: '![[' },
     { label: 'Table', detail: 'Two columns', cursor: 2, text: '| | |\n| --- | --- |\n| | |\n' },
     { label: 'Divider', detail: 'Horizontal line', text: '---\n' },
@@ -238,7 +239,7 @@
     if(!slash)return null;
     const q=slash[2].trim().toLowerCase();
     const aliases:Record<string,string>={Heading:'h2 title',Subheading:'h3 title',Checklist:'task todo box',Secret:'dm hidden', 'Read aloud':'narration boxed', 'Link a note':'wiki page', 'Roll table':'dice', 'Skill check':'dc', 'Bullet list':'unordered'};
-    const blocks=reviewParty?[...BLOCKS,{label:'Encounter',detail:'Add creatures to a session',text:encounter,cursor:encounter.lastIndexOf('\n')}]:BLOCKS;
+    const blocks=reviewParty?[...BLOCKS,{label:'Encounter tracker',detail:'Add creatures to a session',text:encounter,cursor:encounter.lastIndexOf('\n')}]:BLOCKS;
     const options:Completion[]=blocks.filter(b=>[b.label,b.detail,aliases[b.label]].join(' ').toLowerCase().includes(q))
       .sort((a,b)=>Number(b.label.toLowerCase().startsWith(q))-Number(a.label.toLowerCase().startsWith(q)))
       .map(b=>({
@@ -246,7 +247,7 @@
         apply:(v,_c,f,to)=>{
           const anchor=f+(('cursor' in b && b.cursor) || b.text.length);
           v.dispatch({changes:{from:f,to,insert:b.text},selection:{anchor},scrollIntoView:true});
-          if(b.label==='Encounter')void compendium.load().then(()=>{
+          if(b.text===encounter)void compendium.load().then(()=>{
             if(v.dom.isConnected&&v.hasFocus&&v.state.selection.main.head===anchor)startCompletion(v);
           });
           if(b.text.endsWith('[['))startCompletion(v);

@@ -43,6 +43,7 @@ export interface PageSummary {
   end?: string;
   /** Original vault-relative filename, available on imported page summaries. */
   obsidian_path?: string;
+  handout?: boolean;
   /** Matching property keys on backlink results. */
   via?: string[];
 }

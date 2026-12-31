@@ -1,4 +1,5 @@
 <script lang="ts">
+  import {catalogFor,tableKey,type Edits} from '../tools/tableLibrary';
   import {newestFirst} from '../sessions';
   import { untrack } from 'svelte';
   import { app } from '../store.svelte';
@@ -31,19 +32,26 @@
   const resources=[
     ['Assets',[
       ['Encounters','layers','Encounter Builder','encountersV1'],
-      ['Shops','store','Shops','shopsV1']
+      ['Shops','store','Shops','shopsV1'],
+      ['Handouts','scroll-text','Handouts','handouts'],
+      ['Roll Tables','list-ordered','Roll Tables','tables']
     ]],
     ['Library',[
       ['Compendium','book-open','Compendium',''],
       ['Rules Glossary','book-marked','Rules','']
     ]]
   ] as const;
-  const recordsOf=(key:string)=>key?(app.settings[key] as {id:string;name:string}[]|undefined)??[]:[];
+  const handouts=$derived(app.pages.filter(p=>p.handout).map(p=>({id:p.id,name:p.title})));
+  const tables=$derived(catalogFor(app.pages,app.settings[tableKey] as Edits|undefined)
+    .filter(s=>s.pageId||s.folder==='Custom').map(s=>({id:s.key,name:s.name})));
+  const recordsOf=(key:string)=>key==='handouts'?handouts:key==='tables'?tables:key?(app.settings[key] as {id:string;name:string}[]|undefined)??[]:[];
   // Assets lists what the DM has saved. An empty one would only repeat the Modules panel.
-  const listed=(item:readonly [string,string,Tool['name'],string])=>toolOn(item[2])&&(!item[3]||recordsOf(item[3]).length>0);
+  const listed=(item:readonly [string,string,Tool['name'],string])=>toolOn(item[2])&&(!item[3]||item[3]==='handouts'||item[3]==='tables'||recordsOf(item[3]).length>0);
   function openResource(tool:Tool['name'],id?:string){
     drawer.close();
     if(!id){toggleTool(tools.find(t=>t.name===tool)!);return}
+    if(tool==='Handouts')toolkit.handout=id;
+    if(tool==='Roll Tables')toolkit.tableTarget=id;
     if(tool==='Shops')toolkit.shop=id;
     if(tool==='Encounter Builder')toolkit.encounter=id;
     showTool(tool);
@@ -68,6 +76,7 @@
     const splitParty=result.some(g=>g.party);
     return result.map(g=>{
       const pages=g.key==='character'&&!g.party&&filter.trim()?findPeople(feed.people,filter).map(p=>p.page):app.pages.filter(p=>p.type_id===g.type.id&&
+        (filter||g.key!=='lore'||(p.subtype!=='Roll table'&&(p.subtype!=='Handout'||!toolOn('Handouts'))))&&
         (g.key!=='character'||!splitParty||g.party===isPartyMember(p.subtype))&&
         p.title.toLowerCase().includes(filter.toLowerCase()));
       if(g.key==='session')pages.sort(filter?newestFirst:(a,b)=>titleOrder.compare(a.title,b.title));

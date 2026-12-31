@@ -7,6 +7,7 @@ const text=(v:unknown)=>v==null?'':typeof v==='object'?JSON.stringify(v):String(
 export function summaryOf(p:Page):PageSummary{
   const {id,type_id,title,subtype,parent_id,icon,banner,summary,pinned,updated}=p;
   return {id,type_id,title,subtype,parent_id,icon,banner,summary,pinned,updated,
+    handout:!!p.props._handout&&typeof p.props._handout==='object'&&!Array.isArray(p.props._handout),
     date:text(p.props['fc-date']),end:text(p.props['fc-end']),obsidian_path:text(p.props.obsidian_path)};
 }
 

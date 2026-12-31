@@ -2,6 +2,8 @@
 const definitions = [
   ['secret', 'Secret', 'Hidden in player view'],
   ['read-aloud', 'Read aloud', 'Boxed narration'],
+  ['scene', 'Scene', 'Location, opening and stakes'],
+  ['puzzle', 'Puzzle', 'Clues, solution and consequences (DM only)'],
   ['clue', 'Clue', 'Evidence the party can discover'],
   ['location', 'Location', 'Link a place in a scene'],
   ['place-summary', 'Place summary', 'What matters on arrival'],
@@ -52,9 +54,19 @@ export function calloutHint(kind:string,header=''){
   return kind==='secret'?'What do only you know?':kind==='read-aloud'?'What do the players see and hear?':definitions.find(([id])=>id===kind)?.[2]??'Write something here';
 }
 
-export const calloutBlocks = definitions.map(([id, label, detail]) => ({
-  label, detail, hint: detail, text: '> [!' + id + '] ' + label + '\n> ',
-}));
+// Plain Markdown keeps prep editable in the note and in exported files.
+const prepFields:Record<string,string[]>={
+  scene:['Location','Opening','Stakes','Next scene'],
+  puzzle:['Objective','Clues','Solution','Consequences'],
+  encounter:['Opposition','Objective','Tactics','Outcome'],
+  treasure:['Reward','Value','Where to find it','Claimed by'],
+};
+
+export const calloutBlocks = definitions.map(([id, label, detail]) => {
+  const fields=prepFields[id];
+  const text='> [!'+id+'] '+label+'\n> '+(fields?.map(field=>'- **'+field+':** ').join('\n> ')??'');
+  return {label,detail,hint:detail,text,cursor:fields?text.indexOf('\n',text.indexOf('\n')+1):text.length};
+});
 
 // Older templates stored a hint in the quoted line. Only the reserved prompt
 // syntax on its own line is a placeholder. Ordinary GM comments stay editable.

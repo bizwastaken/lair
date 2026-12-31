@@ -9,7 +9,7 @@
   let overrides=$state<Record<string,boolean>>({});
   let expand=$state<boolean>();
   const open=(f:PlaceFolder,depth:number)=>overrides[f.path]??expand??(
-    !!query.trim() || total<=24 || (depth===0 && f.folders.length>0 && f.people.length<=8)
+    !!query.trim() || total<=24 || (f.folders.length>0 && f.people.length<=8 && (depth===0 || /^(world|continent|realm|kingdom|empire|region)$/i.test(f.page?.subtype??'')))
   );
   const anyOpen=$derived(tree.some(f=>open(f,0)));
   $effect(()=>{

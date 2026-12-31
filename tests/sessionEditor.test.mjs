@@ -45,10 +45,10 @@ test('Session callouts display prompts without writing them into the note',()=>{
   assert.deepEqual(noteCallouts(legacy),[]);
 });
 
-test('Stock blocks have a quest list and two editable encounters',()=>{
+test('Stock sessions keep the quest list and add encounters only on request',()=>{
   const blocks=t=>[...t.body.matchAll(/```[\s\S]*?```/g)].map(m=>sessionBlock(m[0]));
   assert.deepEqual(blocks(sessionLayouts[0]),['quests']);
-  assert.deepEqual(blocks(sessionLayouts[1]).map(b=>b.name),['Scene 1','Final fight']);
+  assert.deepEqual(blocks(sessionLayouts[1]),[]);
   assert.equal(noteCallouts(sessionLayouts[1].body,true).length,3);
   assert.equal(noteCallouts(sessionLayouts[1].body).length,0);
 });

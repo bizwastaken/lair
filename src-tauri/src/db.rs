@@ -134,6 +134,8 @@ pub struct PageSummary {
     /// Original note path for folder-based tools. Empty for native pages.
     #[serde(default)]
     pub obsidian_path: String,
+    #[serde(default)]
+    pub handout: bool,
     /// Property names that point at the requested note, on backlink results only.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub via: Vec<String>,
@@ -253,7 +255,7 @@ pub struct Graph {
 }
 
 /// Everything the lists show about a note, without its text. Read with `Db::summaries`.
-const SUMMARIES: &str = "SELECT id, type_id, title, subtype, parent_id, icon, banner, summary, pinned, updated, COALESCE(CAST(json_extract(props, '$.\"fc-date\"') AS TEXT), ''), COALESCE(CAST(json_extract(props, '$.\"fc-end\"') AS TEXT), ''), COALESCE(CAST(json_extract(props, '$.obsidian_path') AS TEXT), '') FROM pages";
+const SUMMARIES: &str = "SELECT id, type_id, title, subtype, parent_id, icon, banner, summary, pinned, updated, COALESCE(CAST(json_extract(props, '$.\"fc-date\"') AS TEXT), ''), COALESCE(CAST(json_extract(props, '$.\"fc-end\"') AS TEXT), ''), COALESCE(CAST(json_extract(props, '$.obsidian_path') AS TEXT), ''), json_type(props, '$._handout') IS 'object' FROM pages";
 
 static WIKILINK: Lazy<Regex> = Lazy::new(|| Regex::new(r"\[\[([^\]\|#]+)(?:#[^\]\|]*)?(?:\|[^\]]*)?\]\]").unwrap());
 
@@ -542,6 +544,7 @@ impl Db {
                     date: r.get(10)?,
                     end: r.get(11)?,
                     obsidian_path: r.get(12)?,
+                    handout: r.get(13)?,
                     via: Vec::new(),
                 })
             })
@@ -569,7 +572,9 @@ impl Db {
         let mut st = self.conn.prepare(
             "SELECT p.id, lower(j.key), j.type, CAST(j.value AS TEXT) FROM pages p, json_each(p.props) j
              WHERE lower(j.key) IN ('role','status','attitude','ancestry','aliases','faction','factions',
-             'location','home','residence','settlement','region',
+             'location','home','residence','settlement','region','where','poi','building','district','town','city',
+             'province','kingdom','realm','continent','world','plane','continents','realms','regions',
+             'provinces','settlements','districts','buildings','services','capital','keeper',
              'residents','inhabitants','locals','leaders','leader','ruler','owner','giver','habitat','influence','base','headquarters','territory') AND j.type IN ('text','array','integer','real')"
         ).map_err(e)?;
         let rows = st.query_map([], |r| {
@@ -1242,15 +1247,17 @@ mod tests {
     fn note_facts_leave_large_and_empty_properties_behind() {
         let mut db = temp_db();
         let mut p = page("Someone", "");
-        p.props = serde_json::json!({"Location":"[[Town]]","faction":["[[Guild]]","Watch"],"banner":"omit","role":null,"status":"Dead","Influence":"Strong","base":"[[Town]]"});
+        p.props = serde_json::json!({"Location":"[[Town]]","faction":["[[Guild]]","Watch"],"banner":"omit","role":null,"status":"Dead","Influence":"Strong","base":"[[Town]]","Realm":"[[North]]","districts":["[[Docks]]"]});
         let p = db.save_page(p).unwrap();
         let mut facts = db.note_facts().unwrap();
         facts.sort_by(|a, b| a.1.cmp(&b.1));
         assert_eq!(facts, vec![
             (p.id.clone(), "base".into(), "[[Town]]".into()),
+            (p.id.clone(), "districts".into(), serde_json::json!(["[[Docks]]"])),
             (p.id.clone(), "faction".into(), serde_json::json!(["[[Guild]]","Watch"])),
             (p.id.clone(), "influence".into(), "Strong".into()),
             (p.id.clone(), "location".into(), "[[Town]]".into()),
+            (p.id.clone(), "realm".into(), "[[North]]".into()),
             (p.id.clone(), "status".into(), "Dead".into()),
         ]);
     }
@@ -1325,12 +1332,13 @@ mod tests {
     fn summaries_expose_imported_paths_without_changing_native_pages() {
         let mut db = temp_db();
         let mut imported = page("A", "");
-        imported.props = serde_json::json!({"obsidian_path": "Assets/Roll Tables/A.md"});
+        imported.props = serde_json::json!({"obsidian_path": "Assets/Roll Tables/A.md", "_handout":{"style":"letter"}});
         db.save_page(imported).unwrap();
         db.save_page(page("B", "")).unwrap();
         let rows = db.list_pages().unwrap();
         assert_eq!(rows[0].obsidian_path, "Assets/Roll Tables/A.md");
         assert_eq!(rows[1].obsidian_path, "");
+        assert!(rows[0].handout && !rows[1].handout);
     }
 
     #[test]

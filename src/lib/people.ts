@@ -1,5 +1,5 @@
-// Who the characters are, where they are and who they belong to, read from what the notes
-// already say. Shared by the People list, the sidebar filter, search and anything
+// Who the characters are, where they are and their affiliations, read from what the notes
+// already say. Shared by the character directory, the sidebar filter, search and anything
 // that asks who is in a place. Nothing here is saved.
 import type {PageSummary} from './types';
 import type {FactRow} from './api';
@@ -26,8 +26,9 @@ export interface Person {
 }
 
 // Used when someone's own note names no place, but a place's note names them.
-const NAMED_BY=['residents','inhabitants','locals','leaders','leader','ruler','owner'];
-const WHERE=['location','settlement','residence','home','region'];
+const NAMED_BY=['residents','inhabitants','locals','leaders','leader','ruler','owner','keeper'];
+const ADDRESS=['poi','building','district','settlement','city','town','province','region','kingdom','realm','continent','world','plane'];
+const CONTAINS=['continents','realms','regions','provinces','settlements','districts','buildings','services','capital'];
 const values=(v:unknown)=>(Array.isArray(v)?v:[v]).filter(x=>x!=null&&typeof x!=='object').map(x=>linkTitle(String(x))).filter(Boolean);
 
 function facts(rows:FactRow[]){
@@ -48,20 +49,40 @@ export function collectPeople(pages:PageSummary[],rows:FactRow[],character:strin
   const get=facts(rows);
   const byId=new Map(pages.map(p=>[p.id,p]));
   const isPlace=(p?:PageSummary)=>p?.type_id===location;
-  // Places last, so a place wins over another note with the same name.
-  const byTitle=new Map([...pages.filter(p=>!isPlace(p)),...pages.filter(isPlace)].map(p=>[p.title.toLowerCase(),p]));
+  const placesOnly=pages.filter(isPlace);
+  const byTitle=new Map(placesOnly.map(p=>[p.title.toLowerCase(),p]));
+  // Resolve alternate names only when one location owns the alias.
+  const aliases=new Map<string,PageSummary|null>();
+  for(const p of placesOnly)for(const alias of get(p.id,'aliases')){
+    const key=alias.toLowerCase();
+    aliases.set(key,aliases.has(key)&&aliases.get(key)!==p?null:p);
+  }
+  const resolve=(name:string)=>byTitle.get(name.toLowerCase())??aliases.get(name.toLowerCase());
+  // A city can list its districts even if those notes have no parent of their own.
+  const containers=new Map<string,Set<PageSummary>>();
+  for(const p of placesOnly)for(const key of CONTAINS)for(const name of get(p.id,key)){
+    const child=resolve(name);
+    if(!child||child===p)continue;
+    if(!containers.has(child.id))containers.set(child.id,new Set());
+    containers.get(child.id)!.add(p);
+  }
+  function parentOf(p:PageSummary){
+    const parent=byId.get(p.parent_id??'');
+    if(isPlace(parent)&&parent!==p)return parent;
+    const links=['location',...ADDRESS].flatMap(key=>get(p.id,key));
+    const direct=links.map(resolve).find(x=>x&&x!==p);
+    if(direct)return direct;
+    const owners=containers.get(p.id);
+    return owners?.size===1?[...owners][0]:undefined;
+  }
   const above=(title:string)=>{
     const chain:string[]=[];
     const seen=new Set<string>();
-    for(let next:string|undefined=title;next&&!seen.has(next.toLowerCase());){
-      seen.add(next.toLowerCase());
-      const page=byTitle.get(next.toLowerCase());
-      chain.push(isPlace(page)?page!.title:next);
-      if(!page||!isPlace(page))break;
-      const parent=page.parent_id?byId.get(page.parent_id):undefined;
-      next=isPlace(parent)?parent!.title:get(page.id,'settlement','location','region')[0];
+    for(let p=resolve(title);p&&!seen.has(p.id);p=parentOf(p)){
+      seen.add(p.id);
+      chain.push(p.title);
     }
-    return chain;
+    return chain.length?chain:title?[title]:[];
   };
   const named=new Map<string,string[]>();
   for(const key of NAMED_BY)for(const p of pages)if(isPlace(p))for(const name of get(p.id,key)){
@@ -77,12 +98,31 @@ export function collectPeople(pages:PageSummary[],rows:FactRow[],character:strin
   // A role can name a workplace within the recorded town. Only recognise
   // an explicit relationship to a named child, never a passing mention.
   const children=new Map<string,string[][]>();
-  for(const place of pages.filter(isPlace)){
+  for(const place of placesOnly){
     const chain=chainOf(place.title);
     if(chain.length<2)continue;
     const parentTitle=chain[1];
     if(!children.has(parentTitle))children.set(parentTitle,[]);
     children.get(parentTitle)!.push(chain);
+  }
+  // Some POIs are filed directly under a town but give a more precise address
+  // in their summary. Only refine their directory path, never their saved parent.
+  function withDistrict(chain:string[]){
+    for(let i=0;i<chain.length-1;i++){
+      const site=resolve(chain[i]);
+      if(!site||/^(district|ward|neighbourhood|neighborhood)$/i.test(site.subtype))continue;
+      const text=site.summary.toLowerCase();
+      const hits=(children.get(chain[i+1])??[]).filter(([name])=>{
+        const district=resolve(name);
+        if(!district||! /^(district|ward|neighbourhood|neighborhood)$/i.test(district.subtype)||chain.includes(name))return false;
+        const at=text.indexOf(name.toLowerCase());
+        return at>=0&&!/[\p{L}\p{N}]/u.test(text[at+name.length]??'')&&
+          (/\b(?:in|on|inside|off|beneath|within)\s+(?:the\s+)?$/.test(text.slice(0,at))||
+           (at===0&&/^\s+(?:headquarters|branch|outpost)\b/.test(text.slice(name.length))));
+      });
+      if(hits.length===1)return [...chain.slice(0,i+1),hits[0][0],...chain.slice(i+1)];
+    }
+    return chain;
   }
   function workplace(place:string,description:string){
     const candidates=children.get(place);
@@ -99,7 +139,10 @@ export function collectPeople(pages:PageSummary[],rows:FactRow[],character:strin
   return pages.filter(p=>p.type_id===character&&!isPartyMember(p.subtype)).map(page=>{
     const parent=page.parent_id?byId.get(page.parent_id):undefined;
     const homes=named.get(page.title.toLowerCase())??[];
-    const place=get(page.id,...WHERE)[0]??(isPlace(parent)?parent!.title:homes[0]??'');
+    const address=ADDRESS.flatMap(key=>get(page.id,key));
+    const written=get(page.id,'location','where')[0];
+    const place=written || (isPlace(parent)?parent!.title:undefined)
+      || get(page.id,'residence','home')[0] || address.find(resolve) || homes[0] || address[0] || '';
     const places=chainOf(place);
     const kind=characterGroup(page.subtype);
     const folder=characterFolder(kind);
@@ -108,10 +151,10 @@ export function collectPeople(pages:PageSummary[],rows:FactRow[],character:strin
     const status=get(page.id,'status')[0]??'';
     // Refine only within the recorded place. A second location elsewhere
     // (a former home, for example) must not relocate the character.
-    const related=[...(isPlace(parent)?[parent!.title]:[]),...get(page.id,'residence'),...get(page.id,'home'),...homes,...factions];
+    const related=[...address,...(isPlace(parent)?[parent!.title]:[]),...get(page.id,'residence'),...get(page.id,'home'),...homes,...factions];
     const linked=places.length ? related.map(chainOf).filter(chain=>chain.indexOf(places[0])>0)
       .sort((a,b)=>b.length-a.length)[0] : undefined;
-    const spot=linked??workplace(places[0],role+' '+page.summary)??places;
+    const spot=withDistrict(linked??workplace(places[0],role+' '+page.summary)??places);
     return {page,kind,folder,role,place:places[0]??'',places,written:place,spot,factions,
       gone:/^(dead|deceased|missing)$/i.test(status)?status:'',
       text:[page.title,kind,folder,role,...spot,...factions,...get(page.id,'ancestry'),...get(page.id,'aliases'),status,page.summary].join(' ').toLowerCase()};
@@ -180,10 +223,8 @@ export function placeFolders(people:Person[],places:PageSummary[]):PlaceFolder[]
   const none:PlaceFolder={label:NO_PLACE,path:NO_PLACE,folders:[],people:[],count:0};
   for(const person of people){
     const all=person.spot.flatMap(title=>known.get(title.toLowerCase())??[]).reverse();
-    // The world holds everything, so as a folder it would only be one more click.
-    const inner=all.filter(p=>p.subtype!=='World');
     let level=top,folder=none,path='';
-    for(const page of inner.length?inner:all){
+    for(const page of all){
       path+=(path&&'/')+page.title;
       let next=level.find(f=>f.path===path);
       if(!next)level.push(next={label:page.title,path,page,folders:[],people:[],count:0});

@@ -48,25 +48,25 @@ const npc=(id,title)=>page(id,'character',title,{subtype:'NPC'});
 const outline=list=>list.map(f=>[f.label,f.count,...names(f.people),...outline(f.folders)]);
 const folders=(cast,rows)=>placeFolders(collectPeople([...world,...cast],rows,'character','location'),world);
 
-test('NPCs are filed by region, town and shop, without a folder for the world',()=>{
+test('NPCs are filed by region, town and shop, including the world',()=>{
   const cast=[npc('a','Ann'),npc('b','Bo'),npc('c','Cy'),npc('d','Di')];
   const rows=[['a','location','[[Inn]]'],['b','location','[[Town]]'],['c','location','Unknown'],['d','location','[[Isle]]']];
   const tree=folders(cast,rows);
-  assert.deepEqual(outline(tree),[['Isle',1,'Di'],['Region',2,['Town',2,'Bo',['Inn',1,'Ann']]],['No place yet',1,'Cy']]);
-  assert.equal(tree[2].people[0].written,'Unknown');
-  assert.deepEqual(pathTo(tree,'a'),['Region','Region/Town','Region/Town/Inn']);
+  assert.deepEqual(outline(tree),[['Isle',3,'Di',['Region',2,['Town',2,'Bo',['Inn',1,'Ann']]]],['No place yet',1,'Cy']]);
+  assert.equal(tree[1].people[0].written,'Unknown');
+  assert.deepEqual(pathTo(tree,'a'),['Isle','Isle/Region','Isle/Region/Town','Isle/Region/Town/Inn']);
   // Changing the place on the note is all it takes to move someone.
-  assert.deepEqual(outline(folders([npc('a','Ann')],[['a','location','[[Region]]']])),[['Region',1,'Ann']]);
+  assert.deepEqual(outline(folders([npc('a','Ann')],[['a','location','[[Region]]']])),[['Isle',1,['Region',1,'Ann']]]);
 });
 test('someone in a town who belongs to a shop there is filed in the shop, and only there',()=>{
   const at=(location,faction)=>pathTo(folders([npc('a','Ann')],[['a','location',location],['a','faction',faction]].filter(r=>r[2])),'a').at(-1);
-  assert.equal(at('[[Town]]','[[Inn]]'),'Region/Town/Inn');
-  assert.equal(at('[[Inn]]','[[Town]]'),'Region/Town/Inn');
-  assert.equal(at('[[Town]]','[[Guild]]'),'Region/Town');
+  assert.equal(at('[[Town]]','[[Inn]]'),'Isle/Region/Town/Inn');
+  assert.equal(at('[[Inn]]','[[Town]]'),'Isle/Region/Town/Inn');
+  assert.equal(at('[[Town]]','[[Guild]]'),'Isle/Region/Town');
   assert.equal(at('','[[Inn]]'),'No place yet');
 });
 test('a place wins over another note with the same name',()=>{
-  assert.equal(pathTo(folders([npc('a','Ann'),page('f','faction','Inn')],[['a','location','[[Inn]]']]),'a').at(-1),'Region/Town/Inn');
+  assert.equal(pathTo(folders([npc('a','Ann'),page('f','faction','Inn')],[['a','location','[[Inn]]']]),'a').at(-1),'Isle/Region/Town/Inn');
 });
 
 test('all character kinds follow nested places and search finds the full path',()=>{
@@ -74,8 +74,8 @@ test('all character kinds follow nested places and search finds the full path',(
   const cast=[page('v','character','Vic',{subtype:'Villain'}),npc('c','Cal')];
   const people=collectPeople([...world,room,...cast],[['v','location','[[Attic]]'],['c','region','Region']],'character','location');
   const tree=placeFolders(people,[...world,room]);
-  assert.deepEqual(pathTo(tree,'v'),['Region','Region/Town','Region/Town/Inn','Region/Town/Inn/Attic']);
-  assert.deepEqual(pathTo(tree,'c'),['Region']);
+  assert.deepEqual(pathTo(tree,'v'),['Isle','Isle/Region','Isle/Region/Town','Isle/Region/Town/Inn','Isle/Region/Town/Inn/Attic']);
+  assert.deepEqual(pathTo(tree,'c'),['Isle','Isle/Region']);
   assert.deepEqual(names(findPeople(people,'region attic villain')),['Vic']);
 });
 test('a matching local workplace refines a settlement but a visit or a distant job does not',()=>{
@@ -88,4 +88,23 @@ test('a matching local workplace refines a settlement but a visit or a distant j
   assert.deepEqual(people.map(p=>p.spot[0]),['Inn','Town','Region']);
   assert.deepEqual(names(findPeople(people,'inn ann')),['Ann']);
   assert.equal(people[0].place,'Town');
+});
+
+test('a different campaign can describe a hierarchy from either side, including aliases',()=>{
+  const places=['Sea','North','Hill','Bay','Port','Docks','Quay'].map(title=>page(title,'atlas',title));
+  const rows=[['Sea','continents',['[[North]]']],['North','realms',['Hill']],['Bay','realm','Hill'],
+    ['Port','region','Bay'],['Port','districts',['Docks']],['Quay','district','Docks'],
+    ['Quay','aliases',['Pier']],['c','location','[[Pier]]']];
+  const path=()=>pathTo(placeFolders(collectPeople([...places,page('c','cast','Wren')],rows,'cast','atlas'),places),'c').at(-1);
+  assert.equal(path(),'Sea/North/Hill/Bay/Port/Docks/Quay');
+  places.at(-1).parent_id='Bay';
+  assert.equal(path(),'Sea/North/Hill/Bay/Quay');
+});
+
+test('a local district can refine a shop address without changing the town on its note',()=>{
+  const places=[...world,page('d','location','Old Quarter',{parent_id:'t',subtype:'District'})];
+  for(const [summary,expected] of [['An inn in Old Quarter.','Isle/Region/Town/Old Quarter/Inn'],['Across town from Old Quarter.','Isle/Region/Town/Inn']]){
+    const cast=collectPeople([...places.map(p=>p.id==='i'?{...p,summary}:p),npc('c','Cal')],[['c','location','Inn']],'character','location');
+    assert.equal(pathTo(placeFolders(cast,places),'c').at(-1),expected);
+  }
 });

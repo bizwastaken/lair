@@ -60,10 +60,17 @@ export function format(doc:Text,selection:Range,action:Action):Edit|undefined{
   let insert:string,removing=false;
   if(typeof action==='object'){
     // A callout consumes every following quoted line. Keep adjacent quotes separate.
-    if(!('callout' in action)||!/^> \[![\w-]+\] [^\n]+\n> $/.test(action.callout))return;
+    if(!('callout' in action)||!/^> \[![\w-]+\] [^\n]+\n> (?:- \*\*[\w ]+:\*\* (?:\n> - \*\*[\w ]+:\*\* )*)?$/.test(action.callout))return;
     if(lines.some(l=>/^\[![\w-]+\]/.test(l)))return;
-    insert=action.callout+lines.join('\n> ');
+    const next=action.callout.indexOf('\n',action.callout.indexOf('\n')+1);
+    const start=next<0?action.callout.length:next;
+    const content=lines.join('\n> ');
+    insert=action.callout.slice(0,start)+content+action.callout.slice(start);
     if(last.number<doc.lines&&doc.line(last.number+1).text.startsWith('>'))insert+='\n';
+    if(next>=0&&!text){
+      const anchor=from+start+content.length;
+      return {from,to,insert,anchor,head:anchor,removing};
+    }
     if(text){
       // Park the caret on the next line so the finished callout renders immediately.
       if(to===doc.length)insert+='\n';

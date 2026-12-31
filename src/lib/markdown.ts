@@ -128,7 +128,7 @@ export function render(md: string, opts: RenderOptions): string {
         },
         renderer(token) {
           const t = token as unknown as { kind: string; fold: string; title: string; tokens: Tokens.Generic[] };
-          if (t.kind === 'secret' && !opts.showSecrets) return '';
+          if ((t.kind === 'secret' || t.kind === 'puzzle') && !opts.showSecrets) return '';
           const title = t.title || t.kind.charAt(0).toUpperCase() + t.kind.slice(1);
           const body = this.parser.parse(t.tokens);
           // Every callout folds. A minus sign after its kind starts it closed, as in Obsidian.

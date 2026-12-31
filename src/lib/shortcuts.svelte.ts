@@ -25,7 +25,7 @@ export function hotkeys():Hotkey[]{
     {id:'sound:stop',label:'Stop all sound',group:'General',combo:'Alt+KeyM'},
     ...VIEWS.flatMap(([view,label],i)=>view&&viewOn(view)?[{id:'view:'+view,label,group:'Screens',combo:'Alt+Digit'+(i+1)}]:[]),
     ...tools.filter(t=>toolOn(t.name)).map(t=>({id:'tool:'+t.name,label:t.name==='Creatures'?'Creature Pane':t.name,group:'Tools',
-      combo:'Alt+'+(t.key==='6'?'Digit6':'Key'+t.key)})),
+      combo:t.key?'Alt+'+(t.key==='6'?'Digit6':'Key'+t.key):''})),
     ...community.commands().map(c=>({id:c.key,label:`${c.module}: ${c.name}`,group:'Community modules',combo:''}))
   ],app.prefs.hotkeys);
 }

@@ -22,7 +22,7 @@
   let sortKey = $state('');
   let direction = $state(1);
   const kind = $derived([...cardTypeIds(app.types)].find(([,id]) => id === type.id)?.[0] ?? type.id);
-  const paths=$derived(new Map(cast?.map(p=>[p.page.id,p.spot.filter(name=>p.spot.length===1 || app.pageByTitle.get(name.toLowerCase())?.subtype!=='World').reverse().join(' › ')])));
+  const paths=$derived(new Map(cast?.map(p=>[p.page.id,[...p.spot].reverse().join(' › ')])));
   const sessions = $derived(kind === 'session');
   const icons = $derived(new Map(app.templatesFor(type.id).map(t => [t.subtype, t.icon])));
   const setting = $derived('noteTableColumns.' + collection);

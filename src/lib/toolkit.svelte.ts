@@ -13,6 +13,7 @@ export const tools = [
   {name:'Sidekick',group:'Play',key:'S',icon:'feather'},
   {name:'Threads',group:'Play',key:'O',icon:'message-square'},
   {name:'Encounter Builder',group:'Preparation',key:'E',icon:'layers'},
+  {name:'Handouts',group:'Preparation',key:'',icon:'scroll-text'},
   {name:'Shops',group:'Preparation',key:'H',icon:'store'},
   {name:'Statblock Builder',group:'Preparation',key:'K',icon:'scroll-text'},
   {name:'Compendium',group:'Reference',key:'L',icon:'book-open'},
@@ -35,7 +36,7 @@ export function toolOn(name:string){
   return !core||app.moduleOn(core.id);
 }
 export function findTool(name:string):Tool|undefined{return [...tools,sidekickPage].find(t=>t.name===name)??moduleTools.find(t=>t.name===name)}
-export const toolkit=$state<{sidekick:boolean; /** Id of the button to open in Customise. */ sidekickButton?:string; currencyTarget?:string; tableTarget?:string; /** Open that table ready to edit. */ tableEdit?:boolean; templateFilter?:{typeId:string|null}; current?:Tool; editSlug?:string; shop?:string; encounter?:string; creature?:string}>({sidekick:false});
+export const toolkit=$state<{sidekick:boolean; /** Id of the button to open in Customise. */ sidekickButton?:string; currencyTarget?:string; tableTarget?:string; /** Open that table ready to edit. */ tableEdit?:boolean; templateFilter?:{typeId:string|null}; current?:Tool; editSlug?:string; shop?:string; handout?:string; encounter?:string; creature?:string}>({sidekick:false});
 
 // Keep a builder mounted while its tab is in the background. Drafts belong to
 // this campaign session and are never serialized as note IDs.

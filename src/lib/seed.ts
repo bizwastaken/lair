@@ -212,7 +212,7 @@ export const STARTER_TYPES: PageType[] = [
       plural: 'Lore',
       icon: 'book-open',
       color: '#9fb0a0',
-      subtypes: ['History', 'Religion', 'Magic', 'Culture', 'Legend'],
+      subtypes: ['History', 'Religion', 'Magic', 'Culture', 'Literature', 'Government', 'Legend'],
       fields: [],
       body_template: '',
     },

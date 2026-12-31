@@ -2,6 +2,8 @@
   import {showTool,toolkit} from '../toolkit.svelte';
   import type {Purse} from '../tools/currency';
   import NoteReference from '../tools/NoteReference.svelte';
+  import Heraldry from './Heraldry.svelte';
+  import type {Arms} from '../heraldry';
   import ShopReference from '../tools/ShopReference.svelte';
   import SceneRow from './SceneRow.svelte';
   import SessionScenes from '../tools/SessionScenes.svelte';
@@ -247,6 +249,34 @@
     }catch{app.notify('Could not save the note. Press Ctrl + S to retry.','error');return false}
   }
 
+  let heraldryFor=$state('');
+  function picture(url:string){
+    if(!page||locked)return;
+    page.banner=url;
+    delete page.props._heraldry;
+    menu=false;
+    touch();
+  }
+  const crest=$derived(page?.props._heraldry as {original?:string;design:Arms}|undefined);
+  function heraldry(){menu=false;heraldryFor=id}
+  async function useArms(arms:Arms,url:string){
+    const target=page;
+    heraldryFor='';
+    if(!target||locked)return;
+    try{
+      let original=crest?.original??target.banner;
+      if(api.backend==='sqlite'&&original.startsWith('data:image/')){
+        const blob=await (await fetch(original)).blob();
+        original=await api.addPicture(target.title+' original.'+blob.type.split('/')[1],blob);
+      }
+      if(!page||page!==target||locked)return;
+      page.props._heraldry={design:arms,original};
+      page.banner=url;
+      touch();
+      await flush();
+    }catch{app.notify('Could not keep the original picture. The heraldry was not applied.','error')}
+  }
+
   async function dropImage(e: DragEvent) {
     const file = e.dataTransfer?.files[0];
     if (!file || !page) return;
@@ -256,8 +286,7 @@
     try {
       const url = await fileToDataUrl(file);
       if (target !== page) return;
-      page.banner = url;
-      touch();
+      picture(url);
     } catch { app.notify('Could not read that image.', 'error'); }
   }
 
@@ -265,7 +294,7 @@
     menu = false;
     if (!page) return;
     const name = page.title.replace(/[\\/:*?"<>|]/g, '_') || 'Page';
-    const { _gmBanner, ...properties } = page.props;
+    const { _gmBanner, _heraldry, ...properties } = page.props;
     const meta = JSON.stringify({ ...properties, title:page.title, type:type?.name, subtype:page.subtype }, null, 2);
     try {
       if (await api.exportMarkdown(name + '.md', '---\n' + meta + '\n---\n\n# ' + page.title + '\n\n' + page.body + '\n')) app.notify('Markdown exported.');
@@ -292,8 +321,7 @@
     const target = page;
     const url = await pickImage();
     if (url && page && page === target) {
-      page.banner = url;
-      touch();
+      picture(url);
     }
   }
 
@@ -508,6 +536,9 @@
 
 <svelte:window onkeydown={popped?undefined:onKey} />
 
+{#if page&&kind==='faction'&&!locked&&heraldryFor===id}
+  <Heraldry name={page.title} initial={crest?.design} replacing={!!image&&!crest} save={useArms} close={()=>heraldryFor=''}/>
+{/if}
 {#snippet actions()}
   {#if page}
       {#if popped}<PaneButton id={noteKey(id)} label="note"/>
@@ -535,8 +566,12 @@
             <button onclick={chooseCover}><Icon name="image" size={14} />{showCover ? "Change banner" : "Add banner"}</button>
             {#if showCover}<button onclick={() => setCover("")}><Icon name="x" size={14} />Hide banner</button>{/if}
             {#if cover !== undefined && app.paintings}<button onclick={() => setCover(null)}><Icon name="image" size={14} />Restore painting</button>{/if}
+            {#if kind==='faction'}
+              <button onclick={heraldry}><Icon name="shield" size={14}/>{crest?'Edit heraldry':'Create heraldry'}</button>
+              {#if crest?.original}<button onclick={()=>picture(crest!.original!)}>Restore previous picture</button>{/if}
+            {/if}
             <button onclick={setBanner}><Icon name="image" size={14} />{page.banner ? 'Change picture' : 'Add picture'}</button>
-            {#if page.banner}<button onclick={() => ((page!.banner = ''), touch(), (menu = false))}><Icon name="x" size={14} />Remove picture</button>{/if}
+            {#if page.banner}<button onclick={() => picture('')}><Icon name="x" size={14} />Remove picture</button>{/if}
             {#if tplName === null}
               <button onclick={() => (tplName = page!.title)}><Icon name="layers" size={14} />Save as template</button>
             {:else}
@@ -674,7 +709,7 @@
           {#if !hideProperties}
           <!-- The infobox: picture and facts at a glance, like a wiki article. -->
           <button class="reveal" aria-expanded={referenceOpen} onclick={()=>referenceOpen=!referenceOpen}><Icon name={type?.icon??'book-open'} size={15}/>{visibleSubtype||type?.name} · {referenceOpen?'Hide':'Show'} infobox<Icon name={referenceOpen?'chevron-down':'chevron-right'} size={15}/></button>
-          <section class="infobox" class:referenceOpen aria-label="Infobox">
+          <section class="infobox" class:arms={kind==='faction'} class:referenceOpen aria-label="Infobox">
             <FactHeading icon={template?.icon||type?.icon||'book-open'} title={visibleSubtype||type?.name||'Note'}/>
             {#if locked}
               {#if image}<div class="ib-img" role="presentation" oncontextmenu={infoboxMenu}><img src={image} alt={page.title} style:object-position={kind==='character'?'50% 25%':'center'} /></div>{/if}
@@ -682,12 +717,13 @@
             <button class="ib-img" class:bare={!image} class:overImage title={image?'Change picture':'Add a picture'} onclick={setBanner}
               ondragover={e=>{if(e.dataTransfer?.types.includes('Files')){e.preventDefault();overImage=true}}}
               ondragleave={()=>overImage=false} ondrop={e=>{overImage=false;e.stopPropagation();void dropImage(e)}}
-              oncontextmenu={(e) => showMenu(e, [...tvPicture(image,page!.title),{ label: 'Change picture', icon: 'image', run: setBanner }, ...(image?[{ label: 'Remove picture', icon: 'x', danger: true, run: () => ((page!.banner = ''), touch()) }]:[])])}>
+              oncontextmenu={(e) => showMenu(e, [...tvPicture(image,page!.title),...(crest?.original?[{label:'Restore previous picture',icon:'rotate-ccw',run:()=>picture(crest!.original!)}]:[]),{ label: 'Change picture', icon: 'image', run: setBanner }, ...(image?[{ label: 'Remove picture', icon: 'x', danger: true, run: () => picture('') }]:[])])}>
               {#if image}<img src={image} alt={page.title} draggable="false" style:object-position={page.type_id==='character'?'50% 25%':'center'}/>
               {:else}
                 <span class="drop"><Icon name="image-plus" size={17}/>Add a picture</span>
               {/if}
             </button>
+            {#if kind==='faction'}<button class="ib-edit" onclick={heraldry}><Icon name="shield" size={14}/>{crest?'Edit heraldry':'Create heraldry'}</button>{/if}
             {/if}
             <div class="facts">
               {#each currencies as c}
@@ -1125,6 +1161,8 @@
     width:204px;min-width:204px;max-width:204px;height:204px;min-height:204px;max-height:204px;
     padding:0;margin:12px auto;border:1px solid var(--line-strong);background:var(--bg-embed);color:var(--ink-2)
   }
+  .arms .ib-img:not(.bare){width:100%;min-width:0;max-width:none;height:auto;min-height:0;max-height:none;margin:0;aspect-ratio:3}
+  .arms .ib-img img{object-fit:contain}
   .ib-img.bare{width:calc(100% - 8px);min-width:0;max-width:none;height:42px;min-height:0;margin:4px}
   .bare .drop{flex-direction:row;gap:8px;font:500 13px var(--font-ui);outline-offset:-4px}
   .infobox .bare .drop :global(svg){margin:0}

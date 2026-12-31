@@ -17,9 +17,10 @@ const defaults:Edits={...stock,...shopTables,...sidekickTables,
   'Wilderness/Night Watch': '- A stag watches from the treeline.\n- The sound of marching passes along an empty road.\n- The fire burns blue for a heartbeat.\n- A distant lantern answers each flash of lightning.\n- A fox drops a silver spoon beside the sentry.\n- Something enormous settles down to sleep nearby.'
 };
 export function catalogFor(pages:PageSummary[], edits:Edits={}):Source[]{
-  // Ship the general campaign tables with the app. A linked rules/music vault may also
-  // contain setting-specific generators, so don't implicitly merge it into this pack.
-  const entries:Source[]=sources(pages,[]).filter(s=>!/(brewing|obojima|lantern row|nakudama|penguinfolk|axolotl|corruption|\bdara\b|spirit encounters|places spirit|spirit twists)/i.test(s.folder+'/'+s.name));
+  // Campaign notes belong to this world, including setting-specific tables.
+  // Keep unrelated vault packs out unless the page is an actual roll table.
+  const entries:Source[]=sources(pages.filter(p=>/^roll table$/i.test(p.subtype)||
+    !/(brewing|obojima|lantern row|nakudama|penguinfolk|axolotl|corruption|\bdara\b|spirit encounters|places spirit|spirit twists)/i.test(p.obsidian_path??'')),[]);
   const paths=new Set(entries.map(s=>(s.folder+'/'+s.name).toLowerCase()));
   for(const path of new Set([...Object.keys(defaults),...Object.keys(edits)])){
     const i=path.lastIndexOf('/');

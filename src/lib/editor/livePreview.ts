@@ -177,6 +177,33 @@ class ImageWidget extends WidgetType {
   }
 }
 
+// Rendered Markdown can combine several quoted lines in one text node. Match
+// visible words in DOM order, keeping source offsets through punctuation and markup.
+function clickedOffset(root:Element,e:MouseEvent,source:string,start=0){
+  const doc=root.ownerDocument;
+  const caret=doc.caretPositionFromPoint?.(e.clientX,e.clientY);
+  const range=!caret?doc.caretRangeFromPoint?.(e.clientX,e.clientY):undefined;
+  const node=caret?.offsetNode??range?.startContainer;
+  const offset=caret?.offset??range?.startOffset??0;
+  if(node?.nodeType!==3||!root.contains(node))return;
+  const runs=doc.createTreeWalker(root,4);
+  let at=start;
+  for(let run=runs.nextNode();run;run=runs.nextNode()){
+    if(run.parentElement?.closest('.embed,.callout-icon,button'))continue;
+    const text=run.textContent??'';
+    let last=0;
+    for(const word of text.matchAll(/\S+/g)){
+      const index=source.indexOf(word[0],at);
+      if(index<0)continue;
+      if(run===node&&offset<=word.index!+word[0].length)
+        return offset<word.index!?Math.min(index,at+offset-last):index+offset-word.index!;
+      at=index+word[0].length;
+      last=word.index!+word[0].length;
+    }
+    if(run===node&&last)return at;
+  }
+}
+
 class HtmlWidget extends WidgetType {
   constructor(readonly html: string,readonly start:number) {
     super();
@@ -205,7 +232,7 @@ class HtmlWidget extends WidgetType {
       const left=pipes[cell.cellIndex];
       if(left===undefined)return;
       const value=text.slice(left+1,pipes[cell.cellIndex+1]);
-      const anchor=from+left+1+(value.trimEnd().length||value.length);
+      const anchor=from+left+1+(clickedOffset(cell,e,value)??(value.trimEnd().length||value.length));
       e.preventDefault();
       view.focus();
       view.dispatch({selection:{anchor},effects:setFocus.of(true)});
@@ -242,28 +269,10 @@ class CalloutWidget extends WidgetType {
       const target=e.target as Element;
       if(view.state.readOnly||e.button!==0||target.closest('summary,a,button,input'))return;
       e.preventDefault();
-      // Map an ordinary text run back to its source. For generated content
-      // (embeds or icons), fall back to the end of the quoted text.
-      const caret=doc.caretPositionFromPoint?.(e.clientX,e.clientY);
-      const fallback=!caret?doc.caretRangeFromPoint?.(e.clientX,e.clientY):undefined;
-      const node=caret?.offsetNode??fallback?.startContainer;
-      const offset=caret?.offset??fallback?.startOffset??0;
       const source=view.state.sliceDoc(this.from,this.to);
-      let anchor=this.to;
-      if(node?.nodeType===3&&block.contains(node)){
-        // Walk visible runs in order so a repeated phrase lands in the right paragraph.
-        const runs=doc.createTreeWalker(block,4);
-        let at=source.indexOf(']')+1;
-        for(let run=runs.nextNode();run;run=runs.nextNode()){
-          if(run.parentElement?.closest('.callout-icon,.embed'))continue;
-          const text=run.textContent??'';
-          if(!text.trim())continue;
-          const index=source.indexOf(text,at);
-          if(index<0)continue;
-          if(node===run){anchor=this.from+index+offset;break}
-          at=index+text.length;
-        }
-      }
+      const body=block.querySelector('.callout-body');
+      const offset=body?clickedOffset(body,e,source,source.indexOf('\n')+1):undefined;
+      const anchor=offset===undefined?this.to:this.from+offset;
       // Focus is noticed a moment later, and until then typing would land outside the callout.
       if(this.hint&&/^> +%%\? /m.test(source)){
         view.focus();
@@ -346,7 +355,7 @@ function build(state: EditorState, opts: LiveOptions, cache: Map<string,string>)
         decos.push(line(`cm-h cm-h${h[1]}`).range(doc.lineAt(n.from).from));
         return;
       }
-      if (name === 'HeaderMark' && !isActive(n.from)) {
+      if (name === 'HeaderMark' && !rangeActive(n.from,n.to)) {
         const after = doc.sliceString(n.to, n.to + 1) === ' ' ? n.to + 1 : n.to;
         if (doc.lineAt(n.from).from === n.from) decos.push(hideAt(n.from, after));
         return;
@@ -364,7 +373,10 @@ function build(state: EditorState, opts: LiveOptions, cache: Map<string,string>)
         const source=party?doc.sliceString(n.from,n.to):'';
         const data=party&&opts.mountBlock&&!rangeActive(n.from,n.to)&&doc.lineAt(n.from).from===n.from&&sessionBlock(source);
         if(data&&opts.mountBlock){
-          const widget=new SessionWidget(source,n.from,data,opts.mountBlock,state.readOnly);
+          // Earlier stock sessions contained two unused encounter slots. Keep their
+          // source editable while the cursor is inside, without drawing empty cards.
+          const unused=/^```encounter\nname: (Scene 1|Final fight)\ncreatures:\n  - 1: *\n```$/.test(source);
+          const widget=unused?undefined:new SessionWidget(source,n.from,data,opts.mountBlock,state.readOnly);
           decos.push(rep(Decoration.replace({widget,block:true})).range(n.from,n.to));
         }
         for (let p = n.from; p <= n.to; ) {
@@ -379,7 +391,7 @@ function build(state: EditorState, opts: LiveOptions, cache: Map<string,string>)
         const start=doc.lineAt(n.from).from;
         if(reviewLines.has(start))return;
         if(n.from===start&&/^[-*+]$/.test(doc.sliceString(n.from,n.to)))decos.push(line('cm-list-item').range(start));
-        if(isActive(n.from))return;
+        if(rangeActive(n.from,n.to))return;
         const text = doc.sliceString(n.from, n.to);
         const next = doc.sliceString(n.to, n.to + 4);
         if (/^[-*+]$/.test(text) && !/^ \[[ xX]\]/.test(next)) decos.push(rep(Decoration.replace({ widget: new BulletWidget() })).range(n.from, n.to));
