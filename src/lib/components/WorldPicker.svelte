@@ -116,7 +116,7 @@
         <section class="detail">
           <div class="stage">
             <img class="scene" alt="" src={picture(book)}/>
-            <BookCover {title} kind={kindOf(book.settings)} leather={leatherOf(book.settings,title)} picture={picture(book)} design={coverDesign(book.settings.coverText)} scale={1.32}/>
+            <BookCover {title} kind={kindOf(book.settings)} leather={leatherOf(book.settings,title)} picture={picture(book)} design={coverDesign(book.settings.coverText)} scale={1.6}/>
           </div>
           <div class="info">
             <div class="kind">{kindName(kindOf(book.settings))}</div>
@@ -144,7 +144,7 @@
           <img class="scene" alt="" src="/art/sierra.jpg"/>
           {#if loaded}
             <h2>{query?'No results':deleted?'Deleted campaigns':'Your campaign library'}</h2>
-            {#if query}<button class="btn" onclick={()=>query=''}>Clear search</button>
+            {#if query}<button class="btn primary" onclick={()=>query=''}>Clear search</button>
             {:else if deleted}<button class="btn" onclick={()=>viewDeleted(false)}>Back to campaigns</button>
             {:else}<button class="btn primary" onclick={()=>making=true}>Create your first campaign</button>{/if}
           {/if}
@@ -176,36 +176,39 @@
 {/if}
 
 <style>
-  .room{position:relative;z-index:1;height:100%;overflow:auto;display:flex;padding:clamp(20px,5vw,82px);background:var(--bg-note)}
-  .library{margin:auto;width:min(100%,1240px)}
+  .room{position:relative;z-index:1;height:100%;overflow:auto;padding:clamp(16px,3vh,40px) clamp(16px,2.6vw,64px);background:var(--bg-note)}
+  .library{min-height:100%;display:flex;flex-direction:column;gap:clamp(14px,2.6vh,32px)}
   header,.list-title,.actions,.brand,.choice{display:flex;align-items:center;gap:10px}
   header,.list-title{justify-content:space-between;flex-wrap:wrap}
-  header{margin-bottom:22px}
+  header .btn,.info .btn{min-height:clamp(34px,4.2vh,44px);padding-inline:clamp(12px,1.1vw,20px)}
   .actions{flex-wrap:wrap}
   .brand,h1,h2,.choice strong{font:600 26px/1.16 var(--font-display);color:var(--ink)}
-  .workspace{display:grid;grid-template-columns:minmax(290px,34%) minmax(0,1fr);background:var(--bg-raised);border:1px solid var(--line-strong);box-shadow:var(--shadow)}
-  .list{display:flex;flex-direction:column;gap:14px;padding:24px 18px;border-right:1px solid var(--line-strong);min-width:0}
+  .brand,h1{font-size:clamp(26px,2vw,36px)}
+  .workspace{flex:1;display:grid;grid-template-columns:clamp(286px,32%,580px) minmax(0,1fr);background:var(--bg-raised);border:1px solid var(--line-strong);box-shadow:var(--shadow)}
+  .list{display:flex;flex-direction:column;gap:16px;padding:clamp(18px,2.6vh,36px) clamp(14px,1.4vw,30px);border-right:1px solid var(--line-strong);min-width:0}
   .list-title{padding:0 6px 14px;border-bottom:1px solid var(--line-strong)}
   h1,h2,p{margin:0}
-  .choices{max-height:clamp(300px,52vh,580px);overflow:auto;display:grid;gap:6px}
+  /* Let the preview set the row height, regardless of the number of campaigns. */
+  .choices{flex:1;contain:size;min-height:120px;overflow:auto;display:grid;align-content:start;gap:8px}
   .choice{text-align:left;padding:12px;gap:16px;border:1px solid transparent;width:100%;min-width:0}
-  .choice img{object-fit:cover;width:56px;aspect-ratio: .71;border:1px solid var(--line)}
-  .choice strong{font-size:20px;overflow-wrap:anywhere}
-  .choice small{display:block;font-size:13px;color:var(--ink-2);margin-top:5px}
+  .choice img{object-fit:cover;flex:none;width:clamp(52px,min(5.2vw,8.6vh),108px);aspect-ratio: .71;border:1px solid var(--line)}
+  .choice strong{font-size:clamp(19px,1.48vw,25px);overflow-wrap:anywhere}
+  .choice small{display:block;font-size:14px;color:var(--ink-2);margin-top:5px}
   .choice:hover{background:var(--bg-input)}
   .choice[aria-pressed=true]{background:var(--accent-soft);border-color:var(--line-strong);box-shadow:inset 3px 0 var(--accent)}
   .detail{display:flex;flex-direction:column;min-width:0}
-  .stage,.empty{position:relative;isolation:isolate;overflow:hidden;display:grid;place-items:center;background:var(--binding);padding:38px;flex:1}
+  .stage,.empty{position:relative;isolation:isolate;overflow:hidden;display:grid;place-items:center;background:var(--binding);flex:1}
+  .stage{container-type:size;min-height:190px}
   .scene{position:absolute;inset:0;z-index:-1;width:100%;height:100%;object-fit:cover;opacity:.4;filter:blur(8px);transform:scale(1.07)}
-  .stage :global(.book){box-shadow:var(--shadow)}
-  .empty{min-height:380px;text-align:center;align-content:center;gap:24px}
+  .stage :global(.book){--w:min(60cqh,72cqw);box-shadow:var(--shadow)}
+  .empty{padding:24px;min-height:320px;text-align:center;align-content:center;gap:24px}
   .empty h2{color:var(--on-art)}
-  .info{padding:26px 30px;overflow-wrap:anywhere}
-  h2{font-size:32px}
+  .info{padding:clamp(18px,2.8vh,36px) clamp(22px,2.4vw,50px);overflow-wrap:anywhere}
+  .info h2,.empty h2{font-size:clamp(30px,2.6vw,52px)}
   .kind{font:650 11px var(--font-ui);text-transform:uppercase;letter-spacing:.12em;color:var(--accent);margin-bottom:6px}
   p{color:var(--ink-2);line-height:1.5}
-  .path{font-size:13px;overflow-wrap:anywhere;margin-top:6px}
-  .info .actions{margin-top:22px}
+  .path{font-size:14px;overflow-wrap:anywhere;margin-top:6px}
+  .info .actions{margin-top:clamp(16px,2.4vh,28px)}
   .danger{color:var(--danger);margin-left:auto}
   dialog{background:var(--bg-note);color:var(--ink);padding:26px;width:min(430px,92vw);border:1px solid var(--line-strong);box-shadow:var(--shadow)}
   dialog::backdrop{background:color-mix(in srgb,var(--binding) 65%,transparent)}
@@ -213,13 +216,21 @@
   form .actions{justify-content:flex-end;margin-top:8px}
   .error{color:var(--danger)}
   .btn.primary.remove{background:var(--danger);color:var(--on-art)}
-  @media(max-width:840px){
+  @media(max-width:1100px),(max-height:680px){
+    .room{padding:14px 18px}
+    .library{gap:14px}
+    .info{padding:16px 18px}
+    .info .actions{margin-top:14px;gap:6px}
+    .info .btn{padding-inline:10px}
+    .choice{padding:8px;gap:12px}
+  }
+  @media(max-width:790px){
     .room{padding:16px}
-    .workspace{grid-template-columns:1fr}
+    .workspace{grid-template-columns:100%;grid-template-rows:auto 1fr}
     .list{border-right:none;border-bottom:1px solid var(--line-strong);padding:14px}
-    .choices{max-height:180px;grid-template-columns:repeat(auto-fit,minmax(min(235px,100%),1fr))}
+    .choices{flex:none;contain:none;min-height:0;max-height:160px;grid-template-columns:repeat(auto-fit,minmax(min(235px,100%),1fr))}
     .choice img{width:36px}
-    .stage{padding:24px}
+    .stage{min-height:220px}
     .stage :global(.book){--s:1!important}
     .info{padding:20px}
   }
