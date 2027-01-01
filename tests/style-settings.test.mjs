@@ -19,6 +19,8 @@ test('Style Settings preserves existing campaign choices',()=>{
 
 test('Pennants survive reopening a campaign and importing its appearance',()=>{
   const style=campaignStyle({styleV1:{callouts:'pennant'}});
+  assert.equal(style.tableAmounts,true);
+  assert.equal(campaignStyle({styleV1:{tableAmounts:false}}).tableAmounts,false);
   assert.equal(style.callouts,'pennant');
   assert.equal(importStyle({gamemasterStyle:1,style},defaults).callouts,'pennant');
   assert.equal(importStyle({gamemasterStyle:1,style:{callouts:'unknown'}},style).callouts,'pennant');

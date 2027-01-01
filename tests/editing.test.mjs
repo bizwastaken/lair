@@ -67,6 +67,28 @@ function edit(text,action,from=0,to=text.length){
   return {body,from:e.anchor,to:e.head};
 }
 
+test('highlighting a phrase in a callout preserves the marker, wording and surrounding spaces',()=>{
+  const text='> A blue key is missing.';
+  const gold=edit(text,'highlight',3,13);
+  assert.equal(gold.body,'> A ==blue key== is missing.');
+  const rose=edit(gold.body,{highlight:'rose'},gold.from,gold.to);
+  assert.equal(rose.body,'> A ==rose: blue key== is missing.');
+  assert.equal(rose.body.slice(rose.from,rose.to),'blue key');
+  assert.equal(edit(rose.body,'highlight',rose.from,rose.from+4).body,text);
+  assert.equal(edit(rose.body,{highlight:'rose'},rose.from,rose.to).body,text);
+});
+
+test('highlights preserve complete links and never wrap callout titles or break up existing markers',()=>{
+  assert.equal(edit('> - [ ] Bell','highlight').body,'> - [ ] ==Bell==');
+  assert.equal(edit('## The crossing','highlight').body,'## ==The crossing==');
+  assert.equal(edit('[[The Inn]]',{highlight:'teal'}).body,'==teal: [[The Inn]]==');
+  assert.equal(edit('[[The Inn]]','highlight',2,5),undefined);
+  assert.equal(edit('> [!secret] Key','highlight',12,15),undefined);
+  assert.equal(edit('==gold== coins','highlight',3,12),undefined);
+  assert.equal(edit('A\nB','highlight'),undefined);
+  assert.equal(edit('word','highlight',1,1),undefined);
+});
+
 test('inline toggles preserve spacing, emphasis and selection',()=>{
   const b=edit(' a word  ','bold');
   assert.equal(b.body,' **a word**  ');

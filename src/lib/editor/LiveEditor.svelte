@@ -13,6 +13,7 @@
   import { syntaxHighlighting, HighlightStyle,syntaxTree } from '@codemirror/language';
   import { acceptCompletion,closeBrackets,closeBracketsKeymap,startCompletion,autocompletion, type CompletionContext, type Completion } from '@codemirror/autocomplete';
   import { tags as t } from '@lezer/highlight';
+  import {tones} from '../noteHighlights';
   import { calloutBlocks, noteCallouts, calloutPaste } from '../callouts';
   import { app } from '../store.svelte';
   import type {PageSummary} from '../types';
@@ -36,6 +37,17 @@
   // One transaction for the toolbar, keyboard shortcuts and right-click actions.
   function apply(v:EditorView,action:Action,state=v.state){
     if(v.state.readOnly||v.state.doc!==state.doc||!v.dom.isConnected)return false;
+    if(action==='highlight'||typeof action==='object'&&'highlight' in action){
+      const {from,to}=state.selection.main;
+      let blocked=false;
+      syntaxTree(state).iterate({from,to,enter(node){
+        if(['FencedCode','CodeBlock','InlineCode','URL','HTMLTag'].includes(node.name)&&node.from<to&&node.to>from)blocked=true;
+      }});
+      if(blocked){
+        app.notify('Select text outside code and web addresses to highlight it.');
+        return false;
+      }
+    }
     if(typeof action==='object'&&'callout' in action){
       const {from,to}=state.selection.main;
       let blocked=false;
@@ -60,8 +72,9 @@
     if(!app.prefs.formatBar||empty||!state.field(focusField)||state.readOnly||to-from>16000)return null;
     const text=state.sliceDoc(from,to);
     if(!text.trim()||/^%%\?.*%%\s*$/.test(text))return null;
-    // Multi-line quotes and complete blocks cannot use any of the inline actions.
-    if((text.includes('\n')||text.startsWith('>'))&&!format(state.doc,state.selection.main,'task'))return null;
+    // Skip the toolbar when no inline or line action is available.
+    if((text.includes('\n')||text.startsWith('>'))&&!format(state.doc,state.selection.main,'task')&&
+       !format(state.doc,state.selection.main,'highlight'))return null;
     return {pos:from,above:true,create(v){
       const dom=v.dom.ownerDocument.createElement('div');
       dom.className='format-tip';
@@ -137,6 +150,7 @@
     const command=(label:string,icon:string,action:Action,hint?:string)=>({
       label,icon,hint,disabled:!format(state.doc,state.selection.main,action),run:()=>{apply(v,action,state)}
     });
+    const highlight=format(state.doc,state.selection.main,'highlight');
     const selected = () => v.state.sliceDoc(v.state.selection.main.from, v.state.selection.main.to);
     const clipboard = v.dom.ownerDocument.defaultView!.navigator.clipboard;
     const insert = (b: { label: string; text: string; cursor?: number }) => ({ label: b.label, run: () => insertBlock(b.text, false, b.cursor) });
@@ -174,6 +188,13 @@
       { label: 'Redo', icon: 'redo-2', disabled: !redoDepth(state), run: () => void redo(v) },
       ] },
       { sep: true },
+      ...(highlight?[{label:'Highlight',icon:'highlighter',sub:[
+        ...tones.map(tone=>{
+          const active=!!format(state.doc,state.selection.main,{highlight:tone})?.removing;
+          return {...command(tone[0].toUpperCase()+tone.slice(1),'highlighter',{highlight:tone}),on:active,disabled:active};
+        }),
+        ...(highlight.removing?[command('Remove highlight','x','highlight')]:[])
+      ]}]:[]),
       command('Link to a page','link','link','[[ ]]'),
       command('Make secret','eye-closed',{callout:calloutBlocks[0].text},'DM only'),
       command('Read aloud','book-open',{callout:calloutBlocks[1].text}),
@@ -348,7 +369,7 @@
           EditorView.lineWrapping,
           markdown({ base: markdownLanguage }),
           syntaxHighlighting(highlight),
-          keymap.of([{ key: 'Mod-b', run: (v) => apply(v,'bold') }, { key: 'Mod-i', run: (v) => apply(v,'italic') }, ...markdownKeymap, ...defaultKeymap, ...historyKeymap, indentWithTab]),
+          keymap.of([{key:'Mod-Shift-h',run:v=>apply(v,'highlight')},{ key: 'Mod-b', run: (v) => apply(v,'bold') }, { key: 'Mod-i', run: (v) => apply(v,'italic') }, ...markdownKeymap, ...defaultKeymap, ...historyKeymap, indentWithTab]),
           autocompletion({ override: [complete], icons: false,activateOnTypingDelay:45,interactionDelay:20 }),
           ph(placeholder),
           livePreview({

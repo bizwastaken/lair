@@ -19,6 +19,7 @@ export interface VaultStyle {
   width:number;
   boxWidth:number;
   hints:boolean;
+  tableAmounts:boolean;
   calm:boolean;
   artwork:'always'|'never';
 }
@@ -27,7 +28,7 @@ export const defaults:VaultStyle={
   cartography:mapLook(),
   theme:'parchment',palette:'quiet',ink:'manuscript',cards:'paper',accent:'',corners:'soft',
   headings:'underline',callouts:'tint',sans:false,body:'serif',size:16,spacing:1.65,
-  width:700,boxWidth:300,hints:true,calm:false,artwork:'always'
+  width:700,boxWidth:300,hints:true,tableAmounts:true,calm:false,artwork:'always'
 };
 
 export const limits={

@@ -8,6 +8,7 @@ import { Decoration, EditorView, WidgetType, type DecorationSet } from '@codemir
 import { ensureSyntaxTree,foldedRanges,unfoldEffect } from '@codemirror/language';
 import {startCompletion} from '@codemirror/autocomplete';
 import type {PageSummary} from '../types';
+import {highlights,tableAmounts} from '../noteHighlights';
 import {difficultyChecks} from '../difficulty';
 import {outline} from './headingTools';
 import {reviewEntries,addReviewMembers,initials} from './partyReview';
@@ -454,10 +455,28 @@ function build(state: EditorState, opts: LiveOptions, cache: Map<string,string>)
     const active = i >= activeFrom && i <= activeTo;
     if(active)decos.push(line('cm-writing').range(l.from));
     if(/^>?\s*$/.test(t))decos.push(line('cm-blank').range(l.from));
+    const isCode=(offset:number)=>{
+      let node=tree?.resolveInner(l.from+offset,1);
+      while(node){
+        if(['InlineCode','URL','CodeBlock','HTMLTag'].includes(node.name))return true;
+        node=node.parent??undefined;
+      }
+      return false;
+    };
+    const spans=[...highlights(t)].filter(s=>!isCode(s.from));
+    for(const s of spans){
+      decos.push(mark('note-highlight tone-'+s.tone).range(l.from+s.start,l.from+s.end));
+      if(!sel.empty||!rangeActive(l.from+s.from,l.from+s.to)){
+        decos.push(hideAt(l.from+s.from,l.from+s.start),hideAt(l.from+s.end,l.from+s.to));
+      }
+    }
+    const plain=(offset:number)=>!isCode(offset)&&!spans.some(s=>offset>=s.from&&offset<s.to);
+    for(const s of tableAmounts(t)){
+      if(plain(s.from))decos.push(mark('note-'+s.kind).range(l.from+s.from,l.from+s.to));
+    }
     for(const m of difficultyChecks(t)){
       const start=l.from+m.index!;
-      const node=tree?.resolveInner(start,1);
-      if(node?.name!=='InlineCode' && node?.name!=='URL')decos.push(mark('cm-dc').range(start,start+m[0].length));
+      if(plain(m.index!))decos.push(mark('cm-dc').range(start,start+m[0].length));
     }
     if(!active){
       if(party)for(const m of t.matchAll(/\[\[\]\]/g)){

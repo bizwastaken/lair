@@ -591,6 +591,24 @@ html.still *,html.still *::before,html.still *::after{animation-duration:.01ms!i
 .main .cm-h { font-weight:600; }
 .main .ib-title { color:var(--accent-ink); background:var(--accent); }
 
+/* Ink washes stay legible against both note paper and read-aloud parchment. */
+.tone-gold { --marker: oklch(81% .15 82); }
+.tone-rose { --marker: oklch(72% .16 16); }
+.tone-teal { --marker: oklch(76% .12 177); }
+.tone-violet { --marker: oklch(76% .14 302); }
+.prose mark.note-highlight, .live .note-highlight {
+  background:color-mix(in srgb,var(--marker) 33%,transparent);
+  color:var(--ink-strong,var(--ink));
+  box-shadow:inset 0 -2px color-mix(in srgb,var(--marker) 85%,var(--ink));
+  border-radius:2px;padding:0;
+  box-decoration-break:clone;
+}
+html.show-amounts :is(.note-dice,.note-money) {
+  font-weight:700;
+  font-variant-numeric:tabular-nums;
+  color:oklch(from var(--ink) clamp(.35,l,.88) .1 184);
+}
+html.show-amounts .note-money {color:oklch(from var(--ink) clamp(.4,l,.88) .11 74)}
 .cm-dc {
   color:var(--danger);
   font-weight:650;

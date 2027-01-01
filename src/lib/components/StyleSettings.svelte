@@ -31,6 +31,7 @@
     ]},
     {title:'Notes',icon:'file-text',rows:[
       ['callouts','Callouts','Read aloud always uses a parchment background.'],
+      ['tableAmounts','Dice and coin values','Emphasise dice rolls and coin amounts in notes.'],
       ['width','Text width','How wide the text of a note can get.'],['boxWidth','Infobox width','The box of details beside a note.'],
       ['hints','Writing prompts','Show a question under each empty heading.'],['cards','Stat blocks and item cards'],
       ['calm','Calm mode','Dim the toolbar, tabs and note header until you use them.']
@@ -169,7 +170,7 @@
         <p>Open with a scene that gives the party a choice.</p>
         <div class="sample"><details open class="callout callout-clue"><summary class="callout-title"><span class="callout-icon"></span><span>Clue</span></summary><div class="callout-body">Muddy boots by the door.</div></details></div>
         <label><input type="checkbox" checked disabled class="sample-check"/>Prepare the opening</label>
-        <div class="prose"><table><tbody><tr><td>Event</td><td>1d6</td></tr><tr><td>Rumour</td><td>1d8</td></tr></tbody></table></div>
+        <div class="prose"><table><tbody><tr><td>Event</td><td class="note-dice">1d6</td></tr><tr><td>Reward</td><td class="note-money">25 gp</td></tr></tbody></table></div>
       </section>
     </div>
   </aside>

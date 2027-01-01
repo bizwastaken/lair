@@ -4,6 +4,7 @@
 
 import { Marked, type Tokens } from 'marked';
 import { calloutKind } from './callouts';
+import {highlights,tableAmounts} from './noteHighlights';
 import {difficultyChecks} from './difficulty';
 import DOMPurify from 'dompurify';
 
@@ -50,6 +51,20 @@ export function render(md: string, opts: RenderOptions): string {
   const marked = new Marked({ gfm: true, breaks: false });
   marked.use({
     extensions: [
+      {
+        name:'noteHighlight',
+        level:'inline',
+        start:src=>src.indexOf('=='),
+        tokenizer(src){
+          if(!src.startsWith('=='))return;
+          const span=highlights(src).next().value;
+          if(!span||span.from!==0)return;
+          return {type:'noteHighlight',raw:src.slice(0,span.to),tone:span.tone,tokens:this.lexer.inlineTokens(span.text)};
+        },
+        renderer(token){
+          return '<mark class="note-highlight tone-'+token.tone+'">'+this.parser.parseInline(token.tokens!)+'</mark>';
+        },
+      },
       {
         // A page embedded on its own line: ![[Page]] or ![[Page#Section]].
         name: 'embedBlock',
@@ -144,7 +159,7 @@ export function render(md: string, opts: RenderOptions): string {
     ADD_ATTR: ['data-title', 'open'], ADD_TAGS: ['details', 'summary', 'mark'],
     ALLOWED_URI_REGEXP: /^(?:(?:(?:f|ht)tps?|mailto|tel|asset|blob):|[^a-z]|[a-z+.\-]+(?:[^a-z+.\-:]|$))/i,
   };
-  if (!/\bDC/i.test(html)) return DOMPurify.sanitize(html,config);
+  if (!/\bDC|d\d|[csegp]p\b/i.test(html)) return DOMPurify.sanitize(html,config);
   const body = DOMPurify.sanitize(html,{...config,RETURN_DOM:true});
   if (!body) return '';
   // Work on text only, never on link destinations, code or already rendered embeds.
@@ -152,14 +167,19 @@ export function render(md: string, opts: RenderOptions): string {
   const nodes:Text[] = [];
   while(walker.nextNode()) nodes.push(walker.currentNode as Text);
   for(const node of nodes){
-    if(node.parentElement?.closest('pre, code, .cm-dc')) continue;
+    if(node.parentElement?.closest('pre, code, .cm-dc, .note-dice, .note-money, .note-highlight')) continue;
     let from=0;
+    const spans=[...tableAmounts(node.data)];
     for(const check of difficultyChecks(node.data)){
+      spans.push({from:check.index!,to:check.index!+check[0].length,kind:'dc'});
+    }
+    for(const span of spans.sort((a,b)=>a.from-b.from)){
+      if(span.from<from)continue;
       const badge=document.createElement('span');
-      badge.className='cm-dc';
-      badge.textContent=check[0];
-      node.before(node.data.slice(from,check.index),badge);
-      from=check.index!+check[0].length;
+      badge.className=span.kind==='dc'?'cm-dc':'note-'+span.kind;
+      badge.textContent=node.data.slice(span.from,span.to);
+      node.before(node.data.slice(from,span.from),badge);
+      from=span.to;
     }
     if(from) node.deleteData(0,from);
   }

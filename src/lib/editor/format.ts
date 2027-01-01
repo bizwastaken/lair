@@ -1,7 +1,9 @@
 import type {Text} from '@codemirror/state';
 
-export type Style='bold'|'italic'|'link'|'heading'|'task';
-export type Action=Style|{callout:string}|{target:string};
+import {highlights,highlightPrefix,type Tone} from '../noteHighlights.ts';
+
+export type Style='highlight'|'bold'|'italic'|'link'|'heading'|'task';
+export type Action=Style|{highlight:Tone}|{callout:string}|{target:string};
 type Range={from:number;to:number};
 type Edit=Range & {insert:string;anchor:number;head:number;removing:boolean};
 
@@ -9,17 +11,44 @@ type Edit=Range & {insert:string;anchor:number;head:number;removing:boolean};
 export function format(doc:Text,selection:Range,action:Action):Edit|undefined{
   let {from,to}=selection;
   const text=doc.sliceString(from,to);
-  if(action!=='heading'&&action!=='task'&&(typeof action==='string'||'target' in action)){
+  if(action!=='heading'&&action!=='task'&&(typeof action==='string'||!('callout' in action))){
     if(text.includes('\n')||text&&!text.trim())return;
     if(text){
       from+=text.length-text.trimStart().length;
       to-=text.length-text.trimEnd().length;
     }
-    const value=doc.sliceString(from,to);
     const row=doc.lineAt(from);
+    const marking=action==='highlight'||typeof action==='object'&&'highlight' in action;
+    if(marking){
+      // Keep line structure intact when selecting a whole heading, bullet or quoted line.
+      const lead=/^(?:> ?)?[ \t]*(?:#{1,6}[ \t]+|(?:[-*+]|\d+[.)])[ \t]+(?:\[[xX ]\][ \t]+)?)?/.exec(row.text)![0];
+      from=Math.max(from,row.from+lead.length);
+      if(from>=to||/^> ?\[!/.test(row.text))return;
+    }
+    const value=doc.sliceString(from,to);
     // Keep quote and callout markers intact, including the DM-only directive.
     const prefix=/^> ?(?:\[![\w-]+\][+-]? ?)?/.exec(row.text);
     if(prefix&&from<row.from+prefix[0].length)return;
+    if(marking){
+      const tone=action==='highlight'?'gold':action.highlight;
+      const left=highlightPrefix(tone);
+      const before=row.text.slice(0,from-row.from);
+      if(before.lastIndexOf('[[')>before.lastIndexOf(']]')||before.lastIndexOf('](')>before.lastIndexOf(')'))return;
+      for(const span of highlights(row.text)){
+        const a=row.from+span.from,b=row.from+span.to;
+        if(from>=b||to<=a)continue;
+        // Selecting a word inside a highlight edits its colour without nesting markers.
+        if(from<a||to>b)return;
+        const removing=action==='highlight'||tone===span.tone;
+        const insert=removing?span.text:left+span.text+'==';
+        const anchor=a+(removing?0:left.length);
+        return {from:a,to:b,insert,anchor,head:anchor+span.text.length,removing};
+      }
+      if(value.includes('==')||/^=|=$/.test(value)||before.endsWith('=')||row.text[to-row.from]==='='||
+        (value.match(/\[\[/g)?.length??0)!==(value.match(/\]\]/g)?.length??0))return;
+      const anchor=from+left.length;
+      return {from,to,insert:left+value+'==',anchor,head:anchor+value.length,removing:false};
+    }
     const link=action==='link'||typeof action==='object';
     const left=link?'[[':action==='bold'?'**':'*';
     const right=link?']]':left;
