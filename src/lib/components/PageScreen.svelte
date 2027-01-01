@@ -6,7 +6,7 @@
   import type {Arms} from '../heraldry';
   import ShopReference from '../tools/ShopReference.svelte';
   import SessionNavigation from './SessionNavigation.svelte';
-  import {completedSession,sessionLayout,sessionLayouts,sessionSections,type SessionLayout} from '../editor/sessionLayout';
+  import {completedSession,insertSessionSection,sessionLayout,sessionLayouts,sessionSections,type SessionLayout} from '../editor/sessionLayout';
   import SceneRow from './SceneRow.svelte';
   import SessionScenes from '../tools/SessionScenes.svelte';
   import SessionEncounters from '../tools/SessionEncounters.svelte';
@@ -151,6 +151,25 @@
   const sessionSlice=$derived(!app.playerView?noteSections[sectionIndex]:undefined);
   const references=$derived(activeLayout==='scene'?noteSections.filter(section=>section!==sessionSlice&&/^(?:secrets and clues|people(?: and places)?|key npcs)$/i.test(section.title)):[]);
   const sectionBody=()=>sessionSlice&&page?page.body.slice(sessionSlice.from,sessionSlice.to):page?.body??'';
+  function addSessionSection(event:MouseEvent){
+    showMenu(event,[
+      {label:'New section',icon:'file-text',run:()=>createSection(false)},
+      {label:'New scene',icon:'swords',run:()=>createSection(true)}
+    ]);
+  }
+  async function createSection(scene:boolean){
+    if(!page||locked)return;
+    const id=page.id,world=app.worldPath;
+    const title=await askName({kind:scene?'Scene':'Section',icon:scene?'swords':'file-text'});
+    if(!title||!page||page.id!==id||world!==app.worldPath||locked)return;
+    const edit=insertSessionSection(page.body,sessionSlice?.from,title,scene);
+    page.body=edit.body;
+    const index=sessionSections(edit.body).findIndex(section=>section.from===edit.from);
+    if(index>=0)selectedSection=index;
+    touch();
+    await tick();
+    editor?.focus(index>=0?edit.caret:edit.from+edit.caret);
+  }
   function editSection(text:string){
     if(!page||!sessionSlice)return;
     const {from,to}=sessionSlice;
@@ -167,7 +186,7 @@
     void applyLayout(layout);
   }
   async function applyLayout(layout:SessionLayout){
-    confirmLayout=undefined;layoutOpen=false;selectedSection=0;
+    confirmLayout=undefined;layoutOpen=false;
     try{await app.setSetting(layoutKey,layout)}catch{app.notify('Could not save the session layout.','error')}
   }
   const reviewParty=$derived(session&&!app.playerView
@@ -784,8 +803,11 @@
                       </details>
                     {/each}
                   {/snippet}
-                  <SessionNavigation sections={noteSections} current={sectionIndex} select={selectSessionSection} side={activeLayout==='side'} main={selectedBody} reference={references.length?referenceRail:undefined}/>
+                  <SessionNavigation sections={noteSections} current={sectionIndex} select={selectSessionSection} add={locked?undefined:addSessionSection} side={activeLayout==='side'} main={selectedBody} reference={references.length?referenceRail:undefined}/>
                 {:else}
+                  {#if session&&activeLayout!=='page'&&!locked&&!app.playerView}
+                    <button class="btn small" onclick={addSessionSection}><Icon name="plus" size={14}/>Add section</button>
+                  {/if}
                   <LiveEditor pageId={page.id} {locked} {reviewParty} bind:this={editor} bind:value={page.body} oninput={touch} {renderBlock} onopen={openTitle}/>
                 {/if}
               {/key}

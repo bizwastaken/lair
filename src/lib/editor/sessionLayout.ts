@@ -22,3 +22,22 @@ export function sessionSections(body:string){
 export function completedSession(subtype:string,status:unknown){
   return [subtype,status].some(value=>typeof value==='string'&&/^(?:completed|played|finished|done)(?:\s+session)?$/i.test(value.trim()));
 }
+
+/** Insert a heading without changing the surrounding Markdown or its scene hierarchy. */
+export function insertSessionSection(body:string,current:number|undefined,title:string,scene:boolean){
+  const outline=headings(body);
+  const top=outline.filter(h=>h.parent===-1);
+  const group=top.find(h=>/^scenes$/i.test(h.text));
+  const active=outline.find(h=>h.start===current);
+  const section=top.find(h=>active&&h.start<=active.start&&active.start<h.end);
+  const mainLevel=section?.level??top.at(-1)?.level??2;
+  const parent=scene&&group&&active?.parent===group.start?active:undefined;
+  const at=scene&&group?(parent?.end??group.end):(section?.end??body.length);
+  const before=body.slice(0,at),after=body.slice(at);
+  const gap=!before||before.endsWith('\n\n')?'':before.endsWith('\n')?'\n':'\n\n';
+  const childLevel=group?(outline.find(h=>h.parent===group.start)?.level??group.level+1):mainLevel+1;
+  const groupHeading=scene&&!group?'#'.repeat(Math.min(mainLevel,5))+' Scenes\n\n':'';
+  const heading='#'.repeat(scene?Math.min(childLevel,6):mainLevel)+' '+title.replace(/\s+/g,' ').replace(/#/g,'\\#');
+  const from=at+gap.length+groupHeading.length;
+  return {body:before+gap+groupHeading+heading+'\n\n\n\n'+after,from,caret:heading.length+2};
+}

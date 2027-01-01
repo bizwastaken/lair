@@ -3,15 +3,19 @@
   import Icon from './Icon.svelte';
   import type {sessionSections} from '../editor/sessionLayout';
   type Section=ReturnType<typeof sessionSections>[number];
-  let {sections,current,select,side,main,reference}:{sections:Section[];current:number;select:(index:number)=>void;side:boolean;main:Snippet;reference?:Snippet}=$props();
+  let {sections,current,select,side,main,reference,add}:{sections:Section[];current:number;select:(index:number)=>void;side:boolean;main:Snippet;reference?:Snippet;add?:(event:MouseEvent)=>void}=$props();
   const previous=$derived(sections[current-1]);
   const next=$derived(sections[current+1]);
   const scenes=$derived(sections.filter(section=>section.scene));
   const sceneNumber=$derived(scenes.indexOf(sections[current])+1);
 </script>
 <div class="session-view" class:side class:has-reference={!!reference}>
+  {#snippet addButton()}
+    {#if add}<button class="btn small add-section" onclick={add}><Icon name="plus" size={14}/>Add section</button>{/if}
+  {/snippet}
   <nav aria-label="Session sections">
     {#if side}
+      {@render addButton()}
       {#each sections as section,index}
         <button class:nested={section.nested} aria-current={current===index?'location':undefined} onclick={()=>select(index)}>{section.title}</button>
       {/each}
@@ -26,6 +30,7 @@
         <button class="btn small" disabled={!previous} title={previous?.title} onclick={()=>select(current-1)}><Icon name="chevron-left" size={15}/>Previous</button>
         <button class="btn small" disabled={!next} title={next?.title} onclick={()=>select(current+1)}>Next<Icon name="chevron-right" size={15}/></button>
       </div>
+      {@render addButton()}
     {/if}
   </nav>
   <div class="session-main">
@@ -47,6 +52,8 @@
   .section-select small{font:inherit}
   select{width:100%}
   .steps{display:flex;gap:6px}
+  .side nav .add-section{display:flex;gap:6px;align-items:center;color:var(--accent);margin-bottom:5px}
+  .add-section{white-space:nowrap}
   .side{grid-template-columns:minmax(130px, min(22%,245px)) minmax(0,1fr)}
   .side nav{display:grid;grid-row:1;align-items:start;padding:5px 10px 5px 0;border:0;border-right:1px solid var(--line);gap:2px;position:sticky;top:10px;max-height:70vh;overflow:auto;overscroll-behavior:contain}
   .side nav button{color:var(--ink-2);text-align:left;padding:8px 10px;border-left:2px solid transparent;overflow-wrap:anywhere}
