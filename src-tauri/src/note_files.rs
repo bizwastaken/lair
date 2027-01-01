@@ -33,6 +33,32 @@ fn folder(parent:&Path,name:&str)->io::Result<PathBuf>{
     Ok(path)
 }
 
+#[cfg(unix)]
+fn same_file(first:&Path,second:&Path)->bool {
+    use std::os::unix::fs::MetadataExt;
+    match (fs::metadata(first),fs::metadata(second)) {
+        (Ok(first),Ok(second)) => first.dev()==second.dev() && first.ino()==second.ino(),
+        _ => false,
+    }
+}
+#[cfg(not(unix))]
+fn same_file(first:&Path,second:&Path)->bool {
+    fs::canonicalize(first).is_ok_and(|p|fs::canonicalize(second).ok()==Some(p))
+}
+
+fn replace_copy(temp:&Path,previous:&Path,dest:&Path)->io::Result<()> {
+    if previous==dest { return fs::rename(temp,dest); }
+    // Vacate the old spelling first. Case-insensitive volumes can preserve it
+    // when replacing a file through a differently cased destination.
+    let backup=previous.with_file_name(format!(".{}.tmp",uuid::Uuid::new_v4()));
+    fs::rename(previous,&backup)?;
+    if let Err(error)=fs::rename(temp,dest) {
+        fs::rename(backup,previous)?;
+        return Err(error);
+    }
+    fs::remove_file(backup)
+}
+
 fn digest(bytes:&[u8])->String {Sha256::digest(bytes).iter().map(|b|format!("{b:02x}")).collect()}
 
 fn markdown(p:&Page)->String {
@@ -86,7 +112,7 @@ impl Db {
                 let dest=dir.join(&name);
                 let existing=old.as_ref().filter(|(path,_)|path==&dest||
                     (path.to_string_lossy().eq_ignore_ascii_case(&dest.to_string_lossy())&&
-                     fs::canonicalize(&dest).is_ok_and(|d|fs::canonicalize(path).ok()==Some(d))));
+                     same_file(path,&dest)));
                 if let Some((previous,prior_hash))=existing {
                     if hash!=*prior_hash || previous!=&dest {
                         // A sibling file keeps the previous copy intact until the write succeeds.
@@ -94,7 +120,7 @@ impl Db {
                         let mut output=fs::File::create_new(&tmp)?;
                         let result=output.write_all(content.as_bytes());
                         drop(output);
-                        if let Err(err)=result.and_then(|_|fs::rename(&tmp,&dest)){
+                        if let Err(err)=result.and_then(|_|replace_copy(&tmp,previous,&dest)){
                             let _=fs::remove_file(&tmp);
                             return Err(err.into())
                         }
