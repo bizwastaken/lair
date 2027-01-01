@@ -52,6 +52,8 @@ export const tauriApi: LairApi = {
   installUpdate: (tag) => invoke('install_update', { tag }),
   openReleases: () => invoke('open_releases'),
   openWayfarer: (code) => invoke('open_wayfarer', { code: code ?? null }),
+  readHomebrew: () => invoke('read_homebrew'),
+  saveHomebrew: (revision,body) => invoke('save_homebrew',{revision,body}),
   deviceConfig: () => invoke('device_config'),
   openWorld: (folder, create = false) => { atlas.clear(); battles.clear(); return invoke('open_world', { folder, create }); },
   closeWorld: () => invoke('close_world'),

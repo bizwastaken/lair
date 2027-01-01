@@ -221,7 +221,9 @@
     onopen,
     locked=false,
     reviewParty,
+    pageId='',
   }: {
+    pageId?:string;
     reviewParty?:PageSummary[];
     locked?: boolean;
     value?: string;
@@ -375,7 +377,7 @@
           livePreview({
             party:()=>reviewParty,
             mountBlock:(target,data,edit)=>{
-              const block=data==='quests'?mount(QuestBoard,{target}):mount(SessionEncounters,{target,props:{inline:data,reading:true,edit}});
+              const block=data==='quests'?mount(QuestBoard,{target}):mount(SessionEncounters,{target,props:{inline:data,reading:true,edit,pageId}});
               return ()=>{void unmount(block)};
             },
             exists: (title) => app.pageByTitle.has(title.toLowerCase()),

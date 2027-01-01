@@ -637,7 +637,7 @@
       {/if}
       <div class="art-body" class:writing={session||hideProperties}>
         <article class="doc">
-          {#if ['creature','item'].includes(kind)&&!app.playerView&&tab==='page'}
+          {#if ['creature','item','character'].includes(kind)&&!partyNote&&!app.playerView&&tab==='page'}
             {#key page.id}<NoteReference id={page.id} title={page.title} subtype={page.subtype} {kind} choose={!locked}/>{/key}
           {/if}
           {#if stock&&!app.playerView&&tab==='page'}
@@ -690,7 +690,7 @@
 
           <div hidden={tab!=='page'}>
             {#key page.id}
-              {#key secrets}<LiveEditor {locked} {reviewParty} bind:this={editor} bind:value={page.body} oninput={touch} {renderBlock} onopen={openTitle} />{/key}
+              {#key secrets}<LiveEditor pageId={page.id} {locked} {reviewParty} bind:this={editor} bind:value={page.body} oninput={touch} {renderBlock} onopen={openTitle} />{/key}
             {/key}
           </div>
           {#if !session&&tab==='links'}

@@ -8,6 +8,7 @@
   import ModulesPanel from './ModulesPanel.svelte';
   import {toolkit,showTool,isOpen,toggleTool,tools,toolOn,type Tool} from '../toolkit.svelte';
   import {categoryEdits} from '../categoryEdits.svelte';
+  import {compendium} from '../tools/compendium.svelte';
   import {drawer} from '../tools/reference.svelte';
   import Icon from './Icon.svelte';
   import type { PageSummary } from '../types';
@@ -37,7 +38,9 @@
       ['Roll Tables','list-ordered','Roll Tables','tables']
     ]],
     ['Library',[
-      ['Compendium','book-open','Compendium',''],
+      ['Creatures','skull','Compendium',''],
+      ['Items','gem','Compendium',''],
+      ['Spells','wand','Compendium',''],
       ['Rules Glossary','book-marked','Rules','']
     ]]
   ] as const;
@@ -47,8 +50,13 @@
   const recordsOf=(key:string)=>key==='handouts'?handouts:key==='tables'?tables:key?(app.settings[key] as {id:string;name:string}[]|undefined)??[]:[];
   // Assets lists what the DM has saved. An empty one would only repeat the Modules panel.
   const listed=(item:readonly [string,string,Tool['name'],string])=>toolOn(item[2])&&(!item[3]||item[3]==='handouts'||item[3]==='tables'||recordsOf(item[3]).length>0);
-  function openResource(tool:Tool['name'],id?:string){
+  function openResource(tool:Tool['name'],id?:string,label?:string){
     drawer.close();
+    if(tool==='Compendium'&&label){
+      compendium.section=label;
+      showTool(tool);
+      return;
+    }
     if(!id){toggleTool(tools.find(t=>t.name===tool)!);return}
     if(tool==='Handouts')toolkit.handout=id;
     if(tool==='Roll Tables')toolkit.tableTarget=id;
@@ -76,6 +84,7 @@
     const splitParty=result.some(g=>g.party);
     return result.map(g=>{
       const pages=g.key==='character'&&!g.party&&filter.trim()?findPeople(feed.people,filter).map(p=>p.page):app.pages.filter(p=>p.type_id===g.type.id&&
+        (filter||g.key!=='creature'||app.showStatOnly||!app.statOnly(p))&&
         (filter||g.key!=='lore'||(p.subtype!=='Roll table'&&(p.subtype!=='Handout'||!toolOn('Handouts'))))&&
         (g.key!=='character'||!splitParty||g.party===isPartyMember(p.subtype))&&
         p.title.toLowerCase().includes(filter.toLowerCase()));
@@ -359,11 +368,11 @@
           {#each items.filter(listed) as [label,icon,tool,key]}
             {@const records=recordsOf(key)}
             {@const expanded=collapsed['resources/'+key]===false}
-            <div class="group-head" class:active={isOpen(tool)}>
+            <div class="group-head" class:active={isOpen(tool)&&(tool!=='Compendium'||compendium.section===label)}>
               {#if records.length}
                 <button class="caret" aria-label={(expanded?'Collapse ':'Expand ')+label} aria-expanded={expanded} onclick={()=>collapsed['resources/'+key]=expanded}><Icon name={expanded?'chevron-down':'chevron-right'} size={13}/></button>
               {:else}<span class="caret"></span>{/if}
-              <button class="group-title resource" aria-label={label} onclick={()=>openResource(tool)}>
+              <button class="group-title resource" aria-label={label} onclick={()=>openResource(tool,undefined,label)}>
                 <span class="type-icon"><Icon name={icon} size={15}/></span>{label}
                 {#if records.length}<span class="count">{records.length}</span>{/if}
               </button>

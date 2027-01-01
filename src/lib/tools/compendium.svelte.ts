@@ -1,4 +1,5 @@
 // Reuse the shared pack across campaigns, with a fallback for older worlds.
+import {homebrew} from './homebrew.svelte';
 import {spellIndex} from './creatureSpells';
 import { award } from './tableMath';
 import { crOf, includeEntry, isGear } from './compendiumFilter';
@@ -12,6 +13,8 @@ export interface Entry {
   kind: string;
   source: string;
   book?: string;
+  origin?: string;
+  version?: string;
   // The compendium's own shape (see Statblock.svelte for what's read).
   data: Record<string, any>;
 }
@@ -38,9 +41,39 @@ async function readPack(url:string):Promise<Pack|null>{
 
 class Compendium {
   private pack = $state.raw<Entry[]>([]);
-  readonly spellNames=$derived(spellIndex(this.pack));
-  get custom():Entry[]{return (app.settings.customCreatures as Entry[]|undefined)??[]}
-  get entries(){return this.custom.length?[...this.custom,...this.pack]:this.pack}
+  get custom(){return homebrew.data.entries}
+  readonly all=$derived([...this.custom,...this.pack]);
+  readonly hidden=$derived(new Set(homebrew.data.hidden));
+  readonly entries=$derived(this.all.filter(e=>!this.hidden.has(e.slug)));
+  readonly removed=$derived(this.all.filter(e=>this.hidden.has(e.slug)));
+  readonly spellNames=$derived(spellIndex(this.entries));
+  section=$state('Creatures');
+
+  // Existing encounters predate version IDs. Their first version is the original.
+  prepared(foe:{slug:string;version?:string}){
+    const slug=homebrew.resolve(foe.slug);
+    const old=homebrew.data.history.find(e=>e.slug===slug&&(!foe.version||e.version===foe.version));
+    if(old)return {...old,slug:slug+'@'+(old.version??'original')};
+    return this.bySlug(slug);
+  }
+
+  latest<T extends {slug:string;version?:string}>(foe:T){
+    const current=this.bySlug(homebrew.resolve(foe.slug));
+    return current?{...foe,version:current.version}:foe;
+  }
+
+  hasUpdate(foe:{slug:string;version?:string}){
+    return this.latest(foe).version!==foe.version;
+  }
+
+  inline(name:string){
+    const matches=(e:Entry)=>e.kind==='monster'&&e.name.toLowerCase()===name.toLowerCase();
+    const local=app.settings.customCreatures as Entry[]|undefined;
+    const existing=local?.find(matches);
+    if(existing)return this.bySlug(homebrew.resolve(existing.slug));
+    return this.entries.find(matches)??this.all.find(matches)??homebrew.data.history.find(matches);
+  }
+
   status = $state<'idle' | 'loading' | 'ready' | 'missing'>('idle');
   /** Showing the free rules that come with the app, because no compendium file was found. */
   starter = $state(false);
@@ -96,7 +129,13 @@ class Compendium {
   }
 
   bySlug(slug: string) {
-    const exact = this.entries.find((e) => e.slug === slug);
+    const exact = this.all.find(e=>e.slug===slug);
+    if(!exact&&slug?.includes('@')){
+      const current=this.custom.find(e=>e.slug+'@'+(e.version??'original')===slug);
+      if(current)return {...current,slug};
+      const old=homebrew.data.history.find(e=>e.slug+'@'+(e.version??'original')===slug);
+      if(old)return {...old,slug};
+    }
     // Encounters and links made with the starter rules keep working once the DM adds a compendium of their own.
     const [, kind, name] = /^srd-([a-z]+)-(.+)$/.exec(slug ?? '') ?? [];
     const basic = BASICS.find((e) => e.slug === slug);

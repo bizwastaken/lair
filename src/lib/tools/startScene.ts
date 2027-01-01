@@ -38,7 +38,7 @@ export async function startScene(p:Plan,active:()=>boolean){
     if(mix&&library.status==='loading'||encounter&&compendium.status==='loading')throw Error('Resources are still loading. Try starting the scene again in a moment.');
     const play=mix&&prepareMix(mix);
     const foes=encounter?.foes.map(f=>{
-      const entry=compendium.bySlug(f.slug);
+      const entry=compendium.prepared(f);
       if(!entry)throw Error('Creature unavailable. Check the saved encounter in Encounter Builder.');
       return {entry,count:f.count};
     });

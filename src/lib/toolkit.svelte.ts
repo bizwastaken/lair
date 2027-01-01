@@ -16,6 +16,8 @@ export const tools = [
   {name:'Handouts',group:'Preparation',key:'',icon:'scroll-text'},
   {name:'Shops',group:'Preparation',key:'H',icon:'store'},
   {name:'Statblock Builder',group:'Preparation',key:'K',icon:'scroll-text'},
+  {name:'Item Builder',group:'Preparation',key:'',icon:'gem'},
+  {name:'Spell Builder',group:'Preparation',key:'',icon:'wand-sparkles'},
   {name:'Compendium',group:'Reference',key:'L',icon:'book-open'},
   {name:'Party Inventory',group:'Play',key:'W',icon:'box'},
   {name:'Spell Search',group:'Reference',key:'P',icon:'wand-sparkles'},
@@ -36,7 +38,7 @@ export function toolOn(name:string){
   return !core||app.moduleOn(core.id);
 }
 export function findTool(name:string):Tool|undefined{return [...tools,sidekickPage].find(t=>t.name===name)??moduleTools.find(t=>t.name===name)}
-export const toolkit=$state<{sidekick:boolean; /** Id of the button to open in Customise. */ sidekickButton?:string; currencyTarget?:string; tableTarget?:string; /** Open that table ready to edit. */ tableEdit?:boolean; templateFilter?:{typeId:string|null}; current?:Tool; editSlug?:string; shop?:string; handout?:string; encounter?:string; creature?:string}>({sidekick:false});
+export const toolkit=$state<{sidekick:boolean; /** Id of the button to open in Customise. */ sidekickButton?:string; currencyTarget?:string; tableTarget?:string; /** Open that table ready to edit. */ tableEdit?:boolean; templateFilter?:{typeId:string|null}; current?:Tool; editSlug?:string; itemDraft?:string; spellDraft?:string; shop?:string; handout?:string; encounter?:string; creature?:string}>({sidekick:false});
 
 // Keep a builder mounted while its tab is in the background. Drafts belong to
 // this campaign session and are never serialized as note IDs.
@@ -135,6 +137,19 @@ export function closeTool(tool:Tool){
   if(tool.name==='Creatures'){toolkit.creature=undefined;dock.query=''}
   dock.tabs=dock.tabs.filter(t=>t.name!==tool.name);
   rememberPins();
+}
+/** Each builder can stay open in its own tab. Only target the requested draft. */
+export function openBuilder(kind:string,slug=''){
+  if(kind==='monster'){
+    toolkit.editSlug=slug;
+    showTool('Statblock Builder');
+  }else if(kind==='spell'){
+    toolkit.spellDraft=slug;
+    showTool('Spell Builder');
+  }else{
+    toolkit.itemDraft=slug;
+    showTool('Item Builder');
+  }
 }
 export function inspectCreature(slug:string){
   showTool('Creatures');

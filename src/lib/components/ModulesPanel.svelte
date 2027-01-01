@@ -13,7 +13,7 @@
   import Icon from './Icon.svelte';
   let {pick}:{pick:(name:Tool['name'])=>void}=$props();
   interface Entry {tool:Tool;name:string;text:string;group:string}
-  const names:Partial<Record<Tool['name'],string>>={'Encounter Builder':'Encounters','Statblock Builder':'Statblocks',Creatures:'Creature Pane',Rules:'Rules Glossary'};
+  const names:Partial<Record<Tool['name'],string>>={'Encounter Builder':'Encounters',Creatures:'Creature Pane',Rules:'Rules Glossary'};
   const GROUPS=['Core','At the table','Preparation','World','Reference','Added by you'];
   /** The two ways a module can work, the same for built-in and added ones. */
   const kindOf=(m:CoreModule)=>m.views||tools.some(t=>m.tools?.includes(t.name)&&wideTool(t))?'Page':m.tools?'Tool':'';

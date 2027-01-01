@@ -82,6 +82,15 @@ export const localApi: LairApi = {
   async installUpdate() { throw Error('The browser preview cannot update itself.'); },
   async openReleases() { window.open('https://github.com/bizwastaken/lair/releases','_blank','noopener'); },
   async openWayfarer(code) { window.open('https://wayfarerclient.party/'+(code?'play.html?device='+encodeURIComponent(code):''),'_blank','noopener'); },
+  async readHomebrew(){
+    const {revision,body}=JSON.parse(localStorage.getItem('gm-homebrew')??'{"revision":0,"body":"{}"}');
+    return {revision,body,sources:[]};
+  },
+  async saveHomebrew(revision,body){
+    const existing=JSON.parse(localStorage.getItem('gm-homebrew')??'{"revision":0}');
+    if(existing.revision!==revision)throw Error('Library changed in another tab. Reload and try again.');
+    localStorage.setItem('gm-homebrew',JSON.stringify({revision:revision+1,body}));
+  },
   async deviceConfig() {
     return { last: 'browser', recent: ['browser'], library: null, music: [] };
   },

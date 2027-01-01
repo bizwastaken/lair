@@ -43,7 +43,7 @@ export function sameLevels(a:number[],b:number[]){
   const sort=(list:number[])=>[...list].sort((x,y)=>x-y).join();
   return sort(a)===sort(b);
 }
-export interface Encounter {id:string;name:string;levels:number[];memberIds?:string[];foes:{slug:string;count:number}[]}
+export interface Encounter {id:string;name:string;levels:number[];memberIds?:string[];foes:{slug:string;count:number;version?:string}[]}
 
 /** An encounter still being put together, saved or not. */
 export interface EncounterDraft {id:string;name:string;q:string;levels:string;foes:Encounter['foes'];selected?:string[];ranks:Record<string,number>}

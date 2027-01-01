@@ -5,7 +5,7 @@
   import {drawer} from './reference.svelte';
   import Icon from '../components/Icon.svelte';
   import ReferenceCard from './ReferenceCard.svelte';
-  import {cardTypeIds} from '../seed';
+  import {homebrew} from './homebrew.svelte';
   import {roundOfAttacks,saveDamage,benchmark,challengeCheck,hitPoints,attackText,damageTypes,splitTags,toggleDefence} from './creatureBuilder';
   import {mod,signed} from './dice';
   import {profBonus,xpOf} from './compendium.svelte';
@@ -115,19 +115,10 @@
     if(!name.trim()||busy)return;
     busy=true;
     try{
-      await app.setSetting('customCreatures',[$state.snapshot(result),...compendium.custom.filter(e=>e.slug!==slug)]);
-      if(e.submitter?.id==='bestiary'){
-        const links=(app.settings.referenceLinks as Record<string,string>)??{};
-        const found=app.pages.find(p=>links[p.id]===slug);
-        if(found)app.openPage(found.id);
-        else{
-          const body=Object.entries(info).filter(([,text])=>text.trim()).map(([label,text])=>'## '+label+'\n\n'+text).join('\n\n');
-          const page=await app.newPage(cardTypeIds(app.types).get('creature')??'creature',name.trim(),{body,props:{cr},subtype:cap(type)});
-          if(!page)return;
-          await app.setSetting('referenceLinks',{...links,[page.id]:slug});
-        }
-        dismiss('Statblock Builder');
-      }else{dismiss('Statblock Builder');drawer.close();inspectCreature(slug)}
+      await homebrew.save($state.snapshot(result));
+      dismiss('Statblock Builder');
+      drawer.close();
+      inspectCreature(slug);
     }catch{app.notify('Could not save this creature.','error')}
     finally{busy=false}
   }
@@ -248,7 +239,7 @@
       {#each ['Habitat','Description','Behaviour','Loot'] as key}
         <label>{key}<textarea class="input" bind:value={info[key]} rows="2"></textarea></label>
       {/each}
-      <small>Included when creating a Bestiary page. Existing note text stays intact.</small>
+      <small>These details stay with the shared statblock. Campaign notes are kept separately in the Bestiary.</small>
     </section>
   </div>
   <aside>
@@ -282,8 +273,7 @@
     </div>
     {#if code}<pre>{JSON.stringify(result.data,null,2)}</pre>{:else}<ReferenceCard entry={result} preview/>{/if}
     <div class="row buttons">
-      <button class="btn small" disabled={!name.trim()||busy}>{editing?'Update creature':'Create creature'}</button>
-      <button class="btn primary small" id="bestiary" disabled={!name.trim()||busy}>Save to Bestiary</button>
+      <button class="btn primary small" disabled={!name.trim()||busy}>{editing?'Update in Library':'Save to Library'}</button>
     </div>
   </aside>
 </form>

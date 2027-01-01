@@ -136,6 +136,8 @@ pub struct PageSummary {
     pub obsidian_path: String,
     #[serde(default)]
     pub handout: bool,
+    #[serde(default)]
+    pub stat_only: bool,
     /// Property names that point at the requested note, on backlink results only.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub via: Vec<String>,
@@ -255,7 +257,7 @@ pub struct Graph {
 }
 
 /// Everything the lists show about a note, without its text. Read with `Db::summaries`.
-const SUMMARIES: &str = "SELECT id, type_id, title, subtype, parent_id, icon, banner, summary, pinned, updated, COALESCE(CAST(json_extract(props, '$.\"fc-date\"') AS TEXT), ''), COALESCE(CAST(json_extract(props, '$.\"fc-end\"') AS TEXT), ''), COALESCE(CAST(json_extract(props, '$.obsidian_path') AS TEXT), ''), json_type(props, '$._handout') IS 'object' FROM pages";
+const SUMMARIES: &str = "SELECT id, type_id, title, subtype, parent_id, icon, banner, summary, pinned, updated, COALESCE(CAST(json_extract(props, '$.\"fc-date\"') AS TEXT), ''), COALESCE(CAST(json_extract(props, '$.\"fc-end\"') AS TEXT), ''), COALESCE(CAST(json_extract(props, '$.obsidian_path') AS TEXT), ''), json_type(props, '$._handout') IS 'object', body = '' AND banner = '' AND summary LIKE '% · CR %' FROM pages";
 
 static WIKILINK: Lazy<Regex> = Lazy::new(|| Regex::new(r"\[\[([^\]\|#]+)(?:#[^\]\|]*)?(?:\|[^\]]*)?\]\]").unwrap());
 
@@ -545,6 +547,7 @@ impl Db {
                     end: r.get(11)?,
                     obsidian_path: r.get(12)?,
                     handout: r.get(13)?,
+                    stat_only: r.get(14)?,
                     via: Vec::new(),
                 })
             })

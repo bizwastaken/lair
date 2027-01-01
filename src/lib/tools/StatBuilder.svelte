@@ -8,7 +8,7 @@
   toolkit.editSlug=undefined;
   let base=$state.raw<Entry|undefined>(original),revision=$state(0);
   $effect(()=>{
-    if(!toolkit.editSlug)return;
+    if(toolkit.editSlug===undefined)return;
     base=compendium.bySlug(toolkit.editSlug);
     revision=0;
     toolkit.editSlug=undefined;

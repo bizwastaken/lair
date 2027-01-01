@@ -38,7 +38,7 @@
   const active=$derived(selected?.filter(id=>!initiative.sitsOut(id)));
   const party=$derived(active?active.map(rankOf):manual);
   const invalid=$derived(!selected&&levels.trim()!==''&&levels.trim().split(/[, ]+/).length!==party.length);
-  const roster=$derived(foes.map(f=>({...f,entry:compendium.bySlug(f.slug)})));
+  const roster=$derived(foes.map(f=>({...f,entry:compendium.prepared(f)})));
   const xp=$derived(roster.reduce((sum,r)=>sum+(r.entry?xpOf(r.entry)*r.count:0),0));
   const ready=$derived(!!foes.length&&!roster.some(r=>!r.entry));
   const members=$derived(initiative.players);
@@ -145,7 +145,11 @@
   function add(e:Entry){
     const row=foes.find(f=>f.slug===e.slug);
     if(row)row.count=Math.min(20,row.count+1);
-    else foes.push({slug:e.slug,count:1});
+    else foes.push({slug:e.slug,count:1,version:e.version});
+  }
+  const outdated=$derived(foes.some(foe=>compendium.hasUpdate(foe)));
+  function updateRoster(){
+    foes=foes.map(foe=>compendium.latest(foe));
   }
   async function save(){
     if(!name.trim()){
@@ -242,6 +246,9 @@
       {#if id}<button class="btn icon ghost" title="Encounter options" aria-label="Encounter options" onclick={encounterMenu}><Icon name="ellipsis" size={16}/></button>{/if}
     </div>
     <input class="title" aria-label="Encounter name" placeholder="Name this encounter" bind:value={name}/>
+    {#if outdated}
+      <button class="btn small" onclick={updateRoster}>Update from Library</button>
+    {/if}
     <Budget levels={party} {xp}/>
 
     <h3>Creatures {#if foes.length}<small>{foes.reduce((n,f)=>n+f.count,0)}</small>{/if}</h3>

@@ -1,3 +1,4 @@
+mod homebrew;
 mod updates;
 mod worker;
 mod modules;
@@ -742,6 +743,8 @@ pub fn run() {
             updates::open_releases,
             updates::compare_builds,
             updates::install_update,
+            homebrew::read_homebrew,
+            homebrew::save_homebrew,
             device_config,
             set_library,
             set_music_folders,

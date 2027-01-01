@@ -99,7 +99,7 @@
     showMenu(e,[
       {label:'Encounter Builder',icon:'swords',run:()=>showTool('Encounter Builder')},
       ...saved.map(enc=>{
-        const foes=enc.foes.map(f=>({...f,entry:compendium.bySlug(f.slug)!}));
+        const foes=enc.foes.map(f=>({...f,entry:compendium.prepared(f)!}));
         const missing=!foes.length||foes.some(f=>!f.entry);
         return {label:enc.name,icon:'layers',disabled:missing,hint:missing?'Unavailable':'Add',run:()=>initiative.addEncounter(foes,false,undefined,undefined,enc.name)};
       })

@@ -91,6 +91,8 @@
       ['Currency','coins',()=>showTool('Currency'),'Currency'],
       ['Encounter Builder','layers',()=>showTool('Encounter Builder'),'Encounter Builder'],
       ['Shops','store',()=>showTool('Shops'),'Shops'],
+      ['Item Builder','gem',()=>showTool('Item Builder'),'Item Builder'],
+      ['Spell Builder','wand-sparkles',()=>showTool('Spell Builder'),'Spell Builder'],
       ['Statblock Builder','scroll-text',()=>showTool('Statblock Builder'),'Statblock Builder'],
       ['Compendium','book-open',()=>showTool('Compendium'),'Compendium'],
       ['Party Inventory','box',()=>showTool('Party Inventory'),'Party Inventory'],

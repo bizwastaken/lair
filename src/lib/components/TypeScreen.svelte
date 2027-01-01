@@ -38,6 +38,7 @@
   }
   let sub = $state(untrack(()=>initial??''));
   const entries = $derived(app.pages.filter(p => p.type_id === id &&
+    (kind!=='creature'||app.showStatOnly||!app.statOnly(p)) &&
     (kind!=='lore'||(p.subtype!=='Roll table'&&(p.subtype!=='Handout'||!app.moduleOn('handouts')))) && !(sessions && p.subtype==='Scene' && p.parent_id && app.pageById.has(p.parent_id)) && (!people || party === isPartyMember(p.subtype))));
   const group = (s:string) => people && !party ? characterGroup(s) : s;
   const title = $derived(app.categoryName(id,party));
@@ -90,6 +91,11 @@
       <span class="count">{pages.length}</span>
       </div>
       <div class="tools">
+        {#if kind==='creature'&&app.pages.some(p=>p.type_id===id&&app.statOnly(p))}
+          <button class="btn" aria-pressed={app.showStatOnly} onclick={()=>app.showStatOnly=!app.showStatOnly}>
+            {app.showStatOnly?'Show lore only':'Include statblock-only notes'}
+          </button>
+        {/if}
         {#if browsing}
           {#if atlas && !opened}
             <select class="input" aria-label="Location folder" value="" onchange={e=>app.go({name:'type',id,folder:e.currentTarget.value})}>

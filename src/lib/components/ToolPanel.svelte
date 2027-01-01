@@ -4,6 +4,7 @@
   import SpellSearch from '../tools/SpellSearch.svelte';
   import ItemSearch from '../tools/ItemSearch.svelte';
   import PartyInventory from '../tools/PartyInventory.svelte';
+  import LibraryBuilder from '../tools/LibraryBuilder.svelte';
   import StatBuilder from '../tools/StatBuilder.svelte';
   import EncounterBuilder from '../tools/EncounterBuilder.svelte';
   import ThreadsTool from '../tools/ThreadsTool.svelte';
@@ -95,6 +96,7 @@
     {:else if tool.name==='Party Inventory'}<PartyInventory/>
     {:else if tool.name==='Spell Search'}<SpellSearch/>
     {:else if tool.name==='Item Search'}<ItemSearch/>
+    {:else if tool.name==='Item Builder'||tool.name==='Spell Builder'}<LibraryBuilder spell={tool.name==='Spell Builder'}/>
     {:else if tool.name==='Statblock Builder'}<StatBuilder/>
     {:else if tool.name==='Encounter Builder'}<EncounterBuilder/>
     {:else if tool.name==='Handouts'}<Handouts/>

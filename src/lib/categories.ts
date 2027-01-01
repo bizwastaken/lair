@@ -187,7 +187,7 @@ const USED:Record<string,string>={
   location:'Place cards, map pins, Shops and Sidekick use these notes.',
   faction:'Map territories and the diplomacy web use these notes.',
   item:'Party belongings and Sidekick use these notes.',
-  creature:'The Statblock Builder saves here, and Initiative and the VTT read from it.',
+  creature:'Describe creatures, their habitats and their place in this world. Link a statblock from the Library when needed.',
   event:'The calendar and timeline add new events here.',
   quest:'Threads lists these notes with your other threads and follows their status.',
   session:'The Dashboard, Threads and Sidekick use these notes.',

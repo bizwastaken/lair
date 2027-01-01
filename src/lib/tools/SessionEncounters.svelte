@@ -9,11 +9,20 @@
   import Icon from '../components/Icon.svelte';
   import type {InlineEncounter} from '../editor/sessionBlock';
   let {pageId='',reading,inline,edit}:{pageId?:string;reading:boolean;inline?:InlineEncounter;edit?:()=>void}=$props();
+  const versions=$derived((app.settings.inlineVersions as Record<string,Encounter['foes']>)??{});
+  const key=$derived(JSON.stringify([pageId,inline?.name,inline?.creatures.map(c=>c.name)]));
+  async function updateEncounter(enc:Encounter){
+    const foes=enc.foes.map(f=>compendium.latest(f));
+    if(inline)await app.setSetting('inlineVersions',{...versions,[key]:foes});
+    else await app.setSetting('encountersV1',all.map(e=>e.id===enc.id?{...e,foes}:e));
+  }
   const all=$derived.by(():Encounter[]=>{
     if(!inline)return (app.settings.encountersV1 as Encounter[]|undefined)??[];
-    const foes=inline.creatures.map(({count,name})=>{
-      const hit=compendium.search(name,['monster'],1)[0];
-      return {count,slug:hit&&hit.name.toLowerCase()===name.toLowerCase()?hit.slug:''};
+    const foes=inline.creatures.map(({count,name},i)=>{
+      const pinned=versions[key]?.[i];
+      if(pinned)return {...pinned,count};
+      const hit=compendium.inline(name);
+      return {count,slug:hit?.slug??''};
     });
     return [{id:'inline',name:inline.name,levels:[],foes}];
   });
@@ -27,7 +36,7 @@
   }
   let joining=$state('');
   async function deploy(e:Encounter,start=false,joined=e.memberIds){
-    const foes=e.foes.map(f=>({...f,entry:compendium.bySlug(f.slug)!}));
+    const foes=e.foes.map(f=>({...f,entry:compendium.prepared(f)!}));
     if(foes.some(f=>!f.entry))return;
     if(start&&!joined&&initiative.ready.length){joining=e.id;return}
     joining='';
@@ -37,7 +46,7 @@
 </script>
 {#each ids as id (id)}
   {@const e=all.find(e=>e.id===id)!}
-  {@const rows=e.foes.map(f=>({...f,entry:compendium.bySlug(f.slug)}))}
+  {@const rows=e.foes.map(f=>({...f,entry:compendium.prepared(f)}))}
   {@const missing=rows.some(r=>!r.entry)}
   {@const empty=inline?.creatures.length===1&&!inline.creatures[0].name}
   {@const count=rows.reduce((n,r)=>n+r.count,0)}
@@ -47,6 +56,9 @@
       <div><strong>{e.name}</strong>
         {#if !empty}<small>{count} {count===1?'creature':'creatures'}{#if !missing}{' · '}{rows.reduce((n,r)=>n+xpOf(r.entry!)*r.count,0)} XP{/if}</small>{/if}
       </div>
+      {#if e.foes.some(f=>compendium.hasUpdate(f))}
+        <button class="btn small" onclick={()=>updateEncounter(e)}>Update from Library</button>
+      {/if}
       {#if !missing&&!initiative.combat.started}<button class="btn small primary" disabled={missing} onclick={()=>deploy(e,true)}>Start Combat</button>{/if}
       {#if !missing}<button class="btn small" onclick={()=>deploy(e)}>Add to combat</button>{/if}
       {#if edit}<button class="btn small ghost" title="Edit encounter" onclick={edit}><Icon name={empty?'plus':'pencil'} size={14}/>{empty?'Add creature':''}</button>{/if}

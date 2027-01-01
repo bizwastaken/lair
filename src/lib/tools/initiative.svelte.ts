@@ -699,7 +699,7 @@ class Initiative {
       used.add(name);
       this.combat.list.push({
         id: uid(), name, side, init: this.combat.started ? d(20) + v.init : null,
-        bonus: v.init, hp: v.hp, max: v.hp, temp: 0, ac: v.ac, conditions: [], slug: e.slug, cr:v.cr, xp:xpOf(e),
+        bonus: v.init, hp: v.hp, max: v.hp, temp: 0, ac: v.ac, conditions: [], slug: e.source==='Custom'&&!e.slug.includes('@')?e.slug+'@'+(e.version??'original'):e.slug, cr:v.cr, xp:xpOf(e),
       });
     }
     this.sort();

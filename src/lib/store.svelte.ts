@@ -1,3 +1,4 @@
+import {homebrew} from './tools/homebrew.svelte';
 import { saveWaiting } from './unsaved';
 import {campaignStyle} from './styleSettings';
 // App-wide state (Svelte 5 runes). Components read `app` directly and call
@@ -438,6 +439,8 @@ class AppState {
   async openWorld(folder: string, create = false) {
     await this.finishWrites();
     this.settings = await api.openWorld(folder, create);
+    try { await homebrew.open(folder,$state.snapshot(this.settings)); }
+    catch { this.notify('Could not load the shared Library. Reopen the campaign to retry.','error'); }
     wayfarer.reset(false);
     this.lockedTabs.clear();
     this.tabs=emptyTabs();this.popped=[];
@@ -453,6 +456,13 @@ class AppState {
     if(this.tabs.active&&this.prefs.startView==='home')this.tabs.active=null;
     if(this.tabs.active)this.view={name:'page',id:this.tabs.active};
     this.device = await api.deviceConfig();
+  }
+
+  showStatOnly=$state(false);
+
+  statOnly(page:PageSummary){
+    const links=this.settings.referenceLinks as Record<string,string>|undefined;
+    return !!page.stat_only && !!links?.[page.id];
   }
 
   async closeWorld() {

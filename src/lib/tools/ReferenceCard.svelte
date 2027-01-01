@@ -1,4 +1,5 @@
 <script lang="ts">
+  import {openBuilder} from '../toolkit.svelte';
   import {app} from '../store.svelte';
   import {render} from '../markdown';
   import Icon from '../components/Icon.svelte';
@@ -13,7 +14,7 @@
   import {library} from './library.svelte';
   import {roll,variant,natural} from './dice';
   import {showMenu} from '../contextmenu.svelte';
-  let {entry,preview=false,close}:{entry:Entry;preview?:boolean;close?:()=>void}=$props();
+  let {entry,preview=false,close,npc}:{entry:Entry;npc?:string;preview?:boolean;close?:()=>void}=$props();
   const d=$derived(entry.data);
   const rule=$derived(entry.kind==='rule');
   const marked=$derived(entry.kind==='spell'||pictured(entry));
@@ -103,7 +104,11 @@
     {:else if pictured(entry)}<span class="school"><ItemSigil {entry} size={42}/></span>{/if}
     <h3>{entry.name||'New creature'}{#if marked}<span class="type">{referenceType(entry)}</span>{/if}</h3>
     <small>{sourceName(entry)}</small>
-    {#if !preview&&entry.kind==='monster'}<CreatureActions {entry}/>{/if}
+    {#if !preview&&entry.kind==='monster'}<CreatureActions {entry} {npc}/>{/if}
+    {#if !preview&&marked&&!app.playerView}
+      {@const edit=entry.source==='Custom'?'Edit':'Edit a copy'}
+      <button class="close" type="button" title={edit} aria-label={edit} onclick={()=>{drawer.close();openBuilder(entry.kind,entry.slug)}}><Icon name="pencil" size={13}/></button>
+    {/if}
     {#if close}<button type="button" class="close" title="Close (Esc)" aria-label="Close reference" onclick={close}><Icon name="x" size={14}/></button>{/if}
   </header>
   {#if entry.kind==='monster'}

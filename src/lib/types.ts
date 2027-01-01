@@ -44,6 +44,7 @@ export interface PageSummary {
   /** Original vault-relative filename, available on imported page summaries. */
   obsidian_path?: string;
   handout?: boolean;
+  stat_only?: boolean;
   /** Matching property keys on backlink results. */
   via?: string[];
 }

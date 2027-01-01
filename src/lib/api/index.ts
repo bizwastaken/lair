@@ -59,6 +59,8 @@ export interface LairApi {
   /** The Wayfarer website, or its approval page for a pairing code. */
   openWayfarer(code?: string): Promise<void>;
   /** Per-device settings: last and recent world folders, shared library. */
+  readHomebrew(): Promise<{revision:number;body:string;sources:Record<string,unknown>[]}>;
+  saveHomebrew(revision:number,body:string): Promise<void>;
   deviceConfig(): Promise<DeviceConfig>;
   /** Open or create the world in a folder; returns its settings. */
   openWorld(folder: string, create?: boolean): Promise<Settings>;
