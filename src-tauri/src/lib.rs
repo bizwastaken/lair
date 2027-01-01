@@ -2,6 +2,7 @@ mod updates;
 mod worker;
 mod modules;
 mod moving;
+mod note_files;
 mod pictures;
 mod sounds;
 mod db;
@@ -42,6 +43,12 @@ async fn export_markdown(app: AppHandle, name: String, text: String) -> R<bool> 
     }
     std::fs::write(path, text).map_err(|e| e.to_string())?;
     Ok(true)
+}
+
+/// Put a Markdown copy of a note beside the world and select it in File Explorer or Finder.
+#[tauri::command]
+fn show_note_file(s: State<AppState>, title: String, text: String) -> R<()> {
+    note_files::reveal(&note_files::write(&world_dir(&s)?, &title, &text)?)
 }
 
 /// Per-device settings, kept in the app's config folder (never on the USB).
@@ -724,6 +731,7 @@ pub fn run() {
             cancel_map_file,
             remove_song,
             export_markdown,
+            show_note_file,
             wayfarer::wayfarer,
             wayfarer::open_wayfarer,
             import_obsidian,

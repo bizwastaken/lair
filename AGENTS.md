@@ -69,6 +69,7 @@ src/lib/naming.svelte.ts, components/NameDialog.svelte   askName asks what somet
 src/lib/linking.svelte.ts, components/LinkedNote.svelte   askLinked asks what a link to a missing note should become. Use app.offerNote, which saves it without leaving the page
 src/lib/editor/pastePicture.ts   Pictures pasted into the text, kept as files in <world>/pictures (src-tauri/src/pictures.rs)
 src/lib/contextmenu.svelte.ts, menu.ts, components/ContextMenu.svelte   Right-click menus: showMenu(e, items), pageMenu, pointMenu (whatever is under the pointer)
+src/lib/noteFile.ts, src-tauri/src/note_files.rs   A note as a Markdown file, and the read-only copies in <world>/Note copies that “Show in File Explorer” selects
 src/lib/autolink.ts        Unlinked mentions
 src/lib/components/        Screens and shared components
 src/modules/vtt/           VTT battle maps: Battlefield.svelte (grid, walls, fog, party marker), scene.ts (see docs/VTT.md)

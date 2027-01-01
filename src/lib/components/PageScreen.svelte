@@ -9,6 +9,7 @@
   import { tick, untrack } from 'svelte';
   import { fmtStored } from '../calendar';
   import { app } from '../store.svelte';
+  import { noteFile } from '../noteFile';
   import { askName } from '../naming.svelte';
   import { beforeClosing } from '../unsaved';
   import { api } from '../api';
@@ -253,10 +254,8 @@
     menu = false;
     if (!page) return;
     const name = page.title.replace(/[\\/:*?"<>|]/g, '_') || 'Page';
-    const { _gmBanner, ...properties } = page.props;
-    const meta = JSON.stringify({ ...properties, title:page.title, type:type?.name, subtype:page.subtype }, null, 2);
     try {
-      if (await api.exportMarkdown(name + '.md', '---\n' + meta + '\n---\n\n# ' + page.title + '\n\n' + page.body + '\n')) app.notify('Markdown exported.');
+      if (await api.exportMarkdown(name + '.md', noteFile(page, type?.name))) app.notify('Markdown exported.');
     } catch { app.notify('Could not export this page.', 'error'); }
   }
 

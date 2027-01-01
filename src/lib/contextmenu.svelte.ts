@@ -8,6 +8,9 @@ import { tv } from '../modules/vtt/tv.svelte';
 import { moduleForTool } from './modules/core';
 import { panes } from './panes.svelte';
 import { initiative } from './tools/initiative.svelte';
+import { noteFile } from './noteFile';
+import { isMac } from './shortcuts.svelte';
+import { saveWaiting } from './unsaved';
 import type { PageSummary } from './types';
 import { cardTypeIds } from './seed';
 import { isPartyMember } from './noteFolders';
@@ -84,6 +87,18 @@ async function fight(id: string) {
   app.notify(page.title + ' added to initiative.');
 }
 
+async function showFile(id: string) {
+  const world = app.worldPath;
+  // The note may be open with words that aren't saved yet.
+  await saveWaiting();
+  try {
+    const page = await api.getPage(id);
+    if (!page || world !== app.worldPath) return;
+    await api.showNoteFile(page.title, noteFile(page, app.typeById.get(page.type_id)?.name));
+    app.notify('This file is a copy. To change the note, edit it in Gamemaster.');
+  } catch { app.notify('Could not show the file for this note.', 'error'); }
+}
+
 /** The menu for a page wherever it appears: sidebar rows, links, cards. A locked page can't be changed from it. */
 export function pageMenu(id: string, locked = false): MenuItem[] {
   const p = app.pageById.get(id);
@@ -112,6 +127,7 @@ export function pageMenu(id: string, locked = false): MenuItem[] {
       },
     }]),
     { label: 'Copy link', icon: 'link', run: () => copy(`[[${p.title}]]`) },
+    ...(api.backend === 'sqlite' ? [{ label: isMac ? 'Show in Finder' : 'Show in File Explorer', icon: 'folder-open', run: () => showFile(id) }] : []),
     ...(app.moduleOn('history') ? [{ label: 'Version history', icon: 'history', run: () => void (app.noteHistory = { page: id }) }] : []),
     ...(locked ? [] : [
       { sep: true },

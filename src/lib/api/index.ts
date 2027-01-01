@@ -90,6 +90,8 @@ export interface LairApi {
     items?:WebItem[]; coins?:Record<string,unknown>; saved?:number
   }>;
   exportMarkdown(name: string, text: string): Promise<boolean>;
+  /** Keep a Markdown copy of a note in <world>/Note copies and select it in File Explorer or Finder. Desktop only. */
+  showNoteFile(title: string, text: string): Promise<void>;
   /** Point every link to one title at another, in notes, on boards and on maps. Ids in `skip` are left alone. Returns the notes changed. */
   renameLinks(from: string, to: string, skip: string[]): Promise<string[]>;
   /** Keep a picture pasted into a note with the world. Returns the path to show it by. */

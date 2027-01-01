@@ -165,6 +165,7 @@ export const localApi: LairApi = {
     pictures.set(path, URL.createObjectURL(picture));
     return path;
   },
+  async showNoteFile() { throw new Error('Showing a note’s file requires the desktop app.'); },
   async exportMarkdown(name, text) {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([text], { type: 'text/markdown' }));

@@ -84,6 +84,7 @@ export const tauriApi: LairApi = {
   renameLinks: (from, to, skip) => invoke('rename_links', { from, to, skip }),
   addPicture: async (name, picture) => invoke('add_picture', new Uint8Array(await picture.arrayBuffer()), { headers: { name: encodeURIComponent(name) } }),
   exportMarkdown: (name, text) => invoke('export_markdown', { name, text }),
+  showNoteFile: (title, text) => invoke('show_note_file', { title, text }),
   assetUrl: (worldPath, rel) => {
     const sep = worldPath.includes('\\') ? '\\' : '/';
     return convertFileSrc(worldPath.replace(/[\\/]+$/, '') + sep + rel.replace(/\//g, sep));
