@@ -22,7 +22,8 @@ export interface WebSheet {
   passives?: { perception?: number; investigation?: number; insight?: number };
   temp?: number; conditions?: string[]; exhaustion?: number; concentrating?: boolean;
 }
-export interface WebMember { characterId: string; portrait?: string; name: string; connected?: boolean; summons?: WebSummon[]; /** The person playing. */ player?: string; sheet?: WebSheet; /** Goes up each time their sheets are saved. */ saved?: number }
+export interface PortraitCrop {x:number;y:number;size:number}
+export interface WebMember { characterId: string; portrait?: string; portraitCrop?: PortraitCrop|null; name: string; connected?: boolean; summons?: WebSummon[]; /** The person playing. */ player?: string; sheet?: WebSheet; /** Goes up each time their sheets are saved. */ saved?: number }
 export interface SummonLink {
   owner: string;
   key: string;

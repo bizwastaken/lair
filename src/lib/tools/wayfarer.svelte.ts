@@ -1,3 +1,5 @@
+import {cropPortrait} from './portraitCrop';
+import type {PortraitCrop} from './webParty';
 import { beforeClosing } from '../unsaved';
 import { api } from '../api';
 import type { Combat } from './initiative.svelte';
@@ -256,16 +258,23 @@ class Wayfarer {
   // Share a single download across matching notes and polls. Failed requests can retry.
   portraitFailures = $state.raw<string[]>([]);
   private pictures = new Map<string, Promise<string>>();
-  picture(source:string, world:string) {
+  picture(source:string, world:string, crop?:PortraitCrop|null) {
     const cache=this.pictures;
-    const existing=cache.get(source);
+    const key=JSON.stringify([world,this.linked,source,crop]);
+    const existing=cache.get(key);
     if(existing)return existing;
-    const pending=this.call('portrait', { id:this.linked, portrait:source, world })
-      .then(reply=>{
+    const id=this.linked;
+    const pending=this.call('portrait', {id,portrait:source,world,includeSource:!!crop})
+      .then(async reply=>{
         if(!reply.picture)throw Error('Missing portrait');
-        return reply.picture;
-      }).catch(error=>{cache.delete(source);throw error});
-    cache.set(source,pending);
+        if(!crop)return reply.picture;
+        if(!reply.data)throw Error('Missing source portrait');
+        const portrait=await cropPortrait(reply.data,crop);
+        const saved=await this.call('portrait',{id,portrait,world});
+        if(!saved.picture)throw Error('Could not save crop');
+        return saved.picture;
+      }).catch(error=>{cache.delete(key);throw error});
+    cache.set(key,pending);
     return pending;
   }
 

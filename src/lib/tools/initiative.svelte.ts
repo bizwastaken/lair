@@ -496,10 +496,13 @@ class Initiative {
     for(const note of this.partyNotes){
       const source=linkedPortrait(note,wayfarer.party,this.remembered);
       if(!source||this.fetching.has(note.id))continue;
+      const cropFor=(id:string)=>wayfarer.party.find(m=>m.characterId===this.remembered[id])?.portraitCrop;
+      const crop=cropFor(note.id);
       const current=(p:Page|typeof note)=>world===app.worldPath && campaign===wayfarer.linked
-        && linkedPortrait(p,wayfarer.party,this.remembered)===source;
+        && linkedPortrait(p,wayfarer.party,this.remembered)===source
+        && JSON.stringify(cropFor(note.id))===JSON.stringify(crop);
       this.fetching.add(note.id);
-      void wayfarer.picture(source,world).then(async path=>{
+      void wayfarer.picture(source,world,crop).then(async path=>{
         const latest=app.pageById.get(note.id);
         if(!latest||!current(latest))return;
         if(wayfarer.portraitFailures.includes(note.id))wayfarer.portraitFailures=wayfarer.portraitFailures.filter(id=>id!==note.id);

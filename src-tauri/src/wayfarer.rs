@@ -202,6 +202,7 @@ async fn portrait(client: &reqwest::Client, token: &str, params: &Value, world: 
     use base64::{Engine, engine::general_purpose::STANDARD};
     let source = params["portrait"].as_str().ok_or("Missing portrait")?;
     let campaign = params["id"].as_str().ok_or("Missing campaign")?;
+    let send_source = params["includeSource"].as_bool().unwrap_or(false);
     let remote = media_id(source);
     if !remote && (!source.starts_with("data:image/") || source.len() > MAX_PORTRAIT) {
         return Err("Invalid portrait reference".into());
@@ -212,7 +213,12 @@ async fn portrait(client: &reqwest::Client, token: &str, params: &Value, world: 
     for ext in ["jpeg", "png", "webp"] {
         let path = format!("{}/{stem}.{ext}", crate::pictures::FOLDER);
         if world.join(&path).metadata().is_ok_and(|m| m.is_file() && m.len() > 0) {
-            return Ok(json!({"picture":path}));
+            let data = if send_source {
+                let bytes = std::fs::read(world.join(&path)).map_err(|_| "Could not read portrait")?;
+                if bytes.len() > MAX_PORTRAIT * 3 / 4 { return Err("Portrait too large".into()); }
+                Some(format!("data:image/{ext};base64,{}", STANDARD.encode(&bytes)))
+            } else { None };
+            return Ok(json!({"picture":path,"data":data}));
         }
     }
     let bytes = if remote {
@@ -233,7 +239,15 @@ async fn portrait(client: &reqwest::Client, token: &str, params: &Value, world: 
         return Err("The portrait does not match the character sheet".into());
     }
     let path = crate::pictures::add(world, &format!("{stem}.{ext}"), &bytes)?;
-    Ok(json!({"picture":path}))
+    let data = send_source.then(|| format!("data:image/{ext};base64,{}", STANDARD.encode(&bytes)));
+    Ok(json!({"picture":path,"data":data}))
+}
+
+fn portrait_crop(member: &Value) -> Option<Value> {
+    let crop = &member["portrait"]["crop"];
+    let (x,y,size) = (crop["x"].as_f64()?,crop["y"].as_f64()?,crop["size"].as_f64()?);
+    (x >= 0.0 && y >= 0.0 && size > 0.0 && size <= 1.0 && x + size <= 1.000001)
+        .then(|| json!({"x":x,"y":y,"size":size}))
 }
 
 /// Only the tracker and player note fields. Account avatars, money and notes stay behind.
@@ -243,7 +257,7 @@ fn party_view(party: &Value) -> Value {
         .map(|m| json!({
             "characterId":m["characterId"], "name":m["name"], "connected":m["connected"],
             "summons":m["stats"]["summons"], "player":m["displayName"], "sheet":sheet(&m["stats"]),
-            "saved":m["characterRevision"], "portrait":picture_ref(m)
+            "saved":m["characterRevision"], "portrait":picture_ref(m), "portraitCrop":portrait_crop(m)
         }))
         .collect();
     json!({"revision":party["revision"], "party":members})
@@ -480,7 +494,7 @@ fn party_keeps_only_names_summons_and_what_the_tracker_shows() {
         {"characterId":"a", "characterRevision":7, "name":"Ari", "displayName":"Dana", "connected":true, "portrait":{"url":"x"}, "currency":{"gp":9}, "stats":{"hp":3, "temp":5, "conditions":["prone"], "exhaustion":1, "concentrating":true, "senses":{"darkvision":60}, "summons":[{"id":"w"}]}},
         {"characterId":null, "name":"Offline"}
     ]}));
-    assert_eq!(view, json!({"revision":"abc", "party":[{"characterId":"a", "name":"Ari", "connected":true, "summons":[{"id":"w"}], "player":"Dana", "sheet":{"hp":3, "temp":5, "conditions":["prone"], "exhaustion":1, "concentrating":true}, "saved":7,"portrait":null}]}));
+    assert_eq!(view, json!({"revision":"abc", "party":[{"characterId":"a", "name":"Ari", "connected":true, "summons":[{"id":"w"}], "player":"Dana", "sheet":{"hp":3, "temp":5, "conditions":["prone"], "exhaustion":1, "concentrating":true}, "saved":7,"portrait":null,"portraitCrop":null}]}));
 }
 
 #[test]
