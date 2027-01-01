@@ -215,6 +215,7 @@ class HtmlWidget extends WidgetType {
   toDOM(view:EditorView) {
     const d = view.dom.ownerDocument.createElement('div');
     d.className = 'cm-block prose';
+    d.dataset.start = String(this.start);
     d.innerHTML = this.html;
     // A rendered row skips Markdown's separator. Place the caret in the
     // clicked column, even when several adjacent cells are empty.

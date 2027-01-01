@@ -28,6 +28,7 @@
   import {format,type Action} from './format';
   import { livePreview,focusField,clickedOffset } from './livePreview';
   import { rememberEditor } from './insertPoint';
+  import { addTableColumn, routeColumns } from './tableColumns';
   import { linkMenu, showMenu } from '../contextmenu.svelte';
   import { tv } from '../../modules/vtt/tv.svelte';
   import { handoutOf } from '../handout';
@@ -126,6 +127,9 @@
       return true;
     }
     const target=e.target as HTMLElement;
+    const rendered=target.closest('table')?.closest<HTMLElement>('.cm-block[data-start]');
+    const tableAt=rendered?Number(rendered.dataset.start):v.posAtCoords({x:e.clientX,y:e.clientY});
+    const column=tableAt==null?null:addTableColumn(v.state,tableAt);
     const block=target.closest<HTMLElement>('.cm-rendered-callout');
     const line=target.closest('.cm-line.cm-callout');
     const at=block?Number(block.dataset.start):line?v.posAtDOM(line):null;
@@ -155,6 +159,11 @@
     const clipboard = v.dom.ownerDocument.defaultView!.navigator.clipboard;
     const insert = (b: { label: string; text: string; cursor?: number }) => ({ label: b.label, run: () => insertBlock(b.text, false, b.cursor) });
     showMenu(e, [
+      ...(column?[{label:'Add column',icon:'columns-2',run:()=>{
+        if(v.state.doc!==state.doc)return;
+        v.dispatch({...column,userEvent:'input',scrollIntoView:true});
+        v.focus();
+      }}]:[]),
       ...(callout?[{label:'Select callout',icon:'message-square',run:()=>{
         if(v.state.doc!==state.doc)return;
         v.dispatch({selection:{anchor:callout.start,head:callout.start+callout.body.length},userEvent:'select'});
@@ -249,6 +258,7 @@
     ...calloutBlocks,
     { label: 'Scene outline', detail: 'Opening, stakes and clues', text: '## Scene\n\n> [!read-aloud] Read aloud\n> \n\n### Stakes\n\n### Clues\n\n- [ ] ', cursor: 8 },
     { label: 'Embed a page', detail: 'Show another page here', text: '![[' },
+    { label: 'Route columns', detail: 'Compare two possible routes', cursor: 2, text: routeColumns },
     { label: 'Table', detail: 'Two columns', cursor: 2, text: '| | |\n| --- | --- |\n| | |\n' },
     { label: 'Divider', detail: 'Horizontal line', text: '---\n' },
   ];
