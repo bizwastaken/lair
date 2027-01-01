@@ -1,7 +1,116 @@
 use serde_json::{json, Value};
+use std::io::Write;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
+use tauri::{AppHandle, Manager};
+use crate::wayfarer_login;
 
 const API: &str = "https://wayfarerclient.party/api/v2";
+/// The interface looks for this text to return to its first step.
+const DISCONNECTED: &str = "Wayfarer disconnected this computer. Connect it again.";
+
+/// This computer's connection, for every campaign. The system's login store holds it, never the campaign folder.
+struct Login {
+    key: String,
+    /// Where an earlier version kept it, and where it goes when the system has no login store.
+    file: PathBuf,
+}
+
+impl Login {
+    fn here(app: &AppHandle) -> Result<Self, String> {
+        Ok(Self::at(&app.path().app_config_dir().map_err(|e| e.to_string())?))
+    }
+
+    fn at(config: &Path) -> Self {
+        Self { key: format!("Gamemaster.Wayfarer.device.{}", digest(&config.display().to_string())), file: config.join("wayfarer.json") }
+    }
+
+    fn read(&self) -> Result<Option<String>, String> {
+        let kept = wayfarer_login::recall(&self.key)?["token"].as_str().filter(|t| !t.is_empty()).map(String::from);
+        Ok(kept.or_else(|| read_token(&self.file)))
+    }
+
+    fn save(&self, token: &str) -> Result<(), String> {
+        if wayfarer_login::remember(&self.key, &json!({"token":token})).is_err() {
+            return save_token(&self.file, token);
+        }
+        // Kept now, so a copy left in the file only matters to the next Disconnect.
+        let _ = forget_token(&self.file);
+        Ok(())
+    }
+
+    fn forget(&self) -> Result<(), String> {
+        let kept = wayfarer_login::forget(&self.key);
+        forget_token(&self.file).map_err(|e| format!("Could not remove the Wayfarer connection: {e}"))?;
+        kept
+    }
+
+    /// Whether this computer is connected. Takes over what earlier versions saved: a file, or a login for one campaign.
+    fn resume(&self, old: Option<&str>) -> Result<Value, String> {
+        let mut token = self.read()?;
+        if let Some(token) = token.as_deref().filter(|_| self.file.exists()) {
+            self.save(token)?;
+        }
+        let mut campaign = Value::Null;
+        if let Some(old) = old {
+            // A damaged old login only means approving again.
+            let login = wayfarer_login::recall(old).unwrap_or_default();
+            if let (None, Some(before)) = (&token, login["token"].as_str().filter(|t| !t.is_empty())) {
+                self.save(before)?;
+                token = Some(before.to_owned());
+            }
+            campaign = login["id"].clone();
+            // Left behind, it would connect this computer again after Disconnect.
+            let _ = wayfarer_login::forget(old);
+        }
+        Ok(json!({"connected":token.is_some(), "campaign":campaign}))
+    }
+}
+
+/// The name of the login an earlier version saved for one campaign folder.
+fn old_login(world: &Path, key: &str) -> Result<String, String> {
+    let key = uuid::Uuid::parse_str(key).map_err(|_| "Invalid login key")?;
+    Ok(format!("Gamemaster.Wayfarer.{}", digest(&format!("{}:{key}", world.display()))))
+}
+
+fn read_token(path: &Path) -> Option<String> {
+    let saved: Value = serde_json::from_str(&std::fs::read_to_string(path).ok()?).ok()?;
+    saved["token"].as_str().filter(|t| !t.is_empty()).map(String::from)
+}
+
+fn save_token(path: &Path, token: &str) -> Result<(), String> {
+    let write = || -> std::io::Result<()> {
+        if let Some(dir) = path.parent() {
+            std::fs::create_dir_all(dir)?;
+        }
+        // Start from a new file, so its permissions are ours from the first byte.
+        forget_token(path)?;
+        let mut options = std::fs::OpenOptions::new();
+        options.write(true).create_new(true);
+        #[cfg(unix)]
+        std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+        options.open(path)?.write_all(json!({"token":token}).to_string().as_bytes())
+    };
+    write().map_err(|e| format!("Could not save the Wayfarer connection: {e}"))
+}
+
+fn forget_token(path: &Path) -> std::io::Result<()> {
+    match std::fs::remove_file(path) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e),
+        _ => Ok(()),
+    }
+}
+
+/// The name shown on the website's Account page.
+fn device_name() -> &'static str {
+    if cfg!(target_os = "macos") {
+        "Gamemaster on Mac"
+    } else if cfg!(windows) {
+        "Gamemaster on Windows"
+    } else {
+        "Gamemaster"
+    }
+}
 
 fn campaign_url(id: &str, part: &str) -> Result<String, String> {
     if id.is_empty() || id.len() > 200 || !id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_') {
@@ -89,10 +198,9 @@ fn picture_type(bytes: &[u8]) -> Result<&'static str, String> {
     Err("Invalid character picture".into())
 }
 
-async fn portrait(client: &reqwest::Client, params: &Value, world: &std::path::Path) -> Result<Value, String> {
+async fn portrait(client: &reqwest::Client, token: &str, params: &Value, world: &Path) -> Result<Value, String> {
     use base64::{Engine, engine::general_purpose::STANDARD};
     let source = params["portrait"].as_str().ok_or("Missing portrait")?;
-    let token = params["token"].as_str().ok_or("Sign in to Wayfarer")?;
     let campaign = params["id"].as_str().ok_or("Missing campaign")?;
     let remote = media_id(source);
     if !remote && (!source.starts_with("data:image/") || source.len() > MAX_PORTRAIT) {
@@ -170,31 +278,42 @@ pub fn open_wayfarer(code: Option<String>) -> Result<(), String> {
 }
 
 // Never take a URL, arbitrary HTTP verb or account operation from the webview.
+// The token stays here too: the webview only learns whether this computer is connected.
 #[tauri::command]
-pub async fn wayfarer(s: tauri::State<'_, crate::AppState>, action: String, params: Value) -> Result<Value, String> {
-    if matches!(action.as_str(), "remember" | "recall" | "forget") {
-        let world = crate::world_dir(&s)?;
-        if Some(world.as_path()) != params["world"].as_str().map(std::path::Path::new) {
-            return Err("Campaign changed".into());
+pub async fn wayfarer(app: AppHandle, s: tauri::State<'_, crate::AppState>, action: String, params: Value) -> Result<Value, String> {
+    // Whatever names a campaign folder must mean the one that is open.
+    let world = match params["world"].as_str() {
+        Some(named) => {
+            let world = crate::world_dir(&s)?;
+            if world != Path::new(named) {
+                return Err("Campaign changed".into());
+            }
+            Some(world)
         }
-        let key = params["key"].as_str().ok_or("Missing login key")?;
-        let key = uuid::Uuid::parse_str(key).map_err(|_| "Invalid login key")?;
-        let scope = digest(&format!("{}:{key}", world.display()));
-        return crate::wayfarer_login::access(&format!("Gamemaster.Wayfarer.{scope}"), &action, &params);
+        None => None,
+    };
+    perform(&Login::here(&app)?, world.as_deref(), &action, &params).await
+}
+
+async fn perform(login: &Login, world: Option<&Path>, action: &str, params: &Value) -> Result<Value, String> {
+    if action == "saved" {
+        let old = world.zip(params["key"].as_str()).map(|(world, key)| old_login(world, key)).transpose()?;
+        return login.resume(old.as_deref());
+    }
+    let saved = login.read()?;
+    if action == "disconnect" {
+        // Forget it here even when the website can't be reached.
+        login.forget()?;
     }
     let client = reqwest::Client::builder()
         .redirect(reqwest::redirect::Policy::none())
         .timeout(Duration::from_secs(12))
         .build().map_err(|_| "Could not initialise Wayfarer")?;
     if action == "portrait" {
-        let world = crate::world_dir(&s)?;
-        if Some(world.as_path()) != params["world"].as_str().map(std::path::Path::new) {
-            return Err("Campaign changed".into());
-        }
-        return portrait(&client, &params, &world).await;
+        return portrait(&client, saved.as_deref().ok_or(DISCONNECTED)?, params, world.ok_or("Missing campaign folder")?).await;
     }
-    let request = match action.as_str() {
-        "start" => client.post(format!("{API}/devices/start")).json(&json!({"name":"Gamemaster"})),
+    let request = match action {
+        "start" => client.post(format!("{API}/devices/start")).json(&json!({"name":device_name()})),
         "poll" => client.post(format!("{API}/devices/poll")).json(&json!({"deviceSecret":params["deviceSecret"]})),
         "campaigns" => client.get(format!("{API}/me/campaigns")),
         "disconnect" => client.post(format!("{API}/devices/disconnect")).json(&json!({})),
@@ -208,7 +327,7 @@ pub async fn wayfarer(s: tauri::State<'_, crate::AppState>, action: String, para
         }
         "ask" | "rolls" | "commit" | "cancel" => {
             let id = params["id"].as_str().ok_or("Missing campaign")?;
-            client.post(campaign_url(id, "initiative")?).json(&initiative_body(&action, &params)?)
+            client.post(campaign_url(id, "initiative")?).json(&initiative_body(action, params)?)
         }
         "party" => {
             let id = params["id"].as_str().ok_or("Missing campaign")?;
@@ -231,14 +350,24 @@ pub async fn wayfarer(s: tauri::State<'_, crate::AppState>, action: String, para
         }
         _ => return Err("Unsupported Wayfarer operation".into()),
     };
-    let request = if matches!(action.as_str(), "start" | "poll") {
+    let request = if matches!(action, "start" | "poll") {
         request
     } else {
-        request.bearer_auth(params["token"].as_str().ok_or("Sign in to Wayfarer")?)
+        request.bearer_auth(saved.as_deref().ok_or(DISCONNECTED)?)
     };
     let response = request.send().await.map_err(|_| "Wayfarer is unreachable")?;
     if action == "party" && response.status().as_u16() == 304 {
         return Ok(json!({"unchanged":true}));
+    }
+    if response.status().as_u16() == 401 && !matches!(action, "start" | "poll") {
+        // Leave a newer connection alone if one was made while this request was away.
+        if login.read().is_ok_and(|now| now == saved) {
+            let _ = login.forget();
+        }
+        return Err(DISCONNECTED.into());
+    }
+    if action == "poll" && response.status().as_u16() == 410 {
+        return Ok(json!({"expired":true}));
     }
     if !response.status().is_success() {
         // The website says why it refused a change, such as an item that is no longer there.
@@ -249,11 +378,75 @@ pub async fn wayfarer(s: tauri::State<'_, crate::AppState>, action: String, para
         return Err(format!("Wayfarer returned {}", response.status()));
     }
     let body: Value = response.json().await.map_err(|_| "Invalid Wayfarer response")?;
-    Ok(match action.as_str() {
+    Ok(match action {
         "party" => party_view(&body),
         "inventory" | "change" => inventory_view(&body),
+        "poll" => match body["token"].as_str() {
+            Some(token) => {
+                login.save(token)?;
+                json!({"connected":true})
+            }
+            None => json!({"pending":true}),
+        },
         _ => body,
     })
+}
+
+#[test]
+fn a_connection_is_kept_until_it_is_forgotten() {
+    let dir = std::env::temp_dir().join(format!("gamemaster-{}", uuid::Uuid::new_v4()));
+    let path = dir.join("config").join("wayfarer.json");
+    assert_eq!(read_token(&path), None);
+    save_token(&path, "first").unwrap();
+    save_token(&path, "second").unwrap();
+    assert_eq!(read_token(&path).as_deref(), Some("second"));
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        assert_eq!(std::fs::metadata(&path).unwrap().permissions().mode() & 0o777, 0o600);
+    }
+    forget_token(&path).unwrap();
+    forget_token(&path).unwrap();
+    assert_eq!(read_token(&path), None);
+    std::fs::write(&path, "not json").unwrap();
+    assert_eq!(read_token(&path), None);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[cfg(windows)]
+#[test]
+fn earlier_logins_carry_over_and_disconnect_forgets_them_all() {
+    let dir = std::env::temp_dir().join(format!("gamemaster-{}", uuid::Uuid::new_v4()));
+    let login = Login::at(&dir);
+    let old = old_login(&dir, &uuid::Uuid::new_v4().to_string()).unwrap();
+    assert_eq!(login.resume(Some(&old)).unwrap(), json!({"connected":false, "campaign":null}));
+    // A login for one campaign becomes this computer's, and brings its campaign.
+    wayfarer_login::remember(&old, &json!({"token":"one", "id":"game"})).unwrap();
+    let first = login.resume(Some(&old));
+    let kept = login.read();
+    let left = wayfarer_login::recall(&old);
+    // A newer connection wins over another campaign's old login.
+    wayfarer_login::remember(&old, &json!({"token":"two", "id":"other"})).unwrap();
+    let second = login.resume(Some(&old));
+    let still = login.read();
+    login.forget().unwrap();
+    // The file an earlier version wrote moves to the login store.
+    save_token(&login.file, "filed").unwrap();
+    let third = login.resume(None);
+    let moved = !login.file.exists();
+    let filed = login.read();
+    login.forget().unwrap();
+    assert_eq!(first.unwrap(), json!({"connected":true, "campaign":"game"}));
+    assert_eq!(kept.unwrap().as_deref(), Some("one"));
+    assert_eq!(left.unwrap(), Value::Null);
+    assert_eq!(second.unwrap(), json!({"connected":true, "campaign":"other"}));
+    assert_eq!(still.unwrap().as_deref(), Some("one"));
+    assert_eq!(third.unwrap()["connected"], true);
+    assert!(moved);
+    assert_eq!(filed.unwrap().as_deref(), Some("filed"));
+    assert_eq!(login.resume(Some(&old)).unwrap()["connected"], false);
+    assert!(old_login(&dir, "../x").is_err());
+    std::fs::remove_dir_all(dir).unwrap();
 }
 
 #[test]
@@ -331,12 +524,12 @@ fn a_portrait_is_saved_once_and_can_be_reused_offline() {
     let id = digest(data);
     tauri::async_runtime::block_on(async {
         let client = reqwest::Client::new();
-        let params = |source: &str| json!({"token":"fixture","id":"test","portrait":source});
-        let saved = portrait(&client, &params(data), &world).await.unwrap();
+        let params = |source: &str| json!({"id":"test","portrait":source});
+        let saved = portrait(&client, "fixture", &params(data), &world).await.unwrap();
         assert_eq!(saved["picture"], format!("pictures/wayfarer-{id}.png"));
-        assert_eq!(portrait(&client, &params(&id), &world).await.unwrap(), saved);
-        assert!(portrait(&client, &params("data:image/png;base64,AAAA"), &world).await.is_err());
-        assert!(portrait(&client, &params("../../path"), &world).await.is_err());
+        assert_eq!(portrait(&client, "fixture", &params(&id), &world).await.unwrap(), saved);
+        assert!(portrait(&client, "fixture", &params("data:image/png;base64,AAAA"), &world).await.is_err());
+        assert!(portrait(&client, "fixture", &params("../../path"), &world).await.is_err());
         assert_eq!(std::fs::read_dir(world.join("pictures")).unwrap().count(), 1);
     });
     std::fs::remove_dir_all(world).unwrap();

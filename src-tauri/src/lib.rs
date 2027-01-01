@@ -167,6 +167,13 @@ fn open_world(app: AppHandle, s: State<AppState>, folder: String, create: bool) 
             *path = moved;
         }
     }
+    if c.library.as_deref().is_none_or(|path| !Path::new(path).is_dir()) {
+        c.library = Path::new(&folder).ancestors()
+            .map(|parent| parent.join("Obsidian").join("Vault Assets"))
+            .find(|path| path.join("compendium.json.gz").is_file())
+            .map(|path| path.to_string_lossy().into_owned())
+            .or(c.library);
+    }
     c.deleted.retain(|r| r != &folder);
     c.last = Some(folder.clone());
     c.recent.retain(|r| r != &folder);

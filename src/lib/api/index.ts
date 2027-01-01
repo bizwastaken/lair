@@ -59,8 +59,8 @@ export interface LairApi {
   /** The Wayfarer website, or its approval page for a pairing code. */
   openWayfarer(code?: string): Promise<void>;
   /** Per-device settings: last and recent world folders, shared library. */
-  readHomebrew(): Promise<{revision:number;body:string;sources:Record<string,unknown>[]}>;
-  saveHomebrew(revision:number,body:string): Promise<void>;
+  readHomebrew(): Promise<{revision:number;body:string;store:string;sources:Record<string,unknown>[]}>;
+  saveHomebrew(store:string,revision:number,body:string): Promise<void>;
   deviceConfig(): Promise<DeviceConfig>;
   /** Open or create the world in a folder; returns its settings. */
   openWorld(folder: string, create?: boolean): Promise<Settings>;
@@ -86,8 +86,9 @@ export interface LairApi {
   removeSong(rel: string): Promise<void>;
   /** One-time import of an Obsidian vault folder into the open world. */
   importObsidian(vault: string): Promise<ImportReport>;
-  wayfarer(action:'remember'|'recall'|'forget'|'start'|'poll'|'campaigns'|'publish'|'disconnect'|'party'|'ask'|'rolls'|'commit'|'cancel'|'inventory'|'change'|'portrait', params?: Record<string,unknown>): Promise<{
-    userCode?:string; deviceSecret?:string; pending?:boolean; token?:string; campaigns?:{id:string;name:string;role:string;capabilities?:{editInventory?:boolean}}[]; ok?:boolean;
+  /** The connection itself stays in the desktop app; calls only say what to do. */
+  wayfarer(action:'saved'|'start'|'poll'|'campaigns'|'publish'|'disconnect'|'party'|'ask'|'rolls'|'commit'|'cancel'|'inventory'|'change'|'portrait', params?: Record<string,unknown>): Promise<{
+    userCode?:string; deviceSecret?:string; pending?:boolean; expired?:boolean; connected?:boolean; campaign?:string; campaigns?:{id:string;name:string;role:string;capabilities?:{editInventory?:boolean}}[]; ok?:boolean;
     picture?:string; revision?:string; unchanged?:boolean; party?:WebMember[]; id?:string; characters?:string[]; values?:Record<string,number>; closed?:boolean;
     items?:WebItem[]; coins?:Record<string,unknown>; saved?:number
   }>;

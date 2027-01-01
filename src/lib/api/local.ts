@@ -84,9 +84,9 @@ export const localApi: LairApi = {
   async openWayfarer(code) { window.open('https://wayfarerclient.party/'+(code?'play.html?device='+encodeURIComponent(code):''),'_blank','noopener'); },
   async readHomebrew(){
     const {revision,body}=JSON.parse(localStorage.getItem('gm-homebrew')??'{"revision":0,"body":"{}"}');
-    return {revision,body,sources:[]};
+    return {revision,body,store:'browser',sources:[]};
   },
-  async saveHomebrew(revision,body){
+  async saveHomebrew(_store,revision,body){
     const existing=JSON.parse(localStorage.getItem('gm-homebrew')??'{"revision":0}');
     if(existing.revision!==revision)throw Error('Library changed in another tab. Reload and try again.');
     localStorage.setItem('gm-homebrew',JSON.stringify({revision:revision+1,body}));

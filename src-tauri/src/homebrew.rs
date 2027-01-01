@@ -3,12 +3,19 @@ use rusqlite::{Connection, OpenFlags};
 use serde_json::{json, Value};
 use tauri::AppHandle;
 
-fn open(app: &AppHandle) -> R<Connection> {
-    let path = config_path(app)?.with_file_name("homebrew.sqlite");
+fn library_path(app: &AppHandle) -> R<std::path::PathBuf> {
+    if let Some(folder) = read_config(app).library {
+        let portable = std::path::Path::new(&folder).join("homebrew.sqlite");
+        if portable.is_file() { return Ok(portable); }
+    }
+    Ok(config_path(app)?.with_file_name("homebrew.sqlite"))
+}
+
+fn open(path: &std::path::Path) -> R<Connection> {
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
     }
-    open_library(&path)
+    open_library(path)
 }
 
 fn open_library(path: &std::path::Path) -> R<Connection> {
@@ -23,7 +30,8 @@ fn open_library(path: &std::path::Path) -> R<Connection> {
 // Read legacy collections without opening a different campaign in the app.
 #[tauri::command]
 pub fn read_homebrew(app: AppHandle) -> R<Value> {
-    let db = open(&app)?;
+    let path = library_path(&app)?;
+    let db = open(&path)?;
     let (revision, body): (i64, String) = db.query_row(
         "SELECT revision,body FROM library WHERE id=1", [], |r| Ok((r.get(0)?,r.get(1)?))
     ).map_err(|e| e.to_string())?;
@@ -42,12 +50,16 @@ pub fn read_homebrew(app: AppHandle) -> R<Value> {
         }
         sources.push(source);
     }
-    Ok(json!({"revision":revision,"body":body,"sources":sources}))
+    Ok(json!({"revision":revision,"body":body,"store":path,"sources":sources}))
 }
 
 #[tauri::command]
-pub fn save_homebrew(app: AppHandle, revision: i64, body: String) -> R<()> {
-    let db = open(&app)?;
+pub fn save_homebrew(app: AppHandle, store: String, revision: i64, body: String) -> R<()> {
+    let path = library_path(&app)?;
+    if path != std::path::Path::new(&store) {
+        return Err("The shared Library moved. Reopen the campaign before editing it.".into());
+    }
+    let db = open(&path)?;
     save(&db,revision,&body)
 }
 

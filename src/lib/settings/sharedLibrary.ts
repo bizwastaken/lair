@@ -2,6 +2,7 @@
 import {api} from '../api';
 import {app} from '../store.svelte';
 import {compendium} from '../tools/compendium.svelte';
+import {homebrew} from '../tools/homebrew.svelte';
 import {library} from '../tools/library.svelte';
 
 /** Folders are picked in the desktop app, not in the browser preview. */
@@ -13,6 +14,7 @@ export async function chooseLibrary(){
   if(!path)return;
   try{
     app.device=await api.setLibrary(path);
+    if(app.worldPath)await homebrew.open(app.worldPath,app.settings);
     await Promise.all([compendium.load(true),library.load(true)]);
   }catch{app.notify('Could not open that folder.','error');return}
   const songs=library.files.filter(f=>f.kind==='audio').length;

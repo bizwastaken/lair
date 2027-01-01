@@ -16,13 +16,14 @@ class Homebrew {
   data=$state.raw<Collection>(empty());
   revision=-1;
   folder='';
+  store='';
   saving=false;
 
   async open(folder:string,settings:Record<string,unknown>){
     this.revision=-1;
     this.folder=folder;
     this.data=empty();
-    const {revision,body,sources}=await api.readHomebrew();
+    const {revision,body,store,sources}=await api.readHomebrew();
     const data:Collection={...empty(),...JSON.parse(body)};
     const known=new Map(data.entries.map(e=>[e.slug,e]));
     let changed=false;
@@ -54,6 +55,7 @@ class Homebrew {
       }
     }
     this.data=data;
+    this.store=store;
     this.revision=revision;
     if(changed)await this.commit(data);
   }
@@ -66,7 +68,7 @@ class Homebrew {
     if(this.revision<0||this.saving)throw Error('Library unavailable');
     this.saving=true;
     try{
-      await api.saveHomebrew(this.revision,JSON.stringify(next));
+      await api.saveHomebrew(this.store,this.revision,JSON.stringify(next));
       this.revision++;
       this.data=next;
     }finally{this.saving=false}
