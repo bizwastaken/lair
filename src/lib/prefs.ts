@@ -2,6 +2,7 @@
 // Defaults match how Gamemaster behaved before the option existed, unless noted. partyView, creatureSort, levelMusic,
 // levelAmbience, timelineView, websTab and starterNote have no row in Settings: the tool's own buttons set them.
 // An option that is taken out goes back to its default and is dropped from the campaign the next time one is saved.
+import type {SessionLayout} from './editor/sessionLayout.ts';
 import type {Settings} from './types';
 
 export interface Prefs {
@@ -11,6 +12,7 @@ export interface Prefs {
   formatBar:boolean;
   openLocked:boolean;
   newNoteType:string;
+  sessionLayout:SessionLayout;
   confirmDelete:boolean;
   reduceMotion:boolean;
   skipFallen:boolean;
@@ -39,7 +41,7 @@ export interface Prefs {
 }
 
 export const prefDefaults:Prefs={
-  startView:'last',
+  startView:'last',sessionLayout:'page',
   spellcheck:false,autoPair:false,formatBar:true,openLocked:false,newNoteType:'',confirmDelete:true,reduceMotion:false,
   skipFallen:true,fadeSeconds:0.8,
   // As in the owner's Obsidian soundboard: music is levelled, ambience plays as recorded.
@@ -57,7 +59,7 @@ export const prefLimits={
   shopVariation:[0,50,5]
 } as const;
 export const prefChoices={
-  startView:['last','home'],partyView:['cards','list'],
+  startView:['last','home'],sessionLayout:['page','side','scene'],partyView:['cards','list'],
   fightRows:['small','normal','large'],creatureSort:['name','cr'],travelUnit:['mi','km'],
   timelineView:['chronicle','line','years','months','days'],websTab:['all','relations','family','factions','hierarchy']
 } as const;

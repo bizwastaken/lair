@@ -5,6 +5,8 @@
   import Heraldry from './Heraldry.svelte';
   import type {Arms} from '../heraldry';
   import ShopReference from '../tools/ShopReference.svelte';
+  import SessionNavigation from './SessionNavigation.svelte';
+  import {completedSession,sessionLayout,sessionLayouts,sessionSections,type SessionLayout} from '../editor/sessionLayout';
   import SceneRow from './SceneRow.svelte';
   import SessionScenes from '../tools/SessionScenes.svelte';
   import SessionEncounters from '../tools/SessionEncounters.svelte';
@@ -58,8 +60,27 @@
   const secrets=$derived(app.settings.showSecrets!==false);
   async function jumpToText(start:number){
     tab='page';
+    let offset=0;
+    if(sessionSlice){
+      const index=noteSections.findIndex(section=>start>=section.from&&start<section.to);
+      if(index!==-1){selectedSection=index;offset=noteSections[index].from}
+    }
     await tick();
-    editor?.jump(start);
+    editor?.jump(Math.max(0,start-offset));
+  }
+  function selectSessionSection(index:number){
+    selectedSection=index;
+    root?.querySelector('.wiki')?.scrollIntoView({block:'start'});
+  }
+  function referenceClick(event:MouseEvent){
+    const link=(event.target as HTMLElement).closest<HTMLAnchorElement>('a.wikilink[data-title]');
+    if(link?.dataset.title){event.preventDefault();openTitle(link.dataset.title,event)}
+  }
+  function toggleClue(from:number,check:RegExpMatchArray){
+    if(!page||locked)return;
+    const at=from+check.index!+check[1].length;
+    page.body=page.body.slice(0,at)+(check[2]===' '?'x':' ')+page.body.slice(at+1);
+    touch();
   }
   let showProps = $state(false);
   let sessionTools=$state(false);
@@ -87,7 +108,7 @@
   async function load(pid: string) {
     const p = await app.readNote(pid);
     if(pid!==id)return;
-    page = p;named=p?.title??'';
+    page = p;named=p?.title??'';selectedSection=0;layoutOpen=false;confirmLayout=undefined;
     saved=!app.hasDraft(pid);revision++;
     atlas=[];linkedMaps=[];findingPins=true;
     if(p&&p.type_id!==cardTypeIds(app.types).get('session'))api.mapPins().then(maps=>{
@@ -122,6 +143,33 @@
   const stock=$derived((app.settings.shopsV1 as {id:string;page?:string}[]|undefined)?.find(s=>s.page===page?.id));
   const visibleSubtype=$derived(kind==='session' && (sessionCategory(page?.subtype??'')||page?.subtype==='One-shot') ? '' : page?.subtype);
   const session=$derived(kind==='session');
+  const layoutKey=$derived('sessionLayout.'+id);
+  const activeLayout=$derived(sessionLayout(app.settings[layoutKey]??page?.props._sessionLayout));
+  let selectedSection=$state(0),layoutOpen=$state(false),confirmLayout=$state<SessionLayout>();
+  const noteSections=$derived(session&&activeLayout!=='page'?sessionSections(page?.body??''):[]);
+  const sectionIndex=$derived(Math.min(selectedSection,Math.max(0,noteSections.length-1)));
+  const sessionSlice=$derived(!app.playerView?noteSections[sectionIndex]:undefined);
+  const references=$derived(activeLayout==='scene'?noteSections.filter(section=>section!==sessionSlice&&/^(?:secrets and clues|people(?: and places)?|key npcs)$/i.test(section.title)):[]);
+  const sectionBody=()=>sessionSlice&&page?page.body.slice(sessionSlice.from,sessionSlice.to):page?.body??'';
+  function editSection(text:string){
+    if(!page||!sessionSlice)return;
+    const {from,to}=sessionSlice;
+    const tail=page.body.slice(to);
+    // Leave a boundary before the next heading even after deleting all cell text.
+    const gap=tail&&!text.endsWith('\n')?'\n\n':'';
+    page.body=page.body.slice(0,from)+text+gap+tail;
+  }
+  function chooseLayout(layout:SessionLayout){
+    if(!page||layout===activeLayout){layoutOpen=false;return}
+    if(completedSession(page.subtype,page.props.status)){
+      confirmLayout=layout;return;
+    }
+    void applyLayout(layout);
+  }
+  async function applyLayout(layout:SessionLayout){
+    confirmLayout=undefined;layoutOpen=false;selectedSection=0;
+    try{await app.setSetting(layoutKey,layout)}catch{app.notify('Could not save the session layout.','error')}
+  }
   const reviewParty=$derived(session&&!app.playerView
     ?app.pages.filter(p=>p.type_id===ids.get('character')&&isPartyMember(p.subtype))
     :undefined);
@@ -606,6 +654,24 @@
       <span class="sep">/</span><span class="here">{page.title || 'Untitled'}</span>
       <span class="grow"></span>
       <NoteFinder bind:this={finder} body={page.body} {outline} go={jumpToText}/>
+      {#if session&&!app.playerView}
+        <div class="session-layout">
+          <button class="switch-view" aria-expanded={layoutOpen} onclick={()=>{layoutOpen=!layoutOpen;confirmLayout=undefined}}><Icon name="columns-2" size={15}/>Layout</button>
+          {#if layoutOpen}
+            <div class="layout-options">
+              {#if confirmLayout}
+                <p>Change the layout for this completed session?</p>
+                <button class="btn small" onclick={()=>confirmLayout=undefined}>Cancel</button>
+                <button class="btn small primary" onclick={()=>applyLayout(confirmLayout!)}>Change layout</button>
+              {:else}
+                {#each sessionLayouts as [value,label]}
+                  <button aria-pressed={activeLayout===value} onclick={()=>chooseLayout(value)}>{label}</button>
+                {/each}
+              {/if}
+            </div>
+          {/if}
+        </div>
+      {/if}
       <button class="switch-view" class:on={locked} aria-pressed={locked} aria-keyshortcuts="Control+E Meta+E" title={(locked?'Unlock note':'Lock note')+' ('+shortcut+')'} onclick={toggleLock}>
         <Icon name={locked?'lock':'lock-open'} size={15}/>{locked?'Unlock':'Lock'}
       </button>
@@ -690,7 +756,39 @@
 
           <div hidden={tab!=='page'}>
             {#key page.id}
-              {#key secrets}<LiveEditor pageId={page.id} {locked} {reviewParty} bind:this={editor} bind:value={page.body} oninput={touch} {renderBlock} onopen={openTitle} />{/key}
+              {#key secrets}
+                {#if sessionSlice}
+                  {#snippet selectedBody()}
+                    {#key sectionIndex}
+                      <LiveEditor pageId={id} {locked} {reviewParty} bind:this={editor} bind:value={sectionBody,editSection} oninput={touch} {renderBlock} onopen={openTitle}/>
+                    {/key}
+                  {/snippet}
+                  {#snippet referenceRail()}
+                    {#each references as ref}
+                      {@const raw=page?.body.slice(ref.from,ref.to)??''}
+                      {@const checks=/secrets and clues/i.test(ref.title)?[...raw.matchAll(/^([ \t]*- \[)([ xX])\][ \t]*(.*)$/gm)]:[]}
+                      <details open class="session-reference">
+                        <summary>{ref.title}{#if checks.length}<small>{checks.filter(m=>m[2]!==' ').length} of {checks.length} found</small>{/if}</summary>
+                        <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+                        <div class="prose" onclick={referenceClick}>
+                          {#if checks.length}
+                            {#each checks as check}
+                              <div class="session-clue">
+                                <input type="checkbox" aria-label={check[3]} checked={check[2]!==' '} disabled={locked} onchange={()=>toggleClue(ref.from,check)}/>
+                                <div>{@html renderBlock(check[3])}</div>
+                              </div>
+                            {/each}
+                          {:else}{@html renderBlock(raw.slice(raw.indexOf('\n')+1))}{/if}
+                        </div>
+                        <button class="reference-open" onclick={()=>selectSessionSection(noteSections.indexOf(ref))}>Open section</button>
+                      </details>
+                    {/each}
+                  {/snippet}
+                  <SessionNavigation sections={noteSections} current={sectionIndex} select={selectSessionSection} side={activeLayout==='side'} main={selectedBody} reference={references.length?referenceRail:undefined}/>
+                {:else}
+                  <LiveEditor pageId={page.id} {locked} {reviewParty} bind:this={editor} bind:value={page.body} oninput={touch} {renderBlock} onopen={openTitle}/>
+                {/if}
+              {/key}
             {/key}
           </div>
           {#if !session&&tab==='links'}
@@ -964,6 +1062,19 @@
     padding-inline: 40px;
   }
   .wiki { padding-bottom:72px;scroll-margin-top:54px }
+  .session-layout{position:relative}
+  .layout-options{position:absolute;right:0;top:calc(100% + 4px);z-index:15;width:245px;padding:8px;background:var(--bg-raised);border:1px solid var(--line-strong);box-shadow:var(--shadow)}
+  .layout-options button[aria-pressed]{display:block;text-align:left;width:100%;padding:8px 10px}
+  .layout-options button[aria-pressed=true],.layout-options button[aria-pressed]:hover{background:var(--accent-soft);color:var(--accent)}
+  .layout-options p{margin:0 0 8px;color:var(--ink)}
+  .session-reference{margin-bottom:16px}
+  .session-reference summary{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px;cursor:pointer;border-bottom:1px solid var(--line);padding:0 0 6px;font:600 17px var(--font-display)}
+  .session-reference small{margin-left:auto;font:12px var(--font-ui);color:var(--ink-2)}
+  .session-reference .prose{padding-top:4px;font:13px/1.45 var(--font-ui);overflow-wrap:anywhere}
+  .session-clue{display:flex;align-items:start;gap:9px;padding:6px 0;border-bottom:1px solid var(--line)}
+  .session-clue input{margin:4px 0 0}
+  .session-clue :global(p){margin:0}
+  .reference-open{color:var(--accent);font-size:12px;padding:4px 0}
   .session .note-width{max-width:none;padding-inline:clamp(18px,2.25cqw,40px)}
   .session .art-body{display:block}
   .session-tools{padding:14px 16px;border:1px solid var(--line);background:var(--bg-raised);margin:12px 0}

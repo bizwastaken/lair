@@ -2,6 +2,7 @@
 // never for what the tool's own buttons already set (those are remembered in Prefs without a row here).
 // Each `key` is a field of its store: Prefs (prefs.ts) unless `store` says otherwise.
 // A tool's options are on the page `core:<module id>`, which also opens from the tool itself (ToolOptions.svelte).
+import {sessionLayouts} from '../editor/sessionLayout.ts';
 import type {StoreName} from './optionStore.svelte';
 export interface Option {
   tab:string; /** Other pages that show it too. */ also?:string[]; section?:string; label:string; hint?:string;
@@ -17,6 +18,7 @@ export const OPTIONS:Option[]=[
   {tab:'editor',section:'While you write',key:'formatBar',label:'Formatting bar',hint:'Show formatting buttons when you select text.'},
   {tab:'editor',section:'While you write',key:'autoPair',label:'Close brackets and quotation marks',hint:'Automatically add the closing character when you type a bracket, quotation mark or formatting pair.'},
   {tab:'editor',section:'While you write',key:'spellcheck',label:'Check spelling',hint:'Uses the languages set up on this computer.'},
+  {tab:'editor',section:'Opening and creating',key:'sessionLayout',label:'Default session layout',hint:'Applies to new session notes in this campaign. Use Layout on an existing session to change its view.',choices:sessionLayouts.map(([id,label])=>[id,label])},
   {tab:'editor',section:'Opening and creating',key:'openLocked',label:'Open existing notes locked',hint:'Prevents accidental changes. Unlock a note to edit it. New notes always open for editing.'},
   {tab:'editor',section:'Opening and creating',key:'newNoteType',label:'Default note type for new links',hint:'Select the note type suggested when you follow a link to a new note.'},
 

@@ -762,8 +762,7 @@ class AppState {
     const world = this.worldPath;
     const name = title.trim() || await askName({ kind: extra.subtype || type?.name || 'Page', icon: type?.icon, note: true, suggestion: suggestion || this.nextSession(typeId, extra.subtype) });
     if (!name || world !== this.worldPath) return null;
-    const p = await api.savePage({ type_id: typeId, title: name, body: starterBody(type,cardTypeIds(this.types).get('session')===typeId), ...extra });
-    await this.keep(p, world);
+    const p = await this.savePage({ type_id: typeId, title: name, body: starterBody(type,cardTypeIds(this.types).get('session')===typeId), ...extra });
     this.go({ name: 'page', id: p.id, edit: true });
     return p;
   }
@@ -773,6 +772,9 @@ class AppState {
     const write=async()=>{
       // An old version of a note can belong to a category that has since been removed.
       if(!this.typeById.has(p.type_id)&&!STARTER_TYPES.some(t=>t.id===p.type_id))p={...p,type_id:this.noteType};
+      if(!p.id&&p.type_id===cardTypeIds(this.types).get('session')){
+        p={...p,props:{_sessionLayout:this.prefs.sessionLayout,...p.props}};
+      }
       const saved=await api.savePage(p);
       await this.keep(saved,world);
       return saved;
