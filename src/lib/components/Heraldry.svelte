@@ -18,7 +18,7 @@
 <dialog use:movable bind:this={dialog} aria-label="Faction heraldry" oncancel={close} onkeydown={e=>e.stopPropagation()}>
   <header><Icon name="shield"/><h2>{name}</h2><button class="ib" aria-label="Close heraldry" onclick={close}><Icon name="x"/></button></header>
   <canvas width="1800" height="600" bind:this={canvas} aria-label="Heraldry preview"></canvas>
-  <section>
+  <section class="picker">
     <h3>Emblem <span>{draft.emblem}</span></h3>
     <div class="symbols">
       {#each Object.entries(emblems) as [name,path]}
@@ -27,6 +27,8 @@
         </button>
       {/each}
     </div>
+  </section>
+  <section class="settings">
     <div class="row">
       <label>Background<select class="input" bind:value={draft.pattern}>{#each patterns as p}<option>{p}</option>{/each}</select></label>
       <label>Decoration<select class="input" bind:value={draft.frame}>{#each frames as f}<option>{f}</option>{/each}</select></label>
@@ -60,6 +62,16 @@
   h2{font:600 23px var(--font-display);overflow-wrap:anywhere}
   canvas{width:100%;display:block}
   section{padding:16px 20px}
+  .picker{padding-bottom:0}
+  .settings{padding-top:0}
+  .settings .row:last-child{margin-bottom:0}
+  @media (min-width:1040px){
+    dialog[open]{width:min(1040px,94vw);display:grid;grid-template-columns:minmax(0,1fr) 594px;grid-template-rows:auto auto 1fr auto}
+    header,footer{grid-column:1/-1}
+    .picker{grid-column:2;grid-row:2/4;display:flex;flex-direction:column;border-left:1px solid var(--line);padding-bottom:16px}
+    .symbols{flex:1;align-content:stretch}
+    .symbols button{height:auto;min-height:42px}
+  }
   h3{margin:0 0 10px;font:600 18px var(--font-display)}
   h3 span,p{font:13px var(--font-ui);color:var(--ink-2);margin:0}
   .symbols{display:grid;gap:5px;grid-template-columns:repeat(auto-fit,minmax(40px,1fr))}
