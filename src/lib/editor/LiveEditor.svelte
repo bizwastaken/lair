@@ -28,7 +28,7 @@
   import {format,type Action} from './format';
   import { livePreview,focusField,clickedOffset } from './livePreview';
   import { rememberEditor } from './insertPoint';
-  import { addTableColumn, routeColumns } from './tableColumns';
+  import { addTableColumn, addTableRow, routeColumns } from './tableColumns';
   import { linkMenu, showMenu } from '../contextmenu.svelte';
   import { tv } from '../../modules/vtt/tv.svelte';
   import { handoutOf } from '../handout';
@@ -130,6 +130,7 @@
     const rendered=target.closest('table')?.closest<HTMLElement>('.cm-block[data-start]');
     const tableAt=rendered?Number(rendered.dataset.start):v.posAtCoords({x:e.clientX,y:e.clientY});
     const column=tableAt==null?null:addTableColumn(v.state,tableAt);
+    const row=tableAt==null?null:addTableRow(v.state,tableAt);
     const block=target.closest<HTMLElement>('.cm-rendered-callout');
     const line=target.closest('.cm-line.cm-callout');
     const at=block?Number(block.dataset.start):line?v.posAtDOM(line):null;
@@ -162,7 +163,13 @@
       ...(column?[{label:'Add column',icon:'columns-2',run:()=>{
         if(v.state.doc!==state.doc)return;
         v.dispatch({...column,userEvent:'input',scrollIntoView:true});
-        v.focus();
+        const table=v.dom.querySelector(`.cm-table[data-start="${column.changes.from}"]`);
+        table?.querySelector<HTMLElement>('thead th:last-child')?.focus();
+      }}]:[]),
+      ...(row?[{label:'Add row',icon:'list-plus',run:()=>{
+        if(v.state.doc!==state.doc)return;
+        v.dispatch({changes:row.changes,userEvent:'input',scrollIntoView:true});
+        v.dom.querySelector<HTMLElement>(`.cm-table[data-start="${row.start}"] tbody tr:last-child td`)?.focus();
       }}]:[]),
       ...(callout?[{label:'Select callout',icon:'message-square',run:()=>{
         if(v.state.doc!==state.doc)return;
@@ -312,6 +319,9 @@
         apply:(v,_c,f,to)=>{
           const anchor=f+(('cursor' in b && b.cursor) || b.text.length);
           v.dispatch({changes:{from:f,to,insert:b.text},selection:{anchor},scrollIntoView:true});
+          if(b.label==='Route columns'||b.label==='Table'){
+            v.dom.querySelector<HTMLElement>(`.cm-table[data-start="${f}"] th`)?.focus();
+          }
           if(b.text===encounter)void compendium.load().then(()=>{
             if(v.dom.isConnected&&v.hasFocus&&v.state.selection.main.head===anchor)startCompletion(v);
           });
@@ -729,6 +739,11 @@
     color:var(--ink);background:var(--accent-soft);font-weight:650;border-bottom:2px solid var(--line-strong)
   }
   .live:not(.locked) :global(.cm-block.prose > table :is(td,th):hover){background:color-mix(in srgb,var(--accent) 12%,var(--bg-raised));outline:1px solid var(--accent);outline-offset:-1px}
+  .live :global(.cm-table textarea){
+    display:block;width:100%;min-width:0;margin:0;padding:0;border:0;resize:none;overflow:hidden;
+    background:transparent;color:inherit;font:inherit;line-height:inherit;outline:none;
+  }
+  .live :global(.cm-table :is(td,th):focus-within){box-shadow:inset 0 0 0 1px var(--accent)}
   .live :global(.cm-block) {
     margin: 4px 0;
     max-width: 100%;

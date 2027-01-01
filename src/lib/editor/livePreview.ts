@@ -6,6 +6,7 @@ import {calloutHint,calloutKind,noteCallouts,quotedPrompt} from '../callouts';
 import { EditorSelection, EditorState, StateEffect, StateField, type Range } from '@codemirror/state';
 import { Decoration, EditorView, WidgetType, type DecorationSet } from '@codemirror/view';
 import { ensureSyntaxTree,foldedRanges,unfoldEffect } from '@codemirror/language';
+import {TableWidget} from './TableWidget';
 import {startCompletion} from '@codemirror/autocomplete';
 import type {PageSummary} from '../types';
 import {highlights,tableAmounts} from '../noteHighlights';
@@ -205,43 +206,16 @@ export function clickedOffset(root:Element,e:MouseEvent,source:string,start=0){
   }
 }
 
-class HtmlWidget extends WidgetType {
-  constructor(readonly html: string,readonly start:number) {
-    super();
+class EmbedWidget extends WidgetType {
+  constructor(readonly html:string){super()}
+  eq(other:EmbedWidget){return this.html===other.html}
+  toDOM(view:EditorView){
+    const root=view.dom.ownerDocument.createElement('div');
+    root.className='cm-block prose';
+    root.innerHTML=this.html;
+    return root;
   }
-  eq(o: HtmlWidget) {
-    return o.html === this.html&&o.start===this.start;
-  }
-  toDOM(view:EditorView) {
-    const d = view.dom.ownerDocument.createElement('div');
-    d.className = 'cm-block prose';
-    d.dataset.start = String(this.start);
-    d.innerHTML = this.html;
-    // A rendered row skips Markdown's separator. Place the caret in the
-    // clicked column, even when several adjacent cells are empty.
-    d.onmousedown=e=>{
-      const target=e.target as Element;
-      const cell=target.closest<HTMLTableCellElement>('td,th');
-      if(view.state.readOnly||!cell||cell.closest('table')?.parentElement!==d||
-          e.button!==0||target.closest('a,input,button'))return;
-      const doc=view.state.doc;
-      const row=(cell.parentElement as HTMLTableRowElement).rowIndex;
-      const index=doc.lineAt(this.start).number+row+(row?1:0);
-      if(index>doc.lines)return;
-      const {from,text}=doc.line(index);
-      const pipes=Array.from(text.matchAll(/(?<!\\)\|/g),m=>m.index!);
-      if(!text.trimStart().startsWith('|'))pipes.unshift(-1);
-      const left=pipes[cell.cellIndex];
-      if(left===undefined)return;
-      const value=text.slice(left+1,pipes[cell.cellIndex+1]);
-      const anchor=from+left+1+(clickedOffset(cell,e,value)??(value.trimEnd().length||value.length));
-      previewPress.set(e,anchor);
-    };
-    return d;
-  }
-  ignoreEvent() {
-    return false;
-  }
+  ignoreEvent(){return false}
 }
 
 // Map the first press before CodeMirror replaces a table or callout with editable lines.
@@ -360,7 +334,7 @@ function build(state: EditorState, opts: LiveOptions, cache: Map<string,string>)
   const rangeActive = (from: number, to: number) => focused && sel.from <= to && sel.to >= from;
 
   const tree = ensureSyntaxTree(state, doc.length, 200);
-  const blockRanges: [number, number][] = [];
+  const blockRanges: [number, number, boolean?][] = [];
   const party=opts.party?.();
   const reviewLines=new Set<number>();
   const fences=new Set<number>();
@@ -440,7 +414,7 @@ function build(state: EditorState, opts: LiveOptions, cache: Map<string,string>)
       }
       if (name === 'HorizontalRule' && !isActive(n.from)) decos.push(rep(Decoration.replace({ widget: new RuleWidget() })).range(n.from, n.to));
       if (name === 'Table') {
-        if (!rangeActive(n.from, n.to)) blockRanges.push([n.from, n.to]);
+        blockRanges.push([n.from, n.to, true]);
         return false;
       }
       if (name === 'URL' && n.node.parent?.name === 'Link') decos.push(mark('cm-url').range(n.from, n.to));
@@ -559,10 +533,12 @@ function build(state: EditorState, opts: LiveOptions, cache: Map<string,string>)
     }
   }
 
-  for (const [from, to] of blockRanges) {
+  for (const [from, to, table] of blockRanges) {
     const a = doc.lineAt(from).from;
     const b = doc.lineAt(to).to;
-    decos.push(rep(Decoration.replace({ widget: new HtmlWidget(opts.renderBlock(doc.sliceString(a, b)),a), block: true })).range(a, b));
+    const html=opts.renderBlock(doc.sliceString(a,b));
+    const widget=table?new TableWidget(html,a,state.readOnly):new EmbedWidget(html);
+    decos.push(rep(Decoration.replace({widget,block:true})).range(a,b));
   }
 
   const previews=noteCallouts(doc.toString(),true).filter(c=>!rangeActive(c.start,c.start+c.body.length));
