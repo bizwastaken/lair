@@ -16,6 +16,7 @@ import {reviewEntries,addReviewMembers,initials} from './partyReview';
 import {sessionBlock,type InlineEncounter} from './sessionBlock';
 
 export interface LiveOptions {
+  routes?:()=>import('./TableWidget').RouteNavigation|undefined;
   party?:()=>PageSummary[]|undefined;
   mountBlock?:(target:HTMLElement,data:InlineEncounter|'quests',edit?:()=>void)=>()=>void;
   /** Is there a page with this title? */
@@ -537,7 +538,7 @@ function build(state: EditorState, opts: LiveOptions, cache: Map<string,string>)
     const a = doc.lineAt(from).from;
     const b = doc.lineAt(to).to;
     const html=opts.renderBlock(doc.sliceString(a,b));
-    const widget=table?new TableWidget(html,a,state.readOnly):new EmbedWidget(html);
+    const widget=table?new TableWidget(html,a,state.readOnly,opts.routes?.()):new EmbedWidget(html);
     decos.push(rep(Decoration.replace({widget,block:true})).range(a,b));
   }
 

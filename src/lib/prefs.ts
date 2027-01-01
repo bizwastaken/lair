@@ -59,7 +59,7 @@ export const prefLimits={
   shopVariation:[0,50,5]
 } as const;
 export const prefChoices={
-  startView:['last','home'],sessionLayout:['page','side','scene'],partyView:['cards','list'],
+  startView:['last','home'],sessionLayout:['page','side','scene','fold'],partyView:['cards','list'],
   fightRows:['small','normal','large'],creatureSort:['name','cr'],travelUnit:['mi','km'],
   timelineView:['chronicle','line','years','months','days'],websTab:['all','relations','family','factions','hierarchy']
 } as const;

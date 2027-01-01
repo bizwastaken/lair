@@ -2,6 +2,7 @@
 // Obsidian and Lair's reader both hide %% comments, and the guided editor
 // shows the prompt as italic placeholder text until the section is written.
 
+import {sceneBasics} from './editor/sessionLayout.ts';
 import { kindHelp } from './kindHelp.ts';
 import type { Field } from './types';
 
@@ -246,16 +247,14 @@ export const sessionLayouts: Template[] = [
       "## Party Review\n%%? One line each: what tonight could hold for them. %%\n\n" +
       "- [[]] – \n\n" +
       "## Strong Start\n%%? Open in the middle of something. %%\n\n" +
-      "> [!read-aloud] Opening\n> \n\n" +
+      sceneBasics+"\n\n" +
       "## Scenes\n\n" +
-      "### Major Scenes\n%%? One or two the session hangs on. A short description of the location, then a few words a line: the problem, who's there, clues that could come out, what could go sideways, what they could gain. %%\n\n" +
+      "### Major Scenes\n%%? One or two scenes the session hangs on. %%\n\n" +
       "#### Scene 1\n\n" +
-      "> [!location] Location\n> \n\n" +
-      "- **Problem:** \n- **Who's there:** \n- **Clues:** \n- **Twist:** \n- **Reward:** \n\n" +
+      sceneBasics+"\n\n" +
       "### Minor Scenes\n%%? Drop-ins for when the party wanders or the table needs a change. Keep them short. %%\n\n" +
       "#### Scene 1\n\n" +
-      "> [!location] Location\n> \n\n" +
-      "- **Problem:** \n- **Who's there:** \n- **Clues:** \n- **Twist:** \n- **Reward:** \n\n" +
+      sceneBasics+"\n\n" +
       "## Secrets and Clues\n%%? Five to ten, not tied to a scene. Take them from the quests' Secrets. Tick them as they come out. %%\n\n" +
       "- [ ] \n- [ ] \n- [ ] \n- [ ] \n- [ ] \n\n" +
       "## NPCs\n%%? Who they might meet, one line each: what they want. %%\n\n" +
@@ -275,21 +274,21 @@ export const sessionLayouts: Template[] = [
   },
   {
     id: 'one-shot', name: 'Standalone session', typeId: 'session', icon: 'hourglass',
-    description: 'Plan a complete adventure with timed scenes, clues and a climax.',
+    description: 'Plan a complete adventure with scenes, clues and a climax.',
     fields: [{key:'setting',label:'Setting',kind:'link',ref:'location'},text('levels','Levels'),text('length','Duration')],
     body: "## Premise\n%%? What the players are told before you start: the job, the setting and the tone. %%\n\n" +
       "> [!abstract] Premise\n> \n\n" +
       "- **Party involvement:** \n\n" +
       "> [!secret]- Background\n> \n\n" +
       "## Opening scene\n%%? Read this to start the session. Open in the middle of the action. %%\n\n" +
-      "> [!read-aloud] Read aloud\n> \n\n" +
-      "## Scenes\n%%? Three to five scenes from the opening to the climax, with a rough duration for each. Copy the scene below for each one, and cut one if you run long. %%\n\n" +
+      sceneBasics+"\n\n" +
+      "## Scenes\n%%? Add a scene for each stop on the way to the climax. %%\n\n" +
       "### Escalation\n%%? What the opposition does if the party does nothing. %%\n\n" +
       "- **At the start:** \n- **Midway:** \n- **Climax:** \n\n" +
       "### Scene 1\n\n" +
-      "- **Location:** [[]]\n- **Duration:** 30 min\n- **Summary:** \n- **Hints:** \n- **Complications:** \n\n" +
+      sceneBasics+"\n\n" +
       "## Climax\n%%? Write this first. Every scene leads here. %%\n\n" +
-      "- **Setup:** \n- **Opposition:** \n- **Tactics:** \n- **Success:** \n- **Failure:** \n- **Rewards:** \n\n" +
+      sceneBasics+"\n\n- **Tactics:** \n- **Success:** \n- **Failure:** \n- **Rewards:** \n\n" +
       "## Key NPCs\n%%? Names, one thing to notice, what they know and the DCs. %%\n\n" +
       "- [[]] – **You notice:**  – **Knows:** \n\n" +
       "## Secrets and clues\n%%? Five to ten things the party could learn, wherever they go. Tick them as they come out. %%\n\n" +

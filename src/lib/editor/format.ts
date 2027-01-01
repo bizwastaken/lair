@@ -89,7 +89,7 @@ export function format(doc:Text,selection:Range,action:Action):Edit|undefined{
   let insert:string,removing=false;
   if(typeof action==='object'){
     // A callout consumes every following quoted line. Keep adjacent quotes separate.
-    if(!('callout' in action)||!/^> \[![\w-]+\] [^\n]+\n> (?:- \*\*[\w ]+:\*\* (?:\n> - \*\*[\w ]+:\*\* )*)?$/.test(action.callout))return;
+    if(!('callout' in action)||!/^> \[![\w-]+\] [^\n]+\n> (?:- \*\*[\w '’]+:\*\* (?:\n> - \*\*[\w '’]+:\*\* )*)?$/.test(action.callout))return;
     if(lines.some(l=>/^\[![\w-]+\]/.test(l)))return;
     const next=action.callout.indexOf('\n',action.callout.indexOf('\n')+1);
     const start=next<0?action.callout.length:next;

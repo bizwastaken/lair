@@ -1,9 +1,10 @@
 import {headings} from './sections.ts';
 
-export const sessionLayouts=[['page','One long page'],['side','Side list'],['scene','Scene by scene']] as const;
+export const sceneBasics="> [!read-aloud] Read aloud\n> \n\n- **Who's there:** \n- **What's there:** ";
+export const sessionLayouts=[['page','One long page'],['side','Side list'],['scene','Scene by scene'],['fold','Folded sections']] as const;
 export type SessionLayout=typeof sessionLayouts[number][0];
 export function sessionLayout(value:unknown):SessionLayout {
-  return value==='side'||value==='scene'?value:'page';
+  return value==='side'||value==='scene'||value==='fold'?value:'page';
 }
 export function sessionSections(body:string){
   const outline=headings(body);
@@ -50,5 +51,35 @@ export function insertSessionSection(body:string,current:number|undefined,title:
   const groupHeading=scene&&!group?'#'.repeat(Math.min(mainLevel,5))+' Scenes\n\n':'';
   const heading='#'.repeat(scene?Math.min(childLevel,6):mainLevel)+' '+title.replace(/\s+/g,' ').replace(/#/g,'\\#');
   const from=at+gap.length+groupHeading.length;
-  return {body:before+gap+groupHeading+heading+'\n\n\n\n'+after,from,caret:heading.length+2};
+  const content=scene?sceneBasics:'';
+  const caret=heading.length+2+(scene?content.indexOf('\n> ')+3:0);
+  return {body:before+gap+groupHeading+heading+'\n\n'+content+'\n\n'+after,from,caret};
+}
+
+// Only link a unique destination. Prefer an explicit "Next: Title" cell,
+// then a scene mentioned in the instructions before the final destination.
+export function routeTarget(cells:string[],titles:string[]){
+  const matches=(line:string)=>titles.flatMap((title,i)=>{
+    const text=line.toLowerCase(),name=title.trim().toLowerCase();
+    const at=text.indexOf(name);
+    return name&&at>=0&&!/[\p{L}\p{N}]/u.test(text[at-1]??'')&&!/[\p{L}\p{N}]/u.test(text[at+name.length]??'')?[i]:[];
+  });
+  const next=cells.find(c=>/^next\s*:/i.test(c));
+  const exact=next?.replace(/^next\s*:\s*/i,'').trim().toLowerCase();
+  if(exact){
+    const ids=titles.flatMap((t,i)=>t.toLowerCase()===exact?[i]:[]);
+    if(ids.length)return ids.length===1?ids[0]:-1;
+  }
+  for(const line of cells){
+    const ids=matches(line);
+    if(ids.length)return ids.length===1?ids[0]:-1;
+  }
+  if(next){
+    const ids=titles.flatMap((title,i)=>{
+      const last=title.toLowerCase().split(/\s+/).at(-1)??'';
+      return last.length>=4&&next.toLowerCase().includes('the '+last)&&next.toLowerCase().split(/[^\p{L}\p{N}]+/u).includes(last)?[i]:[];
+    });
+    if(ids.length===1)return ids[0];
+  }
+  return -1;
 }

@@ -66,6 +66,14 @@ When you rename a note, links to it change with it as soon as you leave the titl
 
 Paste a picture into the text with Ctrl + V, or right-click and choose **Paste**. It gets a line of its own and is kept in the campaign’s `pictures` folder. Dropping a picture on a note still changes the infobox picture.
 
+### Session layouts
+
+Choose **Layout** above a session note. **One long page** lets you jump to headings. **Side list** lets you collapse Scenes and drag a scene by its handle while editing. Use the panel button beside **Layout** to hide or show the section list without leaving the current scene. **Scene by scene** keeps numbered shortcuts, clues and people nearby. **Folded sections** lets you open several sections together, such as the countdown and the current scene. Use **Add section** to insert a section or a scene.
+
+Choose the default for new sessions in **Settings → Writing**. Changing a completed session asks for confirmation.
+
+For a fork, insert **Route columns** in a session and keep the Route A and Route B headers. In each column write **Next:** followed by the exact scene title. Once both destinations resolve, use the links below the table or lock the note to see route cards.
+
 The toolbar clock opens **Note history**. Browse recent edits, revisit notes from this session or search **Recovery** by title. Use Alt + ← and Alt + → outside the editor to go back and forward.
 
 For a single note, open **More → Version history**. Preview the saved Markdown and properties, then choose **Recover a copy**. The new note has its own ID. Existing notes, incoming links and relationship records are left alone. Recovered copies do not recreate map pins or relationships. Earlier edits omit embedded portraits and banners to save space.

@@ -83,11 +83,16 @@ html.hide-hints .callout-hint{visibility:hidden}
 
 /* Read aloud is always a strip of parchment, whatever the theme. */
 .callout-read-aloud,.live .cm-callout-read-aloud{
-  --co:#7a4a1c;--ink:#2e2519;--ink-strong:#1d160d;--ink-2:#594a35;--ink-3:#705f46;--ink-4:#8c795d;--link:#80321e;--line:#46301629;--line-strong:#46301647;--bg-raised:#f6e9cb;--bg-input:#46301614;
+  --co:#7a4a1c;--ink:#21190f;--ink-strong:#140f08;--ink-2:#594a35;--ink-3:#705f46;--ink-4:#8c795d;--link:#80321e;--line:#46301629;--line-strong:#46301647;--bg-raised:#f6e9cb;--bg-input:#46301614;
   color:var(--ink);
 }
 :is(.callout-read-aloud,.live .cm-callout-read-aloud){--co-ink:var(--co);--co-bg:#f3e4c1}
-.callout-read-aloud>.callout-body{font:italic 1.12em/1.55 var(--font-display)}
+.callout-read-aloud>.callout-body,
+.live .cm-line.cm-callout-read-aloud:not(.cm-callout-head){
+  font:400 1.1em/1.6 var(--font-display);
+  color:var(--ink);
+}
+.live.locked .callout-read-aloud>.callout-body>p{max-width:78ch}
 .callout-read-aloud .callout-hint{font-size:1em}
 .callout-quote>.callout-body{font-style:italic}
 

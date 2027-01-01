@@ -2,7 +2,7 @@
 const definitions = [
   ['secret', 'Secret', 'Hidden in player view'],
   ['read-aloud', 'Read aloud', 'Boxed narration'],
-  ['scene', 'Scene', 'Location, opening and stakes'],
+  ['scene', 'Scene', "What it looks like, who's there and what's there"],
   ['puzzle', 'Puzzle', 'Clues, solution and consequences (DM only)'],
   ['clue', 'Clue', 'Evidence the party can discover'],
   ['location', 'Location', 'Link a place in a scene'],
@@ -50,13 +50,13 @@ export function calloutKind(id:string){const key=id.toLowerCase();return aliases
 export function calloutHint(kind:string,header=''){
   const title=header.split('\n',1)[0].replace(/^> ?\[![\w-]+\][+-]?\s*/,'').trim().toLowerCase();
   if(kind==='secret'&&title==='background')return 'What really happened before the party arrived.';
-  if(kind==='read-aloud'&&title==='read aloud')return 'Two or three sentences.';
+  if(kind==='read-aloud'&&title==='read aloud')return 'What does it look like? What can the party hear or smell?';
   return kind==='secret'?'What do only you know?':kind==='read-aloud'?'What do the players see and hear?':definitions.find(([id])=>id===kind)?.[2]??'Write something here';
 }
 
 // Plain Markdown keeps prep editable in the note and in exported files.
 const prepFields:Record<string,string[]>={
-  scene:['Location','Opening','Stakes','Next scene'],
+  scene:['What it looks like',"Who's there","What's there"],
   puzzle:['Objective','Clues','Solution','Consequences'],
   encounter:['Opposition','Objective','Tactics','Outcome'],
   treasure:['Reward','Value','Where to find it','Claimed by'],

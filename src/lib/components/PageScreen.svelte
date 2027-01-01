@@ -31,7 +31,7 @@
   import LinkInput from './LinkInput.svelte';
   import Relations from './Relations.svelte';
   import UnlinkedMentions from './UnlinkedMentions.svelte';
-  import {headings} from '../editor/sections';
+  import {headings,reorder} from '../editor/sections';
   import NoteFinder from '../editor/NoteFinder.svelte';
   let finder=$state<NoteFinder>();
   import LiveEditor from '../editor/LiveEditor.svelte';
@@ -109,7 +109,7 @@
   async function load(pid: string) {
     const p = await app.readNote(pid);
     if(pid!==id)return;
-    page = p;named=p?.title??'';selectedSection=0;layoutOpen=false;confirmLayout=undefined;
+    page = p;named=p?.title??'';selectedSection=0;listHidden=false;layoutOpen=false;confirmLayout=undefined;
     saved=!app.hasDraft(pid);revision++;
     atlas=[];linkedMaps=[];findingPins=true;
     if(p&&p.type_id!==cardTypeIds(app.types).get('session'))api.mapPins().then(maps=>{
@@ -146,10 +146,34 @@
   const session=$derived(kind==='session');
   const layoutKey=$derived('sessionLayout.'+id);
   const activeLayout=$derived(sessionLayout(app.settings[layoutKey]??page?.props._sessionLayout));
+  let listHidden=$state(false);
+  let barHeight=$state(42);
   let selectedSection=$state(0),layoutOpen=$state(false),confirmLayout=$state<SessionLayout>();
-  const noteSections=$derived(session&&activeLayout!=='page'?sessionSections(page?.body??''):[]);
+  const noteSections=$derived(session&&!app.playerView?sessionSections(page?.body??''):[]);
   const sectionIndex=$derived(Math.min(selectedSection,Math.max(0,noteSections.length-1)));
-  const sessionSlice=$derived(!app.playerView?noteSections[sectionIndex]:undefined);
+  const sessionSlice=$derived(activeLayout==='side'||activeLayout==='scene'?noteSections[sectionIndex]:undefined);
+  const routes=$derived(noteSections.length?{titles:noteSections.map(s=>s.scene?s.title:''),go:goSection}:undefined);
+  function goSection(index:number){
+    selectedSection=index;
+    if(sessionSlice)selectSessionSection(index);
+    else if(noteSections[index]){
+      const at=outline.find(h=>h.start===noteSections[index].from)?.body??noteSections[index].from;
+      editor?.jump(at,barHeight+(root?.querySelector('.session-jump')?.clientHeight??0)+12);
+    }
+  }
+  function moveScene(source:number,target:number){
+    if(!page||locked)return;
+    const a=outline.find(h=>h.start===noteSections[source]?.from);
+    const b=outline.find(h=>h.start===noteSections[target]?.from);
+    if(!a||!b)return;
+    const edit=reorder(page.body,a,b);
+    if(!edit)return;
+    const order=noteSections.map((_,i)=>i);
+    order.splice(target,0,...order.splice(source,1));
+    selectedSection=order.indexOf(sectionIndex);
+    page.body=page.body.slice(0,edit.from)+edit.insert+page.body.slice(edit.to);
+    touch();
+  }
   const references=$derived(activeLayout==='scene'?noteSections.filter(section=>section!==sessionSlice&&/^(?:secrets and clues|people(?: and places)?|key npcs)$/i.test(section.title)):[]);
   const sectionBody=()=>sessionSlice&&page?page.body.slice(sessionSlice.from,sessionSlice.to):page?.body??'';
   function addSessionSection(event:MouseEvent){
@@ -163,13 +187,13 @@
     const id=page.id,world=app.worldPath;
     const title=await askName({kind:scene?'Scene':'Section',icon:scene?'swords':'file-text'});
     if(!title||!page||page.id!==id||world!==app.worldPath||locked)return;
-    const edit=insertSessionSection(page.body,sessionSlice?.from,title,scene);
+    const edit=insertSessionSection(page.body,noteSections[sectionIndex]?.from,title,scene);
     page.body=edit.body;
     const index=sessionSections(edit.body).findIndex(section=>section.from===edit.from);
     if(index>=0)selectedSection=index;
     touch();
     await tick();
-    editor?.focus(index>=0?edit.caret:edit.from+edit.caret);
+    editor?.focus(sessionSlice&&index>=0?edit.caret:edit.from+edit.caret);
   }
   function editSection(text:string){
     if(!page||!sessionSlice)return;
@@ -188,7 +212,16 @@
   }
   async function applyLayout(layout:SessionLayout){
     confirmLayout=undefined;layoutOpen=false;
-    try{await app.setSetting(layoutKey,layout)}catch{app.notify('Could not save the session layout.','error')}
+    if(!sessionSlice&&editor){
+      const at=editor.visibleStart();
+      const index=noteSections.findLastIndex(s=>s.from<=at);
+      if(index>=0)selectedSection=index;
+    }
+    try{
+      await app.setSetting(layoutKey,layout);
+      await tick();
+      if(noteSections.length)goSection(sectionIndex);
+    }catch{app.notify('Could not save the session layout.','error')}
   }
   const reviewParty=$derived(session&&!app.playerView
     ?app.pages.filter(p=>p.type_id===ids.get('character')&&isPartyMember(p.subtype))
@@ -662,9 +695,9 @@
 {/snippet}
 
 {#if page}
-  <div class="pg" class:session bind:this={root} class:paired={secondary||!!app.split&&app.view.name==='page'&&app.view.id!==app.split} role="region" aria-label="Page" {@attach popped&&ownKeys} oncontextmenucapture={pictureMenu} oncontextmenu={e=>pointMenu(e,noteMenu,false)} ondragover={(e) => { if (e.dataTransfer?.types.includes('Files')) e.preventDefault(); }} ondrop={e=>locked?e.preventDefault():dropImage(e)}>
+  <div class="pg" style:--bar-height={barHeight+'px'} class:session bind:this={root} class:paired={secondary||!!app.split&&app.view.name==='page'&&app.view.id!==app.split} role="region" aria-label="Page" {@attach popped&&ownKeys} oncontextmenucapture={pictureMenu} oncontextmenu={e=>pointMenu(e,noteMenu,false)} ondragover={(e) => { if (e.dataTransfer?.types.includes('Files')) e.preventDefault(); }} ondrop={e=>locked?e.preventDefault():dropImage(e)}>
     <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <header class="crumbs" >
+    <header class="crumbs" bind:offsetHeight={barHeight}>
       <button class="crumb" onclick={() => app.go({ name: 'type', id: page!.type_id, subtype: partyNote ? 'Party member' : undefined })}>
         <span style:color="var(--accent)"><Icon name={partyNote ? app.categoryById.get('_party')?.icon ?? 'users' : type?.icon ?? 'file-text'} size={13} /></span>{partyNote ? app.categoryName('', true) : type?.plural ?? 'Pages'}
       </button>
@@ -675,6 +708,10 @@
       <span class="grow"></span>
       <NoteFinder bind:this={finder} body={page.body} {outline} go={jumpToText}/>
       {#if session&&!app.playerView}
+        {#if activeLayout==='side'&&sessionSlice}
+          {@const label=listHidden?'Show section list':'Hide section list'}
+          <button class="ib" title={label} aria-label={label} aria-expanded={!listHidden} onclick={()=>listHidden=!listHidden}><Icon name="panel-left" size={16}/></button>
+        {/if}
         <div class="session-layout">
           <button class="switch-view" aria-expanded={layoutOpen} onclick={()=>{layoutOpen=!layoutOpen;confirmLayout=undefined}}><Icon name="columns-2" size={15}/>Layout</button>
           {#if layoutOpen}
@@ -780,7 +817,7 @@
                 {#if sessionSlice}
                   {#snippet selectedBody()}
                     {#key sectionIndex}
-                      <LiveEditor pageId={id} {locked} {reviewParty} bind:this={editor} bind:value={sectionBody,editSection} oninput={touch} {renderBlock} onopen={openTitle}/>
+                      <LiveEditor {routes} pageId={id} {locked} {reviewParty} bind:this={editor} bind:value={sectionBody,editSection} oninput={touch} {renderBlock} onopen={openTitle}/>
                     {/key}
                   {/snippet}
                   {#snippet referenceRail()}
@@ -804,12 +841,26 @@
                       </details>
                     {/each}
                   {/snippet}
-                  <SessionNavigation sections={noteSections} current={sectionIndex} select={selectSessionSection} add={locked?undefined:addSessionSection} side={activeLayout==='side'} main={selectedBody} reference={references.length?referenceRail:undefined}/>
+                  <SessionNavigation {listHidden} move={locked?undefined:moveScene} sections={noteSections} current={sectionIndex} select={selectSessionSection} add={locked?undefined:addSessionSection} side={activeLayout==='side'} main={selectedBody} reference={references.length?referenceRail:undefined}/>
                 {:else}
-                  {#if session&&activeLayout!=='page'&&!locked&&!app.playerView}
-                    <button class="btn small" onclick={addSessionSection}><Icon name="plus" size={14}/>Add section</button>
+                  {#if session&&!app.playerView}
+                    <nav class="session-jump">
+                      {#if noteSections.length}
+                        <select class="input" aria-label="Jump to section" value="" onchange={e=>{goSection(Number(e.currentTarget.value));e.currentTarget.value=''}}>
+                          <option value="" disabled>Jump to section</option>
+                          {#each noteSections as s,i}<option value={i}>{s.title}</option>{/each}
+                        </select>
+                        {#if activeLayout==='fold'}
+                          <button class="btn small" onclick={()=>editor?.foldSession([])}>Expand all</button>
+                          <button class="btn small" onclick={()=>editor?.foldSession(noteSections.map(s=>s.from))}>Fold all</button>
+                        {/if}
+                      {/if}
+                      {#if !locked}<button class="btn small" onclick={addSessionSection}><Icon name="plus" size={14}/>Add section</button>{/if}
+                    </nav>
                   {/if}
-                  <LiveEditor pageId={page.id} {locked} {reviewParty} bind:this={editor} bind:value={page.body} oninput={touch} {renderBlock} onopen={openTitle}/>
+                  {#key activeLayout}
+                    <LiveEditor {routes} initialFolds={activeLayout==='fold'&&noteSections.length?{starts:noteSections.map(s=>s.from),keep:noteSections[sectionIndex].from}:undefined} pageId={page.id} {locked} {reviewParty} bind:this={editor} bind:value={page.body} oninput={touch} {renderBlock} onopen={openTitle}/>
+                  {/key}
                 {/if}
               {/key}
             {/key}
@@ -1085,6 +1136,8 @@
     padding-inline: 40px;
   }
   .wiki { padding-bottom:72px;scroll-margin-top:54px }
+  .session-jump{display:flex;align-items:center;gap:8px;flex-wrap:wrap;position:sticky;top:var(--bar-height);z-index:4;background:var(--bg-note);padding:8px 0;border-bottom:1px solid var(--line)}
+  .session-jump select{max-width:min(260px,100%);margin-right:auto}
   .session-layout{position:relative}
   .layout-options{position:absolute;right:0;top:calc(100% + 4px);z-index:15;width:245px;padding:8px;background:var(--bg-raised);border:1px solid var(--line-strong);box-shadow:var(--shadow)}
   .layout-options button[aria-pressed]{display:block;text-align:left;width:100%;padding:8px 10px}

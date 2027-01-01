@@ -5,7 +5,8 @@
   import QuestBoard from './QuestBoard.svelte';
   import SessionEncounters from '../tools/SessionEncounters.svelte';
   import {compendium} from '../tools/compendium.svelte';
-  import {headingTools,reveal} from './headingTools';
+  import {sceneBasics} from './sessionLayout';
+  import {headingTools,reveal,foldSections} from './headingTools';
   import { Annotation, Compartment, EditorState, Prec, StateEffect } from '@codemirror/state';
   import { EditorView, keymap, placeholder as ph } from '@codemirror/view';
   import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
@@ -237,8 +238,11 @@
     onopen,
     locked=false,
     reviewParty,
+    routes,initialFolds,
     pageId='',
   }: {
+    routes?:import('./TableWidget').RouteNavigation;
+    initialFolds?:{starts:number[];keep:number};
     pageId?:string;
     reviewParty?:PageSummary[];
     locked?: boolean;
@@ -263,9 +267,9 @@
     { label: 'Quote', detail: 'Dialogue or a passage', text: '> ' },
     { label: 'Roll table', detail: 'Four outcomes', text: '| d4 | Result |\n| --- | --- |\n| 1 |  |\n| 2 |  |\n| 3 |  |\n| 4 |  |', cursor: 36 },
     ...calloutBlocks,
-    { label: 'Scene outline', detail: 'Opening, stakes and clues', text: '## Scene\n\n> [!read-aloud] Read aloud\n> \n\n### Stakes\n\n### Clues\n\n- [ ] ', cursor: 8 },
+    { label: 'Scene outline', detail: 'Description, people and things to notice', text: '## Scene\n\n'+sceneBasics, cursor: 8 },
     { label: 'Embed a page', detail: 'Show another page here', text: '![[' },
-    { label: 'Route columns', detail: 'Compare two possible routes', cursor: 2, text: routeColumns },
+    { label: 'Route columns', detail: 'Use Next: Scene title in each column to link routes', cursor: 2, text: routeColumns },
     { label: 'Table', detail: 'Two columns', cursor: 2, text: '| | |\n| --- | --- |\n| | |\n' },
     { label: 'Divider', detail: 'Horizontal line', text: '---\n' },
   ];
@@ -395,6 +399,7 @@
           autocompletion({ override: [complete], icons: false,activateOnTypingDelay:45,interactionDelay:20 }),
           ph(placeholder),
           livePreview({
+            routes:()=>routes,
             party:()=>reviewParty,
             mountBlock:(target,data,edit)=>{
               const block=data==='quests'?mount(QuestBoard,{target}):mount(SessionEncounters,{target,props:{inline:data,reading:true,edit,pageId}});
@@ -463,6 +468,7 @@
         ],
       }),
     });
+    if(initialFolds)foldSections(view,initialFolds.starts,initialFolds.keep);
     return () => view?.destroy();
   });
 
@@ -482,6 +488,7 @@
   $effect(()=>{
     void missing;
     void reviewParty;
+    void routes;
     view?.dispatch({effects:redraw.of(null)});
   });
 
@@ -506,7 +513,14 @@
     view.focus();
   }
 
-  export function jump(start:number){if(view)reveal(view,start)}
+  export function foldSession(starts:number[]){if(view)foldSections(view,starts)}
+  export function visibleStart(){
+    if(!view)return 0;
+    const bar=host.closest('.pg')?.querySelector('.session-jump');
+    const top=(bar?.getBoundingClientRect().bottom??0)+30;
+    return view.lineBlockAtHeight(Math.max(0,top-view.documentTop)).from;
+  }
+  export function jump(start:number,margin?:number){if(view)reveal(view,start,margin)}
 
   export function focus(at?:number) {
     if(view&&at!==undefined)view.dispatch({selection:{anchor:Math.min(at,view.state.doc.length)}});
@@ -688,9 +702,6 @@
   .live :global(.cm-callout.cm-h) {
     font-size: 1.18em;
   }
-  .live :global(.cm-callout-read-aloud:not(.cm-callout-head)) {
-    font: italic 1.12em/1.55 var(--font-display);
-  }
   /* Preserve soft line breaks as the preview becomes editable. */
   .live :global(.cm-rendered-callout .callout-body p){white-space:pre-line}
   .live :global(.cm-line.cm-callout:not(.cm-callout-head,.cm-callout-read-aloud)){line-height:1.5}
@@ -739,6 +750,13 @@
     color:var(--ink);background:var(--accent-soft);font-weight:650;border-bottom:2px solid var(--line-strong)
   }
   .live:not(.locked) :global(.cm-block.prose > table :is(td,th):hover){background:color-mix(in srgb,var(--accent) 12%,var(--bg-raised));outline:1px solid var(--accent);outline-offset:-1px}
+  .live :global(.cm-block.prose.scene-routes > table){
+    border-collapse:separate;border-spacing:10px 0;border:0;margin-inline:-10px;width:calc(100% + 20px);max-width:none;background:none
+  }
+  .live :global(.cm-block.prose.scene-routes > table td){background:var(--bg-raised);border-block:0;height:auto}
+  .live :global(.cm-block.prose.scene-routes > table tr:last-child td){border-bottom:1px solid var(--line-strong);vertical-align:bottom}
+  .live :global(.scene-routes button[data-route]){display:block;color:var(--accent);font:600 14px/1.6 var(--font-ui);padding:4px 0;text-align:left}
+  .live :global(.scene-routes button[data-route]:hover){text-decoration:underline}
   .live :global(.cm-table textarea){
     display:block;width:100%;min-width:0;margin:0;padding:0;border:0;resize:none;overflow:hidden;
     background:transparent;color:inherit;font:inherit;line-height:inherit;outline:none;

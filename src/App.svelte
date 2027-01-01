@@ -7,6 +7,7 @@
   import { api } from './lib/api';
   import LinkPreview from './lib/components/LinkPreview.svelte';
   import { sound } from './lib/tools/audio.svelte';
+  import StartupIntro from './lib/components/StartupIntro.svelte';
   import Backdrop from './lib/components/Backdrop.svelte';
   import Onboarding from './lib/components/Onboarding.svelte';
   import WorldPicker from './lib/components/WorldPicker.svelte';
@@ -231,8 +232,9 @@
 {#if !needsWorld && !onboarding && !app.playerView}<LinkPreview />{/if}
 <Backdrop image={app.settings.backdrop ?? ''} dim={onboarding || needsWorld ? 0.15 : 0.32} />
 
+<StartupIntro ready={app.ready} reduced={app.prefs.reduceMotion}/>
 {#if !app.ready}
-  <div class="loading display">Gamemaster</div>
+  <!-- The intro remains visible while the campaign opens. -->
 {:else if needsWorld}
   <WorldPicker />
 {:else if onboarding}
@@ -390,21 +392,6 @@
 <style>
   .keys { max-height:90vh; overflow:auto; margin: auto; background: var(--bg-raised); color: var(--ink); padding: 24px; border: 1px solid var(--line); border-radius: var(--radius); }
   .keys p { display:flex; justify-content: space-between; gap: 40px; margin: 10px 0; }
-  .loading {
-    position: relative;
-    z-index: 1;
-    height: 100%;
-    display: grid;
-    place-items: center;
-    font-size: 40px;
-    color: var(--ink-3);
-    animation: breathe 1.6s ease-in-out infinite alternate;
-  }
-  @keyframes breathe {
-    to {
-      opacity: 0.4;
-    }
-  }
   .shell {
     position:relative;
     z-index:1;

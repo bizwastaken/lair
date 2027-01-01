@@ -21,9 +21,23 @@ function unfold(state:EditorState,start:number,end:number){
   return effects;
 }
 
-export function reveal(view:EditorView,start:number){
+// Fold individual scenes independently, leaving their group heading visible.
+export function foldSections(view:EditorView,starts:number[],keep?:number){
+  const state=view.state;
+  const effects=unfold(state,0,state.doc.length);
+  const list=state.field(outline);
+  const targets=new Set(starts);
+  for(const h of list){
+    if(!targets.has(h.start)||h.start===keep||list.some(c=>c.parent===h.start&&targets.has(c.start)))continue;
+    const to=h.end===state.doc.length?h.end:h.end-1;
+    if(to>h.body)effects.push(foldEffect.of({from:h.body,to}));
+  }
+  view.dispatch({effects,selection:{anchor:keep??0}});
+}
+
+export function reveal(view:EditorView,start:number,yMargin=65){
   if(start<0||start>view.state.doc.length)return;
-  view.dispatch({effects:[...unfold(view.state,start,start+1),EditorView.scrollIntoView(start,{y:'start',yMargin:65})]});
+  view.dispatch({effects:[...unfold(view.state,start,start+1),EditorView.scrollIntoView(start,{y:'start',yMargin})]});
   view.requestMeasure({
     read(v){
       const block=Array.from(v.contentDOM.querySelectorAll<HTMLElement>('.cm-rendered-callout'))
