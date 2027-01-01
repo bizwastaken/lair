@@ -125,18 +125,18 @@
 </article>
 <style>
   .reference-card{
+    /* Parchment uses its own palette in every workspace theme. */
     --card-paper:color-mix(in srgb,var(--parchment) 58%,var(--on-art));
     --card-ink:var(--parchment-ink);
     --card-muted:color-mix(in srgb,var(--card-ink) 68%,var(--card-paper));
-    --card-red:color-mix(in srgb,var(--copper) 81%,var(--binding));
+    --card-red:color-mix(in srgb,var(--copper) 81%,#36231e);
     --card-tint:color-mix(in srgb,var(--copper) 12%,transparent);
-    --card-trim:color-mix(in srgb,var(--brass) 70%,var(--card-paper));
+    --card-trim:color-mix(in srgb,#e8b46e 70%,var(--card-paper));
     color:var(--card-ink);background:var(--card-paper);font:400 13px/1.46 var(--font-ui);
     padding:12px 14px 13px;border-block:3px double var(--card-trim);
     box-shadow:inset 0 0 0 1px var(--card-tint),var(--paper-shadow);overflow-wrap:anywhere;
     container-type:inline-size;text-align:left;min-width:0;width:100%;color-scheme:light
   }
-  :global(.manuscript) .reference-card{--card-paper:var(--bg-embed);--card-red:var(--link)}
   header{display:flex;align-items:start;gap:1px}
   :global(html.theme-cards) .reference-card{
     --card-paper:var(--bg-note);--card-ink:var(--ink);--card-red:var(--accent);
