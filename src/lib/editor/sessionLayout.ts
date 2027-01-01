@@ -9,13 +9,24 @@ export function sessionSections(body:string){
   const outline=headings(body);
   const sceneGroups=new Set(outline.filter(h=>h.parent===-1&&/^scenes$/i.test(h.text)).map(h=>h.start));
   const breaks=outline.filter(h=>h.parent===-1||sceneGroups.has(h.parent));
-  const sections=breaks.map((h,i)=>({
-    title:h.text,from:h.start,to:breaks[i+1]?.start??body.length,
-    nested:sceneGroups.has(h.parent),
-    scene:sceneGroups.has(h.parent)?!/^escalation$/i.test(h.text):/^scene\s+\d+\b|^route\s+[a-z]\b|^climax$/i.test(h.text)
-  }));
-  if(sections.length&&body.slice(0,sections[0].from).trim()){
-    sections.unshift({title:'Overview',from:0,to:sections[0].from,nested:false,scene:false});
+  const groupLabels=new Map<number,string>();
+  const sections=breaks.flatMap((h,i)=>{
+    const to=breaks[i+1]?.start??body.length;
+    const intro=body.slice(h.body,to).trim();
+    if(sceneGroups.has(h.start)&&breaks[i+1]?.parent===h.start&&(!intro||/^%%\?(?:(?!%%)[\s\S])*%%$/.test(intro))){
+      groupLabels.set(h.start,h.text);
+      return [];
+    }
+    return [{
+      title:h.text,from:h.start,to,
+      groupLabel:breaks[i-1]?.start===h.parent?groupLabels.get(h.parent):undefined,
+      nested:sceneGroups.has(h.parent),
+      scene:sceneGroups.has(h.parent)?!/^escalation$/i.test(h.text):/^scene\s+\d+\b|^route\s+[a-z]\b|^climax$/i.test(h.text)
+    }];
+  });
+  const firstHeading=breaks[0]?.start??0;
+  if(sections.length&&body.slice(0,firstHeading).trim()){
+    sections.unshift({title:'Overview',from:0,to:firstHeading,nested:false,scene:false,groupLabel:undefined});
   }
   return sections;
 }

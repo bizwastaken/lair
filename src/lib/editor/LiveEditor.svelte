@@ -123,7 +123,7 @@
   function editorMenu(e: MouseEvent, v: EditorView) {
     const link = (e.target as HTMLElement).closest('.cm-wikilink') as HTMLElement | null;
     if (link?.dataset.title) {
-      showMenu(e, linkMenu(link.dataset.title));
+      showMenu(e, linkMenu(link.dataset.title,false));
       return true;
     }
     const target=e.target as HTMLElement;

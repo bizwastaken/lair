@@ -17,6 +17,7 @@
     {#if side}
       {@render addButton()}
       {#each sections as section,index}
+        {#if section.groupLabel}<span class="group-label">{section.groupLabel}</span>{/if}
         <button class:nested={section.nested} aria-current={current===index?'location':undefined} onclick={()=>select(index)}>{section.title}</button>
       {/each}
     {:else}
@@ -57,6 +58,7 @@
   .side{grid-template-columns:minmax(130px, min(22%,245px)) minmax(0,1fr)}
   .side nav{display:grid;grid-row:1;align-items:start;padding:5px 10px 5px 0;border:0;border-right:1px solid var(--line);gap:2px;position:sticky;top:10px;max-height:70vh;overflow:auto;overscroll-behavior:contain}
   .side nav button{color:var(--ink-2);text-align:left;padding:8px 10px;border-left:2px solid transparent;overflow-wrap:anywhere}
+  .group-label{font-weight:650;color:var(--ink-2);padding:8px 10px 3px;white-space:nowrap}
   .side nav button.nested{padding-left:19px}
   .side nav button:hover,.side nav button[aria-current]{background:var(--accent-soft);color:var(--ink)}
   .side nav button[aria-current]{border-color:var(--accent);font-weight:600}

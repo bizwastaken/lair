@@ -85,7 +85,7 @@ async function fight(id: string) {
 }
 
 /** The menu for a page wherever it appears: sidebar rows, links, cards. A locked page can't be changed from it. */
-export function pageMenu(id: string, locked = false): MenuItem[] {
+export function pageMenu(id: string, locked = false, allowDelete = true): MenuItem[] {
   const p = app.pageById.get(id);
   if (!p) return [];
   const type = app.typeById.get(p.type_id);
@@ -113,7 +113,7 @@ export function pageMenu(id: string, locked = false): MenuItem[] {
     }]),
     { label: 'Copy link', icon: 'link', run: () => copy(`[[${p.title}]]`) },
     ...(app.moduleOn('history') ? [{ label: 'Version history', icon: 'history', run: () => void (app.noteHistory = { page: id }) }] : []),
-    ...(locked ? [] : [
+    ...(locked || !allowDelete ? [] : [
       { sep: true },
       { label: 'Delete page', icon: 'trash-2', danger: true, confirm: app.prefs.confirmDelete, run: () => app.deletePage(id) },
     ]),
@@ -133,9 +133,9 @@ export function dayMenu(d: GDate, pages: PageSummary[] = [], open?: () => void):
 }
 
 /** Menu for a [[link]] by title, which may not exist yet. */
-export function linkMenu(title: string): MenuItem[] {
+export function linkMenu(title: string, allowDelete = true): MenuItem[] {
   const p = app.pageByTitle.get(title.toLowerCase());
-  if (p) return pageMenu(p.id);
+  if (p) return pageMenu(p.id, false, allowDelete);
   return [
     { head: title, icon: 'link', hint: 'Not written yet' },
     { label: 'Create this note', icon: 'plus', run: () => void app.offerNote(title) },
@@ -203,7 +203,7 @@ function fieldMenu(field: Field): MenuItem[] {
  * The menu for whatever is under the pointer: a text box, selected text, a link or a page.
  * `rest` is what the place itself offers when it is none of those.
  */
-export function pointMenu(e: MouseEvent, rest: () => MenuItem[]) {
+export function pointMenu(e: MouseEvent, rest: () => MenuItem[], allowDelete = true) {
   const el = e.target as HTMLElement;
   if (e.defaultPrevented || !el.closest) return;
   const field = el.closest<Field>('input, textarea');
@@ -218,7 +218,7 @@ export function pointMenu(e: MouseEvent, rest: () => MenuItem[]) {
   if (el.closest('dialog, [popover]')) return void e.preventDefault();
   const link = el.closest<HTMLElement>('a[data-title], button[data-title], [data-preview], [data-about]');
   const { title, preview, about: id } = link?.dataset ?? {};
-  const about = title ? linkMenu(title) : preview || id ? pageMenu((preview || id)!) : [];
+  const about = title ? linkMenu(title, allowDelete) : preview || id ? pageMenu((preview || id)!, false, allowDelete) : [];
   const chosen = el.ownerDocument.getSelection();
   const text = chosen && !chosen.isCollapsed && chosen.containsNode(el, true) ? chosen.toString().trim() : '';
   const copying: MenuItem[] = text ? [{ label: 'Copy selected text', icon: 'copy', hint: 'Ctrl C', run: () => copy(text, el.ownerDocument.defaultView!.navigator.clipboard) }, { sep: true }] : [];

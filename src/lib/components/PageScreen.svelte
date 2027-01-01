@@ -62,7 +62,8 @@
     tab='page';
     let offset=0;
     if(sessionSlice){
-      const index=noteSections.findIndex(section=>start>=section.from&&start<section.to);
+      let index=noteSections.findIndex(section=>start>=section.from&&start<section.to);
+      if(index===-1)index=noteSections.findIndex(section=>section.from>start);
       if(index!==-1){selectedSection=index;offset=noteSections[index].from}
     }
     await tick();
@@ -528,7 +529,7 @@
 
   /** For the page itself: its usual menu, with the lock on top. */
   function noteMenu(){
-    const [head,...rest]=pageMenu(id,locked);
+    const [head,...rest]=pageMenu(id,locked,false);
     if(!head)return [];
     // It is open already.
     return [head,{label:locked?'Unlock to edit':'Lock for reading',icon:locked?'lock-open':'lock',hint:shortcut,run:toggleLock},{sep:true},...rest.filter(i=>i.label!=='Open'&&!(popped&&i.label==='Open in its own window'))];
@@ -661,7 +662,7 @@
 {/snippet}
 
 {#if page}
-  <div class="pg" class:session bind:this={root} class:paired={secondary||!!app.split&&app.view.name==='page'&&app.view.id!==app.split} role="region" aria-label="Page" {@attach popped&&ownKeys} oncontextmenucapture={pictureMenu} oncontextmenu={e=>pointMenu(e,noteMenu)} ondragover={(e) => { if (e.dataTransfer?.types.includes('Files')) e.preventDefault(); }} ondrop={e=>locked?e.preventDefault():dropImage(e)}>
+  <div class="pg" class:session bind:this={root} class:paired={secondary||!!app.split&&app.view.name==='page'&&app.view.id!==app.split} role="region" aria-label="Page" {@attach popped&&ownKeys} oncontextmenucapture={pictureMenu} oncontextmenu={e=>pointMenu(e,noteMenu,false)} ondragover={(e) => { if (e.dataTransfer?.types.includes('Files')) e.preventDefault(); }} ondrop={e=>locked?e.preventDefault():dropImage(e)}>
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <header class="crumbs" >
       <button class="crumb" onclick={() => app.go({ name: 'type', id: page!.type_id, subtype: partyNote ? 'Party member' : undefined })}>
@@ -921,7 +922,7 @@
                         {#snippet values()}
                           {#each parts as part, i}
                           {#if part.link}
-                            <button class="plink" data-title={part.text} class:missing={!app.pageByTitle.has(part.text.toLowerCase())} onclick={(e) => openTitle(part.text, e)} oncontextmenu={(e) => showMenu(e, linkMenu(part.text))}>{part.text}</button>
+                            <button class="plink" data-title={part.text} class:missing={!app.pageByTitle.has(part.text.toLowerCase())} onclick={(e) => openTitle(part.text, e)} oncontextmenu={(e) => showMenu(e, linkMenu(part.text,false))}>{part.text}</button>
                           {:else}
                             <span>{part.text}</span>
                           {/if}{#if i < parts.length - 1}<span class="comma">, </span>{/if}
