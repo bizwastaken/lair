@@ -106,6 +106,33 @@ export function noteCallouts(markdown:string,empty=false):NoteCallout[] {
   return out;
 }
 
+/** Preserve the surrounding callout when replacing text inside its body.
+ * Full blocks, other quotes and fenced examples keep the normal paste behaviour. */
+export function calloutPaste(markdown:string,{from,to}:{from:number;to:number},input:string){
+  const block=noteCallouts(markdown,true).find(c=>from>c.start&&to<=c.start+c.body.length);
+  if(!block)return input;
+  const headerEnd=block.start+block.body.split('\n',1)[0].length;
+  if(from<headerEnd)return input;
+  const lineStart=markdown.lastIndexOf('\n',from-1)+1;
+  const atHeader=from===headerEnd;
+  // A bare header is also the empty callout's click target.
+  if(atHeader&&block.body.includes('\n'))return input;
+  const lines=input.replace(/\r\n?/g,'\n').split('\n');
+  // A copied range can start in the middle of a quoted line. Reuse one
+  // existing level of quotation without flattening nested quotes or callouts.
+  const quoted=(line:string)=>/^>(?: |$)/.test(line);
+  const copied=lines.length>1&&lines.slice(1).some(quoted)&&lines.slice(1).every(l=>!l.trim()||quoted(l));
+  if(copied&&!lines.some(l=>/^> ?\[!/.test(l))){
+    for(let i=0;i<lines.length;i++)lines[i]=lines[i].replace(/^> ?/,'');
+  }
+  const prefix=atHeader?'\n> ':from===lineStart?'> ':'';
+  return prefix+lines.map((line,i)=>{
+    // A literal [!...] at the start of a paragraph must not end a GM secret.
+    if((i||prefix||/^> ?$/.test(markdown.slice(lineStart,from)))&&line.startsWith('[!'))return '\\'+line;
+    return line;
+  }).join('\n> ');
+}
+
 export function cues(markdown:string){
   return noteCallouts(markdown).map(c=>c.body);
 }

@@ -1,14 +1,15 @@
-/* Callouts: a coloured title with its icon over a panel. Settings > Appearance picks the look: a soft tint, a banner or ruled lines.
+/* Callouts: a coloured title with its icon over a panel. Settings > Appearance picks the look: a soft tint, a banner, pennants or ruled lines.
    Icons are Lucide's (ISC), as masks so notes stay plain text. --co is dark enough for light lettering in every theme. */
 .callout,.cm-callout{--co:#47505a;--ci:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z'/%3E%3Cpath d='m15 5 4 4'/%3E%3C/svg%3E")}
+:root{--co-reward:#714f1c;--co-mystery:#2c3f70}
 :is(.callout-encounter,.cm-callout-encounter,.callout-combat,.cm-callout-combat,.callout-tactics,.cm-callout-tactics,.callout-danger,.cm-callout-danger,.callout-failure,.cm-callout-failure){--co:#74251e}
 :is(.callout-warning,.cm-callout-warning,.callout-hazard,.cm-callout-hazard){--co:#85481a}
-:is(.callout-treasure,.cm-callout-treasure,.callout-loot,.cm-callout-loot){--co:#2c3f70}
+:is(.callout-treasure,.cm-callout-treasure,.callout-loot,.cm-callout-loot){--co:var(--co-mystery)}
 :is(.callout-puzzle,.cm-callout-puzzle,.callout-clue,.cm-callout-clue,.callout-check,.cm-callout-check,.callout-harvest,.cm-callout-harvest,.callout-success,.cm-callout-success){--co:#2d5b3b}
 :is(.callout-scene,.cm-callout-scene,.callout-location,.cm-callout-location,.callout-place-summary,.cm-callout-place-summary,.callout-features,.cm-callout-features,.callout-travel,.cm-callout-travel,.callout-map,.cm-callout-map){--co:#275a5d}
 :is(.callout-secret,.cm-callout-secret){--co:#54336f}
 :is(.callout-npc,.cm-callout-npc,.callout-rumour,.cm-callout-rumour,.callout-quote,.cm-callout-quote){--co:#6d3150}
-:is(.callout-quest,.cm-callout-quest,.callout-lore,.cm-callout-lore,.callout-handout,.cm-callout-handout,.callout-tip,.cm-callout-tip){--co:#714f1c}
+:is(.callout-quest,.cm-callout-quest,.callout-lore,.cm-callout-lore,.callout-handout,.cm-callout-handout,.callout-tip,.cm-callout-tip){--co:var(--co-reward)}
 :is(.callout-spell,.cm-callout-spell){--co:#40397c}
 :is(.callout-scene,.cm-callout-scene){--ci:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linejoin='round'%3E%3Cpath d='M3 10h18v11H3zM3 10 2 6l18-4 1 4zM7 5l3 3m3-4 3 3'/%3E%3C/svg%3E")}
 :is(.callout-puzzle,.cm-callout-puzzle){--ci:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linejoin='round'%3E%3Cpath d='M3 6h5a3 3 0 1 1 5 0h5v5a3 3 0 1 1 0 5v5h-5a3 3 0 1 0-5 0H3v-5a3 3 0 1 0 0-5z'/%3E%3C/svg%3E")}
@@ -112,6 +113,60 @@ html[data-callouts=banner]{
   .cm-callout-head::before{position:absolute;z-index:1;left:16.5px;top:10px;width:15px;height:15px;margin:0;background:var(--co)}
   .cm-callout-head::after{content:'';position:absolute;left:12px;top:5px;width:24px;height:27px;background:var(--on-art);clip-path:polygon(0 0,100% 0,100% 68%,50% 100%,0 68%)}
   .live .cm-line.cm-callout:not(:has(+ .cm-callout)){border-bottom:1px solid var(--line-strong)}
+}
+
+/* Pennants use the same ribbon and text inset in the reader and live editor. */
+html[data-callouts=pennant]{
+  .callout,.cm-callout{
+    --flag-cut:polygon(0 0,100% 0,100% 100%,50% 79%,0 100%);
+    --flag-ink:color-mix(in srgb,var(--on-art) 80%,var(--art-accent));
+    --flag-stitch:color-mix(in srgb,var(--art-accent) 45%,transparent);
+    --flag-edge:color-mix(in srgb,var(--co-ink) 65%,var(--line));
+    --flag-inset:74px;
+    border-radius:0;background:var(--bg-raised);border-inline:1px solid var(--line);
+  }
+  :is(.callout-read-aloud,.cm-callout-read-aloud){
+    --co:var(--link);--co-ink:var(--co);--flag-edge:var(--co);background:var(--co-bg);
+  }
+  :is(.callout-treasure,.cm-callout-treasure,.callout-loot,.cm-callout-loot){--co:var(--co-reward)}
+  :is(.callout-puzzle,.cm-callout-puzzle){--co:var(--co-mystery)}
+
+  .callout{position:relative;container:callout / inline-size;border-block:1px solid var(--line);border-top-color:var(--flag-edge)}
+  .callout>.callout-title{padding:15px 18px 16px var(--flag-inset);font-size:1.18em;min-height:54px}
+  .callout[open]>.callout-title{min-height:0;padding-bottom:0}
+  .callout-chevron{margin-left:auto}
+  .callout-body{padding:4px 24px 16px var(--flag-inset)}
+  .callout-icon,.cm-callout-head::after{
+    content:"";position:absolute;top:0;left:16px;width:40px;height:50px;color:var(--flag-ink);
+    background:var(--co);clip-path:var(--flag-cut);pointer-events:none;
+    box-shadow:inset 0 4px color-mix(in srgb,var(--binding) 20%,transparent),inset 4px 0 var(--co),inset -4px 0 var(--co),
+      inset 5px 0 var(--flag-stitch),inset -5px 0 var(--flag-stitch);
+  }
+  .callout-icon{box-sizing:border-box;padding-bottom:8px}
+  .callout-icon::before,.cm-callout-head::before{width:21px;height:21px}
+  .cm-callout-head::before{position:absolute;top:10px;left:25.5px;z-index:1;background:var(--flag-ink);pointer-events:none}
+  .live .cm-line.cm-callout{padding:0 24px 0 var(--flag-inset)!important;background:var(--bg-raised);border-radius:0}
+  .live .cm-line.cm-callout-read-aloud{background:var(--co-bg)}
+  .live .cm-line.cm-callout-head{
+    position:relative;font-size:1.18em;line-height:1.25;
+    padding:15px 18px 4px var(--flag-inset)!important;border-top:1px solid var(--flag-edge);
+  }
+  .live .cm-line.cm-callout:not(:has(+ .cm-callout:not(.cm-callout-head))){
+    padding-bottom:16px!important;border-bottom:1px solid var(--line);border-radius:0;
+  }
+  .live .cm-line.cm-callout-head:not(:has(+ .cm-callout:not(.cm-callout-head))){min-height:54px}
+  .cm-rendered-callout:has(> .show-tv){container:handout / inline-size}
+  @container handout (min-width:471px){
+    .callout>.callout-title{padding-right:180px}
+  }
+  @container handout (max-width:470px){
+    .cm-rendered-callout>.show-tv{position:static;display:block;margin:4px 0 0 auto}
+  }
+  @container callout (max-width:470px){
+    .callout>.callout-title,.callout[open]>.callout-title{--flag-inset:62px;min-height:50px}
+    .callout-icon{left:13px;width:34px;height:46px}
+    .callout-body{padding:6px 16px 16px}
+  }
 }
 
 /* Ruled: a line above and below, and hardly any tint. */

@@ -17,6 +17,13 @@ test('Style Settings preserves existing campaign choices',()=>{
   assert.deepEqual(campaignStyle({styleV1:{...defaults,theme:'dark',palette:'dungeon',mono:true,scroll:16,tabs:'bottom'}}),{...defaults,theme:'dark',palette:'dungeon'});
 });
 
+test('Pennants survive reopening a campaign and importing its appearance',()=>{
+  const style=campaignStyle({styleV1:{callouts:'pennant'}});
+  assert.equal(style.callouts,'pennant');
+  assert.equal(importStyle({gamemasterStyle:1,style},defaults).callouts,'pennant');
+  assert.equal(importStyle({gamemasterStyle:1,style:{callouts:'unknown'}},style).callouts,'pennant');
+});
+
 test('Page banners stay in every appearance unless they are hidden',()=>{
   for(const theme of ['parchment','light','dark']){
     // "Follow theme" was the old default and showed banners only in Parchment.

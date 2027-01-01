@@ -7,13 +7,13 @@
   import {compendium} from '../tools/compendium.svelte';
   import {headingTools,reveal} from './headingTools';
   import { Annotation, Compartment, EditorState, Prec, StateEffect } from '@codemirror/state';
-  import { EditorView, keymap, placeholder as ph, drawSelection } from '@codemirror/view';
+  import { EditorView, keymap, placeholder as ph } from '@codemirror/view';
   import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
   import { markdown, markdownLanguage, markdownKeymap } from '@codemirror/lang-markdown';
   import { syntaxHighlighting, HighlightStyle,syntaxTree } from '@codemirror/language';
   import { acceptCompletion,closeBrackets,closeBracketsKeymap,startCompletion,autocompletion, type CompletionContext, type Completion } from '@codemirror/autocomplete';
   import { tags as t } from '@lezer/highlight';
-  import { calloutBlocks } from '../callouts';
+  import { calloutBlocks, noteCallouts, calloutPaste } from '../callouts';
   import { app } from '../store.svelte';
   import type {PageSummary} from '../types';
   import { api } from '../api';
@@ -25,7 +25,7 @@
   let picker:EditorPicker;
   import SelectionBar from './SelectionBar.svelte';
   import {format,type Action} from './format';
-  import { livePreview,focusField } from './livePreview';
+  import { livePreview,focusField,clickedOffset } from './livePreview';
   import { rememberEditor } from './insertPoint';
   import { linkMenu, showMenu } from '../contextmenu.svelte';
   import { tv } from '../../modules/vtt/tv.svelte';
@@ -60,6 +60,8 @@
     if(!app.prefs.formatBar||empty||!state.field(focusField)||state.readOnly||to-from>16000)return null;
     const text=state.sliceDoc(from,to);
     if(!text.trim()||/^%%\?.*%%\s*$/.test(text))return null;
+    // Multi-line quotes and complete blocks cannot use any of the inline actions.
+    if((text.includes('\n')||text.startsWith('>'))&&!format(state.doc,state.selection.main,'task'))return null;
     return {pos:from,above:true,create(v){
       const dom=v.dom.ownerDocument.createElement('div');
       dom.className='format-tip';
@@ -95,16 +97,40 @@
     if(handout)tv.push({kind:'handout',...handout});
   }
 
+  function pasteText(v:EditorView,input:string,allowDefault=false){
+    const {doc,selection}=v.state;
+    const text=doc.lineAt(selection.main.from).text.startsWith('>')?
+      calloutPaste(doc.toString(),selection.main,input):input;
+    if(allowDefault&&text===input)return false;
+    v.dispatch(v.state.replaceSelection(text),{userEvent:'input.paste',scrollIntoView:true,annotations:isolateHistory.of('full')});
+    return true;
+  }
+
   function editorMenu(e: MouseEvent, v: EditorView) {
     const link = (e.target as HTMLElement).closest('.cm-wikilink') as HTMLElement | null;
     if (link?.dataset.title) {
       showMenu(e, linkMenu(link.dataset.title));
       return true;
     }
+    const target=e.target as HTMLElement;
+    const block=target.closest<HTMLElement>('.cm-rendered-callout');
+    const line=target.closest('.cm-line.cm-callout');
+    const at=block?Number(block.dataset.start):line?v.posAtDOM(line):null;
+    const callout=at===null?undefined:noteCallouts(v.state.doc.toString(),true).find(c=>c.start<=at&&c.start+c.body.length>=at);
     const sel = v.state.selection.main;
-    if (sel.empty) {
-      const pos = v.posAtCoords({ x: e.clientX, y: e.clientY });
-      if (pos != null) v.dispatch({ selection: { anchor: pos } });
+    if (sel.empty || (callout && (sel.to<callout.start||sel.from>callout.start+callout.body.length))) {
+      if(block&&callout){
+        const body=block.querySelector('.callout-body');
+        const offset=body&&clickedOffset(body,e,callout.body,callout.body.indexOf('\n')+1);
+        const prompt=callout.body.indexOf('\n> %%? ');
+        const end=callout.start+callout.body.length;
+        v.dispatch({selection:prompt>=0&&block.querySelector('.callout-hint')
+          ?{anchor:callout.start+prompt+3,head:end}
+          :{anchor:callout.start+(offset??callout.body.length)}});
+      }else{
+        const pos=v.posAtCoords({x:e.clientX,y:e.clientY});
+        if(pos!=null)v.dispatch({selection:{anchor:pos}});
+      }
     }
     const state=v.state;
     const has = !state.selection.main.empty;
@@ -115,6 +141,11 @@
     const clipboard = v.dom.ownerDocument.defaultView!.navigator.clipboard;
     const insert = (b: { label: string; text: string; cursor?: number }) => ({ label: b.label, run: () => insertBlock(b.text, false, b.cursor) });
     showMenu(e, [
+      ...(callout?[{label:'Select callout',icon:'message-square',run:()=>{
+        if(v.state.doc!==state.doc)return;
+        v.dispatch({selection:{anchor:callout.start,head:callout.start+callout.body.length},userEvent:'select'});
+        v.focus();
+      }}]:[]),
       { quick: [
       { label: 'Cut', icon: 'scissors', disabled: !has, run: async () => { await clipboard.writeText(selected()); v.dispatch(v.state.replaceSelection('')); v.focus(); } },
       { label: 'Copy', icon: 'copy', disabled: !has, run: async () => { await clipboard.writeText(selected()); v.focus(); } },
@@ -123,7 +154,8 @@
         run: async () => {
           try {
             const text = await clipboard.readText();
-            if (text) v.dispatch(v.state.replaceSelection(text));
+            if(v!==view||v.state.readOnly||v.state.doc!==state.doc)return;
+            if (text) pasteText(v,text);
             else {
               const files: File[] = [];
               for (const item of await clipboard.read()) {
@@ -304,7 +336,7 @@
         extensions: [
           permissions.of(access(locked)),options.of(editing()),history(),headingTools,
           Prec.highest(keymap.of([{key:'Tab',run:acceptCompletion},{key:'Enter',run:acceptCompletion}])),
-          drawSelection(),selectionBar,
+          selectionBar,
           tooltips({tooltipSpace:v=>{
             const pg=v.dom.closest('.pg');
             const bounds=pg?.getBoundingClientRect();
@@ -339,8 +371,12 @@
           EditorView.domEventHandlers({
             focus(_e, v) { rememberEditor(v); return false; },
             paste(e, v) {
-              const files = v.state.readOnly ? [] : pastedPictures(e.clipboardData);
-              if (!files.length) return false;
+              if(v.state.readOnly)return false;
+              const files = pastedPictures(e.clipboardData);
+              if (!files.length) {
+                const text=e.clipboardData?.getData('text/plain');
+                return text?pasteText(v,text,true):false;
+              }
               e.preventDefault();
               void addPictures(v, files);
               return true;
@@ -448,7 +484,7 @@
   .live.locked :global(.cm-content){user-select:text}
   .live.locked :global(.cm-scroller:focus){outline:none}
   .live.locked :global(.cm-scroller:focus-visible){outline:1px solid var(--line-strong);outline-offset:3px}
-  .live.locked :global(.cm-cursor){display:none}
+  .live.locked :global(.cm-content){caret-color:transparent}
   .live :global(.cm-editor),.live :global(.cm-editor.cm-focused) {
     outline: none;
     font-family: var(--note-font);
@@ -470,12 +506,12 @@
   .live :global(.cm-line) {
     padding: 0;
   }
-  .live :global(.cm-cursor) {
-    border-left: 2px solid var(--accent);
-  }
-  .live :global(.cm-selectionBackground),
-  .live :global(.cm-focused .cm-selectionBackground) {
-    background: color-mix(in srgb, var(--accent) 28%, transparent) !important;
+  /* A drawn selection sits behind opaque callouts. Native selection paints over the text. */
+  .live :global(.cm-content::selection),
+  .live :global(.cm-content *::selection) {
+    color:var(--accent-ink);
+    background:var(--accent);
+    text-shadow:none;
   }
   .live :global(.cm-placeholder) {
     color: var(--ink-4);
@@ -610,9 +646,11 @@
     font-size: 1.18em;
   }
   .live :global(.cm-callout-read-aloud:not(.cm-callout-head)) {
-    font-family: var(--font-display);
-    font-style: italic;
+    font: italic 1.12em/1.55 var(--font-display);
   }
+  /* Preserve soft line breaks as the preview becomes editable. */
+  .live :global(.cm-rendered-callout .callout-body p){white-space:pre-line}
+  .live :global(.cm-line.cm-callout:not(.cm-callout-head,.cm-callout-read-aloud)){line-height:1.5}
   /* The blank lines Markdown needs between things are a small gap, not a whole line. */
   .live :global(.cm-line.cm-blank:not(.cm-fence)) {
     line-height: 0.55;
@@ -662,6 +700,7 @@
     margin: 4px 0;
     max-width: 100%;
   }
+  .live :global(.cm-editor:has(.cm-content:active) .cm-tooltip.format-tip){visibility:hidden}
   .live :global(.cm-tooltip.format-tip){
     background:var(--bg-raised);border:1px solid var(--line-strong);border-radius:var(--radius);
     box-shadow:var(--shadow);z-index:6;max-width:100%;overflow-x:auto

@@ -15,7 +15,7 @@
     theme:[['parchment','Parchment'],['light','Light'],['dark','Dark']],
     corners:[['square','Square'],['soft','Soft'],['round','Round']],
     headings:[['underline','Underline'],['band','Band'],['plain','Plain']],
-    callouts:[['tint','Soft tint'],['banner','Banner'],['ruled','Ruled']],
+    callouts:[['tint','Soft tint'],['pennant','Pennants'],['banner','Banner'],['ruled','Ruled']],
     body:[['sans','Modern'],['serif','Book']],
     artwork:[['always','Show'],['never','Hide']],
     cards:[['paper','Parchment'],['theme','Match theme']]
@@ -30,7 +30,7 @@
       ['sans','Modern headings','Use the same lettering as buttons and menus for titles.']
     ]},
     {title:'Notes',icon:'file-text',rows:[
-      ['callouts','Callouts','Read aloud keeps its parchment in all three.'],
+      ['callouts','Callouts','Read aloud always uses a parchment background.'],
       ['width','Text width','How wide the text of a note can get.'],['boxWidth','Infobox width','The box of details beside a note.'],
       ['hints','Writing prompts','Show a question under each empty heading.'],['cards','Stat blocks and item cards'],
       ['calm','Calm mode','Dim the toolbar, tabs and note header until you use them.']
@@ -202,6 +202,9 @@
   .themes em b{width:45%;height:5px;margin:0;border-radius:2px;background:var(--co)}
   .themes em s{width:100%;height:3px;background:var(--ink);opacity:.35}
   .themes em s:last-child{width:70%}
+  .themes[aria-label=Callouts]{grid-template-columns:repeat(4,minmax(0,1fr));max-width:420px}
+  .themes em.pennant{position:relative;border-radius:0;padding-left:19px;border-top:1px solid var(--co);background:var(--bg-raised)}
+  .themes em.pennant::before{content:"";position:absolute;left:5px;top:0;width:10px;height:15px;background:var(--co);clip-path:polygon(0 0,100% 0,100% 100%,50% 78%,0 100%)}
   .themes em.banner{padding-top:0;border-radius:0;background:var(--bg-raised);border-bottom:1px solid var(--line-strong)}
   .themes em.banner b{width:auto;height:11px;margin:0 -7px 1px;border-radius:0}
   .themes em.ruled{border:solid var(--co);border-width:2px 0;border-radius:0;background:color-mix(in srgb,var(--co) 6%,transparent)}
@@ -243,6 +246,7 @@
   .prose table{margin:8px 0;font-size:12px}
   .prose td:last-child{text-align:right}
   @container(max-width:350px){
+    .themes[aria-label=Callouts]{grid-template-columns:repeat(2,minmax(0,1fr))}
     .tones.paper{grid-template-columns:1fr}
     .row{gap:6px}
     .row:has(.segments) .name{flex-basis:100%}

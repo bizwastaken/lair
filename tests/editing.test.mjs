@@ -5,7 +5,45 @@ import {format} from '../src/lib/editor/format.ts';
 import {destinations} from '../src/lib/editor/find.ts';
 import {headings} from '../src/lib/editor/sections.ts';
 
-import {calloutBlocks,noteCallouts} from '../src/lib/callouts.ts';
+import {calloutBlocks,noteCallouts,calloutPaste} from '../src/lib/callouts.ts';
+
+function paste(source,from,to,input){
+  return source.slice(0,from)+calloutPaste(source,{from,to},input)+source.slice(to);
+}
+
+test('paragraphs and lists pasted over part of a secret stay inside it',()=>{
+  const source='Before\n\n> [!secret] Motive\n> A red\n> \n> door opens.\n> [!note] Next\n> Safe.';
+  const result=paste(source,source.indexOf('red'),source.indexOf(' opens'),'gate\r\n\r\nClues\r\n- Salt\r\n- Moss');
+  assert.equal(result,'Before\n\n> [!secret] Motive\n> A gate\n> \n> Clues\n> - Salt\n> - Moss opens.\n> [!note] Next\n> Safe.');
+  assert.deepEqual(noteCallouts(result).map(c=>c.kind),['secret','note']);
+});
+
+test('paste fills empty callouts, including old prompts and bare headers',()=>{
+  const header='> [!read-aloud] Arrival';
+  for(const suffix of ['','\n> ','\n> %%? Describe it. %%']){
+    const note=header+suffix;
+    assert.equal(paste(note,header.length+(suffix?3:0),note.length,'Fog.\n\nSilence.'),header+'\n> Fog.\n> \n> Silence.');
+  }
+});
+
+test('a copied callout body reuses quote prefixes and pasted markers stay inside secrets',()=>{
+  const note='> [!secret] Notes\n> ';
+  const add=input=>paste(note,note.length,note.length,input);
+  for(const body of ['> A\n>\n> B','A\n> \n> B','A\n\nB'])assert.equal(add(body),note+'A\n> \n> B');
+  for(const body of ['[!note] A\nB','A\n\n[!note] B','> [!note] Title\n> Body','A\n[!unfinished']){
+    const result=add(body);
+    assert.deepEqual(noteCallouts(result).map(c=>c.body),[result]);
+  }
+});
+
+test('paste outside the body, across the boundary or over the whole callout stays literal',()=>{
+  const source='> [!secret] Title\n> Content';
+  const input='One\n\nTwo';
+  for(const [note,from,to] of [
+    [source,0,source.length],[source,13,13],[source+'\nAfter',21,source.length+2],
+    ['> Regular quote',5,5],['~~~\n'+source+'\n~~~',25,25],['Plain note',1,4]
+  ])assert.equal(calloutPaste(note,{from,to},input),input);
+});
 
 test('optional prep callouts start at the first field and preserve selected text',()=>{
   for(const label of ['Scene','Puzzle','Treasure','Encounter']){

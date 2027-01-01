@@ -3,7 +3,7 @@ import {calloutHint,calloutKind,noteCallouts,quotedPrompt} from '../callouts';
 // but headings, emphasis, links, lists, callouts, prompts and images look finished
 // except on the line you are typing on, where the raw Markdown shows.
 
-import { EditorState, StateEffect, StateField, type Range } from '@codemirror/state';
+import { EditorSelection, EditorState, StateEffect, StateField, type Range } from '@codemirror/state';
 import { Decoration, EditorView, WidgetType, type DecorationSet } from '@codemirror/view';
 import { ensureSyntaxTree,foldedRanges,unfoldEffect } from '@codemirror/language';
 import {startCompletion} from '@codemirror/autocomplete';
@@ -179,7 +179,7 @@ class ImageWidget extends WidgetType {
 
 // Rendered Markdown can combine several quoted lines in one text node. Match
 // visible words in DOM order, keeping source offsets through punctuation and markup.
-function clickedOffset(root:Element,e:MouseEvent,source:string,start=0){
+export function clickedOffset(root:Element,e:MouseEvent,source:string,start=0){
   const doc=root.ownerDocument;
   const caret=doc.caretPositionFromPoint?.(e.clientX,e.clientY);
   const range=!caret?doc.caretRangeFromPoint?.(e.clientX,e.clientY):undefined;
@@ -233,9 +233,7 @@ class HtmlWidget extends WidgetType {
       if(left===undefined)return;
       const value=text.slice(left+1,pipes[cell.cellIndex+1]);
       const anchor=from+left+1+(clickedOffset(cell,e,value)??(value.trimEnd().length||value.length));
-      e.preventDefault();
-      view.focus();
-      view.dispatch({selection:{anchor},effects:setFocus.of(true)});
+      previewPress.set(e,anchor);
     };
     return d;
   }
@@ -243,6 +241,36 @@ class HtmlWidget extends WidgetType {
     return false;
   }
 }
+
+// Map the first press before CodeMirror replaces a table or callout with editable lines.
+// Let CodeMirror manage dragging, scrolling and mouse capture from that point.
+const previewPress=new WeakMap<Event,number>();
+const previewSelection=EditorView.mouseSelectionStyle.of((view,press)=>{
+  const pos=previewPress.get(press);
+  if(pos===undefined)return null;
+  let start=pos,anchor=view.state.selection.main.anchor;
+  return {
+    update(u){
+      if(u.docChanged){
+        start=u.changes.mapPos(start);
+        anchor=u.changes.mapPos(anchor);
+      }
+    },
+    get(event,extend){
+      const head=event===press?start:view.posAtCoords({x:event.clientX,y:event.clientY},false);
+      if(extend)return EditorSelection.single(anchor,head);
+      if(press.detail===2){
+        const a=view.state.wordAt(start),b=view.state.wordAt(head);
+        if(a&&b)return head<start?EditorSelection.single(a.to,b.from):EditorSelection.single(a.from,b.to);
+      }
+      if(press.detail===3){
+        const a=view.state.doc.lineAt(start),b=view.state.doc.lineAt(head);
+        return head<start?EditorSelection.single(a.to,b.from):EditorSelection.single(a.from,b.to);
+      }
+      return EditorSelection.single(start,head);
+    }
+  };
+});
 
 // A callout is one visual block until its Markdown intersects the selection.
 class CalloutWidget extends WidgetType {
@@ -268,11 +296,15 @@ class CalloutWidget extends WidgetType {
     block.onmousedown=e=>{
       const target=e.target as Element;
       if(view.state.readOnly||e.button!==0||target.closest('summary,a,button,input'))return;
-      e.preventDefault();
       const source=view.state.sliceDoc(this.from,this.to);
       const body=block.querySelector('.callout-body');
       const offset=body?clickedOffset(body,e,source,source.indexOf('\n')+1):undefined;
       const anchor=offset===undefined?this.to:this.from+offset;
+      if(!this.hint){
+        previewPress.set(e,anchor);
+        return;
+      }
+      e.preventDefault();
       // Focus is noticed a moment later, and until then typing would land outside the callout.
       if(this.hint&&/^> +%%\? /m.test(source)){
         view.focus();
@@ -286,6 +318,7 @@ class CalloutWidget extends WidgetType {
     return block;
   }
   ignoreEvent(e:Event){
+    if(previewPress.has(e)||e.type==='contextmenu')return false;
     // Let the editor's delegated link handler open wiki links in either pane.
     return !(e.target as Element).closest?.('a.wikilink');
   }
@@ -363,7 +396,8 @@ function build(state: EditorState, opts: LiveOptions, cache: Map<string,string>)
       if (name === 'Emphasis') decos.push(mark('cm-em').range(n.from, n.to));
       if (name === 'StrongEmphasis') decos.push(mark('cm-strong').range(n.from, n.to));
       if (name === 'Strikethrough') decos.push(mark('cm-strike').range(n.from, n.to));
-      if ((name === 'EmphasisMark' || name === 'StrikethroughMark') && !rangeActive(n.node.parent!.from, n.node.parent!.to)) {
+      if ((name === 'EmphasisMark' || name === 'StrikethroughMark') &&
+          (!sel.empty || !rangeActive(n.node.parent!.from, n.node.parent!.to))) {
         decos.push(hideAt(n.from, n.to));
         return;
       }
@@ -447,7 +481,10 @@ function build(state: EditorState, opts: LiveOptions, cache: Map<string,string>)
     } else if (/^> ?/.test(t)) {
       decos.push(line(callout ? `cm-callout cm-callout-${callout}` : 'cm-quote').range(l.from));
       const m = /^> ?/.exec(t)!;
-      if (!active) decos.push(hideAt(l.from, l.from + m[0].length));
+      // Keep the quote prefix out of the way while selecting or typing in the body.
+      if (!active || (callout && t.length>m[0].length &&
+        (sel.from>=l.from+m[0].length || (!sel.empty && sel.from<l.from && sel.to>=l.from+m[0].length))))
+        decos.push(hideAt(l.from, l.from + m[0].length));
     } else callout = null;
 
     if(callout&&quotedPrompt.test(t)){
@@ -564,6 +601,7 @@ export function livePreview(opts: LiveOptions) {
   });
   return [
     focusField,
+    previewSelection,
     field,
     EditorView.focusChangeEffect.of((_s, focusing) => setFocus.of(focusing)),
   ];
