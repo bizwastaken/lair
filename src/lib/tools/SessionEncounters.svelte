@@ -54,7 +54,7 @@
     <header>
       <span class="swords"><Icon name="swords" size={18}/></span>
       <div><strong>{e.name}</strong>
-        {#if !empty}<small>{count} {count===1?'creature':'creatures'}{#if !missing}{' · '}{rows.reduce((n,r)=>n+xpOf(r.entry!)*r.count,0)} XP{/if}</small>{/if}
+        {#if !empty}<small>{count} {count===1?'creature':'creatures'}{#if !missing}{' · '}{rows.reduce((n,r)=>n+(r.side==='ally'?0:xpOf(r.entry!)*r.count),0)} XP{/if}</small>{/if}
       </div>
       {#if e.foes.some(f=>compendium.hasUpdate(f))}
         <button class="btn small" onclick={()=>updateEncounter(e)}>Update from Library</button>
@@ -70,7 +70,7 @@
     {#each rows as r,i}
       {#if r.entry}
         {@const v=vitals(r.entry)}
-        <button class="foe" onclick={()=>drawer.showEntry(r.entry!)}><b>{r.count}</b> {r.entry.name}<span>AC {v.ac} · HP {v.hp} · CR {v.cr}</span></button>
+        <button class="foe" onclick={()=>drawer.showEntry(r.entry!)}><b>{r.count}</b> {r.entry.name} {#if r.side==='ally'}<small>Ally</small>{/if}<span>AC {v.ac} · HP {v.hp} · CR {v.cr}</span></button>
       {:else if !empty}<small>Creature unavailable · {inline?.creatures[i].name||r.slug||'Enter a name'}</small>{/if}
     {/each}
   </section>

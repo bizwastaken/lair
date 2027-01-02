@@ -718,7 +718,7 @@ class Initiative {
   }
 
   /** `apart` puts it in a fight of its own, beside the one on screen. */
-  async addEncounter(foes:{entry:Entry;count:number}[],start=false,memberIds?:string[],levels?:number[],name='',apart=false){
+  async addEncounter(foes:{entry:Entry;count:number;side?:'ally'}[],start=false,memberIds?:string[],levels?:number[],name='',apart=false){
     const world=app.worldPath;
     if(apart)this.open(name);
     // Known from the start, in case a second fight joins it.
@@ -739,7 +739,7 @@ class Initiative {
     if(start||settled)await this.addParty(false,memberIds,levels);
     if(memberIds)this.foesOnly=!memberIds.length;
     if(world!==app.worldPath)return;
-    for(const {entry,count} of foes)this.addCreature(entry,count,'foe',false);
+    for(const {entry,count,side} of foes)this.addCreature(entry,count,side??'foe',false);
     this.save();
     if(start&&!this.combat.started)await this.begin();
   }
