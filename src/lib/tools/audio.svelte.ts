@@ -42,11 +42,14 @@ interface Live {
   vol?: GainNode;
   meter?: AnalyserNode;
   blob?: string;
+  loading?: AbortController;
   fader?: ReturnType<typeof setInterval>;
   probe?: ReturnType<typeof setInterval>;
 }
 type Start = Pick<Live, 'key' | 'title' | 'channel' | 'loop' | 'volume' | 'index'> & { track: Track; tracks?: Track[] };
 
+type Route = 'direct' | 'blob' | 'plain' | 'plain-blob';
+const isMac = /Mac/.test(navigator.platform);
 const clamp = (v: number) => Math.max(0, Math.min(1, Number.isFinite(v) ? v : 0));
 const saved = (() => {
   try { return JSON.parse(localStorage.getItem('lair-sound') ?? '{}'); }
@@ -62,7 +65,7 @@ class Sound {
   private ctx: AudioContext | null = null;
   private buses: Record<Channel, GainNode> | null = null;
   /** How files reach the mixer. Falls back when a computer's web view won't hand over their sound. */
-  private route: 'direct' | 'blob' | 'plain' = 'direct';
+  private route: Route = 'direct';
   private heard = false;
 
   constructor() {
@@ -177,6 +180,7 @@ class Sound {
     i.source?.disconnect();
     i.norm?.disconnect();
     i.vol?.disconnect();
+    i.loading?.abort();
     i.audio.pause();
     i.audio.removeAttribute('src');
     i.audio.load();
@@ -184,7 +188,7 @@ class Sound {
     if (this.live.get(i.key) === i) this.live.delete(i.key);
   }
 
-  private async start(s: Start, fadeMs = this.fadeMs, at = 0, route = this.route) {
+  private async start(s: Start, fadeMs = this.fadeMs, at = 0, route: Route = this.route) {
     const old = this.live.get(s.key);
     if (old) {
       // Let the last song fade out under the next one.
@@ -193,7 +197,11 @@ class Sound {
       this.fadeTo(old, 0, old.audio.paused ? 0 : fadeMs, () => this.kill(old));
     }
     const audio = new Audio();
-    const ctx = route === 'plain' ? null : this.graph();
+    // WKWebView can stop fetching byte ranges from a custom scheme. A blob gives
+    // its media player the complete local file, while other platforms stream it.
+    const localMacTrack = isMac && s.track.url.startsWith('asset:');
+    if (localMacTrack) route = route === 'plain' || route === 'plain-blob' ? 'plain-blob' : 'blob';
+    const ctx = route === 'plain' || route === 'plain-blob' ? null : this.graph();
     const i: Live = { ...s, audio, state: 'playing', fade: 0, db: 0, measuring: false };
     if (ctx) audio.crossOrigin = 'anonymous';
     audio.preload = 'auto';
@@ -216,12 +224,22 @@ class Sound {
     if (i.tracks && i.tracks.length > 1 && this.levelled(i.channel)) void leveller.measure(i.tracks[(i.index + 1) % i.tracks.length]);
 
     const current = () => this.live.get(i.key) === i && i.state !== 'stopping';
+    let fetched = false;
     const failed = () => {
       if (!current()) return;
-      if (route !== 'plain') return void this.start({ ...s, volume: i.volume, loop: i.loop }, fadeMs, at, 'plain');
+      if (ctx) {
+        const next = fetched ? 'plain-blob' : 'plain';
+        if (!localMacTrack || route !== 'blob' || fetched) {
+          void this.start({ ...s, volume: i.volume, loop: i.loop }, fadeMs, i.audio.currentTime || at, next);
+          return;
+        }
+      }
       this.kill(i);
       this.emit();
-      app.notify(`Could not play “${i.track.name}”. The file may be missing or damaged.`, 'error');
+      const unsupported = fetched && /\.ogg$/i.test(i.track.rel) && !audio.canPlayType('audio/ogg; codecs="vorbis"');
+      app.notify(unsupported
+        ? `This version of macOS could not play “${i.track.name}”. Try an MP3 or WAV file.`
+        : `Could not play “${i.track.name}”. Check that the drive is connected and the file opens.`, 'error');
     };
     audio.addEventListener('ended', () => {
       if (!current()) return;
@@ -231,15 +249,22 @@ class Sound {
     audio.addEventListener('error', () => { if (audio.hasAttribute('src')) failed(); });
     try {
       let url = i.track.url;
-      if (route === 'blob') {
-        const res = await fetch(url);
-        if (!res.ok) throw Error('HTTP ' + res.status);
-        const blob = URL.createObjectURL(await res.blob());
-        if (!current()) return URL.revokeObjectURL(blob);
-        url = i.blob = blob;
+      if (route === 'blob' || route === 'plain-blob') {
+        i.loading = new AbortController();
+        const res = await fetch(url, { signal: i.loading.signal });
+        if (!res.ok || res.status === 206) throw Error('HTTP ' + res.status);
+        const file = await res.blob();
+        i.loading = undefined;
+        if (!current()) return;
+        // Keep the codec type when the local protocol reports a generic MIME type.
+        const mime = /\.(?:ogg|oga)$/i.test(i.track.rel) ? 'audio/ogg' : file.type;
+        url = i.blob = URL.createObjectURL(mime === file.type ? file : file.slice(0, file.size, mime));
+        fetched = true;
       }
+      if (at > 0) audio.addEventListener('loadedmetadata', () => {
+        if (current() && (!Number.isFinite(audio.duration) || at < audio.duration)) audio.currentTime = at;
+      }, { once: true });
       audio.src = url;
-      if (at) audio.currentTime = at;
       if (i.state === 'playing') {
         await audio.play();
         if (current() && i.state === 'playing') this.fadeTo(i, 1, fadeMs);
@@ -251,7 +276,7 @@ class Sound {
   }
 
   /** Some web views play a file into the mixer as pure silence instead of failing. Notice, and take another route. */
-  private listen(i: Live, s: Start, route: 'direct' | 'blob' | 'plain') {
+  private listen(i: Live, s: Start, route: Route) {
     if (!this.ctx || !i.source) return;
     const probe = this.ctx.createAnalyser();
     i.source.connect(probe);
@@ -267,7 +292,7 @@ class Sound {
         i.source?.disconnect(probe);
       } else if (i.audio.currentTime > 4) {
         clearInterval(i.probe);
-        const next = route === 'direct' ? 'blob' : 'plain';
+        const next = route === 'direct' ? 'blob' : 'plain-blob';
         this.route = next;
         void this.start({ ...s, volume: i.volume, loop: i.loop }, 300, i.audio.currentTime, next);
       }
@@ -317,6 +342,7 @@ class Sound {
     const i = this.live.get(key);
     if (!i || i.state === 'stopping') return;
     i.state = 'stopping';
+    i.loading?.abort();
     this.emit();
     this.fadeTo(i, 0, i.audio.paused ? 0 : this.fadeMs, () => this.kill(i));
   }
@@ -330,6 +356,7 @@ class Sound {
       this.fadeTo(i, 0, Math.min(this.fadeMs, 400), () => i.audio.pause());
     } else if (i.state === 'paused') {
       i.state = 'playing';
+      if (i.loading) { this.emit(); return; }
       if (this.ctx?.state === 'suspended') void this.ctx.resume();
       void i.audio.play().then(() => {
         if (this.live.get(key) === i && i.state === 'playing') this.fadeTo(i, 1, Math.min(this.fadeMs, 400));
