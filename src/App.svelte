@@ -252,8 +252,8 @@
       {#if focus}
         <button class="glyph" title={hinted('Dashboard','view:home')} onclick={() => app.go({name:'home'})}><Icon name="house" size={16}/></button>
       {/if}
-      <button class="search-notes" title={hinted('Search notes','app:search')} onclick={() => app.paletteOpen=true}>
-        <Icon name="search" size={15}/><span>Search notes</span><kbd>{shortcut('app:search').replace(' + ',' ')}</kbd>
+      <button class="search-notes" title={hinted('Search','app:search')} onclick={() => app.paletteOpen=true}>
+        <Icon name="search" size={15}/><span>Search</span><kbd>{shortcut('app:search').replace(' + ',' ')}</kbd>
       </button>
       {#if updates.found}<button class="glyph" title="An update is ready" onclick={()=>updates.asking=true}><Icon name="arrow-down-to-line" size={15}/></button>{/if}
       {#if !panel}<ToolOptions module={moduleForView(app.view.name)} glyph/>{/if}

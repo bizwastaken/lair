@@ -27,7 +27,7 @@ export const isWeapon=(kind:string,type:unknown)=>kind==='weapon'||(kind==='item
 export const isGear=(kind:string)=>kind==='weapon'||kind==='item'||kind==='armor';
 
 export function includeEntry(kind:string,data?:Entry['data'] | null){
-  return isGear(kind) || !/obojima|yatamon/i.test(data?.source??'');
+  return isGear(kind) || kind==='spell' || !/obojima|yatamon/i.test(data?.source??'');
 }
 
 const itemKind=(e:Entry)=>{

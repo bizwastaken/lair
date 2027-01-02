@@ -9,6 +9,10 @@
   import { api } from '../api';
   import type { SearchHit } from '../types';
   import Icon from './Icon.svelte';
+  import {compendium, type Entry} from '../tools/compendium.svelte';
+  import {sourceName} from '../tools/referenceFormat';
+  import {newest} from '../tools/compendiumFilter';
+  import {drawer} from '../tools/reference.svelte';
 
   import {peopleFeed} from '../peopleFeed.svelte';
   import {findPeople,describePerson} from '../people';
@@ -19,6 +23,22 @@
   let index = $state(0);
   let hits = $state<SearchHit[]>([]);
   let input: HTMLInputElement | undefined = $state();
+  const itemsOn = $derived(toolOn('Compendium') || toolOn('Item Search'));
+  const spellsOn = $derived(toolOn('Compendium') || toolOn('Spell Search'));
+
+  $effect(() => {
+    if (q.trim() && (itemsOn || spellsOn)) void compendium.load();
+  });
+
+  function referenceRows(query: string, kinds: string[], group: string, icon: string): Item[] {
+    return newest(compendium.search(query,kinds,48)).slice(0,6).map((entry:Entry) => ({
+      group, icon, key:'reference:'+entry.slug, label:entry.name, hint:sourceName(entry),
+      run:() => {
+        app.paletteOpen=false;
+        drawer.showEntry(entry);
+      }
+    }));
+  }
 
   $effect(() => {
     input?.focus();
@@ -52,6 +72,8 @@
       const t = app.typeById.get(p.page.type_id);
       out.push({group:'People',page:p.page.id,key:p.page.id,icon:t?.icon ?? 'user-round',color:t?.color,label:p.page.title,hint:describePerson(p),run:() => app.go({name:'page',id:p.page.id})});
     }
+    if (s && itemsOn) out.push(...referenceRows(s,['item','weapon','armor'],'Items','gem'));
+    if (s && spellsOn) out.push(...referenceRows(s,['spell'],'Spells','wand-sparkles'));
     for (const h of hits) {
       if (seen.has(h.id)) continue;
       const t = app.typeById.get(h.type_id);
@@ -137,7 +159,7 @@
   <div class="palette" onclick={(e) => e.stopPropagation()}>
     <div class="search">
       <Icon name="search" size={17} />
-      <input bind:this={input} bind:value={q} aria-label="Search your world" oninput={() => {index=0;results.scrollTop=0}} onkeydown={key} placeholder="Search notes, places and commands…" />
+      <input bind:this={input} bind:value={q} aria-label="Search your world" oninput={() => {index=0;results.scrollTop=0}} onkeydown={key} placeholder="Search notes, items, spells and commands…" />
       <kbd>Esc</kbd>
     </div>
     <div class="results" bind:this={results}>

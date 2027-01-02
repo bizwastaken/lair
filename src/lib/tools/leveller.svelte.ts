@@ -11,18 +11,20 @@ const MB = 1024 * 1024;
 /** Loudness in LUFS. The second number is from an option that has gone, and stays because older versions read it. */
 type Measured = [lufs: number, shift: number];
 
-async function analyse(track: Track): Promise<Measured | null> {
-  const res = await fetch(track.url);
-  if (!res.ok) throw Error('HTTP ' + res.status);
-  const bytes = await res.arrayBuffer();
+async function analyse(track: Track, local?: Blob): Promise<Measured | null> {
+  if (!local) {
+    const res = await fetch(track.url);
+    if (!res.ok) throw Error('HTTP ' + res.status);
+    local = await res.blob();
+  }
   const decode = (b: ArrayBuffer) => new OfflineAudioContext(1, 1, RATE).decodeAudioData(b);
   // Hour-long mixes would fill the memory once decoded: their first minutes are enough.
   const limit = /\.wav$/i.test(track.rel) ? 60 * MB : 8 * MB;
   let audio: AudioBuffer;
-  if (bytes.byteLength <= limit) audio = await decode(bytes);
+  if (local.size <= limit) audio = await decode(await local.arrayBuffer());
   else
-    try { audio = await decode(bytes.slice(0, limit)); }
-    catch (e) { if (bytes.byteLength > 40 * MB) throw e; audio = await decode(bytes); }
+    try { audio = await decode(await local.slice(0, limit).arrayBuffer()); }
+    catch (e) { if (local.size > 40 * MB) throw e; audio = await decode(await local.arrayBuffer()); }
   const lufs = await loudness(audio);
   if (lufs === null) return null;
   return [Math.round(lufs * 10) / 10, 0];
@@ -56,7 +58,7 @@ class Leveller {
   failed = $state.raw<Set<string>>(new Set());
   /** Songs left in a "measure everything" run. */
   left = $state(0);
-  private queue: { track: Track; bulk: boolean; done: ((v: number | null) => void)[] }[] = [];
+  private queue: { track: Track; file?: Blob; bulk: boolean; done: ((v: number | null) => void)[] }[] = [];
   private busy = false;
   private timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -68,12 +70,13 @@ class Leveller {
   }
   private song(rel: string): Measured | undefined { return this.fresh[rel] ?? this.saved[rel]; }
 
-  measure(track: Track, urgent = false): Promise<number | null> {
+  measure(track: Track, urgent = false, file?: Blob): Promise<number | null> {
     const known = this.known(track.rel);
     if (known !== undefined) return Promise.resolve(known);
     return new Promise((done) => {
       const at = this.queue.findIndex((j) => j.track.rel === track.rel);
       const job = at < 0 ? { track, bulk: false, done: [] } : this.queue.splice(at, 1)[0];
+      if (file) job.file = file;
       job.done.push(done);
       if (urgent) this.queue.unshift(job);
       else {
@@ -120,7 +123,7 @@ class Leveller {
       const job = this.queue.shift()!;
       const { rel } = job.track;
       if (this.known(rel) === undefined) {
-        const measured = await analyse(job.track).catch(() => null);
+        const measured = await analyse(job.track, job.file).catch(() => null);
         if (!measured) this.failed = new Set(this.failed).add(rel);
         else {
           this.fresh = { ...this.fresh, [rel]: measured };

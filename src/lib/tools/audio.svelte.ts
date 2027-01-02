@@ -43,6 +43,9 @@ interface Live {
   meter?: AnalyserNode;
   blob?: string;
   loading?: AbortController;
+  loadWholeFile?: boolean;
+  file?: Blob;
+  levelPending?: boolean;
   fader?: ReturnType<typeof setInterval>;
   probe?: ReturnType<typeof setInterval>;
 }
@@ -139,7 +142,10 @@ class Sound {
     if (known !== undefined) return this.setDb(i, levelGain(known, TARGET_LUFS), smooth);
     i.measuring = true;
     this.setDb(i, PROVISIONAL_DB, smooth);
-    void leveller.measure(i.track, true).then(() => {
+    if (i.levelPending || (i.loadWholeFile && !i.file)) return;
+    i.levelPending = true;
+    void leveller.measure(i.track, true, i.file).then(() => {
+      i.levelPending = false;
       if (this.live.get(i.key) !== i) return;
       this.level(i, true);
       this.emit();
@@ -202,7 +208,7 @@ class Sound {
     const localMacTrack = isMac && s.track.url.startsWith('asset:');
     if (localMacTrack) route = route === 'plain' || route === 'plain-blob' ? 'plain-blob' : 'blob';
     const ctx = route === 'plain' || route === 'plain-blob' ? null : this.graph();
-    const i: Live = { ...s, audio, state: 'playing', fade: 0, db: 0, measuring: false };
+    const i: Live = { ...s, audio, state: 'playing', fade: 0, db: 0, measuring: false, loadWholeFile: route === 'blob' || route === 'plain-blob' };
     if (ctx) audio.crossOrigin = 'anonymous';
     audio.preload = 'auto';
     audio.loop = i.loop && !i.tracks;
@@ -216,12 +222,12 @@ class Sound {
       i.meter.fftSize = 512;
       i.vol.connect(i.meter);
       this.wire(i);
-      if (ctx.state === 'suspended') void ctx.resume();
+      if (ctx.state !== 'running' && ctx.state !== 'closed') void ctx.resume().catch(() => {});
     }
     this.live.set(i.key, i);
     this.level(i, false);
     this.emit();
-    if (i.tracks && i.tracks.length > 1 && this.levelled(i.channel)) void leveller.measure(i.tracks[(i.index + 1) % i.tracks.length]);
+    if (!localMacTrack && i.tracks && i.tracks.length > 1 && this.levelled(i.channel)) void leveller.measure(i.tracks[(i.index + 1) % i.tracks.length]);
 
     const current = () => this.live.get(i.key) === i && i.state !== 'stopping';
     let fetched = false;
@@ -249,7 +255,7 @@ class Sound {
     audio.addEventListener('error', () => { if (audio.hasAttribute('src')) failed(); });
     try {
       let url = i.track.url;
-      if (route === 'blob' || route === 'plain-blob') {
+      if (i.loadWholeFile) {
         i.loading = new AbortController();
         const res = await fetch(url, { signal: i.loading.signal });
         if (!res.ok || res.status === 206) throw Error('HTTP ' + res.status);
@@ -259,6 +265,7 @@ class Sound {
         // Keep the codec type when the local protocol reports a generic MIME type.
         const mime = /\.(?:ogg|oga)$/i.test(i.track.rel) ? 'audio/ogg' : file.type;
         url = i.blob = URL.createObjectURL(mime === file.type ? file : file.slice(0, file.size, mime));
+        i.file = file;
         fetched = true;
       }
       if (at > 0) audio.addEventListener('loadedmetadata', () => {
@@ -269,6 +276,7 @@ class Sound {
         await audio.play();
         if (current() && i.state === 'playing') this.fadeTo(i, 1, fadeMs);
       }
+      if (fetched && current()) { this.level(i, true); this.emit(); }
       if (ctx && !this.heard) this.listen(i, s, route);
     } catch (e) {
       if ((e as Error)?.name !== 'AbortError') failed();
@@ -357,7 +365,7 @@ class Sound {
     } else if (i.state === 'paused') {
       i.state = 'playing';
       if (i.loading) { this.emit(); return; }
-      if (this.ctx?.state === 'suspended') void this.ctx.resume();
+      if (this.ctx && this.ctx.state !== 'running' && this.ctx.state !== 'closed') void this.ctx.resume().catch(() => {});
       void i.audio.play().then(() => {
         if (this.live.get(key) === i && i.state === 'playing') this.fadeTo(i, 1, Math.min(this.fadeMs, 400));
       }).catch(() => {

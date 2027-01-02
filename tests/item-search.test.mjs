@@ -56,7 +56,7 @@ test('Setting-specific equipment is available without changing creature and spel
   assert.ok(includeEntry('weapon',{source:'Yatamon Homebrew'}));
   assert.ok(includeEntry('item',{type:'Weapon',source:'ObojimaTallGrass'}));
   assert.ok(!includeEntry('monster',{source:'ObojimaTallGrass'}));
-  assert.ok(!includeEntry('spell',{source:'Yatamon'}));
+  assert.ok(includeEntry('spell',{source:'Yatamon'}));
   assert.ok(includeEntry('item',{type:'potion',source:'ObojimaTallGrass'}));
   assert.ok(includeEntry('armor',{source:'Yatamon'}));
   const rod=item('Budding Blossom Rod','AU',{type:'Rod',rarity:'uncommon'});
